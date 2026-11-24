@@ -2,26 +2,46 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "3980934d0892271460beaba02158fd6a18394cd8",
-    "commitShort": "3980934d",
+    "commit": "4e3a010cd97dc594dfe8357052707a12798ccd9b",
+    "commitShort": "4e3a010c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
+        "code": "MM",
+        "path": "supabase/functions/draft-order-notify/index.ts"
+      },
+      {
         "code": "M",
-        "path": "supabase/migrations/20261212200000_purge_cron_run_details_sweep_1h.sql"
+        "path": "supabase/functions/draft-order-notify/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/plan.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/run.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/run.ts"
+      },
+      {
+        "code": "AM",
+        "path": "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql"
       }
     ],
-    "timestamp": "2026-11-30T18:43:11Z",
-    "sourceHash": "sha256:0d724a6e3327104f5e822115263413e1d12e19650ef930542b54b08a9c65c224",
+    "timestamp": "2026-11-30T19:36:39Z",
+    "sourceHash": "sha256:0b0e36d71dc07318b5d22eea63bc145bc2b03d8515847077509a97ea7079afae",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-24T06:54:11Z",
-    "ageHours": 155.8,
+    "ageHours": 156.7,
     "ageDays": 6.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -752,7 +772,7 @@
           "run.test.ts"
         ],
         "envVars": [],
-        "lines": 55
+        "lines": 60
       },
       "db": null,
       "declared": null,
@@ -765,7 +785,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/draft-order-notify/index.ts",
-        "line": 51
+        "line": 56
       }
     },
     {
@@ -4566,10 +4586,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261111000000_draft_auto_start.sql:796",
-          "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:48"
+          "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:48",
+          "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:44"
         ],
-        "latestDefinition": "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -4579,8 +4600,8 @@
       "sublabel": "service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql",
-        "line": 48
+        "path": "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql",
+        "line": 44
       }
     },
     {
@@ -13626,7 +13647,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('draft_notice_context')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:150"
+        "supabase/functions/draft-order-notify/run.ts:203"
       ]
     },
     {
@@ -13638,7 +13659,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('finalize_due_draft_orders')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:92"
+        "supabase/functions/draft-order-notify/run.ts:98"
       ]
     },
     {
@@ -13650,7 +13671,37 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('open_due_draft_rooms')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:88"
+        "supabase/functions/draft-order-notify/run.ts:94"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.draft-order-notify->tbl.claims",
+      "from": "fn.draft-order-notify",
+      "to": "tbl.claims",
+      "protocol": "postgrest-select",
+      "payload": ".from('claims').select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id')",
+      "columns": [
+        "id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id"
+      ],
+      "callSites": [
+        "supabase/functions/draft-order-notify/run.ts:165"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.draft-order-notify->tbl.league_members",
+      "from": "fn.draft-order-notify",
+      "to": "tbl.league_members",
+      "protocol": "postgrest-select",
+      "payload": ".from('league_members').select('user_id')",
+      "columns": [
+        "user_id"
+      ],
+      "callSites": [
+        "supabase/functions/draft-order-notify/run.ts:181"
       ]
     },
     {
@@ -13665,7 +13716,7 @@
         "id, league_id, user_id, kind, created_at, subject_user_id, detail, push_status, push_attempts"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:98"
+        "supabase/functions/draft-order-notify/run.ts:104"
       ]
     },
     {
@@ -13678,8 +13729,8 @@
       "payload": ".from('league_notifications').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:173",
-        "supabase/functions/draft-order-notify/run.ts:203"
+        "supabase/functions/draft-order-notify/run.ts:226",
+        "supabase/functions/draft-order-notify/run.ts:256"
       ]
     },
     {
@@ -13694,7 +13745,22 @@
         "name"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:119"
+        "supabase/functions/draft-order-notify/run.ts:125"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.draft-order-notify->tbl.trades",
+      "from": "fn.draft-order-notify",
+      "to": "tbl.trades",
+      "protocol": "postgrest-select",
+      "payload": ".from('trades').select('id, league_id, user_id, symbol, action, price')",
+      "columns": [
+        "id, league_id, user_id, symbol, action, price"
+      ],
+      "callSites": [
+        "supabase/functions/draft-order-notify/run.ts:173"
       ]
     },
     {
@@ -17416,7 +17482,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261111000000_draft_auto_start.sql:806",
-        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:58"
+        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:58",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:54"
       ]
     },
     {
@@ -17432,7 +17499,9 @@
         "supabase/migrations/20261111000000_draft_auto_start.sql:801",
         "supabase/migrations/20261111000000_draft_auto_start.sql:809",
         "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:53",
-        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:61"
+        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:61",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:49",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:57"
       ]
     },
     {
@@ -17446,7 +17515,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261111000000_draft_auto_start.sql:811",
-        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:63"
+        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:63",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:59"
       ]
     },
     {
@@ -17462,7 +17532,9 @@
         "supabase/migrations/20261111000000_draft_auto_start.sql:815",
         "supabase/migrations/20261111000000_draft_auto_start.sql:819",
         "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:67",
-        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:71"
+        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:71",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:63",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:67"
       ]
     },
     {
@@ -17478,7 +17550,9 @@
         "supabase/migrations/20261111000000_draft_auto_start.sql:800",
         "supabase/migrations/20261111000000_draft_auto_start.sql:810",
         "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:52",
-        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:62"
+        "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:62",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:48",
+        "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:58"
       ]
     },
     {
@@ -27252,7 +27326,7 @@
       "node": "pg.draft_room_notices_due",
       "label": "draft_room_notices_due()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261204000000_renewal_notices_wake_notify_cron.sql:48",
+      "source": "supabase/migrations/20261212400000_claim_won_wakes_notify_cron.sql:44",
       "outbound": [
         "tbl.draft_postponements",
         "tbl.draft_start_watch",
@@ -27830,7 +27904,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 376,
-    "edges": 917,
+    "edges": 920,
     "flows": 7,
     "drift": 38,
     "driftHigh": 1,
@@ -27996,9 +28070,9 @@
       "supabase/functions/draft-control/index.ts:120 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:123 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:332 -> confirm_league_roster",
-      "supabase/functions/draft-order-notify/run.ts:150 -> draft_notice_context",
-      "supabase/functions/draft-order-notify/run.ts:88 -> open_due_draft_rooms",
-      "supabase/functions/draft-order-notify/run.ts:92 -> finalize_due_draft_orders",
+      "supabase/functions/draft-order-notify/run.ts:203 -> draft_notice_context",
+      "supabase/functions/draft-order-notify/run.ts:94 -> open_due_draft_rooms",
+      "supabase/functions/draft-order-notify/run.ts:98 -> finalize_due_draft_orders",
       "supabase/functions/invite-preview/index.ts:39 -> invite_preview_lookup",
       "supabase/functions/join-league/index.ts:131 -> takeover_preview",
       "supabase/functions/join-league/index.ts:152 -> take_over_team",
@@ -28220,10 +28294,13 @@
       "supabase/functions/draft-control/index.ts:203 -> league_renewal_responses.select",
       "supabase/functions/draft-control/index.ts:227 -> draft_postponements.select",
       "supabase/functions/draft-control/index.ts:363 -> league_members.insert",
-      "supabase/functions/draft-order-notify/run.ts:119 -> leagues.select",
-      "supabase/functions/draft-order-notify/run.ts:173 -> league_notifications.update",
-      "supabase/functions/draft-order-notify/run.ts:203 -> league_notifications.update",
-      "supabase/functions/draft-order-notify/run.ts:98 -> league_notifications.select",
+      "supabase/functions/draft-order-notify/run.ts:104 -> league_notifications.select",
+      "supabase/functions/draft-order-notify/run.ts:125 -> leagues.select",
+      "supabase/functions/draft-order-notify/run.ts:165 -> claims.select",
+      "supabase/functions/draft-order-notify/run.ts:173 -> trades.select",
+      "supabase/functions/draft-order-notify/run.ts:181 -> league_members.select",
+      "supabase/functions/draft-order-notify/run.ts:226 -> league_notifications.update",
+      "supabase/functions/draft-order-notify/run.ts:256 -> league_notifications.update",
       "supabase/functions/enrich-symbols/batch.ts:181 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:195 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:232 -> category_rules.select",
@@ -28516,7 +28593,8 @@
       "20261211000000_claims.sql",
       "20261211000001_schedule_claims_run.sql",
       "20261212100000_symbols_list_drop_held_at.sql",
-      "20261212200000_purge_cron_run_details_sweep_1h.sql"
+      "20261212200000_purge_cron_run_details_sweep_1h.sql",
+      "20261212400000_claim_won_wakes_notify_cron.sql"
     ],
     "config": [
       "claims-run=false",

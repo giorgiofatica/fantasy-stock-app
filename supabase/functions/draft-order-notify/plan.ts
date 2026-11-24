@@ -48,11 +48,12 @@ export const STALE_SENDING_MS = 10 * 60 * 1000;
 export const EDGE_WALL_CLOCK_MAX_MS = 400 * 1000;
 
 /** A generous per-row hold, from the claim's push_attempted_at stamp to the
- * settle landing: 6 DB round trips (claim, draft_notice_context or the league
- * lookup, up to 3 token reads, settle) at a pessimistic 5 s each, plus the 4 s
- * Expo cap = 34 s. Typical is under 1 s. A floor STALE_SENDING_MS must clear,
- * not a timeout anything enforces. */
-export const MAX_ROW_HOLD_ESTIMATE_MS = 6 * 5_000 + 4_000;
+ * settle landing: 8 DB round trips at most (claim, then draft_notice_context or
+ * the league lookup, or for claim_won the claims row, its buy and the seat, then
+ * up to 3 token reads, settle) at a pessimistic 5 s each, plus the 4 s Expo cap
+ * = 44 s. Typical is under 1 s. A floor STALE_SENDING_MS must clear, not a
+ * timeout anything enforces. */
+export const MAX_ROW_HOLD_ESTIMATE_MS = 8 * 5_000 + 4_000;
 
 export function ordinal(n: number): string {
   const mod100 = n % 100;
@@ -116,7 +117,7 @@ export function formatDraftDateTime(iso: string): string {
  * 3c prompt's "Run it back" section (design @ 3244d02). */
 export const RENEWAL_KINDS = ['renewal_invite', 'renewal_reply', 'renewal_nudge', 'renewal_removed', 'season_set'] as const;
 export type RenewalKind = (typeof RENEWAL_KINDS)[number];
-// Selected alongside DELIVERED_KINDS in index.ts. 'draft_order_set' is NOT
+// Selected alongside DELIVERED_KINDS (and CLAIM_KINDS) in run.ts. 'draft_order_set' is NOT
 // included here or anywhere else in this file: it is retired from push (see
 // the header comment), and reviving it into a select would resurrect it.
 
@@ -178,8 +179,125 @@ export function renewalNoticeMessage(n: RenewalNotice) {
   }
 }
 
+// ===========================================================================
+// Claims (20261211000000): the ONE claim notice, 'claim_won', to the claimant
+// whose claim FILLED at the open. A claim that did not go through gets no
+// notification and no message (Giorgio, 2026-11-23, docs/PRODUCT_RULES.md), and
+// the schema's CHECK has no kind for one, so this list can never grow a
+// "lost" or "failed" entry without a migration AND a ruling.
+//
+// COPY, VERBATIM (PRODUCT_RULES 2026-11-23, board #call-claims-order: "The claim
+// that fills keeps its approved words"): title "AMGN is yours", body "$187.20 at
+// the open · paid by selling DIS". Only the sale-funded form has approved words.
+// A cash-funded fill (budget leagues: claims.funded_by = 'cash', no sale) has
+// none, so it is NOT worded here: it settles 'skipped' with push_error
+// 'no_approved_copy' until the Planner brings Giorgio its words.
+//
+// WHEN: "A claim that fills sends a notification the next morning" (2026-11-23).
+// The run is at the open, so the push goes as soon as the row exists; a row
+// still undelivered after the run's own Eastern day (an outage, or rows written
+// before this function knew the kind) is NOT sent late: "at the open" a day or
+// more after the open would mislead. It settles 'skipped' ('superseded').
+// ===========================================================================
+
+export const CLAIM_KINDS = ['claim_won'] as const;
+export type ClaimKind = (typeof CLAIM_KINDS)[number];
+
+/** The claims row, read at send time by the claim_id the notice carries. */
+export interface ClaimRow {
+  id: string;
+  league_id: string;
+  user_id: string;
+  symbol: string;
+  sell_symbol: string | null;
+  funded_by: string;
+  status: string;
+  run_date: string;
+  buy_trade_id: string | null;
+}
+
+/** The claim's buy (claims.buy_trade_id -> trades), the ONLY source of the fill price. */
+export interface ClaimBuyTrade {
+  id: string;
+  league_id: string;
+  user_id: string;
+  symbol: string;
+  action: string;
+  price: number | string;
+}
+
+export interface ClaimWonFacts {
+  /** The notice row's own recipient and league. */
+  row: { league_id: string; user_id: string };
+  claim: ClaimRow | null;
+  trade: ClaimBuyTrade | null;
+  /** The recipient still holds a seat in the league (league_members). */
+  isMember: boolean;
+  now: Date;
+}
+
+export type ClaimWonDecision =
+  | { send: true; message: { title: string; body: string; data: Record<string, string> } }
+  | { send: false; outcome: 'not_in_order' | 'superseded' | 'no_approved_copy' };
+
+/** "$187.20", "$1,234.50": US dollars, always two decimals. */
+export function formatUsd(n: number): string {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    .format(n);
+}
+
+/** The Eastern calendar date of an instant, "YYYY-MM-DD" (the claims run's run_date is an Eastern session date). */
+export function easternDate(d: Date): string {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: PUSH_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(d);
+  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** The approved words for a claim that filled, paid by a sale. Every argument is a server-read value. */
+export function claimWonMessage(symbol: string, price: number, sellSymbol: string, leagueId: string) {
+  return {
+    title: `${symbol} is yours`,
+    body: `${formatUsd(price)} at the open · paid by selling ${sellSymbol}`,
+    // 'league' opens the League tab (apps/mobile lib/shell/notificationRoute.ts), where the
+    // claims report lives (board #call-league-activity). Data only, never shown.
+    data: { type: 'claim_won', screen: 'league', league_id: leagueId },
+  };
+}
+
+/**
+ * What to send for a claim_won notice, or why not. Nothing comes from the
+ * notice's own detail but the claim id that found these rows: the claim, its
+ * buy and the fill price are read fresh, and every one of them must belong to
+ * the notice's own recipient and league, or nothing is sent.
+ */
+export function decideClaimWon(f: ClaimWonFacts): ClaimWonDecision {
+  const c = f.claim;
+  const t = f.trade;
+  // The claim must be this recipient's, in this league, and FILLED with a recorded buy.
+  if (!c || c.user_id !== f.row.user_id || c.league_id !== f.row.league_id || c.status !== 'won' || !c.buy_trade_id) {
+    return { send: false, outcome: 'superseded' };
+  }
+  // The buy must be that claim's own: same id, same buyer, same league, same stock, a buy.
+  if (
+    !t || t.id !== c.buy_trade_id || String(t.user_id) !== c.user_id || t.league_id !== c.league_id ||
+    t.symbol !== c.symbol || t.action !== 'buy'
+  ) {
+    return { send: false, outcome: 'superseded' };
+  }
+  const price = Number(t.price);
+  if (!Number.isFinite(price) || price <= 0) return { send: false, outcome: 'superseded' };
+  if (!f.isMember) return { send: false, outcome: 'not_in_order' };
+  // "The next morning": the run's own Eastern day, never later.
+  if (easternDate(f.now) !== c.run_date) return { send: false, outcome: 'superseded' };
+  // Only the sale-funded form has approved words.
+  if (c.funded_by !== 'sale' || !c.sell_symbol) return { send: false, outcome: 'no_approved_copy' };
+  return { send: true, message: claimWonMessage(c.symbol, price, c.sell_symbol, c.league_id) };
+}
+
 export type DeliveryOutcome =
   | 'sent'
+  | 'no_approved_copy' // claim_won funded by cash: no approved words yet (never invented)
   | 'no_token' // no device registered, or notifications turned off
   | 'not_in_order' // left the league (or never in the order) since the notice was created
   | 'unknown_kind' // a kind this function does not deliver: never retried
@@ -216,6 +334,7 @@ export function nextPushStatus(outcome: DeliveryOutcome, attempts: number): Push
     case 'not_in_order': return 'skipped';
     case 'unknown_kind': return 'skipped';
     case 'superseded': return 'skipped';
+    case 'no_approved_copy': return 'skipped';
     case 'attempts_exhausted': return 'failed';
     default: return attempts >= MAX_PUSH_ATTEMPTS ? 'failed' : 'pending';
   }

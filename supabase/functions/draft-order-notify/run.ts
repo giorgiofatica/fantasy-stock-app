@@ -36,6 +36,10 @@
 import { getTargetToken as realGetTargetToken, type PushMessage, type PushSendResult, sendExpoPush as realSendExpoPush } from '../_shared/push.ts';
 import { PUSH_TIMEOUT_MS } from '../_shared/notice-delivery.ts';
 import {
+  CLAIM_KINDS,
+  type ClaimBuyTrade,
+  type ClaimRow,
+  decideClaimWon,
   decideNotice,
   DELIVERED_KINDS,
   type DeliveryOutcome,
@@ -76,6 +80,8 @@ export interface RunDeps {
 
 export type NotifyResult = Record<string, unknown> & { ok: boolean };
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> {
   const admin = deps.admin;
   const sendExpoPush = deps.sendExpoPush ?? realSendExpoPush;
@@ -97,7 +103,7 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
   const { data: rows, error: selErr } = await admin
     .from('league_notifications')
     .select('id, league_id, user_id, kind, created_at, subject_user_id, detail, push_status, push_attempts')
-    .in('kind', [...DELIVERED_KINDS, ...RENEWAL_KINDS])
+    .in('kind', [...DELIVERED_KINDS, ...RENEWAL_KINDS, ...CLAIM_KINDS])
     .or(`push_status.eq.pending,and(push_status.eq.sending,push_attempted_at.lt.${staleIso})`)
     .order('created_at', { ascending: true })
     .limit(MAX_PUSHES_PER_RUN * 4); // oldest first, then shared fairly across leagues (fairOrder)
@@ -144,6 +150,53 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
       if (!token || !enabled) return 'no_token';
       const rr = await sendExpoPush(token, message, { timeoutMs: PUSH_TIMEOUT_MS }); // bounded
       return rr.sent ? 'sent' : rr.reason;
+    }
+
+    // Claims: 'claim_won' only (plan.ts CLAIM_KINDS). The notice's detail is used
+    // for ONE thing, the claim id; the claim, its buy (claims.buy_trade_id ->
+    // trades.price, the fill price) and the seat are read fresh, and
+    // decideClaimWon refuses unless all of them belong to row.user_id in
+    // row.league_id. The push goes to row.user_id's device and nobody else's.
+    // Every read is destructured and its error checked (CLAUDE.md #5).
+    if ((CLAIM_KINDS as readonly string[]).includes(row.kind)) {
+      const claimId = row.detail?.claim_id;
+      if (typeof claimId !== 'string' || !UUID_RE.test(claimId)) return 'superseded';
+      const { data: claim, error: claimReadErr } = await admin
+        .from('claims')
+        .select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id')
+        .eq('id', claimId)
+        .maybeSingle();
+      if (claimReadErr) return 'lookup_failed';
+      let trade: ClaimBuyTrade | null = null;
+      if (claim?.buy_trade_id) {
+        const { data: t, error: tradeErr } = await admin
+          .from('trades')
+          .select('id, league_id, user_id, symbol, action, price')
+          .eq('id', claim.buy_trade_id)
+          .maybeSingle();
+        if (tradeErr) return 'lookup_failed';
+        trade = (t ?? null) as ClaimBuyTrade | null;
+      }
+      const { data: seat, error: seatErr } = await admin
+        .from('league_members')
+        .select('user_id')
+        .eq('league_id', row.league_id)
+        .eq('user_id', row.user_id)
+        .maybeSingle();
+      if (seatErr) return 'lookup_failed';
+      const decision = decideClaimWon({
+        row: { league_id: row.league_id, user_id: row.user_id },
+        claim: (claim ?? null) as ClaimRow | null,
+        trade,
+        isMember: !!seat,
+        now: new Date(now()),
+      });
+      if (!decision.send) return decision.outcome;
+      const { token, enabled, lookupFailed } = await getTargetToken(admin, row.user_id);
+      if (lookupFailed) return 'lookup_failed';
+      if (!token || !enabled) return 'no_token';
+      const cr = await sendExpoPush(token, decision.message, { timeoutMs: PUSH_TIMEOUT_MS }); // bounded
+      return cr.sent ? 'sent' : cr.reason;
     }
 
     // Every other DELIVERED_KINDS row: the generic auto-start context + decision.
