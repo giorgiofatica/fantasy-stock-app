@@ -28,20 +28,23 @@ Entries begin with the Recorder's first pass.
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account unless marked; where I read it on GitHub, I say so.)
 
 **Shipped**
+- **The claims release is live in prod, server only (after 21:00Z; `draft-order-notify` about an hour before).** From `main` `4abc1df8`: migrations `20261212300000`, `20261212400000` and `20261212500000` applied in one push (the dry run listed exactly those three; `migrations_applied` 3; grant, order and trade-time checks at 0 problems; the rolled-back effect test PASS); `draft-order-notify` and `claims-run` byte-identical to `main` (9 of 9, 17 of 17). It holds #637, #638 and #642. No screen for it is built, and no real claim or claim push is shown.
 - **The database filled again, to 410 MB of 500 MB, and Giorgio cleared it by hand to 44 MB** (a batched delete and `VACUUM FULL`; the same cause as 11-24, the 2-second draft sweep's run history).
 - **The lasting fix is merged and pushed (#634, 18:56:22Z, `bd9a0980`; migration `20261212200000`):** the purge now runs every 10 minutes and keeps only 1 hour of the sweep's history (7 days for the rest). Check A (the schedule and rules) was confirmed first; **by about 19:52Z checks B and D passed too** (the latest runs delete about 308 rows each). Not yet shown: the size staying flat over several days (E), and check C on its own.
-- **The claims-order change (#637) merged at 19:43:21Z (`aa247aaf`) but is NOT applied.** Copilot found a deadlock and other gaps; a new migration (`20261212500000`) is to fix them, and Giorgio is holding every `db push` until it merges.
+- **The claims-order change (#637) merged at 19:43:21Z (`aa247aaf`) but is NOT applied.** Copilot found a deadlock and other gaps; a new migration (`20261212500000`) is to fix them, and Giorgio is holding every `db push` until it merges. **(Since: it merged in #642 at 20:11:35Z and all of it was applied; see the first item under Shipped.)**
 
 **Merged, nothing to confirm live** (docs, research, design boards)
+- #639 (19:59:08Z, the Planner's three claims readings, stocks plan point 12) and #640 (19:53:49Z, my record).
 - #632 (18:33:51Z, crest research), #633 (18:37:30Z, the 21 crest icons), #635 (18:45:16Z, a ruling) and #636 (19:33:01Z, boards for crest kinds and the tap-for-info screen; no app or database change).
 
 **Decided**
 - **Crest shields are coloured by kind, and tapping a crest shows its name and why you have it** (Giorgio, 2026-11-30, in the Planner's chat; `docs/PRODUCT_RULES.md`). Not built; the screen is the Design Lead's to draw.
 
 **Waiting on Giorgio**
-- The size check on the purge fix (E) in a few days, and a db-snapshot re-capture after the claims release. His `db push` waits for the claims fixes. A name for each crest, the remaining icons, and the collection screen's words.
+- The size check on the purge fix (E), with check C, about 12-03, and a db-snapshot re-capture, now due: the claims release is in. His hold on `db push` is over. A name for each crest, the remaining icons, and the collection screen's words.
 
 **Next** (the Orchestrator's, as reported)
+- **Correction (same day):** the "opposite release orders" below are wrong for #638: its deploy order did not matter, because the previous `draft-order-notify` never read a `claim_won` row (checked on `main` as it was before #638; `STATUS.md` §1 has the evidence and its limit). The line below is what was true and planned before the release.
 - **The two claims follow-ups are now open PRs, both re-stamped after the applied versions** (the shared stamp `20261212000000` is gone): #637 (claims order, `20261212300000`) and #638 (the claim-won push, `20261212400000`). The Orchestrator's tests passed on both; neither is merged or live. Their release orders are opposite (#637 database first, #638 function first; STATUS §1). Three product questions went to the Planner and are now answered (its readings, in PR #639, open: a cash-paid claim gets a push, the report lists only days a claim filled, a manager who left stays refused). Eight finished worker chats were archived.
 
 ## 2026-11-26
