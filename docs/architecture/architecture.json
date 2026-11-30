@@ -2,35 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "aa932392623b2bb790e8e54e6daef14d2f14f2b6",
-    "commitShort": "aa932392",
+    "commit": "2ca059e0435d1cad83dc07441c01e2b8d1e3a8e9",
+    "commitShort": "2ca059e0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/claims-run/plan.test.ts"
+        "path": "supabase/functions/draft-order-notify/plan.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/claims-run/plan.ts"
+        "path": "supabase/functions/draft-order-notify/run.test.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/claims-run/run.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/run.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261212300000_claims_order.sql"
+        "path": "supabase/functions/draft-order-notify/run.ts"
       }
     ],
-    "timestamp": "2026-11-30T19:46:44Z",
-    "sourceHash": "sha256:ac9c64225af561339a7bffc138f6b9659d043fadce050f061d386f50ba267641",
+    "timestamp": "2026-11-30T19:50:16Z",
+    "sourceHash": "sha256:b52875a7dd3c61210a61378929114721ebb57a799fec1a2877e67782d27cab35",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
@@ -13805,7 +13797,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('draft_notice_context')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:203"
+        "supabase/functions/draft-order-notify/run.ts:207"
       ]
     },
     {
@@ -13854,12 +13846,12 @@
       "from": "fn.draft-order-notify",
       "to": "tbl.league_members",
       "protocol": "postgrest-select",
-      "payload": ".from('league_members').select('user_id')",
+      "payload": ".from('league_members').select('user_id, hidden_at, deleted_at')",
       "columns": [
-        "user_id"
+        "user_id, hidden_at, deleted_at"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:181"
+        "supabase/functions/draft-order-notify/run.ts:184"
       ]
     },
     {
@@ -13887,8 +13879,8 @@
       "payload": ".from('league_notifications').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:226",
-        "supabase/functions/draft-order-notify/run.ts:256"
+        "supabase/functions/draft-order-notify/run.ts:230",
+        "supabase/functions/draft-order-notify/run.ts:260"
       ]
     },
     {
@@ -28496,7 +28488,7 @@
       "supabase/functions/draft-control/index.ts:120 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:123 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:332 -> confirm_league_roster",
-      "supabase/functions/draft-order-notify/run.ts:203 -> draft_notice_context",
+      "supabase/functions/draft-order-notify/run.ts:207 -> draft_notice_context",
       "supabase/functions/draft-order-notify/run.ts:94 -> open_due_draft_rooms",
       "supabase/functions/draft-order-notify/run.ts:98 -> finalize_due_draft_orders",
       "supabase/functions/invite-preview/index.ts:39 -> invite_preview_lookup",
@@ -28724,9 +28716,9 @@
       "supabase/functions/draft-order-notify/run.ts:125 -> leagues.select",
       "supabase/functions/draft-order-notify/run.ts:165 -> claims.select",
       "supabase/functions/draft-order-notify/run.ts:173 -> trades.select",
-      "supabase/functions/draft-order-notify/run.ts:181 -> league_members.select",
-      "supabase/functions/draft-order-notify/run.ts:226 -> league_notifications.update",
-      "supabase/functions/draft-order-notify/run.ts:256 -> league_notifications.update",
+      "supabase/functions/draft-order-notify/run.ts:184 -> league_members.select",
+      "supabase/functions/draft-order-notify/run.ts:230 -> league_notifications.update",
+      "supabase/functions/draft-order-notify/run.ts:260 -> league_notifications.update",
       "supabase/functions/enrich-symbols/batch.ts:181 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:195 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:232 -> category_rules.select",

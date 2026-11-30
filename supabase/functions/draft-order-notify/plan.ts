@@ -233,7 +233,7 @@ export interface ClaimWonFacts {
   row: { league_id: string; user_id: string };
   claim: ClaimRow | null;
   trade: ClaimBuyTrade | null;
-  /** The recipient still holds a seat in the league (league_members). */
+  /** The recipient's seat is ACTIVE: a league_members row with hidden_at and deleted_at both NULL. */
   isMember: boolean;
   now: Date;
 }

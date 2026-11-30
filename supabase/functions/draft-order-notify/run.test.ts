@@ -37,8 +37,14 @@ class Query {
   private patch: Row | null = null;
   private lim = Infinity;
   private orderKey: string | null = null;
+  private cols: string[] | null = null;
   constructor(private db: FakeDb, private table: string) {}
-  select(_cols?: string) { return this; }
+  select(cols?: string) { this.cols = cols ? cols.split(',').map((c) => c.trim()) : null; return this; }
+  /** ONLY the selected columns come back, as from PostgREST: a column the code reads but forgot to select is
+   * absent here too, not silently supplied by the whole stored row. */
+  private project(r: Row): Row {
+    return this.cols ? Object.fromEntries(this.cols.map((c) => [c, r[c]])) : { ...r };
+  }
   update(patch: Row) { this.patch = patch; return this; }
   eq(col: string, v: unknown) { this.filters.push((r) => r[col] === v); return this; }
   in(col: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[col])); return this; }
@@ -52,15 +58,17 @@ class Query {
       // Atomic per statement, like Postgres: match and write in one step.
       for (const r of hit) Object.assign(r, this.patch);
       this.db.writes.push({ table: this.table, patch: this.patch, matched: hit.length });
-      return { data: hit.map((r) => ({ ...r })), error: null };
+      return { data: hit.map((r) => this.project(r)), error: null };
     }
     if (this.orderKey) hit = [...hit].sort((a, b) => String(a[this.orderKey!]).localeCompare(String(b[this.orderKey!])));
-    return { data: hit.slice(0, this.lim).map((r) => ({ ...r })), error: null };
+    return { data: hit.slice(0, this.lim).map((r) => this.project(r)), error: null };
   }
   async maybeSingle() {
     await this.db.tick();
     const fault = this.patch ? this.db.updateFault?.(this.patch) : null;
     if (fault) return { data: null, error: fault }; // nothing written
+    const readFault = this.patch ? null : this.db.readFault?.(this.table);
+    if (readFault) return { data: null, error: readFault };
     const { data } = this.exec();
     return { data: data[0] ?? null, error: null };
   }
@@ -78,6 +86,8 @@ class FakeDb {
   tick = () => Promise.resolve();
   /** Return an error object to fail an UPDATE with that patch (nothing is written). */
   updateFault: ((patch: Row) => unknown) | null = null;
+  /** Return an error object to fail a single-row READ of that table. */
+  readFault: ((table: string) => unknown) | null = null;
   from(t: string) { return new Query(this, t); }
   rpc(name: string, args?: { p_notice_id?: string }) {
     if (name === 'open_due_draft_rooms') return Promise.resolve({ data: 0, error: null });
@@ -422,6 +432,10 @@ Deno.test('guard (b): a run whose row was re-claimed meanwhile does not overwrit
 const CLAIM_RUN_DATE = '2026-11-11';
 const OTHER = '00000000-0000-0000-0000-0000000000u2';
 
+/** A league_members row: active unless a test sets one of the two columns. */
+const seatRow = (user: string): Row => ({ league_id: LEAGUE, user_id: user, hidden_at: null, deleted_at: null });
+const seatOf = (db: FakeDb, user: string) => db.tables.league_members.find((m) => m.user_id === user)!;
+
 /** A filled claim (AMGN, paid by selling DIS at $187.20), its buy, the seat, and its claim_won notice. */
 function addClaimWon(db: FakeDb, id: string, o: { user?: string; claim?: Row; trade?: Row; detail?: Row; seat?: boolean } = {}) {
   const user = o.user ?? USER;
@@ -433,7 +447,7 @@ function addClaimWon(db: FakeDb, id: string, o: { user?: string; claim?: Row; tr
     status: 'won', run_date: CLAIM_RUN_DATE, buy_trade_id: buyId, ...o.claim,
   });
   (db.tables.trades ??= []).push({ id: buyId, league_id: LEAGUE, user_id: user, symbol: 'AMGN', action: 'buy', price: 187.2, ...o.trade });
-  if (o.seat !== false) (db.tables.league_members ??= []).push({ league_id: LEAGUE, user_id: user });
+  if (o.seat !== false) (db.tables.league_members ??= []).push(seatRow(user));
   db.tables.league_notifications.push({
     id, league_id: LEAGUE, user_id: user, kind: 'claim_won', created_at: new Date(T0 - 60_000).toISOString(),
     subject_user_id: null,
@@ -502,7 +516,7 @@ Deno.test('claim_won: a notice pointing at ANOTHER manager\'s claim is never sen
   db.tables.league_notifications.push({
     ...db.row('c1'), id: 'c-forged', user_id: USER, detail: { claim_id: claimId },
   });
-  db.tables.league_members.push({ league_id: LEAGUE, user_id: USER });
+  db.tables.league_members.push(seatRow(USER));
   const x = expo();
   const tk = tokensByUser();
   await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
@@ -536,6 +550,39 @@ Deno.test('claim_won: a manager who left the league is not told (skipped not_in_
   await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
   assertEquals(x.sent.length, 0);
   assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'not_in_order']);
+});
+
+// A row is NOT a seat: a manager who left a finished league keeps it with hidden_at set, and a deleted
+// account keeps it with deleted_at set (both refused by 20261211000000 claims_before_insert).
+Deno.test('claim_won: an inactive seat is not told (hidden, deleted, both); a live one is', async () => {
+  const at = new Date(T0 - 3_600_000).toISOString();
+  for (const [why, patch, told] of [
+    ['left a finished league (hidden_at)', { hidden_at: at }, false],
+    ['deleted account (deleted_at)', { deleted_at: at }, false],
+    ['both', { hidden_at: at, deleted_at: at }, false],
+    ['live seat', {}, true],
+  ] as const) {
+    const db = new FakeDb();
+    addClaimWon(db, 'c1');
+    Object.assign(seatOf(db, USER), patch);
+    const x = expo();
+    const tk = tokensByUser();
+    await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+    assertEquals(x.sent.length, told ? 1 : 0, why);
+    assertEquals(tk.asked, told ? [USER] : [], `${why}: token lookup`);
+    assertEquals([db.row('c1').push_status, db.row('c1').push_error], told ? ['sent', null] : ['skipped', 'not_in_order'], why);
+  }
+});
+
+Deno.test('claim_won: a failed seat read is lookup_failed (retried), never read as "left the league"', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1');
+  db.readFault = (table) => table === 'league_members' ? { message: 'boom' } : null;
+  const x = expo();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 0);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['pending', 'lookup_failed']);
+  assertEquals(r.outcomes, { retry_lookup_failed: 1 });
 });
 
 Deno.test('claim_won: a row left from an earlier day is not sent late (skipped superseded)', async () => {

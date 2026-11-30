@@ -177,9 +177,12 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
         if (tradeErr) return 'lookup_failed';
         trade = (t ?? null) as ClaimBuyTrade | null;
       }
+      // A row is not a seat: leaving a finished league keeps it with hidden_at set, and a deleted
+      // account keeps it with deleted_at set. Both are inactive, as in claims_before_insert
+      // (20261211000000).
       const { data: seat, error: seatErr } = await admin
         .from('league_members')
-        .select('user_id')
+        .select('user_id, hidden_at, deleted_at')
         .eq('league_id', row.league_id)
         .eq('user_id', row.user_id)
         .maybeSingle();
@@ -188,7 +191,8 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
         row: { league_id: row.league_id, user_id: row.user_id },
         claim: (claim ?? null) as ClaimRow | null,
         trade,
-        isMember: !!seat,
+        // === null on purpose: a column missing from the read sends nothing.
+        isMember: !!seat && seat.hidden_at === null && seat.deleted_at === null,
         now: new Date(now()),
       });
       if (!decision.send) return decision.outcome;
