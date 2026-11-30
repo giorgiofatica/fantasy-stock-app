@@ -41,7 +41,7 @@ Entries begin with the Recorder's first pass.
 - The checks on the purge fix (B to E) and a db-snapshot re-capture. A name for each crest, the remaining icons, and the collection screen's words.
 
 **Next** (the Orchestrator's, as reported)
-- One of two claims branches must be re-stamped before either gets a PR: both carry migration `20261212000000` (I checked both locally); see STATUS §1. Eight finished worker chats were archived.
+- **The two claims follow-ups are now open PRs, both re-stamped after the applied versions** (the shared stamp `20261212000000` is gone): #637 (claims order, `20261212300000`) and #638 (the claim-won push, `20261212400000`). The Orchestrator's tests passed on both; neither is merged or live. Their release orders are opposite (#637 database first, #638 function first; STATUS §1). Three product questions went to the Planner. Eight finished worker chats were archived.
 
 ## 2026-11-26
 
