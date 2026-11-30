@@ -29,7 +29,8 @@ Entries begin with the Recorder's first pass.
 
 **Shipped**
 - **The database filled again, to 410 MB of 500 MB, and Giorgio cleared it by hand to 44 MB** (a batched delete and `VACUUM FULL`; the same cause as 11-24, the 2-second draft sweep's run history).
-- **The lasting fix is merged and pushed (#634, 18:56:22Z, `bd9a0980`; migration `20261212200000`):** the purge now runs every 10 minutes and keeps only 1 hour of the sweep's history (7 days for the rest). **Only check A (the schedule and rules are in place) is confirmed.** The first run, the ages an hour on, and the size staying flat over days are not shown yet.
+- **The lasting fix is merged and pushed (#634, 18:56:22Z, `bd9a0980`; migration `20261212200000`):** the purge now runs every 10 minutes and keeps only 1 hour of the sweep's history (7 days for the rest). Check A (the schedule and rules) was confirmed first; **by about 19:52Z checks B and D passed too** (the latest runs delete about 308 rows each). Not yet shown: the size staying flat over several days (E), and check C on its own.
+- **The claims-order change (#637) merged at 19:43:21Z (`aa247aaf`) but is NOT applied.** Copilot found a deadlock and other gaps; a new migration (`20261212500000`) is to fix them, and Giorgio is holding every `db push` until it merges.
 
 **Merged, nothing to confirm live** (docs, research, design boards)
 - #632 (18:33:51Z, crest research), #633 (18:37:30Z, the 21 crest icons), #635 (18:45:16Z, a ruling) and #636 (19:33:01Z, boards for crest kinds and the tap-for-info screen; no app or database change).
@@ -38,10 +39,10 @@ Entries begin with the Recorder's first pass.
 - **Crest shields are coloured by kind, and tapping a crest shows its name and why you have it** (Giorgio, 2026-11-30, in the Planner's chat; `docs/PRODUCT_RULES.md`). Not built; the screen is the Design Lead's to draw.
 
 **Waiting on Giorgio**
-- The checks on the purge fix (B to E) and a db-snapshot re-capture. A name for each crest, the remaining icons, and the collection screen's words.
+- The size check on the purge fix (E) in a few days, and a db-snapshot re-capture after the claims release. His `db push` waits for the claims fixes. A name for each crest, the remaining icons, and the collection screen's words.
 
 **Next** (the Orchestrator's, as reported)
-- **The two claims follow-ups are now open PRs, both re-stamped after the applied versions** (the shared stamp `20261212000000` is gone): #637 (claims order, `20261212300000`) and #638 (the claim-won push, `20261212400000`). The Orchestrator's tests passed on both; neither is merged or live. Their release orders are opposite (#637 database first, #638 function first; STATUS §1). Three product questions went to the Planner. Eight finished worker chats were archived.
+- **The two claims follow-ups are now open PRs, both re-stamped after the applied versions** (the shared stamp `20261212000000` is gone): #637 (claims order, `20261212300000`) and #638 (the claim-won push, `20261212400000`). The Orchestrator's tests passed on both; neither is merged or live. Their release orders are opposite (#637 database first, #638 function first; STATUS §1). Three product questions went to the Planner and are now answered (its readings, in PR #639, open: a cash-paid claim gets a push, the report lists only days a claim filled, a manager who left stays refused). Eight finished worker chats were archived.
 
 ## 2026-11-26
 
