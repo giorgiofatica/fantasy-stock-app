@@ -1,5 +1,7 @@
 -- Post-push checks for 20261212300000_claims_order.sql (claims: the manager's own order, one sale
--- for two claims, the Activity and Claims report reads: Stocks tab plan part 3, points 10 and 11).
+-- for two claims, the Activity and Claims report reads: Stocks tab plan part 3, points 10 and 11)
+-- AND 20261212500000_claims_order_fixes.sql (the day picker; the commit's lock set; a void's reason;
+-- the Activity cursor over NULL times). Both are applied by the same push: run this after it.
 -- Run in the Supabase SQL editor AFTER the real `supabase db push`; submit each statement on its own.
 -- All are read-only: the effect block (F) ALWAYS ends in RAISE, so everything it writes rolls back.
 -- It is 2026-12-11-claims-checks.sql's effect block (a-g; g now sends the plan's claim_orders, which
@@ -8,10 +10,11 @@
 -- supabase/tests/claims_order.pglite.test.ts runs it once more and checks every query below.
 
 -- A. The functions this migration adds or re-creates (A2 below asserts the same) (CLAUDE.md: proacl, never the migration's word).
---    EXPECT ten rows, every prosecdef t, proconfig {"search_path=public, pg_temp"}, and proacl:
+--    EXPECT eleven rows, every prosecdef t, proconfig {"search_path=public, pg_temp"}, and proacl:
 --    claims_before_insert, claims_before_update, claims_close_order_gap
 --                                    {postgres=X/postgres}
---    cancel_claim, get_claims_report, get_league_activity, place_claim, set_claim_order
+--    cancel_claim, get_claims_report, get_claims_report_days, get_league_activity, place_claim,
+--    set_claim_order
 --                                    {postgres=X/postgres,authenticated=X/postgres}
 --    claims_run_state, commit_claims_run
 --                                    {postgres=X/postgres,service_role=X/postgres}
@@ -20,7 +23,7 @@ SELECT proname, prosecdef, proconfig, proacl
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
    AND proname IN ('claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
-                   'get_claims_report', 'get_league_activity', 'place_claim', 'set_claim_order',
+                   'get_claims_report', 'get_claims_report_days', 'get_league_activity', 'place_claim', 'set_claim_order',
                    'claims_run_state', 'commit_claims_run')
  ORDER BY proname;
 
@@ -32,6 +35,7 @@ SELECT e.proname, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
                ('claims_close_order_gap', '{postgres=X/postgres}'),
                ('cancel_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
                ('get_claims_report', '{postgres=X/postgres,authenticated=X/postgres}'),
+               ('get_claims_report_days', '{postgres=X/postgres,authenticated=X/postgres}'),
                ('get_league_activity', '{postgres=X/postgres,authenticated=X/postgres}'),
                ('place_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
                ('set_claim_order', '{postgres=X/postgres,authenticated=X/postgres}'),
@@ -77,6 +81,11 @@ HAVING min(c.claim_order) IS DISTINCT FROM 1
     OR max(c.claim_order) IS DISTINCT FROM count(*)
     OR count(DISTINCT c.claim_order) <> count(*);
 
+-- E2. trades.created_at is nullable (DEFAULT now(); record_trade_atomic never writes it). EXPECT one
+--     row, 0: no trade without a time. A non-zero count is not a fault of the reads (20261212500000
+--     pages through such rows), but says something wrote an explicit NULL: find it.
+SELECT count(*) AS trades_without_created_at FROM public.trades WHERE created_at IS NULL;
+
 -- EFFECT BLOCK
 -- F. EFFECT, as real accounts, everything rolled back. In one drafted, unfinished league with no
 --    pending claims and two active signed-in members (P and Q):
@@ -90,14 +99,18 @@ HAVING min(c.claim_order) IS DISTINCT FROM 1
 --      l. two pending claims of P naming the same sale are both accepted; the old index is gone;
 --      m. a shared place or a place of 6 is refused by the table itself (as the owner);
 --      n. from the open of the claims' run date the order is locked (claim_locked), unchanged;
+--      g. also (20261212500000, B): a claim of Q for a LATER session is row-locked by the commit;
 --      o. the commit refuses a changed place (claims_changed, claim_order) and a void with no won claim
 --         of P selling the same stock (bad_plan, void); nothing written;
 --      p. Claims report: a won claim shows with its STORED place (2) and served (1), to Q and to P;
---         P's pending, failed and cancelled claims never appear;
+--         P's pending, failed and cancelled claims never appear; the day picker lists the fill's day
+--         (its other claims still pending: the partial day), not the days without a fill (A);
 --      q. Activity: only the league's trades, no draft pick, newest first, at most 50 by default;
---      r. a signed-in stranger reads nothing from either read; anon cannot call any of the three;
---      s. the ten functions' proacl EXACTLY as A2 expects; authenticated cannot read the run's state;
---         service_role cannot call set_claim_order, cancel_claim or either read.
+--         two trades with no time are paged through once, and paging stops (D);
+--      r. a signed-in stranger reads nothing from the three reads; anon cannot call the reads or the
+--         reorder;
+--      s. the eleven functions' proacl EXACTLY as A2 expects; authenticated cannot read the run's
+--         state; service_role cannot call set_claim_order, cancel_claim or any of the three reads.
 --    The verdict is the error text: 'PASS: CLAIMS EFFECT TEST ...' or 'FAIL: CLAIMS EFFECT TEST: ...'.
 do $$
 declare
@@ -121,6 +134,13 @@ declare
   v_past   date := current_date - 3650;  -- a run date whose open has passed: the gate is shut
   v_won    uuid;
   v_txt    text;
+  v_days   date[];
+  v_f      uuid;
+  v_seen   uuid[] := '{}';
+  v_cur_at timestamptz;
+  v_cur_id uuid;
+  v_page   int;
+  v_i      int;
 begin
   -- The clock, first: it decides c's branch and which league can take a claim now.
   select s.status, s.next_open_at into v_mkt, v_next from public.market_session_status(now()) s;
@@ -250,10 +270,21 @@ begin
                                     'reason', case when c.run_date < v_run then 'missed_run' else 'effect_test' end,
                                     'detail', '{}'::jsonb))
                    from public.claims c where c.id in (select x::uuid from jsonb_array_elements_text(v_ids) x)));
+  -- (20261212500000, B) A claim of Q for a LATER session than v_run: not in the run's due set, but
+  -- the commit must lock it too (every pending claim of the league, by id: the shared lock order).
+  insert into public.claims (league_id, user_id, symbol, funded_by, run_date)
+  values (v_league, v_q, v_syms[6], 'cash', v_run + 2)
+  returning id into v_f;
   perform set_config('role', 'service_role', true);
   v_res := public.commit_claims_run(v_league, v_run, v_plan);
   if not coalesce((v_res ->> 'ok')::boolean, false) then v_fail := v_fail || ' g:commit(' || v_res::text || ')'; end if;
   perform set_config('role', 'postgres', true);
+  -- A row locked FOR UPDATE by this transaction carries this transaction's id in xmax.
+  if not exists (select 1 from public.claims c where c.id = v_f and c.status = 'pending'
+                    and c.xmax::text = (pg_current_xact_id()::text::numeric % 4294967296)::text) then
+    v_fail := v_fail || ' g:later-claim-not-locked';
+  end if;
+  delete from public.claims where id = v_f;
   select count(*) into v_n from public.claims where league_id = v_league and status = 'pending' and run_date <= v_run;
   if v_n <> 0 then v_fail := v_fail || ' g:still-pending(' || v_n || ')'; end if;
   select count(*) into v_n from public.claims_runs where league_id = v_league and run_date = v_run;
@@ -430,8 +461,43 @@ begin
   if v_n <> 0 then v_fail := v_fail || ' p:report-shows-unfilled(' || v_n || ')'; end if;
   select count(*) into v_n from public.get_claims_report(v_league, v_run);
   if v_n <> 0 then v_fail := v_fail || ' p:report-shows-failed(' || v_n || ')'; end if;
+  --    (20261212500000, A) The day picker: the day of the fill, other claims of that day still
+  --    pending (the PARTIAL day), is listed; v_run (only failed claims) and v_run + 1 (nothing filled)
+  --    are not; every listed day has a fill, counted as the owner (P's RLS hides others' claims).
+  select count(*) into v_n from public.get_claims_report_days(v_league) d where d.run_date = v_past;
+  if v_n <> 1 then v_fail := v_fail || ' p:days-misses-fill-day(' || v_n || ')'; end if;
+  select count(*) into v_n from public.get_claims_report_days(v_league) d where d.run_date in (v_run, v_run + 1);
+  if v_n <> 0 then v_fail := v_fail || ' p:days-lists-unfilled-day(' || v_n || ')'; end if;
+  select coalesce(array_agg(d.run_date), '{}') into v_days from public.get_claims_report_days(v_league) d;
+  perform set_config('role', 'postgres', true);
+  select count(*) into v_n from unnest(v_days) x(day)
+   where not exists (select 1 from public.claims c where c.league_id = v_league and c.status = 'won' and c.run_date = x.day);
+  if v_n <> 0 then v_fail := v_fail || ' p:days-without-fill(' || v_n || ')'; end if;
+  perform set_config('role', 'authenticated', true);
 
   -- q. Activity: only the league's trades (no draft pick), newest first, at most the page size.
+  --    (20261212500000, D) Two trades with NO time (as the owner): paging by (created_at, id) walks
+  --    the whole feed, NULL tail included, once, and stops.
+  perform set_config('role', 'postgres', true);
+  insert into public.trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+  values (v_league, v_p::uuid, v_syms[6], 'buy', 1, 1, 1, null), (v_league, v_p::uuid, v_syms[6], 'sell', 1, 1, 1, null);
+  select count(*) into v_i from public.trades where league_id = v_league;
+  perform set_config('role', 'authenticated', true);
+  v_page := 0;
+  loop
+    v_page := v_page + 1;
+    exit when v_page > v_i / 100 + 3;
+    select count(*), (array_agg(r.created_at order by r.k desc))[1], (array_agg(r.id order by r.k desc))[1],
+           v_seen || coalesce(array_agg(r.id), '{}')
+      into v_n, v_cur_at, v_cur_id, v_seen
+      from public.get_league_activity(v_league, v_cur_at, v_cur_id, 100)
+           with ordinality as r(id, user_id, symbol, action, quantity, price, total_value, created_at, k);
+    exit when v_n = 0;
+  end loop;
+  if v_page > v_i / 100 + 3 then v_fail := v_fail || ' q:pages-forever'; end if;
+  if cardinality(v_seen) <> v_i or (select count(distinct x) from unnest(v_seen) x) <> v_i then
+    v_fail := v_fail || ' q:paging(' || cardinality(v_seen) || ' rows, ' || v_i || ' trades)';
+  end if;
   select count(*) into v_n from public.get_league_activity(v_league) r
    where not exists (select 1 from public.trades t where t.id = r.id and t.league_id = v_league);
   if v_n <> 0 then v_fail := v_fail || ' q:not-a-trade(' || v_n || ')'; end if;
@@ -454,6 +520,7 @@ begin
   perform set_config('request.jwt.claim.sub', v_stranger, true);
   if (select count(*) from public.get_claims_report(v_league, v_past)) <> 0 then v_fail := v_fail || ' r:stranger-report'; end if;
   if (select count(*) from public.get_league_activity(v_league)) <> 0 then v_fail := v_fail || ' r:stranger-activity'; end if;
+  if (select count(*) from public.get_claims_report_days(v_league)) <> 0 then v_fail := v_fail || ' r:stranger-days'; end if;
   perform set_config('role', 'anon', true);
   begin
     perform public.get_league_activity(v_league);
@@ -463,6 +530,11 @@ begin
   begin
     perform public.get_claims_report(v_league, v_past);
     v_fail := v_fail || ' r:anon-report';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.get_claims_report_days(v_league);
+    v_fail := v_fail || ' r:anon-days';
   exception when insufficient_privilege then null;
   end;
   begin
@@ -481,6 +553,7 @@ begin
                  ('claims_close_order_gap', '{postgres=X/postgres}'),
                  ('cancel_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
                  ('get_claims_report', '{postgres=X/postgres,authenticated=X/postgres}'),
+                 ('get_claims_report_days', '{postgres=X/postgres,authenticated=X/postgres}'),
                  ('get_league_activity', '{postgres=X/postgres,authenticated=X/postgres}'),
                  ('place_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
                  ('set_claim_order', '{postgres=X/postgres,authenticated=X/postgres}'),
@@ -490,7 +563,7 @@ begin
            where n.nspname = 'public' and p.proname = e.proname
              and p.proacl::text = e.want and p.prosecdef
              and p.proconfig::text = '{"search_path=public, pg_temp"}') <> 1;
-  if v_n <> 0 then v_fail := v_fail || ' s:proacl(' || v_n || ' of 10 not exact)'; end if;
+  if v_n <> 0 then v_fail := v_fail || ' s:proacl(' || v_n || ' of 11 not exact)'; end if;
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', v_p, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', v_p, true);
@@ -516,6 +589,11 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    perform public.get_claims_report_days(v_league);
+    v_fail := v_fail || ' s:service-days';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     perform public.cancel_claim(v_league, v_syms[1]);
     v_fail := v_fail || ' s:service-cancel';
   exception when insufficient_privilege then null;
@@ -523,7 +601,7 @@ begin
   perform set_config('role', 'postgres', true);
 
   if v_fail = '' then
-    raise exception 'PASS: CLAIMS EFFECT TEST (league %, market %; 20261212300000 order, void, reads included) -- rolled back', v_league, v_mkt;
+    raise exception 'PASS: CLAIMS EFFECT TEST (league %, market %; 20261212300000 order, void, reads + 20261212500000 fixes included) -- rolled back', v_league, v_mkt;
   end if;
   raise exception 'FAIL: CLAIMS EFFECT TEST:%', v_fail;
 end $$;

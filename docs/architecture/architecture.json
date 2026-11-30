@@ -2,42 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4e3a010cd97dc594dfe8357052707a12798ccd9b",
-    "commitShort": "4e3a010c",
+    "commit": "aa247aaf628d114786a4b89606a38d6d31b83914",
+    "commitShort": "aa247aaf",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "M",
-        "path": "supabase/functions/claims-run/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/plan.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/run.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/run.ts"
-      },
-      {
-        "code": "AM",
-        "path": "supabase/migrations/20261212300000_claims_order.sql"
+        "code": "??",
+        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql"
       }
     ],
-    "timestamp": "2026-11-30T19:34:08Z",
-    "sourceHash": "sha256:ed64df452d9a39d5982030da20f8f536e98bd0ac1a1331bc05ba0072b963ec04",
+    "timestamp": "2026-11-30T19:51:05Z",
+    "sourceHash": "sha256:18987107d4887ea3e2c1ea1502c82cc04d069b326652268fd603a66f9383dd58",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-24T06:54:11Z",
-    "ageHours": 156.7,
+    "ageHours": 156.9,
     "ageDays": 6.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -4145,10 +4129,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:649",
-          "supabase/migrations/20261212300000_claims_order.sql:541"
+          "supabase/migrations/20261212300000_claims_order.sql:541",
+          "supabase/migrations/20261212500000_claims_order_fixes.sql:52"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -4158,8 +4143,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 541
+        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "line": 52
       }
     },
     {
@@ -5861,6 +5846,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261212500000_claims_order_fixes.sql:35"
+        ],
+        "latestDefinition": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.get_claims_report_days",
+      "label": "get_claims_report_days()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "line": 35
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": false,
         "searchPath": "public, pg_temp",
@@ -6076,10 +6092,11 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261212300000_claims_order.sql:828"
+          "supabase/migrations/20261212300000_claims_order.sql:828",
+          "supabase/migrations/20261212500000_claims_order_fixes.sql:347"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "redefinitions": 2
       },
       "drift": [
         {
@@ -6097,8 +6114,8 @@
       "sublabel": "not in snapshot",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 828
+        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql",
+        "line": 347
       }
     },
     {
@@ -17045,7 +17062,14 @@
         "supabase/migrations/20261212300000_claims_order.sql:645",
         "supabase/migrations/20261212300000_claims_order.sql:661",
         "supabase/migrations/20261212300000_claims_order.sql:676",
-        "supabase/migrations/20261212300000_claims_order.sql:733"
+        "supabase/migrations/20261212300000_claims_order.sql:733",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:107",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:116",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:126",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:169",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:187",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:202",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:259"
       ]
     },
     {
@@ -17059,7 +17083,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:690",
-        "supabase/migrations/20261212300000_claims_order.sql:584"
+        "supabase/migrations/20261212300000_claims_order.sql:584",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:95"
       ]
     },
     {
@@ -17073,7 +17098,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:879",
-        "supabase/migrations/20261212300000_claims_order.sql:802"
+        "supabase/migrations/20261212300000_claims_order.sql:802",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:328"
       ]
     },
     {
@@ -17087,7 +17113,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:865",
-        "supabase/migrations/20261212300000_claims_order.sql:788"
+        "supabase/migrations/20261212300000_claims_order.sql:788",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:314"
       ]
     },
     {
@@ -17105,7 +17132,10 @@
         "supabase/migrations/20261211000000_claims.sql:830",
         "supabase/migrations/20261212300000_claims_order.sql:693",
         "supabase/migrations/20261212300000_claims_order.sql:741",
-        "supabase/migrations/20261212300000_claims_order.sql:744"
+        "supabase/migrations/20261212300000_claims_order.sql:744",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:219",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:267",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:270"
       ]
     },
     {
@@ -17123,7 +17153,10 @@
         "supabase/migrations/20261211000000_claims.sql:874",
         "supabase/migrations/20261212300000_claims_order.sql:610",
         "supabase/migrations/20261212300000_claims_order.sql:731",
-        "supabase/migrations/20261212300000_claims_order.sql:797"
+        "supabase/migrations/20261212300000_claims_order.sql:797",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:134",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:257",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:323"
       ]
     },
     {
@@ -17137,7 +17170,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:874",
-        "supabase/migrations/20261212300000_claims_order.sql:797"
+        "supabase/migrations/20261212300000_claims_order.sql:797",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:323"
       ]
     },
     {
@@ -17151,7 +17185,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:875",
-        "supabase/migrations/20261212300000_claims_order.sql:798"
+        "supabase/migrations/20261212300000_claims_order.sql:798",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:324"
       ]
     },
     {
@@ -18225,6 +18260,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.get_claims_report_days->tbl.claims",
+      "from": "pg.get_claims_report_days",
+      "to": "tbl.claims",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:38"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.get_claims_report->tbl.claims",
       "from": "pg.get_claims_report",
       "to": "tbl.claims",
@@ -18501,7 +18549,8 @@
       "payload": "SELECT trades (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261212300000_claims_order.sql:832"
+        "supabase/migrations/20261212300000_claims_order.sql:832",
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:351"
       ]
     },
     {
@@ -26847,6 +26896,16 @@
       "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
     },
     {
+      "node": "pg.get_claims_report_days",
+      "label": "get_claims_report_days()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
       "node": "pg.get_league_activity",
       "label": "get_league_activity()",
       "groupKey": "existence",
@@ -27682,10 +27741,20 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.get_claims_report_days",
+      "label": "get_claims_report_days()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261212500000_claims_order_fixes.sql:35",
+      "outbound": [
+        "tbl.claims"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.get_league_activity",
       "label": "get_league_activity()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:828",
+      "source": "supabase/migrations/20261212500000_claims_order_fixes.sql:347",
       "outbound": [
         "tbl.trades"
       ],
@@ -28177,6 +28246,12 @@
       "resolve": "Re-capture the snapshot, or confirm the migration was applied."
     },
     {
+      "scope": "pg.get_claims_report_days",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -28275,13 +28350,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 381,
-    "edges": 926,
+    "nodes": 382,
+    "edges": 927,
     "flows": 7,
-    "drift": 43,
-    "driftHigh": 6,
-    "deadCode": 71,
-    "unverified": 21
+    "drift": 44,
+    "driftHigh": 7,
+    "deadCode": 72,
+    "unverified": 22
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -28963,7 +29038,8 @@
       "20261211000001_schedule_claims_run.sql",
       "20261212100000_symbols_list_drop_held_at.sql",
       "20261212200000_purge_cron_run_details_sweep_1h.sql",
-      "20261212300000_claims_order.sql"
+      "20261212300000_claims_order.sql",
+      "20261212500000_claims_order_fixes.sql"
     ],
     "config": [
       "claims-run=false",

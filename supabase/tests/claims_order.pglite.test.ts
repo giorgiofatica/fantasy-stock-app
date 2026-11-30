@@ -23,6 +23,12 @@
  *     is bad_plan; a stale claimant-free plan is refused;
  *   - ACTIVITY: the league's trades only (no draft pick), newest first, keyset pages with no gap and
  *     no repeat, limit clamped; members only; anon refused;
+ *   - CLAIMS REPORT DAYS (20261212500000 A, plan point 12): only days with a FILL, newest first; a
+ *     day of lost / failed / void claims only is absent; a partial day (one fill, the rest pending)
+ *     is listed and stays listed as the rest settle; members only; anon refused;
+ *   - 20261212500000 B: the commit row-locks every pending claim of the league, a later-dated one
+ *     too (the lock SET: PGlite's one connection cannot stage the deadlock itself); C: a void must
+ *     say sale_used; D: Activity pages through trades with no created_at, once, and stops;
  *   - CLAIMS REPORT: that day's FILLED claims only, in the order served, with the place STORED at the
  *     run (not the current order), what was bought and sold; nothing pending, lost, failed or void,
  *     the claimant included; members only; anon refused;
@@ -205,7 +211,7 @@ async function suite(t: Deno.TestContext) {
                            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                           where n.nspname = 'public' and proname in (
                             'claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
-                            'get_claims_report', 'get_league_activity', 'place_claim', 'set_claim_order',
+                            'get_claims_report', 'get_claims_report_days', 'get_league_activity', 'place_claim', 'set_claim_order',
                             'claims_run_state', 'commit_claims_run')
                           order by proname`);
     const SP = '{"search_path=public, pg_temp"}';
@@ -220,6 +226,7 @@ async function suite(t: Deno.TestContext) {
       ['claims_run_state', true, SP, SR],
       ['commit_claims_run', true, SP, SR],
       ['get_claims_report', true, SP, AUTH],
+      ['get_claims_report_days', true, SP, AUTH],
       ['get_league_activity', true, SP, AUTH],
       ['place_claim', true, SP, AUTH],
       ['set_claim_order', true, SP, AUTH],
@@ -227,7 +234,8 @@ async function suite(t: Deno.TestContext) {
     // anon and service_role cannot call the three member functions.
     for (const role of ['anon', 'service_role'] as const) {
       for (const call of [`select public.set_claim_order('${L1}', array[]::text[])`, `select * from public.get_league_activity('${L1}')`,
-                          `select * from public.get_claims_report('${L1}', current_date)`]) {
+                          `select * from public.get_claims_report('${L1}', current_date)`,
+                          `select * from public.get_claims_report_days('${L1}')`]) {
         const e = await refusal(() => as(role, A, () => q(call)));
         assert(e.message.includes('permission denied for function'), `${role}: ${call}: ${e.message}`);
       }
@@ -254,11 +262,12 @@ async function suite(t: Deno.TestContext) {
     const sql = await Deno.readTextFile(CHECKS_URL);
     const stmts = sql.slice(0, sql.indexOf('-- EFFECT BLOCK')).split(/;\s*\n/).map((s) => s.replace(/^(\s*--[^\n]*\n)+/g, '').trim())
       .filter((s) => /^select/i.test(s));
-    assertEquals(stmts.length, 7, 'A, A2, B (two), C, D, E');
+    assertEquals(stmts.length, 8, 'A, A2, B (two), C, D, E, E2');
     const out: Row[][] = [];
     for (const s of stmts) out.push(await q(s));
-    const [a, a2, bIdx, bCons, c, d, e] = out;
-    assertEquals(a.length, 10, 'A: ten functions');
+    const [a, a2, bIdx, bCons, c, d, e, e2] = out;
+    assertEquals(e2.map((r: Row) => Number(r.trades_without_created_at)), [0], 'E2: no trade without a time');
+    assertEquals(a.length, 11, 'A: eleven functions');
     assertEquals(a2, [], 'A2: every proacl exactly as expected');
     assert(a.every((r: Row) => r.prosecdef === true && !String(r.proacl).includes('anon') && !/[{,]=/.test(String(r.proacl))), 'A: definer, no anon, no PUBLIC');
     assert(!bIdx.some((r: Row) => r.indexname === 'claims_one_pending_per_sale'), 'B: index gone');
@@ -480,7 +489,15 @@ async function suite(t: Deno.TestContext) {
     assertEquals((await place(B, L4, 'XA', 'BBB')).ok, true);
     assertEquals((await place(B, L4, 'XB', 'BBB')).ok, true);
     assertEquals((await reorder(B, L4, ['XB', 'XA'])).ok, true);
-    assertEquals(await commit(L4, run, await makePlan(L4, run, { XA: 50, XB: 60, BBB: 90 })), { ok: true, won: 1, lost: 0, failed: 0, missed: 0, void: 1 });
+    const honest = await makePlan(L4, run, { XA: 50, XB: 60, BBB: 90 });
+    // (20261212500000, C) A void that IS backed by an earlier fill, but carries another reason: refused.
+    const wrongReason = structuredClone(honest);
+    wrongReason.outcomes.find((o) => o.status === 'void')!.reason = 'waiver_order';
+    assertEquals((await commit(L4, run, wrongReason)).detail, 'void', 'a void says sale_used, or it is no void');
+    const noReason = structuredClone(honest);
+    noReason.outcomes.find((o) => o.status === 'void')!.reason = null;
+    assertEquals((await commit(L4, run, noReason)).detail, 'outcomes', 'no reason at all: refused earlier, as any unfilled outcome');
+    assertEquals(await commit(L4, run, honest), { ok: true, won: 1, lost: 0, failed: 0, missed: 0, void: 1 });
     assertEquals([(await claimRow(L4, B, 'XB')).status, (await claimRow(L4, B, 'XA')).status], ['won', 'void'], 'the manager\'s order decided');
   });
 
@@ -529,6 +546,32 @@ async function suite(t: Deno.TestContext) {
     await q(`delete from league_members where league_id = $1 and user_id = $2`, [L2, A]); // A stays a member of L1
     assertEquals((await activity(A, L2)).length, 0, 'not a member of L2 any more');
     assertEquals((await activity(C, L2)).length, 2, 'a member of L2 reads its trades');
+    // (20261212500000, D) trades.created_at is nullable. Three trades with NO time: they come last (as
+    // -infinity), and paging by the row's own (created_at, id), NULL included, walks every row once
+    // and stops. The old cursor read (NULL, id) as "no cursor" and restarted from the top, forever.
+    for (const sym of ['XG', 'XH', 'XI']) {
+      await q(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+               values ($1, $2::uuid, $3, 'buy', 1, 10, 10, null)`, [L1, A, sym]);
+    }
+    const withNull = await q(`select id::text from trades where league_id = $1
+                               order by coalesce(created_at, '-infinity') desc, id desc`, [L1]);
+    assertEquals(withNull.length, 8);
+    const walked: string[] = [];
+    let cur: Row = null;
+    let pages = 0;
+    for (; pages < 20; pages++) {
+      const page = await activity(B, L1, cur ? cur.cat : null, cur ? cur.id : null, 2);
+      if (page.length === 0) break;
+      walked.push(...page.map((r: Row) => r.id));
+      cur = page[page.length - 1];
+    }
+    assert(pages < 20, 'paging stops');
+    assertEquals(walked, withNull.map((r: Row) => r.id), 'every row once, the NULL tail last, in order');
+    assertEquals((await activity(B, L1, null, null, 100)).slice(-3).map((r: Row) => r.cat), [null, null, null]);
+    // A cursor INSIDE the NULL tail: only the NULL rows below that id.
+    const tail = withNull.slice(-3).map((r: Row) => r.id);
+    assertEquals((await activity(B, L1, null, tail[0], 100)).map((r: Row) => r.id), tail.slice(1));
+    await q(`delete from trades where league_id = $1 and created_at is null`, [L1]);
   });
 
   await t.step('CLAIMS REPORT: the day\'s FILLED claims only, in the order served, with the place stored at the run', async () => {
@@ -570,6 +613,86 @@ async function suite(t: Deno.TestContext) {
     assertEquals(await report(A, L1, '2026-01-02'), []);
   });
 
+  await t.step('CLAIMS REPORT DAYS: only days with a FILL, newest first; a partial day is listed and never drops out', async () => {
+    const days = (sub: string | null, lg: string) =>
+      as('authenticated', sub, async () => (await q(`select run_date::text d from public.get_claims_report_days($1)`, [lg])).map((r: Row) => r.d));
+    const truthOf = async (lg: string) =>
+      (await q(`select distinct run_date::text d from claims where league_id = $1 and status = 'won' order by d desc`, [lg])).map((r: Row) => r.d);
+    // The real runs: L1 and L2 each filled at least one claim on their run day.
+    const runL1 = (await one(`select run_date::text d from claims_runs where league_id = $1`, [L1])).d;
+    assertEquals(await days(B, L1), [runL1]);
+    // Exactly the columns asked for: the day, nothing else.
+    assertEquals(Object.keys((await as('authenticated', B, () => q(`select * from public.get_claims_report_days($1)`, [L1])))[0]), ['run_date']);
+    // A run day where nothing filled (lost, failed, void, all three by hand as the owner): NOT listed,
+    // since listing it would tell the league that someone claimed and did not get it.
+    const settle = (lg: string, user: string, sym: string, status: string, extra = '') =>
+      q(`update claims set status = $4, reason = case when $4 = 'won' then null else 'test' end, pending_slot = null, resolved_at = now()${extra}
+          where league_id = $1 and user_id = $2 and symbol = $3 and status = 'pending'`, [lg, user, sym, status]);
+    const claimOn = (lg: string, user: string, sym: string, day: string) =>
+      q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, $3, 'cash', $4::date)`, [lg, user, sym, day]);
+    const LOSTDAY = '2026-12-01';
+    await claimOn(L1, A, 'XF', LOSTDAY);
+    await claimOn(L1, B, 'XF', LOSTDAY);
+    await claimOn(L1, C, 'XG', LOSTDAY);
+    await settle(L1, A, 'XF', 'lost');
+    await settle(L1, B, 'XF', 'failed');
+    await settle(L1, C, 'XG', 'void');
+    assertEquals(await days(B, L1), [runL1], 'a day of lost / failed / void claims only is absent');
+    // THE PARTIAL DAY: one claim of the day has filled while the others are still pending (as mid-run).
+    const PARTIAL = '2026-12-02';
+    await claimOn(L1, A, 'XH', PARTIAL);
+    await claimOn(L1, B, 'XH', PARTIAL);
+    await claimOn(L1, C, 'XI', PARTIAL);
+    assertEquals(await days(B, L1), [runL1], 'all pending: not listed');
+    await settle(L1, C, 'XI', 'won', `, buy_trade_id = gen_random_uuid(), outcome = '{"position": 1, "served": 1}'`);
+    assertEquals(await days(B, L1), [PARTIAL, runL1].sort().reverse(), 'one fill, the rest pending: listed');
+    // The rest settle without filling: the day STAYS (the list only grows; it never flickers out).
+    await settle(L1, A, 'XH', 'won', `, buy_trade_id = gen_random_uuid(), outcome = '{"position": 2, "served": 2}'`);
+    assertEquals(await days(B, L1), [PARTIAL, runL1].sort().reverse());
+    await settle(L1, B, 'XH', 'lost');
+    assertEquals(await days(B, L1), [PARTIAL, runL1].sort().reverse(), 'still listed after every claim of the day settled');
+    assertEquals(await days(B, L1), await truthOf(L1), 'exactly the days with a won claim, newest first');
+    // The report agrees with the picker: every listed day has at least one row, the unlisted day none.
+    for (const d of await days(B, L1)) {
+      assert((await as('authenticated', B, () => q(`select 1 from public.get_claims_report($1, $2::date)`, [L1, d]))).length > 0, d);
+    }
+    assertEquals(await as('authenticated', B, () => q(`select 1 from public.get_claims_report($1, $2::date)`, [L1, LOSTDAY])), []);
+    // Members only: an outsider gets no rows (the same shape as get_claims_report); anon cannot call it.
+    assertEquals(await days(X, L1), []);
+    assertEquals(await days(null, L1), [], 'signed in as nobody: no rows');
+    const e = await refusal(() => as('anon', null, () => q(`select * from public.get_claims_report_days($1)`, [L1])));
+    assert(e.message.includes('permission denied for function'), e.message);
+    // Another league's days are its own.
+    assertEquals(await days(C, L2), await truthOf(L2));
+    assert(!(await days(C, L2)).includes(PARTIAL));
+  });
+
+  await t.step('THE COMMIT locks EVERY pending claim of the league (B): a claim for a later session too', async () => {
+    // PGlite is ONE connection, so the deadlock Copilot described (a reorder holding a later-dated
+    // claim F and waiting on a due claim D, while the commit holds D and its gap trigger waits on F)
+    // cannot be staged here. What it needs is the LOCK SET, and that can be read: a row this
+    // transaction locked FOR UPDATE carries this transaction's id in xmax.
+    await q(`delete from claims where league_id = $1 and status = 'pending'`, [L1]);
+    const D0 = '2027-01-04';
+    await q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XJ', 'cash', $3::date)`, [L1, B, D0]);
+    // C's claim is for a LATER session: not due, not in the plan, no gap trigger touches it.
+    await q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XG', 'cash', '2027-01-06')`, [L1, C]);
+    const plan = await makePlan(L1, D0, { XJ: 10 }); // B's claim fills
+    assertEquals(plan.claim_ids.length, 1, 'only the due claim is in the plan');
+    await db.exec('begin');
+    try {
+      const r = (await one(`select public.commit_claims_run($1, $2::date, $3) r`, [L1, D0, JSON.stringify(plan)])).r;
+      assertEquals(r.ok, true, JSON.stringify(r));
+      const locked = await q(`select symbol, status, xmax::text = (pg_current_xact_id()::text::numeric % 4294967296)::text as mine
+                                from claims where league_id = $1 and run_date in ($2::date, '2027-01-06') order by symbol`, [L1, D0]);
+      assertEquals(locked.map((x: Row) => [x.symbol, x.status, x.mine]), [['XG', 'pending', true], ['XJ', 'won', true]],
+        'the later-dated claim, untouched by the commit, is nonetheless row-locked by it');
+    } finally {
+      await db.exec('rollback');
+    }
+    await q(`delete from claims where league_id = $1 and status = 'pending'`, [L1]);
+  });
+
   await t.step('the checks SQL effect block says PASS and rolls back', async () => {
     const sql = await Deno.readTextFile(CHECKS_URL);
     const effect = sql.slice(sql.indexOf('-- EFFECT BLOCK'));
@@ -578,7 +701,7 @@ async function suite(t: Deno.TestContext) {
     const before = await one(`select (select count(*)::int from claims) c, (select count(*)::int from trades) t, (select count(*)::int from claims_runs) r`);
     const r = await refusal(() => db.exec(effect));
     assert(r.message.startsWith('PASS'), r.message);
-    assert(r.message.includes('20261212300000 order, void, reads included'), r.message);
+    assert(r.message.includes('20261212300000 order, void, reads + 20261212500000 fixes included'), r.message);
     assertEquals(await one(`select (select count(*)::int from claims) c, (select count(*)::int from trades) t, (select count(*)::int from claims_runs) r`), before, 'rolled back');
   });
 }
