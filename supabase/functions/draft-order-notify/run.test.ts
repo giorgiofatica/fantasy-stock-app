@@ -37,8 +37,14 @@ class Query {
   private patch: Row | null = null;
   private lim = Infinity;
   private orderKey: string | null = null;
+  private cols: string[] | null = null;
   constructor(private db: FakeDb, private table: string) {}
-  select(_cols?: string) { return this; }
+  select(cols?: string) { this.cols = cols ? cols.split(',').map((c) => c.trim()) : null; return this; }
+  /** ONLY the selected columns come back, as from PostgREST: a column the code reads but forgot to select is
+   * absent here too, not silently supplied by the whole stored row. */
+  private project(r: Row): Row {
+    return this.cols ? Object.fromEntries(this.cols.map((c) => [c, r[c]])) : { ...r };
+  }
   update(patch: Row) { this.patch = patch; return this; }
   eq(col: string, v: unknown) { this.filters.push((r) => r[col] === v); return this; }
   in(col: string, vs: unknown[]) { this.filters.push((r) => vs.includes(r[col])); return this; }
@@ -52,15 +58,17 @@ class Query {
       // Atomic per statement, like Postgres: match and write in one step.
       for (const r of hit) Object.assign(r, this.patch);
       this.db.writes.push({ table: this.table, patch: this.patch, matched: hit.length });
-      return { data: hit.map((r) => ({ ...r })), error: null };
+      return { data: hit.map((r) => this.project(r)), error: null };
     }
     if (this.orderKey) hit = [...hit].sort((a, b) => String(a[this.orderKey!]).localeCompare(String(b[this.orderKey!])));
-    return { data: hit.slice(0, this.lim).map((r) => ({ ...r })), error: null };
+    return { data: hit.slice(0, this.lim).map((r) => this.project(r)), error: null };
   }
   async maybeSingle() {
     await this.db.tick();
     const fault = this.patch ? this.db.updateFault?.(this.patch) : null;
     if (fault) return { data: null, error: fault }; // nothing written
+    const readFault = this.patch ? null : this.db.readFault?.(this.table);
+    if (readFault) return { data: null, error: readFault };
     const { data } = this.exec();
     return { data: data[0] ?? null, error: null };
   }
@@ -78,6 +86,8 @@ class FakeDb {
   tick = () => Promise.resolve();
   /** Return an error object to fail an UPDATE with that patch (nothing is written). */
   updateFault: ((patch: Row) => unknown) | null = null;
+  /** Return an error object to fail a single-row READ of that table. */
+  readFault: ((table: string) => unknown) | null = null;
   from(t: string) { return new Query(this, t); }
   rpc(name: string, args?: { p_notice_id?: string }) {
     if (name === 'open_due_draft_rooms') return Promise.resolve({ data: 0, error: null });
@@ -413,4 +423,214 @@ Deno.test('guard (b): a run whose row was re-claimed meanwhile does not overwrit
   assertEquals(r.outcomes, { settle_lost: 1 }, 'a lost settle is its own outcome, not settle_failed');
   assertEquals(db.row('n1').push_status, 'sending', 'A overwrote a newer claim it does not own');
   assertEquals(db.row('n1').push_attempts, 2);
+});
+
+// ---------------------------------------------------------------------------
+// 8. claim_won (20261211000000): the claim that FILLED, and nothing else
+// ---------------------------------------------------------------------------
+// T0 is 2026-11-11 14:00 ET, so a claim run on '2026-11-11' is "this morning".
+const CLAIM_RUN_DATE = '2026-11-11';
+const OTHER = '00000000-0000-0000-0000-0000000000u2';
+
+/** A league_members row: active unless a test sets one of the two columns. */
+const seatRow = (user: string): Row => ({ league_id: LEAGUE, user_id: user, hidden_at: null, deleted_at: null });
+const seatOf = (db: FakeDb, user: string) => db.tables.league_members.find((m) => m.user_id === user)!;
+
+/** A filled claim (AMGN, paid by selling DIS at $187.20), its buy, the seat, and its claim_won notice. */
+function addClaimWon(db: FakeDb, id: string, o: { user?: string; claim?: Row; trade?: Row; detail?: Row; seat?: boolean } = {}) {
+  const user = o.user ?? USER;
+  const n = db.tables.league_notifications.length;
+  const claimId = `00000000-0000-4000-8000-${String(100000000000 + n)}`;
+  const buyId = `00000000-0000-4000-9000-${String(100000000000 + n)}`;
+  (db.tables.claims ??= []).push({
+    id: claimId, league_id: LEAGUE, user_id: user, symbol: 'AMGN', sell_symbol: 'DIS', funded_by: 'sale',
+    status: 'won', run_date: CLAIM_RUN_DATE, buy_trade_id: buyId, ...o.claim,
+  });
+  (db.tables.trades ??= []).push({ id: buyId, league_id: LEAGUE, user_id: user, symbol: 'AMGN', action: 'buy', price: 187.2, ...o.trade });
+  if (o.seat !== false) (db.tables.league_members ??= []).push(seatRow(user));
+  db.tables.league_notifications.push({
+    id, league_id: LEAGUE, user_id: user, kind: 'claim_won', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null,
+    // What commit_claims_run writes: the plan's detail + the trade facts + these keys.
+    detail: { position: 1, slot: null, price: 187.2, claim_id: claimId, symbol: 'AMGN', sell_symbol: 'DIS', run_date: CLAIM_RUN_DATE, ...o.detail },
+    push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  return { claimId, buyId };
+}
+
+/** A token per user, so a push to the wrong device is visible. */
+function tokensByUser() {
+  const asked: string[] = [];
+  const fn = (_admin: unknown, userId: string) => {
+    asked.push(userId);
+    return Promise.resolve({ token: `ExponentPushToken[${userId}]`, enabled: true, lookupFailed: false });
+  };
+  return { fn, asked };
+}
+
+Deno.test('claim_won: the approved words, from the buy trade, to the claimant\'s own device, settled sent', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1');
+  const x = expo();
+  const tk = tokensByUser();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+  assertEquals(x.sent.length, 1);
+  assertEquals(x.sent[0].token, `ExponentPushToken[${USER}]`);
+  assertEquals(tk.asked, [USER]);
+  assertEquals(x.sent[0].msg, {
+    title: 'AMGN is yours',
+    body: '$187.20 at the open · paid by selling DIS',
+    data: { type: 'claim_won', screen: 'league', league_id: LEAGUE },
+  });
+  assertEquals(x.sent[0].opts, { timeoutMs: PUSH_TIMEOUT_MS });
+  assertEquals(db.row('c1').push_status, 'sent');
+  assertEquals(r.outcomes, { sent: 1 });
+});
+
+Deno.test('claim_won: the fill price is trades.price, never the notice\'s detail', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { trade: { price: '201.05' }, detail: { price: 1, symbol: 'EVIL', sell_symbol: 'EVIL' } });
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 1);
+  assertEquals([x.sent[0].msg.title, x.sent[0].msg.body], ['AMGN is yours', '$201.05 at the open · paid by selling DIS']);
+});
+
+Deno.test('claim_won: two claimants in one league each get only their own push', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1');
+  addClaimWon(db, 'c2', { user: OTHER, claim: { symbol: 'SHOP' }, trade: { symbol: 'SHOP', price: 142.8 } });
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokensByUser().fn as never, now: () => T0 });
+  const got = x.sent.map((s) => [s.token, s.msg.title, s.msg.body]).sort();
+  assertEquals(got, [
+    [`ExponentPushToken[${USER}]`, 'AMGN is yours', '$187.20 at the open · paid by selling DIS'],
+    [`ExponentPushToken[${OTHER}]`, 'SHOP is yours', '$142.80 at the open · paid by selling DIS'],
+  ].sort());
+});
+
+Deno.test('claim_won: a notice pointing at ANOTHER manager\'s claim is never sent (skipped superseded)', async () => {
+  const db = new FakeDb();
+  const { claimId } = addClaimWon(db, 'c1', { user: OTHER });
+  // A notice to USER that carries OTHER's claim id.
+  db.tables.league_notifications.push({
+    ...db.row('c1'), id: 'c-forged', user_id: USER, detail: { claim_id: claimId },
+  });
+  db.tables.league_members.push(seatRow(USER));
+  const x = expo();
+  const tk = tokensByUser();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+  assertEquals(db.row('c-forged').push_status, 'skipped');
+  assertEquals(db.row('c-forged').push_error, 'superseded');
+  assert(!tk.asked.includes(USER), 'USER\'s token was looked up for OTHER\'s claim');
+  assertEquals(x.sent.map((s) => s.token), [`ExponentPushToken[${OTHER}]`], 'only OTHER\'s own notice is sent, to OTHER');
+});
+
+Deno.test('claim_won: no claim id, a lost claim, a buy that is not the claim\'s: skipped, nothing sent', async () => {
+  for (const [why, setup] of [
+    ['no claim_id in detail', (db: FakeDb) => addClaimWon(db, 'c1', { detail: { claim_id: undefined } })],
+    ['claim_id not a uuid', (db: FakeDb) => addClaimWon(db, 'c1', { detail: { claim_id: 'x,or(1=1)' } })],
+    ['claim status lost', (db: FakeDb) => addClaimWon(db, 'c1', { claim: { status: 'lost' } })],
+    ['buy is a sell', (db: FakeDb) => addClaimWon(db, 'c1', { trade: { action: 'sell' } })],
+    ['buy of another stock', (db: FakeDb) => addClaimWon(db, 'c1', { trade: { symbol: 'DIS' } })],
+  ] as const) {
+    const db = new FakeDb();
+    setup(db);
+    const x = expo();
+    await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+    assertEquals(x.sent.length, 0, why);
+    assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'superseded'], why);
+  }
+});
+
+Deno.test('claim_won: a manager who left the league is not told (skipped not_in_order)', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { seat: false });
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 0);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'not_in_order']);
+});
+
+// A row is NOT a seat: a manager who left a finished league keeps it with hidden_at set, and a deleted
+// account keeps it with deleted_at set (both refused by 20261211000000 claims_before_insert).
+Deno.test('claim_won: an inactive seat is not told (hidden, deleted, both); a live one is', async () => {
+  const at = new Date(T0 - 3_600_000).toISOString();
+  for (const [why, patch, told] of [
+    ['left a finished league (hidden_at)', { hidden_at: at }, false],
+    ['deleted account (deleted_at)', { deleted_at: at }, false],
+    ['both', { hidden_at: at, deleted_at: at }, false],
+    ['live seat', {}, true],
+  ] as const) {
+    const db = new FakeDb();
+    addClaimWon(db, 'c1');
+    Object.assign(seatOf(db, USER), patch);
+    const x = expo();
+    const tk = tokensByUser();
+    await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+    assertEquals(x.sent.length, told ? 1 : 0, why);
+    assertEquals(tk.asked, told ? [USER] : [], `${why}: token lookup`);
+    assertEquals([db.row('c1').push_status, db.row('c1').push_error], told ? ['sent', null] : ['skipped', 'not_in_order'], why);
+  }
+});
+
+Deno.test('claim_won: a failed seat read is lookup_failed (retried), never read as "left the league"', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1');
+  db.readFault = (table) => table === 'league_members' ? { message: 'boom' } : null;
+  const x = expo();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 0);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['pending', 'lookup_failed']);
+  assertEquals(r.outcomes, { retry_lookup_failed: 1 });
+});
+
+Deno.test('claim_won: a row left from an earlier day is not sent late (skipped superseded)', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { claim: { run_date: '2026-11-10' } });
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 0);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'superseded']);
+});
+
+Deno.test('claim_won: a cash-paid fill is sent "$187.20 at the open" to the claimant, settled sent', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { claim: { funded_by: 'cash', sell_symbol: null }, detail: { sell_symbol: null } });
+  const x = expo();
+  const tk = tokensByUser();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+  assertEquals(x.sent.map((s) => [s.token, s.msg.title, s.msg.body]), [
+    [`ExponentPushToken[${USER}]`, 'AMGN is yours', '$187.20 at the open'],
+  ]);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['sent', null]);
+  assertEquals(r.outcomes, { sent: 1 });
+});
+
+Deno.test('claim_won: paid by a sale with no stock sold: skipped inconsistent_claim, never worded as cash', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { claim: { funded_by: 'sale', sell_symbol: null } });
+  const x = expo();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.length, 0);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'inconsistent_claim']);
+  assertEquals(r.outcomes, { skipped: 1 });
+});
+
+Deno.test('claim_won alongside the existing kinds: each kind delivered as before, in one run', async () => {
+  const db = new FakeDb();
+  addDraftStarted(db, 'n1');
+  addRenewal(db, 'r1');
+  addClaimWon(db, 'c1');
+  const x = expo();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  const byKind = Object.fromEntries(x.sent.map((s) => [String(s.msg.data?.type), [s.msg.title, s.msg.body]]));
+  assertEquals(byKind, {
+    draft_started: ['League A', 'The draft has started. You pick 3rd.'],
+    renewal_invite: ['League A', byKind.renewal_invite[1]],
+    claim_won: ['AMGN is yours', '$187.20 at the open · paid by selling DIS'],
+  });
+  assert(String(byKind.renewal_invite[1]).length > 0);
+  assertEquals(r.outcomes, { sent: 3 });
+  for (const id of ['n1', 'r1', 'c1']) assertEquals(db.row(id).push_status, 'sent', id);
 });
