@@ -2553,6 +2553,27 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       bears can be told from the dog at the smallest size, by the ears; that the face
       keeps its smile at that size on a phone; and that the walking bear reads as a bear
       only on a second look. The Design Lead and the Planner recommended B.
+  - **Shields are coloured by kind, and tapping a crest says what it is** (2026-11-30,
+    typed in the Planner's chat on the Design Lead's board of the full set,
+    `#call-crest-set`: "color by kind. Also, in the like crest screen thing that we do, you
+    should be able to like click on it and see the name of the crest and then like why you
+    got it also. So there should be some sort of information for the user to know what
+    these crests mean.").
+    - **Colour by kind.** The board drew all 21 on one dark-blue shield, so that the icon's
+      shape alone tells two crests apart. He was asked: one colour for all, or a colour
+      for each of the kinds. A shield's colour now says which kind a crest is (a first,
+      in season, end of season, across seasons; the standard one apart). The icon still
+      does the telling apart, so nothing depends on seeing the colour.
+    - **Tapping a crest shows its name and why you have it.** On the Crests screen, a tap
+      on a crest opens what it is: its name, and for one you hold, why you got it; for one
+      you do not, what earns it. This changes the board he picked on 2026-11-25, where a
+      tap on a held crest wore it at once: wearing a crest is now a step inside what the
+      tap opens. How it looks is the Design Lead's to draw and his to pick.
+    - The Planner's reading of "why you got it": more than the general rule where the
+      record has it, such as the league and the week or season it was earned in. So the
+      server keeps that with each crest a manager holds.
+    - **Not answered:** whether the icons themselves are approved. The board named three
+      weaker ones (the seven-point star, the globe, the dog's face).
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
