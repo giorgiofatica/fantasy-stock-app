@@ -2381,6 +2381,200 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
 - **One no-league empty state on every tab** (Home, Matchup, League, Portfolio): Create a
   league / Join with a code (recommendation taken).
 
+- **How onboarding moves: two of four moments picked** (2026-11-25, typed in the Planner's
+  chat in answer to the Design Lead's moving board `#call-ob-moments`, which showed four
+  moments of the invited path in two versions each: "1b / 2b / i dont get 3 and its purpose
+  / what about the progress bar up top? if that gets added to this screen then the sideways
+  motion."). The Design Lead recommended A for all four.
+  - **1, the arrival: B.** The inviter's mark drops in with a ripple, then the heading,
+    then the buttons (about a second). A (the three in order, 0.8 s) was not picked.
+  - **2, the username: B.** The letters shuffle and lock from left to right. A (the name
+    spins like a reel) was not picked. Either way the roll lasts only as long as the name
+    takes to arrive and then settles.
+  - **3, taking your seat: not picked.** He asked what it is for.
+  - **4, between steps: not picked.** He asked about a progress bar at the top, and said
+    that if one is added, the steps should move sideways. There is no progress bar on
+    these screens today; the board has the league's name at the top. So this goes back to
+    the Design Lead to draw with a bar and a sideways move, beside the version without.
+  - **Not answered:** whether "Change" on the username screen rolls another name (the
+    board) or opens the field for typing (today, as approved on 2026-10-14).
+
+- **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
+  Planner's chat in answer to a drawing of two options: "B"). It came from his review of a
+  screen recording of another app's onboarding (Pure: Poker & Mahjong; the recording is kept
+  with the references, not in the repo), of which he said: "i didnt love some of the friction
+  but the experience felt cool. Good transitions and good use of animations as well (eg the
+  treasure reward at the end). Would love to plan how we could make the onboarding feel more
+  modern and cool too".
+  - **B, a keepsake:** on "You're in {league}" a crest is revealed for the new manager. It
+    is theirs, and it shows beside their name where a manager is shown (the drawing named
+    standings and matchups). A (today's screen and words with a richer arrival of the tick,
+    nothing new to keep) was not picked. The Planner's recommendation was A now and B as
+    its own plan afterwards; he picked B.
+  - The drawing used today's approved words and no new ones. Its shield was a placeholder,
+    marked as such: what a crest looks like is not decided.
+  - **Not asked, and not decided by this pick:** how a crest is made or chosen; whether it
+    can be changed; whether crests differ in rarity or can be collected, bought or earned
+    (the other app had rarity tiers and a shop; nothing of that was shown to him as ours).
+  - What it reaches, read in the code the same day: a manager's mark today is two initials,
+    drawn by one shared component in about twenty places. No picture can be set and nothing
+    is stored for one. So the crest is a new thing to design, store and show, and it is
+    covered by the rule that members of a shared league see each other's name and avatar
+    and nothing else, and by the rule that deleting an account scrubs the avatar.
+  - Not built. The plan is the Planner's to write and his to approve.
+  - **Crests are a collection you earn (B)** (2026-11-25, the same chat, a second drawing:
+    "B"). B: a manager gets one crest on joining and unlocks more by playing; each unlock
+    is its own reveal; nothing is bought; the manager wears one of the crests they hold. A
+    (one crest made for you, the way the username is, swappable in Profile, nothing to
+    collect) was not picked. The Planner's recommendation was A built so that B could
+    follow; he picked B.
+    - The drawing had no words in it. Its note gave "winning a week or a league" as
+      examples of what could unlock a crest. They are examples, not rulings.
+    - **Not asked, and not decided by this pick:** which crests exist and how many; what
+      earns each one; whether they come in tiers; where a manager sees their collection;
+      whether other managers can see it; the words for any of it.
+    - Ruled out by the drawing's own terms: buying a crest, with money or with anything
+      else.
+  - **The shape of crests** (2026-11-25, the same chat; shown one drawing of a collection
+    and six points, he typed: "its fine, write the crests plan"). The six points, as put
+    to him:
+    1. The first crest is a surprise: on joining a first league, one crest from a starter
+       set is revealed, and friends in the same league get different ones.
+    2. A short list of earned crests, about eight to start, each tied to something fantasy
+       apps already celebrate (a first draft, a first weekly win, the best week in the
+       league, making the playoffs, winning the league).
+    3. Every crest is visible from the first day: locked ones in grey with what earns
+       them. Nothing hidden, nothing impossible to get.
+    4. Each unlock gets its own reveal, the next time the app is opened after it is earned.
+    5. A manager wears one, and that is all anyone else sees; the collection is private.
+    6. Nothing to lose and nothing to buy: no streak that can break, no tiers, no chance
+       after the first crest.
+    - Left out on purpose, and told to him: tiers (bronze, silver, gold); and a champion's
+      mark that cannot be taken off, as two other fantasy apps have, which is a later
+      question.
+    - **Not approved by this:** the eight items in the drawing and the words under them
+      ("Joined", "First draft", "First week won", "Three wins in a row", "Best week in the
+      league", "Made the playoffs", "Finished a season", "League champion") were marked as
+      placeholders. What a crest looks like, the list, and every word are still his to
+      approve, on the Design Lead's boards.
+    - The plan: [`plans/2026-11-25-crests.md`](plans/2026-11-25-crests.md).
+  - **A crest is a shield (A)** (2026-11-25, typed in the Planner's chat in answer to the
+    Design Lead's board `#call-crest-look`: "i like A the most"). A, Shield: one outline
+    for everyone, a split field in the crest's colours, a symbol on top. B (Roundel: today's
+    round disc as a club badge) and C (Patch: each starter with its own outline) were not
+    picked. The Design Lead and the Planner both recommended C.
+    - Why C was recommended, kept here because the pick does not make it go away: with no
+      red or no green, four of the board's ten colours (rust, gold, crimson, orange) turn
+      a similar olive-yellow, and in A two such crests are told apart only by the split of
+      the field and the symbol. He was told this before he picked.
+    - So the full set is drawn as shields, and it is the Design Lead's job to make two
+      shields differ by more than colour: the way the field is split, the symbol, light
+      against dark. The colour-blind check on the board is run again on the full set.
+    - Unchanged by the pick, as the board drew them: your own mark keeps today's blue ring,
+      and no crest uses that blue. No new words were on the board.
+    - The board's six samples per direction were rough. The set is drawn in full only now.
+  - **Three more crest boards, answered together** (2026-11-25, typed in the Planner's chat,
+    naming each board by its title: "crest reveal 1 / your crests in Profile, and their
+    words 2 / crests where no name is beside them B with names").
+    - **The reveal: 1, the tick turns over** (`#call-crest-reveal`). Today's tick pops in,
+      turns like a coin, and its back is the crest, which lands with a small bounce and a
+      ring of its colour (1.4 s). 2 (the crest rises in light, 1.8 s) was not picked. The
+      board asked for "1 or 2, and sound or no sound"; he named only the number, and the
+      board says 1 needs no sound, so there is none unless he asks for one. One tap on the
+      phone as it lands. No new words.
+    - **The collection: its own screen** (`#call-crest-collection`). He typed "2". The
+      board's two options are lettered A and B, in sections numbered 1 and 2, so "2" is
+      read as section 2, which is B: a "Crests" row on Profile that opens its own screen,
+      the worn crest large at the top. A (the collection on Profile itself, the Design
+      Lead's recommendation) was not picked. The Planner told him this reading the same
+      day so that he could correct it, and he confirmed it: "let me clear that up, B crest
+      row and A crest reveal". ("A crest reveal" is read as the first of the reveal's two
+      versions, which the board numbers 1, the same answer as his "crest reveal 1".)
+    - **The words on that board are NOT approved yet.** The board asked for "A or B, and
+      yes to the words (or the ones to change)". He gave the option only. There are some
+      thirty new words (the collection's name, the count, "Wearing", seven earned names
+      with their lines, twelve starter names, three VoiceOver phrasings), too many to
+      treat as approved by a pick. Asked again.
+    - **Where a mark has no name beside it: B, with names** (`#call-crest-nameless`). On
+      the pre-draft Home's Members row each crest has the manager's first name under it,
+      yours first and in your colour. A (crests alone, as the initials are today) was not
+      picked. No new words. Unchanged by the pick, as the board ruled: your own mark at
+      the top right of every tab becomes your crest; the example people in the
+      draft-order picture keep initials; and the invite and takeover screens keep today's
+      mark, because a crest is shown only to people who share a league.
+
+- **The crest list, in five kinds** (2026-11-25, the Planner's chat). He opened it up:
+  "Lets brainstorm these a bit. Some should be end of season award types, some should be in
+  season, etc. Im thinking theres the standard one you get for making an account. Everyone
+  gets it but then we need to iterate and build". Shown five kinds with a pool of ideas
+  under each, he answered: "1 and 2 good. 3 i want some changes. no three weeks in a row or
+  closet matchup win. add one about having the worst performance of the week. for 4, remove
+  best single week. 5. add one for a if you've drafted or picked up every mag7 stock we
+  also need to think of what icons will go with the crests for each one. each crrest
+  should have a unique icon".
+  - **1, standard:** one crest that everybody has, for making an account.
+  - **2, firsts:** a first draft finished; a first week won; a first claim won; starting
+    your own league; a friend joining from your invite.
+  - **3, in season:** the best week in the league; winning by the biggest margin of the
+    week; beating the manager who was in first place; and, added by him, the worst
+    performance of the week. Taken out by him: three wins in a row, and winning the
+    closest matchup.
+  - **4, end of season:** champion; runner-up; made the playoffs; top seed (the best
+    regular-season record); top scorer (the biggest total gain of the season); an
+    unbeaten regular season; last place. Taken out by him: the best single week of the
+    season.
+  - **5, across seasons:** back-to-back champion; three seasons played; a title in two
+    different leagues; and, added by him, having drafted or picked up every one of the
+    "Mag 7" stocks.
+  - **Every crest has its own icon**, and no two share one.
+    - Two icons are his own (2026-11-25, the same chat, on the Planner's list of icon
+      ideas): "beat manager in first place should be a dog bc underdog" and "back2back
+      champ should be a repeat or replay symbol". So: a dog for beating the manager in
+      first place, and a repeat symbol for the back-to-back champion.
+    - **The worst week is a bear, drawn whole** (the same chat). The Planner had offered a
+      bear, then swapped it for an anchor when the Design Lead warned that a bear's head
+      and a dog's head could look alike at the smallest size. He asked "the worst week is a
+      bear no?", and then: "dont do a bear head, do a small full bear like the one of the
+      CA flag". So: a bear for the worst performance of the week, as a small whole bear
+      walking in profile, not a head. The California flag is the reference for the pose;
+      the drawing is our own. A bull for the best week was the Planner's idea beside it
+      and he did not object; it is not his pick.
+    - **A second reference, not yet a pick.** A moment later he sent a picture of a
+      cartoon bear's face, friendly and smiling, with the words "or a bear like this". So
+      there are two references for the bear: the whole bear in profile, and a friendly
+      face. The Design Lead draws both, large and at the smallest size and beside the
+      dog, and he picks by looking. The picture is someone else's drawing (it reads as a
+      mascot), so it is a reference for the character only, kept with the references
+      outside the repo, and nothing of it is copied.
+    - **The bear is the friendly face (B)** (2026-11-26, typed in the Planner's chat in
+      answer to the Design Lead's board `#call-crest-bear`, which drew both bears as our
+      own beside the dog, large and at the smallest size, in Light, Dark and grey: "B").
+      A (the whole bear walking in profile) was not picked. The board found that both
+      bears can be told from the dog at the smallest size, by the ears; that the face
+      keeps its smile at that size on a phone; and that the walking bear reads as a bear
+      only on a second look. The Design Lead and the Planner recommended B.
+    - The other icons on that list were the Planner's ideas and are not picked. From the
+      Design Lead, the same day: every icon must read at the smallest size a mark is
+      drawn, so each is a plain, bold shape, and with one shield for everyone the icon
+      and the split of the field are what tell two crests apart.
+  - **What this replaces.** The standard crest replaces the surprise starter drawn from a
+    set of twelve (point 1 of the shape above, and the twelve starter names on the
+    collection board). The seven earned crests of the collection board, their names and
+    their lines are replaced by this list; "Hat Trick" is gone with three wins in a row.
+    So the collection's count is no longer "of 8", and none of that board's crest words
+    stands.
+  - **All 21 are in the first version** (the same chat; asked whether he meant all of
+    them or the 13 the Planner suggested, the standard one, the firsts and the end of
+    season: "all 21 go in the first version").
+  - **Still his to decide:** a name for each; the icons he has not picked, on the Design
+    Lead's board.
+  - The Planner's readings, told to him: the standard crest is the same for everybody
+    (the idea of one design in several colours was the Planner's and he did not take it
+    up); the worst week and last place are crests like any other, held and worn or not as
+    the manager likes, and "nothing to lose" still means only that a crest is never
+    taken away; the Mag 7 are Apple, Microsoft, Alphabet, Amazon, Nvidia, Meta and Tesla,
+    held at any time through a draft pick, a buy or a claim.
+
 - **Sign-in and sign-up screens behave like a short native form** (2026-11-09, from Giorgio's
   build 1.3.0 (12) recordings; spec `docs/plans/2026-11-09-auth-screen-layout.md`):
   - No scrolling when everything fits: "There really should not be a reason why it should be
@@ -2401,6 +2595,37 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     "Too many attempts — please wait a minute and try again."
   - The confirmation email's look is out of date ("has like an old stockpile logo that needs
     to be updated"); it is redrawn in the current look as part of launch prep.
+
+## Accessibility
+
+- **The app has a setting that helps people who are colour blind** (2026-11-25, typed in
+  the Planner's chat, after the crest board's colour-blind check and his pick of the shield:
+  "for color blind, there should be an accessibility setting in our app that would help
+  with that. is it required by apple? even if its not, we should have it").
+  - Ruled by his words: there is a setting, in our app, and it is wanted whether or not
+    Apple requires it.
+  - Not decided: what the setting changes, where it lives, whether it also follows the
+    phone's own setting, and its words. The plan is the Planner's to write and his to
+    approve.
+  - The Planner's reading, told to him the same day: the setting is the second of two
+    layers. The first is that colour is never the only thing carrying a meaning, for
+    everyone and with no setting (a gain has its sign, a result has its letter, two
+    crests differ by more than colour). The setting then adds more for those who want it.
+  - What Apple requires was checked by the Researcher the same day
+    (`research/2026-11-25-colour-blind-setting.md`): nothing in its review rules; advice
+    in its design guidelines; labels on the store page that are voluntary today.
+- **The setting changes the colours and adds arrows (C)** (2026-11-25, the same chat, a
+  drawing of three options on two Standings rows: "C"). A (different colours for a gain and
+  a loss), B (the colours kept, an up or down arrow added) and C (both) were shown; the
+  Planner recommended B, and C if colours were to change at all. Before picking he asked:
+  "if blue and orange are hard for some people too, what colors work?", and was told that
+  no pair works for every kind of colour blindness, that blue against orange is the pair
+  for the large majority, and that a shape is the only thing that works for everyone.
+  - What the drawing showed, and so what C covers: with the setting on, a gain and a loss
+    are in a different pair of colours, and each carries an arrow.
+  - Not decided: the two colours themselves (the drawing's were marked as approximations);
+    the setting's name and where it sits; what else gets a shape. The plan:
+    [`plans/2026-11-25-colour-blind-setting.md`](plans/2026-11-25-colour-blind-setting.md).
 
 ## How decisions get made
 
