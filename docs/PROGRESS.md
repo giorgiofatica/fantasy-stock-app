@@ -23,6 +23,36 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-11-30
+
+(Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account unless marked; where I read it on GitHub, I say so.)
+
+**Shipped**
+- **The database filled again, to 410 MB of 500 MB, and Giorgio cleared it by hand to 44 MB** (a batched delete and `VACUUM FULL`; the same cause as 11-24, the 2-second draft sweep's run history).
+- **The lasting fix is merged and pushed (#634, 18:56:22Z, `bd9a0980`; migration `20261212200000`):** the purge now runs every 10 minutes and keeps only 1 hour of the sweep's history (7 days for the rest). **Only check A (the schedule and rules are in place) is confirmed.** The first run, the ages an hour on, and the size staying flat over days are not shown yet.
+
+**Merged, nothing to confirm live** (docs, research, design boards)
+- #632 (18:33:51Z, crest research), #633 (18:37:30Z, the 21 crest icons), #635 (18:45:16Z, a ruling) and #636 (19:33:01Z, boards for crest kinds and the tap-for-info screen; no app or database change).
+
+**Decided**
+- **Crest shields are coloured by kind, and tapping a crest shows its name and why you have it** (Giorgio, 2026-11-30, in the Planner's chat; `docs/PRODUCT_RULES.md`). Not built; the screen is the Design Lead's to draw.
+
+**Waiting on Giorgio**
+- The checks on the purge fix (B to E) and a db-snapshot re-capture. A name for each crest, the remaining icons, and the collection screen's words.
+
+**Next** (the Orchestrator's, as reported)
+- One of two claims branches must be re-stamped before either gets a PR: both carry migration `20261212000000` (I checked both locally); see STATUS §1. Eight finished worker chats were archived.
+
+## 2026-11-26
+
+(Recorded on 11-30 from the merge commits and the rules text; I read both.)
+
+**Merged, nothing to confirm live**
+- **#631 (22:12:00Z):** the crest list as Giorgio shaped it.
+
+**Decided**
+- **The worst-week crest's bear is the friendly face (B)** ("B", to the Design Lead's board).
+
 ## 2026-11-25
 
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account unless marked; where I read it on GitHub, I say so.)
@@ -33,8 +63,13 @@ Entries begin with the Recorder's first pass.
 - **The crests' shape** ("its fine, write the crests plan", to a drawing and six points; `docs/PRODUCT_RULES.md`, in #623): the first crest is a surprise; about eight earned ones; all visible, locked ones grey; each unlock revealed at the next open; only the worn crest is seen by others and the collection is private; no tiers, nothing to lose or buy. The look, the list and every word are still his to approve.
 - **Both onboarding plans are APPROVED** (Giorgio, 2026-11-25: "approved both"): finish-and-feel and crests (`82a174af`, in #623, not yet merged when I wrote this). Neither is built. Approving a plan is not approval of any merge, push or deploy.
 
+**Decided later that evening** (recorded on 11-30; merged in #626 to #630 and #631; I read the rules text on `main`, which has the quotes)
+- **Crests:** a shield (A); the unlock reveal is the tick turning over (1), no sound; the collection is a Crests row on Profile with its own screen (B, confirmed); first names under crests where no name shows (B); **21 crests in five kinds, all in the first version**, with a standard crest replacing the surprise starter. The screen's words are not approved yet.
+- **Onboarding motion:** the arrival drops in (1B) and the username letters lock (2B); the other two moments are open.
+- **A colour-blind setting:** wanted, and it changes the gain and loss colours and adds arrows (C). Its plan is a draft.
+
 **Waiting on Giorgio**
-- Merging #623. The two launch gates below (our email sender; the website file) are his steps. The crests' look, list and words come to him on the Design Lead's boards.
+- Merging #623 (done at 02:33:04Z on 11-26, `d9cdfe24`). The two launch gates below (our email sender; the website file) are his steps. The crests' look, list and words come to him on the Design Lead's boards.
 
 **Next** (relayed)
 - **Launch prep has two gates (part of the approved finish-and-feel plan, Part 1):** our own email sender and the website file that opens our links in the app must both be done before sign-ups open or any outside tester gets a link. The reason for the sender: by the Researcher's reading of Supabase's documentation, the built-in email reaches only the project team's own addresses, so an outside person who signs up by email would never get the confirmation (Apple and Google are unaffected; not tested against our project). Both are Giorgio's steps. STATUS §4, launch prep.
