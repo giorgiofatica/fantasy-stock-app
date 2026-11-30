@@ -14,9 +14,10 @@
  *     caller's only;
  *   - the writes: every refusal (market open / unknown, not a member, hidden and deleted seats, draft
  *     not done, season over by flag and BY DATE, unknown symbol, not_draftable by the buy's own test
- *     and allowed in a full-universe league, owned by anyone, a sale not held, already claimed, one
- *     sale for two claims, the 6th pending claim by the write AND by a direct insert); a cancel; a
- *     re-claim after a cancel;
+ *     and allowed in a full-universe league, owned by anyone, a sale not held, already claimed, the
+ *     6th pending claim by the write AND by a direct insert); one sale for two claims is ACCEPTED
+ *     since 20261212300000 (claims_order.pglite.test.ts covers the order and the void rule); a
+ *     cancel; a re-claim after a cancel;
  *   - the waiver order: finalize_league_draft starts it as the reverse draft order, and its body is
  *     20261115000000's VERBATIM plus only the order block; members read it, outsiders do not;
  *   - the run: a contested stock to the better position, the winner on the loser's claims row; a
@@ -36,7 +37,8 @@
  *     reset, nor does a half-WRITTEN game (team1_gain set, team2_gain NULL, two teams), while a
  *     scored bye never holds a week back; idempotent; the order follows a seat whose user_id changes (takeover);
  *   - the cron: every minute, the vault key, the 180 s timeout, gated on claims_run_day();
- *   - docs/security/2026-12-11-claims-checks.sql reads as documented and its effect block says PASS;
+ *   - docs/security/2026-12-12-claims-order-checks.sql (the living checks: 2026-12-11's effect block
+ *     plus 20261212300000's) reads as documented and its effect block says PASS;
  *   - THE CLOCK: the suite runs on a virtual clock (virtual_clock.ts, ANCHOR) so it passes at any
  *     wall-clock time, and its last step sweeps ET midnight, the open, the close and a Saturday
  *     through place_claim, the hold, claims_run_day, the cancel lock and the effect block.
@@ -55,7 +57,9 @@ import { fixedNotionalFunding } from '../functions/_shared/draft-validation.ts';
 import { installVirtualClock, type VirtualClock } from './virtual_clock.ts';
 
 const VERSION = '20261211000000';
-const CHECKS_URL = new URL('../../docs/security/2026-12-11-claims-checks.sql', import.meta.url);
+// The LIVING checks file: 2026-12-12's effect block is 2026-12-11's (a-g, with the plan's claim_orders
+// that 20261212300000's commit requires) plus the claim order, the void rule and the two reads.
+const CHECKS_URL = new URL('../../docs/security/2026-12-12-claims-order-checks.sql', import.meta.url);
 // THE CLOCK. The SQL here reads now() (the calendar, the hold, "is the market closed"), and PGlite's
 // now() follows Date.now (virtual_clock.ts). So the suite runs on a virtual clock that starts at a
 // fixed instant, a Wednesday at noon ET, instead of whenever CI starts: a run at 23:45 ET once built
@@ -325,15 +329,16 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals(ok.ok, true);
       assertEquals([ok.claim.symbol, ok.claim.sell_symbol, ok.claim.funded_by, ok.claim.run_date, ok.pending], ['AAPL', 'BBB', 'sale', await tomorrow(), 1]);
       assertEquals(await place(B, L, 'AAPL'), { ok: false, reason: 'already_claimed' });
-      assertEquals(await place(B, L, 'MSFT', 'BBB'), { ok: false, reason: 'sale_in_use' });
-      for (const s of ['XA', 'XB', 'XC', 'XD']) assertEquals((await place(B, L, s)).ok, true, s);
+      // 20261212300000: one sale may fund two claims (the run voids the later one if the earlier fills).
+      assertEquals((await place(B, L, 'MSFT', 'BBB')).ok, true, 'a second claim on the same sale is accepted');
+      for (const s of ['XA', 'XB', 'XC']) assertEquals((await place(B, L, s)).ok, true, s);
       assertEquals(await place(B, L, 'XE'), { ok: false, reason: 'claim_limit', max: 5 });
       // The cap holds on a direct insert too (owner path): the trigger, then the slot index.
       const r = await refusal(() => q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XF', 'cash', current_date)`, [L, B]));
       assert(r.message.startsWith('claim_limit'), r.message);
       // Cancel frees a place; a re-claim of the cancelled stock is allowed (a PARTIAL unique index).
-      assertEquals(await cancel(B, L, 'XD'), { ok: true, cancelled: true, pending: 4 });
-      assertEquals(await cancel(B, L, 'XD'), { ok: true, cancelled: false, pending: 4 }, 'a second cancel is a no-op');
+      assertEquals(await cancel(B, L, 'XC'), { ok: true, cancelled: true, pending: 4 });
+      assertEquals(await cancel(B, L, 'XC'), { ok: true, cancelled: false, pending: 4 }, 'a second cancel is a no-op');
       assertEquals(await cancel(X, L, 'AAPL'), { ok: false, reason: 'not_a_member' });
       // Every call is counted, refusals included: the 61st call in a minute is refused.
       await clearPacing();
@@ -341,7 +346,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await as('authenticated', X, async () => (await one(`select public.place_claim($1, 'AAPL', null) r`, [L])).r)), { ok: false, reason: 'rate_limited' });
       assertEquals((await as('authenticated', X, async () => (await one(`select public.cancel_claim($1, 'AAPL') r`, [L])).r)), { ok: false, reason: 'rate_limited' });
       await clearPacing();
-      assertEquals((await place(B, L, 'XD')).ok, true);
+      assertEquals((await place(B, L, 'XC')).ok, true);
       assertEquals((await one(`select count(*)::int n from claims where league_id = $1 and user_id = $2 and status = 'pending'`, [L, B])).n, 5);
       // Clients cannot write the table directly.
       const w = await refusal(() => as('authenticated', B, () => q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XF', 'cash', current_date)`, [L, B])));
@@ -422,7 +427,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       await q(`insert into watchlist (league_id, user_id, symbol) values ($1, $2, 'NVDA'), ($1, $3, 'NVDA'), ($1, $4, 'MSFT')`, [L, A, C, B]);
       const plan = await makePlan(L, run, { NVDA: 120.004, MSFT: 400, BBB: 101.5 }, 4 * 60_000);
       const res = await commit(L, run, plan);
-      assertEquals(res, { ok: true, won: 2, lost: 1, failed: 1, missed: 0 });
+      assertEquals(res, { ok: true, won: 2, lost: 1, failed: 1, missed: 0, void: 0 });
       const rows = await q(`select user_id, symbol, status, reason, outcome, buy_trade_id is not null hb, sell_trade_id is not null hs, pending_slot from claims where league_id = $1 and symbol <> 'XF' order by user_id`, [L]);
       const byUser = Object.fromEntries(rows.map((r: Row) => [r.user_id, r]));
       // The claim that failed keeps its status and reason on its row (the only record of it).
@@ -472,7 +477,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await place(C, LFULL, 'XB')).ok, true); // Y
       assertEquals((await place(B, LFULL, 'XB')).ok, true); // Y
       const plan = await makePlan(LFULL, run, { XA: 10, XB: 20 });
-      assertEquals(await commit(LFULL, run, plan), { ok: true, won: 2, lost: 1, failed: 0, missed: 0 });
+      assertEquals(await commit(LFULL, run, plan), { ok: true, won: 2, lost: 1, failed: 0, missed: 0, void: 0 });
       const st = await q(`select user_id, symbol, status, outcome->>'winner_user_id' w from claims where league_id = $1 order by placed_at`, [LFULL]);
       assertEquals(st.map((r: Row) => [r.user_id, r.symbol, r.status, r.w]), [
         [C, 'XA', 'won', null], [C, 'XB', 'lost', B], [B, 'XB', 'won', null],
@@ -528,7 +533,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await commit(L, run, plan)).reason, 'claims_changed');
       // The re-plan on fresh reads commits whole.
       const fresh = await makePlan(L, run, { XA: 50, AAA: 99 });
-      assertEquals(await commit(L, run, fresh), { ok: true, won: 1, lost: 0, failed: 0, missed: 0 });
+      assertEquals(await commit(L, run, fresh), { ok: true, won: 1, lost: 0, failed: 0, missed: 0, void: 0 });
       assertEquals((await one(`select count(*)::int n from trades where league_id = $1`, [L])).n, tradesBefore + 2);
     });
 
@@ -566,7 +571,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       await q(`update claims set run_date = run_date - 3 where league_id = $1 and status = 'pending'`, [L]);
       const missed = await makePlan(L, run, {});
       assertEquals(missed.outcomes.map((o) => o.reason), ['missed_run']);
-      assertEquals(await commit(L, run, missed), { ok: true, won: 0, lost: 0, failed: 0, missed: 1 });
+      assertEquals(await commit(L, run, missed), { ok: true, won: 0, lost: 0, failed: 0, missed: 1, void: 0 });
       assertEquals((await one(`select status, reason from claims where league_id = $1 and symbol = 'XC'`, [L])), { status: 'failed', reason: 'missed_run' });
       assertEquals((await one(`select count(*)::int n from league_notifications where league_id = $1 and detail->>'symbol' = 'XC'`, [L])).n, 0, 'a missed claim writes no notice (point 11)');
     });
@@ -597,7 +602,8 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await commit(L2, today, plan)).ok, true);
       await clearPacing();
       assertEquals(await cancel(B, L2, 'XC'), { ok: true, cancelled: false, pending: 0 });
-      const st = (await one(`select status from claims where league_id = $1 and symbol = 'XC'`, [L2])).status;
+      // B has two XC rows here (the one cancelled above, and this one): read the newest, by placed_at.
+      const st = (await one(`select status from claims where league_id = $1 and symbol = 'XC' order by placed_at desc, id desc limit 1`, [L2])).status;
       assert(st !== 'pending' && st !== 'cancelled', `the run's outcome stands (${st})`);
       await q(`delete from claims_runs where league_id = $1`, [L2]);
     });
@@ -689,7 +695,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     // 16:00 ET, covered for weeks either side, as refresh-market-calendar keeps prod's. At each point:
     // the session status, place_claim (refused while open; else ok toward the NEXT session), the hold
     // and claims_run_day for a claim due Thursday, the cancel lock at Thursday's open, and the post-push
-    // checks' effect block (docs/security/2026-12-11-claims-checks.sql), which Giorgio runs in prod at
+    // checks' effect block (docs/security/2026-12-12-claims-order-checks.sql), which Giorgio runs in prod at
     // whatever hour he runs it.
     await t.step('the clock sweep: ET midnight, the open, the close and a weekend, through the real SQL and the effect block', async () => {
       await db.exec(`delete from market_calendar; delete from market_calendar_coverage;`);
