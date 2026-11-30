@@ -1,0 +1,92 @@
+-- Re-schedules purge_cron_run_details (20261106000001) so pg_cron's run log
+-- keeps draft_autopick_sweep's runs for 1 HOUR, every other job's for 7 days
+-- (unchanged), and runs every 10 minutes instead of once a day.
+--
+-- WHY (prod, read-only queries, 2026-11-24): the database reached 0.812 GB on
+-- the free plan's 0.5 GB. cron.job_run_details alone was 535 MB (about 311k
+-- rows in the size query; a by-job count taken separately that day gave
+-- 332,715 for draft_autopick_sweep alone, so nearly all of it). Since 20261201000000 the
+-- sweep runs every 2 s (~43,200 runs a day, logged even on an idle tick), and a
+-- daily 7-day purge holds up to 8 days of it (~345k rows). Its command is long,
+-- and pg_cron stores the command text in EVERY run row. Nothing reads the
+-- sweep's history: its outcome is verified by DATA (drafts rows, pick_source),
+-- never by this table (CLAUDE.md "success signals" #2), and an hour is enough
+-- to see that the job is ticking.
+--
+-- WHAT CHANGES:
+--   1. draft_autopick_sweep's rows older than 1 hour are deleted. The job is
+--      found BY NAME through cron.job at run time, never by a hard-coded jobid,
+--      so a reschedule that changes its jobid is followed. If no job carries
+--      that name (unscheduled), the 1-hour branch matches nothing and every row
+--      falls back to 7 days: the rule fails toward KEEPING history. Rows whose
+--      jobid no longer exists in cron.job (a job dropped and re-created) are
+--      "another job" and keep 7 days. Every past re-schedule of the sweep
+--      (20261106000000, 20261111000002, 20261201000000) did unschedule +
+--      schedule, so each gave it a NEW jobid; the last was applied 2026-11-11,
+--      more than 7 days ago, so no older-jobid sweep rows remain today. A
+--      FUTURE re-schedule done that way leaves its old rows (up to ~300k at
+--      2 s) for 7 days: delete them by hand then, or re-schedule in place.
+--   2. Every other job: 7 days, the same predicate as before,
+--      coalesce(end_time, start_time), so a run that never finished (end_time
+--      NULL, a crashed backend) is purged too.
+--   3. The schedule: every 10 minutes at :08, :18 ... :58. About 300 sweep rows
+--      per run (10 min x 30 runs/min). :x8 avoids :x0 and :x5, where the
+--      HTTP-posting jobs fire (enrich_symbols_10min, rank_top_movers); no job
+--      in cron.job is scheduled at any :x8 minute (the nearest are
+--      heal_account_deletions at :23 and purge_rate_limit_counters at 04:37).
+--      This job makes no pg_net request, so it
+--      cannot hold pg_net's queue (the 2026-11-11 head-of-line lesson); the
+--      offset only keeps its scan off the busiest DB minutes. 10 minutes keeps
+--      the sweep's window at 1 h to 1 h 10 min.
+--
+-- THIS JOB IS PLAIN SQL, as before: one DELETE, no net.http_post, no key, no
+-- vault read, so the explicit timeout_milliseconds rule for HTTP-posting
+-- schedules does not apply (supabase/tests/cron_timeouts.pglite.test.ts checks
+-- only http_post jobs). It runs as the job owner (postgres), which owns the
+-- table. No VACUUM in the command, on purpose: a scheduled VACUUM FULL would
+-- take an ACCESS EXCLUSIVE lock that blocks pg_cron's own run-row writes for
+-- every job, and a plain VACUUM is autovacuum's work. Autovacuum marks the deleted rows'
+-- space reusable, and new runs fill it, so the table stops growing at its
+-- steady size. It does NOT give space back to the OS; the one-off shrink of
+-- today's bloat (VACUUM FULL) is Giorgio's, by hand, outside this migration.
+--
+-- EXPECTED STEADY SIZE (~1.7 kB per row, measured: 535 MB / 311k rows; an upper
+-- bound for most jobs, whose commands are shorter than the sweep's):
+--   draft_autopick_sweep   1 h to 1 h 10 min at 30 runs/min ......  1,800 - 2,100
+--   claims_run             * * * * *,  7 days ....................  ~10,080
+--   draft_order_notify     * * * * *,  7 days ....................  ~10,080
+--   rank_top_movers        */5,        7 days ....................   ~2,016
+--   enrich_symbols_10min   */10,       7 days ....................   ~1,008
+--   purge_cron_run_details (this job) every 10 min, 7 days .......   ~1,008
+--   heal_account_deletions hourly, the rest daily/weekly .........     ~230
+--   TOTAL ......................................................... ~26,500 rows
+--   ~26,500 x 1.7 kB = ~45 MB of live rows. Dead rows between autovacuum passes
+--   (pg_cron updates each run row when it ends, plus these deletes; default
+--   scale factor 0.2, so a pass every ~5k dead rows) add roughly 10 MB: about
+--   55 MB on disk, against 535 MB before. claims_run and draft_order_notify
+--   now dominate; if they ever need trimming, that is a separate change.
+--
+-- COST PER RUN: job_run_details has no index on start_time/end_time (pg_cron
+-- ships only the runid primary key), so each run is one sequential scan of a
+-- ~27k-row table: milliseconds. The FIRST run after the push may delete up to
+-- ~300k rows if today's manual cleanup has not happened; that is still one
+-- plain DELETE.
+--
+-- cron.schedule with an existing name UPDATES that job in place (pg_cron 1.6,
+-- prod's version), keeping its jobid; re-running this migration is harmless.
+--
+-- net._http_response is NOT touched here: pg_net (0.14.0 in prod) deletes its
+-- own rows older than pg_net.ttl (default 6 hours) from its background worker.
+--
+-- Verify after push: docs/security/2026-11-24-cron-run-history-retention-checks.sql
+--   SELECT schedule, command FROM cron.job WHERE jobname = 'purge_cron_run_details';
+-- then, an hour later, the sweep's oldest row is < 1 h 10 min old and every
+-- other job's oldest is still up to ~7 days.
+select cron.schedule(
+  'purge_cron_run_details',
+  '8,18,28,38,48,58 * * * *',
+  $$ delete from cron.job_run_details d
+      where coalesce(d.end_time, d.start_time) < now() - interval '7 days'
+         or (d.jobid in (select j.jobid from cron.job j where j.jobname = 'draft_autopick_sweep' and j.username = current_user)
+             and coalesce(d.end_time, d.start_time) < now() - interval '1 hour') $$
+);

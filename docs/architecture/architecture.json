@@ -2,22 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c4876de340ab98666f7e8f071e6faf9ee7c02e9c",
-    "commitShort": "c4876de3",
+    "commit": "3980934d0892271460beaba02158fd6a18394cd8",
+    "commitShort": "3980934d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-11-24T22:49:21Z",
-    "sourceHash": "sha256:a9495850c1595713e10e7891616c9f7e91501dc3dd6d057cf8f3c3a21dc7826e",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "supabase/migrations/20261212200000_purge_cron_run_details_sweep_1h.sql"
+      }
+    ],
+    "timestamp": "2026-11-30T18:43:11Z",
+    "sourceHash": "sha256:0d724a6e3327104f5e822115263413e1d12e19650ef930542b54b08a9c65c224",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-24T06:54:11Z",
-    "ageHours": 15.9,
-    "ageDays": 0.7,
+    "ageHours": 155.8,
+    "ageDays": 6.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:c316caba781ca9caf4043ec6767f68560d073b80c0e85cf37c7fea38ad8f5d3b",
@@ -305,12 +310,21 @@
       },
       "db": null,
       "declared": {
-        "schedule": "17 4 * * *",
+        "schedule": "8,18,28,38,48,58 * * * *",
         "definedIn": [
-          "supabase/migrations/20261106000001_purge_cron_run_details.sql:26"
+          "supabase/migrations/20261106000001_purge_cron_run_details.sql:26",
+          "supabase/migrations/20261212200000_purge_cron_run_details_sweep_1h.sql:85"
         ]
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "schedule",
+          "declared": "8,18,28,38,48,58 * * * *",
+          "live": "17 4 * * *",
+          "severity": "high",
+          "note": "The live cron schedule differs from the latest migration that scheduled this job."
+        }
+      ],
       "annotation": null,
       "verified": true,
       "id": "cron.purge_cron_run_details",
@@ -318,8 +332,8 @@
       "sublabel": "17 4 * * *",
       "kind": "cron-job",
       "source": {
-        "path": "supabase/migrations/20261106000001_purge_cron_run_details.sql",
-        "line": 26
+        "path": "supabase/migrations/20261212200000_purge_cron_run_details_sweep_1h.sql",
+        "line": 85
       }
     },
     {
@@ -26460,6 +26474,16 @@
   ],
   "drift": [
     {
+      "node": "cron.purge_cron_run_details",
+      "label": "purge_cron_run_details",
+      "groupKey": "schedule",
+      "field": "schedule",
+      "declared": "8,18,28,38,48,58 * * * *",
+      "live": "17 4 * * *",
+      "severity": "high",
+      "note": "The live cron schedule differs from the latest migration that scheduled this job."
+    },
+    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -27808,8 +27832,8 @@
     "nodes": 376,
     "edges": 917,
     "flows": 7,
-    "drift": 37,
-    "driftHigh": 0,
+    "drift": 38,
+    "driftHigh": 1,
     "deadCode": 68,
     "unverified": 16
   },
@@ -28491,7 +28515,8 @@
       "20261210500000_watchlist_held_leaves.sql",
       "20261211000000_claims.sql",
       "20261211000001_schedule_claims_run.sql",
-      "20261212100000_symbols_list_drop_held_at.sql"
+      "20261212100000_symbols_list_drop_held_at.sql",
+      "20261212200000_purge_cron_run_details_sweep_1h.sql"
     ],
     "config": [
       "claims-run=false",
