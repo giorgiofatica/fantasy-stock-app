@@ -1,7 +1,8 @@
 // Hermetic tests for the claims resolver (plan.ts): the waiver order, ties, a failed top claimant,
 // the fail reasons (not_draftable by the buy path's own test, no_eligible_slot, roster_full, a sale
 // gone), the league gate (a finished season), a missed day, the price wait, and the steps the commit
-// will run (sale before buy, placeholder ids, CAS expectations that see the earlier steps).
+// will run (sale before buy, placeholder ids, CAS expectations that see the earlier steps); point 10:
+// the manager's own order (claim_order) and the void rule for one sale named by two claims.
 //   deno test supabase/functions/claims-run/plan.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert';
 import type { DraftRow, LeagueRow, SlotRow } from '../record-trade/commit.ts';
@@ -27,7 +28,10 @@ let n = 0;
 const claim = (user: string, symbol: string, sell: string | null = null, extra: Partial<ClaimRow> = {}): ClaimRow => ({
   id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
   user_id: user, symbol, sell_symbol: sell, funded_by: sell ? 'sale' : 'cash', run_date: DAY,
-  placed_at: `2026-12-12T22:00:${String(n % 60).padStart(2, '0')}Z`, ...extra,
+  placed_at: `2026-12-12T22:00:${String(n % 60).padStart(2, '0')}Z`,
+  // The manager's own order: by default the order the test creates them in (as place_claim does:
+  // a new claim goes last). Tests that reorder pass claim_order explicitly.
+  claim_order: n, ...extra,
 });
 
 function input(over: Partial<PlanInput> = {}): PlanInput {
@@ -292,10 +296,80 @@ Deno.test('SEAM 2 onMissedDay: today, failed missed_run with the day it was due'
   assertEquals(onMissedDay(c), { claim_id: c.id, status: 'failed', reason: 'missed_run', detail: { due_date: '2026-12-11' } });
 });
 
-Deno.test('managerClaimOrder: one manager\'s claims, earliest placed first, then id (the one place a rank would change)', () => {
-  const late = claim(A, 'AAPL', null, { placed_at: '2026-12-12T22:00:00Z' });
-  const early = claim(A, 'MSFT', null, { placed_at: '2026-12-12T21:00:00Z' });
-  const tieA = { ...claim(A, 'NVDA', null, { placed_at: '2026-12-12T23:00:00Z' }), id: 'a' };
-  const tieB = { ...claim(A, 'XA', null, { placed_at: '2026-12-12T23:00:00Z' }), id: 'b' };
-  assertEquals([late, tieB, early, tieA].sort(managerClaimOrder).map((c) => c.symbol), ['MSFT', 'AAPL', 'NVDA', 'XA']);
+Deno.test('managerClaimOrder: one manager\'s claims in THEIR order (claim_order), whatever the placed time', () => {
+  const second = claim(A, 'AAPL', null, { placed_at: '2026-12-12T21:00:00Z', claim_order: 2 }); // placed first
+  const first = claim(A, 'MSFT', null, { placed_at: '2026-12-12T22:00:00Z', claim_order: 1 });
+  const third = claim(A, 'NVDA', null, { placed_at: '2026-12-12T20:00:00Z', claim_order: 3 });
+  assertEquals([second, third, first].sort(managerClaimOrder).map((c) => c.symbol), ['MSFT', 'AAPL', 'NVDA']);
+  // A tie (impossible in the database: unique per manager among pending) falls back to placed, then id.
+  const tieA = { ...claim(A, 'XA', null, { placed_at: '2026-12-12T23:00:00Z', claim_order: 4 }), id: 'a' };
+  const tieB = { ...claim(A, 'XB', null, { placed_at: '2026-12-12T23:00:00Z', claim_order: 4 }), id: 'b' };
+  assertEquals([tieB, tieA].sort(managerClaimOrder).map((c) => c.id), ['a', 'b']);
 });
+
+// ---- point 10: the manager's own order, and one sale for two claims ---------------------------------
+
+Deno.test('point 10: the run follows the manager\'s order, not the placed time', () => {
+  // A (1st) placed MSFT first, then AAPL, and dragged AAPL to the top. B (2nd) claims MSFT.
+  // A's AAPL fills first (A to the back), so B is ahead for MSFT. In placed order A would have taken MSFT.
+  const aMsft = claim(A, 'MSFT', null, { placed_at: '2026-12-12T21:00:00Z', claim_order: 2 });
+  const aAapl = claim(A, 'AAPL', null, { placed_at: '2026-12-12T21:05:00Z', claim_order: 1 });
+  const bMsft = claim(B, 'MSFT', null, { placed_at: '2026-12-12T21:10:00Z', claim_order: 1 });
+  const p = plan({ claims: [aMsft, aAapl, bMsft] });
+  assertEquals([outcomeOf(p, aAapl.id).status, outcomeOf(p, bMsft.id).status, outcomeOf(p, aMsft.id).status], ['won', 'won', 'lost']);
+  assertEquals(p.outcomes.filter((o) => o.status === 'won').map((o) => o.claim_id), [aAapl.id, bMsft.id]);
+  assertEquals(p.claim_orders, { [aMsft.id]: 2, [aAapl.id]: 1, [bMsft.id]: 1 }, 'the commit compares every claim\'s place');
+});
+
+Deno.test('point 10: a manager\'s first choice is taken by someone ahead; their second fills in the same turn', () => {
+  // A (1st) claims AAPL. B (2nd) wants AAPL first, MSFT second.
+  const aAapl = claim(A, 'AAPL', null, { claim_order: 1 });
+  const bAapl = claim(B, 'AAPL', null, { claim_order: 1 });
+  const bMsft = claim(B, 'MSFT', null, { claim_order: 2 });
+  const p = plan({ claims: [bMsft, bAapl, aAapl] });
+  assertEquals(outcomeOf(p, aAapl.id).status, 'won');
+  assertEquals(outcomeOf(p, bAapl.id).status, 'lost');
+  // B is at the front now (A went to the back), and B's next claim is tried at once.
+  assertEquals(outcomeOf(p, bMsft.id), { claim_id: bMsft.id, status: 'won', reason: null, detail: { position: 1 } });
+});
+
+Deno.test('point 10: two claims on ONE sale, the first fills -> the second is VOID: nothing bought, the sale made once', () => {
+  const first = claim(B, 'MSFT', 'BBB', { claim_order: 1 });
+  const second = claim(B, 'AAPL', 'BBB', { claim_order: 2 });
+  const p = plan({ claims: [second, first] });
+  assertEquals(outcomeOf(p, first.id).status, 'won');
+  assertEquals(outcomeOf(p, second.id), {
+    claim_id: second.id, status: 'void', reason: 'sale_used', detail: { sell_symbol: 'BBB', used_by_claim_id: first.id },
+  });
+  assertEquals(p.steps.map((st) => [st.claim_id, st.action]), [[first.id, 'sell'], [first.id, 'buy']], 'one sale, one buy');
+  assertEquals(p.steps.filter((st) => st.claim_id === second.id), [], 'the void claim trades nothing');
+  assertEquals(p.outcomes.filter((o) => o.status === 'won').map((o) => o.claim_id), [first.id], 'one move to the back, not two');
+});
+
+Deno.test('point 10: the sale is void even when the later claim\'s stock was also taken (void before lost)', () => {
+  const aAapl = claim(A, 'AAPL', null, { claim_order: 1 });
+  const bFirst = claim(B, 'MSFT', 'BBB', { claim_order: 1 });
+  const bSecond = claim(B, 'AAPL', 'BBB', { claim_order: 2 });
+  const p = plan({ claims: [aAapl, bFirst, bSecond] });
+  assertEquals([outcomeOf(p, aAapl.id).status, outcomeOf(p, bFirst.id).status, outcomeOf(p, bSecond.id).status], ['won', 'won', 'void']);
+});
+
+Deno.test('point 10: the first LOSES -> the sale is still theirs and the second fills with it', () => {
+  const aMsft = claim(A, 'MSFT', null, { claim_order: 1 }); // A is ahead
+  const bFirst = claim(B, 'MSFT', 'BBB', { claim_order: 1 });
+  const bSecond = claim(B, 'AAPL', 'BBB', { claim_order: 2 });
+  const p = plan({ claims: [bSecond, bFirst, aMsft] });
+  assertEquals([outcomeOf(p, aMsft.id).status, outcomeOf(p, bFirst.id).status, outcomeOf(p, bSecond.id).status], ['won', 'lost', 'won']);
+  assertEquals(p.steps.filter((st) => st.claim_id === bSecond.id).map((st) => st.action), ['sell', 'buy'], 'BBB sold for AAPL');
+  assertEquals(p.steps.filter((st) => st.claim_id === bFirst.id), []);
+});
+
+Deno.test('point 10: the first FAILS -> the second runs normally with the same sale', () => {
+  const bFirst = claim(B, 'OFFL', 'BBB', { claim_order: 1 }); // not draftable: fails, sells nothing
+  const bSecond = claim(B, 'AAPL', 'BBB', { claim_order: 2 });
+  const p = plan({ claims: [bFirst, bSecond], prices: new Map([['OFFL', 10], ['AAPL', 187.2], ['BBB', 90]]) });
+  assertEquals(outcomeOf(p, bFirst.id).reason, 'not_draftable');
+  assertEquals(outcomeOf(p, bSecond.id).status, 'won');
+  assertEquals(p.steps.filter((st) => st.action === 'sell').length, 1, 'BBB sold once, for AAPL');
+});
+
