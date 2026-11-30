@@ -4,6 +4,9 @@
 -- Run in the Supabase SQL editor AFTER the real `supabase db push`; submit each statement on its
 -- own. All are read-only: the effect block (H) ALWAYS ends in RAISE, so everything it writes rolls
 -- back. supabase/tests/claims.pglite.test.ts runs the effect block on the full migration chain.
+-- SUPERSEDED for re-runs after 20261212300000 by docs/security/2026-12-12-claims-order-checks.sql:
+-- this effect block's step g sends a plan without claim_orders, which the commit then requires, so
+-- it reports g:commit(bad_plan) on a database with that migration applied. Kept as it was run.
 
 -- A. The tables: RLS on, and the privileges by role. EXPECT four rows:
 --    claims            | t | anon f | auth_select t | auth_write f

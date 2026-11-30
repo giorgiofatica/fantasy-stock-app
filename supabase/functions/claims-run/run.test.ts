@@ -16,8 +16,8 @@ const league: LeagueRow = {
   draft_status: 'completed', season_status: 'active', stake_mode: 'budget_cap',
   budget_amount: 10000, notional_per_slot: null, num_rounds: 3, allow_undraftable: false,
 };
-const claimA: ClaimRow = { id: 'c-a', user_id: A, symbol: 'AAPL', sell_symbol: null, funded_by: 'cash', run_date: DAY, placed_at: '2026-12-12T22:00:00Z' };
-const claimB: ClaimRow = { id: 'c-b', user_id: B, symbol: 'MSFT', sell_symbol: null, funded_by: 'cash', run_date: DAY, placed_at: '2026-12-12T22:00:01Z' };
+const claimA: ClaimRow = { id: 'c-a', user_id: A, symbol: 'AAPL', sell_symbol: null, funded_by: 'cash', run_date: DAY, placed_at: '2026-12-12T22:00:00Z', claim_order: 1 };
+const claimB: ClaimRow = { id: 'c-b', user_id: B, symbol: 'MSFT', sell_symbol: null, funded_by: 'cash', run_date: DAY, placed_at: '2026-12-12T22:00:01Z', claim_order: 1 };
 
 interface Script {
   now?: number;
