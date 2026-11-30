@@ -5,7 +5,8 @@
 // (plan.ts), commit (commit_claims_run: ONE transaction, all or nothing). A commit that refuses tells
 // us why, and the next round re-reads and re-plans:
 //   already_ran                  another overlapping run committed this league: done, not an error.
-//   claims_changed/order_changed a cancel or the weekly reset landed between read and commit.
+//   claims_changed/order_changed a cancel, a reorder (claim_order) or the weekly reset landed
+//                                between read and commit.
 //   step_refused + ledger_changed  a live trade or a rule edit landed: re-read, re-validate.
 //   step_refused + season_completed | draft_not_completed | league_not_found
 //                                every due claim fails with that reason (the buy path's own refusal).
@@ -71,7 +72,7 @@ export interface Prices {
 }
 
 export type CommitReply =
-  | { ok: true; won: number; lost: number; failed: number; missed: number }
+  | { ok: true; won: number; lost: number; failed: number; missed: number; void?: number }
   | { ok: false; reason: string; refusal?: string; claim_id?: string; detail?: unknown };
 
 export interface RunDeps {
@@ -85,7 +86,7 @@ export interface RunDeps {
 }
 
 export type LeagueResult =
-  | { league_id: string; result: 'committed'; won: number; lost: number; failed: number; missed: number; late: boolean }
+  | { league_id: string; result: 'committed'; won: number; lost: number; failed: number; missed: number; void: number; late: boolean }
   | { league_id: string; result: 'already_ran' | 'nothing_pending' }
   | { league_id: string; result: 'deferred'; missing: string[] }
   | { league_id: string; result: 'failed'; error: string };
@@ -157,7 +158,7 @@ export async function runLeague(deps: RunDeps, leagueId: string, day: { date: st
     if (reply.ok) {
       return {
         league_id: leagueId, result: 'committed',
-        won: reply.won, lost: reply.lost, failed: reply.failed, missed: reply.missed,
+        won: reply.won, lost: reply.lost, failed: reply.failed, missed: reply.missed, void: reply.void ?? 0,
         late: deps.now().getTime() >= day.openMs + HOLD_MS,
       };
     }

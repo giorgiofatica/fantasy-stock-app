@@ -7,9 +7,14 @@
 // THE RULES IT APPLIES, and where each comes from:
 //   * Order (point 9 of the plan's "Settled during the build", binding): a LIVE queue. Each time,
 //     the manager nearest the front who still has a claim waiting has their FIRST claim processed
-//     (managerClaimOrder: today the earliest placed, then the id). A claim that FILLS sends that manager to the back AT ONCE,
-//     inside the run, so their next claim is judged from the back; a failed or lost claim moves
-//     nobody. commit_claims_run replays the same moves (won outcomes are passed in win order).
+//     (managerClaimOrder: the manager's OWN order, claims.claim_order, set by dragging: plan point
+//     10). A claim that FILLS sends that manager to the back AT ONCE, inside the run, so their next
+//     claim is judged from the back; a failed, lost or void claim moves nobody. commit_claims_run
+//     replays the same moves (won outcomes are passed in win order).
+//   * One sale, two claims (point 10): a claim whose named sale was already used by an EARLIER claim
+//     of the same manager that FILLED in this run is VOID (reason 'sale_used'): nothing bought, nothing
+//     sold, the order unchanged, no notice. If the earlier claim did not fill, the sale is still theirs
+//     and the later claim runs normally. commit_claims_run re-checks the fact before it writes a void.
 //   * A contested stock goes to the first claimant in that walk whose claim can be FILLED. One whose
 //     claim cannot be filled (no free slot at the open price, say) fails with its reason and the next
 //     one in order may still win it: an invalid claim is skipped, as in fantasy waivers. Everyone
@@ -63,12 +68,14 @@ export const HOLD_MS = 10 * 60_000;
 
 /**
  * WHICH OF A MANAGER'S CLAIMS GOES FIRST, in ONE place: a comparator over one manager's claims
- * (the run only ever compares claims of the same manager with it). Today: the earliest placed, then
- * the id. A manager-ordered rank (the manager orders their own claims, ESPN-style) is a later PR;
- * it changes this function only.
+ * (the run only ever compares claims of the same manager with it). The manager's own order
+ * (claims.claim_order, 1 = first: Giorgio, 2026-11-23, "I should get to reorder them to whatever I
+ * choose to be my top priority"). claim_order is unique per manager among pending claims (a database
+ * constraint), so the placed time and the id only break a tie that cannot occur.
  */
 export function managerClaimOrder(a: ClaimRow, b: ClaimRow): number {
-  return (a.placed_at < b.placed_at ? -1 : a.placed_at > b.placed_at ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  return (a.claim_order - b.claim_order) ||
+    (a.placed_at < b.placed_at ? -1 : a.placed_at > b.placed_at ? 1 : 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 /**
@@ -98,6 +105,8 @@ export interface ClaimRow {
   funded_by: 'sale' | 'cash';
   run_date: string; // YYYY-MM-DD (the session it was placed for)
   placed_at: string;
+  /** The claim's place in its manager's own list, 1..5 (claims.claim_order). */
+  claim_order: number;
 }
 
 export interface OrderRow {
@@ -150,13 +159,15 @@ export interface CommitStep {
 
 export interface CommitOutcome {
   claim_id: string;
-  status: 'won' | 'lost' | 'failed';
+  status: 'won' | 'lost' | 'failed' | 'void';
   reason: string | null;
   detail: Record<string, unknown>;
 }
 
 export interface CommitPlan {
   claim_ids: string[];
+  /** Every pending claim's place in its manager's order as read: commit_claims_run compares it exactly. */
+  claim_orders: Record<string, number>;
   order: OrderRow[];
   steps: CommitStep[];
   outcomes: CommitOutcome[];
@@ -199,8 +210,8 @@ export function planLeague(input: PlanInput): PlanResult {
   }
 
   // THE ROLLING ORDER (plan part 3, "Settled during the build" point 9, binding): a live queue,
-  // front first. Each time, the manager nearest the front who still has a claim waiting has their
-  // earliest-placed claim processed; a claim that FILLS sends them to the back AT ONCE, so their
+  // front first. Each time, the manager nearest the front who still has a claim waiting has the
+  // first claim in their own order processed (managerClaimOrder); a claim that FILLS sends them to the back AT ONCE, so their
   // next claim is judged from the back. A claim that fails or loses moves nobody. A claimant
   // missing from the order (never expected: the run heals the order first) queues behind it, by id.
   const queue: string[] = [...input.order].sort((a, b) => a.position - b.position).map((o) => o.user_id);
@@ -228,6 +239,8 @@ export function planLeague(input: PlanInput): PlanResult {
   const outcomes: CommitOutcome[] = [];
   const steps: CommitStep[] = [];
   const wonBy = new Map<string, string>(); // symbol -> winning user
+  /** user -> (named sale -> the claim that FILLED with it in this run): point 10's void rule. */
+  const salesUsed = new Map<string, Map<string, string>>();
   let trades: TradeRow[] = [...input.trades];
   const picks = input.picks;
   const slots = input.slots;
@@ -257,6 +270,15 @@ export function planLeague(input: PlanInput): PlanResult {
       fail(c, leagueRefusal);
     } else if (forced.has(c.id)) {
       fail(c, forced.get(c.id)!);
+    } else if (c.sell_symbol && salesUsed.get(c.user_id)?.has(c.sell_symbol)) {
+      // VOID: an earlier claim of this manager filled with this same sale. Nothing is bought or sold,
+      // the order does not move, and nothing is told (only a fill notifies).
+      outcomes.push({
+        claim_id: c.id,
+        status: 'void',
+        reason: 'sale_used',
+        detail: { sell_symbol: c.sell_symbol, used_by_claim_id: salesUsed.get(c.user_id)!.get(c.sell_symbol)! },
+      });
     } else if (winner !== undefined) {
       outcomes.push({
         claim_id: c.id,
@@ -332,6 +354,11 @@ export function planLeague(input: PlanInput): PlanResult {
             steps.push(...planned);
             trades = working;
             wonBy.set(c.symbol, c.user_id);
+            if (c.sell_symbol) {
+              const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
+              used.set(c.sell_symbol, c.id);
+              salesUsed.set(c.user_id, used);
+            }
             outcomes.push({
               claim_id: c.id, status: 'won', reason: null,
               detail: { position: placeOf(c.user_id), ...(slot ? { slot: slotBody(slot) } : {}) },
@@ -353,6 +380,7 @@ export function planLeague(input: PlanInput): PlanResult {
     kind: 'plan',
     plan: {
       claim_ids: input.claims.map((c) => c.id).sort(),
+      claim_orders: Object.fromEntries(input.claims.map((c) => [c.id, c.claim_order])),
       order: [...input.order].sort((a, b) => a.position - b.position),
       steps,
       outcomes: [...wonOutcomes, ...otherOutcomes, ...missedOutcomes],
