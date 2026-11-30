@@ -178,6 +178,18 @@ Deno.test({
       assertEquals(a[0].schedule, '8,18,28,38,48,58 * * * *');
       const d = await q(stmts[3]);
       assertEquals(d[0], { sweep_is_ticking: true, sweep_within_1h10m: true, others_within_7d10m: true, others_keep_history: true });
+      // ...and D matches the sweep by (jobname, username) as the migration does (Copilot, #634):
+      // ANOTHER role's same-named job with a 2-hour-old row is "other", never a failed sweep.
+      await db.exec(`insert into cron.job (jobname, schedule, command, username)
+          values ('draft_autopick_sweep', '2 seconds', 'select 9', 'some_other_role');
+        insert into cron.job_run_details (jobid, command, status, start_time, end_time)
+          select jobid, 'other_role_sweep_2h', 'succeeded', now() - interval '2 hours', now() - interval '2 hours'
+            from cron.job where jobname = 'draft_autopick_sweep' and username = 'some_other_role';`);
+      const d2 = await q(stmts[3]);
+      assertEquals(d2[0].sweep_within_1h10m, true, "another role's old row must not fail this role's sweep verdict");
+      assertEquals(d2[0].others_keep_history, true);
+      await db.exec(`delete from cron.job_run_details where command = 'other_role_sweep_2h';
+        delete from cron.job where username = 'some_other_role';`);
       // ...and D catches a purge that did NOT run.
       await seed();
       const bad = await q(stmts[3]);

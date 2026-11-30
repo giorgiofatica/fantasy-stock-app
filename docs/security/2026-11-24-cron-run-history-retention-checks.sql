@@ -51,24 +51,28 @@ SELECT j.jobname,
 --    sweep_within_1h10m     no sweep row older than 1 h 10 min
 --    others_within_7d10m    no row of any job older than 7 days 10 min
 --    others_keep_history    SOME non-sweep row older than 1 h 10 min survives.
+--                           "The sweep" is matched by (jobname, username =
+--                           current_user), exactly as the migration's lookup is
+--                           (pg_cron names jobs per role); another role's
+--                           same-named job counts as "other".
 --                           Weak: one row of any job (an orphan included)
 --                           satisfies it. It cannot show the 1-hour rule spared
 --                           each job; check C's per-job oldest_age is that
 --                           evidence.
 SELECT
   EXISTS (SELECT 1 FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid
-           WHERE j.jobname = 'draft_autopick_sweep'
+           WHERE j.jobname = 'draft_autopick_sweep' AND j.username = current_user
              AND d.start_time > now() - interval '1 minute')
     AS sweep_is_ticking,
   NOT EXISTS (SELECT 1 FROM cron.job_run_details d JOIN cron.job j ON j.jobid = d.jobid
-               WHERE j.jobname = 'draft_autopick_sweep'
+               WHERE j.jobname = 'draft_autopick_sweep' AND j.username = current_user
                  AND coalesce(d.end_time, d.start_time) < now() - interval '1 hour 10 minutes')
     AS sweep_within_1h10m,
   NOT EXISTS (SELECT 1 FROM cron.job_run_details d
                WHERE coalesce(d.end_time, d.start_time) < now() - interval '7 days 10 minutes')
     AS others_within_7d10m,
   EXISTS (SELECT 1 FROM cron.job_run_details d LEFT JOIN cron.job j ON j.jobid = d.jobid
-           WHERE j.jobname IS DISTINCT FROM 'draft_autopick_sweep'
+           WHERE NOT (j.jobname IS NOT DISTINCT FROM 'draft_autopick_sweep' AND j.username IS NOT DISTINCT FROM current_user)
              AND coalesce(d.end_time, d.start_time) < now() - interval '1 hour 10 minutes')
     AS others_keep_history;
 
