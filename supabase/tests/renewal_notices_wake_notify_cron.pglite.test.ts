@@ -32,6 +32,8 @@ type Row = any;
 const VER = '20261204000000';
 const MIG = `${VER}_renewal_notices_wake_notify_cron.sql`;
 const PREV = '20261111000000_draft_auto_start.sql';
+/** The next re-creation of draft_room_notices_due() (+ CLAIM_KINDS); this file stops before it. */
+const NEXT = '20261212400000';
 const HEAD = 'create or replace function public.draft_room_notices_due()';
 const COMMISH = 'c0c0c0c0-0000-4000-8000-0000000000c0';
 const MEMBER = 'a1a1a1a1-0000-4000-8000-0000000000a1';
@@ -117,7 +119,9 @@ Deno.test(`${MIG}: the guard wakes for exactly the kinds draft-order-notify deli
     assertEquals(await due(), true, 'a draft kind did wake it');
   });
 
-  await applyFrom(db, VER);
+  // Pinned to this migration's own era: 20261212400000 (claim_won_wakes_notify_cron.pglite.test.ts) widens
+  // the same list by plan.ts CLAIM_KINDS, and that file checks the parity over all three TS lists.
+  await applyFrom(db, VER, { untilBefore: NEXT });
 
   await t.step('grants, SECURITY, search_path, signature: unchanged by CREATE OR REPLACE', async () => {
     const after = await fnMeta();

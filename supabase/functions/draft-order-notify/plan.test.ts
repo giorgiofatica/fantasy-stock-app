@@ -5,7 +5,17 @@
 import { assertEquals } from 'jsr:@std/assert';
 import {
   blockerReason,
+  CLAIM_KINDS,
+  type ClaimBuyTrade,
+  claimWonMessage,
+  type ClaimRow,
+  type ClaimWonFacts,
+  decideClaimWon,
   decideNotice,
+  DELIVERED_KINDS,
+  easternDate,
+  formatUsd,
+  RENEWAL_KINDS,
   fairOrder,
   formatDraftDateTime,
   formatDraftTime,
@@ -243,4 +253,136 @@ Deno.test('pushTitle: control characters stripped, length capped, a fallback', (
   assertEquals(pushTitle('x'.repeat(80)).length, 60);
   assertEquals(pushTitle(null), 'Your league');
   assertEquals(pushTitle('   '), 'Your league');
+});
+
+// ===========================================================================
+// claim_won (20261211000000): the ONE claim push, a claim that FILLED.
+// Approved words, verbatim (PRODUCT_RULES 2026-11-23): "AMGN is yours" /
+// "$187.20 at the open · paid by selling DIS".
+// ===========================================================================
+
+const CL_LEAGUE = '11111111-1111-4111-8111-111111111111';
+const CL_USER = '22222222-2222-4222-8222-222222222222';
+const CL_OTHER = '33333333-3333-4333-8333-333333333333';
+const CL_ID = '44444444-4444-4444-8444-444444444444';
+const CL_BUY = '55555555-5555-4555-8555-555555555555';
+/** 2026-11-24 09:31 ET, a minute after the open the claim filled at. */
+const CL_NOW = new Date('2026-11-24T14:31:00Z');
+
+function claimFacts(over: { claim?: Partial<ClaimRow>; trade?: Partial<ClaimBuyTrade>; isMember?: boolean; now?: Date; row?: Partial<ClaimWonFacts['row']> } = {}): ClaimWonFacts {
+  return {
+    row: { league_id: CL_LEAGUE, user_id: CL_USER, ...over.row },
+    claim: {
+      id: CL_ID, league_id: CL_LEAGUE, user_id: CL_USER, symbol: 'AMGN', sell_symbol: 'DIS', funded_by: 'sale',
+      status: 'won', run_date: '2026-11-24', buy_trade_id: CL_BUY, ...over.claim,
+    },
+    trade: { id: CL_BUY, league_id: CL_LEAGUE, user_id: CL_USER, symbol: 'AMGN', action: 'buy', price: 187.2, ...over.trade },
+    isMember: over.isMember ?? true,
+    now: over.now ?? CL_NOW,
+  };
+}
+
+Deno.test('claim_won: exactly the approved title and body, to the League tab', () => {
+  const d = decideClaimWon(claimFacts());
+  assertEquals(d, {
+    send: true,
+    message: {
+      title: 'AMGN is yours',
+      body: '$187.20 at the open · paid by selling DIS',
+      data: { type: 'claim_won', screen: 'league', league_id: CL_LEAGUE },
+    },
+  });
+});
+
+Deno.test('claim_won: the price is the buy trade\'s, as PostgREST returns numeric (number or string)', () => {
+  const asString = decideClaimWon(claimFacts({ trade: { price: '187.20' } }));
+  assertEquals(asString.send && asString.message.body, '$187.20 at the open · paid by selling DIS');
+  const big = decideClaimWon(claimFacts({ trade: { price: 1234.5 } }));
+  assertEquals(big.send && big.message.body, '$1,234.50 at the open · paid by selling DIS');
+});
+
+Deno.test('formatUsd: two decimals always, thousands separated', () => {
+  assertEquals([187.2, 5, 0.5, 1234.5, 98765.432].map(formatUsd), ['$187.20', '$5.00', '$0.50', '$1,234.50', '$98,765.43']);
+});
+
+Deno.test('claimWonMessage: the words only (no league name, nothing caller-supplied)', () => {
+  assertEquals(claimWonMessage('SHOP', 142.8, 'DIS', CL_LEAGUE).title, 'SHOP is yours');
+  assertEquals(claimWonMessage('SHOP', 142.8, 'DIS', CL_LEAGUE).body, '$142.80 at the open · paid by selling DIS');
+  assertEquals(claimWonMessage('SHOP', 142.8, null, CL_LEAGUE).body, '$142.80 at the open');
+});
+
+Deno.test('claim_won: never sent for a claim or buy that is not the recipient\'s own', () => {
+  const cases: [string, ClaimWonFacts][] = [
+    ['no claim row', { ...claimFacts(), claim: null }],
+    ['claim of another manager', claimFacts({ claim: { user_id: CL_OTHER } })],
+    ['notice addressed to another manager', claimFacts({ row: { user_id: CL_OTHER } })],
+    ['claim in another league', claimFacts({ claim: { league_id: CL_OTHER } })],
+    ['claim not won', claimFacts({ claim: { status: 'lost' } })],
+    ['won claim with no buy', claimFacts({ claim: { buy_trade_id: null } })],
+    ['no trade row', { ...claimFacts(), trade: null }],
+    ['trade is not the claim\'s buy', claimFacts({ trade: { id: CL_OTHER } })],
+    ['trade by another manager', claimFacts({ trade: { user_id: CL_OTHER } })],
+    ['trade in another league', claimFacts({ trade: { league_id: CL_OTHER } })],
+    ['trade of another stock', claimFacts({ trade: { symbol: 'DIS' } })],
+    ['trade is a sell', claimFacts({ trade: { action: 'sell' } })],
+    ['price not a positive number', claimFacts({ trade: { price: 'abc' } })],
+  ];
+  for (const [why, f] of cases) assertEquals(decideClaimWon(f), { send: false, outcome: 'superseded' }, why);
+});
+
+Deno.test('claim_won: a manager who left the league is not told', () => {
+  assertEquals(decideClaimWon(claimFacts({ isMember: false })), { send: false, outcome: 'not_in_order' });
+});
+
+Deno.test('claim_won: sent on the run\'s own Eastern day only ("the next morning"), never late', () => {
+  // 23:59 ET on the run day (04:59Z next day): still that day.
+  assertEquals(decideClaimWon(claimFacts({ now: new Date('2026-11-25T04:59:00Z') })).send, true);
+  // 00:01 ET the day after: too late, "at the open" would mislead.
+  assertEquals(decideClaimWon(claimFacts({ now: new Date('2026-11-25T05:01:00Z') })), { send: false, outcome: 'superseded' });
+  // A row from days ago (written before this function knew the kind) is not sent either.
+  assertEquals(decideClaimWon(claimFacts({ now: new Date('2026-11-28T15:00:00Z') })), { send: false, outcome: 'superseded' });
+  assertEquals(easternDate(new Date('2026-11-25T04:59:00Z')), '2026-11-24');
+  assertEquals(easternDate(new Date('2026-07-01T03:59:00Z')), '2026-06-30'); // EDT
+});
+
+Deno.test('claim_won: a cash-paid fill is the approved line with the sale cut, and nothing else', () => {
+  const d = decideClaimWon(claimFacts({ claim: { funded_by: 'cash', sell_symbol: null } }));
+  assertEquals(d, {
+    send: true,
+    message: {
+      title: 'AMGN is yours',
+      body: '$187.20 at the open',
+      data: { type: 'claim_won', screen: 'league', league_id: CL_LEAGUE },
+    },
+  });
+});
+
+Deno.test('claim_won: funding that contradicts itself is never worded (skipped inconsistent_claim)', () => {
+  const cases: [string, Partial<ClaimRow>][] = [
+    ['paid by a sale, but no stock sold', { funded_by: 'sale', sell_symbol: null }],
+    ['paid by a sale, empty stock', { funded_by: 'sale', sell_symbol: '' }],
+    ['paid from cash, but a stock sold', { funded_by: 'cash', sell_symbol: 'DIS' }],
+    ['a funding this function does not know', { funded_by: 'credit', sell_symbol: null }],
+  ];
+  for (const [why, claim] of cases) {
+    assertEquals(decideClaimWon(claimFacts({ claim })), { send: false, outcome: 'inconsistent_claim' }, why);
+  }
+  assertEquals(nextPushStatus('inconsistent_claim', 1), 'skipped');
+});
+
+Deno.test('claim_won: a cash-paid fill passes the same guards as a sale-paid one', () => {
+  const cash = { funded_by: 'cash', sell_symbol: null };
+  assertEquals(decideClaimWon(claimFacts({ claim: { ...cash, user_id: CL_OTHER } })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, trade: { user_id: CL_OTHER } })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, isMember: false })), { send: false, outcome: 'not_in_order' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, now: new Date('2026-11-25T05:01:00Z') })), { send: false, outcome: 'superseded' });
+});
+
+Deno.test('kind lists: claim_won is the one claim kind and joins no existing list', () => {
+  assertEquals([...CLAIM_KINDS], ['claim_won']);
+  assertEquals([...DELIVERED_KINDS], ['draft_room_open', 'draft_started', 'draft_at_risk', 'draft_at_risk_reminder', 'draft_postponed', 'draft_time_set']);
+  assertEquals([...RENEWAL_KINDS], ['renewal_invite', 'renewal_reply', 'renewal_nudge', 'renewal_removed', 'season_set']);
+  // The existing deciders never word a claim notice.
+  assertEquals(renewalNoticeMessage({ kind: 'claim_won' as never, leagueName: 'L', leagueId: CL_LEAGUE, detail: {} }), null);
+  assertEquals(decideNotice(ctx({ kind: 'claim_won', is_member: true })), { send: false, outcome: 'superseded' });
 });

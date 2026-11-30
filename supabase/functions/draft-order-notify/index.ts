@@ -15,6 +15,11 @@
 //      double-send), read the CURRENT context (draft_notice_context: position,
 //      names, state), decide (plan.ts decideNotice: a notice whose event no
 //      longer holds is skipped, never sent), send via Expo, settle the status.
+//      Also RENEWAL_KINDS (Run it back) and CLAIM_KINDS ('claim_won', a claim
+//      that FILLED at the open: plan.ts decideClaimWon, words from the claim
+//      and its buy trade read at send time, to the claimant only).
+//      The cron's post guard, draft_room_notices_due(), lists the same kinds
+//      (20261212400000; supabase/tests/claim_won_wakes_notify_cron.pglite.test.ts).
 // Scheduled by supabase/migrations/20261111000003_schedule_draft_order_notify.sql,
 // whose command posts only WHERE draft_room_notices_due() — an idle system
 // makes no edge calls.

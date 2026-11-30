@@ -655,6 +655,24 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       in the same turn; two claims on one sale, first fills, second void with the sale
       made once; first loses, second fills with that sale; a reorder after the run has
       started is refused; another manager cannot reorder or see the order.
+12. **Three gaps from the claims server, closed** (the Planner, 2026-11-30, on the
+    Orchestrator's questions from #637 and #638; readings of his rulings, not his words).
+    - **A claim paid from cash gets its push too.** The approved words are "AMGN is
+      yours" and "$187.20 at the open · paid by selling DIS", which only fit a claim paid
+      by a sale, so a claim paid from cash was sent nothing. It is sent "AMGN is yours"
+      and "$187.20 at the open": the approved line with the half that is not true left
+      off. A cut of approved words, not new ones; it goes in the next copy summary for
+      him to strike.
+    - **The Claims report's day picker lists only days on which a claim filled.** A day
+      the run happened and nothing filled is not listed: to list it would tell the league
+      that someone claimed and did not get it, which his ruling of 2026-11-23 rules out
+      ("we dont need to notify or have messages for claims that didnt go through"; a
+      claim that did not fill appears nowhere). So the server gives the app the days
+      that have a report, to members only, and the app never guesses a day.
+    - **A manager who has left the league cannot read its Activity or its Claims
+      report.** Both stay members only, as built. Someone who left has no screen of that
+      league to read them on, and his rule of 2026-10-08 stands: "I don't want people to
+      be able to scrape anything."
 
 ### Risks
 
