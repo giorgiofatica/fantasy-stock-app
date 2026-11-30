@@ -308,6 +308,7 @@ Deno.test('formatUsd: two decimals always, thousands separated', () => {
 Deno.test('claimWonMessage: the words only (no league name, nothing caller-supplied)', () => {
   assertEquals(claimWonMessage('SHOP', 142.8, 'DIS', CL_LEAGUE).title, 'SHOP is yours');
   assertEquals(claimWonMessage('SHOP', 142.8, 'DIS', CL_LEAGUE).body, '$142.80 at the open · paid by selling DIS');
+  assertEquals(claimWonMessage('SHOP', 142.8, null, CL_LEAGUE).body, '$142.80 at the open');
 });
 
 Deno.test('claim_won: never sent for a claim or buy that is not the recipient\'s own', () => {
@@ -344,10 +345,37 @@ Deno.test('claim_won: sent on the run\'s own Eastern day only ("the next morning
   assertEquals(easternDate(new Date('2026-07-01T03:59:00Z')), '2026-06-30'); // EDT
 });
 
-Deno.test('claim_won: a cash-funded fill has no approved words, so it is not worded (skipped, visible by push_error)', () => {
+Deno.test('claim_won: a cash-paid fill is the approved line with the sale cut, and nothing else', () => {
   const d = decideClaimWon(claimFacts({ claim: { funded_by: 'cash', sell_symbol: null } }));
-  assertEquals(d, { send: false, outcome: 'no_approved_copy' });
-  assertEquals(nextPushStatus('no_approved_copy', 1), 'skipped');
+  assertEquals(d, {
+    send: true,
+    message: {
+      title: 'AMGN is yours',
+      body: '$187.20 at the open',
+      data: { type: 'claim_won', screen: 'league', league_id: CL_LEAGUE },
+    },
+  });
+});
+
+Deno.test('claim_won: funding that contradicts itself is never worded (skipped inconsistent_claim)', () => {
+  const cases: [string, Partial<ClaimRow>][] = [
+    ['paid by a sale, but no stock sold', { funded_by: 'sale', sell_symbol: null }],
+    ['paid by a sale, empty stock', { funded_by: 'sale', sell_symbol: '' }],
+    ['paid from cash, but a stock sold', { funded_by: 'cash', sell_symbol: 'DIS' }],
+    ['a funding this function does not know', { funded_by: 'credit', sell_symbol: null }],
+  ];
+  for (const [why, claim] of cases) {
+    assertEquals(decideClaimWon(claimFacts({ claim })), { send: false, outcome: 'inconsistent_claim' }, why);
+  }
+  assertEquals(nextPushStatus('inconsistent_claim', 1), 'skipped');
+});
+
+Deno.test('claim_won: a cash-paid fill passes the same guards as a sale-paid one', () => {
+  const cash = { funded_by: 'cash', sell_symbol: null };
+  assertEquals(decideClaimWon(claimFacts({ claim: { ...cash, user_id: CL_OTHER } })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, trade: { user_id: CL_OTHER } })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, isMember: false })), { send: false, outcome: 'not_in_order' });
+  assertEquals(decideClaimWon(claimFacts({ claim: cash, now: new Date('2026-11-25T05:01:00Z') })), { send: false, outcome: 'superseded' });
 });
 
 Deno.test('kind lists: claim_won is the one claim kind and joins no existing list', () => {

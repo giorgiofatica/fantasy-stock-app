@@ -188,10 +188,12 @@ export function renewalNoticeMessage(n: RenewalNotice) {
 //
 // COPY, VERBATIM (PRODUCT_RULES 2026-11-23, board #call-claims-order: "The claim
 // that fills keeps its approved words"): title "AMGN is yours", body "$187.20 at
-// the open · paid by selling DIS". Only the sale-funded form has approved words.
-// A cash-funded fill (budget leagues: claims.funded_by = 'cash', no sale) has
-// none, so it is NOT worded here: it settles 'skipped' with push_error
-// 'no_approved_copy' until the Planner brings Giorgio its words.
+// the open · paid by selling DIS". A claim paid from CASH (budget leagues:
+// claims.funded_by = 'cash', no sale) is the same line with the half that is not
+// true left off: "$187.20 at the open" (Stocks tab plan, point 12, 2026-11-30:
+// the Planner's reading, a cut of approved words and no new ones). Funding that
+// contradicts itself (a sale with no stock sold, or cash with one) is never
+// worded as either: it settles 'skipped', push_error 'inconsistent_claim'.
 //
 // WHEN: "A claim that fills sends a notification the next morning" (2026-11-23).
 // The run is at the open, so the push goes as soon as the row exists; a row
@@ -238,7 +240,7 @@ export interface ClaimWonFacts {
 
 export type ClaimWonDecision =
   | { send: true; message: { title: string; body: string; data: Record<string, string> } }
-  | { send: false; outcome: 'not_in_order' | 'superseded' | 'no_approved_copy' };
+  | { send: false; outcome: 'not_in_order' | 'superseded' | 'inconsistent_claim' };
 
 /** "$187.20", "$1,234.50": US dollars, always two decimals. */
 export function formatUsd(n: number): string {
@@ -254,11 +256,13 @@ export function easternDate(d: Date): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
-/** The approved words for a claim that filled, paid by a sale. Every argument is a server-read value. */
-export function claimWonMessage(symbol: string, price: number, sellSymbol: string, leagueId: string) {
+/** The approved words for a claim that filled. `sellSymbol` is the stock the claim sold, or null
+ * for a claim paid from cash. Every argument is a server-read value. */
+export function claimWonMessage(symbol: string, price: number, sellSymbol: string | null, leagueId: string) {
+  const atTheOpen = `${formatUsd(price)} at the open`;
   return {
     title: `${symbol} is yours`,
-    body: `${formatUsd(price)} at the open · paid by selling ${sellSymbol}`,
+    body: sellSymbol === null ? atTheOpen : `${atTheOpen} · paid by selling ${sellSymbol}`,
     // 'league' opens the League tab (apps/mobile lib/shell/notificationRoute.ts), where the
     // claims report lives (board #call-league-activity). Data only, never shown.
     data: { type: 'claim_won', screen: 'league', league_id: leagueId },
@@ -290,14 +294,17 @@ export function decideClaimWon(f: ClaimWonFacts): ClaimWonDecision {
   if (!f.isMember) return { send: false, outcome: 'not_in_order' };
   // "The next morning": the run's own Eastern day, never later.
   if (easternDate(f.now) !== c.run_date) return { send: false, outcome: 'superseded' };
-  // Only the sale-funded form has approved words.
-  if (c.funded_by !== 'sale' || !c.sell_symbol) return { send: false, outcome: 'no_approved_copy' };
+  // The two shapes claims_funding_shape allows. Anything else is bad data: choosing words for it
+  // would tell the manager something about their sale that the row cannot back up.
+  const paidBySale = c.funded_by === 'sale' && !!c.sell_symbol;
+  const paidFromCash = c.funded_by === 'cash' && c.sell_symbol === null;
+  if (!paidBySale && !paidFromCash) return { send: false, outcome: 'inconsistent_claim' };
   return { send: true, message: claimWonMessage(c.symbol, price, c.sell_symbol, c.league_id) };
 }
 
 export type DeliveryOutcome =
   | 'sent'
-  | 'no_approved_copy' // claim_won funded by cash: no approved words yet (never invented)
+  | 'inconsistent_claim' // claim_won whose funded_by and sell_symbol disagree: bad data, never worded
   | 'no_token' // no device registered, or notifications turned off
   | 'not_in_order' // left the league (or never in the order) since the notice was created
   | 'unknown_kind' // a kind this function does not deliver: never retried
@@ -334,7 +341,7 @@ export function nextPushStatus(outcome: DeliveryOutcome, attempts: number): Push
     case 'not_in_order': return 'skipped';
     case 'unknown_kind': return 'skipped';
     case 'superseded': return 'skipped';
-    case 'no_approved_copy': return 'skipped';
+    case 'inconsistent_claim': return 'skipped';
     case 'attempts_exhausted': return 'failed';
     default: return attempts >= MAX_PUSH_ATTEMPTS ? 'failed' : 'pending';
   }

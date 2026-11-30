@@ -547,13 +547,26 @@ Deno.test('claim_won: a row left from an earlier day is not sent late (skipped s
   assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'superseded']);
 });
 
-Deno.test('claim_won: a cash-funded fill has no approved words: skipped no_approved_copy, nothing sent', async () => {
+Deno.test('claim_won: a cash-paid fill is sent "$187.20 at the open" to the claimant, settled sent', async () => {
   const db = new FakeDb();
   addClaimWon(db, 'c1', { claim: { funded_by: 'cash', sell_symbol: null }, detail: { sell_symbol: null } });
   const x = expo();
+  const tk = tokensByUser();
+  const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tk.fn as never, now: () => T0 });
+  assertEquals(x.sent.map((s) => [s.token, s.msg.title, s.msg.body]), [
+    [`ExponentPushToken[${USER}]`, 'AMGN is yours', '$187.20 at the open'],
+  ]);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['sent', null]);
+  assertEquals(r.outcomes, { sent: 1 });
+});
+
+Deno.test('claim_won: paid by a sale with no stock sold: skipped inconsistent_claim, never worded as cash', async () => {
+  const db = new FakeDb();
+  addClaimWon(db, 'c1', { claim: { funded_by: 'sale', sell_symbol: null } });
+  const x = expo();
   const r = await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
   assertEquals(x.sent.length, 0);
-  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'no_approved_copy']);
+  assertEquals([db.row('c1').push_status, db.row('c1').push_error], ['skipped', 'inconsistent_claim']);
   assertEquals(r.outcomes, { skipped: 1 });
 });
 
