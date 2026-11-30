@@ -1,7 +1,8 @@
 -- Post-push checks for 20261212300000_claims_order.sql (claims: the manager's own order, one sale
 -- for two claims, the Activity and Claims report reads: Stocks tab plan part 3, points 10 and 11)
 -- AND 20261212500000_claims_order_fixes.sql (the day picker; the commit's lock set; a void's reason;
--- the Activity cursor over NULL times). Both are applied by the same push: run this after it.
+-- the Activity cursor over NULL times; an ACTIVE seat for the three reads). Both are applied by the
+-- same push: run this after it.
 -- Run in the Supabase SQL editor AFTER the real `supabase db push`; submit each statement on its own.
 -- All are read-only: the effect block (F) ALWAYS ends in RAISE, so everything it writes rolls back.
 -- It is 2026-12-11-claims-checks.sql's effect block (a-g; g now sends the plan's claim_orders, which
@@ -10,8 +11,8 @@
 -- supabase/tests/claims_order.pglite.test.ts runs it once more and checks every query below.
 
 -- A. The functions this migration adds or re-creates (A2 below asserts the same) (CLAUDE.md: proacl, never the migration's word).
---    EXPECT eleven rows, every prosecdef t, proconfig {"search_path=public, pg_temp"}, and proacl:
---    claims_before_insert, claims_before_update, claims_close_order_gap
+--    EXPECT twelve rows, every prosecdef t, proconfig {"search_path=public, pg_temp"}, and proacl:
+--    _is_active_member, claims_before_insert, claims_before_update, claims_close_order_gap
 --                                    {postgres=X/postgres}
 --    cancel_claim, get_claims_report, get_claims_report_days, get_league_activity, place_claim,
 --    set_claim_order
@@ -22,7 +23,7 @@
 SELECT proname, prosecdef, proconfig, proacl
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
-   AND proname IN ('claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
+   AND proname IN ('_is_active_member', 'claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
                    'get_claims_report', 'get_claims_report_days', 'get_league_activity', 'place_claim', 'set_claim_order',
                    'claims_run_state', 'commit_claims_run')
  ORDER BY proname;
@@ -30,7 +31,8 @@ SELECT proname, prosecdef, proconfig, proacl
 -- A2. The same, as an ASSERTION (nobody has to diff A by eye). EXPECT zero rows: each listed function
 --     exists once, is definer with the pinned path, and its proacl is EXACTLY the expected one.
 SELECT e.proname, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
-  FROM (VALUES ('claims_before_insert', '{postgres=X/postgres}'),
+  FROM (VALUES ('_is_active_member', '{postgres=X/postgres}'),
+               ('claims_before_insert', '{postgres=X/postgres}'),
                ('claims_before_update', '{postgres=X/postgres}'),
                ('claims_close_order_gap', '{postgres=X/postgres}'),
                ('cancel_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
@@ -107,9 +109,9 @@ SELECT count(*) AS trades_without_created_at FROM public.trades WHERE created_at
 --         (its other claims still pending: the partial day), not the days without a fill (A);
 --      q. Activity: only the league's trades, no draft pick, newest first, at most 50 by default;
 --         two trades with no time are paged through once, and paging stops (D);
---      r. a signed-in stranger reads nothing from the three reads; anon cannot call the reads or the
---         reorder;
---      s. the eleven functions' proacl EXACTLY as A2 expects; authenticated cannot read the run's
+--      r. a signed-in stranger reads nothing from the three reads; Q reads all three while live and
+--         nothing with the seat hidden or deleted (E); anon cannot call the reads or the reorder;
+--      s. the twelve functions' proacl EXACTLY as A2 expects; authenticated cannot read the run's
 --         state; service_role cannot call set_claim_order, cancel_claim or any of the three reads.
 --    The verdict is the error text: 'PASS: CLAIMS EFFECT TEST ...' or 'FAIL: CLAIMS EFFECT TEST: ...'.
 do $$
@@ -521,6 +523,25 @@ begin
   if (select count(*) from public.get_claims_report(v_league, v_past)) <> 0 then v_fail := v_fail || ' r:stranger-report'; end if;
   if (select count(*) from public.get_league_activity(v_league)) <> 0 then v_fail := v_fail || ' r:stranger-activity'; end if;
   if (select count(*) from public.get_claims_report_days(v_league)) <> 0 then v_fail := v_fail || ' r:stranger-days'; end if;
+  --    (20261212500000, E) An ACTIVE seat: Q reads all three while live, nothing once the seat is
+  --    hidden (left) or deleted (as the owner, rolled back with the rest).
+  perform set_config('request.jwt.claims', json_build_object('sub', v_q, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', v_q, true);
+  for v_i in 1..3 loop
+    perform set_config('role', 'postgres', true);
+    update public.league_members
+       set hidden_at = case when v_i = 2 then now() end, deleted_at = case when v_i = 3 then now() end
+     where league_id = v_league and user_id = v_q;
+    perform set_config('role', 'authenticated', true);
+    select (select count(*) from public.get_league_activity(v_league))
+         + (select count(*) from public.get_claims_report(v_league, v_past))
+         + (select count(*) from public.get_claims_report_days(v_league)) into v_n;
+    if v_i = 1 and v_n < 3 then v_fail := v_fail || ' r:live-seat-refused(' || v_n || ')'; end if;
+    if v_i = 2 and v_n <> 0 then v_fail := v_fail || ' r:hidden-seat-reads(' || v_n || ')'; end if;
+    if v_i = 3 and v_n <> 0 then v_fail := v_fail || ' r:deleted-seat-reads(' || v_n || ')'; end if;
+  end loop;
+  perform set_config('role', 'postgres', true);
+  update public.league_members set hidden_at = null, deleted_at = null where league_id = v_league and user_id = v_q;
   perform set_config('role', 'anon', true);
   begin
     perform public.get_league_activity(v_league);
@@ -548,7 +569,8 @@ begin
   --    that must be refused: authenticated cannot read the run's state; service_role cannot call the
   --    member functions (they read auth.uid(); the run has no use for them).
   select count(*) into v_n
-    from (values ('claims_before_insert', '{postgres=X/postgres}'),
+    from (values ('_is_active_member', '{postgres=X/postgres}'),
+                 ('claims_before_insert', '{postgres=X/postgres}'),
                  ('claims_before_update', '{postgres=X/postgres}'),
                  ('claims_close_order_gap', '{postgres=X/postgres}'),
                  ('cancel_claim', '{postgres=X/postgres,authenticated=X/postgres}'),
@@ -563,7 +585,7 @@ begin
            where n.nspname = 'public' and p.proname = e.proname
              and p.proacl::text = e.want and p.prosecdef
              and p.proconfig::text = '{"search_path=public, pg_temp"}') <> 1;
-  if v_n <> 0 then v_fail := v_fail || ' s:proacl(' || v_n || ' of 11 not exact)'; end if;
+  if v_n <> 0 then v_fail := v_fail || ' s:proacl(' || v_n || ' of 12 not exact)'; end if;
   perform set_config('role', 'authenticated', true);
   perform set_config('request.jwt.claims', json_build_object('sub', v_p, 'role', 'authenticated')::text, true);
   perform set_config('request.jwt.claim.sub', v_p, true);

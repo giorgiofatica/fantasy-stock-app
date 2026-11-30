@@ -9,7 +9,8 @@
 --    else: no counts, no ids. A day where nothing filled is NOT listed (it would tell the league that
 --    someone claimed and lost). Keyed on the won claims themselves, never on claims_runs, so a day is
 --    listed from its first fill and never drops out (a won claim never changes status again).
---    Members only (is_member, auth.uid()); an outsider gets no rows, as get_claims_report.
+--    Members only: an ACTIVE seat (E); an outsider or a seat that left gets no rows, as
+--    get_claims_report.
 -- B. commit_claims_run locks EVERY pending claim of the league by id before anything else (it locked
 --    only the due ones). The gap trigger updates all of a winning manager's remaining pending claims,
 --    and cancel_claim / set_claim_order lock all of a manager's pending claims by id, so a claim for
@@ -22,6 +23,13 @@
 --    The keyset cursor now uses the same key as the order, coalesce(created_at, -infinity): a cursor
 --    of (NULL, id) pages on inside the NULL tail instead of restarting from the top (Copilot
 --    4744525247 on #637).
+-- E. The three member reads (get_league_activity, get_claims_report, get_claims_report_days) need an
+--    ACTIVE seat: a league_members row of auth.uid() with hidden_at IS NULL AND deleted_at IS NULL
+--    (a manager who LEFT a finished league keeps a hidden row; a deleted account keeps a row with
+--    deleted_at). The Planner's ruling, stocks plan point 12 (#639): a manager who left cannot read
+--    Activity or the Claims report. public.is_member is NOT changed (it is used everywhere): the
+--    three reads call _is_active_member instead, a private helper granted to no API role (the
+--    definer functions call it as their owner). The same test claims_before_insert applies to a seat.
 --
 -- GRANTS (CLAUDE.md "Postgres function grants"): every function this file touches is SECURITY DEFINER
 --   with search_path pinned, revoked BY NAME from public, anon, authenticated and service_role, then
@@ -29,6 +37,26 @@
 -- The CLI splitter: no bare "atomic" outside quotes (record_trade_atomic is always quoted).
 -- POST-PUSH CHECKS: docs/security/2026-12-12-claims-order-checks.sql covers 20261212300000 AND this
 --   file (run it after the push that applies both).
+
+-- E. The active-seat test the three reads share ---------------------------------------------------
+
+-- _is_active_member(league) -> true when the CALLER (auth.uid(), never a parameter) holds an active
+-- seat in the league: a league_members row with hidden_at and deleted_at both NULL. Granted to no API
+-- role; only the definer functions below call it, as their owner.
+create or replace function public._is_active_member(p_league_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.league_members m
+     where m.league_id = p_league_id
+       and m.user_id = auth.uid()::text
+       and m.hidden_at is null
+       and m.deleted_at is null);
+$$;
 
 -- A. The day picker -----------------------------------------------------------------------------------
 
@@ -43,7 +71,8 @@ as $$
     from public.claims c
    where c.league_id = p_league_id
      and c.status = 'won'
-     and public.is_member(p_league_id)
+     -- 20261212500000 (E): an ACTIVE seat, not merely a seat row.
+     and public._is_active_member(p_league_id)
    order by c.run_date desc;
 $$;
 
@@ -369,7 +398,8 @@ as $$
          t.total_value::numeric, t.created_at
     from public.trades t
    where t.league_id = p_league_id
-     and public.is_member(p_league_id)
+     -- 20261212500000 (E): an ACTIVE seat, not merely a seat row.
+     and public._is_active_member(p_league_id)
      -- 20261212500000: the cursor is (coalesce(created_at, -infinity), id), the SAME key the rows
      -- are ordered by. A row with a NULL created_at hands back (NULL, id): that now means "inside
      -- the NULL tail, below this id", not "start again" (Copilot 4744525247 on #637: the old cursor
@@ -383,13 +413,50 @@ as $$
    limit greatest(1, least(coalesce(p_limit, 50), 100));
 $$;
 
+-- E. The Claims report: 20261212300000's body plus the marked gate change ----------------------------
+
+create or replace function public.get_claims_report(p_league_id uuid, p_run_date date)
+returns table (
+  served        integer,
+  "position"    integer,
+  user_id       text,
+  symbol        text,
+  quantity      numeric,
+  price         numeric,
+  sell_symbol   text,
+  sell_quantity numeric,
+  sell_price    numeric
+)
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select case when (c.outcome ->> 'served') ~ '^[0-9]{1,6}$' then (c.outcome ->> 'served')::int end,
+         case when (c.outcome ->> 'position') ~ '^[0-9]{1,6}$' then (c.outcome ->> 'position')::int end,
+         c.user_id, c.symbol, b.quantity::numeric, b.price::numeric,
+         c.sell_symbol, s.quantity::numeric, s.price::numeric
+    from public.claims c
+    left join public.trades b on b.id = c.buy_trade_id and b.league_id = c.league_id
+    left join public.trades s on s.id = c.sell_trade_id and s.league_id = c.league_id
+   where c.league_id = p_league_id
+     and c.run_date = p_run_date
+     and c.status = 'won'
+     -- 20261212500000 (E): an ACTIVE seat, not merely a seat row.
+     and public._is_active_member(p_league_id)
+   order by 1 nulls last, 2 nulls last, c.id;
+$$;
+
 -- Grants (CLAUDE.md: REVOKE FROM PUBLIC leaves Supabase's explicit per-role grants) -----------------
 -- CREATE OR REPLACE keeps an existing function's ACL; restated for every function this file touches.
 
+revoke all on function public._is_active_member(uuid)                    from public, anon, authenticated, service_role;
 revoke all on function public.get_claims_report_days(uuid)               from public, anon, authenticated, service_role;
+revoke all on function public.get_claims_report(uuid, date)              from public, anon, authenticated, service_role;
 revoke all on function public.commit_claims_run(uuid, date, jsonb)       from public, anon, authenticated, service_role;
 revoke all on function public.get_league_activity(uuid, timestamptz, uuid, integer) from public, anon, authenticated, service_role;
 
 grant execute on function public.get_claims_report_days(uuid)            to authenticated;
+grant execute on function public.get_claims_report(uuid, date)           to authenticated;
 grant execute on function public.commit_claims_run(uuid, date, jsonb)    to service_role;
 grant execute on function public.get_league_activity(uuid, timestamptz, uuid, integer) to authenticated;

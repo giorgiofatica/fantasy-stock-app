@@ -26,6 +26,8 @@
  *   - CLAIMS REPORT DAYS (20261212500000 A, plan point 12): only days with a FILL, newest first; a
  *     day of lost / failed / void claims only is absent; a partial day (one fill, the rest pending)
  *     is listed and stays listed as the rest settle; members only; anon refused;
+ *   - 20261212500000 E: Activity, the Claims report and the day picker need an ACTIVE seat (a hidden or
+ *     a deleted seat reads nothing; a live member reads all three; is_member itself unchanged);
  *   - 20261212500000 B: the commit row-locks every pending claim of the league, a later-dated one
  *     too (the lock SET: PGlite's one connection cannot stage the deadlock itself); C: a void must
  *     say sale_used; D: Activity pages through trades with no created_at, once, and stops;
@@ -210,7 +212,7 @@ async function suite(t: Deno.TestContext) {
     const fns = await q(`select proname, prosecdef, proconfig::text cfg, proacl::text acl
                            from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                           where n.nspname = 'public' and proname in (
-                            'claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
+                            '_is_active_member', 'claims_before_insert', 'claims_before_update', 'claims_close_order_gap', 'cancel_claim',
                             'get_claims_report', 'get_claims_report_days', 'get_league_activity', 'place_claim', 'set_claim_order',
                             'claims_run_state', 'commit_claims_run')
                           order by proname`);
@@ -219,6 +221,7 @@ async function suite(t: Deno.TestContext) {
     const SR = '{postgres=X/postgres,service_role=X/postgres}';
     const AUTH = '{postgres=X/postgres,authenticated=X/postgres}';
     assertEquals(fns.map((r: Row) => [r.proname, r.prosecdef, r.cfg, r.acl]), [
+      ['_is_active_member', true, SP, NOBODY],
       ['cancel_claim', true, SP, AUTH],
       ['claims_before_insert', true, SP, NOBODY],
       ['claims_before_update', true, SP, NOBODY],
@@ -267,7 +270,7 @@ async function suite(t: Deno.TestContext) {
     for (const s of stmts) out.push(await q(s));
     const [a, a2, bIdx, bCons, c, d, e, e2] = out;
     assertEquals(e2.map((r: Row) => Number(r.trades_without_created_at)), [0], 'E2: no trade without a time');
-    assertEquals(a.length, 11, 'A: eleven functions');
+    assertEquals(a.length, 12, 'A: twelve functions');
     assertEquals(a2, [], 'A2: every proacl exactly as expected');
     assert(a.every((r: Row) => r.prosecdef === true && !String(r.proacl).includes('anon') && !/[{,]=/.test(String(r.proacl))), 'A: definer, no anon, no PUBLIC');
     assert(!bIdx.some((r: Row) => r.indexname === 'claims_one_pending_per_sale'), 'B: index gone');
@@ -665,6 +668,33 @@ async function suite(t: Deno.TestContext) {
     // Another league's days are its own.
     assertEquals(await days(C, L2), await truthOf(L2));
     assert(!(await days(C, L2)).includes(PARTIAL));
+  });
+
+  await t.step('E: all three reads need an ACTIVE seat: a live member reads, a hidden or a deleted seat reads nothing', async () => {
+    const run = (await one(`select run_date::text d from claims_runs where league_id = $1 order by run_date limit 1`, [L1])).d;
+    const reads = (sub: string) => as('authenticated', sub, async () => ({
+      activity: (await q(`select id from public.get_league_activity($1)`, [L1])).length,
+      report: (await q(`select symbol from public.get_claims_report($1, $2::date)`, [L1, run])).length,
+      days: (await q(`select run_date from public.get_claims_report_days($1)`, [L1])).length,
+    }));
+    const live = await reads(B);
+    assert(live.activity > 0 && live.report > 0 && live.days > 0, `a live member reads all three: ${JSON.stringify(live)}`);
+    const none = { activity: 0, report: 0, days: 0 };
+    // Left a finished league: the row stays, hidden.
+    await q(`update league_members set hidden_at = now() where league_id = $1 and user_id = $2`, [L1, B]);
+    assertEquals(await reads(B), none, 'hidden seat');
+    // A deleted account: the row stays, deleted.
+    await q(`update league_members set hidden_at = null, deleted_at = now() where league_id = $1 and user_id = $2`, [L1, B]);
+    assertEquals(await reads(B), none, 'deleted seat');
+    // is_member itself is unchanged (it still says yes for that row; the reads no longer ask it).
+    assertEquals((await as('authenticated', B, () => one(`select public.is_member($1) m`, [L1]))).m, true);
+    await q(`update league_members set deleted_at = null where league_id = $1 and user_id = $2`, [L1, B]);
+    assertEquals(await reads(B), live, 'live again: all three');
+    // The helper is nobody's to call.
+    for (const role of ['anon', 'authenticated', 'service_role'] as const) {
+      const e = await refusal(() => as(role, B, () => q(`select public._is_active_member($1)`, [L1])));
+      assert(e.message.includes('permission denied for function'), `${role}: ${e.message}`);
+    }
   });
 
   await t.step('THE COMMIT locks EVERY pending claim of the league (B): a claim for a later session too', async () => {
