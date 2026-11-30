@@ -18950,7 +18950,11 @@ window.KS_REFS = {
 // Review notes sit under the art.
 (function () {
   const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
-  const FIELD = '#3F4A5E';
+  // Colour by kind (his ruling, 2026-11-30, "color by kind"): the shield's colour says the KIND only; the icon still
+  // tells two crests apart, so the grey check is unchanged. The standard crest stays apart: neutral, no rim. None is
+  // the "you" blue. Holes in the icons are drawn in the shield's own colour through --kf.
+  const KIND_COLOUR = { Standard: '#5A6170', Firsts: '#13706D', 'In season': '#A0402C', 'End of season': '#5E3B8E', 'Across seasons': '#2E5E3A' };
+  const FIELD = 'var(--kf)';
   const INK = '#F3E6C8';
   const GOLD = '#F0C44C';
   // Every icon is drawn on a 24 grid in INK; "holes" are drawn in FIELD, so details survive in one colour.
@@ -18997,12 +19001,13 @@ window.KS_REFS = {
     ['Across seasons', [['repeat', 'back to back (his)', true], ['chevrons', 'three seasons'], ['globe', 'two leagues'], ['star7', 'every Mag 7 stock']]],
   ];
   const ALL = KINDS.flatMap(([, list]) => list.map(([k]) => k));
+  const KIND_OF = Object.fromEntries(KINDS.flatMap(([kind, list]) => list.map(([k]) => [k, kind])));
 
   function Crest({ k, size }) {
     const earned = k !== 'mark';
     const SH = window.KSShieldOutline;
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px` }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px`, '--kf': KIND_COLOUR[KIND_OF[k]] }}>
         <path d={SH} fill={FIELD} />
         <g transform="translate(12 12.3) scale(0.56) translate(-12 -12)">{ICON[k]}</g>
         {earned ? <path d={SH} fill="none" stroke={GOLD} strokeWidth="1.5" transform="translate(12 12.1) scale(0.88) translate(-12 -12.1)" /> : null}
@@ -19052,6 +19057,35 @@ window.KS_REFS = {
     );
   }
 
+  const CBM = [
+    ['As drawn', null],
+    ['No red (protanopia)', '0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0'],
+    ['No green (deuteranopia)', '0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0'],
+    ['No blue (tritanopia)', '0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0'],
+    ['Greyscale', '0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0 0 0 1 0'],
+  ];
+  /** One crest of each kind (the standard first) through the three colour blindnesses and grey. */
+  function KindCheck({ t }) {
+    const reps = ['mark', 'flag', 'dog', 'cup', 'repeat'];
+    return (
+      <Th t={t}>
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs>{CBM.filter((r) => r[1]).map(([, m], i) => <filter key={i} id={`kc-${t}-${i}`} colorInterpolationFilters="linearRGB"><feColorMatrix type="matrix" values={m} /></filter>)}</defs></svg>
+        <div role="img" aria-label={`The kind colours through colour blindness and greyscale, ${t}`} style={{ background: 'var(--c-bg)', padding: 16, borderRadius: 16, display: 'grid', gridTemplateColumns: '190px max-content', gap: '12px 18px', alignItems: 'center', width: 'max-content' }}>
+          <span />
+          <span style={{ display: 'flex', gap: 14 }}>{['Standard', 'Firsts', 'In season', 'End of season', 'Across seasons'].map((n) => <span key={n} style={{ width: 52, fontSize: 10.5, lineHeight: '12px', textAlign: 'center', color: 'var(--c-text-2)', fontWeight: 700 }}>{n}</span>)}</span>
+          {CBM.map(([lab, m], i) => (
+            <React.Fragment key={lab}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-text-2)' }}>{lab}</span>
+              <span style={{ display: 'flex', gap: 14, filter: m ? `url(#kc-${t}-${i - 1})` : 'none' }}>{reps.map((k) => <Crest key={k} k={k} size={52} />)}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      </Th>
+    );
+  }
+  window.KSCrest21 = Crest;
+  window.KSCrestKinds = KINDS;
+
   const fig = (key, cap, node, note) => (
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
@@ -19069,10 +19103,12 @@ window.KS_REFS = {
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>One shield for all:</b> the same colour and the same cream ink on every crest, so each one is told apart by its icon’s shape alone, which is also what makes them all read in grey. Every crest you earn has the gold inner rim; the standard one everybody gets (the app’s three bars) has none.</li>
+          <li><b>Decided 2026-11-30, in his words:</b> “color by kind”. The icons themselves are not yet agreed (the three weaker ones are still open), and the names are still to come.</li>
+          <li><b>Colour by kind:</b> one shield colour per kind: Firsts teal, In season brick, End of season plum, Across seasons forest; the standard crest stays apart in a neutral grey with no rim. None is the “you” blue. The colour only says the kind; the icon still tells one crest from another, so the grey check below is exactly as before. Every crest you earn has the gold inner rim; the standard one everybody gets (the app’s three bars) has none.</li>
           <li><b>Plain, bold shapes:</b> each icon is a filled silhouette with its details cut out of it (eyes, a nose, a gem’s facets), which is what survives at 20pt. The rows below show all 21 at 20pt on the page and as your phone draws 20pt (60 pixels).</li>
           <li><b>The three animals</b> part by outline: the bull by its horns out to the sides, the dog by long ears hanging down, the bear by round ears on top. The bear is the friendly face, your pick (“B”).</li>
           <li><b>Hardest at 20pt</b> (judged at the 60 pixels your phone uses): every one of the 21 still differs from the others by shape, in both themes and in grey. Three are weaker: the <b>seven-point star</b> reads as a starburst, and its seven points can’t be counted at that size; the <b>globe</b>’s lines start to merge; and the <b>dog</b> reads by its ears more than its face.</li>
+          <li><b>The four colours without colour:</b> with no red or no green, teal and plum turn the same slate, and brick and forest the same olive; with no blue, teal matches forest and brick matches plum; in grey all four are a similar mid-grey. So the colour tells the kind only to someone with full colour vision. That is all it is asked to do: the icon tells one crest from another for everyone, and each kind has its own row in the collection. The gold rim reads against all four, in every row of the check.</li>
           <li><b>No names.</b> The words under each icon say what it’s for (from the plan’s list); the crests’ names come later with the Planner.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> yes to the set, or the icons to change.</>}</li>
         </ul>
@@ -19082,6 +19118,12 @@ window.KS_REFS = {
           {fig('sl', 'Light', <Sheet t="light" />)}
           {fig('sd', 'Dark', <Sheet t="dark" />)}
           {fig('sg', 'The whole set in grey', <Sheet t="light" grey />, 'Every crest still differs from every other by its shape.')}
+        </Col>
+
+        <Sub>The kind colours without colour</Sub>
+        <Col>
+          {fig('kcl', 'One of each kind · Light', <KindCheck t="light" />, 'The standard crest, then a crest of each of the four kinds, through no red, no green, no blue and grey.')}
+          {fig('kcd', 'One of each kind · Dark', <KindCheck t="dark" />)}
         </Col>
 
         <Sub>All 21 at 20pt</Sub>
