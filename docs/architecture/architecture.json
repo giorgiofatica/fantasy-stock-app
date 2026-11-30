@@ -2,13 +2,18 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9d9e1b338f568cf49259f570cf99c85fc3ad1632",
-    "commitShort": "9d9e1b33",
+    "commit": "3980934d0892271460beaba02158fd6a18394cd8",
+    "commitShort": "3980934d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-11-30T18:35:36Z",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "supabase/migrations/20261212200000_purge_cron_run_details_sweep_1h.sql"
+      }
+    ],
+    "timestamp": "2026-11-30T18:43:11Z",
     "sourceHash": "sha256:0d724a6e3327104f5e822115263413e1d12e19650ef930542b54b08a9c65c224",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +21,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-24T06:54:11Z",
-    "ageHours": 155.7,
+    "ageHours": 155.8,
     "ageDays": 6.5,
     "staleAfterDays": 14,
     "stale": false,

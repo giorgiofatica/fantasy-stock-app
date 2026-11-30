@@ -87,6 +87,6 @@ select cron.schedule(
   '8,18,28,38,48,58 * * * *',
   $$ delete from cron.job_run_details d
       where coalesce(d.end_time, d.start_time) < now() - interval '7 days'
-         or (d.jobid in (select j.jobid from cron.job j where j.jobname = 'draft_autopick_sweep')
+         or (d.jobid in (select j.jobid from cron.job j where j.jobname = 'draft_autopick_sweep' and j.username = current_user)
              and coalesce(d.end_time, d.start_time) < now() - interval '1 hour') $$
 );

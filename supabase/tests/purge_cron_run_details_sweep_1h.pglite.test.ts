@@ -23,13 +23,14 @@ const CHECKS = 'docs/security/2026-11-24-cron-run-history-retention-checks.sql';
 
 const STUB = `
   create schema cron;
-  create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text,
-    active boolean not null default true);
+  create table cron.job (jobid bigserial primary key, jobname text, schedule text, command text,
+    active boolean not null default true, username text not null default current_user,
+    unique (jobname, username));
   create table cron.job_run_details (jobid bigint, runid bigserial primary key, job_pid int, database text,
     username text, command text, status text, return_message text, start_time timestamptz, end_time timestamptz);
   create function cron.schedule(p_name text, p_schedule text, p_command text) returns bigint language sql as $$
     insert into cron.job (jobname, schedule, command) values (p_name, p_schedule, p_command)
-    on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+    on conflict (jobname, username) do update set schedule = excluded.schedule, command = excluded.command
     returning jobid $$;
 `;
 
@@ -124,6 +125,20 @@ Deno.test({
       ]);
       // gone: sweep_61m, sweep_3d, sweep_open_2h (unfinished, by start_time),
       //       notify_7d1m, notify_open_7d, orphan_8d
+    });
+
+    await t.step("pg_cron names are per (jobname, username): ANOTHER role's draft_autopick_sweep keeps 7 days (Copilot, #634)", async () => {
+      await seed();
+      await db.exec(`insert into cron.job (jobname, schedule, command, username)
+          values ('draft_autopick_sweep', '2 seconds', 'select 9', 'some_other_role');
+        insert into cron.job_run_details (jobid, command, status, start_time, end_time)
+          select jobid, 'other_role_sweep_2h', 'succeeded', now() - interval '2 hours', now() - interval '2 hours'
+            from cron.job where jobname = 'draft_autopick_sweep' and username = 'some_other_role';`);
+      await db.exec(command);
+      const rows = await left();
+      assert(rows.includes('other_role_sweep_2h'), "another role's same-named job must keep its 7 days");
+      assert(!rows.includes('sweep_61m'), "this role's sweep still loses rows older than 1 h");
+      await db.exec(`delete from cron.job where username = 'some_other_role'`);
     });
 
     await t.step('the sweep is found by name at run time: a new jobid is followed', async () => {
