@@ -18950,7 +18950,11 @@ window.KS_REFS = {
 // Review notes sit under the art.
 (function () {
   const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
-  const FIELD = '#3F4A5E';
+  // Colour by kind (his ruling, 2026-11-30, "color by kind"): the shield's colour says the KIND only; the icon still
+  // tells two crests apart, so the grey check is unchanged. The standard crest stays apart: neutral, no rim. None is
+  // the "you" blue. Holes in the icons are drawn in the shield's own colour through --kf.
+  const KIND_COLOUR = { Standard: '#5A6170', Firsts: '#13706D', 'In season': '#A0402C', 'End of season': '#5E3B8E', 'Across seasons': '#2E5E3A' };
+  const FIELD = 'var(--kf)';
   const INK = '#F3E6C8';
   const GOLD = '#F0C44C';
   // Every icon is drawn on a 24 grid in INK; "holes" are drawn in FIELD, so details survive in one colour.
@@ -18997,12 +19001,13 @@ window.KS_REFS = {
     ['Across seasons', [['repeat', 'back to back (his)', true], ['chevrons', 'three seasons'], ['globe', 'two leagues'], ['star7', 'every Mag 7 stock']]],
   ];
   const ALL = KINDS.flatMap(([, list]) => list.map(([k]) => k));
+  const KIND_OF = Object.fromEntries(KINDS.flatMap(([kind, list]) => list.map(([k]) => [k, kind])));
 
   function Crest({ k, size }) {
     const earned = k !== 'mark';
     const SH = window.KSShieldOutline;
     return (
-      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px` }}>
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px`, '--kf': KIND_COLOUR[KIND_OF[k]] }}>
         <path d={SH} fill={FIELD} />
         <g transform="translate(12 12.3) scale(0.56) translate(-12 -12)">{ICON[k]}</g>
         {earned ? <path d={SH} fill="none" stroke={GOLD} strokeWidth="1.5" transform="translate(12 12.1) scale(0.88) translate(-12 -12.1)" /> : null}
@@ -19052,6 +19057,35 @@ window.KS_REFS = {
     );
   }
 
+  const CBM = [
+    ['As drawn', null],
+    ['No red (protanopia)', '0.567 0.433 0 0 0  0.558 0.442 0 0 0  0 0.242 0.758 0 0  0 0 0 1 0'],
+    ['No green (deuteranopia)', '0.625 0.375 0 0 0  0.7 0.3 0 0 0  0 0.3 0.7 0 0  0 0 0 1 0'],
+    ['No blue (tritanopia)', '0.95 0.05 0 0 0  0 0.433 0.567 0 0  0 0.475 0.525 0 0  0 0 0 1 0'],
+    ['Greyscale', '0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0.299 0.587 0.114 0 0  0 0 0 1 0'],
+  ];
+  /** One crest of each kind (the standard first) through the three colour blindnesses and grey. */
+  function KindCheck({ t }) {
+    const reps = ['mark', 'flag', 'dog', 'cup', 'repeat'];
+    return (
+      <Th t={t}>
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true"><defs>{CBM.filter((r) => r[1]).map(([, m], i) => <filter key={i} id={`kc-${t}-${i}`} colorInterpolationFilters="linearRGB"><feColorMatrix type="matrix" values={m} /></filter>)}</defs></svg>
+        <div role="img" aria-label={`The kind colours through colour blindness and greyscale, ${t}`} style={{ background: 'var(--c-bg)', padding: 16, borderRadius: 16, display: 'grid', gridTemplateColumns: '190px max-content', gap: '12px 18px', alignItems: 'center', width: 'max-content' }}>
+          <span />
+          <span style={{ display: 'flex', gap: 14 }}>{['Standard', 'Firsts', 'In season', 'End of season', 'Across seasons'].map((n) => <span key={n} style={{ width: 52, fontSize: 10.5, lineHeight: '12px', textAlign: 'center', color: 'var(--c-text-2)', fontWeight: 700 }}>{n}</span>)}</span>
+          {CBM.map(([lab, m], i) => (
+            <React.Fragment key={lab}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--c-text-2)' }}>{lab}</span>
+              <span style={{ display: 'flex', gap: 14, filter: m ? `url(#kc-${t}-${i - 1})` : 'none' }}>{reps.map((k) => <Crest key={k} k={k} size={52} />)}</span>
+            </React.Fragment>
+          ))}
+        </div>
+      </Th>
+    );
+  }
+  window.KSCrest21 = Crest;
+  window.KSCrestKinds = KINDS;
+
   const fig = (key, cap, node, note) => (
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
@@ -19069,10 +19103,12 @@ window.KS_REFS = {
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>One shield for all:</b> the same colour and the same cream ink on every crest, so each one is told apart by its icon’s shape alone, which is also what makes them all read in grey. Every crest you earn has the gold inner rim; the standard one everybody gets (the app’s three bars) has none.</li>
+          <li><b>Decided 2026-11-30, in his words:</b> “color by kind”. The icons themselves are not yet agreed (the three weaker ones are still open), and the names are still to come.</li>
+          <li><b>Colour by kind:</b> one shield colour per kind: Firsts teal, In season brick, End of season plum, Across seasons forest; the standard crest stays apart in a neutral grey with no rim. None is the “you” blue. The colour only says the kind; the icon still tells one crest from another, so the grey check below is exactly as before. Every crest you earn has the gold inner rim; the standard one everybody gets (the app’s three bars) has none.</li>
           <li><b>Plain, bold shapes:</b> each icon is a filled silhouette with its details cut out of it (eyes, a nose, a gem’s facets), which is what survives at 20pt. The rows below show all 21 at 20pt on the page and as your phone draws 20pt (60 pixels).</li>
           <li><b>The three animals</b> part by outline: the bull by its horns out to the sides, the dog by long ears hanging down, the bear by round ears on top. The bear is the friendly face, your pick (“B”).</li>
           <li><b>Hardest at 20pt</b> (judged at the 60 pixels your phone uses): every one of the 21 still differs from the others by shape, in both themes and in grey. Three are weaker: the <b>seven-point star</b> reads as a starburst, and its seven points can’t be counted at that size; the <b>globe</b>’s lines start to merge; and the <b>dog</b> reads by its ears more than its face.</li>
+          <li><b>The four colours without colour:</b> with no red or no green, teal and plum turn the same slate, and brick and forest the same olive; with no blue, teal matches forest and brick matches plum; in grey all four are a similar mid-grey. So the colour tells the kind only to someone with full colour vision. That is all it is asked to do: the icon tells one crest from another for everyone, and each kind has its own row in the collection. The gold rim reads against all four, in every row of the check.</li>
           <li><b>No names.</b> The words under each icon say what it’s for (from the plan’s list); the crests’ names come later with the Planner.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> yes to the set, or the icons to change.</>}</li>
         </ul>
@@ -19082,6 +19118,12 @@ window.KS_REFS = {
           {fig('sl', 'Light', <Sheet t="light" />)}
           {fig('sd', 'Dark', <Sheet t="dark" />)}
           {fig('sg', 'The whole set in grey', <Sheet t="light" grey />, 'Every crest still differs from every other by its shape.')}
+        </Col>
+
+        <Sub>The kind colours without colour</Sub>
+        <Col>
+          {fig('kcl', 'One of each kind · Light', <KindCheck t="light" />, 'The standard crest, then a crest of each of the four kinds, through no red, no green, no blue and grey.')}
+          {fig('kcd', 'One of each kind · Dark', <KindCheck t="dark" />)}
         </Col>
 
         <Sub>All 21 at 20pt</Sub>
@@ -19103,6 +19145,201 @@ window.KS_REFS = {
 
   window.KSCrestSet = () => <CallCrestSet />;
   window.KSCrestSetArchived = () => null;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — "Your call: tap a crest to see what it means" (2026-11-30).
+// Giorgio, 2026-11-30: "in the like crest screen thing that we do, you should be able to like click on it and see the
+// name of the crest and then like why you got it also. So there should be some sort of information for the user to
+// know what these crests mean." His standing rule: anything that needs explaining gets an info view with words AND a
+// picture and a clear way to close it, never a grey line under a heading.
+// This changes the picked collection (B, the Crests screen): a tap used to wear a crest at once; now a tap opens its
+// info, and wearing is a step inside it. Two ways to open it: A, a sheet from the bottom; B, the crest opening in place.
+// Each shows a HELD crest, the WORN one and a LOCKED one. Names and lines are PLACEHOLDERS in ‹ › (none approved; the
+// Planner is proposing the 21 names). Crests coloured by kind (#call-crest-set). Review notes sit under the phones.
+(function () {
+  const { Icon, ICON } = window.KSKit;
+  const GN = window.KSGN;
+  const { Fit } = GN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const k = (x, cap) => Math.min(x, cap || x);
+  const fs = (px, x, cap = 1.3, lh = 1.28) => ({ fontSize: Math.round(px * k(x, cap)), lineHeight: `${Math.round(px * lh * k(x, cap))}px` });
+  const AX5 = 3.1;
+  const Crest = ({ id, size, locked }) => (
+    <span style={{ display: 'grid', filter: locked ? 'grayscale(1)' : 'none', opacity: locked ? 0.4 : 1 }}>{window.KSCrest21({ k: id, size })}</span>
+  );
+
+  // roberto_b holds the standard crest, first draft, first week won and beat first place (worn).
+  const HELD = ['mark', 'gavel', 'flag', 'dog'];
+  const WORN = 'dog';
+  const INFO = {
+    dog: { kind: 'In season', name: '‹name›', why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
+    flag: { kind: 'Firsts', name: '‹name›', why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
+    cup: { kind: 'End of season', name: '‹name›', earn: '‹Win a league.›' },
+  };
+
+  function OS() {
+    return <div className="ks-os"><span>9:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  }
+  const Btn = ({ x, children, line }) => <span className={line ? 'dr-btn dr-btn--line' : 'dr-btn'} style={{ height: 50, ...fs(16, x), display: 'grid', placeItems: 'center' }}>{children}</span>;
+  const Close = () => <span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span>;
+
+  /** The Crests screen (his pick B), quieter: crests only, by kind; the worn one large on top. */
+  function Grid({ x = 1 }) {
+    const kinds = window.KSCrestKinds;
+    const cell = 50;
+    return (
+      <div style={{ position: 'absolute', inset: 0, padding: '8px 16px 30px', display: 'grid', alignContent: 'start', gap: 10, overflow: 'hidden' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--c-accent)', ...fs(16, x), fontWeight: 600 }}><Icon d={ICON.left} size={18} width={2.4} />Profile</span>
+          <b style={{ ...fs(17, x), color: 'var(--c-text)' }}>Crests</b><span />
+        </div>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
+          <Crest id={WORN} size={78} />
+          <span style={{ ...fs(12, x), fontWeight: 800, letterSpacing: 0.4, color: 'var(--c-accent)' }}>Wearing</span>
+        </div>
+        {kinds.map(([kind, list]) => (
+          <div key={kind} style={{ display: 'grid', gap: 6 }}>
+            <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>{kind.toUpperCase()}</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              {list.map(([id]) => (
+                <span key={id} style={{ width: cell, height: cell, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--c-surface)', boxShadow: id === WORN ? 'inset 0 0 0 2px var(--c-accent)' : 'inset 0 0 0 1px var(--c-rim)' }}>
+                  <Crest id={id} size={cell - 16} locked={!HELD.includes(id)} />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  /** What the info view says about one crest. */
+  function Body({ x, id, center }) {
+    const held = HELD.includes(id);
+    const worn = id === WORN;
+    const i = INFO[id];
+    return (
+      <div style={{ display: 'grid', justifyItems: center ? 'center' : 'stretch', textAlign: 'center', gap: 10 }}>
+        <span style={{ justifySelf: 'center' }}><Crest id={id} size={104} locked={!held} /></span>
+        <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>{i.kind.toUpperCase()}</span>
+        <b style={{ ...fs(22, x), color: 'var(--c-text)' }}>{i.name}</b>
+        <span style={{ ...fs(15, x), color: 'var(--c-text)' }}>{held ? i.why : i.earn}</span>
+        {held && i.when ? <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{i.when}</span> : null}
+        <div style={{ marginTop: 6, justifySelf: 'stretch' }}>
+          {worn ? <span style={{ display: 'grid', placeItems: 'center', height: 50, ...fs(15, x), fontWeight: 800, color: 'var(--c-accent)' }}>Wearing</span>
+            : held ? <Btn x={x}>Wear</Btn> : null}
+        </div>
+      </div>
+    );
+  }
+
+  /** A · a sheet from the bottom, over the dimmed Crests screen. */
+  function SheetView({ t = 'light', x = 1, id, label, grey }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS />
+          <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: 0 }}><Grid x={x} /></div>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)' }} />
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderRadius: '22px 22px 0 0', background: 'var(--c-bg)', padding: '10px 20px 40px', display: 'grid', gap: 6, boxShadow: '0 -8px 30px rgba(0,0,0,.25)' }}>
+            <span style={{ justifySelf: 'center', width: 38, height: 5, borderRadius: 3, background: 'var(--c-border-strong)' }} />
+            <div style={{ display: 'flex' }}><Close /></div>
+            <Body x={x} id={id} />
+          </div>
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+  /** B · the crest opens in place: its tile grows into a card in the middle of the screen. */
+  function PopView({ t = 'light', x = 1, id, label, grey }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS />
+          <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: 0 }}><Grid x={x} /></div>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', backdropFilter: 'blur(2px)' }} />
+          <div style={{ position: 'absolute', left: 22, right: 22, top: x > 1 ? 120 : 190, borderRadius: 22, background: 'var(--c-bg)', padding: '14px 18px 18px', display: 'grid', gap: 4, boxShadow: '0 18px 50px rgba(0,0,0,.35)' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Close /></div>
+            <Body x={x} id={id} center />
+          </div>
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+  function GridPhone({ t = 'light', x = 1, label }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label}>
+          <OS />
+          <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: 0 }}><Grid x={x} /></div>
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Grid3 = ({ children }) => <div className="b-concepts b-concepts--three">{children}</div>;
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+
+  function CallCrestInfo({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-crest-info" aria-labelledby="call-crest-info-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Crests</span>
+          <div>
+            <h2 id="call-crest-info-h">{archived ? 'Decided: tap a crest to see what it means' : 'Your call: tap a crest to see what it means'}</h2>
+            <p className="b-job">On the Crests screen, a tap on any crest opens what it is: the crest large, its name, and why you got it, or what earns it. Two ways for it to open.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>What it shows:</b> the crest large (the picture), its kind, its name, and one line. For a crest you hold, <b>why you got it</b> (in which league and week) and when; for a locked one, <b>what earns it</b>. A crest you hold has <b>Wear</b>; the one you wear says <b>Wearing</b>; a locked one has no button.</li>
+          <li><b>A change to the Crests screen you picked:</b> a tap used to wear a crest at once. Now a tap opens its info, and you wear it from there, so nobody changes their crest by accident while looking.</li>
+          <li><b>A · a sheet from the bottom</b> over the dimmed screen; close with × at the top left, a swipe down, or a tap above it (as every sheet in the app closes, at once). <b>B · the crest opens in place:</b> its tile grows into a card in the middle; close with × or a tap outside.</li>
+          <li><b>Recommended: A.</b> It is how every other detail opens in the app (a stock, League settings), the thumb is already there for Wear, and at your text size it has the whole width and height to grow into. B looks lovely for a moment but has less room at your size.</li>
+          <li><b>The grid can be quieter:</b> with the name and the reason one tap away, the screen no longer needs a name and a line under every crest. It shows the crests only, by kind, held ones in colour and locked ones in grey, and the one you wear outlined and large on top.</li>
+          <li><b>Words, all proposals or placeholders:</b> names and lines in ‹ › are placeholders (the Planner is proposing the 21 names); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B, quieter grid yes or no, and yes to Wear and the headings.</>}</li>
+        </ul>
+
+        <Sub>The Crests screen, quieter</Sub>
+        <Grid3>{[
+          fig('g1', 'Crests · Light', <GridPhone label="Crests screen: the worn crest large on top, then crests by kind, locked in grey" />, 'Held in colour, locked in grey, the worn one outlined. Tap any of them.'),
+          fig('g2', 'Crests · Dark', <GridPhone t="dark" label="Crests screen, Dark" />),
+          fig('g3', 'Crests · your text size', <GridPhone x={AX5} label="Crests screen, largest text size" />, 'The headings grow; the crests are a fixed size.'),
+        ]}</Grid3>
+
+        <Sub>A · a sheet from the bottom</Sub>
+        <Grid3>{[
+          fig('a1', 'A · a crest you hold', <SheetView id="flag" label="Sheet: a held crest, why you got it, and Wear" />, 'Why you got it, when, and Wear.'),
+          fig('a2', 'A · the one you wear', <SheetView id="dog" label="Sheet: the worn crest, marked Wearing" />),
+          fig('a3', 'A · a locked one', <SheetView id="cup" label="Sheet: a locked crest and what earns it" />, 'In grey, with what earns it; no button.'),
+          fig('a4', 'A · Dark', <SheetView t="dark" id="flag" label="Sheet, a held crest, Dark" />),
+          fig('a5', 'A · your text size', <SheetView x={AX5} id="flag" label="Sheet, a held crest, largest text size" />),
+          fig('a6', 'A · the whole screen grey', <SheetView id="dog" grey label="Sheet, the worn crest, greyscale" />),
+        ]}</Grid3>
+
+        <Sub>B · the crest opens in place</Sub>
+        <Grid3>{[
+          fig('b1', 'B · a crest you hold', <PopView id="flag" label="Card: a held crest, why you got it, and Wear" />),
+          fig('b2', 'B · the one you wear', <PopView id="dog" label="Card: the worn crest, marked Wearing" />),
+          fig('b3', 'B · a locked one', <PopView id="cup" label="Card: a locked crest and what earns it" />),
+          fig('b4', 'B · Dark', <PopView t="dark" id="flag" label="Card, a held crest, Dark" />),
+          fig('b5', 'B · your text size', <PopView x={AX5} id="flag" label="Card, a held crest, largest text size" />),
+          fig('b6', 'B · the whole screen grey', <PopView id="dog" grey label="Card, the worn crest, greyscale" />),
+        ]}</Grid3>
+      </section>
+    );
+  }
+
+  window.KSCrestInfo = () => <CallCrestInfo />;
+  window.KSCrestInfoArchived = () => null;
 })();
 
 </script>
@@ -19503,6 +19740,7 @@ window.KS_REFS = {
   const OPEN = [
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
+    ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
@@ -19721,6 +19959,7 @@ window.KS_REFS = {
           {window.KSOnboardingMoments ? <window.KSOnboardingMoments /> : null}
           {window.KSCrestBear ? <window.KSCrestBear /> : null}
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
+          {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSBuyTop ? <window.KSBuyTop /> : null}
           {window.KSDraftCard ? <window.KSDraftCard /> : null}
           {window.KSQueueCard ? <window.KSQueueCard /> : null}
