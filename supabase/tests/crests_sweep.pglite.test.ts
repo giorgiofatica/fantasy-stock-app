@@ -69,7 +69,13 @@ Deno.test({
                  ($1, $2, 'commissioner', now() - interval '60 days'), ($1, $3, 'member', now() - interval '59 days')`, [P3, C, N]);
       await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
                values ($1, $2, 'takeover', 'TKLOST0003', 'accepted', 'takeover', $3)`, [P3, C, uid(97)]);
+      // A deleting account that holds the standard crest and wears nothing: the backfill must not dress it.
+      const Y2 = uid(42);
+      await h.user(Y2, 'yul');
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [Y2]);
+      await q(`insert into account_deletions (user_id, stage) values ($1, 'requested')`, [Y2]);
       await applyFrom(h.db, '20261216000008');
+      assertEquals((await one(`select worn_crest_id w from user_profiles where id = $1`, [Y2])).w, null, 'backfill: a deleting account is not made to wear');
       assertEquals(await q(`select user_id, source, taken_at = date_trunc('day', now(), 'UTC') as at_record_start
                               from league_seat_takeovers where league_id = $1`, [P3]),
         [{ user_id: N, source: 'record_start', at_record_start: true }], '2b: only the proven seat, from the record start');
@@ -211,6 +217,13 @@ Deno.test({
       assertEquals(s.status, 'ok');
       assertEquals(await q(`select crest_id from crest_holdings where user_id = $1`, [Z]), [], 'no standard crest for a deleting account');
       assertEquals((await one(`select worn_crest_id w from user_profiles where id = $1`, [Z])).w, null);
+      // ...and one that still HOLDS the standard crest but wears nothing is not made to wear it.
+      const Y = uid(41);
+      await h.user(Y, 'yan');
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [Y]);
+      await q(`insert into account_deletions (user_id, stage) values ($1, 'requested')`, [Y]);
+      await one(`select public.crest_award_sweep() r`);
+      assertEquals((await one(`select worn_crest_id w from user_profiles where id = $1`, [Y])).w, null, 'a deleting account is not made to wear');
     });
 
     await t.step('the sweep tops up a missing standard crest and wears it', async () => {

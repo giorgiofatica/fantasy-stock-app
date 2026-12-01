@@ -61,7 +61,8 @@ begin
   get diagnostics v_standard = row_count;
   update public.user_profiles p set worn_crest_id = 'standard'
    where p.worn_crest_id is null
-     and exists (select 1 from public.crest_holdings h where h.user_id = p.id and h.crest_id = 'standard');
+     and exists (select 1 from public.crest_holdings h where h.user_id = p.id and h.crest_id = 'standard')
+     and not exists (select 1 from public.account_deletions d where d.user_id = p.id);   -- not a deleting account
   get diagnostics v_worn = row_count;
 
   -- 2. when each past takeover happened.
