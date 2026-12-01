@@ -44,6 +44,32 @@
 //   league with a category slot) is paced 200/hour and 500/day per person, on
 //   counters a buy or a sell never touches; past either it answers 200
 //   {ok:false, reason:'preview_limited'} (not the per-minute 429 rate_limited). The list applies the gate per row.
+//   SALE FIT (2026-12-01, plan part 3 point 13, sale-fit.ts): a single preview with
+//   `sale_fit: true` (which then REQUIRES `symbol` and a positive JSON-number `price`, and refuses `rows`:
+//   400 bad_request) also answers `sale_fit`: [{symbol, fits}] for every stock the caller
+//   holds in the league, sorted by symbol, where `fits` = "if this were sold, a buy of
+//   `symbol` would take a slot", judged AT THE PRICE GIVEN (client-supplied: the app sends
+//   the last close; the run judges the real opening price) by the run's own sale + slot
+//   steps. Slot fit only, like would_fill (not budget). null when the league has no slots.
+//   It sits behind the same gate as would_fill and reads no category of its own: the named
+//   stock's is the one readLedger already reads, and held stocks are placed by their
+//   recorded slot or the heldEligibility already read. PACING (the Planner, 2026-12-01): in a
+//   league with category slots it spends one unit of the hour/day pacing per DISTINCT
+//   category among the caller's slots (min 1; flex counts none), all or nothing: any unit
+//   refused -> preview_limited, any limiter error -> 500, no answer either way. A league with
+//   no category slot reads no category and is not counted, as for would_fill.
+//   Without `sale_fit: true` the body is exactly as before (no `sale_fit` key).
+//   BUDGET FIT (2026-12-01, plan part 3 point 13 "A budget as well as slots", budget-fit.ts):
+//   `budget_fit: true` (same requirements as sale_fit; optional `sell_symbol` + a JSON-number `sell_price`,
+//   both or neither, neither = a claim paid from cash) also answers `budget_fit`: true/false =
+//   this one claim fits the league's budget, judged AT THE PRICES GIVEN (both client-supplied:
+//   the app sends each stock's last close) by the run's own sale step and the buy's own money
+//   rule (decideTrade on an isolated ledger, budget-fit.ts). Money only; no amount is
+//   returned. null ONLY when the league is not
+//   budget_cap; a request it cannot judge (a price missing or unusable, half a sale) is a 400
+//   bad_request, never null and never true. A named sale the caller does not hold: 200
+//   {ok:false, reason:'not_owned'}.
+//   It reads nothing the plain preview does not, so it adds no count.
 //
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
@@ -100,8 +126,11 @@ import {
   unhandled,
 } from './commit.ts';
 import { fetchDraftableAmong, fetchIsDraftable, paceCategoryPreview, previewRefusal } from './preview-gate.ts';
+import { paceSaleFitPreview, saleFitPacingUnits } from './sale-fit-pacing.ts';
 import { claimsHoldRefusal } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
+import { saleFit, type SaleFitEntry } from './sale-fit.ts';
+import { budgetFit } from './budget-fit.ts';
 import {
   decideMarketGate,
   marketLabel,
@@ -236,9 +265,10 @@ async function readLedger(
   withSlots: boolean,
   league: LeagueRow | null,
   /** Preview only: run right before the named symbol's category read, and only
-   * when that read happens (preview-gate.ts paceCategoryPreview). A refusal
-   * returns instead of reading. A buy passes nothing and is never counted. */
-  beforeSymbolCategoryRead?: () => Promise<Step<null>>,
+   * when that read happens (preview-gate.ts paceCategoryPreview), given the
+   * league's slot rows just read (a sale-fit preview's units come from them).
+   * A refusal returns instead of reading. A buy passes nothing and is never counted. */
+  beforeSymbolCategoryRead?: (slots: SlotRow[]) => Promise<Step<null>>,
 ): Promise<Step<LedgerState>> {
   if (!league) {
     const { data, error } = await admin.from('leagues').select(LEAGUE_COLUMNS).eq('id', leagueId).maybeSingle();
@@ -287,7 +317,7 @@ async function readLedger(
     if (slots.some((s) => s.category_id != null)) {
       if (symbol) {
         if (beforeSymbolCategoryRead) {
-          const paced = await beforeSymbolCategoryRead();
+          const paced = await beforeSymbolCategoryRead(slots);
           if (!paced.ok) return paced;
         }
         eligibleCategories = await fetchEligibleCategoryIds(admin, symbol);
@@ -382,6 +412,45 @@ Deno.serve(async (req: Request) => {
       if (!parsed.ok) return json({ ok: false, reason: 'bad_request' }, 400);
       listRows = parsed.rows;
     }
+    // SALE FIT (sale-fit.ts) and BUDGET FIT (budget-fit.ts): opt-in on a SINGLE preview only, and
+    // only for a named stock at a usable price, so every answer goes through the draftable gate
+    // below and the same category read (and counter) as would_fill. A preview asking for either any
+    // other way is refused (400), not ignored; a buy or a sell never reads these fields.
+    // A JSON NUMBER only (Copilot on #662): Number() would turn true, "187.2" or [1] into a
+    // price, and a malformed request would then spend pacing. Strict for these flagged paths
+    // only; the plain preview's `price` (would_fill's probePrice below) is read as it always was.
+    const usablePrice = (v: unknown): number | null => {
+      if (typeof v !== 'number') return null;
+      // Finite in cents too: 1e308 is finite but its cents are Infinity, and a fit judged on an
+      // infinite price would be nonsense (the security review, 2026-12-01).
+      return Number.isFinite(v) && Number.isFinite(v * 100) && Math.round(v * 100) > 0 ? v : null;
+    };
+    let saleFitPrice: number | null = null;
+    let budgetFitAsk: { price: number; sell: { symbol: string; price: number } | null } | null = null;
+    if (action === 'preview') {
+      const bad = () => json({ ok: false, reason: 'bad_request' }, 400);
+      for (const flag of [body.sale_fit, body.budget_fit]) {
+        if (flag !== undefined && typeof flag !== 'boolean') return bad();
+      }
+      const anyFit = body.sale_fit === true || body.budget_fit === true;
+      const p = usablePrice(body.price);
+      if (anyFit && (listRows || !symbol || p == null)) return bad();
+      if (body.sale_fit === true) saleFitPrice = p;
+      // The sale a budget-fit claim names: both fields or neither (neither = paid from cash), and
+      // only with budget_fit: true.
+      const hasSell = body.sell_symbol !== undefined || body.sell_price !== undefined;
+      if (hasSell && body.budget_fit !== true) return bad();
+      if (body.budget_fit === true) {
+        let sell: { symbol: string; price: number } | null = null;
+        if (hasSell) {
+          const sellSymbol = typeof body.sell_symbol === 'string' ? body.sell_symbol.trim().toUpperCase() : '';
+          const sellPrice = usablePrice(body.sell_price);
+          if (!sellSymbol || sellPrice == null) return bad();
+          sell = { symbol: sellSymbol, price: sellPrice };
+        }
+        budgetFitAsk = { price: p!, sell };
+      }
+    }
     // fixed_notional only: which of the caller's own open sales a buy
     // reinvests. Validated as "actually one of theirs" by validateTradeAdd
     // (via resolveFunding), not here.
@@ -440,7 +509,13 @@ Deno.serve(async (req: Request) => {
     // A preview's category read of the named stock is paced (preview-gate.ts).
     const first = await readLedger(
       admin, leagueId, symbol, user.id, action === 'buy' || action === 'preview', league as LeagueRow,
-      action === 'preview' ? () => paceCategoryPreview(admin, user.id) : undefined,
+      // A sale-fit preview spends one unit per distinct category among the caller's slots (the
+      // Planner's ruling, sale-fit-pacing.ts), all or nothing; any other preview, 1 (unchanged).
+      action === 'preview'
+        ? (slots) => saleFitPrice != null
+          ? paceSaleFitPreview(admin, user.id, saleFitPacingUnits(slots))
+          : paceCategoryPreview(admin, user.id)
+        : undefined,
     );
     if (!first.ok) return json(first.reply.body, first.reply.status);
     const { picks, trades } = first.value;
@@ -492,8 +567,23 @@ Deno.serve(async (req: Request) => {
         if (!answered.ok) return json(answered.reply.body, answered.reply.status);
         listInfo = { rows: answered.value };
       }
+      // SALE FIT only when asked (`sale_fit: true`), appended last; absent otherwise, so the
+      // body without the flag is byte-for-byte the old one. Pure, over the ledger just read.
+      const nowIso = new Date().toISOString();
+      const saleFitInfo: { sale_fit?: SaleFitEntry[] | null } = saleFitPrice == null
+        ? {}
+        : { sale_fit: saleFit(first.value, user.id, saleFitPrice, nowIso) };
+      // BUDGET FIT only when asked (`budget_fit: true`), appended after sale_fit. A named sale the
+      // caller does not hold gets the sell's own refusal (200 not_owned), as the run would fail it;
+      // a buy refused for a reason that is not money (invalid_price) gets the buy's own refusal.
+      let budgetFitInfo: { budget_fit?: boolean | null } = {};
+      if (budgetFitAsk) {
+        const b = budgetFit(first.value, user.id, symbol, budgetFitAsk.price, budgetFitAsk.sell, nowIso);
+        if (!b.ok) return json({ ok: false, reason: b.reason });
+        budgetFitInfo = { budget_fit: b.fits };
+      }
       if (league.stake_mode !== 'fixed_notional') {
-        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo });
+        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo, ...budgetFitInfo });
       }
       const notional = league.notional_per_slot == null ? 1000 : Number(league.notional_per_slot);
       const funding = fixedNotionalFunding(user.id, picks, trades);
@@ -506,6 +596,8 @@ Deno.serve(async (req: Request) => {
         market,
         ...slotInfo,
         ...listInfo,
+        ...saleFitInfo,
+        ...budgetFitInfo,
       });
     }
 
