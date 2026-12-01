@@ -12,12 +12,12 @@
  */
 import { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT } from '../tooManyTries';
 import { pacedPreviewLine, type PreviewAnswer } from '../money/previewAnswer';
-import { fundingKey, type ClaimFit, type ClaimFunding } from './composer';
+import { OPEN_SPOT_KEY, fundingKey, type ClaimFit, type ClaimFunding } from './composer';
 
 export { SERVER_FIT_LIVE } from './composer';
 
 export type FitReply =
-  | { kind: 'answered'; saleFits?: Record<string, boolean> | null; budgetFit?: boolean | null }
+  | { kind: 'answered'; saleFits?: Record<string, boolean> | null; budgetFit?: boolean | null; freeSlotFits?: boolean }
   /** Too many previews: the line to show. The fit is unknown meanwhile. */
   | { kind: 'paced'; line: string }
   /** Anything else (a 400, a transport error, a refusal we have no words for): unknown. */
@@ -34,6 +34,8 @@ export function readFitReply(answer: PreviewAnswer | null): FitReply {
   const out: FitReply = { kind: 'answered' };
   if (p.saleFit !== undefined) out.saleFits = p.saleFit === null ? null : Object.fromEntries(p.saleFit.map((e) => [e.symbol, e.fits]));
   if (p.budgetFit !== undefined) out.budgetFit = p.budgetFit;
+  // The same reply carries the slot a buy would take when it was asked at a price: a free slot that fits means no drop is needed.
+  if (p.wouldFill !== undefined) out.freeSlotFits = p.wouldFill !== null;
   return out;
 }
 
@@ -41,36 +43,60 @@ export function readFitReply(answer: PreviewAnswer | null): FitReply {
 export interface FitState {
   /** undefined = not asked / unknown; null = no slots (any sale may pay). */
   saleFits?: Record<string, boolean> | null;
-  /** By choice key (fundingKey); a key that is absent is unknown. */
+  freeSlotFits?: boolean;
+  /** By choice key (OPEN_SPOT_KEY or `sale:SYM`); a key that is absent is unknown. */
   budgetFits: Record<string, boolean>;
+  /** Keys whose question has come back with ANY outcome (an answer, "can't be worked out", a failure): the composer waits for these and no longer. */
+  settled: string[];
   paced: string | null;
 }
 
-export const emptyFit: FitState = { budgetFits: {}, paced: null };
+export const emptyFit: FitState = { budgetFits: {}, settled: [], paced: null };
 
-/** One reply folded in. `key` is the choice a budget_fit answer is about. */
-export function foldFit(state: FitState, reply: FitReply, key: string | null): FitState {
-  if (reply.kind === 'paced') return { ...state, paced: reply.line };
-  if (reply.kind === 'unknown') return state;
-  const next: FitState = { ...state, paced: null };
+/** The key of the one sale_fit question. */
+export const SALE_FIT_KEY = 'sale_fit';
+
+/** One reply folded in. `key` is the question it answers: SALE_FIT_KEY, OPEN_SPOT_KEY or a drop's key. */
+export function foldFit(state: FitState, reply: FitReply, key: string): FitState {
+  const settled = state.settled.includes(key) ? state.settled : [...state.settled, key];
+  if (reply.kind === 'paced') return { ...state, settled, paced: reply.line };
+  if (reply.kind === 'unknown') return { ...state, settled };
+  const next: FitState = { ...state, settled, paced: null };
   if (reply.saleFits !== undefined) next.saleFits = reply.saleFits;
+  if (reply.freeSlotFits !== undefined) next.freeSlotFits = reply.freeSlotFits;
   // budget_fit null (not a budget league) and a missing answer both leave the key unknown.
-  if (key !== null && typeof reply.budgetFit === 'boolean') next.budgetFits = { ...state.budgetFits, [key]: reply.budgetFit };
+  if (key !== SALE_FIT_KEY && typeof reply.budgetFit === 'boolean') next.budgetFits = { ...state.budgetFits, [key]: reply.budgetFit };
   return next;
 }
 
 /** What eligibleSales takes: nothing until at least one answer is in. */
 export function fitFrom(state: FitState): ClaimFit | null {
   const hasBudget = Object.keys(state.budgetFits).length > 0;
-  if (state.saleFits === undefined && !hasBudget) return null;
-  return { ...(state.saleFits !== undefined ? { saleFits: state.saleFits } : {}), ...(hasBudget ? { budgetFits: state.budgetFits } : {}) };
+  if (state.saleFits === undefined && state.freeSlotFits === undefined && !hasBudget) return null;
+  return {
+    ...(state.saleFits !== undefined ? { saleFits: state.saleFits } : {}),
+    ...(state.freeSlotFits !== undefined ? { freeSlotFits: state.freeSlotFits } : {}),
+    ...(hasBudget ? { budgetFits: state.budgetFits } : {}),
+  };
 }
 
-/** The sells whose budget_fit still has to be asked: the choice shown as chosen, and the budget itself. A key already answered is not asked again. */
-export function budgetAsks(chosen: ClaimFunding | null, asked: ReadonlySet<string>): ClaimFunding[] {
-  const wanted: ClaimFunding[] = [{ kind: 'budget' }];
-  if (chosen && chosen.kind === 'sale') wanted.push(chosen);
-  return wanted.filter((c) => !asked.has(fundingKey(c)));
+/** A budget_fit question still to be asked: for the open spot (no sale), or for a drop (with its sale). */
+export interface BudgetAsk {
+  key: string;
+  sell: ClaimFunding | null;
+}
+
+/**
+ * The budget questions still to ask, each once. A budget league with a spot open asks about the spot first (does the stock fit with no
+ * drop?). A drop is asked about once it is the one in view: the picked one, or a lone one. With the spot open and fitting, no drop is asked.
+ */
+export function budgetAsks(input: { rosterFull: boolean; openSpotFits: boolean | undefined; chosen: ClaimFunding | null; asked: ReadonlySet<string> }): BudgetAsk[] {
+  const asks: BudgetAsk[] = [];
+  if (!input.rosterFull && !input.asked.has(OPEN_SPOT_KEY)) asks.push({ key: OPEN_SPOT_KEY, sell: null });
+  if (input.chosen && (input.rosterFull || input.openSpotFits === false) && !input.asked.has(fundingKey(input.chosen))) {
+    asks.push({ key: fundingKey(input.chosen), sell: input.chosen });
+  }
+  return asks;
 }
 
 export { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT };

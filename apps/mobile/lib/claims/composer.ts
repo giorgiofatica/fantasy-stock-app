@@ -1,13 +1,12 @@
 /**
  * composer: what the claim composer offers and when it can be sent. Pure.
  *
- * WHICH LEAGUES CAN CLAIM NOW (G1). A claim names its sale ahead of time. In a league whose slots constrain the buy (price tiers, or any
- * slot with a price band or a category) only a sale that frees a slot this stock fits can pay, and NOTHING on the server answers that yet:
- * place_claim does not check it, the run fails a wrong one silently, and the app never works out a slot fit itself (money/tierContract.ts).
- * So those leagues are 'gated': no "+" or Claim opens the composer there, and the composer's own state says it is not available.
+ * The composer asks for a DROP only when one is needed and offers nothing beside it ("From your budget" is never a choice): see
+ * eligibleSales. WHICH LEAGUES CAN CLAIM: a league whose slots constrain the buy (price tiers, or any slot with a price band or a category)
+ * is 'gated': only a sale that frees a slot this stock fits can pay, the app never works that out itself (money/tierContract.ts), and the
+ * server's sale_fit answers it. Until those answers are live (SERVER_FIT_LIVE) no "+" or Claim opens the composer there.
  *
- * TODO(G1): when the server answers "which held stocks' sales free a slot this stock fits", pass that set into `eligibleSales` and let a
- * gated league offer exactly those sales. THIS IS THE ONE FUNCTION THAT CHANGES. Never offer every holding and let the run reject.
+ * TODO(G1): flip SERVER_FIT_LIVE when the record-trade deploy is confirmed. Never offer every holding and let the run reject.
  */
 import { MAX_PENDING_CLAIMS } from './claims';
 
@@ -28,28 +27,35 @@ export function claimMode(stakeMode: string | null | undefined, slots: readonly 
   return slots.some((s) => s.priceMin !== null || s.priceMax !== null || s.categoryId !== null) ? 'gated' : 'open';
 }
 
-export type ClaimFunding =
-  /** budget_cap: "From your budget", ticked when chosen. Sent with no sell symbol. */
-  | { kind: 'budget'; fits?: boolean }
-  /** fixed_notional: the ONE freed slot the server will use (the oldest open proceeds, FIFO), "{symbol} slot". Sent with no sell symbol. */
-  | { kind: 'freed'; symbol: string; fits?: boolean }
-  /** Dropping a held stock. */
-  | { kind: 'sale'; symbol: string; quantity: number; fits?: boolean };
-
-export function fundingKey(f: ClaimFunding): string {
-  return f.kind === 'sale' || f.kind === 'freed' ? `${f.kind}:${f.symbol}` : f.kind;
+/** One drop: a held stock whose sale pays. `fits` is the server's budget_fit for THAT drop (false = it does not cover the stock); absent = unknown. */
+export interface DropChoice {
+  kind: 'sale';
+  symbol: string;
+  quantity: number;
+  fits?: boolean;
 }
 
+export type ClaimFunding = DropChoice;
+
+/** The key a choice is asked and answered under. */
+export function fundingKey(f: ClaimFunding): string {
+  return `${f.kind}:${f.symbol}`;
+}
+
+/** The key of "no drop at all": the budget question for a claim paid by an open spot. */
+export const OPEN_SPOT_KEY = 'budget';
+
 /**
- * What the server will say about each choice, once it says it (the sale_fit and budget_fit preview fields; the Orchestrator sends their
- * names when that worker hands off, and this shape is mapped from them in ONE place). Until then nothing supplies it: `null`.
- * `saleFits`: tier and category leagues, per held symbol, "would selling it make room for the stock".
- * `budgetFits`: budget leagues, per choice key (fundingKey), "does that choice cover the stock".
+ * What the server says, once it says it (record-trade's single preview with sale_fit and budget_fit, judged at last closes; mapped from
+ * the reply in claimFit.ts). Until then nothing supplies it: `null`.
  */
 export interface ClaimFit {
-  /** Absent = not answered (unknown). null = the league has no slots, so any sale may pay. */
+  /** Tier and category leagues: per held symbol, "would selling it make room for the stock". Absent = not answered. null = no slots, any sale may pay. */
   saleFits?: Readonly<Record<string, boolean>> | null;
+  /** Budget leagues: does the claim fit, by key: OPEN_SPOT_KEY for a claim with no drop, `sale:SYM` for a drop. Absent key = unknown. */
   budgetFits?: Readonly<Record<string, boolean>>;
+  /** Tier and category leagues: a free slot the stock fits (the preview's would_fill), so no drop is needed. Absent = not answered. */
+  freeSlotFits?: boolean;
 }
 
 export interface EligibleInput {
@@ -57,64 +63,73 @@ export interface EligibleInput {
   stakeMode: string | null | undefined;
   /** The caller's holdings. */
   holdings: readonly { symbol: string; quantity: number }[];
-  /** budget_cap: every slot is held, so cash has nowhere to go and only a drop can pay (October ruling 13a). */
+  /** A budget league whose every roster spot is held: only a drop can pay. */
   rosterFull: boolean;
-  /** fixed_notional: the symbol of the ONE freed slot the server will use (preview sources[0], the oldest), or null when none is open or it could not be read. */
-  freedSlot: string | null;
-  /** The server's per-choice answers; null until the preview carries them. */
+  /** Equal stakes (fixed_notional): at least one freed slot is open, so a claim needs no drop and the server pays from the OLDEST. Build 18 has no slot picker. */
+  freedSlotOpen: boolean;
+  /** The server's answers; null until the preview carries them. */
   fit?: ClaimFit | null;
 }
 
 export type EligibleResult =
   | { kind: 'unavailable' }
-  /** Nothing can pay. `why` picks the words: 'budget' (the stock costs more than the budget left), 'room' (no drop makes room), 'empty' (nothing to show: no words). */
+  /** Nothing can pay. `why` picks the words: 'budget' (the stock costs more than the budget left), 'room' (no drop makes room), 'empty' (no words: nothing to show). */
   | { kind: 'nothing'; why: 'budget' | 'room' | 'empty' }
-  | { kind: 'ready'; options: ClaimFunding[] };
+  /** No list: the stock and Claim. A budget league's open spot that covers it, a tier league's free slot it fits, an Equal stakes freed slot. Sent with no sale. */
+  | { kind: 'direct' }
+  /** The drops, and nothing beside them. `note`: 'costs_more' = a spot is open but the stock does not fit the budget, so a drop pays (one plain line above the list). */
+  | { kind: 'ready'; options: DropChoice[]; note: 'costs_more' | null };
 
 /**
- * What can pay for a claim: the drop choices, from your own holdings. A sale another pending claim already names STAYS on offer
- * (Giorgio, 2026-11-23: "if that first one goes through, obviously the second one can't... But if that first one doesn't go through...
- * it should go through"). The app never works a fit out itself: `fit` is the server's.
+ * What the composer asks of the manager (Giorgio, 2026-12-01, "yes, C"): a drop ONLY when one is needed, and nothing beside it. "From your
+ * budget" is never a choice. Equal stakes is the app's name for fixed_notional.
+ *   Budget          full roster: the drops. A spot open and the stock fits (budget_fit yes with no sale): no list. A spot open and it does not
+ *                   fit: the drops, with one line above them.
+ *   Price tiers     a free slot it fits: no list. None: the drops sale_fit allows.
+ *   Equal stakes    full roster: the drops. One OR several freed slots: no list (the oldest pays).
+ * Words only when nothing works. A sale another pending claim names STAYS on offer (the run voids the later one). The app never works a
+ * fit out itself: `fit` is the server's, and an answer it did not give is UNKNOWN: neither blocking nor "fits".
  *
- * TODO(G1) is closed here in shape only: a tier or category league ('gated') stays unavailable until `fit.saleFits` arrives, then offers
- * ONLY the sales it allows, and no claim opens the composer there before that (isClaimTime keeps the "+" at the buy's).
+ * Tier and category leagues ('gated') stay 'unavailable' until `fit` answers (TODO(G1), SERVER_FIT_LIVE). Nothing is offered on a guess.
  */
 export function eligibleSales(input: EligibleInput, targetSymbol: string): EligibleResult {
   const target = targetSymbol.toUpperCase();
   const held = input.holdings.filter((h) => h.quantity > 0 && h.symbol.toUpperCase() !== target).map((h) => ({ kind: 'sale' as const, symbol: h.symbol.toUpperCase(), quantity: h.quantity }));
   if (input.mode === 'gated') {
-    const saleFits = input.fit?.saleFits;
-    // Not answered (or not yet): nothing is offered on a guess. null: no slots, any drop may pay.
-    if (saleFits === undefined) return { kind: 'unavailable' };
-    const options = saleFits === null ? held : held.filter((h) => saleFits[h.symbol] === true);
-    return options.length ? { kind: 'ready', options } : { kind: 'nothing', why: 'room' };
+    const fit = input.fit;
+    if (!fit) return { kind: 'unavailable' };
+    if (fit.freeSlotFits === true) return { kind: 'direct' };
+    if (fit.saleFits === undefined) return { kind: 'unavailable' };
+    const options = fit.saleFits === null ? held : held.filter((h) => fit.saleFits![h.symbol] === true);
+    return options.length ? { kind: 'ready', options, note: null } : { kind: 'nothing', why: 'room' };
   }
   if (input.mode !== 'open') return { kind: 'unavailable' };
-  const options: ClaimFunding[] = [];
-  if (input.stakeMode === 'budget_cap' && !input.rosterFull) options.push({ kind: 'budget' });
-  if (input.stakeMode === 'fixed_notional' && input.freedSlot) options.push({ kind: 'freed', symbol: input.freedSlot.toUpperCase() });
-  options.push(...held);
-  const budgetFits = input.fit?.budgetFits;
-  const tagged = budgetFits ? options.map((o) => (fundingKey(o) in budgetFits ? { ...o, fits: budgetFits[fundingKey(o)] } : o)) : options;
-  if (tagged.length === 0) return { kind: 'nothing', why: 'empty' };
-  // Every choice known NOT to cover the stock: nothing can pay.
-  if (budgetFits && tagged.every((o) => o.fits === false)) return { kind: 'nothing', why: 'budget' };
-  return { kind: 'ready', options: tagged };
+  if (input.stakeMode === 'fixed_notional') {
+    if (input.freedSlotOpen) return { kind: 'direct' };
+    return held.length ? { kind: 'ready', options: held, note: null } : { kind: 'nothing', why: 'empty' };
+  }
+  if (input.stakeMode !== 'budget_cap') return { kind: 'unavailable' };
+  const budgetFits = input.fit?.budgetFits ?? {};
+  const tagged: DropChoice[] = held.map((h) => (fundingKey(h) in budgetFits ? { ...h, fits: budgetFits[fundingKey(h)] } : h));
+  const openSpot = !input.rosterFull;
+  // A spot is open: if the stock fits (or the server could not say), no list. The run judges the real open.
+  if (openSpot && budgetFits[OPEN_SPOT_KEY] !== false) return { kind: 'direct' };
+  if (tagged.length === 0) return { kind: 'nothing', why: openSpot ? 'budget' : 'empty' };
+  // Every drop known NOT to cover the stock, and a spot that does not either: nothing can pay.
+  if (tagged.every((o) => o.fits === false) && (!openSpot || budgetFits[OPEN_SPOT_KEY] === false)) return { kind: 'nothing', why: 'budget' };
+  return { kind: 'ready', options: tagged, note: openSpot ? 'costs_more' : null };
 }
 
-/** What `place_claim`'s p_sell_symbol is for a choice: a freed slot and the budget name no stock. */
-export function sellSymbolOf(f: ClaimFunding): string | null {
-  return f.kind === 'sale' ? f.symbol : null;
+/** What `place_claim`'s p_sell_symbol is: a drop names its stock; "no list" names none (the server pays from the open spot, the free slot, or the oldest freed slot). */
+export function sellSymbolOf(f: ClaimFunding | null): string | null {
+  return f ? f.symbol : null;
 }
 
 /**
- * The choice the composer opens on: the budget, else the freed slot (open proceeds are reinvested first); else the only drop. With
- * several drops and nothing else, NOTHING is preselected: which stock to drop is the manager's, never the app's. A choice the server
- * says does not cover the stock is not preselected.
+ * The drop the composer opens on: only a LONE drop that is not known to fall short (nothing to choose between). With several, NOTHING is
+ * preselected: which stock to drop is the manager's, never the app's.
  */
 export function defaultFunding(options: readonly ClaimFunding[]): ClaimFunding | null {
-  const first = options.find((o) => o.kind !== 'sale' && o.fits !== false);
-  if (first) return first;
   return options.length === 1 && options[0].fits !== false ? options[0] : null;
 }
 
@@ -124,14 +139,15 @@ export interface ComposerGate {
   canSubmit: boolean;
 }
 
-/** The button is on when a choice is made, it is not known to fall short, a write is not in flight, and the 6th claim is not being asked for. */
-export function composerGate(pendingCount: number, chosen: ClaimFunding | null, busy: boolean): ComposerGate {
+/**
+ * The button is on when it can be sent: no list (`direct`), or a drop is picked that is not known to fall short; no write is in flight; and
+ * the 6th claim is not being asked for.
+ */
+export function composerGate(pendingCount: number, state: { direct: boolean; chosen: ClaimFunding | null }, busy: boolean): ComposerGate {
   const full = pendingCount >= MAX_PENDING_CLAIMS;
-  return { panel: full ? 'five_pending' : null, canSubmit: !full && chosen !== null && chosen.fits !== false && !busy };
+  const ready = state.direct || (state.chosen !== null && state.chosen.fits !== false);
+  return { panel: full ? 'five_pending' : null, canSubmit: !full && ready && !busy };
 }
-
-/** The ADD / DROP section headers (board B). A until he picks: off. One line to flip. */
-export const SHOW_ADD_DROP_TAGS = false;
 
 /**
  * Turned on when the Orchestrator confirms the record-trade deploy (feat/preview-sale-fit) is LIVE. While off, the composer makes no fit

@@ -12,7 +12,7 @@ export type IconName =
   // The notifications ask's bell (onboarding W4).
   | 'bell'
   // Claims: the grip a pending claim is dragged by, and the Claims report row's page (board #call-claims-order, #call-league-activity).
-  | 'grip' | 'report' | 'wallet'
+  | 'grip' | 'report'
   // The deleted manager's default avatar (account deletion W4): a person glyph on a neutral disc.
   | 'person'
   // The dead-end screens (RefusalScreen): a broken link, the league's trophy (outline: `trophy` is the filled one and `tabLeague*` the tab bar's), a wait, no connection.
@@ -65,7 +65,6 @@ export const ICON_GLYPHS: Record<IconName, string> = {
   bell: 'notifications-outline',
   grip: 'reorder-three-outline',
   report: 'clipboard-outline',
-  wallet: 'wallet-outline',
   person: 'person-outline',
   unlink: 'unlink-outline',
   league: 'trophy-outline',

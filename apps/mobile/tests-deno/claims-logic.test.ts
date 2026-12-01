@@ -11,7 +11,7 @@ import { statusLine, watchRowHasPlus } from '../lib/stocks/watchlist.ts';
 import { normalizeOpenOptions, shouldStartClaim } from '../lib/money/stockSheetApi.ts';
 import { applyOrder, claimLocked, claimedLine, claimOn, dragTarget, fillLabel, moveItem, myWaiverPlace, parsePendingClaims, parseWaiverOrder, removeClaim, weekdayOfDate, type PendingClaim } from '../lib/claims/claims.ts';
 import { TOO_MANY_TRIES_WAIT } from '../lib/tooManyTries.ts';
-import { SHOW_ADD_DROP_TAGS, claimMode, composerGate, defaultFunding, eligibleSales, fundingKey, isClaimTime, offersClaim, sellSymbolOf, type EligibleInput } from '../lib/claims/composer.ts';
+import { claimMode, composerGate, defaultFunding, eligibleSales, fundingKey, isClaimTime, offersClaim, sellSymbolOf, type EligibleInput } from '../lib/claims/composer.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 import { parseClaimReply, placeRefusal, writeRefusal } from '../lib/claims/refusals.ts';
 import { createClaimsStore, type ClaimsIo } from '../lib/claims/claimsStore.ts';
@@ -72,8 +72,8 @@ Deno.test('the waiver order: my place by rank, and nothing when I am not in it',
 
 // ── What can pay (the G1 seam) ─────────────────────────────────────────────
 
-const base: EligibleInput = { mode: 'open', stakeMode: 'budget_cap', holdings: [{ symbol: 'NVDA', quantity: 1 }, { symbol: 'TSLA', quantity: 1 }], rosterFull: false, freedSlot: null };
-const kinds = (r: ReturnType<typeof eligibleSales>) => (r.kind === 'ready' ? r.options.map((o) => fundingKey(o)) : r.kind);
+const base: EligibleInput = { mode: 'open', stakeMode: 'budget_cap', holdings: [{ symbol: 'NVDA', quantity: 1 }, { symbol: 'TSLA', quantity: 1 }], rosterFull: false, freedSlotOpen: false };
+const shape = (r: ReturnType<typeof eligibleSales>) => (r.kind === 'ready' ? r.options.map((o) => fundingKey(o)) : r.kind === 'nothing' ? `nothing:${r.why}` : r.kind);
 
 Deno.test('claim mode: price tiers and any constrained slot are gated; an unread slot list offers nothing', () => {
   assertEquals(claimMode('price_tiers', []), 'gated');
@@ -88,77 +88,91 @@ Deno.test('claim mode: price tiers and any constrained slot are gated; an unread
 
 Deno.test('G1: a gated or unknown league offers NOTHING, never every holding', () => {
   for (const mode of ['gated', 'unknown'] as const) assertEquals(eligibleSales({ ...base, mode }, 'AMGN'), { kind: 'unavailable' });
+  assertEquals(eligibleSales({ ...base, mode: 'gated', fit: { budgetFits: {} } }, 'AMGN'), { kind: 'unavailable' }, 'a fit that does not answer sale_fit is still not an answer');
 });
 
-Deno.test('G1 seam, once the server answers: a tier or category league offers ONLY the drops sale_fit allows', () => {
-  const gated = { ...base, mode: 'gated' as const };
-  assertEquals(kinds(eligibleSales({ ...gated, fit: { saleFits: { NVDA: true, TSLA: false } } }, 'AMGN')), ['sale:NVDA']);
-  assertEquals(eligibleSales({ ...gated, fit: { saleFits: { NVDA: false } } }, 'AMGN'), { kind: 'nothing', why: 'room' });
+Deno.test('tier and category leagues, once the server answers: a free slot it fits needs NO list; else ONLY the drops sale_fit allows', () => {
+  const gated = { ...base, mode: 'gated' as const, stakeMode: 'price_tiers' };
+  assertEquals(eligibleSales({ ...gated, fit: { saleFits: { NVDA: false, TSLA: false }, freeSlotFits: true } }, 'AMGN'), { kind: 'direct' });
+  assertEquals(shape(eligibleSales({ ...gated, fit: { saleFits: { NVDA: true, TSLA: false }, freeSlotFits: false } }, 'AMGN')), ['sale:NVDA']);
+  assertEquals(shape(eligibleSales({ ...gated, fit: { saleFits: null } }, 'AMGN')), ['sale:NVDA', 'sale:TSLA'], 'null: no slots, any drop may pay');
+  assertEquals(eligibleSales({ ...gated, fit: { saleFits: { NVDA: false }, freeSlotFits: false } }, 'AMGN'), { kind: 'nothing', why: 'room' });
   assertEquals(eligibleSales({ ...gated, fit: { saleFits: {} } }, 'AMGN'), { kind: 'nothing', why: 'room' }, 'a drop the server did not clear is not offered');
   assertEquals(eligibleSales({ ...gated, mode: 'unknown', fit: { saleFits: { NVDA: true } } }, 'AMGN'), { kind: 'unavailable' });
 });
 
-Deno.test('a budget league: the budget, then every held stock; a full roster leaves only the drops', () => {
-  assertEquals(kinds(eligibleSales(base, 'AMGN')), ['budget', 'sale:NVDA', 'sale:TSLA']);
-  assertEquals(kinds(eligibleSales({ ...base, rosterFull: true }, 'AMGN')), ['sale:NVDA', 'sale:TSLA']);
-  assertEquals(kinds(eligibleSales({ ...base, holdings: [{ symbol: 'amgn', quantity: 1 }, { symbol: 'X', quantity: 0 }] }, 'AMGN')), ['budget'], 'not the stock itself, not an empty position');
+Deno.test('a budget league (Giorgio, "yes, C"): "From your budget" is NEVER a choice; a full roster shows the drops, nothing preselected', () => {
+  const full = eligibleSales({ ...base, rosterFull: true }, 'AMGN');
+  assertEquals(shape(full), ['sale:NVDA', 'sale:TSLA']);
+  assertEquals(full.kind === 'ready' && full.note, null);
+  assertEquals(shape(eligibleSales({ ...base, rosterFull: true, holdings: [{ symbol: 'amgn', quantity: 1 }, { symbol: 'X', quantity: 0 }] }, 'AMGN')), 'nothing:empty', 'not the stock itself, not an empty position');
+  for (const r of [full, eligibleSales(base, 'AMGN')]) assert(!JSON.stringify(r).includes('budget"'), 'no budget choice anywhere');
 });
 
-Deno.test('a per-slot league: the ONE freed slot the server will use ("{symbol} slot"), then the drops; none open means drops only', () => {
-  const slot = { ...base, stakeMode: 'fixed_notional' };
-  assertEquals(kinds(eligibleSales({ ...slot, freedSlot: 'tsla' }, 'AMGN')), ['freed:TSLA', 'sale:NVDA', 'sale:TSLA']);
-  assertEquals(kinds(eligibleSales(slot, 'AMGN')), ['sale:NVDA', 'sale:TSLA']);
-  assertEquals(eligibleSales({ ...slot, holdings: [] }, 'AMGN'), { kind: 'nothing', why: 'empty' });
-  assertEquals(CLAIM_COPY.freedSlot('NVDA'), 'NVDA slot');
-});
-
-Deno.test('budget_fit: a drop that falls short is marked, nothing that covers it is "nothing can pay" in the budget words', () => {
-  const r = eligibleSales({ ...base, fit: { budgetFits: { budget: false, 'sale:NVDA': true, 'sale:TSLA': false } } }, 'AMGN');
-  assertEquals(r.kind === 'ready' && r.options.map((o) => o.fits), [false, true, false]);
-  assertEquals(eligibleSales({ ...base, fit: { budgetFits: { budget: false, 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' });
+Deno.test('a budget league with a spot open: it fits (or the server cannot say) = NO list; it does not fit = the drops with one plain line above', () => {
+  assertEquals(eligibleSales(base, 'AMGN'), { kind: 'direct' }, 'unknown is never "does not fit": the manager may place it');
+  assertEquals(eligibleSales({ ...base, fit: { budgetFits: { budget: true } } }, 'AMGN'), { kind: 'direct' });
+  const short = eligibleSales({ ...base, fit: { budgetFits: { budget: false } } }, 'AMGN');
+  assertEquals(shape(short), ['sale:NVDA', 'sale:TSLA']);
+  assertEquals(short.kind === 'ready' && short.note, 'costs_more');
+  assertEquals(eligibleSales({ ...base, holdings: [], fit: { budgetFits: { budget: false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' }, 'nothing to drop and it does not fit: the one place the red words show');
   assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your budget left.');
+});
+
+Deno.test('budget_fit on a drop: false is marked at that drop; every drop and the spot short means nothing can pay', () => {
+  const r = eligibleSales({ ...base, rosterFull: true, fit: { budgetFits: { 'sale:NVDA': true, 'sale:TSLA': false } } }, 'AMGN');
+  assertEquals(r.kind === 'ready' && r.options.map((o) => o.fits), [true, false]);
+  assertEquals(eligibleSales({ ...base, rosterFull: true, fit: { budgetFits: { 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' });
+  assertEquals(eligibleSales({ ...base, fit: { budgetFits: { budget: false, 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' });
   assertEquals(COPY.overBudget, "That's more than your budget left.");
 });
 
-Deno.test('one sale may pay for two claims: a sale another pending claim names is still offered (the run voids the later one)', () => {
-  // The seam takes no pending list at all, so it cannot filter a drop out.
-  const r = eligibleSales({ ...base, holdings: [{ symbol: 'DIS', quantity: 1 }] }, 'SHOP');
-  assert(r.kind === 'ready' && r.options.some((o) => o.kind === 'sale' && o.symbol === 'DIS'));
+Deno.test('Equal stakes (fixed_notional): a full roster shows the drops; one OR several freed slots show NO list (the oldest pays, no slot picker)', () => {
+  const eq = { ...base, stakeMode: 'fixed_notional' };
+  assertEquals(shape(eligibleSales(eq, 'AMGN')), ['sale:NVDA', 'sale:TSLA']);
+  assertEquals(eligibleSales({ ...eq, freedSlotOpen: true }, 'AMGN'), { kind: 'direct' });
+  assertEquals(eligibleSales({ ...eq, freedSlotOpen: true, holdings: [] }, 'AMGN'), { kind: 'direct' });
+  assertEquals(eligibleSales({ ...eq, holdings: [] }, 'AMGN'), { kind: 'nothing', why: 'empty' });
 });
 
-Deno.test('what the composer opens on: the budget, else the freed slot; the only drop; several drops preselect nothing; a choice known to fall short is never preselected', () => {
+Deno.test('one sale may pay for two claims: a drop another pending claim names is still offered (the run voids the later one)', () => {
+  // The seam takes no pending list at all, so it cannot filter a drop out.
+  const r = eligibleSales({ ...base, rosterFull: true, holdings: [{ symbol: 'DIS', quantity: 1 }] }, 'SHOP');
+  assert(r.kind === 'ready' && r.options.some((o) => o.symbol === 'DIS'));
+});
+
+Deno.test('what the composer opens on: only a LONE drop not known to fall short; several drops preselect nothing', () => {
   const sale = (symbol: string, fits?: boolean) => ({ kind: 'sale' as const, symbol, quantity: 1, fits });
-  assertEquals(defaultFunding([sale('A'), { kind: 'budget' }])?.kind, 'budget');
-  assertEquals(defaultFunding([sale('A'), { kind: 'freed', symbol: 'T' }])?.kind, 'freed');
-  assertEquals(defaultFunding([sale('A')])?.kind, 'sale');
+  assertEquals(defaultFunding([sale('A')])?.symbol, 'A');
   assertEquals(defaultFunding([sale('A'), sale('B')]), null);
-  assertEquals(defaultFunding([{ kind: 'budget', fits: false }, sale('A'), sale('B')]), null);
   assertEquals(defaultFunding([sale('A', false)]), null);
 });
 
-Deno.test('the button: a choice made and not known to fall short; the 6th claim shows the October panel; a write in flight holds it', () => {
-  assertEquals(composerGate(5, { kind: 'budget' }, false), { panel: 'five_pending', canSubmit: false });
-  assertEquals(composerGate(4, { kind: 'budget' }, false), { panel: null, canSubmit: true });
-  assertEquals(composerGate(0, null, false), { panel: null, canSubmit: false });
-  assertEquals(composerGate(0, { kind: 'sale', symbol: 'A', quantity: 1, fits: false }, false), { panel: null, canSubmit: false });
-  assertEquals(composerGate(0, { kind: 'budget' }, true), { panel: null, canSubmit: false });
+Deno.test('the button: no list, or a drop picked and not known to fall short; the 6th claim shows the October panel; a write in flight holds it', () => {
+  const drop = (fits?: boolean) => ({ kind: 'sale' as const, symbol: 'A', quantity: 1, fits });
+  assertEquals(composerGate(5, { direct: true, chosen: null }, false), { panel: 'five_pending', canSubmit: false });
+  assertEquals(composerGate(4, { direct: true, chosen: null }, false), { panel: null, canSubmit: true });
+  assertEquals(composerGate(0, { direct: false, chosen: null }, false), { panel: null, canSubmit: false });
+  assertEquals(composerGate(0, { direct: false, chosen: drop() }, false).canSubmit, true);
+  assertEquals(composerGate(0, { direct: false, chosen: drop(false) }, false).canSubmit, false);
+  assertEquals(composerGate(0, { direct: true, chosen: null }, true).canSubmit, false);
   assertEquals(CLAIM_COPY.fivePending, '5 claims pending. Cancel one to claim another.');
 });
 
-Deno.test('what is sent: the budget and a freed slot name no stock; a drop names its stock', () => {
-  assertEquals([{ kind: 'budget' as const }, { kind: 'freed' as const, symbol: 'T' }, { kind: 'sale' as const, symbol: 'N', quantity: 1 }].map(sellSymbolOf), [null, null, 'N']);
+Deno.test('what is sent: a drop names its stock; "no list" names none', () => {
+  assertEquals([sellSymbolOf({ kind: 'sale', symbol: 'N', quantity: 1 }), sellSymbolOf(null)], ['N', null]);
 });
 
-Deno.test('the composer says less (Giorgio 2026-12-01): no Buy / Price / PAID BY / As-of words, no "fills" on the button, no "1 AMGN"; ADD / DROP are off until he picks', () => {
-  assertEquals(SHOW_ADD_DROP_TAGS, false);
+Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choice, no slot choice, no Buy / PAID BY rows, no "fills" on the button, no ADD / DROP', () => {
   const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  for (const gone of ['buyRow', 'priceRow', 'lastCloseRow', 'paidByLabel', 'asOf', 'composerTitle', 'holdingAtClose', 'openingPrice', 'claimFills', 'buyValue', 'keepMoney', 'formatMoney']) {
+  for (const gone of ['buyRow', 'priceRow', 'lastCloseRow', 'paidByLabel', 'asOf', 'composerTitle', 'holdingAtClose', 'openingPrice', 'claimFills', 'buyValue', 'keepMoney', 'formatMoney', 'fromBudget', 'freedSlot(', 'SHOW_ADD_DROP_TAGS', 'bAdd', 'bDrop', 'wallet', "'pay'"]) {
     assert(!src.includes(gone), `${gone} is gone from the composer`);
   }
-  for (const gone of ['buyOne', 'claimFills', 'composerTitle', 'paidByLabel', 'g3PerSlotBuy', 'g4OpenProceeds', 'g1Unavailable']) {
+  for (const gone of ['buyOne', 'claimFills', 'composerTitle', 'paidByLabel', 'g3PerSlotBuy', 'g4OpenProceeds', 'g1Unavailable', 'freedSlot', 'bAdd', 'bDrop']) {
     assert(!(gone in CLAIM_COPY) && !(gone in CLAIM_COPY_PENDING), `${gone} is removed from the copy`);
   }
   assertEquals(CLAIM_COPY.claim, 'Claim');
+  assert(!/p_sold_trade_id|sold_trade_id/.test(src), 'no slot picker in build 18: nothing is built against p_sold_trade_id');
 });
 
 Deno.test('where Claim sits: only a closed market, a stock you could get, an open league and a next open', () => {

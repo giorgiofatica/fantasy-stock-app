@@ -9,7 +9,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { fitBody } from '../lib/money/tradeBodies.ts';
 import { readPreviewAnswer } from '../lib/money/previewAnswer.ts';
-import { SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply } from '../lib/claims/claimFit.ts';
+import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply } from '../lib/claims/claimFit.ts';
 import { claimsOpenIn, eligibleSales, isClaimTime, offersClaim, type EligibleInput } from '../lib/claims/composer.ts';
 import { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT } from '../lib/tooManyTries.ts';
 
@@ -60,38 +60,47 @@ Deno.test('reading a reply: paced lines are the approved "Too many tries" pair; 
   assertEquals(await readPreviewAnswer({ data: { ok: false, reason: 'invalid_price' }, error: null }), null);
 });
 
-Deno.test('folding answers: budget_fit false is kept; null and a missing answer leave the choice unknown; a paced reply keeps what is known', () => {
+Deno.test('folding answers: budget_fit false is kept; null and a missing answer leave the choice unknown; every outcome settles the question; a paced reply keeps what is known', () => {
   let s = foldFit(emptyFit, { kind: 'answered', budgetFit: false }, 'sale:DIS');
   assertEquals(s.budgetFits, { 'sale:DIS': false });
   s = foldFit(s, { kind: 'answered', budgetFit: null }, 'budget');
   assertEquals(s.budgetFits, { 'sale:DIS': false }, 'null (not a budget league) is not "fits"');
   s = foldFit(s, { kind: 'unknown' }, 'sale:KO');
   assertEquals(s.budgetFits, { 'sale:DIS': false });
+  assertEquals(s.settled, ['sale:DIS', 'budget', 'sale:KO'], 'an answer, a null and a failure all stop the composer waiting');
   s = foldFit(s, { kind: 'paced', line: TOO_MANY_TRIES_WAIT }, 'sale:KO');
   assertEquals([s.paced, s.budgetFits], [TOO_MANY_TRIES_WAIT, { 'sale:DIS': false }]);
-  s = foldFit(s, { kind: 'answered', saleFits: { DIS: true } }, null);
-  assertEquals([s.paced, s.saleFits], [null, { DIS: true }], 'a later answer clears the pacing line');
+  s = foldFit(s, { kind: 'answered', saleFits: { DIS: true }, freeSlotFits: false }, SALE_FIT_KEY);
+  assertEquals([s.paced, s.saleFits, s.freeSlotFits], [null, { DIS: true }, false], 'a later answer clears the pacing line');
   assertEquals(fitFrom(emptyFit), null);
-  assertEquals(fitFrom(s), { saleFits: { DIS: true }, budgetFits: { 'sale:DIS': false } });
+  assertEquals(fitFrom(s), { saleFits: { DIS: true }, freeSlotFits: false, budgetFits: { 'sale:DIS': false } });
 });
 
-Deno.test('the composer rules: only fits:true sales; sale_fit null offers any; budget_fit false is marked at the drop; unknown is offered and not marked', () => {
-  const base: EligibleInput = { mode: 'gated', stakeMode: 'price_tiers', holdings: [{ symbol: 'DIS', quantity: 1 }, { symbol: 'KO', quantity: 1 }], rosterFull: false, freedSlot: null };
-  const syms = (r: ReturnType<typeof eligibleSales>) => (r.kind === 'ready' ? r.options.map((o) => (o.kind === 'sale' ? o.symbol : o.kind)) : r.kind);
-  assertEquals(syms(eligibleSales({ ...base, fit: fitFrom(foldFit(emptyFit, { kind: 'answered', saleFits: { DIS: true, KO: false } }, null)) }, 'AMGN')), ['DIS']);
-  assertEquals(syms(eligibleSales({ ...base, fit: fitFrom(foldFit(emptyFit, { kind: 'answered', saleFits: null }, null)) }, 'AMGN')), ['DIS', 'KO']);
-  assertEquals(eligibleSales({ ...base, fit: fitFrom(foldFit(emptyFit, { kind: 'answered', saleFits: {} }, null)) }, 'AMGN'), { kind: 'nothing', why: 'room' });
-  assertEquals(eligibleSales(base, 'AMGN'), { kind: 'unavailable' }, 'no answer, nothing offered on a guess');
-  const budget: EligibleInput = { ...base, mode: 'open', stakeMode: 'budget_cap' };
-  const r = eligibleSales({ ...budget, fit: { budgetFits: { 'sale:DIS': false } } }, 'AMGN');
-  assertEquals(r.kind === 'ready' && r.options.map((o) => o.fits), [undefined, false, undefined]);
+Deno.test('a reply asked at a price also says whether a free slot fits (would_fill): that is "no drop needed"', async () => {
+  const slot = { slot_id: 's', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: null };
+  const reply = async (extra: Record<string, unknown>) => readFitReply(await readPreviewAnswer(ok(extra)));
+  assertEquals(await reply({ would_fill: slot, sale_fit: [] }), { kind: 'answered', saleFits: {}, freeSlotFits: true });
+  assertEquals(await reply({ would_fill: null, open_slots: [], sale_fit: [{ symbol: 'DIS', fits: true }] }), { kind: 'answered', saleFits: { DIS: true }, freeSlotFits: false });
+  assertEquals(await reply({ sale_fit: null }), { kind: 'answered', saleFits: null });
 });
 
-Deno.test('what to ask next: the budget and the chosen drop, each once', () => {
+Deno.test('the composer rules with real replies: tier league, no list when a free slot fits, else only fits:true drops; unknown is never "fits"', () => {
+  const tier: EligibleInput = { mode: 'gated', stakeMode: 'price_tiers', holdings: [{ symbol: 'DIS', quantity: 1 }, { symbol: 'KO', quantity: 1 }], rosterFull: false, freedSlotOpen: false };
+  const fit = (reply: Parameters<typeof foldFit>[1]) => fitFrom(foldFit(emptyFit, reply, SALE_FIT_KEY));
+  assertEquals(eligibleSales({ ...tier, fit: fit({ kind: 'answered', saleFits: { DIS: true, KO: false }, freeSlotFits: true }) }, 'AMGN'), { kind: 'direct' });
+  const r = eligibleSales({ ...tier, fit: fit({ kind: 'answered', saleFits: { DIS: true, KO: false }, freeSlotFits: false }) }, 'AMGN');
+  assertEquals(r.kind === 'ready' && r.options.map((o) => o.symbol), ['DIS']);
+  assertEquals(eligibleSales({ ...tier, fit: fit({ kind: 'unknown' }) }, 'AMGN'), { kind: 'unavailable' }, 'no answer: nothing offered on a guess');
+});
+
+Deno.test('what to ask next, each once: a spot-open budget league asks the spot first; a drop is asked once it is in view and the spot does not pay', () => {
   const dis = { kind: 'sale' as const, symbol: 'DIS', quantity: 1 };
-  assertEquals(budgetAsks(dis, new Set()).map((c) => c.kind), ['budget', 'sale']);
-  assertEquals(budgetAsks(dis, new Set(['budget'])).map((c) => c.kind), ['sale']);
-  assertEquals(budgetAsks(dis, new Set(['budget', 'sale:DIS'])), []);
-  assertEquals(budgetAsks(null, new Set()).map((c) => c.kind), ['budget']);
-  assertEquals(budgetAsks({ kind: 'freed', symbol: 'T' }, new Set(['budget'])), [], 'a freed slot is the server\'s own, not asked');
+  const asked = (...k: string[]) => new Set(k);
+  const keys = (x: ReturnType<typeof budgetAsks>) => x.map((a) => a.key);
+  assertEquals(keys(budgetAsks({ rosterFull: false, openSpotFits: undefined, chosen: dis, asked: asked() })), ['budget'], 'the drop waits to see whether the spot pays');
+  assertEquals(keys(budgetAsks({ rosterFull: false, openSpotFits: true, chosen: dis, asked: asked('budget') })), []);
+  assertEquals(keys(budgetAsks({ rosterFull: false, openSpotFits: false, chosen: dis, asked: asked('budget') })), ['sale:DIS']);
+  assertEquals(keys(budgetAsks({ rosterFull: true, openSpotFits: undefined, chosen: dis, asked: asked() })), ['sale:DIS'], 'a full roster has no spot to ask about');
+  assertEquals(keys(budgetAsks({ rosterFull: true, openSpotFits: undefined, chosen: dis, asked: asked('sale:DIS') })), []);
+  assertEquals(keys(budgetAsks({ rosterFull: true, openSpotFits: undefined, chosen: null, asked: asked() })), []);
 });

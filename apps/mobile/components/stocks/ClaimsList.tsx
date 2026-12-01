@@ -50,7 +50,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const order = useWaiverOrder(leagueId, reads);
   const mine = myWaiverPlace(order, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
-  const fixedStake = activeLeague?.stake_mode === 'fixed_notional';
+  const budgetLeague = activeLeague?.stake_mode === 'budget_cap';
   // Once the run's open has passed the server refuses a cancel and a reorder: the drag and Cancel are not offered then (plan point 13).
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -97,8 +97,8 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
             busy={state.busy}
             lockedOf={(c) => claimLocked(c, marketCalendar, now)}
             subFor={(c) => {
-              // A claim paid from a freed slot (a per-slot league, no stock named) says only when it fills: the slot is the server's to pick at the run.
-              const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : fixedStake ? null : CLAIM_COPY.fromBudget;
+              // A claim with no drop (an open spot, a free slot, an Equal stakes freed slot) says only when it fills; in a budget league its pay is the budget.
+              const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : budgetLeague ? CLAIM_COPY.fromBudget : null;
               const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt);
               return [fund, when ? CLAIM_COPY.fillsShort(when) : null].filter(Boolean).join(' · ');
             }}

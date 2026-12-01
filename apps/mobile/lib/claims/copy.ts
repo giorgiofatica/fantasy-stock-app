@@ -30,8 +30,7 @@ export const CLAIM_COPY = {
   waiverRowAfter: (total: number) => ` of ${total} in the waiver order`,
   moveUp: 'Move up',
   moveDown: 'Move down',
-  // The composer (fewer words, Giorgio 2026-12-01): a pick-up row, the drops, "Claim"; words only where you cannot.
-  freedSlot: (symbol: string) => `${symbol} slot`,
+  // The composer (Giorgio, 2026-12-01, "yes, C"): a pick-up row, the drops only when one is needed, "Claim"; words only when nothing works.
   fivePending: '5 claims pending. Cancel one to claim another.',
   /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
   claimsProcessing: 'Claims are being processed. Try again in a minute.',
@@ -49,9 +48,6 @@ export const CLAIM_COPY = {
 export const CLAIM_COPY_PENDING = {
   /** G2 (the Orchestrator's relay of the redraw): a tier or category league where no drop makes room. At the choice, with Claim greyed. Awaiting his yes. */
   g2NoRoom: (symbol: string) => `None of your stocks can make room for ${symbol}.`,
-  /** Board B only: the section headers over the pick-up row and the drops (SHOW_ADD_DROP_TAGS, off until he picks A or B). */
-  bAdd: 'ADD',
-  bDrop: 'DROP',
   /** League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
   g6ActivityLoadFailed: "Your league's activity didn't load.",
   /** G6: the Claims report did not load. */

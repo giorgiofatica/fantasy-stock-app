@@ -1,21 +1,24 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 /**
- * ClaimComposer: the claim, inside the stock sheet. REDRAWN 2026-12-01 on Giorgio's ruling ("far too many words": a fantasy manager knows
- * you drop one to pick up another; the app speaks up only where you CAN'T). Board #call-claims-app (design/claims-composer-1201):
+ * ClaimComposer: the claim, inside the stock sheet. Giorgio's pick, 2026-12-01 ("yes, C"; board #call-claims-app): a fantasy manager knows
+ * you drop one to pick up another, and the roster size is fixed, so the composer asks for a DROP ONLY WHEN ONE IS NEEDED and offers nothing
+ * beside it. "From your budget" is never a choice.
  *
  *   the league and the close button
  *   the PICK-UP row: a "+" in the claim's colour, the disc, the symbol and the company
- *   the DROP choices: your own holdings. The one chosen carries a "−" in the loss colour, the others an empty circle, a tap picks another.
- *     "From your budget" (a budget league) is a choice too, TICKED when chosen. A freed slot (a per-slot league) reads "{symbol} slot":
- *     the ONE the server will use (the oldest open proceeds), never a list it cannot honour.
+ *   the DROPS, only when needed: your own holdings; the one picked carries a "−" in the loss colour, the others an empty circle, a tap picks another
  *   "Claim"
  *
- * No title, no Buy / Price / Last close / PAID BY / As-of rows, no amounts, no "fills ..." on the button (that line lives on the claim in
- * Claims), and no "1 AMGN" anywhere. Words only where you cannot: at the choice, with Claim greyed. The ADD / DROP headers of board B sit
- * behind SHOW_ADD_DROP_TAGS (off, A, until he picks).
+ * Budget league: a full roster shows the drops. A spot open and the stock fits: NO list, just the stock and Claim. A spot open but it does
+ * not fit: the drops, with one line in plain ink above them (the live buy's "costs more than your budget left"). Price tiers: a free slot
+ * it fits: no list; none: the drops sale_fit allows. Equal stakes (fixed_notional): a full roster shows the drops; one OR several freed
+ * slots: no list, and the server pays from the OLDEST (no slot picker in build 18).
  *
- * WHAT CAN PAY comes from ONE function (lib/claims/composer.ts `eligibleSales`). Two claims may name the same drop: nothing here blocks it.
- * In a tier or category league it says "unavailable" (G1) and no "+" or Claim opens this screen there.
+ * Words only when nothing works, at the choice with Claim greyed: "{symbol} costs more than your budget left." and the drop that falls
+ * short ("That's more than your budget left."), and the pending "None of your stocks can make room for {symbol}.". No title, no Buy / Price /
+ * Last close / PAID BY / As-of rows, no amounts, no "fills ..." on the button, no "1 AMGN". WHAT CAN PAY comes from ONE function
+ * (lib/claims/composer.ts `eligibleSales`). Two claims may name the same drop: nothing here blocks it. A tier or category league stays
+ * unavailable until the server's fit answers are live (SERVER_FIT_LIVE).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -30,8 +33,8 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
-import { SHOW_ADD_DROP_TAGS, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
-import { SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply, type FitState } from '@/lib/claims/claimFit';
+import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
+import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
@@ -44,7 +47,7 @@ import { useSheetPrices } from '@/lib/stocks/useRowPrices';
 const TEXT_MAX_SCALE = 1.6;
 /** The mark's disc and the row's lead disc (the ticker badge's own size is 40). */
 const MARK = 24;
-const LEAD = 40;
+const LEAD = 40; // the ticker badge's own size
 
 export interface ClaimComposerProps {
   symbol: string;
@@ -65,14 +68,13 @@ export interface ClaimComposerProps {
 }
 
 export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, rows, price, onClose }: ClaimComposerProps) {
-  const { colors } = useTheme();
-  // fixed_notional: the ONE freed slot the server will use, the oldest open proceeds (preview sources[0]). undefined = reading, null = none.
-  const [freed, setFreed] = useState<string | null | undefined>(stakeMode === 'fixed_notional' ? undefined : null);
+  // Equal stakes (fixed_notional): is any freed slot open? Then no drop is needed and the server pays from the oldest. undefined = reading.
+  const [freedSlotOpen, setFreedSlotOpen] = useState<boolean | undefined>(stakeMode === 'fixed_notional' ? undefined : false);
   useEffect(() => {
     if (stakeMode !== 'fixed_notional') return;
     let live = true;
     void fetchPreview(previewBody(leagueId)).then((p) => {
-      if (live) setFreed(p && p.stakeMode === 'fixed_notional' ? (p.sources[0]?.symbol ?? null) : null);
+      if (live) setFreedSlotOpen(!!p && p.stakeMode === 'fixed_notional' && p.sources.length > 0);
     });
     return () => {
       live = false;
@@ -82,57 +84,76 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   // The server's answers (sale_fit, budget_fit), judged at the last close and never a guarantee. Not asked until SERVER_FIT_LIVE.
   const [fitState, setFitState] = useState<FitState>(emptyFit);
   const eligible = useMemo(
-    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlot: freed ?? null, fit: fitFrom(fitState) }, symbol),
-    [rows.mode, stakeMode, holdings, rosterFull, freed, fitState, symbol],
+    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === true, fit: fitFrom(fitState) }, symbol),
+    [rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen, fitState, symbol],
   );
   const options = eligible.kind === 'ready' ? eligible.options : [];
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const chosen: ClaimFunding | null = options.find((o) => fundingKey(o) === pickedKey) ?? defaultFunding(options);
 
-  // sale_fit: tier and category leagues only, once, at this stock's last close.
+  // sale_fit: tier and category leagues only, once, at this stock's last close. The same reply says whether a free slot fits (no drop needed).
   useEffect(() => {
     if (!SERVER_FIT_LIVE || rows.mode !== 'gated') return;
     const body = fitBody(leagueId, { symbol, price, saleFit: true });
-    if (!body) return;
+    if (!body) {
+      setFitState((f) => foldFit(f, { kind: 'unknown' }, SALE_FIT_KEY));
+      return;
+    }
     let live = true;
     void fetchPreviewAnswer(body).then((a) => {
-      if (live) setFitState((f) => foldFit(f, readFitReply(a), null));
+      if (live) setFitState((f) => foldFit(f, readFitReply(a), SALE_FIT_KEY));
     });
     return () => {
       live = false;
     };
   }, [leagueId, symbol, price, rows.mode]);
 
-  // budget_fit: a budget league asks about the budget, and about the drop that is chosen (each once), each at last closes.
+  // budget_fit: a budget league with a spot open asks whether the stock fits with no drop; a drop in view (picked, or the only one) is asked
+  // about once, at last closes. Each question once; an answer that never comes is "unknown", never "fits".
   const quoteOf = useSheetPrices(SERVER_FIT_LIVE && stakeMode === 'budget_cap' ? holdings.map((h) => h.symbol) : []);
   const asked = useRef(new Set<string>());
   const chosenKey = chosen ? fundingKey(chosen) : null;
+  const chosenQuoteStatus = chosen ? quoteOf(chosen.symbol)?.status : undefined;
+  const openSpotFits = fitState.budgetFits[OPEN_SPOT_KEY];
   useEffect(() => {
     if (!SERVER_FIT_LIVE || stakeMode !== 'budget_cap') return;
-    for (const c of budgetAsks(chosen, asked.current)) {
-      const quote = c.kind === 'sale' ? quoteOf(c.symbol) : undefined;
+    for (const ask of budgetAsks({ rosterFull, openSpotFits, chosen, asked: asked.current })) {
+      const quote = ask.sell ? quoteOf(ask.sell.symbol) : undefined;
       const sellPrice = quote?.status === 'ready' && usablePrice(quote.price) ? quote.price : null;
-      const body = fitBody(leagueId, { symbol, price, budgetFit: true, sell: c.kind === 'sale' ? { symbol: c.symbol, price: sellPrice } : undefined });
-      // No usable price yet (the drop's quote is still loading): ask again when it lands.
-      if (!body) continue;
-      const key = fundingKey(c);
-      asked.current.add(key);
-      void fetchPreviewAnswer(body).then((a) => setFitState((f) => foldFit(f, readFitReply(a), key)));
+      const body = fitBody(leagueId, { symbol, price, budgetFit: true, sell: ask.sell ? { symbol: ask.sell.symbol, price: sellPrice } : undefined });
+      if (!body) {
+        // The spot's question needs only the stock's price: without one it is unknown. A drop's waits for its quote.
+        if (!ask.sell) {
+          asked.current.add(ask.key);
+          setFitState((f) => foldFit(f, { kind: 'unknown' }, ask.key));
+        }
+        continue;
+      }
+      asked.current.add(ask.key);
+      void fetchPreviewAnswer(body).then((a) => setFitState((f) => foldFit(f, readFitReply(a), ask.key)));
     }
-    // quoteOf is a fresh function each render; the keys below are what the asks depend on.
+    // quoteOf is a fresh function each render; the values below are what the asks depend on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [leagueId, symbol, price, stakeMode, chosenKey, quoteOf(chosen?.kind === 'sale' ? chosen.symbol : '')?.status]);
+  }, [leagueId, symbol, price, stakeMode, rosterFull, openSpotFits, chosenKey, chosenQuoteStatus]);
+
+  // Waiting for the server's answer that decides whether a list is shown at all.
+  const waiting =
+    freedSlotOpen === undefined ||
+    (SERVER_FIT_LIVE && rows.mode === 'gated' && !fitState.settled.includes(SALE_FIT_KEY)) ||
+    (SERVER_FIT_LIVE && rows.mode === 'open' && stakeMode === 'budget_cap' && !rosterFull && !fitState.settled.includes(OPEN_SPOT_KEY));
 
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pendingCount = rows.claims.state.claims.length;
-  const gate = composerGate(pendingCount, chosen, sending || freed === undefined);
+  const direct = eligible.kind === 'direct';
+  const gate = composerGate(pendingCount, { direct, chosen }, sending || waiting);
 
   const submit = async () => {
-    if (!chosen || !gate.canSubmit) return;
+    if (!gate.canSubmit) return;
     setSending(true);
     setRefusal(null);
-    const outcome = await rows.claims.place(symbol, sellSymbolOf(chosen));
+    // "No list" names no stock: the server pays from the open spot, the free slot or the oldest freed slot.
+    const outcome = await rows.claims.place(symbol, direct ? null : sellSymbolOf(chosen));
     setSending(false);
     if (!outcome) return;
     // In: the row reads "Claimed · fills ...". A refusal with no line (already claimed) reads the same way.
@@ -152,7 +173,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   );
 
   const nameOf = (sym: string) => cleanCompanyName(names[sym]) || null;
-  // The words, where you cannot: the reason sits at the choice.
+  // The words, only where nothing works: the reason sits at the choice (red, with Claim greyed).
   const cant =
     eligible.kind === 'nothing' && eligible.why === 'budget'
       ? COPY.costsMoreThanBudget(symbol)
@@ -170,7 +191,6 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
           </Pressable>
         </View>
 
-        {SHOW_ADD_DROP_TAGS ? <Tag text={CLAIM_COPY_PENDING.bAdd} /> : null}
         <Line
           mark="add"
           lead={<TickerBadge symbol={symbol} />}
@@ -180,48 +200,40 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
           testID="claim-pickup"
         />
 
-        {SHOW_ADD_DROP_TAGS ? <Tag text={CLAIM_COPY_PENDING.bDrop} /> : null}
-        {freed === undefined ? (
+        {waiting ? (
           <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
             <Skeleton height={56} borderRadius={12} />
           </View>
         ) : eligible.kind === 'ready' ? (
-          options.map((o) => {
-            const key = fundingKey(o);
-            const selected = chosen !== null && fundingKey(chosen) === key;
-            const title = o.kind === 'budget' ? CLAIM_COPY.fromBudget : o.kind === 'freed' ? CLAIM_COPY.freedSlot(o.symbol) : o.symbol;
-            const lead =
-              o.kind === 'budget' ? (
-                <View style={[styles.lead, { backgroundColor: colors.inset }]}>
-                  <Icon name="wallet" size="body" tone="text" />
+          <>
+            {/* A spot is open but the stock does not fit the budget: why a drop is asked for, in plain ink (the live buy's own words). */}
+            {eligible.note === 'costs_more' ? (
+              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.note} testID="claim-note">{COPY.costsMoreThanBudget(symbol)}</Text>
+            ) : null}
+            {options.map((o) => {
+              const key = fundingKey(o);
+              const selected = chosen !== null && fundingKey(chosen) === key;
+              return (
+                <View key={key}>
+                  <Line
+                    mark={selected ? 'drop' : 'other'}
+                    lead={<TickerBadge symbol={o.symbol} />}
+                    title={o.symbol}
+                    sub={nameOf(o.symbol)}
+                    label={o.symbol}
+                    selected={selected}
+                    onPress={() => {
+                      setPickedKey(key);
+                      setRefusal(null);
+                    }}
+                    testID={`claim-fund-${key}`}
+                  />
+                  {/* budget_fit says no on the drop picked: the words sit at that drop. */}
+                  {selected && o.fits === false ? <Cant text={COPY.overBudget} /> : null}
                 </View>
-              ) : o.kind === 'freed' ? (
-                <View style={[styles.lead, styles.dashed, { borderColor: colors.borderStrong }]}>
-                  <Text variant="caption" tone="secondary" allowFontScaling={false} style={styles.leadText}>{o.symbol}</Text>
-                </View>
-              ) : (
-                <TickerBadge symbol={o.symbol} />
               );
-            return (
-              <View key={key}>
-                <Line
-                  mark={selected ? (o.kind === 'budget' ? 'pay' : 'drop') : 'other'}
-                  lead={lead}
-                  title={title}
-                  sub={o.kind === 'sale' ? nameOf(o.symbol) : null}
-                  label={title}
-                  selected={selected}
-                  onPress={() => {
-                    setPickedKey(key);
-                    setRefusal(null);
-                  }}
-                  testID={`claim-fund-${key}`}
-                />
-                {/* budget_fit says no on the drop chosen: the words sit at that drop. */}
-                {selected && o.fits === false ? <Cant text={COPY.overBudget} /> : null}
-              </View>
-            );
-          })
+            })}
+          </>
         ) : null}
         {cant ? <Cant text={cant} /> : null}
       </View>
@@ -229,9 +241,9 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   );
 }
 
-type MarkKind = 'add' | 'drop' | 'pay' | 'other';
+type MarkKind = 'add' | 'drop' | 'other';
 
-/** One row: the mark (+ in the claim's colour, − in the loss colour, a tick for the budget, an empty circle for another drop), the disc, the symbol and the company. */
+/** One row: the mark (+ in the claim's colour, − in the loss fill for the drop picked, an empty circle for another drop), the disc, the symbol and the company. */
 function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { mark: MarkKind; lead: React.ReactNode; title: string; sub: string | null; label: string; selected?: boolean; onPress?: () => void; testID: string }) {
   const { colors } = useTheme();
   const body = (
@@ -258,17 +270,13 @@ function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { ma
 function Mark({ kind }: { kind: MarkKind }) {
   const { colors } = useTheme();
   if (kind === 'other') return <View style={[styles.mark, styles.ring, { borderColor: colors.borderStrong }]} />;
-  const fill = kind === 'add' ? colors.claim : kind === 'drop' ? colors.lossFill : colors.accent;
-  const ink = kind === 'add' ? 'onClaim' : kind === 'drop' ? 'onYou' : 'onAccent';
+  const fill = kind === 'add' ? colors.claim : colors.lossFill;
+  const ink = kind === 'add' ? 'onClaim' : 'onYou';
   return (
     <View style={[styles.mark, { backgroundColor: fill }]}>
-      <Icon name={kind === 'add' ? 'add' : kind === 'drop' ? 'remove' : 'check'} size="caption" tone={ink} />
+      <Icon name={kind === 'add' ? 'add' : 'remove'} size="caption" tone={ink} />
     </View>
   );
-}
-
-function Tag({ text }: { text: string }) {
-  return <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.tag}>{text}</Text>;
 }
 
 /** A reason, in the loss colour, aligned under the row's text (the board's). */
@@ -288,10 +296,8 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, minWidth: 0, gap: space[1] },
   mark: { width: MARK, height: MARK, borderRadius: MARK / 2, alignItems: 'center', justifyContent: 'center' },
   ring: { borderWidth: 2 },
-  lead: { width: LEAD, height: LEAD, borderRadius: LEAD / 2, alignItems: 'center', justifyContent: 'center' },
-  dashed: { borderWidth: 2, borderStyle: 'dashed' },
-  leadText: { fontWeight: '800', fontSize: 10.5 },
-  tag: { fontWeight: '800', letterSpacing: 1, paddingTop: space[3] },
+  // The one plain-ink line above a drop list (a spot is open but the stock does not fit): aligned with the row's text, not the can't-red.
+  note: { fontWeight: '600', paddingVertical: space[3], paddingLeft: MARK + LEAD + space[4] * 2 },
   // Aligned with the row's text: the mark, the gap, the disc and the gap before it.
   cant: { fontWeight: '600', paddingVertical: space[3], paddingLeft: MARK + LEAD + space[4] * 2, borderBottomWidth: 0 },
   extraBold: { fontWeight: '800' },
