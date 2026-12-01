@@ -94,7 +94,7 @@
   // objection to "From your budget" as a choice: the roster size is fixed). list: null = no list (an open spot pays);
   // an array = the drops (or, per-slot with several freed slots, the slots). picked: -1 = nothing picked yet.
   // over: the picked drop doesn't cover it (budget_fit no). none: nothing can work (the one place words appear).
-  function Composer({ t = 'light', x = 1, league = 'budget', list = null, picked = -1, over, none, grey, label }) {
+  function Composer({ t = 'light', x = 1, league = 'budget', list = null, picked = -1, over, none, why, grey, label }) {
     const greyBtn = !!none || !!over || (list && list.length > 1 && picked === -1);
     const shown = list && list.length === 1 && picked === -1 ? 0 : picked; // a lone choice is picked: nothing to choose between
     return (
@@ -107,6 +107,7 @@
         <Item x={x} t={t} mark="add" choice={['sale', 'AMGN']} />
         {none ? <><div style={{ height: 14 }} /><Cant x={x}>{none}</Cant></> : null}
         {!none && list ? <div style={{ height: 14 }} /> : null}
+        {!none && list && why ? <div style={{ padding: '2px 0 8px', ...fs(15, x), fontWeight: 600, color: 'var(--c-text)' }}>{why}</div> : null}
         {!none && list ? list.map((c, i) => (
           <React.Fragment key={i}>
             <Item x={x} t={t} mark={i === shown ? (c[0] === 'freed' ? 'pay' : 'drop') : 'other'} choice={c} />
@@ -224,7 +225,7 @@
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>The composer asks for a drop only when one is needed, and offers nothing beside it</b> (your objection: “From your budget” beside the drops read as “extra cash lets me add without dropping”, and your roster size is fixed). So: <b>a full roster</b> shows the stocks you could drop; <b>an open spot the stock fits</b> shows no list at all, just the stock and Claim; <b>an open spot it doesn’t fit</b> shows the drop list again, because a drop is what pays for it (your roster stays one short, as it was).</li>
+          <li><b>The composer asks for a drop only when one is needed, and offers nothing beside it</b> (your objection: “From your budget” beside the drops read as “extra cash lets me add without dropping”, and your roster size is fixed). So: <b>a full roster</b> shows the stocks you could drop; <b>an open spot the stock fits</b> shows no list at all, just the stock and Claim; <b>an open spot it doesn’t fit</b> shows the drop list again, because a drop is what pays for it (your roster stays one short, as it was), with one short line above it saying why, so an open spot asking for a drop isn’t a puzzle (your words: “insufficient balance or something like that”). <b>C:</b> “AMGN costs more than your budget left.” (the live buy’s own, no new words). <b>D:</b> “Not enough budget.” (NEW, shorter). <b>Recommended: C</b>: it costs no new words and names the stock. Only a budget league has this case: anywhere else an open spot pays.</li>
           <li><b>Each kind of league, the same way:</b> in a price-range or category league, a free slot the stock fits means no list; none means the stocks whose sale would make room. In an Equal stakes league a slot you already sold out of is the open spot: in build 18, one or several mean no list, just the stock and Claim (the oldest slot pays). Picking which slot pays comes after build 18: then several would show a list of those slots only, never mixed with drops, each with its cash (figures, not words); it’s drawn here, marked, and not asked of you now. With several to choose from, nothing is picked for you and Claim stays grey until you tap one.</li>
           <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
           <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
@@ -232,14 +233,20 @@
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
           <li><b>G8 · check:</b> five don’t fit on one line at either size, measured on this page: the labels need 399pt in a 370pt row at the default size, and 502pt at your text size. The row already scrolls sideways when it’s wider than the screen (four do at XL today), so no label is cut or squeezed; History sits just past the right edge until you swipe. One thing for the build to confirm: when a tab off the edge is chosen, the row scrolls it into view.</li>
           
-          <li>{archived ? decidedNote : <><b>Answer with:</b> yes to the composer as drawn, yes to “None of your stocks can make room for AMGN.”, and A or B for the day picker (unchanged).</>}</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes to the composer as drawn, C or D for case 3’s line, yes to “None of your stocks can make room for AMGN.”, and A or B for the day picker (unchanged).</>}</li>
         </ul>
 
         <Sub>A budget league: full, open and it fits, open and it doesn’t</Sub>
         <Grid>{[
           fig('c1', 'Full roster · pick a drop', <Composer list={FULL} label="Composer, full roster: the stocks you could drop, nothing picked yet" />, 'Nothing is picked for you; tap the one to drop.'),
           fig('c2', 'A spot open, AMGN fits', <Composer label="Composer, an open spot that pays: just AMGN and Claim" />, 'No list: the open spot pays.'),
-          fig('c3', 'A spot open, AMGN doesn’t fit', <Composer list={SHORT} label="Composer, an open spot that doesn't cover AMGN: the drop list" />, 'The drop pays for it; your roster stays one short, as it was.'),
+          fig('c3', 'A spot open, AMGN doesn’t fit', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Composer, an open spot that doesn't cover AMGN: why, then the drop list" />, 'One line says why a drop is asked for though a spot is open; the drop pays for it, and your roster stays one short, as it was.'),
+        ]}</Grid>
+
+        <Sub>Case 3’s line: C beside D</Sub>
+        <Grid>{[
+          fig('w-c', 'C · the live buy’s own words', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Case 3 with line C" />, 'No new words: the buy screen already says this when a stock costs too much.'),
+          fig('w-d', 'D · shorter (NEW)', <Composer list={SHORT} why="Not enough budget." label="Case 3 with line D" />, 'Three new words.'),
         ]}</Grid>
 
         <Sub>A budget league, after a tap</Sub>
@@ -266,8 +273,8 @@
 
         <Sub>Your text size, Dark, grey</Sub>
         <Grid>{[
-          fig('x3', 'A spot open, AMGN doesn’t fit · your text size', <Composer x={AX5} list={SHORT} label="Composer, open spot not covering AMGN, largest text size" />),
-          fig('d3', 'A spot open, AMGN doesn’t fit · Dark', <Composer t="dark" list={SHORT} label="Composer, open spot not covering AMGN, Dark" />),
+          fig('x3', 'A spot open, AMGN doesn’t fit · your text size', <Composer x={AX5} list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, largest text size" />),
+          fig('d3', 'A spot open, AMGN doesn’t fit · Dark', <Composer t="dark" list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, Dark" />),
           fig('g1', 'Full roster, KO picked · the whole screen grey', <Composer grey list={FULL} picked={1} label="Composer, full roster, greyscale" />, '+ and − read by shape.'),
         ]}</Grid>
 
