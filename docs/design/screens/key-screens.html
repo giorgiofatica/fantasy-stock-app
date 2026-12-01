@@ -19473,7 +19473,7 @@ window.KS_REFS = {
 
   // ── G7 · the Claims report's day picker, opened. Only report days: no Tue Nov 24, no Thu Nov 26. ──
   const DAYS = ['Mon, Nov 30', 'Fri, Nov 27', 'Wed, Nov 25', 'Mon, Nov 23', 'Fri, Nov 20', 'Thu, Nov 19'];
-  function Report({ x }) {
+  function Report({ x, open, t = 'light' }) {
     const card = (who, place, buy, sell) => (
       <div style={{ display: 'grid', gap: 6, padding: '10px 12px', borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', marginBottom: 8 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(15, x), color: 'var(--c-text)' }}>{who}</b><span style={{ ...fs(13, x), color: 'var(--c-text-2)', fontWeight: 600 }}>{place}</span></div>
@@ -19487,35 +19487,71 @@ window.KS_REFS = {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--c-accent)', ...fs(16, x), fontWeight: 600 }}><Icon d={ICON.left} size={18} width={2.4} />League</span>
           <b style={{ ...fs(17, x), color: 'var(--c-text)', whiteSpace: 'nowrap' }}>Claims report</b><span />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700 }}><NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span></span>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12, position: 'relative', zIndex: 5 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700, visibility: open ? 'hidden' : 'visible' }}><NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span></span>
+          {open ? <DayOpen x={x} kind={open} t={t} /> : null}
         </div>
         {card('Paolo M.', 'Priority: 1st', 'AMD', 'QCOM')}
         {card('Roberto B.', 'Priority: 3rd', 'AMGN', 'DIS')}
       </>
     );
   }
-  function G7({ t = 'light', x = 1, v, grey, label }) {
-    const item = (d, i) => (
-      <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: v === 'a' ? '11px 14px' : '14px 4px', borderTop: i ? '1px solid var(--c-border)' : 'none', ...fs(16, x), color: 'var(--c-text)' }}>
-        <span style={{ width: 18, color: 'var(--c-accent)', display: 'grid' }}>{i === 0 ? <Icon d={ICON.check} size={16} width={2.6} /> : null}</span><NW>{d}</NW>
+  // The date opens IN PLACE: the card's first row is the date itself, at the date's own position (no gap, no float).
+  const CAL = { 19: 1, 20: 1, 23: 1, 25: 1, 27: 1, 30: 1 }; // November's report days (none on Tue Nov 24 or Thu Nov 26)
+  function DayOpen({ x, kind, t }) {
+    const head = (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '8px 12px', color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700 }}>
+        <NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(-90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span>
       </div>
     );
+    const shell = { position: 'absolute', top: -8, right: -12, borderRadius: 14, background: 'var(--c-surface)', boxShadow: '0 14px 40px rgba(0,0,0,.22), inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' };
+    if (kind === 'a') {
+      return (
+        <div style={{ ...shell, width: x > 1 ? 300 : 220 }}>
+          {head}
+          {DAYS.slice(1).map((d) => (
+            <div key={d} style={{ padding: '10px 12px', borderTop: '1px solid var(--c-border)', textAlign: 'right', ...fs(16, x), color: 'var(--c-text)' }}><NW>{d}</NW></div>
+          ))}
+        </div>
+      );
+    }
+    // C: a calendar. Report days are tappable; every other day is visibly unavailable; the shown day is filled.
+    const cells = [];
+    for (let i = 0; i < 0; i++) cells.push(null); // Nov 1, 2026 is a Sunday: no lead-in
+    for (let d = 1; d <= 30; d++) cells.push(d);
+    const cell = Math.round(36 * k(x, 1.3));
+    return (
+      <div style={{ ...shell, width: 7 * cell + 24 }}>
+        {head}
+        <div style={{ borderTop: '1px solid var(--c-border)', padding: '8px 12px 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ color: 'var(--c-accent)', display: 'grid' }}><Icon d={ICON.left} size={16} width={2.6} /></span>
+            <b style={{ ...fs(15, x), color: 'var(--c-text)' }}>November 2026</b>
+            <span style={{ color: 'var(--c-text-2)', display: 'grid', opacity: 0.35 }}><Icon d={ICON.right} size={16} width={2.6} /></span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${cell}px)`, rowGap: 2 }}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => <span key={i} style={{ textAlign: 'center', ...fs(12, x), fontWeight: 700, color: 'var(--c-text-2)' }}>{w}</span>)}
+            {cells.map((d, i) => {
+              const on = d && CAL[d];
+              const sel = d === 30;
+              return (
+                <span key={i} style={{ height: cell, display: 'grid', placeItems: 'center' }}>
+                  {d ? <span className="dr-num" style={{ width: cell - 4, height: cell - 4, borderRadius: '50%', display: 'grid', placeItems: 'center', ...fs(15, x), fontWeight: on ? 700 : 500,
+                    background: sel ? 'var(--c-accent)' : 'transparent', color: sel ? 'var(--c-on-accent)' : on ? 'var(--c-text)' : 'var(--c-text-2)', opacity: on ? 1 : 0.35,
+                    boxShadow: on && !sel ? 'inset 0 0 0 1.5px var(--c-border-strong)' : 'none' }}>{d}</span> : null}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  function G7({ t = 'light', x = 1, v, grey, label }) {
     return (
       <Phone t={t} grey={grey} label={label}>
-        <Report x={x} />
-        <div style={{ position: 'absolute', inset: 0, background: v === 'a' ? 'rgba(8,12,28,.12)' : 'rgba(8,12,28,.42)' }} />
-        {v === 'a' ? (
-          <div style={{ position: 'absolute', right: 16, top: x > 1 ? 100 : 92, width: x > 1 ? 300 : 230, borderRadius: 14, background: 'var(--c-surface)', boxShadow: '0 14px 40px rgba(0,0,0,.28), inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' }}>
-            {DAYS.map(item)}
-          </div>
-        ) : (
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderRadius: '22px 22px 0 0', background: 'var(--c-bg)', padding: '10px 20px 40px', boxShadow: '0 -8px 30px rgba(0,0,0,.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}><span style={{ width: 38, height: 5, borderRadius: 3, background: 'var(--c-border-strong)' }} /></div>
-            <div style={{ display: 'flex', margin: '6px 0 4px' }}><span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span></div>
-            {DAYS.map(item)}
-          </div>
-        )}
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.10)', zIndex: 4, pointerEvents: 'none' }} />
+        <Report x={x} open={v} t={t} />
       </Phone>
     );
   }
@@ -19567,7 +19603,7 @@ window.KS_REFS = {
           <span className="b-sec__n b-sec__n--code">Claims</span>
           <div>
             <h2 id="call-claims-app-h">{archived ? 'Decided: the claim composer and the report’s days' : 'Your call: the claim composer and the report’s days'}</h2>
-            <p className="b-job">The claim composer: what you pick up, a drop only when one is needed, and Claim. Then the report’s day picker and two checks. Every new word is a proposal for your yes.</p>
+            <p className="b-job">The report’s day picker, redrawn: your open call. Below it, the claim composer you said yes to, and two checks.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
@@ -19575,12 +19611,28 @@ window.KS_REFS = {
           <li><b>Each kind of league, the same way:</b> in a price-range or category league, a free slot the stock fits means no list; none means the stocks whose sale would make room. In an Equal stakes league a slot you already sold out of is the open spot: in build 18, one or several mean no list, just the stock and Claim (the oldest slot pays). Picking which slot pays comes after build 18: then several would show a list of those slots only, never mixed with drops, each with its cash (figures, not words); it’s drawn here, marked, and not asked of you now. With several to choose from, nothing is picked for you and Claim stays grey until you tap one.</li>
           <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
           <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
-          <li><b>G7 · the report’s day picker, opened.</b> It lists only the days with a report (here no Tuesday or Thursday: nothing went through), newest first, the shown day ticked. <b>A:</b> a menu dropping from the date. <b>B:</b> a sheet from the bottom. <b>Recommended: A</b>: it’s the iPhone’s own pick-one control, and the report stays in view. No new words.</li>
+          <li><b>The report’s day picker, redrawn on your words</b> (“I lean more towards A, but … a floating box appears … there’s a gap … it’s lower”; B is out). <b>A:</b> the date opens in place into the list of report days, the date itself as its first row, so nothing floats and there’s no gap. <b>C:</b> the date opens in place into a small calendar: only the days with a report can be tapped (a ring), every other day is faded, and the shown day is filled, so you never pick a day with nothing in it. <b>Recommended: A</b>: one tap, and the report days are the whole list; the calendar shows the gaps but takes more looking. No new words (month and day names only).</li>
+          <li><b>Decided 2026-12-01, the composer:</b> “yes, C.”: the composer as drawn, with case 3’s line “AMGN costs more than your budget left.” (D not picked).</li>
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
           <li><b>G8 · check:</b> five don’t fit on one line at either size, measured on this page: the labels need 399pt in a 370pt row at the default size, and 502pt at your text size. The row already scrolls sideways when it’s wider than the screen (four do at XL today), so no label is cut or squeezed; History sits just past the right edge until you swipe. One thing for the build to confirm: when a tab off the edge is chosen, the row scrolls it into view.</li>
           
-          <li>{archived ? decidedNote : <><b>Answer with:</b> yes to the composer as drawn, C or D for case 3’s line, yes to “None of your stocks can make room for AMGN.”, and A or B for the day picker (unchanged).</>}</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or C for the day picker.</>}</li>
         </ul>
+
+        <Sub>The report’s day picker: A beside C</Sub>
+        <Grid>{[
+          fig('g7a', 'A · the date opens into its list', <G7 v="a" label="Claims report: the date opens in place into the report days" />, 'The list grows down from the date itself: its first row is the date, where the date was. Only report days.'),
+          fig('g7c', 'C · the date opens into a calendar', <G7 v="c" label="Claims report: the date opens in place into a calendar" />, 'Report days have a ring and can be tapped; every other day is faded and can’t; Nov 30 is filled.'),
+        ]}</Grid>
+        <Sub>The day picker at your text size, Dark, grey</Sub>
+        <Grid>{[
+          fig('g7ax', 'A · your text size', <G7 v="a" x={AX5} label="Day list, largest text size" />),
+          fig('g7cx', 'C · your text size', <G7 v="c" x={AX5} label="Calendar, largest text size" />),
+          fig('g7ad', 'A · Dark', <G7 v="a" t="dark" label="Day list, Dark" />),
+          fig('g7cd', 'C · Dark', <G7 v="c" t="dark" label="Calendar, Dark" />),
+          fig('g7ag', 'A · the whole screen grey', <G7 v="a" grey label="Day list, greyscale" />),
+          fig('g7cg', 'C · the whole screen grey', <G7 v="c" grey label="Calendar, greyscale" />, 'Report days read by their ring and weight, the shown day by its fill: not by colour.'),
+        ]}</Grid>
 
         <Sub>A budget league: full, open and it fits, open and it doesn’t</Sub>
         <Grid>{[
@@ -19589,7 +19641,7 @@ window.KS_REFS = {
           fig('c3', 'A spot open, AMGN doesn’t fit', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Composer, an open spot that doesn't cover AMGN: why, then the drop list" />, 'One line says why a drop is asked for though a spot is open; the drop pays for it, and your roster stays one short, as it was.'),
         ]}</Grid>
 
-        <Sub>Case 3’s line: C beside D</Sub>
+        <Sub>Case 3’s line: C picked, D not picked</Sub>
         <Grid>{[
           fig('w-c', 'C · the live buy’s own words', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Case 3 with line C" />, 'No new words: the buy screen already says this when a stock costs too much.'),
           fig('w-d', 'D · shorter (NEW)', <Composer list={SHORT} why="Not enough budget." label="Case 3 with line D" />, 'Three new words.'),
@@ -19622,15 +19674,6 @@ window.KS_REFS = {
           fig('x3', 'A spot open, AMGN doesn’t fit · your text size', <Composer x={AX5} list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, largest text size" />),
           fig('d3', 'A spot open, AMGN doesn’t fit · Dark', <Composer t="dark" list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, Dark" />),
           fig('g1', 'Full roster, KO picked · the whole screen grey', <Composer grey list={FULL} picked={1} label="Composer, full roster, greyscale" />, '+ and − read by shape.'),
-        ]}</Grid>
-
-        <Sub>G7 · the report’s day picker, opened</Sub>
-        <Grid>{[
-          fig('g7a', 'G7 · A, a menu', <G7 v="a" label="Claims report, day menu open: only report days" />, 'Six report days; Tue Nov 24 and Thu Nov 26 had none, so they aren’t there.'),
-          fig('g7b', 'G7 · B, a sheet', <G7 v="b" label="Claims report, day sheet open" />),
-          fig('g7ax', 'G7 · A, your text size', <G7 v="a" x={AX5} label="Day menu, largest text size" />),
-          fig('g7ad', 'G7 · A, Dark', <G7 v="a" t="dark" label="Day menu, Dark" />),
-          fig('g7ag', 'G7 · A, the whole screen grey', <G7 v="a" grey label="Day menu, greyscale" />, 'The shown day is marked by its tick, not by colour.'),
         ]}</Grid>
 
         <Sub>G5 · check: the number in “Claims”</Sub>
