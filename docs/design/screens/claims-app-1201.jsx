@@ -244,6 +244,22 @@
     );
   }
 
+  /** "Your team": board art, NOT app UI. A tile per slot: a ticker, or a dashed slot you sold out of with its cash. */
+  function Team({ slots }) {
+    return (
+      <div aria-label="Your team, as board art" style={{ display: 'grid', gap: 6, marginBottom: 8, padding: '8px 10px', borderRadius: 12, background: 'var(--c-inset)' }}>
+        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>YOUR TEAM</span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
+        {slots.map(([sym, cash], i) => (cash
+          ? <span key={i} style={{ padding: '5px 8px', borderRadius: 8, border: '1.5px dashed var(--c-border-strong)', fontSize: 11.5, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{sym} slot · {cash}</span>
+          : <span key={i} style={{ padding: '5px 8px', borderRadius: 8, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', fontSize: 12, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>))}
+        </div>
+      </div>
+    );
+  }
+  const figTeam = (key, slots, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Team slots={slots} /><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
   const fig = (key, cap, node, note) => (
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
@@ -317,12 +333,18 @@
         ]}</Grid>
 
         <Sub>An Equal stakes league</Sub>
+        <p style={{ margin: '0 0 12px', maxWidth: 760, fontWeight: 700, color: 'var(--c-text)' }}>In Equal stakes, a slot you’ve sold out of keeps its cash; that cash is the open spot.</p>
         <Grid>{[
-          fig('s1', 'Full roster · pick a drop', <Composer league="slot" list={SLOT_FULL} label="Composer, Equal stakes league, full: the stocks you could drop" />),
-          fig('s2', 'One slot already sold out of', <Composer league="slot" label="Composer, Equal stakes league, one freed slot: just AMGN" />, 'That slot is the open spot: no list.'),
-          fig('s2b', 'Several slots sold out of · build 18', <Composer league="slot" label="Composer, Equal stakes league, several freed slots in build 18: just AMGN" />, 'Build 18: no list. The oldest freed slot pays. This is the one to answer on.'),
-          fig('s3', 'AFTER BUILD 18 · several slots, pick which pays', <Composer league="slot" list={SLOTS} label="Composer, Equal stakes league, after build 18: two freed slots with their cash" />, 'After build 18, not asked of you now. Slots only, never mixed with drops, each with its cash; a picked slot is ticked, not −.'),
+          figTeam('s1', [['NVDA'], ['COST'], ['PYPL']], 'You hold NVDA, COST and PYPL; every slot is full → pick one to drop', <Composer league="slot" list={SLOT_FULL} label="Composer, Equal stakes league, full: the stocks you could drop" />),
+          figTeam('s2', [['NVDA'], ['COST'], ['TSLA', '$1,492.40']], 'You sold TSLA last week; its slot holds $1,492.40 → no list, just Claim', <Composer league="slot" label="Composer, Equal stakes league, one freed slot: just AMGN" />),
+          figTeam('s2b', [['NVDA'], ['TSLA', '$1,492.40'], ['KO', '$2,104.10']], 'You sold TSLA and KO; two slots hold cash → still no list in build 18: the oldest (TSLA’s) pays', <Composer league="slot" label="Composer, Equal stakes league, several freed slots in build 18: just AMGN" />, 'This is the one to answer on.'),
         ]}</Grid>
+        <Sub>After build 18, not asked of you now</Sub>
+        <div style={{ opacity: 0.55, filter: 'grayscale(0.6)' }}>
+          <Grid>{[
+            figTeam('s3', [['NVDA'], ['TSLA', '$1,492.40'], ['KO', '$2,104.10']], 'AFTER BUILD 18 · you sold TSLA and KO → pick which slot’s cash pays', <Composer league="slot" list={SLOTS} label="Composer, Equal stakes league, after build 18: two freed slots with their cash" />, 'Slots only, never mixed with drops, each with its cash; a picked slot is ticked, not −.'),
+          ]}</Grid>
+        </div>
 
         <Sub>Your text size, Dark, grey</Sub>
         <Grid>{[
