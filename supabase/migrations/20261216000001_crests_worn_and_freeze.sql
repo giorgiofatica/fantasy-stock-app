@@ -46,6 +46,32 @@
 -- leaves Supabase's per-role grants).
 -- ============================================================================
 
+-- ---- 0. the one safe text -> uuid cast ----------------------------------------------
+-- Copilot on #650: "x ~* '<uuid re>' and x::uuid" in one predicate is NOT safe: Postgres does not
+-- promise to evaluate AND / join conditions in order, and a CASE is not enough either inside
+-- plpgsql (a custom plan can fold a constant 'bot-1'::uuid at plan time). So every text -> uuid
+-- cast in the crests migrations goes through this function, which tests before it casts: a bot
+-- id ('bot-1'), a test id or NULL is NULL, never 22P02. Folding a call to it is safe.
+create or replace function public._crest_uuid(p_text text)
+returns uuid
+language plpgsql
+immutable
+set search_path = public, pg_temp
+as $$
+begin
+  if p_text ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return lower(p_text)::uuid;
+  end if;
+  return null;
+end;
+$$;
+
+comment on function public._crest_uuid(text) is
+  'Crests: a text id as uuid, or NULL when it is not uuid-shaped (bots, test ids). The only text->uuid cast the '
+  'crests migrations use (Postgres does not order AND predicates). Internal: no API role.';
+
+revoke all on function public._crest_uuid(text) from public, anon, authenticated, service_role;
+
 -- ---- 1. the worn crest -----------------------------------------------------------
 alter table public.user_profiles
   add column if not exists worn_crest_id text;
@@ -201,7 +227,7 @@ begin
   end if;
   display_name := public.participant_display_name(p_user_id);
   crest_id     := case when v_uuid
-                       then (select p.worn_crest_id from public.user_profiles p where p.id = p_user_id::uuid)
+                       then (select p.worn_crest_id from public.user_profiles p where p.id = public._crest_uuid(p_user_id))
                   end;
   return next;
 end;

@@ -133,8 +133,11 @@ SELECT (SELECT count(*) FROM public.user_profiles p
          WHERE NOT EXISTS (SELECT 1 FROM public.account_deletions d WHERE d.user_id = p.id)
            AND NOT EXISTS (SELECT 1 FROM public.crest_holdings h WHERE h.user_id = p.id AND h.crest_id = 'standard'))
          AS missing_standard,
-       (SELECT count(*) FROM public.user_profiles p WHERE p.worn_crest_id IS NULL) AS wearing_none,
+       -- A profile in the deletion ledger is left with no crest on purpose (its scrub is pending): not counted.
+       (SELECT count(*) FROM public.user_profiles p WHERE p.worn_crest_id IS NULL
+           AND NOT EXISTS (SELECT 1 FROM public.account_deletions d WHERE d.user_id = p.id)) AS wearing_none,
        (SELECT count(*) FROM public.user_profiles p WHERE p.worn_crest_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM public.account_deletions d WHERE d.user_id = p.id)
            AND NOT EXISTS (SELECT 1 FROM public.crest_holdings h WHERE h.user_id = p.id AND h.crest_id = p.worn_crest_id))
          AS wearing_unheld,
        (SELECT count(*) FROM public.crest_backfill) AS marker;

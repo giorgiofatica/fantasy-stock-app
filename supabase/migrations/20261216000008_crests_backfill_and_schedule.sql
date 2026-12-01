@@ -86,9 +86,7 @@ begin
   insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, league_name, season_number, revealed_at)
   select p.id, 'started_league', 'backfill', now(), l.id, l.name, l.season_number, now()
     from public.leagues l
-    join public.user_profiles p
-      on l.commissioner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-     and p.id = l.commissioner_id::uuid
+    join public.user_profiles p on p.id = public._crest_uuid(l.commissioner_id)
    where l.previous_league_id is null
      and not exists (select 1 from public.account_deletions d where d.user_id = p.id)
      and not exists (select 1 from public.league_notifications n

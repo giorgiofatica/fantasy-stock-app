@@ -172,6 +172,33 @@ Deno.test({
       assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L5])).n), 0);
     });
 
+    await t.step('a league queued on every run is still evaluated whole: a Mag 7 buy (never queued) is found', async () => {
+      // Copilot on #650 read last_full_at on a queued run as starving the daily pass. award_crests has ONE mode,
+      // so a queued run IS the league's full evaluation. Pinned: the buy enqueues nothing, the league is kept busy
+      // with matchup events, and its queued runs still give the crest.
+      const L6 = lid(10);
+      await h.league(L6, A, [A, B, C, D], { weeks: 3 });
+      await q(`delete from crest_holdings where crest_id = 'mag7'`);
+      let pick = 50;
+      for (const s of ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'NVDA', 'META']) {
+        await q(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number) values ($1, $2, $3, 1, 1, 3, $4)`,
+          [L6, A, s, pick++]);
+      }
+      const ws = [];
+      for (const w of [1, 2, 3]) ws.push(await h.game(L6, { week: w, t1: { u: C, g: 0 }, t2: { u: D, g: 0 }, scored: false }));
+      await q(`delete from crest_award_requests`);
+      await h.score(ws[0], 1, 2, D);
+      await one(`select public.crest_award_sweep() r`);
+      const full1 = (await one(`select last_full_at from crest_league_runs where league_id = $1`, [L6])).last_full_at;
+      await q(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value) values ($1, $2, 'TSLA', 'buy', 1, 1, 1)`, [L6, A]);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L6])).n), 0, 'a buy enqueues nothing');
+      await h.score(ws[1], 3, 2, C); // keeps the league queued
+      await one(`select public.crest_award_sweep() r`);
+      assert((await h.crestsOf(A)).includes('mag7'), 'the queued run evaluated the whole league');
+      const full2 = (await one(`select last_full_at from crest_league_runs where league_id = $1`, [L6])).last_full_at;
+      assert(full2 >= full1);
+    });
+
     await t.step('the top-up skips an account whose deletion is requested (its profile still exists until the scrub)', async () => {
       // scrub_deleted_manager deletes the profile (20261125000005:214), but between account_deletion_open
       // (stage 'requested') and the scrub the profile and the ledger row coexist: the guard is live there.

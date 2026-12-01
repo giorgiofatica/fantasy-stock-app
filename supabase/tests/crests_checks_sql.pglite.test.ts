@@ -27,6 +27,12 @@ Deno.test({
     await q(`update league_members set hidden_at = now() where league_id = $1 and user_id = $2`, [lid(1), D]);
     await applyFrom(db, '20261216000008');
     await h.user(E, 'eve'); // an account made after the push
+    // An account mid-deletion with no crest (the backfill leaves it so on purpose): check E must not count it.
+    const Z = uid(66);
+    await h.user(Z, 'zap');
+    await q(`update user_profiles set worn_crest_id = null where id = $1`, [Z]);
+    await q(`delete from crest_holdings where user_id = $1`, [Z]);
+    await q(`insert into account_deletions (user_id, stage) values ($1, 'requested')`, [Z]);
     // The editor's supabase_migrations table, as the CLI keeps it.
     await db.exec(`create schema if not exists supabase_migrations;
                    create table if not exists supabase_migrations.schema_migrations (version text primary key)`);

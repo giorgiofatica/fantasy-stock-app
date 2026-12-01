@@ -214,6 +214,20 @@ Deno.test({
       assertEquals([b2.display_name, b2.crest_id], [(await one(`select public.deleted_manager_label() l`)).l, null]);
     });
 
+    await t.step('_crest_uuid: a bot, a test id, NULL and junk are NULL, never 22P02; a uuid is itself', async () => {
+      const r = await one(`select public._crest_uuid('bot-1') a, public._crest_uuid('test-user-2') b, public._crest_uuid(null) c,
+                                  public._crest_uuid('') d, public._crest_uuid($1) e`, [A.toUpperCase()]);
+      assertEquals(r, { a: null, b: null, c: null, d: null, e: A });
+      // A league with a bot and a test id: the award runs (no cast error), and they earn nothing.
+      const L9 = lid(9);
+      await h.league(L9, A, [A, B, 'bot-1', 'test-user-2']);
+      await h.game(L9, { week: 1, t1: { u: 'bot-1', g: 900 }, t2: { u: A, g: 1 } });
+      await h.game(L9, { week: 1, t1: { u: 'test-user-2', g: 1 }, t2: { u: B, g: 2 } });
+      const rep = (await one(`select public.award_crests($1) r`, [L9])).r;
+      assertEquals(rep.status, 'ok');
+      assertEquals(rep.looked_at.earners, 2);
+    });
+
     await t.step('the name half is unchanged: league_participant_display_name == the 20261125000001 body', async () => {
       const src = await readMigration('20261125000001_deleted_seat_and_label.sql');
       const start = src.indexOf('create or replace function public.league_participant_display_name(');

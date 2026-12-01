@@ -74,6 +74,27 @@
 
 -- ---- helpers --------------------------------------------------------------------------
 
+-- WHEN A MATCHUP ROW IS SCORED: the rule PR #649 settled for process-week-results (Copilot on #650).
+--   regular season: team1_gain set AND (a bye, team2 NULL, OR team2_gain set): a two-sided row with only
+--                   team1_gain is HALF-WRITTEN, not scored (the CLAUDE.md partial-state family);
+--   playoffs:       both teams AND both gains. A NULL team2 in the playoffs is a placeholder slot, never a
+--                   bye (isByeWeek = !team2_user_id && !is_playoff, index.ts:960; isScoreableNow drops
+--                   null-slot playoff rows, playoff-progression.ts:314-318).
+-- Every "scored" test in this file goes through it.
+create or replace function public._crest_scored(p_is_playoff boolean, p_team1 text, p_team2 text,
+                                                p_gain1 numeric, p_gain2 numeric)
+returns boolean
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select case
+    when coalesce(p_is_playoff, false) then p_team1 is not null and p_team2 is not null
+                                            and p_gain1 is not null and p_gain2 is not null
+    else p_team1 is not null and p_gain1 is not null and (p_team2 is null or p_gain2 is not null)
+  end
+$$;
+
 -- How many accepted takeovers of this league have no recorded time (their notice went with an account deletion).
 create or replace function public._crest_lost_takeovers(p_league_id uuid)
 returns int
@@ -104,8 +125,7 @@ as $$
          coalesce(au.created_at > m.joined_at, false)
     from public.league_members m
     join public.leagues l on l.id = m.league_id
-    left join auth.users au on m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-                           and au.id = lower(m.user_id)::uuid
+    left join auth.users au on au.id = public._crest_uuid(m.user_id)
    where m.league_id = p_league_id
      and m.deleted_at is null
      and m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -174,15 +194,15 @@ stable
 security definer
 set search_path = public, pg_temp
 as $$
-  select lower(m.user_id), lower(m.user_id)::uuid,
+  select lower(m.user_id), public._crest_uuid(m.user_id),
          (select t.taken_at from public.league_seat_takeovers t
            where t.league_id = m.league_id and t.user_id = lower(m.user_id))
     from public.league_members m
    where m.league_id = p_league_id
      and m.deleted_at is null
      and m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-     and exists (select 1 from public.user_profiles p where p.id = lower(m.user_id)::uuid)
-     and not exists (select 1 from public.account_deletions d where d.user_id = lower(m.user_id)::uuid)
+     and exists (select 1 from public.user_profiles p where p.id = public._crest_uuid(m.user_id))
+     and not exists (select 1 from public.account_deletions d where d.user_id = public._crest_uuid(m.user_id))
 $$;
 
 -- One row per regular-season week the league SHOULD have: 1..leagues.num_weeks (the schedule's length,
@@ -228,7 +248,8 @@ as $$
     select r.week_number::int as week_number,
            min(r.week_start) as week_start, max(r.week_end) as week_end,
            count(*)::int as total,
-           count(*) filter (where r.team1_gain is not null)::int as scored,
+           count(*) filter (where public._crest_scored(r.is_playoff, r.team1_user_id, r.team2_user_id,
+                                                      r.team1_gain, r.team2_gain))::int as scored,
            count(*) filter (where r.outcome_reason = 'not_recorded')::int as not_recorded
       from reg r group by r.week_number
   )
@@ -263,7 +284,7 @@ begin
            lower(m.winner_user_id) as w, coalesce(m.is_tie, false) as is_tie
       from public.matchups m
      where m.league_id = p_league_id and m.week_number <= p_through_week
-       and coalesce(m.is_playoff, false) = false and m.team1_gain is not null
+       and coalesce(m.is_playoff, false) = false and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)
   ),
   sides as (
     select sc.t1 as u, sc.team1_gain as gf, coalesce(sc.team2_gain, 0) as ga,
@@ -305,7 +326,8 @@ begin
     into v_games
     from public.matchups m
    where m.league_id = p_league_id and m.week_number <= p_through_week
-     and coalesce(m.is_playoff, false) = false and m.team1_gain is not null and m.team2_user_id is not null;
+     and coalesce(m.is_playoff, false) = false and m.team2_user_id is not null
+     and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain);
 
   return query
   select c.user_id, c.rank, c.wins, c.losses, c.ties, c.points_for
@@ -358,7 +380,7 @@ begin
   select count(*)::int, max(lower(m.winner_user_id)),
          max(case when lower(m.winner_user_id) = lower(m.team1_user_id) then lower(m.team2_user_id)
                   else lower(m.team1_user_id) end),
-         bool_and(m.team1_gain is not null), min(m.week_start)
+         bool_and(public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)), min(m.week_start)
     into v_n, v_win, v_lose, v_scored, v_start
     from public.matchups m
    where m.league_id = p_league_id and m.is_playoff is true
@@ -530,7 +552,7 @@ begin
     from public.matchups m
     join public._crest_earners(p_league_id) e on e.user_id = lower(m.winner_user_id)
    where m.league_id = p_league_id
-     and m.team1_gain is not null
+     and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)
      and m.team1_user_id is not null and m.team2_user_id is not null
      and m.outcome_reason is distinct from 'bye_no_result'
      and m.outcome_reason is distinct from 'playoff_no_opponent'
@@ -604,6 +626,7 @@ begin
        and m.week_number in (select wk.week_number from wk)
        and m.team2_user_id is not null and m.winner_user_id is not null
        and m.outcome_reason in ('dollar_gain', 'percent_tiebreak')
+       and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)
   ),
   top as (select p.week_number, max(p.margin) as mx from played p group by p.week_number)
   select coalesce(jsonb_agg(jsonb_build_object('u', e.uid, 'c', 'biggest_margin', 'w', p.week_number,
@@ -632,6 +655,7 @@ begin
       join firsts f on f.week_number = m.week_number
      where m.league_id = p_league_id and coalesce(m.is_playoff, false) = false
        and m.team2_user_id is not null and m.winner_user_id is not null
+       and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)
        and f.first_u in (lower(m.team1_user_id), lower(m.team2_user_id))
        and lower(m.winner_user_id) <> f.first_u
   )
@@ -649,7 +673,8 @@ begin
                       '[]'::jsonb) into v_x
         from public.matchups m
         join public._crest_earners(p_league_id) e on e.user_id = lower(m.winner_user_id)
-       where m.league_id = p_league_id and m.is_playoff is true and m.team1_gain is not null
+       where m.league_id = p_league_id and m.is_playoff is true
+         and public._crest_scored(m.is_playoff, m.team1_user_id, m.team2_user_id, m.team1_gain, m.team2_gain)
          and m.team1_user_id is not null and m.team2_user_id is not null
          and v_seed.user_id in (lower(m.team1_user_id), lower(m.team2_user_id))
          and lower(m.winner_user_id) <> v_seed.user_id
@@ -840,6 +865,7 @@ comment on function public.award_crests(uuid, boolean) is
   'as already revealed (ruling 6). Owner only: run by crest_award_sweep and the backfill.';
 
 revoke all on function public._crest_league_unattributed(uuid)  from public, anon, authenticated, service_role;
+revoke all on function public._crest_scored(boolean, text, text, numeric, numeric) from public, anon, authenticated, service_role;
 revoke all on function public._crest_lost_takeovers(uuid)       from public, anon, authenticated, service_role;
 revoke all on function public._crest_lost_takeover_candidates(uuid) from public, anon, authenticated, service_role;
 revoke all on function public._crest_resolve_unattributed(uuid, timestamptz) from public, anon, authenticated, service_role;

@@ -83,7 +83,7 @@ begin
     insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, league_name, season_number)
     select p.id, 'started_league', 'created', now(), new.id, new.name, new.season_number
       from public.user_profiles p
-     where p.id = new.commissioner_id::uuid
+     where p.id = public._crest_uuid(new.commissioner_id)
        and not exists (select 1 from public.account_deletions d where d.user_id = p.id)
     on conflict (user_id, crest_id) do nothing;
   exception when others then

@@ -374,6 +374,40 @@ Deno.test({
       assertFalse((await crestsOf(R)).includes('first_week_won'));
     });
 
+    await t.step('a half-written two-sided row is not scored; a playoff placeholder (team2 NULL) is not scored', async () => {
+      // The rule PR #649 settled for process-week-results (Copilot on #650): regular season, team1_gain AND (a bye OR
+      // team2_gain); playoffs, both teams and both gains.
+      const L = lid(21);
+      const [P, Q, R, S] = [141, 142, 143, 144].map(uid);
+      for (const [u, n] of [[P, 'pen'], [Q, 'quo'], [R, 'ren'], [S, 'sam2']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R, S], { weeks: 1, playoffTeams: 2 });
+      const half = await h.game(L, { week: 1, t1: { u: P, g: 900 }, t2: { u: Q, g: 0 }, scored: false });
+      await q(`update matchups set team1_gain = 900, winner_user_id = $2, outcome_reason = 'dollar_gain' where id = $1`, [half, P]); // team2_gain NULL
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
+      const r1 = await award(L);
+      assert(r1.held_back.some((x: Row) => x.reason === 'week_incomplete' && x.week === 1 && x.scored === 1 && x.total === 2),
+        JSON.stringify(r1.held_back));
+      assertFalse((await crestsOf(P)).includes('best_week'), 'week-level crests wait for the other half');
+      assertFalse((await crestsOf(P)).includes('first_week_won'), 'a half-written row is not a win yet');
+      assert((await crestsOf(R)).includes('first_week_won'), 'the whole row beside it is');
+      // The other half lands: the week completes (the enqueue trigger fires on team2_gain too).
+      await q(`delete from crest_award_requests where league_id = $1`, [L]);
+      await q(`update matchups set team2_gain = 5, team1_percent_gain = 0.9, team2_percent_gain = 0.005 where id = $1`, [half]);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L])).n), 1);
+      await award(L);
+      assert((await crestsOf(P)).includes('best_week') && (await crestsOf(P)).includes('first_week_won'));
+      // Playoffs: a final with an EMPTY slot and a gain on team1 is a placeholder, not a scored final.
+      await q(`update leagues set season_status = 'playoffs' where id = $1`, [L]);
+      await h.game(L, { week: 2, t1: { u: R, g: 50 }, playoff: { round: 1, pos: 0, seed1: 1 } });
+      await q(`update matchups set winner_user_id = $2, outcome_reason = 'playoff_no_opponent'
+                where league_id = $1 and is_playoff`, [L, R]);
+      await q(`update league_seasons set completed_at = now(), champion_user_id = $2, runner_up_user_id = null,
+                 final_standings = '[]' where league_id = $1`, [L, R]);
+      const r2 = await award(L);
+      assertEquals(r2.looked_at.season_reason, 'no_scored_final', 'a placeholder final is not a scored final');
+      assertFalse((await crestsOf(R)).includes('champion'));
+    });
+
     await t.step('a manager mid-deletion (ledger row, profile not yet scrubbed) earns nothing', async () => {
       const L = lid(11);
       const [P, Q, R, S] = [31, 32, 33, 34].map(uid);

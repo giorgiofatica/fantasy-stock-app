@@ -13,7 +13,7 @@
 -- the sweep's locks (it only inserts new rows). Why not run the award inside
 -- the trigger: a statement_timeout or a cancel is not caught by WHEN OTHERS
 -- and would roll scoring back.
---   matchups       a row goes from unscored to scored (team1_gain NULL -> NOT NULL)
+--   matchups       a gain is written on a row (team1_gain, or team2_gain once team1_gain is set)
 --   leagues        draft_status -> 'completed'; season_status -> 'playoffs' / 'completed'
 --   league_seasons completed_at NULL -> NOT NULL
 --   claims         status -> 'won' (only changes timing: the daily pass finds it too)
@@ -79,10 +79,14 @@ $$;
 
 revoke all on function public.crests_enqueue() from public, anon, authenticated, service_role;
 
+-- Either gain changing on a row that has a team1_gain: so a row whose halves were written apart
+-- (never by today's scorer, which writes both in one update) is queued again when it completes.
 drop trigger if exists trg_crests_enqueue_matchup_scored on public.matchups;
 create trigger trg_crests_enqueue_matchup_scored
-  after update of team1_gain on public.matchups
-  for each row when (old.team1_gain is null and new.team1_gain is not null)
+  after update of team1_gain, team2_gain on public.matchups
+  for each row when (new.team1_gain is not null
+                     and (old.team1_gain is distinct from new.team1_gain
+                          or old.team2_gain is distinct from new.team2_gain))
   execute function public.crests_enqueue();
 
 drop trigger if exists trg_crests_enqueue_league_status on public.leagues;
@@ -176,6 +180,11 @@ begin
     begin
       delete from public.crest_award_requests q where q.league_id = v_league;
       v_report := public.award_crests(v_league, false);
+      -- last_full_at moves on a QUEUED run too, on purpose: award_crests has one mode. A queued run of a
+      -- league evaluates exactly what its daily pass would (every crest, the across-season ones and the
+      -- Mag 7 over all its managers' leagues included), so it IS that league's full pass for the day.
+      -- (Copilot on #650 asked to keep it for v_full only; crests_sweep pins the equivalence: a league
+      -- queued on every run still gets a Mag 7 crest from a buy that enqueued nothing.)
       insert into public.crest_league_runs as r (league_id, last_run_at, last_full_at, last_report, error_count)
       values (v_league, now(), now(), v_report, 0)
       on conflict (league_id) do update
