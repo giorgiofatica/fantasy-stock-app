@@ -28,7 +28,7 @@ Entries begin with the Recorder's first pass.
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). I read the merge and the files.)
 
 **Shipped**
-- **`record-trade` is deployed with the `sale_fit` and `budget_fit` preview flags (after 20:00:48Z; #662, `0935e417`).** 15 of 15 files identical to `main` (the Orchestrator's download and comparison; I ran none of it). No migration. No shipped build sends a flag, so nothing changes for players; the effect check goes to the build 18 phone pass. #662 merged one commit past the head the Orchestrator tested (a Copilot-review fix on flagged prices); the byte comparison is of the merged code.
+- **`record-trade` is deployed with the `sale_fit` and `budget_fit` preview flags (after 20:00:48Z; #662, `0935e417`).** 15 of 15 files identical to `main` (the Orchestrator's download and comparison; I ran none of it). No migration. No shipped build sends a flag, so nothing changes for players; the effect check goes to the build 18 phone pass. #662 merged one commit past the head first tested (a Copilot-review fix on flagged prices). The Orchestrator re-ran at the merged head: 1,920 tests passed, 0 failed, and its mutant on the price coercion was killed; the byte comparison is of the merged code. Its judgement is that Copilot's second finding (a "wrong sign" in the budget check) is a false positive; I did not review it.
 
 **Merged, nothing to confirm live** (docs; the merge commits' times)
 - **#659 (19:38:41Z), #660 (19:43:41Z) and #661 (19:49:01Z):** the composer and walkthrough rules; and a docs batch that carried my two records of today, the walkthroughs plan, the walkthrough form (popup A, "i" C) and the rule that the composer never offers "from your budget" beside a drop.
@@ -41,12 +41,12 @@ Entries begin with the Recorder's first pass.
 - **First-visit walkthroughs on Stocks, the draft room, Matchup and Portfolio: plan approved ("all four, approved"), all four in build 18.** The plan is on the branch `plan/walkthroughs-approved` (`50bcb096`) with no pull request yet; his rule of the day is no new pull requests until the open ones merge. The idea itself is the open #660. **[SINCE: the plan and #660 are on `main` (#661, #660); his form pick is popup A with an "i" in the top bar (C).]**
 
 **Waiting on Giorgio**
-- Merging #659 and #660 (both open, up to date with `main`), and the five picks above. **No new pull request opens until they merge (his words today, as the Orchestrator reports them: "stop creating new PRs until we merge the outstanding ones"), so my record of today is on the branch `docs/record-2026-12-01a` with no PR yet.** **[SINCE: both merged; my records of today reached `main` inside #661. Still open: whether he has answered the line "None of your stocks can make room for AMGN."; these notes do not say.]**
+- Merging #659 and #660 (both open, up to date with `main`), and the five picks above. **No new pull request opens until they merge (his words today, as the Orchestrator reports them: "stop creating new PRs until we merge the outstanding ones"), so my record of today is on the branch `docs/record-2026-12-01a` with no PR yet.** **[SINCE: both merged; my records of today reached `main` inside #661. Still open: whether he has answered the line "None of your stocks can make room for AMGN."; these notes do not say; the Orchestrator says he is answering it now.]**
 
 **Next** (the Orchestrator's, as reported)
 - **One `record-trade` deploy after `feat/preview-sale-fit` (`c24048b2`) merges.** The branch is verified by the Orchestrator (1,918 tests pass, 7 of 7 mutants killed) and holds code and tests, with no migration. It is not merged and not deployed. **[SINCE: merged (#662) and deployed; see Shipped.]**
 - **The claims app (workstream 7)** is being rebuilt to the redrawn composer on `feat/claims-app`; not pushed.
-- **Build 18 waits on** the claims app, ~~that deploy~~ (done), the four walkthroughs (boards, then build) and the phone pass. The freed-slot server change (`feat/claim-names-freed-slot`, parked, no pull request, with a migration in `db push`'s path) comes after build 18, by his order. The Planner's three rule branches (`planner/composer-pick`, `planner/day-picker-pick`, `planner/after-build-18`) are for the next docs batch.
+- **Build 18 waits on** the claims app, ~~that deploy~~ (done), the four walkthroughs (boards, then build) and the phone pass. The freed-slot server change (`feat/claim-names-freed-slot`, parked and unmerged, no pull request) comes after build 18, by his order; no push can take its migration until it merges. The Planner's three rule branches (`planner/composer-pick`, `planner/day-picker-pick`, `planner/after-build-18`) are for the next docs batch.
 
 ## 2026-11-30
 
