@@ -1876,6 +1876,37 @@ building anything, and don't reopen a rule without him.
       draft picks, which have their own recap.
     - A filled claim is a buy (and a sell, when it named one) like any other, so it is in
       Activity from the moment the run commits it, and in that day's report.
+  - **The claim composer says less: drop one, pick up one, and words only when you
+    can't** (2026-12-01, typed in the Orchestrator's chat on the Design Lead's board
+    `#call-claims-app` and relayed to the Planner the same day; the Planner did not hear
+    it first-hand). Shown two versions of a line saying how much a claim buys, he took
+    neither. His words: "I'm mainly about G3 is the one that's really giving me pause
+    because I don't like the fact that it's like by AMG with all of NVIDIA, like that
+    stuff. Like it's too many words. Once again, it's this thing where there's far too
+    many words going on, far too much like information. Our users are going to be aware,
+    like these people are going to have played fantasy football before. They know in order
+    to pick up a player, you have to drop like you have to drop a player to pick up another
+    one. You have to drop a stock to pick up another. Now the difference here is going to
+    be that depending on the league rules, for example, if I am dropping a stock that is
+    worth more than the one I'm picking up, I'm going to have some budget remain. Like I'm
+    going to have like the difference left over. Vice versa, you cannot be able to pick up
+    a stock by selling one that's worth less, right? If I want to buy NVIDIA, but I'm
+    selling one and then I don't have enough capital, then I can't purchase it. That should
+    be the only difference. I don't like this like just extra words and explanation part of
+    it. So G3 to me needs to just like completely, that's completely relevant to me. Like
+    that one, I don't like any of those. So I think all of these options need to be
+    reimagined kind of with that understanding that obviously we need to explain when the
+    user can't do something, but we also shouldn't assume that like we need to hold their
+    hand through everything."
+    - Ruled by his words: no line explaining what a claim buys with what. The composer is
+      a drop and a pick-up, as a fantasy manager already knows it. The app speaks up when
+      the manager cannot do something, and not otherwise. The composer's options are
+      redrawn on that footing.
+    - The Planner's reading, to be put to him: he says "depending on the league rules"
+      and gives a budget league as his example, so this does not change what a per-slot
+      league does (the whole of a sale goes into the stock picked up, as ruled on
+      2026-10-05). It only takes the explaining line away there too.
+    - It joins his standing rule against a heading with a grey explainer under it.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
