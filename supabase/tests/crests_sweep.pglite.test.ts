@@ -172,6 +172,20 @@ Deno.test({
       assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L5])).n), 0);
     });
 
+    await t.step('the top-up skips an account whose deletion is requested (its profile still exists until the scrub)', async () => {
+      // scrub_deleted_manager deletes the profile (20261125000005:214), but between account_deletion_open
+      // (stage 'requested') and the scrub the profile and the ledger row coexist: the guard is live there.
+      const Z = uid(40);
+      await h.user(Z, 'zed');
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [Z]);
+      await q(`delete from crest_holdings where user_id = $1`, [Z]);
+      await q(`insert into account_deletions (user_id, stage) values ($1, 'requested')`, [Z]);
+      const s = (await one(`select public.crest_award_sweep() r`)).r;
+      assertEquals(s.status, 'ok');
+      assertEquals(await q(`select crest_id from crest_holdings where user_id = $1`, [Z]), [], 'no standard crest for a deleting account');
+      assertEquals((await one(`select worn_crest_id w from user_profiles where id = $1`, [Z])).w, null);
+    });
+
     await t.step('the sweep tops up a missing standard crest and wears it', async () => {
       await q(`update user_profiles set worn_crest_id = null where id = $1`, [D]);
       await q(`delete from crest_holdings where user_id = $1 and crest_id = 'standard'`, [D]);

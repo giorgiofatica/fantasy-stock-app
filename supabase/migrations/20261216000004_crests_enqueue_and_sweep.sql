@@ -25,7 +25,12 @@
 -- crest_backfill marker exists: db push applies these files one transaction at
 -- a time, and an award written before the backfill would reach existing
 -- accounts unrevealed (ruling 6: one reveal, not a queue).
---   1. Advisory lock: one sweep at a time; a second returns 'busy'.
+--   1. Advisory lock: one sweep at a time; a second returns 'busy'. UNTESTED GUARD:
+--      PGlite runs one connection, so no suite can stage two overlapping sweeps
+--      (the Orchestrator's mutant that drops the lock survives). Overlap is
+--      unlikely (runs are 10 minutes apart and bounded by the 60 s budget), and
+--      if it did happen every write is ON CONFLICT DO NOTHING and the queue
+--      DELETE takes only rows it can see, so a double run duplicates no crest.
 --   2. Standard crest top-up: every live profile (no account_deletions row)
 --      holds 'standard', and wears it if it wears nothing.
 --   3. Leagues: those with queued requests first, then a daily full pass over

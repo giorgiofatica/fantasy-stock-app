@@ -350,6 +350,30 @@ Deno.test({
       assertEquals(r.looked_at.complete_weeks, [1, 2]);
     });
 
+    await t.step('a bye is never a win, even in an old row written under the bye-as-win rule', async () => {
+      // Today the scorer writes a NULL winner on a bye (playoff-progression.ts:158 -> index.ts:1051). Before
+      // 2026-09-29 a bye WAS a win, and such rows survive with outcome_reason 'not_recorded'
+      // (20261011000000_league_standings_ranked.sql:35). A crest is never taken back, so the guard must hold on them.
+      const L = lid(20);
+      const [P, Q, R] = [131, 132, 133].map(uid);
+      for (const [u, n] of [[P, 'pli'], [Q, 'qeu'], [R, 'rok']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R]);
+      await h.game(L, { week: 1, t1: { u: R, g: 40 }, reason: 'not_recorded' }); // R's bye...
+      await q(`update matchups set winner_user_id = $2 where league_id = $1 and week_number = 1 and team2_user_id is null`, [L, R]); // ...as an old "win"
+      await h.game(L, { week: 1, t1: { u: P, g: 9 }, t2: { u: Q, g: 1 }, reason: 'not_recorded' });
+      await h.game(L, { week: 2, t1: { u: Q, g: 3 }, reason: 'bye_no_result' });
+      await q(`update matchups set winner_user_id = $2 where league_id = $1 and week_number = 2 and team2_user_id is null`, [L, Q]); // hand-written
+      await h.game(L, { week: 2, t1: { u: R, g: 1 }, t2: { u: P, g: 2 } });
+      await award(L);
+      assertFalse((await crestsOf(R)).includes('first_week_won'), 'an old bye "win" is not a win');
+      assertFalse((await crestsOf(Q)).includes('first_week_won'), 'a bye_no_result row with a winner is not a win');
+      await h.game(L, { week: 3, t1: { u: Q, g: 8 }, t2: { u: R, g: 2 } }); // Q's first real win
+      await h.game(L, { week: 3, t1: { u: P, g: 0 }, reason: 'bye_no_result' });
+      await award(L);
+      assertEquals((await one(`select week_number w from crest_holdings where user_id = $1 and crest_id = 'first_week_won'`, [Q])).w, 3);
+      assertFalse((await crestsOf(R)).includes('first_week_won'));
+    });
+
     await t.step('a manager mid-deletion (ledger row, profile not yet scrubbed) earns nothing', async () => {
       const L = lid(11);
       const [P, Q, R, S] = [31, 32, 33, 34].map(uid);
