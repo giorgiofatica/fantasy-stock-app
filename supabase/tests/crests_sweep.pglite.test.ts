@@ -1,0 +1,150 @@
+/**
+ * Crests: the enqueue triggers, the sweep, and the backfill ORDER (20261213000004 + 20261213000007).
+ *
+ *   - Before 20261213000007 the sweep is a no-op ('waiting_for_backfill') and no cron job exists, so no award can
+ *     reach an existing account before the backfill marks its history shown (ruling 6: one reveal, not a queue).
+ *   - The backfill: the standard crest unrevealed (the one reveal), history revealed, started_league exact-only,
+ *     the marker, and the cron job LAST.
+ *   - After it: scoring a week enqueues; the sweep drains and gives unrevealed crests; a broken queue never fails the
+ *     scoring write; a league whose award fails stays queued with its error recorded, and the next sweep heals it.
+ *
+ *   deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/crests_sweep.pglite.test.ts
+ *
+ * NOT covered hermetically (PGlite is one session): two transactions racing. The queue's correctness under a
+ * concurrent commit rests on READ COMMITTED: the sweep's DELETE removes only request rows visible to it, and a
+ * request row is committed in the same transaction as the write it reports, so every DELETEd request's data is
+ * visible to the award statements that follow; a request committed later is not DELETEd and runs next time.
+ */
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { applyFrom } from './full_chain.ts';
+import { canonicalSeason, crestsDb, lid, type Row, uid } from './crests_harness.ts';
+
+const [A, B, C, D, E] = [1, 2, 3, 4, 5].map(uid);
+
+Deno.test({
+  name: 'crests: enqueue, sweep, and the backfill order',
+  sanitizeResources: false,
+  sanitizeOps: false,
+  async fn(t) {
+    const h = await crestsDb({ untilBefore: '20261213000007' });
+    const { q, one } = h;
+    for (const [u, n] of [[A, 'ann'], [B, 'bob'], [C, 'cat'], [D, 'dan'], [E, 'eve']]) await h.user(u, n);
+    const L = lid(1);
+
+    await t.step('before the backfill: events enqueue, but the sweep does nothing and is not scheduled', async () => {
+      await canonicalSeason(h, L, [A, B, C, D]);
+      await h.complete(L, B, A);
+      assertEquals(await q(`select jobname from cron.job where jobname = 'crest_award_sweep'`), []);
+      assertEquals((await one(`select public.crest_award_sweep() r`)).r, { status: 'waiting_for_backfill' });
+      const reasons = (await q(`select distinct reason from crest_award_requests where league_id = $1 order by 1`, [L]))
+        .map((r: Row) => r.reason);
+      assertEquals(reasons, ['league_seasons', 'leagues'], 'status changes enqueued (the season fixture inserts rows already scored)');
+      assertEquals(Number((await one(`select count(*) n from crest_holdings where crest_id <> 'standard' and crest_id <> 'started_league'`)).n), 0,
+        'nothing awarded before the backfill');
+    });
+
+    await t.step('the backfill: standard unrevealed (one reveal), history revealed, marker, then the schedule', async () => {
+      // A league A made before crests existed, never handed over; one C made and then handed to D.
+      await q(`alter table leagues disable trigger trg_crests_on_league_insert`);
+      const P1 = lid(2), P2 = lid(3);
+      await q(`insert into leagues (id, name, commissioner_id, invite_code, num_participants, league_type, created_at)
+               values ($1, 'Old', $2, 'OLDLEAGUE1', 8, 'matchup', now() - interval '60 days'),
+                      ($3, 'Gone', $4, 'OLDLEAGUE2', 8, 'matchup', now() - interval '60 days')`, [P1, E, P2, D]);
+      await q(`alter table leagues enable trigger trg_crests_on_league_insert`);
+      await q(`insert into league_members (league_id, user_id, role, joined_at) values
+                 ($1, $2, 'commissioner', now() - interval '60 days'),
+                 ($3, $4, 'commissioner', now() - interval '20 days')`, [P1, E, P2, D]);
+      await q(`insert into league_notifications (league_id, user_id, kind) values ($1, $2, 'commissioner_transferred')`, [P2, D]);
+      // Only A's own league-insert trigger gave started_league so far (lid 1, made by the fixture).
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [E]);
+      await q(`delete from crest_holdings where crest_id = 'standard' and user_id = $1`, [E]);
+      await applyFrom(h.db, '20261213000007');
+      const marker = await one(`select summary from crest_backfill`);
+      assert(marker, 'the marker exists');
+      assertEquals(marker.summary.leagues, 1);
+      assertEquals((await q(`select jobname, command from cron.job where jobname = 'crest_award_sweep'`)).length, 1);
+      // Standard: E's restored, unrevealed.
+      const es = await one(`select source, revealed_at from crest_holdings where user_id = $1 and crest_id = 'standard'`, [E]);
+      assertEquals(es, { source: 'backfill', revealed_at: null });
+      // History: revealed already.
+      const hist = await q(`select crest_id, revealed_at from crest_holdings where user_id = $1 and source = 'backfill'`, [B]);
+      assert(hist.some((r: Row) => r.crest_id === 'champion'));
+      assert(hist.every((r: Row) => r.revealed_at !== null), 'what history earned is already in the collection');
+      // started_league: exact only (E's untouched league yes; D's handed-over league no).
+      const st = await one(`select revealed_at from crest_holdings where user_id = $1 and crest_id = 'started_league'`, [E]);
+      assert(st && st.revealed_at !== null);
+      assertEquals(await q(`select 1 from crest_holdings where user_id = $1 and crest_id = 'started_league'`, [D]), []);
+      // Unrevealed for B is exactly the standard crest.
+      assertEquals((await h.as('authenticated', B, () => q(`select crest_id from public.get_unrevealed_crests()`))).map((r: Row) => r.crest_id),
+        ['standard']);
+    });
+
+    await t.step('after: a scored week enqueues, the sweep drains and gives an UNREVEALED crest', async () => {
+      const L2 = lid(4);
+      await h.league(L2, C, [C, D, E, A]);
+      const m1 = await h.game(L2, { week: 1, t1: { u: E, g: 0 }, t2: { u: C, g: 0 }, scored: false });
+      const m2 = await h.game(L2, { week: 1, t1: { u: D, g: 0 }, t2: { u: A, g: 0 }, scored: false });
+      await q(`delete from crest_award_requests`);
+      await h.score(m1, 70, 10, E);
+      await h.score(m2, 1, 2, A);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1 and reason = 'matchups'`, [L2])).n), 2);
+      const s = await one(`select public.crest_award_sweep() r`);
+      assertEquals(s.r.status, 'ok');
+      assertEquals(s.r.errors, 0);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests`)).n), 0, 'drained');
+      const eb = await one(`select revealed_at, week_number from crest_holdings where user_id = $1 and crest_id = 'best_week'`, [E]);
+      assertEquals(eb, { revealed_at: null, week_number: 1 });
+      const run = await one(`select last_report from crest_league_runs where league_id = $1`, [L2]);
+      assert(run.last_report.given.some((g: Row) => g.crest === 'best_week' && g.user_id === E));
+      assertEquals(run.last_report.looked_at.complete_weeks, [1]);
+    });
+
+    await t.step('a broken queue never fails the scoring write', async () => {
+      const L3 = lid(5);
+      await h.league(L3, A, [A, B, C, D]);
+      const m = await h.game(L3, { week: 1, t1: { u: A, g: 0 }, t2: { u: B, g: 0 }, scored: false });
+      await q(`alter table crest_award_requests rename to crest_award_requests_x`);
+      try {
+        await h.score(m, 5, 4, A); // must not throw
+        assertEquals(Number((await one(`select team1_gain g from matchups where id = $1`, [m])).g), 5, 'the score was written');
+      } finally {
+        await q(`alter table crest_award_requests_x rename to crest_award_requests`);
+      }
+    });
+
+    await t.step('a league whose award fails stays queued with its error; the next sweep heals it', async () => {
+      const L4 = lid(6);
+      await h.league(L4, A, [A, B, C, D]);
+      const m = await h.game(L4, { week: 1, t1: { u: C, g: 0 }, t2: { u: D, g: 0 }, scored: false });
+      await q(`alter function public._crest_season(uuid) rename to _crest_season_ok`);
+      await q(`create function public._crest_season(p uuid) returns table(ok boolean, reason text, season_number int,
+                 completed_at timestamptz, champion text, runner_up text, final_standings jsonb, final_week_start timestamptz)
+               language plpgsql as $$ begin if p = '${L4}' then raise exception 'boom'; end if;
+                 return query select * from public._crest_season_ok(p); end $$`);
+      await h.score(m, 9, 1, C);
+      const s = await one(`select public.crest_award_sweep() r`);
+      // Two leagues fail: L4 itself, and lid(5), whose members also play in L4 (its three_seasons read calls
+      // _crest_season(L4)). Every other league still ran: one league's failure is contained to its subtransaction.
+      assertEquals((await q(`select league_id from crest_league_runs where last_error is not null order by 1`)).map((r: Row) => r.league_id),
+        [lid(5), L4]);
+      assertEquals(s.r.errors, 2);
+      assert(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L4])).n) > 0, 'still queued');
+      const err = await one(`select last_error, error_count from crest_league_runs where league_id = $1`, [L4]);
+      assert(err.last_error.includes('boom'));
+      await q(`drop function public._crest_season(uuid)`);
+      await q(`alter function public._crest_season_ok(uuid) rename to _crest_season`);
+      const s2 = await one(`select public.crest_award_sweep() r`);
+      assertEquals(s2.r.errors, 0);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L4])).n), 0);
+      assertEquals((await one(`select error_count from crest_league_runs where league_id = $1`, [L4])).error_count, 0);
+    });
+
+    await t.step('the sweep tops up a missing standard crest and wears it', async () => {
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [D]);
+      await q(`delete from crest_holdings where user_id = $1 and crest_id = 'standard'`, [D]);
+      const s = await one(`select public.crest_award_sweep() r`);
+      assertEquals(s.r.standard_topped_up, 1);
+      assert((await h.crestsOf(D)).includes('standard'));
+    });
+  },
+});

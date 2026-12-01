@@ -66,7 +66,10 @@ SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
 -- C. The triggers, all enabled (O). EXPECT four rows:
 --    trg_claims_before_insert, trg_claims_before_update, trg_claims_close_order_gap_delete,
 --    trg_claims_close_order_gap_update
-SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.claims'::regclass AND NOT tgisinternal ORDER BY tgname;
+--    (Scoped to the claims feature's own trg_claims_* triggers since 20261213000004 added
+--    trg_crests_enqueue_claim_won on this table; docs/security/2026-12-13-crests-checks.sql D checks that one.)
+SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.claims'::regclass AND NOT tgisinternal
+   AND tgname LIKE 'trg\_claims\_%' ORDER BY tgname;
 
 -- D. The run row's new count. EXPECT one row: claims_void | integer | NO | 0
 SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns

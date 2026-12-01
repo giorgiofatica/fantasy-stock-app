@@ -60,7 +60,9 @@ SELECT proname, prosecdef, proconfig, proacl
 --  trigger trg_claims_before_insert enabled (O).
 SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'claims' ORDER BY indexname;
 SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'public.claims'::regclass ORDER BY conname;
-SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.claims'::regclass AND NOT tgisinternal;
+--  (Scoped to trg_claims_* since 20261213000004 added trg_crests_enqueue_claim_won; see 2026-12-13-crests-checks.sql D.)
+SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.claims'::regclass AND NOT tgisinternal
+   AND tgname LIKE 'trg\_claims\_%';
 
 -- E. The notice kinds. EXPECT the definition to list claim_won AND every earlier kind
 --    (draft_order_set ... seat_taken_over): sixteen in all. claim_lost and claim_failed must NOT

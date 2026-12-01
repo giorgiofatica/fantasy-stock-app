@@ -252,7 +252,9 @@ async function suite(t: Deno.TestContext) {
     ]);
     assertEquals(cons[1].d, 'UNIQUE (league_id, user_id, claim_order) DEFERRABLE');
     assert(cons[2].d.includes(`'void'::text`), cons[2].d);
-    const trg = await q(`select tgname, tgenabled from pg_trigger where tgrelid = 'public.claims'::regclass and not tgisinternal order by tgname`);
+    // The claims feature's own triggers (20261213000004 adds trg_crests_enqueue_claim_won; the crests suites check it).
+    const trg = await q(`select tgname, tgenabled from pg_trigger where tgrelid = 'public.claims'::regclass and not tgisinternal
+                           and tgname like 'trg\\_claims\\_%' order by tgname`);
     assertEquals(trg.map((r: Row) => [r.tgname, r.tgenabled]), [
       ['trg_claims_before_insert', 'O'], ['trg_claims_before_update', 'O'],
       ['trg_claims_close_order_gap_delete', 'O'], ['trg_claims_close_order_gap_update', 'O'],

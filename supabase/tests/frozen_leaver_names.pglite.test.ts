@@ -34,6 +34,7 @@ const ROOT = new URL('../../', import.meta.url);
 const mig = (name: string) => Deno.readTextFile(new URL(`supabase/migrations/${name}`, ROOT));
 const FREEZE = '20261119000000_frozen_leaver_names.sql';
 const CALLERS = '20261119000001_frozen_leaver_names_callers.sql';
+const CRESTS_READS = '20261213000006_crests_name_reads.sql';
 const EFFECT_TEST = new URL('docs/security/frozen-leaver-names-effect-test.sql', ROOT);
 
 /** The exact text from `start` up to and including the first `end` after it. */
@@ -70,10 +71,14 @@ Deno.test('frozen leaver names: each re-created caller is its latest body with O
   all.sort();
   for (const c of CALLER_SOURCES) {
     const head = `create or replace function public.${c.fn}(`;
+    // Any definition counts, "create function" after a DROP included: a pin that only matched
+    // "create or replace" could not see a redefinition that changes the return shape.
+    const defRe = new RegExp(`create (or replace )?function public\\.${c.fn}\\(`);
     const definers = [];
-    for (const f of all) if ((await mig(f)).includes(head)) definers.push(f);
-    assertEquals(definers.at(-1), CALLERS, `${c.fn}: the latest definition must be ${CALLERS}`);
-    assertEquals(definers.at(-2), c.file, `${c.fn}: the superseded definition must be ${c.file}`);
+    for (const f of all) if (defRe.test(await mig(f))) definers.push(f);
+    // 20261213000006 (crests) re-creates all six on top of this file; crests_name_reads.test.ts diffs that pair.
+    assertEquals(definers.slice(-3), [c.file, CALLERS, CRESTS_READS],
+      `${c.fn}: the definitions must end ${c.file} -> ${CALLERS} -> ${CRESTS_READS}`);
 
     const src = slice(await mig(c.file), head, '\n$$;');
     const got = slice(mine, head, '\n$$;');
