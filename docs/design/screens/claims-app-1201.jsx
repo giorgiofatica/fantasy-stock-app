@@ -90,7 +90,7 @@
   function Composer({ t = 'light', x = 1, v = 'a', league = 'tier', state = 'ok', grey, label }) {
     const choices = CHOICES[league];
     const chosen = league === 'budget' ? (state === 'over' ? 2 : 0) : league === 'slot' && state === 'freed' ? 2 : 0;
-    const cant = state === 'over' || state === 'none';
+    const cant = state === 'over' || state === 'short' || state === 'none';
     return (
       <Phone t={t} grey={grey} label={label}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0 4px' }}>
@@ -101,11 +101,12 @@
         <Item x={x} t={t} mark="add" choice={['sale', 'AMGN']} />
         {v === 'b' ? <Tag x={x}>DROP</Tag> : <div style={{ height: 14 }} />}
         {state === 'none'
-          ? <Cant x={x}>{league === 'budget' ? 'AMGN costs more than your budget left.' : 'None of your stocks can make room for AMGN.'}</Cant>
+          ? <Cant x={x}>None of your stocks can make room for AMGN.</Cant>
           : choices.map((c, i) => (
             <React.Fragment key={i}>
               <Item x={x} t={t} mark={i === chosen ? (c[0] === 'budget' ? 'pay' : 'drop') : 'other'} choice={c} />
               {state === 'over' && i === chosen ? <Cant x={x}>That’s more than your budget left.</Cant> : null}
+              {state === 'short' && i === chosen ? <Cant x={x}>AMGN costs more than your budget left.</Cant> : null}
             </React.Fragment>
           ))}
         <div style={{ flex: 1 }} />
@@ -215,7 +216,7 @@
         </header>
         <ul className="b-inv__notes">
           <li><b>The composer, redrawn on your words</b> (“far too many words … these people have played fantasy football”): what you pick up, what you drop, and Claim. Picking up is marked <b>+</b>, the stock you chose to drop <b>−</b>; tap another to drop it instead. In a budget league “From your budget” is one of the choices (ticked when chosen: nothing is dropped); in a per-slot league a slot you already sold out of shows as “TSLA slot”. A tier or category league offers only the stocks whose sale would make room, so there is nothing to explain there.</li>
-          <li><b>Words only where you can’t:</b> nothing you hold can pay (a tier or category league: “None of your stocks can make room for AMGN.”, new; a budget league: “AMGN costs more than your budget left.”, the live buy’s own); the drop you chose doesn’t cover it in a budget league (“That’s more than your budget left.”, the live buy’s own). The line sits where the choice would be, and Claim greys.</li>
+          <li><b>Words only where you can’t:</b> nothing you hold can pay, in a tier or category league (“None of your stocks can make room for AMGN.”, new); in a budget league, what you chose doesn’t cover it: a sale (“That’s more than your budget left.”) or your budget (“AMGN costs more than your budget left.”), both the live buy’s own. A budget league is only ever checked on the claim you’re reviewing, so it never says “nothing can pay”. The line sits where the choice would be, and Claim greys.</li>
           <li><b>A · only words the app already has.</b> <b>B · with ADD and DROP</b> over the two halves (two new words). <b>Recommended: A</b>: the + and − already say it, the way a fantasy app’s green plus and red minus do, so the two labels add words and nothing else.</li>
           <li><b>Removed since the last version:</b> the “Claim AMGN” title; the Buy, Price, Last close, Fits and As of rows; the PAID BY label; the sale’s “All you hold · $1,492.40 at Fri close” line; the per-slot Buy line (G3, both options, gone, not reworded); the freed slot’s “$1,492.40 of AMGN” and amount; “fills Mon 9:30 AM ET” on the button (it stays on the claim in Claims). “Buy 1 AMGN” survives nowhere: one share is what a budget or tier claim buys, and saying so is the explaining you ruled out.</li>
           <li><b>G7 · the report’s day picker, opened.</b> It lists only the days with a report (here no Tuesday or Thursday: nothing went through), newest first, the shown day ticked. <b>A:</b> a menu dropping from the date. <b>B:</b> a sheet from the bottom. <b>Recommended: A</b>: it’s the iPhone’s own pick-one control, and the report stays in view. No new words.</li>
@@ -235,7 +236,7 @@
         <Grid>{[
           fig('ab1', 'Budget league', <Composer v="a" league="budget" label="Composer, budget league: AMGN picked up, from your budget" />),
           fig('ab2', 'Budget league · the drop doesn’t cover it', <Composer v="a" league="budget" state="over" label="Composer, budget league, the chosen sale doesn't cover AMGN" />, 'The live buy’s own words, at the drop you chose; Claim greys.'),
-          fig('ab3', 'Budget league · nothing can pay', <Composer v="a" league="budget" state="none" label="Composer, budget league, nothing can pay" />),
+          fig('ab3', 'Budget league · your budget doesn’t cover it', <Composer v="a" league="budget" state="short" label="Composer, budget league, from your budget doesn't cover AMGN" />, 'The live buy’s own words, at the budget you chose. The server checks only the claim you’re reviewing, so the app never says “nothing can pay” in a budget league.'),
           fig('at1', 'Tier league', <Composer v="a" league="tier" label="Composer, tier league: only DIS makes room" />, 'Only DIS is offered: its sale is the only one that makes room.'),
           fig('at2', 'Tier league · nothing can pay', <Composer v="a" league="tier" state="none" label="Composer, tier league, nothing can pay" />),
           fig('as1', 'Per-slot league', <Composer v="a" league="slot" label="Composer, per-slot league, dropping NVDA" />),
@@ -249,7 +250,7 @@
         <Grid>{[
           fig('bb1', 'Budget league', <Composer v="b" league="budget" label="Composer, budget league: AMGN picked up, from your budget" />),
           fig('bb2', 'Budget league · the drop doesn’t cover it', <Composer v="b" league="budget" state="over" label="Composer, budget league, the chosen sale doesn't cover AMGN" />, 'The live buy’s own words, at the drop you chose; Claim greys.'),
-          fig('bb3', 'Budget league · nothing can pay', <Composer v="b" league="budget" state="none" label="Composer, budget league, nothing can pay" />),
+          fig('bb3', 'Budget league · your budget doesn’t cover it', <Composer v="b" league="budget" state="short" label="Composer, budget league, from your budget doesn't cover AMGN" />, 'The live buy’s own words, at the budget you chose. The server checks only the claim you’re reviewing, so the app never says “nothing can pay” in a budget league.'),
           fig('bt1', 'Tier league', <Composer v="b" league="tier" label="Composer, tier league: only DIS makes room" />, 'Only DIS is offered: its sale is the only one that makes room.'),
           fig('bt2', 'Tier league · nothing can pay', <Composer v="b" league="tier" state="none" label="Composer, tier league, nothing can pay" />),
           fig('bs1', 'Per-slot league', <Composer v="b" league="slot" label="Composer, per-slot league, dropping NVDA" />),
