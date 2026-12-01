@@ -15,6 +15,17 @@
 //     of the same manager that FILLED in this run is VOID (reason 'sale_used'): nothing bought, nothing
 //     sold, the order unchanged, no notice. If the earlier claim did not fill, the sale is still theirs
 //     and the later claim runs normally. commit_claims_run re-checks the fact before it writes a void.
+//   * The freed proceeds that pay (point 13, 20261217000000). A claim with no sale may NAME the freed
+//     proceeds (claims.proceeds_trade_id) that pay for it in a per-slot league; the buy is decided with
+//     exactly those (decideTrade's soldTradeId: resolveFunding never falls back to another slot). With
+//     none named it takes the oldest, as before. Named proceeds already spent by an EARLIER claim of the
+//     same manager that FILLED in this run: VOID 'proceeds_used'; gone otherwise (before the run):
+//     VOID 'proceeds_gone'. Never another slot, which would spend a sum he did not choose.
+//   * A skipped pick's stake is never money for a claim (D3, point 13). A claim with no sale and no
+//     proceeds named, in a per-slot league, whose manager has NO open proceeds but an unfilled slot,
+//     is VOID 'unfilled_slot_only' (decided here, before decideTrade, so _shared's resolveFunding,
+//     which other functions import, is unchanged). With neither, decideTrade fails it no_proceeds.
+//     A void is sent only with a reason the commit verifies (PlanInput.voidReasons); else 'failed'.
 //   * A contested stock goes to the first claimant in that walk whose claim can be FILLED. One whose
 //     claim cannot be filled (no free slot at the open price, say) fails with its reason and the next
 //     one in order may still win it: an invalid claim is skipped, as in fantasy waivers. Everyone
@@ -49,7 +60,7 @@ import {
   slotBody,
   slotsFromRows,
 } from '../record-trade/commit.ts';
-import { type TradeRow } from '../_shared/draft-validation.ts';
+import { fixedNotionalFunding, type TradeRow } from '../_shared/draft-validation.ts';
 import { tradeRefusalReason } from '../record-trade/gate.ts';
 
 /** How long after the open a league waits for a missing price before failing it as no_price. */
@@ -107,6 +118,9 @@ export interface ClaimRow {
   placed_at: string;
   /** The claim's place in its manager's own list, 1..5 (claims.claim_order). */
   claim_order: number;
+  /** The freed proceeds (a SELL's trade id) chosen to pay, per-slot leagues (claims.proceeds_trade_id).
+   * null / absent = none chosen: the oldest open proceeds pay (20261217000000). */
+  proceeds_trade_id?: string | null;
 }
 
 export interface OrderRow {
@@ -140,6 +154,9 @@ export interface PlanInput {
   forced?: Map<string, string>;
   /** A league-wide refusal the commit returned (season_completed, ...): every due claim fails with it. */
   forcedLeague?: string | null;
+  /** The void reasons the commit verifies (claims_run_state.void_reasons). Absent = a database before
+   * 20261217000000, which verifies 'sale_used' only: any other void goes as 'failed', same reason. */
+  voidReasons?: Set<string>;
 }
 
 export interface CommitStep {
@@ -259,6 +276,19 @@ export function planLeague(input: PlanInput): PlanResult {
   });
   const fail = (c: ClaimRow, reason: string, detail: Record<string, unknown> = {}) =>
     outcomes.push({ claim_id: c.id, status: 'failed', reason, detail });
+  const voidReasons = input.voidReasons ?? new Set(['sale_used']);
+  /** A void, if the commit verifies that reason; else 'failed' with it (no notice either way). */
+  const voidClaim = (c: ClaimRow, reason: string, detail: Record<string, unknown>) =>
+    outcomes.push({ claim_id: c.id, status: voidReasons.has(reason) ? 'void' : 'failed', reason, detail });
+  const perSlot = input.league.stake_mode === 'fixed_notional';
+  /** user -> (freed proceeds -> the claim that FILLED paying with them in this run). */
+  const proceedsUsed = new Map<string, Map<string, string>>();
+  /** No open proceeds, but an unfilled slot: the only funding left is a skipped pick's stake. Read on
+   * the run's ledger so far (an earlier fill of his this run is in it). */
+  const skippedStakeOnly = (userId: string) => {
+    const f = fixedNotionalFunding(userId, picks, trades);
+    return f.open.length === 0 && f.unfilledSlots > 0;
+  };
 
   const wonOutcomes: CommitOutcome[] = [];
   const otherOutcomes: CommitOutcome[] = [];
@@ -273,12 +303,25 @@ export function planLeague(input: PlanInput): PlanResult {
     } else if (c.sell_symbol && salesUsed.get(c.user_id)?.has(c.sell_symbol)) {
       // VOID: an earlier claim of this manager filled with this same sale. Nothing is bought or sold,
       // the order does not move, and nothing is told (only a fill notifies).
-      outcomes.push({
-        claim_id: c.id,
-        status: 'void',
-        reason: 'sale_used',
-        detail: { sell_symbol: c.sell_symbol, used_by_claim_id: salesUsed.get(c.user_id)!.get(c.sell_symbol)! },
+      voidClaim(c, 'sale_used', {
+        sell_symbol: c.sell_symbol,
+        used_by_claim_id: salesUsed.get(c.user_id)!.get(c.sell_symbol)!,
       });
+    } else if (perSlot && !c.sell_symbol && c.proceeds_trade_id && proceedsUsed.get(c.user_id)?.has(c.proceeds_trade_id)) {
+      // VOID: the freed proceeds he chose were spent by an earlier claim of his that filled in this run.
+      voidClaim(c, 'proceeds_used', {
+        proceeds_trade_id: c.proceeds_trade_id,
+        used_by_claim_id: proceedsUsed.get(c.user_id)!.get(c.proceeds_trade_id)!,
+      });
+    } else if (
+      perSlot && !c.sell_symbol && c.proceeds_trade_id &&
+      !fixedNotionalFunding(c.user_id, picks, trades).open.some((o) => o.tradeId === c.proceeds_trade_id)
+    ) {
+      // VOID: the freed proceeds he chose were gone before the run. Never another slot.
+      voidClaim(c, 'proceeds_gone', { proceeds_trade_id: c.proceeds_trade_id });
+    } else if (perSlot && !c.sell_symbol && !c.proceeds_trade_id && skippedStakeOnly(c.user_id)) {
+      // VOID: the only money left would be a skipped pick's stake, which is never cash (D3).
+      voidClaim(c, 'unfilled_slot_only', {});
     } else if (winner !== undefined) {
       outcomes.push({
         claim_id: c.id,
@@ -328,8 +371,9 @@ export function planLeague(input: PlanInput): PlanResult {
           const d = decideTrade({
             action: 'buy', userId: c.user_id, symbol: c.symbol, price: buyPrice,
             isDraftable: input.draftable.has(c.symbol),
-            // fixed_notional: the buy reinvests THIS claim's sale. Other stake modes ignore it.
-            soldTradeId: saleRef,
+            // fixed_notional: the buy reinvests THIS claim's sale, else the freed proceeds the claim
+            // named (none named: the oldest). Other stake modes ignore it.
+            soldTradeId: saleRef ?? c.proceeds_trade_id ?? undefined,
           }, state);
           if (!d.ok) {
             const body = d.reply.body;
@@ -358,6 +402,12 @@ export function planLeague(input: PlanInput): PlanResult {
               const used = salesUsed.get(c.user_id) ?? new Map<string, string>();
               used.set(c.sell_symbol, c.id);
               salesUsed.set(c.user_id, used);
+            } else if (d.value.fundedByTradeId) {
+              // Freed proceeds this claim paid with, named or taken as the oldest: a later claim of his
+              // naming them is void (proceeds_used).
+              const used = proceedsUsed.get(c.user_id) ?? new Map<string, string>();
+              used.set(d.value.fundedByTradeId, c.id);
+              proceedsUsed.set(c.user_id, used);
             }
             outcomes.push({
               claim_id: c.id, status: 'won', reason: null,

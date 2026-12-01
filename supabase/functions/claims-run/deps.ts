@@ -73,11 +73,16 @@ export function makeRunDeps(
     async leagueState(leagueId, runDate): Promise<R<LeagueState>> {
       const { data, error } = await admin.rpc('claims_run_state', { p_league_id: leagueId, p_run_date: runDate });
       if (error) return { ok: false, error: errText(error) };
-      const d = data as { already_ran?: unknown; claims?: unknown; order?: unknown } | null;
+      const d = data as { already_ran?: unknown; claims?: unknown; order?: unknown; void_reasons?: unknown } | null;
       if (!d || typeof d.already_ran !== 'boolean' || !Array.isArray(d.claims) || !Array.isArray(d.order)) {
         return { ok: false, error: 'unexpected reply' };
       }
-      return { ok: true, value: { alreadyRan: d.already_ran, claims: d.claims as ClaimRow[], order: d.order as OrderRow[] } };
+      // void_reasons: absent before 20261217000000 (then only 'sale_used' is a void the commit takes).
+      const voidReasons = Array.isArray(d.void_reasons) ? d.void_reasons.map(String) : undefined;
+      return {
+        ok: true,
+        value: { alreadyRan: d.already_ran, claims: d.claims as ClaimRow[], order: d.order as OrderRow[], voidReasons },
+      };
     },
 
     async ledger(leagueId, claims): Promise<R<Ledger>> {

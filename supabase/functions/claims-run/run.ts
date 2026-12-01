@@ -52,6 +52,9 @@ export interface LeagueState {
   alreadyRan: boolean;
   claims: ClaimRow[];
   order: OrderRow[];
+  /** The void reasons commit_claims_run verifies (claims_run_state.void_reasons); absent from a
+   * database before 20261217000000, which verifies 'sale_used' only. */
+  voidReasons?: string[];
 }
 
 export interface Ledger {
@@ -142,6 +145,7 @@ export async function runLeague(deps: RunDeps, leagueId: string, day: { date: st
       slots: ld.value.slots,
       claims: st.value.claims,
       order: st.value.order,
+      voidReasons: st.value.voidReasons ? new Set(st.value.voidReasons) : undefined,
       prices,
       fetchFailed,
       draftable: ld.value.draftable,

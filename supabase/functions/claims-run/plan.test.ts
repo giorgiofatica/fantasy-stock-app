@@ -373,3 +373,136 @@ Deno.test('point 10: the first FAILS -> the second runs normally with the same s
   assertEquals(p.steps.filter((st) => st.action === 'sell').length, 1, 'BBB sold once, for AAPL');
 });
 
+
+// ---- point 13 (20261217000000): the freed proceeds a claim names, and a skipped pick's stake -------
+// A per-slot league. A drafted X1 and X2 and sold both: two freed slots holding different sums, X1's
+// (1200, the OLDER) and X2's (800). The database's void reasons are all verified (the new commit).
+const perSlot: LeagueRow = { ...budgetLeague, stake_mode: 'fixed_notional', budget_amount: null, notional_per_slot: 1000 };
+const ALL_VOIDS = new Set(['sale_used', 'proceeds_used', 'proceeds_gone', 'unfilled_slot_only']);
+const freedPicks = [pick('d1', A, 'X1', 100, 10), pick('d4', A, 'X2', 100, 10), pick('d2', B, 'BBB', 100, 10)];
+const sale = (id: string, user: string, symbol: string, total: number, at: string): TradeRow => ({
+  id, user_id: user, symbol, action: 'sell', quantity: 10, price: total / 10, total_value: total,
+  created_at: at, funded_by_trade_id: null, slot_id: null,
+});
+const freedTrades = [sale('s1', A, 'X1', 1200, '2026-12-10T15:00:00Z'), sale('s2', A, 'X2', 800, '2026-12-11T15:00:00Z')];
+const perSlotPlan = (over: Partial<PlanInput>) =>
+  plan({ league: perSlot, picks: freedPicks, trades: freedTrades, voidReasons: ALL_VOIDS, ...over });
+const buyOf = (p: ReturnType<typeof plan>, id: string) => p.steps.find((s) => s.claim_id === id && s.action === 'buy');
+
+Deno.test('point 13: the chosen slot is used (its own sum, not the oldest)', () => {
+  const c = claim(A, 'AAPL', null, { proceeds_trade_id: 's2' });
+  const p = perSlotPlan({ claims: [c] });
+  assertEquals(outcomeOf(p, c.id).status, 'won');
+  assertEquals(buyOf(p, c.id)!.funded_by, 's2');
+  assertEquals(buyOf(p, c.id)!.quantity, Math.round((800 / 187.2) * 1e6) / 1e6, 'X2\'s 800, not X1\'s 1200');
+});
+
+Deno.test('point 13: with none chosen, the oldest is used (as before)', () => {
+  const c = claim(A, 'AAPL');
+  const p = perSlotPlan({ claims: [c] });
+  assertEquals(outcomeOf(p, c.id).status, 'won');
+  assertEquals(buyOf(p, c.id)!.funded_by, 's1');
+});
+
+Deno.test('point 13: two claims naming one slot: the first fills, the second is void (never another slot)', () => {
+  const first = claim(A, 'MSFT', null, { claim_order: 1, proceeds_trade_id: 's2' });
+  const second = claim(A, 'AAPL', null, { claim_order: 2, proceeds_trade_id: 's2' });
+  const p = perSlotPlan({ claims: [second, first] });
+  assertEquals(outcomeOf(p, first.id).status, 'won');
+  assertEquals(buyOf(p, first.id)!.funded_by, 's2');
+  assertEquals(outcomeOf(p, second.id), {
+    claim_id: second.id, status: 'void', reason: 'proceeds_used', detail: { proceeds_trade_id: 's2', used_by_claim_id: first.id },
+  });
+  assertEquals(p.steps.filter((s) => s.claim_id === second.id), [], 'X1\'s proceeds are NOT spent instead');
+});
+
+Deno.test('point 13: named proceeds taken as the OLDEST by an earlier claim of his are void too', () => {
+  const first = claim(A, 'MSFT', null, { claim_order: 1 }); // none named: takes s1, the oldest
+  const second = claim(A, 'AAPL', null, { claim_order: 2, proceeds_trade_id: 's1' });
+  const p = perSlotPlan({ claims: [first, second] });
+  assertEquals(buyOf(p, first.id)!.funded_by, 's1');
+  assertEquals(outcomeOf(p, second.id).status, 'void');
+  assertEquals(outcomeOf(p, second.id).reason, 'proceeds_used');
+});
+
+Deno.test('point 13: the first loses, and the second fills with the same slot', () => {
+  const bMsft = claim(B, 'MSFT', null, { claim_order: 1 }); // B is ahead of A in this order
+  const first = claim(A, 'MSFT', null, { claim_order: 1, proceeds_trade_id: 's2' });
+  const second = claim(A, 'AAPL', null, { claim_order: 2, proceeds_trade_id: 's2' });
+  const p = perSlotPlan({
+    claims: [first, second, bMsft],
+    trades: [...freedTrades, sale('s3', B, 'BBB', 1000, '2026-12-11T16:00:00Z')],
+    order: [{ user_id: B, position: 1 }, { user_id: A, position: 2 }, { user_id: C, position: 3 }],
+  });
+  assertEquals([outcomeOf(p, bMsft.id).status, outcomeOf(p, first.id).status, outcomeOf(p, second.id).status], ['won', 'lost', 'won']);
+  assertEquals(buyOf(p, second.id)!.funded_by, 's2');
+});
+
+Deno.test('point 13: named proceeds gone before the run: void proceeds_gone, nothing bought', () => {
+  const c = claim(A, 'AAPL', null, { proceeds_trade_id: 's9-gone' });
+  const p = perSlotPlan({ claims: [c] });
+  assertEquals(outcomeOf(p, c.id), { claim_id: c.id, status: 'void', reason: 'proceeds_gone', detail: { proceeds_trade_id: 's9-gone' } });
+  assertEquals(p.steps, []);
+});
+
+Deno.test('point 13 (D3): a no-sale claim with open proceeds fills as today, a skipped pick notwithstanding', () => {
+  const c = claim(A, 'AAPL');
+  const p = perSlotPlan({ claims: [c], picks: [...freedPicks, pick('dk', A, 'SKIP', 0, 0)] });
+  assertEquals(outcomeOf(p, c.id).status, 'won');
+  assertEquals(buyOf(p, c.id)!.funded_by, 's1');
+});
+
+Deno.test('point 13 (D3): with a chosen slot, it fills from that slot, a skipped pick notwithstanding', () => {
+  const c = claim(A, 'AAPL', null, { proceeds_trade_id: 's2' });
+  const p = perSlotPlan({ claims: [c], picks: [...freedPicks, pick('dk', A, 'SKIP', 0, 0)] });
+  assertEquals(buyOf(p, c.id)!.funded_by, 's2');
+});
+
+Deno.test('point 13 (D3): with only a skipped pick\'s stake, the claim is void (never cash)', () => {
+  const c = claim(A, 'AAPL');
+  const p = perSlotPlan({ claims: [c], trades: [], picks: [pick('d1', A, 'X1', 100, 10), pick('dk', A, 'SKIP', 0, 0)] });
+  assertEquals(outcomeOf(p, c.id), { claim_id: c.id, status: 'void', reason: 'unfilled_slot_only', detail: {} });
+  assertEquals(p.steps, []);
+});
+
+Deno.test('point 13 (D3): the skipped-pick void follows the run: his first claim spends the last proceeds', () => {
+  const first = claim(A, 'MSFT', null, { claim_order: 1 });
+  const second = claim(A, 'AAPL', null, { claim_order: 2 });
+  const p = perSlotPlan({
+    claims: [first, second], trades: [freedTrades[0]],
+    picks: [...freedPicks, pick('dk', A, 'SKIP', 0, 0)],
+  });
+  assertEquals(outcomeOf(p, first.id).status, 'won');
+  assertEquals(outcomeOf(p, second.id).reason, 'unfilled_slot_only');
+});
+
+Deno.test('point 13 (D3): a named-sale claim is unaffected (a skipped pick, no freed proceeds)', () => {
+  const c = claim(A, 'AAPL', 'X1');
+  const p = perSlotPlan({
+    claims: [c], trades: [], picks: [pick('d1', A, 'X1', 100, 10), pick('dk', A, 'SKIP', 0, 0)],
+    prices: new Map([['AAPL', 187.2], ['X1', 110]]),
+  });
+  assertEquals(outcomeOf(p, c.id).status, 'won');
+  assertEquals(p.steps.map((s) => [s.action, s.funded_by]), [['sell', null], ['buy', 'ref:1']]);
+});
+
+Deno.test('point 13: no proceeds and no skipped pick: failed no_proceeds, as today', () => {
+  const c = claim(A, 'AAPL');
+  const p = perSlotPlan({ claims: [c], trades: [], picks: [pick('d1', A, 'X1', 100, 10)] });
+  assertEquals(outcomeOf(p, c.id).status, 'failed');
+});
+
+Deno.test('point 13: a database before 20261217000000 (no void_reasons): the new voids go as failed', () => {
+  const c = claim(A, 'AAPL');
+  const p = perSlotPlan({
+    claims: [c], trades: [], picks: [pick('d1', A, 'X1', 100, 10), pick('dk', A, 'SKIP', 0, 0)], voidReasons: undefined,
+  });
+  assertEquals(outcomeOf(p, c.id), { claim_id: c.id, status: 'failed', reason: 'unfilled_slot_only', detail: {} });
+  assertEquals(p.steps, [], 'still never paid from the skipped pick');
+});
+
+Deno.test('point 13: a budget league ignores the per-slot rules (proceeds_trade_id is per-slot only)', () => {
+  const c = claim(A, 'AAPL');
+  const p = plan({ claims: [c], voidReasons: ALL_VOIDS });
+  assertEquals(outcomeOf(p, c.id).status, 'won');
+});
