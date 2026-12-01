@@ -1937,6 +1937,17 @@ building anything, and don't reopen a rule without him.
       affordable: the list of drops again, since a drop is what would pay for it. "From
       your budget" is never a choice the manager makes. In a per-slot league a freed slot
       is the open spot.
+    - **The redrawn composer, approved** (2026-12-01, typed in the Orchestrator's chat on
+      the Design Lead's board `#call-claims-app` and relayed to the Planner: "yes, C.").
+      - Yes to the composer as drawn: a drop is asked for only when one is needed; there
+        is no "From your budget"; and in build 18 an equal-stakes league shows no choice
+        of slot.
+      - The Planner's reading above is now his pick, the third case included: a spot open
+        and the stock costing more than the budget left shows the list of drops.
+      - **C** is that case's one line: the words the app already has, "{symbol} costs
+        more than your budget left.", in plain ink above the list of drops. No new words.
+      - Still open on that board: the line for when nothing held can make room, and how
+        the Claims report's day picker opens.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
