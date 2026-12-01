@@ -2432,9 +2432,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     "yes these go into build 18, option one").
     - The four screens: Stocks (buying and claiming), the draft room, Matchup, Portfolio.
       League and Home get none.
-    - Build 18 carries them. He wrote "these", so the Planner reads it as all four, not
-      only the Stocks one that option one named, and told him so the same day for him to
-      correct. Either way the Stocks walkthrough is in build 18.
+    - Build 18 carries all four. He wrote "these"; asked whether that meant all four or
+      only the Stocks one that option one named, he answered, approving the plan in the
+      same words: "all four, approved".
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the

@@ -1,6 +1,6 @@
 # A walkthrough the first time you open a screen
 
-Status: Draft (for Giorgio's approval). Not built.
+Status: Approved (Giorgio, 2026-12-01: "all four, approved"). Not built.
 Planner, 2026-12-01.
 
 ## Goal
@@ -93,7 +93,7 @@ of new words is shown on each board so that it can be seen to be small.
 
 ## Open questions
 
-1. **All four in build 18, or the Stocks one?** Read as all four (above). His to correct.
+1. ANSWERED 2026-12-01: all four, in build 18 ("all four, approved").
 2. **The Design Lead's calls, each for his pick:** where the information button sits; what
    the pictures show; whether the walkthrough is the popup as it is or a taller sheet.
 
