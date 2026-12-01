@@ -36,7 +36,7 @@
         <Head id="call-claims-short" title="Your call: a drop that doesn’t cover the stock" job="In a budget league, what happens when the stock you’d drop doesn’t raise enough for the one you want." />
         <ul className="b-inv__notes">
           <li><b>A:</b> every stock you hold is offered as a drop. Pick one that falls short and a line names both: “{SHORT_A}” (NEW). Claim greys until you pick one that covers it.</li>
-          <li><b>B:</b> only the drops that would cover it are offered, as a price-tier league offers only the drops that make room. Nothing to explain after a tap; a line only when no single drop covers it: “{NONE_B}” (NEW).</li>
+          <li><b>B:</b> only the drops that would cover it are offered, as a price-tier league offers only the drops that make room. Nothing to explain after a tap; a line only when no single drop covers it: “{NONE_B}” (NEW). <b>Rare:</b> if the server’s check when you review says no after all (a price moved), the drop you picked shows A’s line, the same words: “Selling DIS won’t cover AMGN.” A stock you hold with no last-close price is still offered, never hidden.</li>
           <li><b>Recommended: B</b> (the Planner’s, and mine): you can’t pick a drop that fails, so there’s nothing to read in the usual case. It needs the server to say which drops cover the stock, not only the one picked: the Planner’s to arrange.</li>
           <li>Neither says “budget left”. <b>Answer with:</b> A or B, and yes to its line.</li>
         </ul>
@@ -50,6 +50,7 @@
           fig('sa0', 'A · opening, nothing picked', <C list={FULL} label="Composer A, opening" />),
           fig('sb1', 'B · after a tap', <C list={COVER} picked={0} label="Composer B, DIS picked" />),
           fig('sb2', 'B · no single drop covers it', <C none={NONE_B} label="Composer B, no drop covers AMGN" />),
+          fig('sb3', 'B · rare: the server says no at review', <C list={COVER} picked={0} over="Selling DIS won’t cover AMGN." label="Composer B, rare: the server refuses DIS at review" />, 'Only if a price moved between the list and the review: the same words as A.'),
           fig('sax', 'A · your text size', <C x={AX5} list={FULL} picked={1} over={SHORT_A} label="Composer A, largest text size" />),
           fig('sbx', 'B · your text size', <C x={AX5} list={COVER} label="Composer B, largest text size" />),
           fig('sbd', 'B · Dark', <C t="dark" list={COVER} picked={0} label="Composer B, Dark" />),
