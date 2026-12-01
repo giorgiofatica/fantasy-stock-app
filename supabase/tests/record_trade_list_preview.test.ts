@@ -22,6 +22,11 @@
  *      429 rate_limited); a buy and a sell run (to a recorded trade) with
  *      those buckets exhausted.
  *
+ *   4. SALE FIT and BUDGET FIT (plan part 3 point 13, sale-fit.ts, budget-fit.ts): `sale_fit: true` and `budget_fit: true` on a single
+ *      preview. Behind the same auth, membership, gate and counter as would_fill, with
+ *      no request the plain preview does not make; correct per league kind; refused
+ *      (400) without a stock and a price; the old body without the flag.
+ *
  * The fake PostgREST models the watchlist's RLS: a watchlist read that does not
  * carry the signed-in user's token sees no rows. Every token is fabricated.
  *
@@ -82,6 +87,10 @@ interface World {
   limiterError?: string[];
   /** today is a full-day trading session (buys and sells pass the market gate) */
   marketOpen?: boolean;
+  /** the caller is not a member of the league (league_members finds no row) */
+  notMember?: boolean;
+  /** the limiter answers an error for this bucket's `hit`-th bump (and after), not before */
+  limiterErrorAt?: { bucket: string; hit: number };
 }
 
 const LO = { id: 's-lo', slot_index: 0, slot_count: 1, price_min: 0, price_max: 200, category_id: null };
@@ -199,6 +208,10 @@ function install(world: World, seen: Seen[]): () => void {
         // The real limiter's contract: bump, then true while hits <= p_limit.
         if (world.limiterError?.includes(String(args.p_bucket))) return json({ code: 'XX000', message: 'boom' }, 500);
         const key = `${args.p_bucket}|${args.p_subject}`;
+        const at = world.limiterErrorAt;
+        if (at && at.bucket === args.p_bucket && (world.counters.get(key) ?? 0) + 1 >= at.hit) {
+          return json({ code: 'XX000', message: 'boom' }, 500);
+        }
         const hits = (world.counters.get(key) ?? 0) + 1;
         world.counters.set(key, hits);
         return json(hits <= Number(args.p_limit));
@@ -227,7 +240,9 @@ function install(world: World, seen: Seen[]): () => void {
       case 'market_calendar':
         return rowsResponse(world.marketOpen ? [{ session_date: etToday(), open_et: '00:00:00', close_et: '23:59:59' }] : []);
       case 'leagues': return json(single ? world.league : [world.league]);
-      case 'league_members': return json(single ? { user_id: USER_ID } : [{ user_id: USER_ID }]);
+      case 'league_members':
+        if (world.notMember) return json(single ? null : []);
+        return json(single ? { user_id: USER_ID } : [{ user_id: USER_ID }]);
       case 'matchups': return rowsResponse([]);
       case 'drafts': return rowsResponse(world.drafts);
       case 'trades': return rowsResponse(world.trades);
@@ -282,7 +297,7 @@ async function load(): Promise<Handler> {
   return handler;
 }
 
-async function call(world: World, body: unknown): Promise<{ status: number; text: string; body: Record<string, unknown>; seen: Seen[] }> {
+async function call(world: World, body: unknown, token = USER_JWT): Promise<{ status: number; text: string; body: Record<string, unknown>; seen: Seen[] }> {
   for (const [k, v] of Object.entries(FAKE_ENV)) Deno.env.set(k, v);
   const h = await load();
   const seen: Seen[] = [];
@@ -292,7 +307,7 @@ async function call(world: World, body: unknown): Promise<{ status: number; text
   try {
     const res = await h(new Request('http://localhost/fn', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', apikey: PUBLISHABLE, Authorization: `Bearer ${USER_JWT}`, 'x-forwarded-for': '203.0.113.7' },
+      headers: { 'content-type': 'application/json', apikey: PUBLISHABLE, Authorization: `Bearer ${token}`, 'x-forwarded-for': '203.0.113.7' },
       body: JSON.stringify(body),
     }));
     const text = await res.text();
@@ -731,4 +746,468 @@ Deno.test({ name: 'pacing: the per-minute limiter still answers its own 429 rate
   const r = await call(world, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
   assertEquals(r.status, 429);
   assertEquals(r.body, { ok: false, reason: 'rate_limited' });
+}});
+
+// ---------------------------------------------------------------------------
+// 4. Sale fit (plan part 3 point 13, sale-fit.ts)
+// ---------------------------------------------------------------------------
+
+type SaleFit = Array<{ symbol: string; fits: boolean }> | null;
+const saleFitOf = (r: { body: Record<string, unknown> }) => r.body.sale_fit as SaleFit;
+/** The plain preview's request trace, comparable across calls (method, table, query). */
+const trace = (seen: Seen[]) => seen.map((s) => `${s.method} ${s.table}?${s.query.toString()}`);
+const held = (symbol: string, slotId: string | null, price: number, n: number) =>
+  ({ id: `d-${symbol}`, user_id: USER_ID, symbol, entry_price: price, quantity: 1, pick_number: n, slot_id: slotId });
+/** Price tiers, both slots full: KO in $0–$200, NVDA in $200+; someone else holds TSLA. */
+const fullTiers = (over: Partial<World> = {}) => tierWorld({
+  drafts: [
+    held('NVDA', 's-hi', 900, 1), held('KO', 's-lo', 60, 2),
+    { id: 'd-other', user_id: OTHER_ID, symbol: 'TSLA', entry_price: 150, quantity: 1, pick_number: 3, slot_id: 's-lo' },
+  ],
+  ...over,
+});
+/** Category league, both slots full: MSFT in the tech slot, XOM in flex. */
+const fullCategory = (over: Partial<World> = {}) => catWorld({
+  drafts: [held('MSFT', 's-cat', 400, 1), held('XOM', 's-flex', 90, 2)],
+  ...over,
+});
+
+Deno.test({ name: 'sale fit: without the flag (absent or false) the body is the old one, no sale_fit key, in every league kind', ...opts, async fn() {
+  const worlds: Array<[string, () => World]> = [
+    ['tiers', () => fullTiers()],
+    ['category', () => fullCategory()],
+    ['budget, no slots', () => fullTiers({ slots: [], league: league({ stake_mode: 'budget_cap', budget_amount: 5000 }) })],
+    ['per-slot, tiers', () => fullTiers({ league: league({ stake_mode: 'fixed_notional', notional_per_slot: 1000 }) })],
+  ];
+  for (const [kind, w] of worlds) {
+    const plain = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+    const off = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: false });
+    assertEquals(plain.status, 200, kind);
+    assert(!('sale_fit' in plain.body), `${kind}: no sale_fit key without the flag`);
+    assertEquals(off.text, plain.text, `${kind}: sale_fit:false is the plain preview, byte for byte`);
+    // With the flag: the same body plus exactly one key, last.
+    const on = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+    const { sale_fit: _added, ...rest } = on.body;
+    assertEquals(JSON.stringify(rest), plain.text, `${kind}: nothing else changes`);
+    assertEquals(Object.keys(on.body).at(-1), 'sale_fit', kind);
+  }
+}});
+
+Deno.test({ name: 'sale fit (price tiers): only the sale in the named stock\'s tier makes room; only the caller\'s holdings', ...opts, async fn() {
+  const cheap = await call(fullTiers(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(saleFitOf(cheap), [{ symbol: 'KO', fits: true }, { symbol: 'NVDA', fits: false }]);
+  const dear = await call(fullTiers(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 500, sale_fit: true });
+  assertEquals(saleFitOf(dear), [{ symbol: 'KO', fits: false }, { symbol: 'NVDA', fits: true }]);
+  // A numeric STRING is not a price on the flagged path (a JSON number only; Copilot on #662).
+  const str = await call(fullTiers(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '500', sale_fit: true });
+  assertEquals(str.status, 400);
+}});
+
+Deno.test({ name: 'sale fit (category): the tech slot\'s holder fits only a tech stock; the flex holder fits any', ...opts, async fn() {
+  const tech = await call(fullCategory(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(saleFitOf(tech), [{ symbol: 'MSFT', fits: true }, { symbol: 'XOM', fits: true }]);
+  const autos = await call(fullCategory(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'TSLA', price: 150, sale_fit: true });
+  assertEquals(saleFitOf(autos), [{ symbol: 'MSFT', fits: false }, { symbol: 'XOM', fits: true }]);
+  // A LEGACY holding (no slot_id) is placed by its category, read as the plain preview reads it.
+  const legacy = await call(fullCategory({ drafts: [held('MSFT', null, 400, 1), held('XOM', 's-flex', 90, 2)] }), {
+    action: 'preview', league_id: LEAGUE_ID, symbol: 'TSLA', price: 150, sale_fit: true,
+  });
+  assertEquals(saleFitOf(legacy), [{ symbol: 'MSFT', fits: false }, { symbol: 'XOM', fits: true }]);
+}});
+
+Deno.test({ name: 'sale fit: null in a league with no slots (budget/cash, and a slot-less per-slot league)', ...opts, async fn() {
+  const budget = await call(fullTiers({ slots: [], league: league({ stake_mode: 'budget_cap', budget_amount: 5000 }) }), {
+    action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true,
+  });
+  assertEquals(budget.status, 200);
+  assertEquals(saleFitOf(budget), null);
+  const perSlot = await call(fullTiers({ slots: [], league: league({ stake_mode: 'fixed_notional', notional_per_slot: 1000 }) }), {
+    action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true,
+  });
+  assertEquals(perSlot.body.stake_mode, 'fixed_notional');
+  assertEquals(saleFitOf(perSlot), null);
+}});
+
+Deno.test({ name: 'sale fit (per-slot league with tier slots): computed, in the fixed_notional body', ...opts, async fn() {
+  const r = await call(fullTiers({ league: league({ stake_mode: 'fixed_notional', notional_per_slot: 1000 }) }), {
+    action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 500, sale_fit: true,
+  });
+  assertEquals(r.body.stake_mode, 'fixed_notional');
+  assertEquals(saleFitOf(r), [{ symbol: 'KO', fits: false }, { symbol: 'NVDA', fits: true }]);
+}});
+
+Deno.test({ name: 'sale fit: cannot be asked about a stock the league would refuse (the buy\'s not_draftable, no category read)', ...opts, async fn() {
+  for (const w of [() => fullCategory({ undraftable: ['AAPL'] }), () => fullTiers({ undraftable: ['AAPL'] })]) {
+    const r = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+    assertEquals(r.status, 200);
+    assertEquals(r.text, NOT_DRAFTABLE);
+    assertEquals(categoryReads(r.seen), []);
+    assertEquals(r.seen.filter((s) => ['drafts', 'trades', 'league_draft_slots'].includes(s.table)), [], 'refused before the ledger read');
+    assertEquals(previewBumps(r.seen), []);
+  }
+  // No catalog row: not draftable, as for the buy.
+  const nope = await call(fullCategory(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'NOPE', price: 10, sale_fit: true });
+  assertEquals(nope.text, NOT_DRAFTABLE);
+  // The same stock in a full-universe league is answered.
+  const full = await call(fullCategory({ undraftable: ['AAPL'], league: league({ allow_undraftable: true }) }), {
+    action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true,
+  });
+  assertEquals(saleFitOf(full), [{ symbol: 'MSFT', fits: true }, { symbol: 'XOM', fits: true }]);
+}});
+
+Deno.test({ name: 'sale fit: refused (400, before any league read) without a named stock and a usable price, with rows, or a non-boolean flag', ...opts, async fn() {
+  const bad = [
+    { action: 'preview', league_id: LEAGUE_ID, price: 150, sale_fit: true },                 // no stock: would be ungated
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', sale_fit: true },             // no price
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 0, sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 0.004, sale_fit: true }, // rounds to $0.00
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: -5, sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 'abc', sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 1e308, sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, rows: [{ symbol: 'AAPL', price: 150 }], sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: 'true' },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: 1 },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: null },
+  ];
+  for (const body of bad) {
+    const r = await call(fullCategory(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts' || CATEGORY_TABLES.includes(s.table)), [], JSON.stringify(body));
+    assertEquals(previewBumps(r.seen), []);
+  }
+}});
+
+Deno.test({ name: 'sale fit: makes NO request the plain preview does not make (no category read of its own), in a category league with a legacy holding', ...opts, async fn() {
+  const w = () => fullCategory({ drafts: [held('MSFT', null, 400, 1), held('XOM', 's-flex', 90, 2)] });
+  const plain = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'TSLA', price: 150 });
+  const asked = await call(w(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'TSLA', price: 150, sale_fit: true });
+  assertEquals(trace(asked.seen), trace(plain.seen));
+  assert(categoryReads(plain.seen).length > 0, 'the fixture does read categories (the named stock + the legacy holding)');
+}});
+
+Deno.test({ name: 'sale fit: one category among the slots = 1 unit, as would_fill; none in a tier league; 201st refused with no read', ...opts, async fn() {
+  const cat = catWorld({ drafts: [held('MSFT', 's-cat', 400, 1), held('XOM', 's-flex', 90, 2)] });
+  await call(cat, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals([hits(cat, HOUR), hits(cat, DAY)], [1, 1], 'one category among the slots: one unit, however many stocks are held');
+  await call(cat, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+  assertEquals([hits(cat, HOUR), hits(cat, DAY)], [2, 2], 'the same count as the plain preview');
+
+  const tiers = fullTiers();
+  await call(tiers, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals([hits(tiers, HOUR), hits(tiers, DAY)], [0, 0], 'no category read in a tier league, so not counted (as would_fill)');
+
+  const capped = fullCategory();
+  capped.counters.set(`${HOUR}|user:${USER_ID}`, 200);
+  const refused = await call(capped, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(refused.status, 200);
+  assertEquals(refused.text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+  assertEquals(categoryReads(refused.seen), []);
+
+  const dayCapped = fullCategory();
+  dayCapped.counters.set(`${DAY}|user:${USER_ID}`, 500);
+  const dayRefused = await call(dayCapped, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(dayRefused.text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+
+  const broken = await call(fullCategory({ limiterError: [HOUR] }), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(broken.status, 500);
+  assertEquals(broken.body, { ok: false, reason: 'unhandled' });
+  assertEquals(categoryReads(broken.seen), []);
+
+  const minute = fullCategory();
+  minute.counters.set(`record-trade|user:${USER_ID}`, 30);
+  const limited = await call(minute, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
+  assertEquals(limited.status, 429);
+  assertEquals(limited.body, { ok: false, reason: 'rate_limited' });
+}});
+
+Deno.test({ name: 'sale fit: a non-member, and a signed-out caller, get the same refusal with the flag as without it', ...opts, async fn() {
+  const ask = { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 };
+  const without = await call(fullCategory({ notMember: true }), ask);
+  const withFlag = await call(fullCategory({ notMember: true }), { ...ask, sale_fit: true });
+  assertEquals(without.status, 403);
+  assertEquals(without.body, { ok: false, reason: 'not_a_member' });
+  assertEquals([withFlag.status, withFlag.text], [without.status, without.text]);
+  assertEquals(categoryReads(withFlag.seen), [], 'no category read for a non-member');
+  assertEquals(withFlag.seen.filter((s) => s.table === 'drafts' || s.table === 'trades'), [], 'no ledger read for a non-member');
+
+  const outPlain = await call(fullCategory(), ask, 'not-a-real-token');
+  const outFlag = await call(fullCategory(), { ...ask, sale_fit: true }, 'not-a-real-token');
+  assertEquals(outPlain.status, 401);
+  assertEquals([outFlag.status, outFlag.text], [outPlain.status, outPlain.text]);
+  assertEquals(outFlag.seen.filter((s) => s.table !== 'auth/v1/user'), [], 'nothing read for a signed-out caller');
+}});
+
+// ---------------------------------------------------------------------------
+// 5. Budget fit (plan part 3 point 13, "A budget as well as slots", budget-fit.ts)
+// ---------------------------------------------------------------------------
+
+/** A $300 budget league, no slots: the caller holds KO ($100) and PEP ($100), one roster place free. */
+const budgetWorld = (over: Partial<World> = {}) => tierWorld({
+  league: league({ stake_mode: 'budget_cap', budget_amount: 300, num_rounds: 3 }),
+  slots: [],
+  drafts: [held('KO', null, 100, 1), held('PEP', null, 100, 2)],
+  ...over,
+});
+const budgetFitOf = (r: { body: Record<string, unknown> }) => r.body.budget_fit;
+const claimAsk = (over: Record<string, unknown> = {}) =>
+  ({ action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100, budget_fit: true, ...over });
+
+Deno.test({ name: 'budget fit: yes or no for THIS claim, cash-paid or sale-paid, at the prices given; no amount returned', ...opts, async fn() {
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk())), true);                     // 200 + 100 = 300
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 100.01 }))), false);
+  const sale = await call(budgetWorld(), claimAsk({ price: 210, sell_symbol: 'KO', sell_price: 110 }));
+  assertEquals(budgetFitOf(sale), true);                                                      // 200 - 110 + 210
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 210.01, sell_symbol: 'ko', sell_price: 110 }))), false);
+  // The answer is one boolean: no remaining budget, no spend, nothing in money is added.
+  const plain = await call(budgetWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 210 });
+  const { budget_fit: _b, ...rest } = sale.body;
+  assertEquals(JSON.stringify(rest), plain.text);
+  assertEquals(Object.keys(sale.body).at(-1), 'budget_fit');
+}});
+
+Deno.test({ name: 'budget fit: null outside a budget league; with sale_fit both come back, sale_fit then budget_fit', ...opts, async fn() {
+  const tiers = await call(fullTiers(), claimAsk({ price: 150 }));
+  assertEquals(tiers.status, 200);
+  assertEquals(budgetFitOf(tiers), null);
+  const both = await call(fullTiers(), claimAsk({ price: 150, sale_fit: true }));
+  assertEquals(Object.keys(both.body).slice(-2), ['sale_fit', 'budget_fit']);
+  assertEquals(saleFitOf(both), [{ symbol: 'KO', fits: true }, { symbol: 'NVDA', fits: false }]);
+  assertEquals(budgetFitOf(both), null);
+}});
+
+Deno.test({ name: 'budget fit: without the flag (absent or false) the body is the old one', ...opts, async fn() {
+  const plain = await call(budgetWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 });
+  const off = await call(budgetWorld(), claimAsk({ budget_fit: false }));
+  assert(!('budget_fit' in plain.body));
+  assertEquals(off.text, plain.text);
+}});
+
+Deno.test({ name: 'budget fit: a named sale the caller does not hold gets the sell\'s own refusal', ...opts, async fn() {
+  const r = await call(budgetWorld(), claimAsk({ sell_symbol: 'TSLA', sell_price: 150 }));
+  assertEquals(r.status, 200);
+  assertEquals(r.text, JSON.stringify({ ok: false, reason: 'not_owned' }));
+}});
+
+Deno.test({ name: 'budget fit: cannot be asked about a stock the league would refuse (not_draftable, before the ledger read)', ...opts, async fn() {
+  const r = await call(budgetWorld({ undraftable: ['AAPL'] }), claimAsk({ sell_symbol: 'KO', sell_price: 110 }));
+  assertEquals(r.text, NOT_DRAFTABLE);
+  assertEquals(r.seen.filter((s) => ['drafts', 'trades', 'league_draft_slots'].includes(s.table)), []);
+}});
+
+Deno.test({ name: 'budget fit: refused (400, before any league read) when asked any other way', ...opts, async fn() {
+  const bad = [
+    claimAsk({ symbol: undefined }),
+    claimAsk({ price: undefined }),
+    claimAsk({ price: 0.004 }),
+    claimAsk({ budget_fit: 'true' }),
+    claimAsk({ sell_symbol: 'KO' }),                 // a sale needs its price
+    claimAsk({ sell_price: 110 }),                   // and its stock
+    claimAsk({ sell_symbol: '  ', sell_price: 110 }),
+    claimAsk({ sell_symbol: 7, sell_price: 110 }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 0 }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 'abc' }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 1e308 }), // finite, but its cents overflow to Infinity
+    claimAsk({ price: 1e308 }),
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100, sell_symbol: 'KO', sell_price: 110 }, // a sale without budget_fit
+    { action: 'preview', league_id: LEAGUE_ID, rows: [{ symbol: 'AAPL', price: 100 }], budget_fit: true },
+  ];
+  for (const body of bad) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts'), [], JSON.stringify(body));
+  }
+}});
+
+Deno.test({ name: 'budget fit: no request the plain preview does not make, and the counter moves exactly as without it', ...opts, async fn() {
+  // A budget league WITH a category slot, so the plain preview reads (and counts) a category.
+  const w = () => budgetWorld({ slots: [CAT, FLEX], drafts: [held('MSFT', 's-cat', 100, 1), held('XOM', 's-flex', 100, 2)] });
+  const plainWorld = w();
+  const plain = await call(plainWorld, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 });
+  const askedWorld = w();
+  const asked = await call(askedWorld, claimAsk({ sell_symbol: 'XOM', sell_price: 90, sale_fit: true }));
+  assertEquals(asked.status, 200);
+  assertEquals(trace(asked.seen), trace(plain.seen));
+  assertEquals([hits(askedWorld, HOUR), hits(askedWorld, DAY)], [hits(plainWorld, HOUR), hits(plainWorld, DAY)]);
+  assertEquals([hits(askedWorld, HOUR), hits(askedWorld, DAY)], [1, 1]);
+  // Past the hour cap: preview_limited, nothing answered.
+  const capped = w();
+  capped.counters.set(`${HOUR}|user:${USER_ID}`, 200);
+  assertEquals((await call(capped, claimAsk())).text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+}});
+
+Deno.test({ name: 'budget fit: a non-member, and a signed-out caller, get the same refusal with the flag as without it', ...opts, async fn() {
+  const ask = { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 };
+  const flagged = { ...ask, budget_fit: true, sell_symbol: 'KO', sell_price: 110 };
+  const without = await call(budgetWorld({ notMember: true }), ask);
+  const withFlag = await call(budgetWorld({ notMember: true }), flagged);
+  assertEquals(without.body, { ok: false, reason: 'not_a_member' });
+  assertEquals([withFlag.status, withFlag.text], [without.status, without.text]);
+  assertEquals(withFlag.seen.filter((s) => s.table === 'drafts' || s.table === 'trades'), []);
+  const outPlain = await call(budgetWorld(), ask, 'not-a-real-token');
+  const outFlag = await call(budgetWorld(), flagged, 'not-a-real-token');
+  assertEquals([outFlag.status, outFlag.text], [outPlain.status, outPlain.text]);
+}});
+
+// ---------------------------------------------------------------------------
+// 6. Sale fit's pacing: one unit per distinct category among the caller's slots
+//    (the Planner's ruling, 2026-12-01; preview-gate.ts saleFitPacingUnits)
+// ---------------------------------------------------------------------------
+
+const ENERGY = '00000000-0000-4000-8000-00000000c002';
+const HEALTH = '00000000-0000-4000-8000-00000000c003';
+/** 5 category slots across 3 distinct categories (Tech x2, Energy, Health x2), plus a flex slot; all full. */
+const threeCategories = (over: Partial<World> = {}) => tierWorld({
+  league: league({ num_rounds: 6 }),
+  slots: [
+    { id: 's-t1', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: TECH },
+    { id: 's-t2', slot_index: 1, slot_count: 1, price_min: null, price_max: null, category_id: TECH },
+    { id: 's-e', slot_index: 2, slot_count: 1, price_min: null, price_max: null, category_id: ENERGY },
+    { id: 's-h1', slot_index: 3, slot_count: 1, price_min: null, price_max: null, category_id: HEALTH },
+    { id: 's-h2', slot_index: 4, slot_count: 1, price_min: null, price_max: null, category_id: HEALTH },
+    { id: 's-f', slot_index: 5, slot_count: 1, price_min: null, price_max: null, category_id: null },
+  ],
+  drafts: [
+    held('MSFT', 's-t1', 400, 1), held('ORCL', 's-t2', 150, 2), held('XOM', 's-e', 110, 3),
+    held('JNJ', 's-h1', 150, 4), held('PFE', 's-h2', 30, 5), held('KO', 's-f', 60, 6),
+  ],
+  ...over,
+});
+const saleFitAsk = { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true };
+
+Deno.test({ name: 'pacing (sale fit): 5 category slots across 3 distinct categories spends 3', ...opts, async fn() {
+  const world = threeCategories();
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals(saleFitOf(r)?.length, 6);
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [3, 3]);
+  // k comes from the league's slots, never the request: a body asking for fewer is not read.
+  const asked = threeCategories();
+  await call(asked, { ...saleFitAsk, units: 1, k: 1, pacing_units: 1 });
+  assertEquals([hits(asked, HOUR), hits(asked, DAY)], [3, 3]);
+  // The plain preview in the same league still spends 1.
+  const plain = threeCategories();
+  await call(plain, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+  assertEquals([hits(plain, HOUR), hits(plain, DAY)], [1, 1]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): a refusal on the 2nd unit returns nothing (no answer, no category read; units spent stay spent)', ...opts, async fn() {
+  const world = threeCategories();
+  world.counters.set(`${HOUR}|user:${USER_ID}`, 199); // unit 1 is the 200th (allowed), unit 2 the 201st
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals(r.text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+  assertEquals(categoryReads(r.seen), []);
+  assertEquals(previewBumps(r.seen).length, 4, 'two units (hour + day each); the third is never spent');
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [201, 2]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): a limiter error returns nothing (a 500, never an answer), on any unit', ...opts, async fn() {
+  for (const hit of [1, 2, 3]) {
+    const world = threeCategories({ limiterErrorAt: { bucket: DAY, hit } });
+    const r = await call(world, saleFitAsk);
+    assertEquals(r.status, 500, `error on unit ${hit}`);
+    assertEquals(r.body, { ok: false, reason: 'unhandled' });
+    assert(!('sale_fit' in r.body));
+    assertEquals(categoryReads(r.seen), [], `unit ${hit}: no category read`);
+  }
+}});
+
+Deno.test({ name: 'pacing (sale fit): a flex-only roster spends 1 (one category slot, holdings all in flex)', ...opts, async fn() {
+  // Tech + three flex slots; the caller's stocks all sit in flex. Flex counts none toward k; min 1.
+  const world = tierWorld({
+    league: league({ num_rounds: 4 }),
+    slots: [CAT, FLEX, { ...FLEX, id: 's-flex2', slot_index: 2 }, { ...FLEX, id: 's-flex3', slot_index: 3 }],
+    drafts: [held('XOM', 's-flex', 90, 1), held('KO', 's-flex2', 60, 2), held('PEP', 's-flex3', 150, 3)],
+  });
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [1, 1]);
+  // And a league with no category slot at all reads no category, so is not counted (as would_fill).
+  const tiers = fullTiers();
+  await call(tiers, saleFitAsk);
+  assertEquals([hits(tiers, HOUR), hits(tiers, DAY)], [0, 0]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): over an hour, the per-pair rate can\'t beat would_fill\'s', ...opts, async fn() {
+  // Spread over the hour: the per-minute limiter (30 a minute = 1,800 an hour) never binds before the
+  // hourly cap, so each call starts a fresh minute.
+  const nextMinute = (w: World) => { for (const k of [...w.counters.keys()]) if (k.startsWith('record-trade|')) w.counters.delete(k); };
+  // would_fill: one (stock, category) fact per answered call, at most one category per call.
+  const plainWorld = threeCategories();
+  let wouldFillAnswers = 0;
+  for (let i = 0; i < 260; i++) {
+    nextMinute(plainWorld);
+    const r = await call(plainWorld, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+    if (r.body.ok !== true) break;
+    wouldFillAnswers++;
+  }
+  // sale_fit: up to k = 3 facts per answered call (one per distinct category among the slots).
+  const world = threeCategories();
+  let saleFitAnswers = 0;
+  for (let i = 0; i < 260; i++) {
+    nextMinute(world);
+    const r = await call(world, saleFitAsk);
+    if (r.body.ok !== true) break;
+    assert(Array.isArray(saleFitOf(r)));
+    saleFitAnswers++;
+  }
+  assertEquals(wouldFillAnswers, 200);
+  assertEquals(saleFitAnswers, 66); // 66 x 3 = 198 units; the 67th call's 3rd unit is the 201st
+  assert(saleFitAnswers * 3 <= wouldFillAnswers * 1, `pairs per hour: sale_fit ${saleFitAnswers * 3} > would_fill ${wouldFillAnswers}`);
+}});
+
+Deno.test({ name: 'budget fit: budget league with a price missing → refused (400), not null and not true', ...opts, async fn() {
+  for (const body of [claimAsk({ price: undefined }), claimAsk({ sell_symbol: 'KO', sell_price: undefined }), claimAsk({ price: 'abc' })]) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assert(!('budget_fit' in r.body));
+  }
+}});
+
+Deno.test({ name: 'budget fit: sell_symbol without sell_price → refused as malformed, not answered', ...opts, async fn() {
+  for (const body of [claimAsk({ sell_symbol: 'KO' }), claimAsk({ sell_price: 110 }), claimAsk({ sell_symbol: 'KO', sell_price: null }), claimAsk({ sell_symbol: null, sell_price: null })]) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts'), [], 'refused before any league read');
+  }
+}});
+
+// ---------------------------------------------------------------------------
+// 7. Flagged prices are JSON numbers only (Copilot on #662, comment 4759983413)
+// ---------------------------------------------------------------------------
+
+Deno.test({ name: 'strict price: price true / "187.2" / [1] and sell_price true each get a 400 with no pacing spent', ...opts, async fn() {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['price:true (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: true, sale_fit: true }],
+    ['price:"187.2" (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '187.2', sale_fit: true }],
+    ['price:[1] (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: [1], sale_fit: true }],
+    ['price:true (budget_fit)', claimAsk({ price: true })],
+    ['price:"187.2" (budget_fit)', claimAsk({ price: '187.2' })],
+    ['price:[1] (budget_fit)', claimAsk({ price: [1] })],
+    ['sell_price:true', claimAsk({ sell_symbol: 'KO', sell_price: true })],
+    ['sell_price:"110"', claimAsk({ sell_symbol: 'KO', sell_price: '110' })],
+    ['sell_price:[110]', claimAsk({ sell_symbol: 'KO', sell_price: [110] })],
+  ];
+  for (const [label, body] of cases) {
+    // A category league, where an accepted preview WOULD spend pacing.
+    const world = fullCategory();
+    const r = await call(world, body);
+    assertEquals(r.status, 400, label);
+    assertEquals(r.body, { ok: false, reason: 'bad_request' }, label);
+    assertEquals(previewBumps(r.seen), [], `${label}: no pacing spent`);
+    assertEquals([hits(world, HOUR), hits(world, DAY)], [0, 0], label);
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || CATEGORY_TABLES.includes(s.table)), [], `${label}: refused before any league read`);
+  }
+}});
+
+Deno.test({ name: 'strict price: the plain preview (no flags) reads price as before: a numeric string still answers would_fill', ...opts, async fn() {
+  const asNumber = await call(tierWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+  const asString = await call(tierWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '150' });
+  assertEquals(asString.status, 200);
+  assertEquals(asString.text, asNumber.text);
+  assertEquals((asString.body.would_fill as { slot_id: string }).slot_id, 's-lo');
 }});
