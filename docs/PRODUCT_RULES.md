@@ -1876,6 +1876,13 @@ building anything, and don't reopen a rule without him.
       draft picks, which have their own recap.
     - A filled claim is a buy (and a sell, when it named one) like any other, so it is in
       Activity from the moment the run commits it, and in that day's report.
+    - **The report's date opens in place into the list of days (A)** (2026-12-01, typed
+      in the Orchestrator's chat on the Design Lead's board `#call-claims-app` and
+      relayed to the Planner: "A"). A tap on the date opens, where it sits, the list of
+      days that have a report, with no gap and nothing floating over the screen. C (a
+      calendar) was not picked. Only days on which a claim filled are listed (the
+      Planner's ruling of 2026-11-30, from his "no messages for claims that didn't go
+      through").
   - **The claim composer says less: drop one, pick up one, and words only when you
     can't** (2026-12-01, typed in the Orchestrator's chat on the Design Lead's board
     `#call-claims-app` and relayed to the Planner the same day; the Planner did not hear
