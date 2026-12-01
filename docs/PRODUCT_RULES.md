@@ -2008,7 +2008,16 @@ building anything, and don't reopen a rule without him.
       - **The slot line (A)** (`#call-tier-line`): "None of your stocks is in a slot
         {symbol} fits." It names no range and no category, so it is true in every league
         and gives nothing away.
-      - Not answered yet: the equal-stakes frames (`#call-equal-open`).
+      - **The equal-stakes composer, approved** (`#call-equal-open`; the same day, typed
+        in the Orchestrator's chat and relayed: "yes"). With a slot the manager has sold
+        out of: the stock claimed, then the slot that pays as one ticked row, its name and
+        the cash it holds ("TSLA slot · $1,492.40"), then Claim. The sum is what that sale
+        brought in, a recorded figure, not a price worked out from the last close. With a
+        full roster: the list of drops. No new words.
+        In build 18 the row is information, not a choice: with more than one freed slot
+        it shows the oldest, which is the one the server uses. Choosing among them comes
+        with the server change he put after build 18.
+      - With this the whole board `#call-claims-app` is decided.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
