@@ -392,6 +392,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-walkthrough-form', 'How a walkthrough looks, and where its button sits', () => window.KSWalkthroughForm],
     ['call-claims-app', 'The claim composer and the report’s days', () => window.KSClaimsApp],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
@@ -616,6 +617,7 @@
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
+          {window.KSWalkthroughForm ? <window.KSWalkthroughForm /> : null}
           {window.KSBuyTop ? <window.KSBuyTop /> : null}
           {window.KSDraftCard ? <window.KSDraftCard /> : null}
           {window.KSQueueCard ? <window.KSQueueCard /> : null}
