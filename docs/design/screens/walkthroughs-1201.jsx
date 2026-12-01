@@ -84,17 +84,20 @@
   }
   const IBtn = ({ x }) => <span style={{ width: 36, height: 36, flex: '0 0 36px', display: 'grid', placeItems: 'center', color: 'var(--c-text-2)' }}><Icon d={INFO} size={Math.round(22 * k(x, 1.2))} width={2} /></span>;
   /** The bar he picked (C): league left, the "i" then his mark right. */
-  const Bar = ({ x }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0 10px' }}>
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', ...fs(16, x), fontWeight: 600, color: 'var(--c-text)' }}>Tier Cup<Icon d={ICON.chevron} size={13} width={2.4} /></span>
-      <span style={{ flex: 1 }} /><IBtn x={x} />
-      <span style={{ width: 36, height: 36, borderRadius: 18, background: 'var(--c-you)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>RB</span>
+  // The bar (settled by the Planner): league left and mark right in the same place on every tab; the "i" only on a tab
+  // with a walkthrough, taking space to the mark's LEFT; the league pill gives up width (it shrinks), the mark never moves.
+  const Bar = ({ x, i = true, name = 'Tier Cup' }) => (
+    <div className="wt-bar" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0 10px' }}>
+      <span className="wt-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', ...fs(16, x), fontWeight: 600, color: 'var(--c-text)', minWidth: 0, flexShrink: 1 }}><span className="wt-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{name}</span><Icon d={ICON.chevron} size={13} width={2.4} /></span>
+      <span style={{ flex: 1 }} />{i ? <IBtn x={x} /> : null}
+      <span className="wt-mark" style={{ width: 36, height: 36, flex: '0 0 36px', borderRadius: 18, background: 'var(--c-you)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>RB</span>
     </div>
   );
   const card = (children) => <div className="dr-a-card" style={{ padding: 16, display: 'grid', gap: 8, marginBottom: 12 }}>{children}</div>;
   function Backdrop({ screen, x, turn }) {
     if (screen === 'stocks') return window.KSWFStocks({ x, btn: 'c' });
     const area = (children) => <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: screen === 'draft' ? 0 : 78, padding: '0 16px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>{children}</div>;
+    if (screen === 'home') return area(<><Bar x={x} i={false} />{card(<><span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>THIS WEEK</span><b style={{ ...fs(18, x), color: 'var(--c-text)' }}>You vs Paolo M.</b></>)}{card(<span style={{ ...fs(14, x), color: 'var(--c-text-2)' }}>Your season</span>)}</>);
     if (screen === 'matchup') return area(<><Bar x={x} />{card(<><span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>WEEK 7</span><div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(16, x), color: 'var(--c-text)' }}>You</b><b className="dr-num" style={{ ...fs(22, x), color: 'var(--c-gain)' }}>+$412.30</b></div><div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(16, x), color: 'var(--c-text-2)' }}>Paolo M.</b><b className="dr-num" style={{ ...fs(22, x), color: 'var(--c-gain)' }}>+$268.10</b></div></>)}{card(<span style={{ ...fs(14, x), color: 'var(--c-text-2)' }}>NVDA · AMGN · DIS · KO</span>)}</>);
     if (screen === 'portfolio') return area(<><Bar x={x} /><b className="dr-num" style={{ ...fs(34, x), color: 'var(--c-text)', margin: '6px 0 2px' }}>$10,412.30</b><span className="dr-num" style={{ ...fs(15, x), color: 'var(--c-gain)', fontWeight: 700, marginBottom: 14 }}>+$412.30 (+4.12%)</span>{['NVDA', 'AMGN', 'DIS', 'KO'].map((s) => <div key={s} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--c-border)', ...fs(16, x) }}><b style={{ color: 'var(--c-text)' }}>{s}</b><span className="dr-num" style={{ color: 'var(--c-text-2)' }}>$2,104.10</span></div>)}</>);
     // the draft room: no tab bar; its own top row. The "i" spot is a PROPOSAL: the right end of that row.
@@ -131,7 +134,7 @@
         <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
           <OS />
           <Backdrop screen={screen} x={x} turn={turn} />
-          {screen === 'draft' ? null : <TabBar on={{ stocks: 'Stocks', matchup: 'Matchup', portfolio: 'Portfolio' }[screen]} />}
+          {screen === 'draft' ? null : <TabBar on={{ stocks: 'Stocks', matchup: 'Matchup', portfolio: 'Portfolio', home: 'Home' }[screen]} />}
           {page ? <Popup x={x} t={t} {...page} /> : null}
           <span className="ks-home-ind" style={{ zIndex: 6 }} />
         </div>
@@ -191,6 +194,19 @@
     </>
   );
 
+  function Strip({ x = AX5, i, name, label }) {
+    return (
+      <Th t="light">
+        <div role="img" aria-label={label} className="wt-strip" style={{ width: 375, boxSizing: 'border-box', padding: '0 16px', background: 'var(--c-bg)', borderRadius: 14, boxShadow: '0 0 0 1px var(--c-rim)' }}>
+          <Bar x={x} i={i} name={name} />
+        </div>
+      </Th>
+    );
+  }
+  const figPlain = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+
   // ── Stocks ──
   function CallStocks() {
     return (
@@ -201,10 +217,23 @@
           <li><b>What it covers:</b> buying while the market’s open; claiming while it’s closed, filled at the next open in waiver order; what you drop to make room; your league’s rule (your approved Create league line, word for word).</li>
           <li><b>Two halves of one thing with the claim screen:</b> the claim screen shows what you pick up and what you drop, and nothing else; this walkthrough says once what happens to the cash and when a claim fills. Nothing is said in both.</li>
           <li><b>When it opens:</b> the first time you open Stocks in a league, once its list has loaded; never over a buy or claim you’re in the middle of. The “i” in the bar brings it back at page 1.</li>
+          <li><b>The bar</b> (settled with the Planner): the “i” only on Stocks, Matchup and Portfolio, the tabs with a walkthrough; Home and League have none, since a button that opens nothing is a dead control. Your league name stays left and your mark right, in the same place on every tab; where the “i” appears it takes room to your mark’s left. Measured on the narrowest phone (375pt) at your text size: your mark sits at exactly the same spot with or without the “i” (307pt from the left). “Tier Cup” fits whole beside the “i”. A very long name ends in “…” either way: 257pt of it shows on Home and 216pt on Stocks, so the “i” costs the name 41pt and nothing else.</li>
           <Count items={[NEW.buy, NEW.claim, NEW.dropBudget, NEW.dropTiers, NEW.dropEqual, NEW.category]} />
           <li><b>Reused, word for word:</b> your budget-cap, price-tier and equal-dollars lines from Create league.</li>
           <li><b>Answer with:</b> yes to the pages, or the lines to change.</li>
         </ul>
+        <Sub>The bar with and without the “i”</Sub>
+        <Grid>{[
+          fig('bar-home', 'Home: no walkthrough, no “i”', <Phone screen="home" label="Home: league left, mark right, no info button" />),
+          fig('bar-stocks', 'Stocks: the “i” left of your mark', <Phone screen="stocks" label="Stocks: the info button sits left of the mark" />, 'Your mark is in exactly the same place on both; the “i” takes room from the league name’s side, never from the mark.'),
+          fig('bar-home-x', 'Home · your text size', <Phone x={AX5} screen="home" label="Home, largest text size" />),
+          fig('bar-stocks-x', 'Stocks · your text size', <Phone x={AX5} screen="stocks" label="Stocks, largest text size" />),
+        ]}</Grid>
+        <div style={{ display: 'grid', gap: 14, margin: '0 0 28px' }}>
+          {figPlain('strip1', 'Narrowest phone (375pt), your text size · Stocks, “Tier Cup”', <Strip i name="Tier Cup" label="Bar at 375 points, largest text size, with the info button" />)}
+          {figPlain('strip2', 'Narrowest phone, your text size · Stocks, a long league name', <Strip i name="The Friday Night Stock Pickers Club of Milan" label="Bar at 375 points, largest text size, long league name, with the info button" />, 'Measured: 216pt of a 423pt name shows, then “…”. Without the “i” (below), 257pt shows; it ends in “…” on any tab.')}
+          {figPlain('strip3', 'Narrowest phone, your text size · Home, the same long name', <Strip i={false} name="The Friday Night Stock Pickers Club of Milan" label="Bar at 375 points, largest text size, long league name, no info button" />)}
+        </div>
         {versions('Stocks', STOCKS, 'stocks')}
         <Sub>Stocks · a price-tier league with category slots, page 4</Sub>
         <Grid>{[fig('stocks-cat', 'Price tiers with category slots · page 4 of 4', <Phone screen="stocks" page={{ title: 'Stocks', lines: [LINE_TIERS, NEW.category], pic: 'tiersCat', n: 4, at: 3 }} label="Stocks walkthrough, tiers with categories, page 4" />)]}</Grid>
