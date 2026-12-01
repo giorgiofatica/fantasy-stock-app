@@ -2,26 +2,30 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "fedfaf4941610700a6ccf2f66f23243d671b5235",
-    "commitShort": "fedfaf49",
+    "commit": "b4ddea1d7fef2e26c22112d59154ffbdadb9f61f",
+    "commitShort": "b4ddea1d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "",
+    "branch": "fix/pwr-unchecked-advance-read",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "A",
-        "path": "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql"
+        "code": "M",
+        "path": "supabase/functions/process-week-results/week-advance.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/week-advance.ts"
       }
     ],
-    "timestamp": "2026-12-01T01:28:47Z",
-    "sourceHash": "sha256:2419637201e5ee6fbe7a7adc9e77bcc7ecfecdb6c89fa5e845da95fa6ffabb95",
+    "timestamp": "2026-12-01T01:40:44Z",
+    "sourceHash": "sha256:e530a2dbb4e1e0aa2726e493b5d792025003efaa3e65603297d5888e523fe158",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-30T21:05:47Z",
-    "ageHours": 4.4,
+    "ageHours": 4.6,
     "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
@@ -14798,8 +14802,8 @@
         "supabase/functions/process-week-results/index.ts:270",
         "supabase/functions/process-week-results/index.ts:351",
         "supabase/functions/process-week-results/season-completion.ts:173",
-        "supabase/functions/process-week-results/week-advance.ts:113",
-        "supabase/functions/process-week-results/week-advance.ts:377"
+        "supabase/functions/process-week-results/week-advance.ts:140",
+        "supabase/functions/process-week-results/week-advance.ts:410"
       ]
     },
     {
@@ -14812,7 +14816,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/week-advance.ts:152"
+        "supabase/functions/process-week-results/week-advance.ts:179"
       ]
     },
     {
@@ -14838,7 +14842,7 @@
         "supabase/functions/process-week-results/index.ts:367",
         "supabase/functions/process-week-results/index.ts:489",
         "supabase/functions/process-week-results/season-completion.ts:192",
-        "supabase/functions/process-week-results/week-advance.ts:131"
+        "supabase/functions/process-week-results/week-advance.ts:158"
       ]
     },
     {
@@ -26682,7 +26686,7 @@
           "edge": "e.fn.process-week-results->tbl.leagues#update",
           "detail": "current_week re-read per batch and advanced only when the batch IS the current week — so a guard-skipped week blocks advancement instead of being stepped over.",
           "files": [
-            "supabase/functions/process-week-results/week-advance.ts:152"
+            "supabase/functions/process-week-results/week-advance.ts:179"
           ]
         },
         {
@@ -28924,10 +28928,10 @@
       "supabase/functions/process-week-results/index.ts:694 -> trades.select",
       "supabase/functions/process-week-results/season-completion.ts:173 -> leagues.select",
       "supabase/functions/process-week-results/season-completion.ts:192 -> matchups.select",
-      "supabase/functions/process-week-results/week-advance.ts:113 -> leagues.select",
-      "supabase/functions/process-week-results/week-advance.ts:131 -> matchups.select",
-      "supabase/functions/process-week-results/week-advance.ts:152 -> leagues.update",
-      "supabase/functions/process-week-results/week-advance.ts:377 -> leagues.select",
+      "supabase/functions/process-week-results/week-advance.ts:140 -> leagues.select",
+      "supabase/functions/process-week-results/week-advance.ts:158 -> matchups.select",
+      "supabase/functions/process-week-results/week-advance.ts:179 -> leagues.update",
+      "supabase/functions/process-week-results/week-advance.ts:410 -> leagues.select",
       "supabase/functions/rank-top-movers/deps.ts:41 -> symbols.select",
       "supabase/functions/record-trade/index.ts:160 -> market_calendar_coverage.select",
       "supabase/functions/record-trade/index.ts:161 -> market_calendar.select",

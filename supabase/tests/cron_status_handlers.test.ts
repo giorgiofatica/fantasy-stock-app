@@ -321,6 +321,65 @@ Deno.test('process-week-results: a failed week-advance read is reported in the s
   assert(msg.includes('1 season transitions refused'), msg);
 });
 
+for (const [label, failLeague, expected] of [
+  ['the league re-read fails', true, 'week_advance_league_read_failed: conn reset'],
+  ['the week re-read fails', false, 'week_advance_matchups_read_failed: statement timeout'],
+] as const) {
+  Deno.test(`process-week-results: in-loop advance, ${label} → copied into skipped[] and counted (never a clean success)`, async () => {
+    const h = await load(PWR);
+    const fake = new Fake();
+    const leaguePatches: string[] = [];
+    const weekEnd = new Date(Date.now() - 6 * 3_600_000).toISOString();
+    const weekStart = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    fake.route = (r) => {
+      // One pending week-2 matchup in league L1.
+      if (isPendingQuery(r)) {
+        return new Response(JSON.stringify([{
+          id: 'm1', league_id: 'L1', week_number: 2, team1_user_id: 'u1', team2_user_id: 'u2',
+          team1_gain: null, team1_seed: null, team2_seed: null, week_start: weekStart, week_end: weekEnd,
+          is_playoff: false, playoff_round: null, playoff_round_number: null, bracket_position: null,
+          leagues: { id: 'L1', league_type: 'matchup', current_week: 2, num_weeks: 10, playoff_teams: 4 },
+        }]), { status: 200, headers: JSON_HEADERS });
+      }
+      // Both users snapshotted but not closed (no week_end_price): each is
+      // close_incomplete, so the matchup is refused and the loop falls through
+      // to the advance with nothing scored — the cheapest real path there.
+      if (r.method === 'GET' && r.url.pathname === '/rest/v1/week_snapshots') {
+        return new Response(JSON.stringify(['u1', 'u2'].map((u) => ({
+          user_id: u, symbol: 'AAPL', quantity: 1, week_start_price: 100, week_end_price: null, entered_mid_week: false,
+        }))), { status: 200, headers: JSON_HEADERS });
+      }
+      // The advance's league re-read (single).
+      if (r.method === 'GET' && r.url.pathname === '/rest/v1/leagues' &&
+          r.url.searchParams.get('select') === 'current_week,season_status') {
+        return failLeague
+          ? new Response(JSON.stringify({ message: 'conn reset' }), { status: 500, headers: JSON_HEADERS })
+          : new Response(JSON.stringify({ current_week: 2, season_status: 'active' }), { status: 200, headers: JSON_HEADERS });
+      }
+      // The advance's week re-read.
+      if (r.method === 'GET' && r.url.pathname === '/rest/v1/matchups' && r.url.searchParams.get('week_number') === 'eq.2') {
+        return new Response(JSON.stringify({ message: 'statement timeout' }), { status: 500, headers: JSON_HEADERS });
+      }
+      if (r.method === 'PATCH' && r.url.pathname === '/rest/v1/leagues') leaguePatches.push(r.url.search);
+      // Any price lookup: nothing priced (the snapshots carry the scoring prices).
+      if (!r.url.pathname.startsWith('/rest/v1/')) {
+        return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+      }
+      return undefined;
+    };
+    const res = await run(fake, () => call(h));
+    assertEquals(res.status, 200);
+    assertEquals(leaguePatches, [], 'nothing advanced');
+    const body = await res.json();
+    const reasons = body.skipped.map((s: { reason: string }) => s.reason);
+    // Exactly the path intended: the matchup refused, then the advance refused.
+    assertEquals(reasons, ['unscoreable_participant_no_close_price', expected]);
+    const msg = fake.row(PWR)!.error_message!;
+    assert(msg.includes('processed 0 matchups'), msg);
+    assert(msg.includes('1 season transitions refused'), msg);
+  });
+}
+
 for (const [label, team2Gain, attempts] of [
   ['a half-written non-bye game keeps it open: no transition attempted', null, false],
   ['both halves written: the transition is attempted', -0.5, true],

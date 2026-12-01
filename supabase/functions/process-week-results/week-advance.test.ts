@@ -153,7 +153,7 @@ Deno.test('isMatchupScored: nothing written -> not scored, bye or not', () => {
 
 Deno.test('weekCompletion: a half-written non-bye matchup keeps the week open, and is named', () => {
   const c = weekCompletion([scored('a'), halfScored('h'), byeScored('bye')]);
-  assertEquals(c, { complete: false, total: 3, unscored: 1, halfScored: ['h'] });
+  assertEquals(c, { complete: false, total: 3, unscored: 1, halfScored: ['h'], playoffWithoutOpponent: [] });
 });
 
 Deno.test('weekCompletion: a scored bye does not keep the week open', () => {
@@ -162,6 +162,88 @@ Deno.test('weekCompletion: a scored bye does not keep the week open', () => {
 
 Deno.test('weekCompletion: a week with no rows is NOT complete (absence is not evidence)', () => {
   assertEquals(weekCompletion([]).complete, false);
+});
+
+// ---------------------------------------------------------------------------
+// Playoff rows: a NULL team2 is a placeholder, never a bye
+// (bye = team2_user_id IS NULL AND NOT is_playoff, playoff-progression.ts)
+// ---------------------------------------------------------------------------
+
+const po = (row: WeekRow, round = 1): WeekRow => ({ ...row, is_playoff: true, playoff_round_number: round });
+/** Round-2 row: the bye seed waiting for its feeder's winner (no gain). */
+const placeholder = (id: string): WeekRow => po({ id, team1_user_id: 'seed1', team2_user_id: null, team1_gain: null, team2_gain: null }, 2);
+/** Pre-DEFECT 4 walkover shape: a result with no opponent. isByeWeek is false on a
+ * playoff row, so the old scorer wrote team2_gain too; both variants are covered. */
+const legacyWalkover = (id: string, team2Gain: number | null): WeekRow =>
+  po({ id, team1_user_id: 'seed1', team2_user_id: null, team1_gain: 3, team2_gain: team2Gain }, 2);
+
+Deno.test('isMatchupScored: a playoff row with no opponent is NEVER scored, gain or not', () => {
+  assertEquals(isMatchupScored(placeholder('p')), false);
+  assertEquals(isMatchupScored(legacyWalkover('w', 0)), false);
+  assertEquals(isMatchupScored(legacyWalkover('w', null)), false);
+});
+
+Deno.test('isMatchupScored: a playoff row with both teams and both gains is scored', () => {
+  assert(isMatchupScored(po(scored('s'))));
+  assertEquals(isMatchupScored(po(halfScored('h'))), false);
+});
+
+Deno.test('weekCompletion: a playoff placeholder with no opponent and no gain holds the week open', () => {
+  const c = weekCompletion([po(scored('s'), 2), placeholder('p')]);
+  assertEquals(c.complete, false);
+  assertEquals(c.playoffWithoutOpponent, []); // waiting, not refused
+});
+
+Deno.test('weekCompletion: a legacy playoff result with no opponent holds the week open and is named', () => {
+  const c = weekCompletion([po(scored('s'), 2), legacyWalkover('w', 0)]);
+  assertEquals(c.complete, false);
+  assertEquals(c.playoffWithoutOpponent, ['w']);
+});
+
+Deno.test('decideMissedWeekAdvance: a legacy playoff walkover is REFUSED by name, a placeholder waits', () => {
+  const ctx = { seasonStatus: 'playoffs', currentWeek: 12, numWeeks: 10, playoffWeeks: 3 };
+  assertEquals(decideMissedWeekAdvance(ctx, [po(scored('s'), 2), legacyWalkover('w', 0)]), {
+    kind: 'refuse', reason: 'week_playoff_result_without_opponent: week 12 matchups w',
+  });
+  assertEquals(decideMissedWeekAdvance(ctx, [po(scored('s'), 2), placeholder('p')]), { kind: 'wait' });
+  // No legitimately scored no-opponent playoff row exists (isScoreableNow never
+  // selects one): a fully played round still advances.
+  assertEquals(decideMissedWeekAdvance(ctx, [po(scored('a'), 2), po(scored('b'), 2)]), { kind: 'advance' });
+});
+
+Deno.test('advanceAfterBatch: a playoff week holding a legacy walkover or a placeholder does not advance', async () => {
+  for (const extra of [legacyWalkover('w', 0), placeholder('p')]) {
+    const sb = fakeSupabase({
+      leagueRow: leagueAt(11, 'playoffs'),
+      weekRows: () => ({ data: [po(scored('s1')), extra], error: null }),
+    }, { L: 11 });
+    const { d } = deps();
+    const batch: BatchRow[] = [{ id: 's1', is_playoff: true, playoff_round_number: 1, team1_user_id: 'a', team2_user_id: 'b' }];
+    await quiet(() => advanceAfterBatch(sb, args({ weekNumber: 11, batch }), d));
+    assertEquals(sb.updates(), [], `advanced past ${extra.id}`);
+    assertEquals(sb.state.L, 11);
+  }
+});
+
+Deno.test('healMissedWeekAdvances: a regular bye still never blocks; a playoff placeholder does', async () => {
+  const sb = fakeSupabase({
+    leagueList: () => ({
+      data: [
+        { id: 'R', season_status: 'active', current_week: 3, num_weeks: 10, playoff_teams: 4 },
+        { id: 'P', season_status: 'playoffs', current_week: 11, num_weeks: 10, playoff_teams: 8 },
+      ],
+      error: null,
+    }),
+    weekRows: (l, w) => ({
+      data: l === 'R'
+        ? (w === 3 ? [scored('m'), byeScored('bye')] : [unscored('n')])
+        : [po(scored('q1')), placeholder('p')],
+      error: null,
+    }),
+  }, { R: 3, P: 11 });
+  const refusals = await quiet(() => healMissedWeekAdvances(sb, null, () => 3));
+  assertEquals(refusals, []);
+  assertEquals(sb.state, { R: 4, P: 11 });
 });
 
 // ---------------------------------------------------------------------------

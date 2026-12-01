@@ -59,17 +59,41 @@ function present(v: unknown): boolean {
 
 /**
  * A game is scored only when BOTH halves are written: team1_gain is set AND
- * (it is a bye — no team2 — OR team2_gain is set). Same predicate as the
- * claims reset. A bye's team2_gain stays NULL by design (index.ts writes
- * `team2_gain: isByeWeek ? null : team2Gain`), so it must not hold a week open.
+ * (it is a regular-season bye OR team2 is present with team2_gain set). Same
+ * both-halves rule as the claims reset.
+ *
+ * The bye exception is keyed on `team2_user_id IS NULL AND NOT is_playoff`,
+ * never on the NULL team2 alone (CLAUDE.md "overloaded NULLs are type tags";
+ * the discriminator is documented at playoff-progression.ts, bye_no_result):
+ * - a regular-season bye's team2_gain stays NULL by design (index.ts writes
+ *   `team2_gain: isByeWeek ? null : team2Gain`, with
+ *   `isByeWeek = !matchup.team2_user_id && !matchup.is_playoff`), so it must
+ *   not hold a week open;
+ * - a playoff row with a NULL slot is a placeholder awaiting its feeder's
+ *   winner. isScoreableNow never selects one for scoring (DEFECT 4), and top
+ *   seeds' byes are not rows: the bye seed waits in a round-2 row whose other
+ *   slot is NULL until the feeder advances. So the current scorer cannot
+ *   produce a SCORED playoff row without an opponent; one that exists is
+ *   legacy (pre-DEFECT 4 walkover) or hand-written, and is not trusted.
  */
 export function isMatchupScored(r: WeekRow): boolean {
-  return present(r.team1_gain) && (!present(r.team2_user_id) || present(r.team2_gain));
+  if (!present(r.team1_gain)) return false;
+  if (r.is_playoff === true) return present(r.team2_user_id) && present(r.team2_gain);
+  return !present(r.team2_user_id) || present(r.team2_gain);
 }
 
 /** team1 written, a real opponent, team2 not written: the partial state. */
 export function isHalfScored(r: WeekRow): boolean {
   return present(r.team1_gain) && present(r.team2_user_id) && !present(r.team2_gain);
+}
+
+/**
+ * A playoff row carrying a result but no opponent. The current scorer cannot
+ * write one (see isMatchupScored), so it is refused by name, never counted as
+ * a finished game nor left to wait silently.
+ */
+export function isScoredPlayoffWithoutOpponent(r: WeekRow): boolean {
+  return r.is_playoff === true && present(r.team1_gain) && !present(r.team2_user_id);
 }
 
 export interface WeekCompletion {
@@ -79,6 +103,8 @@ export interface WeekCompletion {
   unscored: number;
   /** Ids of rows that are half-written (never re-selected by the pending query). */
   halfScored: string[];
+  /** Ids of playoff rows with a result but no opponent (legacy or hand-written). */
+  playoffWithoutOpponent: string[];
 }
 
 /**
@@ -92,6 +118,7 @@ export function weekCompletion(rows: WeekRow[]): WeekCompletion {
     total: rows.length,
     unscored,
     halfScored: rows.filter(isHalfScored).map((r) => r.id),
+    playoffWithoutOpponent: rows.filter(isScoredPlayoffWithoutOpponent).map((r) => r.id),
   };
 }
 
@@ -327,6 +354,12 @@ export function decideMissedWeekAdvance(ctx: HealLeagueContext, rows: WeekRow[])
   const c = weekCompletion(rows);
   if (c.halfScored.length > 0) {
     return { kind: 'refuse', reason: `week_half_scored: week ${ctx.currentWeek} matchups ${c.halfScored.join(',')}` };
+  }
+  if (c.playoffWithoutOpponent.length > 0) {
+    return {
+      kind: 'refuse',
+      reason: `week_playoff_result_without_opponent: week ${ctx.currentWeek} matchups ${c.playoffWithoutOpponent.join(',')}`,
+    };
   }
   if (!c.complete) return { kind: 'wait' };
 
