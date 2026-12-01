@@ -142,7 +142,7 @@
         <ul className="b-inv__notes">
           <li><b>The open slot is shown, not left out.</b> Where a slot you sold out of pays, it sits under the stock as a row of its own, ticked: “TSLA slot” and its cash. It isn’t a choice, it’s what pays, so one glance reads: AMGN, from the TSLA slot, Claim. With several such slots (build 18), the one that pays (the oldest) is the row.</li>
           <li><b>A full roster</b> still shows the stocks you could drop, nothing picked until you tap.</li>
-          <li><b>No new words:</b> “TSLA slot” is the trade review’s own; the cash is a figure. <b>Answer with:</b> yes, or what still needs a caption to read.</li>
+          <li><b>No new words:</b> “TSLA slot” is the trade review’s own; the cash is a figure. <b>Decided 2026-12-01:</b> yes.</li>
         </ul>
         <Grid>{[
           fig('e1', 'One slot sold out of', <C league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes: AMGN, paid from the TSLA slot, Claim" />),
@@ -162,5 +162,6 @@
   window.KSBudgetNounArchived = () => <CallNoun />;
   window.KSTierLine = () => null;
   window.KSTierLineArchived = () => <CallTier />;
-  window.KSEqualOpen = () => <CallEqual />;
+  window.KSEqualOpen = () => null;
+  window.KSEqualOpenArchived = () => <CallEqual />;
 })();

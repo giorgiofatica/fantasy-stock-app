@@ -392,12 +392,10 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-equal-open', 'Equal stakes at a glance', () => window.KSEqualOpen],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
-    ['call-claims-app', 'The claim composer and the report’s days', () => window.KSClaimsApp],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
     ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
@@ -407,6 +405,8 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-equal-open', title: 'Equal stakes at a glance', decision: 'Yes: each phone reads alone \u2014 the stock, the slot that pays as a ticked row ("TSLA slot" and its cash; the oldest when there are several in build 18), Claim; a full roster shows the drops.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSEqualOpenArchived },
+    { id: 'call-claims-app', title: 'The claim composer and the report\u2019s days', decision: 'Composer: "yes, C." (a drop only when needed, no "From your budget", case 3\u2019s line above the drops). Day picker: "A" (opens in place; C not picked). Words settled on #call-claims-short, #call-budget-noun, #call-tier-line, #call-equal-open.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsAppArchived },
     { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },
     { id: 'call-budget-noun', title: 'What replaces \u201cbudget left\u201d', decision: 'A: "remaining budget", in all four places on main (costsMoreThanBudget, overBudget, draftRoom over_budget, budgetLeftAfter: "Remaining budget after") and case 3\u2019s line. B ("remaining balance") not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSBudgetNounArchived },
     { id: 'call-tier-line', title: 'The line when no drop makes room', decision: 'A: "None of your stocks is in a slot {symbol} fits." in every league with slot rules (true whatever blocked it). B (naming the category) not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSTierLineArchived },

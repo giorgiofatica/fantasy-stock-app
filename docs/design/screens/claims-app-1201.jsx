@@ -372,6 +372,6 @@
   }
 
   window.KSComposer = Composer;
-  window.KSClaimsApp = () => <CallClaimsApp />;
-  window.KSClaimsAppArchived = () => null;
+  window.KSClaimsApp = () => null;
+  window.KSClaimsAppArchived = () => <CallClaimsApp archived decidedNote={<><b>Decided 2026-12-01:</b> the composer, “yes, C.” (a drop only when one is needed, no “From your budget”, case 3’s line above the drops); the day picker, “A” (the date opens in place into its list; C not picked). Its can’t-claim words were reopened and settled on #call-claims-short (B), #call-budget-noun (A, “remaining budget”), #call-tier-line (A) and #call-equal-open (yes).</>} />;
 })();
