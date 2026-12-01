@@ -38,9 +38,9 @@
           <li><b>A:</b> every stock you hold is offered as a drop. Pick one that falls short and a line names both: “{SHORT_A}” (NEW). Claim greys until you pick one that covers it.</li>
           <li><b>B:</b> only the drops that would cover it are offered, as a price-tier league offers only the drops that make room. Nothing to explain after a tap; a line only when no single drop covers it: “{NONE_B}” (NEW). <b>Rare:</b> if the server’s check when you review says no after all (a price moved), the drop you picked shows A’s line, the same words: “Selling DIS won’t cover AMGN.” A stock you hold with no last-close price is still offered, never hidden.</li>
           <li><b>Recommended: B</b> (the Planner’s, and mine): you can’t pick a drop that fails, so there’s nothing to read in the usual case. It needs the server to say which drops cover the stock, not only the one picked: the Planner’s to arrange.</li>
-          <li>Neither says “budget left”. <b>Answer with:</b> A or B, and yes to its line.</li>
+          <li><b>Decided 2026-12-01:</b> B, only the drops that cover it; “Selling any one stock won’t cover AMGN.” when none does, and A’s line only as the rare fallback at review. A not picked.</li>
         </ul>
-        <Sub>A beside B</Sub>
+        <Sub>B picked, A not picked</Sub>
         <Grid>{[
           fig('sa', 'A · every drop; KO falls short', <C list={FULL} picked={1} over={SHORT_A} label="Composer A: KO picked, doesn't cover AMGN" />),
           fig('sb', 'B · only the drops that cover AMGN', <C list={COVER} label="Composer B: only DIS and COST offered" />, 'KO and PYPL aren’t offered: their sale wouldn’t cover AMGN.'),
@@ -92,9 +92,9 @@
           <li><b>A: “remaining budget”</b> (recommended: a budget league already calls it your budget, so the word you know stays). <b>B: “remaining balance”</b> (your example).</li>
           <li><b>Where it changes:</b> the four places in the table, each with its replacement, plus the claim screen’s line when a spot is open but the stock costs too much (case 3), which is the first sentence below.</li>
           <li><b>Not touched:</b> “{'{amount}'} of your budget is left to spend.” on Portfolio doesn’t use the phrase, so it stays unless you pull it in.</li>
-          <li><b>Answer with:</b> A or B.</li>
+          <li><b>Decided 2026-12-01:</b> A, “remaining budget”, in all four places and in case 3’s line. B (“remaining balance”) not picked.</li>
         </ul>
-        <Sub>The four places: today, A, B</Sub>
+        <Sub>The four places: today, A (picked), B (not picked)</Sub>
         <div style={{ overflowX: 'auto', margin: '0 0 28px' }}>{figPlain('tbl', 'Every “budget left” on main', <Table />)}</div>
         <Sub>The claim screen’s case 3 with each</Sub>
         <Grid>{[
@@ -117,9 +117,9 @@
           <li><b>A, one line for every league:</b> “{TIER_A}” (NEW). It is true whatever blocked the claim (a price range, a category, both, or no slot fitting AMGN at all), because it says only what the server knows: none of your stocks sits in a slot AMGN fits.</li>
           <li><b>B, naming the category, only where it’s certainly the reason:</b> “{TIER_B}” (NEW). Only in a league whose slots have categories and no price ranges, and only when AMGN is on the league’s list (its row already shows Healthcare); in every other case A shows.</li>
           <li><b>Not drawn, and why:</b> a line naming a price range (“a $100–$200 slot”) can’t be made true with what the app holds: with a full roster it doesn’t know which range AMGN needs without working the fit out itself, which it may not. It would need the server to return AMGN’s slot or the reason; that’s the Planner’s to decide. And “no slot in this league fits AMGN at all” can’t be told apart by the server today; A stays true there.</li>
-          <li><b>Recommended: A</b>: one line, always true, no server change. <b>Answer with:</b> A or B (B always falls back to A).</li>
+          <li><b>Decided 2026-12-01:</b> A, “None of your stocks is in a slot AMGN fits.”, in every league with slot rules. B not picked.</li>
         </ul>
-        <Sub>A beside B</Sub>
+        <Sub>A picked, B not picked</Sub>
         <Grid>{[
           fig('ta', 'A · any league with slot rules', <C league="tier" none={TIER_A} label="Composer, no drop makes room, line A" />),
           fig('tb', 'B · a category league, AMGN on its list', <C league="tier" none={TIER_B} label="Composer, no drop makes room, line B" />),
@@ -156,8 +156,11 @@
     );
   }
 
-  window.KSClaimsShort = () => <CallShort />;
-  window.KSBudgetNoun = () => <CallNoun />;
-  window.KSTierLine = () => <CallTier />;
+  window.KSClaimsShort = () => null;
+  window.KSClaimsShortArchived = () => <CallShort />;
+  window.KSBudgetNoun = () => null;
+  window.KSBudgetNounArchived = () => <CallNoun />;
+  window.KSTierLine = () => null;
+  window.KSTierLineArchived = () => <CallTier />;
   window.KSEqualOpen = () => <CallEqual />;
 })();

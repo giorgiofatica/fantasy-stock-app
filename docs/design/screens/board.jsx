@@ -392,9 +392,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-claims-short', 'A drop that doesn’t cover the stock', () => window.KSClaimsShort],
-    ['call-budget-noun', 'What replaces “budget left”', () => window.KSBudgetNoun],
-    ['call-tier-line', 'The line when no drop makes room', () => window.KSTierLine],
     ['call-equal-open', 'Equal stakes at a glance', () => window.KSEqualOpen],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -410,6 +407,9 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },
+    { id: 'call-budget-noun', title: 'What replaces \u201cbudget left\u201d', decision: 'A: "remaining budget", in all four places on main (costsMoreThanBudget, overBudget, draftRoom over_budget, budgetLeftAfter: "Remaining budget after") and case 3\u2019s line. B ("remaining balance") not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSBudgetNounArchived },
+    { id: 'call-tier-line', title: 'The line when no drop makes room', decision: 'A: "None of your stocks is in a slot {symbol} fits." in every league with slot rules (true whatever blocked it). B (naming the category) not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSTierLineArchived },
     { id: 'call-walkthrough-form', title: 'How a walkthrough looks, and where its button sits', decision: '"pop up A, info C". A: the walkthrough is the existing info popup (a line and a picture per page, dots, x). C: the "i" in the top bar, left of his mark (over the recommended D). How C fits the same-bar rule (only on tabs with a walkthrough? the draft room\u2019s spot) is with the Planner.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkthroughFormArchived },
     { id: 'call-crest-bear', title: 'The worst-week bear', decision: '"B". The worst-week bear is the friendly face, drawn new for us in our honey and dark brown (his picture was a reference for the character only). A, the walking bear, not picked.', date: '2026-11-26', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestBearArchived },
     { id: 'call-crest-nameless', title: 'Crests where no name is beside them', decision: '"crests where no name is beside them B with names". B: Members on the pre-draft Home shows each crest with the manager\u2019s first name under it (yours first, in your colour). A (crests alone) not picked. Your mark top right takes your crest; the invite arrival and takeover landing keep today\u2019s mark; the draft-order "i" picture keeps example initials. No new words.', date: '2026-11-25', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestNamelessArchived },
