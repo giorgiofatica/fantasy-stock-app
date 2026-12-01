@@ -558,14 +558,14 @@ export function StockSheetBody({
     return (
       <ClaimComposer
         symbol={symbol.toUpperCase()}
+        companyName={data.companyName ?? knownName}
         leagueId={sheetLeague.id}
         leagueName={data.leagueName ?? ''}
         stakeMode={sheetLeague.stake_mode}
-        price={data.price}
+        names={ledgerState.ledger?.symbol_names ?? {}}
         holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
         rosterFull={rosterFull}
         rows={claimRows}
-        calendar={marketCalendar}
         onClose={onDone}
       />
     );

@@ -25,7 +25,7 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
 import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { radius, space } from '@/constants/tokens';
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
+import { CLAIM_COPY } from '@/lib/claims/copy';
 import { claimLocked, dragTarget, fillLabel, moveItem, myWaiverPlace, type PendingClaim } from '@/lib/claims/claims';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { useWaiverOrder } from '@/lib/claims/useClaims';
@@ -97,9 +97,10 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
             busy={state.busy}
             lockedOf={(c) => claimLocked(c, marketCalendar, now)}
             subFor={(c) => {
-              const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : fixedStake ? CLAIM_COPY_PENDING.g4OpenProceeds : CLAIM_COPY.fromBudget;
+              // A claim paid from a freed slot (a per-slot league, no stock named) says only when it fills: the slot is the server's to pick at the run.
+              const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : fixedStake ? null : CLAIM_COPY.fromBudget;
               const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt);
-              return when ? `${fund} · ${CLAIM_COPY.fillsShort(when)}` : fund;
+              return [fund, when ? CLAIM_COPY.fillsShort(when) : null].filter(Boolean).join(' · ');
             }}
             onReorder={(symbols) => void reorder(symbols)}
             onCancel={(symbol) => void cancel(symbol)}

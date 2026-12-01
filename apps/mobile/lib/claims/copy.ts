@@ -18,8 +18,6 @@ export const CLAIM_COPY = {
   claimedFills: (when: string) => `Claimed · fills ${when}`,
   /** A cut of the line above, only when no calendar or next open names the time. */
   claimedNoTime: 'Claimed',
-  /** The composer's button. */
-  claimFills: (when: string) => `Claim · fills ${when}`,
   pendingLabel: 'PENDING',
   noClaimsPending: 'No claims pending.',
   cancel: 'Cancel',
@@ -32,20 +30,11 @@ export const CLAIM_COPY = {
   waiverRowAfter: (total: number) => ` of ${total} in the waiver order`,
   moveUp: 'Move up',
   moveDown: 'Move down',
-  // The composer (the trade review, re-labelled).
-  composerTitle: (symbol: string) => `Claim ${symbol}`,
-  buyRow: 'Buy',
-  priceRow: 'Price',
-  openingPrice: (weekday: string) => `${weekday}’s opening price`,
-  lastCloseRow: 'Last close',
-  paidByLabel: 'PAID BY',
-  holdingAtClose: (shares: string, value: string, day: string) => `${shares} sh · ${value} at ${day} close`,
-  asOfRow: 'As of',
-  asOfClose: (weekday: string) => `${weekday}’s close`,
+  // The composer (fewer words, Giorgio 2026-12-01): a pick-up row, the drops, "Claim"; words only where you cannot.
+  freedSlot: (symbol: string) => `${symbol} slot`,
   fivePending: '5 claims pending. Cancel one to claim another.',
   /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
   claimsProcessing: 'Claims are being processed. Try again in a minute.',
-  buyOne: (symbol: string) => `1 ${symbol}`,
   marketOpenJustBuy: "Market's open: just buy it",
   // League › Activity and the Claims report.
   activity: 'Activity',
@@ -58,14 +47,11 @@ export const CLAIM_COPY = {
 
 /** NOT APPROVED. Placeholders only; the words are the Planner's and the Design Lead's to settle with Giorgio. */
 export const CLAIM_COPY_PENDING = {
-  /** G1: a tier or category league, where the server cannot yet say which sale frees a fitting slot. No "+" or Claim opens the composer there; this is the composer's fallback if it is reached. */
-  g1Unavailable: 'Claims are not available in this league yet.',
-  /** G2: nothing can pay for this claim. */
-  g2NothingToPay: 'Nothing can pay for this claim.',
-  /** G4: a fixed-stake claim paid from open sale proceeds or an empty slot, naming no stock to sell. */
-  g4OpenProceeds: 'From open proceeds',
-  /** G3: the Buy line in a per-slot league: no figure worked out from the last close, neither shares nor dollars. Neutral until the board. */
-  g3PerSlotBuy: (symbol: string) => symbol,
+  /** G2 (the Orchestrator's relay of the redraw): a tier or category league where no drop makes room. At the choice, with Claim greyed. Awaiting his yes. */
+  g2NoRoom: (symbol: string) => `None of your stocks can make room for ${symbol}.`,
+  /** Board B only: the section headers over the pick-up row and the drops (SHOW_ADD_DROP_TAGS, off until he picks A or B). */
+  bAdd: 'ADD',
+  bDrop: 'DROP',
   /** League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
   g6ActivityLoadFailed: "Your league's activity didn't load.",
   /** G6: the Claims report did not load. */

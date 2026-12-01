@@ -1,14 +1,21 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 /**
- * ClaimComposer: the claim, inside the stock sheet (board #call-stocks-tab-lists, section 4; the October plan: "the 3e trade review,
- * re-labelled"). The league and the close button; "Claim AMGN"; what is bought, when it prices (the next open's day), the last close;
- * PAID BY (the budget or a held stock, a tap opens the choices); As of; and "Claim · fills Mon 9:30 AM ET" in the claim's rust. The 6th
- * claim shows the October refusal above a disabled button. The close button closes the sheet without claiming; nothing asks first.
+ * ClaimComposer: the claim, inside the stock sheet. REDRAWN 2026-12-01 on Giorgio's ruling ("far too many words": a fantasy manager knows
+ * you drop one to pick up another; the app speaks up only where you CAN'T). Board #call-claims-app (design/claims-composer-1201):
  *
- * WHAT CAN PAY comes from ONE function (lib/claims/composer.ts `eligibleSales`). In a tier or category league it says "unavailable" (G1)
- * and no "+" or Claim opens this screen there; the state is drawn here only so a stray open is never a dead end. The "Fits" row the board
- * draws belongs to a tier league, so it arrives with G1. The Buy line carries no share count (G3: the server gives no figure for it, and
- * the app does not estimate one). Two claims may name the same sale: nothing here blocks it.
+ *   the league and the close button
+ *   the PICK-UP row: a "+" in the claim's colour, the disc, the symbol and the company
+ *   the DROP choices: your own holdings. The one chosen carries a "−" in the loss colour, the others an empty circle, a tap picks another.
+ *     "From your budget" (a budget league) is a choice too, TICKED when chosen. A freed slot (a per-slot league) reads "{symbol} slot":
+ *     the ONE the server will use (the oldest open proceeds), never a list it cannot honour.
+ *   "Claim"
+ *
+ * No title, no Buy / Price / Last close / PAID BY / As-of rows, no amounts, no "fills ..." on the button (that line lives on the claim in
+ * Claims), and no "1 AMGN" anywhere. Words only where you cannot: at the choice, with Claim greyed. The ADD / DROP headers of board B sit
+ * behind SHOW_ADD_DROP_TAGS (off, A, until he picks).
+ *
+ * WHAT CAN PAY comes from ONE function (lib/claims/composer.ts `eligibleSales`). Two claims may name the same drop: nothing here blocks it.
+ * In a tier or category league it says "unavailable" (G1) and no "+" or Claim opens this screen there.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -20,51 +27,49 @@ import { Text } from '@/components/sp/Text';
 import { TickerBadge } from '@/components/sp/gn/TickerBadge';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
-import { formatMoney } from '@/components/sp/logic/money';
 import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
-import { weekdayOfDate, etDateOfInstant } from '@/lib/claims/claims';
-import { buyValue, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
+import { SHOW_ADD_DROP_TAGS, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFit, type ClaimFunding } from '@/lib/claims/composer';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
-import { keepMoney, keepShares, keepTime } from '@/lib/game/keepDots';
-import { formatShares } from '@/lib/money/formatShares';
+import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
-import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
 import { fetchPreview } from '@/lib/money/recordTrade';
 import { previewBody } from '@/lib/money/tradeBodies';
-import { lastSessionBefore, lastSessionDayWord } from '@/lib/stocks/topMovers';
-import { useSheetPrices } from '@/lib/stocks/useRowPrices';
-import { usablePrice } from '@/lib/game/queueRow';
-import type { MarketCalendarSession } from '@/lib/time/marketWeek';
 
 /** The composer's text follows Dynamic Type to 1.6× (the sheet's ceiling). */
 const TEXT_MAX_SCALE = 1.6;
+/** The mark's disc and the row's lead disc (the ticker badge's own size is 40). */
+const MARK = 24;
+const LEAD = 40;
 
 export interface ClaimComposerProps {
   symbol: string;
+  /** The company's name as the sheet knows it; the pick-up row's second line. */
+  companyName: string | null;
   leagueId: string;
   leagueName: string;
   stakeMode: string | null | undefined;
-  /** The stock's current price (while the market is closed, the last close). Null: the line is left off, never guessed. */
-  price: number | null;
   holdings: readonly { symbol: string; quantity: number }[];
+  /** Company names by symbol (the league ledger's), for the drops' second line. */
+  names: Readonly<Record<string, string>>;
   rosterFull: boolean;
   rows: ClaimRows;
-  calendar: readonly MarketCalendarSession[];
+  /** The server's per-choice answers (sale_fit / budget_fit), once the preview carries them. */
+  fit?: ClaimFit | null;
   /** Closes without claiming, and after a claim that went in. */
   onClose: () => void;
 }
 
-export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, holdings, rosterFull, rows, calendar, onClose }: ClaimComposerProps) {
+export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, rows, fit = null, onClose }: ClaimComposerProps) {
   const { colors } = useTheme();
-  // fixed_notional: whether open sale proceeds or an empty slot can pay without naming a stock (the server's preview). undefined = reading.
-  const [openFunding, setOpenFunding] = useState<boolean | undefined>(stakeMode === 'fixed_notional' ? undefined : false);
+  // fixed_notional: the ONE freed slot the server will use, the oldest open proceeds (preview sources[0]). undefined = reading, null = none.
+  const [freed, setFreed] = useState<string | null | undefined>(stakeMode === 'fixed_notional' ? undefined : null);
   useEffect(() => {
     if (stakeMode !== 'fixed_notional') return;
     let live = true;
     void fetchPreview(previewBody(leagueId)).then((p) => {
-      if (live) setOpenFunding(!!p && p.stakeMode === 'fixed_notional' && (p.sources.length > 0 || p.unfilledSlots > 0));
+      if (live) setFreed(p && p.stakeMode === 'fixed_notional' ? (p.sources[0]?.symbol ?? null) : null);
     });
     return () => {
       live = false;
@@ -72,27 +77,17 @@ export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, 
   }, [leagueId, stakeMode]);
 
   const eligible = useMemo(
-    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, openFunding: openFunding === true }, symbol),
-    [rows.mode, stakeMode, holdings, rosterFull, openFunding, symbol],
+    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlot: freed ?? null, fit }, symbol),
+    [rows.mode, stakeMode, holdings, rosterFull, freed, fit, symbol],
   );
   const options = eligible.kind === 'ready' ? eligible.options : [];
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const chosen: ClaimFunding | null = options.find((o) => fundingKey(o) === pickedKey) ?? defaultFunding(options);
-  const [choosing, setChoosing] = useState(false);
-  // With nothing preselected the choices are open: there is no word for "choose", and nothing is picked for the manager.
-  const listOpen = choosing || (chosen === null && options.length > 0);
-
-  const quoteOf = useSheetPrices(options.flatMap((o) => (o.kind === 'sale' ? [o.symbol] : [])));
-  const last = lastSessionBefore(new Date(), calendar);
-  const shortDay = lastSessionDayWord(last);
-  const longDay = weekdayOfDate(last?.sessionDate);
-  const openDay = weekdayOfDate(rows.nextOpenAt ? etDateOfInstant(rows.nextOpenAt) : null);
-  const when = marketOpensLabel(rows.nextOpenAt);
 
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pendingCount = rows.claims.state.claims.length;
-  const gate = composerGate(pendingCount, chosen, sending || openFunding === undefined || !when);
+  const gate = composerGate(pendingCount, chosen, sending || freed === undefined);
 
   const submit = async () => {
     if (!chosen || !gate.canSubmit) return;
@@ -110,20 +105,20 @@ export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, 
   const footer = (
     <>
       {panel ? <WarnPanel text={panel} /> : null}
-      {/* "Couldn't reach trading..." comes with Try again (the plan, point 13): the same claim, sent again. */}
+      {/* "Couldn't reach trading..." comes with Try again (plan point 13): the same claim, sent again. */}
       {refusal === COPY.cantReach ? <Button label={COPY.tryAgain} variant="secondary" fullWidth disabled={sending} onPress={() => void submit()} testID="claim-composer-retry" /> : null}
-      <Button
-        label={when ? keepTime(CLAIM_COPY.claimFills(when)) : CLAIM_COPY.claim}
-        variant="claim"
-        fullWidth
-        disabled={!gate.canSubmit || eligible.kind !== 'ready'}
-        status={sending ? 'loading' : 'idle'}
-        onPress={() => void submit()}
-        testID="claim-composer-submit"
-      />
-      <Text variant="caption" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" style={styles.center}>{COPY.alpacaCredit}</Text>
+      <Button label={CLAIM_COPY.claim} variant="claim" fullWidth disabled={!gate.canSubmit} status={sending ? 'loading' : 'idle'} onPress={() => void submit()} testID="claim-composer-submit" />
     </>
   );
+
+  const nameOf = (sym: string) => cleanCompanyName(names[sym]) || null;
+  // The words, where you cannot: the reason sits at the choice.
+  const cant =
+    eligible.kind === 'nothing' && eligible.why === 'budget'
+      ? COPY.costsMoreThanBudget(symbol)
+      : eligible.kind === 'nothing' && eligible.why === 'room'
+        ? CLAIM_COPY_PENDING.g2NoRoom(symbol)
+        : null;
 
   return (
     <SheetBody contentContainerStyle={styles.scrollContent} footerStyle={styles.footer} footer={footer}>
@@ -134,100 +129,130 @@ export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, 
             <Icon name="close" size="body" tone="text2" />
           </Pressable>
         </View>
-        <Text variant="title" accessibilityRole="header" style={styles.extraBold}>{CLAIM_COPY.composerTitle(symbol)}</Text>
 
-        <View>
-          <Row label={CLAIM_COPY.buyRow} value={buyValue(stakeMode, symbol).text} />
-          {openDay ? <Row label={CLAIM_COPY.priceRow} value={CLAIM_COPY.openingPrice(openDay)} /> : null}
-          {price != null && shortDay ? <Row label={CLAIM_COPY.lastCloseRow} value={`${formatMoney(price)} · ${shortDay}`} /> : null}
-        </View>
+        {SHOW_ADD_DROP_TAGS ? <Tag text={CLAIM_COPY_PENDING.bAdd} /> : null}
+        <Line
+          mark="add"
+          lead={<TickerBadge symbol={symbol} />}
+          title={symbol}
+          sub={cleanCompanyName(companyName) || null}
+          label={`${symbol}${companyName ? `, ${cleanCompanyName(companyName)}` : ''}`}
+          testID="claim-pickup"
+        />
 
-        {openFunding === undefined ? (
+        {SHOW_ADD_DROP_TAGS ? <Tag text={CLAIM_COPY_PENDING.bDrop} /> : null}
+        {freed === undefined ? (
           <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
             <Skeleton height={56} borderRadius={12} />
           </View>
-        ) : eligible.kind !== 'ready' ? (
-          <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} testID="claim-composer-none">
-            {eligible.kind === 'unavailable' ? CLAIM_COPY_PENDING.g1Unavailable : CLAIM_COPY_PENDING.g2NothingToPay}
-          </Text>
-        ) : (
-          <View>
-            <Text variant="caption" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" style={styles.paidBy} accessibilityRole="header">{CLAIM_COPY.paidByLabel}</Text>
-            {(listOpen ? options : chosen ? [chosen] : []).map((o) => {
-              const key = fundingKey(o);
-              const selected = chosen !== null && fundingKey(chosen) === key;
-              const title = o.kind === 'sale' ? CLAIM_COPY.sellingLine(o.symbol) : o.kind === 'budget' ? CLAIM_COPY.fromBudget : CLAIM_COPY_PENDING.g4OpenProceeds;
-              const quote = o.kind === 'sale' ? quoteOf(o.symbol) : undefined;
-              const heldPrice = quote?.status === 'ready' && usablePrice(quote.price) ? quote.price : null;
-              const sub = o.kind !== 'sale'
-                ? null
-                : heldPrice != null && shortDay
-                  ? CLAIM_COPY.holdingAtClose(formatShares(o.quantity), formatMoney(Math.round(o.quantity * heldPrice * 100) / 100), shortDay)
-                  : keepShares(`${formatShares(o.quantity)} sh`);
-              // "sh" reads as the letters S H to VoiceOver: it says "shares".
-              const spoken = sub?.replace(/\bsh\b/, 'shares') ?? null;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={spoken ? `${title}, ${spoken}` : title}
+        ) : eligible.kind === 'ready' ? (
+          options.map((o) => {
+            const key = fundingKey(o);
+            const selected = chosen !== null && fundingKey(chosen) === key;
+            const title = o.kind === 'budget' ? CLAIM_COPY.fromBudget : o.kind === 'freed' ? CLAIM_COPY.freedSlot(o.symbol) : o.symbol;
+            const lead =
+              o.kind === 'budget' ? (
+                <View style={[styles.lead, { backgroundColor: colors.inset }]}>
+                  <Icon name="wallet" size="body" tone="text" />
+                </View>
+              ) : o.kind === 'freed' ? (
+                <View style={[styles.lead, styles.dashed, { borderColor: colors.borderStrong }]}>
+                  <Text variant="caption" tone="secondary" allowFontScaling={false} style={styles.leadText}>{o.symbol}</Text>
+                </View>
+              ) : (
+                <TickerBadge symbol={o.symbol} />
+              );
+            return (
+              <View key={key}>
+                <Line
+                  mark={selected ? (o.kind === 'budget' ? 'pay' : 'drop') : 'other'}
+                  lead={lead}
+                  title={title}
+                  sub={o.kind === 'sale' ? nameOf(o.symbol) : null}
+                  label={title}
+                  selected={selected}
                   onPress={() => {
-                    if (listOpen) {
-                      setPickedKey(key);
-                      setChoosing(false);
-                    } else if (options.length > 1) {
-                      setChoosing(true);
-                    }
+                    setPickedKey(key);
                     setRefusal(null);
                   }}
-                  disabled={!listOpen && options.length < 2}
-                  style={[styles.option, { borderBottomColor: colors.border }]}
                   testID={`claim-fund-${key}`}
-                >
-                  {o.kind === 'sale' ? <TickerBadge symbol={o.symbol} /> : null}
-                  <View style={styles.optionText}>
-                    <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{title}</Text>
-                    {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.tabular}>{keepMoney(keepShares(sub))}</Text> : null}
-                  </View>
-                  {listOpen ? (selected ? <Icon name="check" size="callout" tone="accent" /> : null) : options.length > 1 ? <Icon name="chevronRight" size="callout" tone="text2" /> : null}
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
-
-        {longDay ? <Row label={CLAIM_COPY.asOfRow} value={CLAIM_COPY.asOfClose(longDay)} /> : null}
+                />
+                {/* budget_fit says no on the drop chosen: the words sit at that drop. */}
+                {selected && o.fits === false ? <Cant text={COPY.overBudget} /> : null}
+              </View>
+            );
+          })
+        ) : null}
+        {cant ? <Cant text={cant} /> : null}
       </View>
     </SheetBody>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+type MarkKind = 'add' | 'drop' | 'pay' | 'other';
+
+/** One row: the mark (+ in the claim's colour, − in the loss colour, a tick for the budget, an empty circle for another drop), the disc, the symbol and the company. */
+function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { mark: MarkKind; lead: React.ReactNode; title: string; sub: string | null; label: string; selected?: boolean; onPress?: () => void; testID: string }) {
   const { colors } = useTheme();
+  const body = (
+    <>
+      <Mark kind={mark} />
+      {lead}
+      <View style={styles.lineText}>
+        <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{title}</Text>
+        {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} numberOfLines={2}>{sub}</Text> : null}
+      </View>
+    </>
+  );
+  const style = [styles.line, { borderBottomColor: colors.border }];
+  if (!onPress) {
+    return <View style={style} accessible accessibilityLabel={label} testID={testID}>{body}</View>;
+  }
   return (
-    <View style={[styles.row, { borderBottomColor: colors.border }]} accessible accessibilityLabel={`${label}, ${value}`}>
-      <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" style={styles.rowLabel}>{label}</Text>
-      <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.rowValue}>{keepMoney(value)}</Text>
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: !!selected }} accessibilityLabel={label} onPress={onPress} style={style} testID={testID}>
+      {body}
+    </Pressable>
+  );
+}
+
+function Mark({ kind }: { kind: MarkKind }) {
+  const { colors } = useTheme();
+  if (kind === 'other') return <View style={[styles.mark, styles.ring, { borderColor: colors.borderStrong }]} />;
+  const fill = kind === 'add' ? colors.claim : kind === 'drop' ? colors.lossFill : colors.accent;
+  const ink = kind === 'add' ? 'onClaim' : kind === 'drop' ? 'onYou' : 'onAccent';
+  return (
+    <View style={[styles.mark, { backgroundColor: fill }]}>
+      <Icon name={kind === 'add' ? 'add' : kind === 'drop' ? 'remove' : 'check'} size="caption" tone={ink} />
     </View>
   );
 }
 
+function Tag({ text }: { text: string }) {
+  return <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.tag}>{text}</Text>;
+}
+
+/** A reason, in the loss colour, aligned under the row's text (the board's). */
+function Cant({ text }: { text: string }) {
+  const { colors } = useTheme();
+  return <Text variant="callout" color={colors.loss} maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="alert" style={styles.cant}>{text}</Text>;
+}
+
 const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: space[6], paddingBottom: space[5] },
-  stack: { gap: space[5] },
+  stack: { gap: space[2] },
   footer: { gap: space[5], paddingHorizontal: space[6], paddingBottom: space[7] },
-  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[4] },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[4], paddingBottom: space[3] },
   league: { flex: 1 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  // As the trade review's rows: the value keeps its width, and drops under the label when it doesn't fit beside it.
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', columnGap: space[4], rowGap: space[1], paddingVertical: space[4], borderBottomWidth: StyleSheet.hairlineWidth },
-  rowLabel: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto' },
-  rowValue: { flexShrink: 0, maxWidth: '100%', textAlign: 'right', fontWeight: '600', fontVariant: ['tabular-nums'] },
-  paidBy: { fontWeight: '800', letterSpacing: 1, paddingBottom: space[2] },
-  option: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space[4], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth },
-  optionText: { flex: 1, minWidth: 0, gap: space[1] },
+  line: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space[4], paddingVertical: space[3], borderBottomWidth: StyleSheet.hairlineWidth },
+  lineText: { flex: 1, minWidth: 0, gap: space[1] },
+  mark: { width: MARK, height: MARK, borderRadius: MARK / 2, alignItems: 'center', justifyContent: 'center' },
+  ring: { borderWidth: 2 },
+  lead: { width: LEAD, height: LEAD, borderRadius: LEAD / 2, alignItems: 'center', justifyContent: 'center' },
+  dashed: { borderWidth: 2, borderStyle: 'dashed' },
+  leadText: { fontWeight: '800', fontSize: 10.5 },
+  tag: { fontWeight: '800', letterSpacing: 1, paddingTop: space[3] },
+  // Aligned with the row's text: the mark, the gap, the disc and the gap before it.
+  cant: { fontWeight: '600', paddingVertical: space[3], paddingLeft: MARK + LEAD + space[4] * 2, borderBottomWidth: 0 },
   extraBold: { fontWeight: '800' },
-  tabular: { fontVariant: ['tabular-nums'] },
-  center: { textAlign: 'center' },
 });
