@@ -1907,6 +1907,29 @@ building anything, and don't reopen a rule without him.
       league does (the whole of a sale goes into the stock picked up, as ruled on
       2026-10-05). It only takes the explaining line away there too.
     - It joins his standing rule against a heading with a grey explainer under it.
+  - **The composer never offers "from your budget" beside a drop** (2026-12-01, typed in
+    the Orchestrator's chat on the redrawn composer and relayed to the Planner). His
+    words: "I don't love for the composer, right? You're trying to add a stock and you can
+    click from your budget. Let's say you have enough leftover budget to where you can
+    cover the price of that stock without dropping one. That can't be allowed. There's
+    only a set number of stocks you can have rostered. So we can't have this from your
+    budget or drop, because that's going to confuse people, because they can think they
+    can just add a stock with just their extra cash and not have to drop another one. That
+    can't happen. So that also needs to get reimagined, because that's going to cause
+    confusion."
+    - Ruled by his words: a roster has a set number of stocks; a manager with a full
+      roster must drop one to pick one up; and the composer must never read as though
+      spare money could stand in for the drop.
+    - What is already so: the server refuses a buy that would put a roster over its size,
+      and the redrawn composer offered the budget only to a manager with a spot open. The
+      fault was in the drawing: the budget shown as one choice among the drops.
+    - The Planner's reading, to be put to him on the next drawing: the composer asks for
+      a drop only when one is needed, and offers nothing else beside it. A full roster:
+      the list of stocks that can be dropped, and no budget choice. A spot open and the
+      stock affordable: no list at all, only the claim. A spot open and the stock not
+      affordable: the list of drops again, since a drop is what would pay for it. "From
+      your budget" is never a choice the manager makes. In a per-slot league a freed slot
+      is the open spot.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
