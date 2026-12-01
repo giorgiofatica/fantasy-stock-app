@@ -263,7 +263,7 @@ function StocksBody({
 }) {
   const categories = useCategories();
   const chips = useMemo(() => chipsWithMovers(chipsFrom(categories ?? [])), [categories]);
-  const options = switchSegments(claimRows.claims.state.claims.length).map((x) => ({ label: x.label, value: x.view }));
+  const options = switchSegments(claimRows.claims.state.claims.length).map((x) => ({ label: x.label, value: x.view, badge: x.badge }));
   return (
     <View style={styles.body}>
       {/* The switch, the same control as Matchup's "My matchup | All matchups" (board #call-stocks-tab-lists). */}

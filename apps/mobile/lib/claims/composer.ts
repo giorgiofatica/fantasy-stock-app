@@ -10,6 +10,7 @@
  * gated league offer exactly those sales. THIS IS THE ONE FUNCTION THAT CHANGES. Never offer every holding and let the run reject.
  */
 import { MAX_PENDING_CLAIMS } from './claims';
+import { CLAIM_COPY, CLAIM_COPY_PENDING } from './copy';
 
 /** A slot's rules as `league_draft_slots` stores them. */
 export interface SlotRule {
@@ -66,6 +67,16 @@ export function eligibleSales(input: EligibleInput, targetSymbol: string): Eligi
     if (h.quantity > 0 && h.symbol.toUpperCase() !== target) options.push({ kind: 'sale', symbol: h.symbol.toUpperCase(), quantity: h.quantity });
   }
   return options.length ? { kind: 'ready', options } : { kind: 'nothing' };
+}
+
+/**
+ * The composer's Buy line (G3). Budget and price-tier leagues buy ONE share, so "1 AMGN" is exact. A per-slot (fixed-stake) league spends
+ * a whole sale's proceeds at the open, at a price nobody knows yet: NO figure worked out from the last close is shown, neither shares nor
+ * dollars (the accurate-prices rule). That line is the Design Lead's to draw (PENDING G3). Any other mode: the symbol alone.
+ */
+export function buyValue(stakeMode: string | null | undefined, symbol: string): { text: string; pending: boolean } {
+  if (stakeMode === 'budget_cap' || stakeMode === 'price_tiers') return { text: CLAIM_COPY.buyOne(symbol), pending: false };
+  return { text: CLAIM_COPY_PENDING.g3PerSlotBuy(symbol), pending: stakeMode === 'fixed_notional' };
 }
 
 export function fundingKey(f: ClaimFunding): string {

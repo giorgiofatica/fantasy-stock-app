@@ -9,7 +9,7 @@
  */
 import { CLAIM_COPY } from './copy';
 import { marketOpensLabel } from '../money/marketOpensLabel';
-import type { MarketCalendarSession } from '../time/marketWeek';
+import { etWallClockToUtcIso, type MarketCalendarSession } from '../time/marketWeek';
 
 export const MAX_PENDING_CLAIMS = 5;
 
@@ -131,6 +131,18 @@ export function fillLabel(runDate: string, calendar: readonly MarketCalendarSess
   const next = marketOpensLabel(nextOpenAt);
   if (next && day && nextOpenAt && etDateOfInstant(nextOpenAt) === runDate) return next;
   return null;
+}
+
+/**
+ * Whether that day's run has started for a claim: the open of its run date (the market calendar's, in New York) has passed. From then the
+ * server refuses a cancel and a reorder (claim_locked), so the screen stops OFFERING the drag and Cancel. False when the calendar cannot
+ * name the open: the server decides, and its refusal is shown.
+ */
+export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalendarSession[], now: Date): boolean {
+  const session = calendar.find((s) => s.sessionDate === claim.runDate);
+  if (!session) return false;
+  const openAt = etWallClockToUtcIso(session.sessionDate, session.openEt);
+  return openAt !== null && now.getTime() >= new Date(openAt).getTime();
 }
 
 /** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 9:30 AM ET" (a cut to "Claimed" when no time is known). */

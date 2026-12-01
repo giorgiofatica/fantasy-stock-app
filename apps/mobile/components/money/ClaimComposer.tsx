@@ -25,7 +25,7 @@ import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
 import { weekdayOfDate, etDateOfInstant } from '@/lib/claims/claims';
-import { composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
+import { buyValue, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { keepMoney, keepShares, keepTime } from '@/lib/game/keepDots';
 import { formatShares } from '@/lib/money/formatShares';
@@ -110,6 +110,8 @@ export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, 
   const footer = (
     <>
       {panel ? <WarnPanel text={panel} /> : null}
+      {/* "Couldn't reach trading..." comes with Try again (the plan, point 13): the same claim, sent again. */}
+      {refusal === COPY.cantReach ? <Button label={COPY.tryAgain} variant="secondary" fullWidth disabled={sending} onPress={() => void submit()} testID="claim-composer-retry" /> : null}
       <Button
         label={when ? keepTime(CLAIM_COPY.claimFills(when)) : CLAIM_COPY.claim}
         variant="claim"
@@ -135,7 +137,7 @@ export function ClaimComposer({ symbol, leagueId, leagueName, stakeMode, price, 
         <Text variant="title" accessibilityRole="header" style={styles.extraBold}>{CLAIM_COPY.composerTitle(symbol)}</Text>
 
         <View>
-          <Row label={CLAIM_COPY.buyRow} value={symbol} />
+          <Row label={CLAIM_COPY.buyRow} value={buyValue(stakeMode, symbol).text} />
           {openDay ? <Row label={CLAIM_COPY.priceRow} value={CLAIM_COPY.openingPrice(openDay)} /> : null}
           {price != null && shortDay ? <Row label={CLAIM_COPY.lastCloseRow} value={`${formatMoney(price)} · ${shortDay}`} /> : null}
         </View>

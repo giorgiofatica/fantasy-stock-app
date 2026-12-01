@@ -14,7 +14,7 @@
  * Only `watchlist_full` has words (the board's, on the stock sheet); `rate_limited` and every other refusal get NONE
  * (the Planner's rule 3): the star simply returns to empty.
  */
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from '../claims/copy';
+import { CLAIM_COPY } from '../claims/copy';
 import { notDraftableHere } from '../money/draftable';
 import { COPY } from '../money/moneyCopy';
 
@@ -237,6 +237,8 @@ export type StocksView = 'available' | 'watching' | 'claims';
 export interface SwitchSegment {
   view: StocksView;
   label: string;
+  /** The pending-claims count drawn beside the label (the board's small count); none when zero, so it reads plain "Claims". */
+  badge?: number;
 }
 
 /** The board's switch, in its order. "Claims" carries the number pending (switchSegments). */
@@ -246,7 +248,7 @@ export const SWITCH_SEGMENTS: readonly SwitchSegment[] = [
   { view: 'claims', label: CLAIM_COPY.claims },
 ];
 
-/** The switch with the pending count on Claims (PRODUCT_RULES: "Claims (with the number pending)"; how it reads is G5). */
+/** The switch with the pending count on Claims ("Claims (with the number pending)", Giorgio 2026-11-22; plain "Claims" with none, the plan's point 13). */
 export function switchSegments(pending: number): SwitchSegment[] {
-  return SWITCH_SEGMENTS.map((s) => (s.view === 'claims' ? { view: s.view, label: CLAIM_COPY_PENDING.g5SwitchLabel(pending) } : s));
+  return SWITCH_SEGMENTS.map((s) => (s.view === 'claims' && pending > 0 ? { ...s, badge: pending } : s));
 }

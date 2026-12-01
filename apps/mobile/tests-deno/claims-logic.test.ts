@@ -9,8 +9,9 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { statusLine, watchRowHasPlus } from '../lib/stocks/watchlist.ts';
 import { normalizeOpenOptions, shouldStartClaim } from '../lib/money/stockSheetApi.ts';
-import { applyOrder, claimedLine, claimOn, dragTarget, fillLabel, moveItem, myWaiverPlace, parsePendingClaims, parseWaiverOrder, removeClaim, weekdayOfDate, type PendingClaim } from '../lib/claims/claims.ts';
-import { claimMode, composerGate, defaultFunding, eligibleSales, isClaimTime, offersClaim, sellSymbolOf, type EligibleInput } from '../lib/claims/composer.ts';
+import { applyOrder, claimLocked, claimedLine, claimOn, dragTarget, fillLabel, moveItem, myWaiverPlace, parsePendingClaims, parseWaiverOrder, removeClaim, weekdayOfDate, type PendingClaim } from '../lib/claims/claims.ts';
+import { TOO_MANY_TRIES_WAIT } from '../lib/tooManyTries.ts';
+import { buyValue, claimMode, composerGate, defaultFunding, eligibleSales, isClaimTime, offersClaim, sellSymbolOf, type EligibleInput } from '../lib/claims/composer.ts';
 import { parseClaimReply, placeRefusal, writeRefusal } from '../lib/claims/refusals.ts';
 import { createClaimsStore, type ClaimsIo } from '../lib/claims/claimsStore.ts';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '../lib/claims/copy.ts';
@@ -168,19 +169,47 @@ Deno.test('replies: an error, a missing ok or a non-object is a refusal, never a
   assertEquals(parseClaimReply({ data: { ok: false, reason: 'claim_locked' }, error: null }), { ok: false, reason: 'claim_locked' });
 });
 
-Deno.test('place refusals reuse the approved lines; the 6th and the open-market ones are the October words', () => {
+Deno.test('place refusals reuse approved words only; the states the screen never offers read "couldn\'t reach"', () => {
   const ctx = { symbol: 'AMGN', sellSymbol: 'DIS' };
   assertEquals(placeRefusal('claim_limit', ctx).line, CLAIM_COPY.fivePending);
   assertEquals(placeRefusal('claim_market_open', ctx).line, "Market's open: just buy it");
   assertEquals(placeRefusal('not_draftable', ctx).line, COPY.notDraftableSymbol('AMGN'));
   assertEquals(placeRefusal('already_claimed', ctx), { line: null, reload: true });
-  assertEquals(placeRefusal('season_completed', ctx).line, CLAIM_COPY_PENDING.g6Failed);
+  assertEquals(placeRefusal('rate_limited', ctx).line, TOO_MANY_TRIES_WAIT);
+  // The calendar could not be read, the season is over, the draft is not finished, the sale is no longer held: not offered at all;
+  // if the server still refuses, the existing line (the composer pairs it with Try again). No new words.
+  for (const reason of ['calendar_unavailable', 'season_completed', 'draft_not_completed', 'not_owned', 'transport', 'invalid', 'brand_new_reason']) {
+    assertEquals(placeRefusal(reason, ctx), { line: COPY.cantReach, reload: true }, reason);
+  }
 });
 
-Deno.test('a refused cancel or reorder shows the refusal and re-reads', () => {
-  assertEquals(writeRefusal('claim_locked'), { line: CLAIM_COPY_PENDING.g6Locked, reload: true });
+Deno.test('a refused cancel or reorder: "Claims are being processed" when the run raced the tap, and the list is read again', () => {
+  assertEquals(CLAIM_COPY.claimsProcessing, 'Claims are being processed. Try again in a minute.');
+  assertEquals(writeRefusal('claim_locked'), { line: CLAIM_COPY.claimsProcessing, reload: true });
   assertEquals(writeRefusal('claims_changed'), { line: null, reload: true });
-  assert(writeRefusal('rate_limited').line);
+  assertEquals(writeRefusal('rate_limited').line, TOO_MANY_TRIES_WAIT);
+  assertEquals(writeRefusal('transport').line, COPY.cantReach);
+});
+
+Deno.test('a claim is locked once its run date\'s open has passed: no drag, no Cancel (EDT and EST); no calendar row means the server decides', () => {
+  const cal = [
+    { sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }, // EST: 14:30Z
+    { sessionDate: '2026-10-05', openEt: '09:30:00', closeEt: '16:00:00' }, // EDT: 13:30Z
+  ];
+  const nov = { ...claim('AMGN', 1), runDate: '2026-11-23' };
+  assertEquals(claimLocked(nov, cal, new Date('2026-11-23T14:29:59Z')), false);
+  assertEquals(claimLocked(nov, cal, new Date('2026-11-23T14:30:00Z')), true);
+  const oct = { ...claim('AMGN', 1), runDate: '2026-10-05' };
+  assertEquals([claimLocked(oct, cal, new Date('2026-10-05T13:29:59Z')), claimLocked(oct, cal, new Date('2026-10-05T13:30:00Z'))], [false, true]);
+  assertEquals(claimLocked({ ...claim('AMGN', 1), runDate: '2026-12-01' }, cal, new Date('2030-01-01T00:00:00Z')), false);
+});
+
+Deno.test('the Buy line: "1 AMGN" in budget and price-tier leagues; a per-slot league shows NO figure from the last close (PENDING G3)', () => {
+  assertEquals(buyValue('budget_cap', 'AMGN'), { text: '1 AMGN', pending: false });
+  assertEquals(buyValue('price_tiers', 'AMGN'), { text: '1 AMGN', pending: false });
+  const perSlot = buyValue('fixed_notional', 'AMGN');
+  assertEquals(perSlot.pending, true);
+  assert(!/\d/.test(perSlot.text), 'no share count and no dollar figure');
 });
 
 // ── The store ───────────────────────────────────────────────────────
@@ -227,7 +256,7 @@ Deno.test('a locked reorder goes back, says so, and re-reads', async () => {
   await store.load('L');
   assertEquals(await store.reorder('L', ['C', 'A', 'B']), false);
   assertEquals(symbolsOf(store), 'A,B,C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY_PENDING.g6Locked);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
 });
 
 Deno.test('claims_changed re-reads and shows what the server has (no words)', async () => {
@@ -272,7 +301,7 @@ Deno.test('a cancel waits for the server; a locked one keeps the claim and says 
   await store.load('L');
   assertEquals(await store.cancel('L', 'A'), false);
   assertEquals(symbolsOf(store), 'A,B,C');
-  assertEquals(store.peek('L').notice, CLAIM_COPY_PENDING.g6Locked);
+  assertEquals(store.peek('L').notice, CLAIM_COPY.claimsProcessing);
 });
 
 Deno.test('a failed first read is "failed", never an empty list; a failed re-read keeps what is known', async () => {

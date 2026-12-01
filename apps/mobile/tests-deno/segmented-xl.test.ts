@@ -44,4 +44,8 @@ Deno.test("Game Night SegmentTabs (League's sections) carry the same 1.3x cap an
   assert(!segmentTabsScroll(four, 1, 350), 'four tabs fit the 17e at Large');
   assert(segmentTabsScroll(four, 2.35, 350), 'four tabs scroll at XL on the 17e');
   assert(!segmentTabsScroll(['Standings', 'Schedule', 'History'], 1, 350));
+  // Five (Activity joins them, plan point 13): the row scrolls, and a chosen tab is brought whole into view (chipScrollTarget, as the Stocks chips).
+  const five = ['Standings', 'Schedule', 'Playoffs', 'Activity', 'History'];
+  assert(segmentTabsScroll(five, 1, 350), 'five tabs scroll at Large on the 17e');
+  assert(tabs.includes('chipScrollTarget(place.x, place.w, scrollX.current, width)') && tabs.includes('scrollRef.current?.scrollTo({ x: to, animated: true })'), 'the chosen tab scrolls into view');
 });

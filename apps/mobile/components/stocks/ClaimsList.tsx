@@ -10,7 +10,7 @@
  * AFTER THE RUN a claim that did not fill is simply no longer here: no card, no line, no reason (Giorgio, 2026-11-23). What filled is in
  * League › Activity and the Claims report.
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
@@ -26,7 +26,7 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { radius, space } from '@/constants/tokens';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
-import { dragTarget, fillLabel, moveItem, myWaiverPlace, type PendingClaim } from '@/lib/claims/claims';
+import { claimLocked, dragTarget, fillLabel, moveItem, myWaiverPlace, type PendingClaim } from '@/lib/claims/claims';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { useWaiverOrder } from '@/lib/claims/useClaims';
 import { useLeagueContext } from '@/lib/LeagueContext';
@@ -51,6 +51,12 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const mine = myWaiverPlace(order, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
   const fixedStake = activeLeague?.stake_mode === 'fixed_notional';
+  // Once the run's open has passed the server refuses a cancel and a reorder: the drag and Cancel are not offered then (plan point 13).
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 15_000);
+    return () => clearInterval(id);
+  }, []);
 
   if (state.status === 'failed') return <LoadFailure title={COPY.stockSearchLoadTitle} message={COPY.loadRetryMessage} onRetry={reload} />;
   const loading = state.status !== 'ready';
@@ -89,6 +95,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
           <DragList
             claims={state.claims}
             busy={state.busy}
+            lockedOf={(c) => claimLocked(c, marketCalendar, now)}
             subFor={(c) => {
               const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : fixedStake ? CLAIM_COPY_PENDING.g4OpenProceeds : CLAIM_COPY.fromBudget;
               const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt);
@@ -114,12 +121,14 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
 function DragList({
   claims,
   busy,
+  lockedOf,
   subFor,
   onReorder,
   onCancel,
 }: {
   claims: PendingClaim[];
   busy: boolean;
+  lockedOf: (c: PendingClaim) => boolean;
   subFor: (c: PendingClaim) => string;
   onReorder: (symbols: string[]) => void;
   onCancel: (symbol: string) => void;
@@ -160,6 +169,7 @@ function DragList({
             lifted={lifted}
             offset={lifted && drag ? drag.dy : shift}
             busy={busy}
+            locked={lockedOf(c)}
             onHeight={(h) => heights.current.set(c.symbol, h)}
             onLift={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -221,6 +231,7 @@ function ClaimRow({
   lifted,
   offset,
   busy,
+  locked,
   onHeight,
   onMoveUp,
   onMoveDown,
@@ -233,6 +244,8 @@ function ClaimRow({
   lifted: boolean;
   offset: number;
   busy: boolean;
+  /** That day's run has started: no drag, no Cancel. */
+  locked: boolean;
   onHeight: (h: number) => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
@@ -241,8 +254,8 @@ function ClaimRow({
   const { colors, elevation } = useTheme();
   const cb = useRef<DragCallbacks>(callbacks);
   cb.current = callbacks;
-  const hold = useMemo(() => dragGesture(HOLD_MS, !busy, cb), [busy]);
-  const grip = useMemo(() => dragGesture(0, !busy, cb), [busy]);
+  const hold = useMemo(() => dragGesture(HOLD_MS, !busy && !locked, cb), [busy, locked]);
+  const grip = useMemo(() => dragGesture(0, !busy && !locked, cb), [busy, locked]);
   const title = CLAIM_COPY.pendingTitle(claim.symbol);
   return (
     <View
@@ -255,7 +268,7 @@ function ClaimRow({
             style={styles.main}
             accessible
             accessibilityLabel={`${number}, ${title}, ${sub}`}
-            accessibilityActions={[{ name: 'moveUp', label: CLAIM_COPY.moveUp }, { name: 'moveDown', label: CLAIM_COPY.moveDown }]}
+            accessibilityActions={locked ? [] : [{ name: 'moveUp', label: CLAIM_COPY.moveUp }, { name: 'moveDown', label: CLAIM_COPY.moveDown }]}
             onAccessibilityAction={(e) => {
               if (e.nativeEvent.actionName === 'moveUp') onMoveUp();
               else if (e.nativeEvent.actionName === 'moveDown') onMoveDown();
@@ -268,24 +281,28 @@ function ClaimRow({
               <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{keepDots(keepTime(sub))}</Text>
             </View>
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${CLAIM_COPY.cancel} ${title}`}
-            accessibilityState={{ disabled: busy }}
-            disabled={busy}
-            onPress={onCancel}
-            hitSlop={4}
-            style={styles.cancel}
-            testID={`claim-cancel-${claim.symbol}`}
-          >
-            <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.bold}>{CLAIM_COPY.cancel}</Text>
-          </Pressable>
+          {locked ? null : (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${CLAIM_COPY.cancel} ${title}`}
+              accessibilityState={{ disabled: busy }}
+              disabled={busy}
+              onPress={onCancel}
+              hitSlop={4}
+              style={styles.cancel}
+              testID={`claim-cancel-${claim.symbol}`}
+            >
+              <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.bold}>{CLAIM_COPY.cancel}</Text>
+            </Pressable>
+          )}
           {/* The grip drags at once; VoiceOver reorders through the row's actions instead. */}
-          <GestureDetector gesture={grip}>
-            <View style={styles.grip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`claim-grip-${claim.symbol}`}>
-              <Icon name="grip" size="body" tone="text2" />
-            </View>
-          </GestureDetector>
+          {locked ? null : (
+            <GestureDetector gesture={grip}>
+              <View style={styles.grip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID={`claim-grip-${claim.symbol}`}>
+                <Icon name="grip" size="body" tone="text2" />
+              </View>
+            </GestureDetector>
+          )}
         </View>
       </GestureDetector>
     </View>

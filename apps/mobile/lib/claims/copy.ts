@@ -43,6 +43,9 @@ export const CLAIM_COPY = {
   asOfRow: 'As of',
   asOfClose: (weekday: string) => `${weekday}’s close`,
   fivePending: '5 claims pending. Cancel one to claim another.',
+  /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
+  claimsProcessing: 'Claims are being processed. Try again in a minute.',
+  buyOne: (symbol: string) => `1 ${symbol}`,
   marketOpenJustBuy: "Market's open: just buy it",
   // League › Activity and the Claims report.
   activity: 'Activity',
@@ -61,16 +64,12 @@ export const CLAIM_COPY_PENDING = {
   g2NothingToPay: 'Nothing can pay for this claim.',
   /** G4: a fixed-stake claim paid from open sale proceeds or an empty slot, naming no stock to sell. */
   g4OpenProceeds: 'From open proceeds',
-  /** G6: a reorder or cancel refused because that day's run has started. */
-  g6Locked: 'This claim can no longer be changed.',
-  /** G6: any other refusal with no approved words. */
-  g6Failed: 'That did not go through.',
-  /** G6: League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
+  /** G3: the Buy line in a per-slot league: no figure worked out from the last close, neither shares nor dollars. Neutral until the board. */
+  g3PerSlotBuy: (symbol: string) => symbol,
+  /** League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
   g6ActivityLoadFailed: "Your league's activity didn't load.",
   /** G6: the Claims report did not load. */
   g6ReportLoadFailed: "The claims report didn't load.",
   /** G7: the report opened with no day to show (the server lists none). */
   g7NoReportDays: 'No claims report yet.',
-  /** G5: how the pending count sits beside "Claims" on the switch (PRODUCT_RULES: "Claims (with the number pending)"). */
-  g5SwitchLabel: (count: number) => (count > 0 ? `${CLAIM_COPY.claims} (${count})` : CLAIM_COPY.claims),
 } as const;

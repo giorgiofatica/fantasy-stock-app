@@ -1,12 +1,14 @@
 /**
- * Claim refusals: every reason the three writes answer, as the line to show and whether the list must be re-read. Approved words are
- * reused where the app already has them; the rest are CLAIM_COPY_PENDING (G6). There is deliberately NOTHING here for how a claim ENDED:
+ * Claim refusals: every reason the three writes answer, as the line to show and whether the list must be re-read. NO new words (the
+ * Planner, 2026-12-01, plan part 3 point 13): approved words where the app has them; the states the screen should not offer a claim
+ * in at all (calendar unreadable, season over, draft not done, a sale no longer held) read the existing "couldn't reach" line, which
+ * the composer pairs with Try again. There is deliberately NOTHING here for how a claim ENDED:
  * the app never tells anyone a claim did not fill.
  */
 import { COPY } from '../money/moneyCopy';
 import { refusalCopy } from '../money/refusals';
 import { TOO_MANY_TRIES_WAIT } from '../tooManyTries';
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from './copy';
+import { CLAIM_COPY } from './copy';
 
 export interface ClaimRefusal {
   /** The line to show, or null when the re-read says it better. */
@@ -29,20 +31,12 @@ export function placeRefusal(reason: string, ctx: { symbol: string; sellSymbol: 
       return say(COPY.notDraftableSymbol(ctx.symbol));
     case 'symbol_owned':
       return say(refusalCopy('symbol_owned', { symbol: ctx.symbol }).message);
-    case 'not_owned':
-      return say(ctx.sellSymbol ? COPY.notHeldSymbol(ctx.sellSymbol) : COPY.notHeld);
-    case 'draft_not_completed':
-    case 'not_a_member':
-    case 'not_authenticated':
-    case 'calendar_unavailable':
-      return say(refusalCopy(reason, { symbol: ctx.symbol }).message);
     case 'rate_limited':
+      // The short line: the per-minute and the per-day buckets both answer 'rate_limited', so the long wait cannot be told apart here.
       return say(TOO_MANY_TRIES_WAIT);
-    case 'transport':
-      return say(COPY.cantReach, true);
     default:
-      // season_completed, unknown_symbol, invalid, anything new.
-      return say(CLAIM_COPY_PENDING.g6Failed, true);
+      // transport, calendar_unavailable, season_completed, draft_not_completed, not_a_member, not_authenticated, unknown_symbol, invalid, anything new.
+      return say(COPY.cantReach, true);
   }
 }
 
@@ -50,17 +44,15 @@ export function placeRefusal(reason: string, ctx: { symbol: string; sellSymbol: 
 export function writeRefusal(reason: string): ClaimRefusal {
   switch (reason) {
     case 'claim_locked':
-      return { line: CLAIM_COPY_PENDING.g6Locked, reload: true };
+      // Only a tap that raced the lock gets here: the screen stops offering the drag and Cancel once the run's open has passed.
+      return { line: CLAIM_COPY.claimsProcessing, reload: true };
     case 'claims_changed':
       return { line: null, reload: true };
     case 'rate_limited':
       return { line: TOO_MANY_TRIES_WAIT, reload: true };
-    case 'transport':
-      return { line: COPY.cantReach, reload: true };
-    case 'not_a_member':
-      return { line: COPY.notAMember, reload: true };
     default:
-      return { line: CLAIM_COPY_PENDING.g6Failed, reload: true };
+      // transport, not_a_member, anything new: the existing "couldn't reach" line.
+      return { line: COPY.cantReach, reload: true };
   }
 }
 
