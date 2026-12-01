@@ -392,6 +392,10 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
+    ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
+    ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
+    ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-claims-app', 'The claim composer and the report’s days', () => window.KSClaimsApp],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
@@ -618,6 +622,10 @@
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSWalkthroughForm ? <window.KSWalkthroughForm /> : null}
+          {window.KSWtStocks ? <window.KSWtStocks /> : null}
+          {window.KSWtDraft ? <window.KSWtDraft /> : null}
+          {window.KSWtMatchup ? <window.KSWtMatchup /> : null}
+          {window.KSWtPortfolio ? <window.KSWtPortfolio /> : null}
           {window.KSBuyTop ? <window.KSBuyTop /> : null}
           {window.KSDraftCard ? <window.KSDraftCard /> : null}
           {window.KSQueueCard ? <window.KSQueueCard /> : null}
