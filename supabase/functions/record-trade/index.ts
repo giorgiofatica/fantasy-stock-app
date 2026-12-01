@@ -45,7 +45,7 @@
 //   counters a buy or a sell never touches; past either it answers 200
 //   {ok:false, reason:'preview_limited'} (not the per-minute 429 rate_limited). The list applies the gate per row.
 //   SALE FIT (2026-12-01, plan part 3 point 13, sale-fit.ts): a single preview with
-//   `sale_fit: true` (which then REQUIRES `symbol` and a positive `price`, and refuses `rows`:
+//   `sale_fit: true` (which then REQUIRES `symbol` and a positive JSON-number `price`, and refuses `rows`:
 //   400 bad_request) also answers `sale_fit`: [{symbol, fits}] for every stock the caller
 //   holds in the league, sorted by symbol, where `fits` = "if this were sold, a buy of
 //   `symbol` would take a slot", judged AT THE PRICE GIVEN (client-supplied: the app sends
@@ -60,7 +60,7 @@
 //   no category slot reads no category and is not counted, as for would_fill.
 //   Without `sale_fit: true` the body is exactly as before (no `sale_fit` key).
 //   BUDGET FIT (2026-12-01, plan part 3 point 13 "A budget as well as slots", budget-fit.ts):
-//   `budget_fit: true` (same requirements as sale_fit; optional `sell_symbol` + `sell_price`,
+//   `budget_fit: true` (same requirements as sale_fit; optional `sell_symbol` + a JSON-number `sell_price`,
 //   both or neither, neither = a claim paid from cash) also answers `budget_fit`: true/false =
 //   this one claim fits the league's budget, judged AT THE PRICES GIVEN (both client-supplied:
 //   the app sends each stock's last close) by the run's own sale step and the buy's own money
@@ -416,11 +416,14 @@ Deno.serve(async (req: Request) => {
     // only for a named stock at a usable price, so every answer goes through the draftable gate
     // below and the same category read (and counter) as would_fill. A preview asking for either any
     // other way is refused (400), not ignored; a buy or a sell never reads these fields.
+    // A JSON NUMBER only (Copilot on #662): Number() would turn true, "187.2" or [1] into a
+    // price, and a malformed request would then spend pacing. Strict for these flagged paths
+    // only; the plain preview's `price` (would_fill's probePrice below) is read as it always was.
     const usablePrice = (v: unknown): number | null => {
-      const p = v == null ? NaN : Number(v);
+      if (typeof v !== 'number') return null;
       // Finite in cents too: 1e308 is finite but its cents are Infinity, and a fit judged on an
       // infinite price would be nonsense (the security review, 2026-12-01).
-      return Number.isFinite(p) && Number.isFinite(p * 100) && Math.round(p * 100) > 0 ? p : null;
+      return Number.isFinite(v) && Number.isFinite(v * 100) && Math.round(v * 100) > 0 ? v : null;
     };
     let saleFitPrice: number | null = null;
     let budgetFitAsk: { price: number; sell: { symbol: string; price: number } | null } | null = null;

@@ -798,9 +798,9 @@ Deno.test({ name: 'sale fit (price tiers): only the sale in the named stock\'s t
   assertEquals(saleFitOf(cheap), [{ symbol: 'KO', fits: true }, { symbol: 'NVDA', fits: false }]);
   const dear = await call(fullTiers(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 500, sale_fit: true });
   assertEquals(saleFitOf(dear), [{ symbol: 'KO', fits: false }, { symbol: 'NVDA', fits: true }]);
-  // The price may arrive as a numeric string, as would_fill's does.
+  // A numeric STRING is not a price on the flagged path (a JSON number only; Copilot on #662).
   const str = await call(fullTiers(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '500', sale_fit: true });
-  assertEquals(saleFitOf(str), saleFitOf(dear));
+  assertEquals(str.status, 400);
 }});
 
 Deno.test({ name: 'sale fit (category): the tech slot\'s holder fits only a tech stock; the flex holder fits any', ...opts, async fn() {
@@ -958,7 +958,7 @@ Deno.test({ name: 'budget fit: yes or no for THIS claim, cash-paid or sale-paid,
   assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 100.01 }))), false);
   const sale = await call(budgetWorld(), claimAsk({ price: 210, sell_symbol: 'KO', sell_price: 110 }));
   assertEquals(budgetFitOf(sale), true);                                                      // 200 - 110 + 210
-  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 210.01, sell_symbol: 'ko', sell_price: '110' }))), false);
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 210.01, sell_symbol: 'ko', sell_price: 110 }))), false);
   // The answer is one boolean: no remaining budget, no spend, nothing in money is added.
   const plain = await call(budgetWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 210 });
   const { budget_fit: _b, ...rest } = sale.body;
@@ -1174,4 +1174,40 @@ Deno.test({ name: 'budget fit: sell_symbol without sell_price → refused as mal
     assertEquals(r.body, { ok: false, reason: 'bad_request' });
     assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts'), [], 'refused before any league read');
   }
+}});
+
+// ---------------------------------------------------------------------------
+// 7. Flagged prices are JSON numbers only (Copilot on #662, comment 4759983413)
+// ---------------------------------------------------------------------------
+
+Deno.test({ name: 'strict price: price true / "187.2" / [1] and sell_price true each get a 400 with no pacing spent', ...opts, async fn() {
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['price:true (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: true, sale_fit: true }],
+    ['price:"187.2" (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '187.2', sale_fit: true }],
+    ['price:[1] (sale_fit)', { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: [1], sale_fit: true }],
+    ['price:true (budget_fit)', claimAsk({ price: true })],
+    ['price:"187.2" (budget_fit)', claimAsk({ price: '187.2' })],
+    ['price:[1] (budget_fit)', claimAsk({ price: [1] })],
+    ['sell_price:true', claimAsk({ sell_symbol: 'KO', sell_price: true })],
+    ['sell_price:"110"', claimAsk({ sell_symbol: 'KO', sell_price: '110' })],
+    ['sell_price:[110]', claimAsk({ sell_symbol: 'KO', sell_price: [110] })],
+  ];
+  for (const [label, body] of cases) {
+    // A category league, where an accepted preview WOULD spend pacing.
+    const world = fullCategory();
+    const r = await call(world, body);
+    assertEquals(r.status, 400, label);
+    assertEquals(r.body, { ok: false, reason: 'bad_request' }, label);
+    assertEquals(previewBumps(r.seen), [], `${label}: no pacing spent`);
+    assertEquals([hits(world, HOUR), hits(world, DAY)], [0, 0], label);
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || CATEGORY_TABLES.includes(s.table)), [], `${label}: refused before any league read`);
+  }
+}});
+
+Deno.test({ name: 'strict price: the plain preview (no flags) reads price as before: a numeric string still answers would_fill', ...opts, async fn() {
+  const asNumber = await call(tierWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+  const asString = await call(tierWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: '150' });
+  assertEquals(asString.status, 200);
+  assertEquals(asString.text, asNumber.text);
+  assertEquals((asString.body.would_fill as { slot_id: string }).slot_id, 's-lo');
 }});
