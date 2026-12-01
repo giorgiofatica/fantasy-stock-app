@@ -51,17 +51,24 @@
 //   `symbol` would take a slot", judged AT THE PRICE GIVEN (client-supplied: the app sends
 //   the last close; the run judges the real opening price) by the run's own sale + slot
 //   steps. Slot fit only, like would_fill (not budget). null when the league has no slots.
-//   It sits behind the same gate and the same counter as would_fill, and reads no category
-//   of its own: the named stock's is the one readLedger already reads (and counts), and
-//   held stocks are placed by their recorded slot or the heldEligibility already read.
+//   It sits behind the same gate as would_fill and reads no category of its own: the named
+//   stock's is the one readLedger already reads, and held stocks are placed by their
+//   recorded slot or the heldEligibility already read. PACING (the Planner, 2026-12-01): in a
+//   league with category slots it spends one unit of the hour/day pacing per DISTINCT
+//   category among the caller's slots (min 1; flex counts none), all or nothing: any unit
+//   refused -> preview_limited, any limiter error -> 500, no answer either way. A league with
+//   no category slot reads no category and is not counted, as for would_fill.
 //   Without `sale_fit: true` the body is exactly as before (no `sale_fit` key).
 //   BUDGET FIT (2026-12-01, plan part 3 point 13 "A budget as well as slots", budget-fit.ts):
 //   `budget_fit: true` (same requirements as sale_fit; optional `sell_symbol` + `sell_price`,
 //   both or neither, neither = a claim paid from cash) also answers `budget_fit`: true/false =
 //   this one claim fits the league's budget, judged AT THE PRICES GIVEN (both client-supplied:
 //   the app sends each stock's last close) by the run's own sale step and the buy's own money
-//   rule (budgetAllows). Money only; no amount is returned. null when the league is not
-//   budget_cap. A named sale the caller does not hold: 200 {ok:false, reason:'not_owned'}.
+//   rule (decideTrade on an isolated ledger, budget-fit.ts). Money only; no amount is
+//   returned. null ONLY when the league is not
+//   budget_cap; a request it cannot judge (a price missing or unusable, half a sale) is a 400
+//   bad_request, never null and never true. A named sale the caller does not hold: 200
+//   {ok:false, reason:'not_owned'}.
 //   It reads nothing the plain preview does not, so it adds no count.
 //
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
@@ -119,6 +126,7 @@ import {
   unhandled,
 } from './commit.ts';
 import { fetchDraftableAmong, fetchIsDraftable, paceCategoryPreview, previewRefusal } from './preview-gate.ts';
+import { paceSaleFitPreview, saleFitPacingUnits } from './sale-fit-pacing.ts';
 import { claimsHoldRefusal } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
 import { saleFit, type SaleFitEntry } from './sale-fit.ts';
@@ -257,9 +265,10 @@ async function readLedger(
   withSlots: boolean,
   league: LeagueRow | null,
   /** Preview only: run right before the named symbol's category read, and only
-   * when that read happens (preview-gate.ts paceCategoryPreview). A refusal
-   * returns instead of reading. A buy passes nothing and is never counted. */
-  beforeSymbolCategoryRead?: () => Promise<Step<null>>,
+   * when that read happens (preview-gate.ts paceCategoryPreview), given the
+   * league's slot rows just read (a sale-fit preview's units come from them).
+   * A refusal returns instead of reading. A buy passes nothing and is never counted. */
+  beforeSymbolCategoryRead?: (slots: SlotRow[]) => Promise<Step<null>>,
 ): Promise<Step<LedgerState>> {
   if (!league) {
     const { data, error } = await admin.from('leagues').select(LEAGUE_COLUMNS).eq('id', leagueId).maybeSingle();
@@ -308,7 +317,7 @@ async function readLedger(
     if (slots.some((s) => s.category_id != null)) {
       if (symbol) {
         if (beforeSymbolCategoryRead) {
-          const paced = await beforeSymbolCategoryRead();
+          const paced = await beforeSymbolCategoryRead(slots);
           if (!paced.ok) return paced;
         }
         eligibleCategories = await fetchEligibleCategoryIds(admin, symbol);
@@ -495,7 +504,13 @@ Deno.serve(async (req: Request) => {
     // A preview's category read of the named stock is paced (preview-gate.ts).
     const first = await readLedger(
       admin, leagueId, symbol, user.id, action === 'buy' || action === 'preview', league as LeagueRow,
-      action === 'preview' ? () => paceCategoryPreview(admin, user.id) : undefined,
+      // A sale-fit preview spends one unit per distinct category among the caller's slots (the
+      // Planner's ruling, sale-fit-pacing.ts), all or nothing; any other preview, 1 (unchanged).
+      action === 'preview'
+        ? (slots) => saleFitPrice != null
+          ? paceSaleFitPreview(admin, user.id, saleFitPacingUnits(slots))
+          : paceCategoryPreview(admin, user.id)
+        : undefined,
     );
     if (!first.ok) return json(first.reply.body, first.reply.status);
     const { picks, trades } = first.value;
@@ -554,10 +569,11 @@ Deno.serve(async (req: Request) => {
         ? {}
         : { sale_fit: saleFit(first.value, user.id, saleFitPrice, nowIso) };
       // BUDGET FIT only when asked (`budget_fit: true`), appended after sale_fit. A named sale the
-      // caller does not hold gets the sell's own refusal (200 not_owned), as the run would fail it.
+      // caller does not hold gets the sell's own refusal (200 not_owned), as the run would fail it;
+      // a buy refused for a reason that is not money (invalid_price) gets the buy's own refusal.
       let budgetFitInfo: { budget_fit?: boolean | null } = {};
       if (budgetFitAsk) {
-        const b = budgetFit(first.value, user.id, budgetFitAsk.price, budgetFitAsk.sell, nowIso);
+        const b = budgetFit(first.value, user.id, symbol, budgetFitAsk.price, budgetFitAsk.sell, nowIso);
         if (!b.ok) return json({ ok: false, reason: b.reason });
         budgetFitInfo = { budget_fit: b.fits };
       }

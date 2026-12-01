@@ -8,15 +8,24 @@
 //
 // ONE SOURCE OF TRUTH. The claims run's own steps (claims-run/plan.ts planLeague): the sale, if the
 // claim names one, through decideTrade at its price rounded to cents, and that sale row appended to
-// the ledger exactly as planLeague builds it; then the buy's money rule, budgetAllows
-// (_shared/draft-validation.ts), the very function validateTradeAdd refuses over_budget with, at
-// the buy's own quantity (fillQuantity). Money only: the slot is sale_fit's (sale-fit.ts), and
-// ownership and roster size are the screen's, so a claim that fits the budget can still fail at the
-// run for those, and for the real opening prices.
+// the ledger exactly as planLeague builds it; then the BUY through the same, unchanged decideTrade
+// (validateTradeAdd), so its own budget_cap arithmetic decides. Money only: the slot is sale_fit's
+// (sale-fit.ts), and ownership and roster size are the screen's, so a claim that fits the budget can
+// still fail at the run for those, and for the real opening prices.
+//
+// HOW THE BUY IS ASKED ABOUT MONEY ONLY. validateTradeAdd checks ownership and roster size BEFORE the
+// budget, and would answer those instead (and a symbol_owned answer would describe OTHER managers'
+// holdings). So the buy is decided on an isolated ledger: no slots, and the caller's whole cash spent
+// (userCashSpent over the real ledger, sale included) carried by ONE synthetic sell row of a symbol
+// no one can name (`<claimed>#spent`, never equal to the claimed one) at price = -spent, quantity 1.
+// userCashSpent credits a sell as -(price x quantity), so that row spends exactly `spent` (negation
+// and x1 are exact in floating point); its net position is -1, so it is neither held (roster size 0)
+// nor owned. Every check before the budget then passes by construction, and the budget check runs on
+// the caller's real spend. budget-fit.test.ts checks every answer against planLeague itself.
 //
 // AT THE PRICES GIVEN: both prices come from the client (the app sends the last close of each).
 // A forged price misleads only its sender's own screen; the run prices both stocks at the open.
-import { budgetAllows, fillQuantity, type TradeRow } from '../_shared/draft-validation.ts';
+import { type TradeRow, userCashSpent } from '../_shared/draft-validation.ts';
 import { decideTrade, type LedgerState, rulesFromLeague } from './commit.ts';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -24,20 +33,24 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export type BudgetFitAnswer =
   /** true/false = the claim fits / does not fit the budget; null = not a budget_cap league. */
   | { ok: true; fits: boolean | null }
-  /** The sale the claim names cannot be made: the sell's own refusal reason (not_owned). */
+  /** The sale the claim names cannot be made (not_owned), or the buy refuses for a reason that is not
+   * money (invalid_price: e.g. the reserved SKIP symbol): that trade's own refusal reason. */
   | { ok: false; reason: string };
 
 /**
- * `price`: the claimed stock's price. `sell`: the held stock the claim sells and its price, or
+ * `symbol` / `price`: the claimed stock and its price. `sell`: the held stock the claim sells and its price, or
  * null for a claim paid from cash. Prices are rounded to cents once, as the run rounds a fill.
  */
 export function budgetFit(
   state: LedgerState,
   userId: string,
+  symbol: string,
   price: number,
   sell: { symbol: string; price: number } | null,
   nowIso: string,
 ): BudgetFitAnswer {
+  // Never null in a budget_cap league: null means ONLY "not a budget league". Every other outcome is
+  // true, false, or a refusal (and a request the preview cannot judge is a 400 before this runs).
   const rules = rulesFromLeague(state.league);
   if (rules.stakeMode !== 'budget_cap') return { ok: true, fits: null };
   let trades: TradeRow[] = state.trades;
@@ -65,6 +78,21 @@ export function budgetFit(
       slot_id: null,
     }];
   }
-  const buyPrice = round2(price);
-  return { ok: true, fits: budgetAllows(rules, userId, state.picks, trades, buyPrice, fillQuantity(rules, buyPrice)) };
+  const spent = userCashSpent(userId, state.picks, trades);
+  const isolated: LedgerState = {
+    league: state.league,
+    picks: [],
+    trades: [{
+      id: 'budget-fit:spent', user_id: userId, symbol: `${symbol}#spent`, action: 'sell',
+      quantity: 1, price: -spent, created_at: nowIso, funded_by_trade_id: null, slot_id: null,
+    }],
+    slots: null,
+    eligibleCategories: new Set(),
+  };
+  // isDraftable: the preview's draftable gate already passed for this symbol (index.ts).
+  const buy = decideTrade({ action: 'buy', userId, symbol, price: round2(price), isDraftable: true }, isolated);
+  if (buy.ok) return { ok: true, fits: true };
+  const reason = typeof buy.reply.body.reason === 'string' ? buy.reply.body.reason : 'unhandled';
+  if (reason === 'over_budget') return { ok: true, fits: false };
+  return { ok: false, reason };
 }

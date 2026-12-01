@@ -89,6 +89,8 @@ interface World {
   marketOpen?: boolean;
   /** the caller is not a member of the league (league_members finds no row) */
   notMember?: boolean;
+  /** the limiter answers an error for this bucket's `hit`-th bump (and after), not before */
+  limiterErrorAt?: { bucket: string; hit: number };
 }
 
 const LO = { id: 's-lo', slot_index: 0, slot_count: 1, price_min: 0, price_max: 200, category_id: null };
@@ -206,6 +208,10 @@ function install(world: World, seen: Seen[]): () => void {
         // The real limiter's contract: bump, then true while hits <= p_limit.
         if (world.limiterError?.includes(String(args.p_bucket))) return json({ code: 'XX000', message: 'boom' }, 500);
         const key = `${args.p_bucket}|${args.p_subject}`;
+        const at = world.limiterErrorAt;
+        if (at && at.bucket === args.p_bucket && (world.counters.get(key) ?? 0) + 1 >= at.hit) {
+          return json({ code: 'XX000', message: 'boom' }, 500);
+        }
         const hits = (world.counters.get(key) ?? 0) + 1;
         world.counters.set(key, hits);
         return json(hits <= Number(args.p_limit));
@@ -879,10 +885,10 @@ Deno.test({ name: 'sale fit: makes NO request the plain preview does not make (n
   assert(categoryReads(plain.seen).length > 0, 'the fixture does read categories (the named stock + the legacy holding)');
 }});
 
-Deno.test({ name: 'sale fit: paced EXACTLY like would_fill: one bump per category preview, none in a tier league, 201st refused with no read', ...opts, async fn() {
+Deno.test({ name: 'sale fit: one category among the slots = 1 unit, as would_fill; none in a tier league; 201st refused with no read', ...opts, async fn() {
   const cat = catWorld({ drafts: [held('MSFT', 's-cat', 400, 1), held('XOM', 's-flex', 90, 2)] });
   await call(cat, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true });
-  assertEquals([hits(cat, HOUR), hits(cat, DAY)], [1, 1], 'one count, however many stocks are held');
+  assertEquals([hits(cat, HOUR), hits(cat, DAY)], [1, 1], 'one category among the slots: one unit, however many stocks are held');
   await call(cat, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
   assertEquals([hits(cat, HOUR), hits(cat, DAY)], [2, 2], 'the same count as the plain preview');
 
@@ -1039,4 +1045,130 @@ Deno.test({ name: 'budget fit: a non-member, and a signed-out caller, get the sa
   const outPlain = await call(budgetWorld(), ask, 'not-a-real-token');
   const outFlag = await call(budgetWorld(), flagged, 'not-a-real-token');
   assertEquals([outFlag.status, outFlag.text], [outPlain.status, outPlain.text]);
+}});
+
+// ---------------------------------------------------------------------------
+// 6. Sale fit's pacing: one unit per distinct category among the caller's slots
+//    (the Planner's ruling, 2026-12-01; preview-gate.ts saleFitPacingUnits)
+// ---------------------------------------------------------------------------
+
+const ENERGY = '00000000-0000-4000-8000-00000000c002';
+const HEALTH = '00000000-0000-4000-8000-00000000c003';
+/** 5 category slots across 3 distinct categories (Tech x2, Energy, Health x2), plus a flex slot; all full. */
+const threeCategories = (over: Partial<World> = {}) => tierWorld({
+  league: league({ num_rounds: 6 }),
+  slots: [
+    { id: 's-t1', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: TECH },
+    { id: 's-t2', slot_index: 1, slot_count: 1, price_min: null, price_max: null, category_id: TECH },
+    { id: 's-e', slot_index: 2, slot_count: 1, price_min: null, price_max: null, category_id: ENERGY },
+    { id: 's-h1', slot_index: 3, slot_count: 1, price_min: null, price_max: null, category_id: HEALTH },
+    { id: 's-h2', slot_index: 4, slot_count: 1, price_min: null, price_max: null, category_id: HEALTH },
+    { id: 's-f', slot_index: 5, slot_count: 1, price_min: null, price_max: null, category_id: null },
+  ],
+  drafts: [
+    held('MSFT', 's-t1', 400, 1), held('ORCL', 's-t2', 150, 2), held('XOM', 's-e', 110, 3),
+    held('JNJ', 's-h1', 150, 4), held('PFE', 's-h2', 30, 5), held('KO', 's-f', 60, 6),
+  ],
+  ...over,
+});
+const saleFitAsk = { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: true };
+
+Deno.test({ name: 'pacing (sale fit): 5 category slots across 3 distinct categories spends 3', ...opts, async fn() {
+  const world = threeCategories();
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals(saleFitOf(r)?.length, 6);
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [3, 3]);
+  // k comes from the league's slots, never the request: a body asking for fewer is not read.
+  const asked = threeCategories();
+  await call(asked, { ...saleFitAsk, units: 1, k: 1, pacing_units: 1 });
+  assertEquals([hits(asked, HOUR), hits(asked, DAY)], [3, 3]);
+  // The plain preview in the same league still spends 1.
+  const plain = threeCategories();
+  await call(plain, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+  assertEquals([hits(plain, HOUR), hits(plain, DAY)], [1, 1]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): a refusal on the 2nd unit returns nothing (no answer, no category read; units spent stay spent)', ...opts, async fn() {
+  const world = threeCategories();
+  world.counters.set(`${HOUR}|user:${USER_ID}`, 199); // unit 1 is the 200th (allowed), unit 2 the 201st
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals(r.text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+  assertEquals(categoryReads(r.seen), []);
+  assertEquals(previewBumps(r.seen).length, 4, 'two units (hour + day each); the third is never spent');
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [201, 2]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): a limiter error returns nothing (a 500, never an answer), on any unit', ...opts, async fn() {
+  for (const hit of [1, 2, 3]) {
+    const world = threeCategories({ limiterErrorAt: { bucket: DAY, hit } });
+    const r = await call(world, saleFitAsk);
+    assertEquals(r.status, 500, `error on unit ${hit}`);
+    assertEquals(r.body, { ok: false, reason: 'unhandled' });
+    assert(!('sale_fit' in r.body));
+    assertEquals(categoryReads(r.seen), [], `unit ${hit}: no category read`);
+  }
+}});
+
+Deno.test({ name: 'pacing (sale fit): a flex-only roster spends 1 (one category slot, holdings all in flex)', ...opts, async fn() {
+  // Tech + three flex slots; the caller's stocks all sit in flex. Flex counts none toward k; min 1.
+  const world = tierWorld({
+    league: league({ num_rounds: 4 }),
+    slots: [CAT, FLEX, { ...FLEX, id: 's-flex2', slot_index: 2 }, { ...FLEX, id: 's-flex3', slot_index: 3 }],
+    drafts: [held('XOM', 's-flex', 90, 1), held('KO', 's-flex2', 60, 2), held('PEP', 's-flex3', 150, 3)],
+  });
+  const r = await call(world, saleFitAsk);
+  assertEquals(r.status, 200);
+  assertEquals([hits(world, HOUR), hits(world, DAY)], [1, 1]);
+  // And a league with no category slot at all reads no category, so is not counted (as would_fill).
+  const tiers = fullTiers();
+  await call(tiers, saleFitAsk);
+  assertEquals([hits(tiers, HOUR), hits(tiers, DAY)], [0, 0]);
+}});
+
+Deno.test({ name: 'pacing (sale fit): over an hour, the per-pair rate can\'t beat would_fill\'s', ...opts, async fn() {
+  // Spread over the hour: the per-minute limiter (30 a minute = 1,800 an hour) never binds before the
+  // hourly cap, so each call starts a fresh minute.
+  const nextMinute = (w: World) => { for (const k of [...w.counters.keys()]) if (k.startsWith('record-trade|')) w.counters.delete(k); };
+  // would_fill: one (stock, category) fact per answered call, at most one category per call.
+  const plainWorld = threeCategories();
+  let wouldFillAnswers = 0;
+  for (let i = 0; i < 260; i++) {
+    nextMinute(plainWorld);
+    const r = await call(plainWorld, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150 });
+    if (r.body.ok !== true) break;
+    wouldFillAnswers++;
+  }
+  // sale_fit: up to k = 3 facts per answered call (one per distinct category among the slots).
+  const world = threeCategories();
+  let saleFitAnswers = 0;
+  for (let i = 0; i < 260; i++) {
+    nextMinute(world);
+    const r = await call(world, saleFitAsk);
+    if (r.body.ok !== true) break;
+    assert(Array.isArray(saleFitOf(r)));
+    saleFitAnswers++;
+  }
+  assertEquals(wouldFillAnswers, 200);
+  assertEquals(saleFitAnswers, 66); // 66 x 3 = 198 units; the 67th call's 3rd unit is the 201st
+  assert(saleFitAnswers * 3 <= wouldFillAnswers * 1, `pairs per hour: sale_fit ${saleFitAnswers * 3} > would_fill ${wouldFillAnswers}`);
+}});
+
+Deno.test({ name: 'budget fit: budget league with a price missing → refused (400), not null and not true', ...opts, async fn() {
+  for (const body of [claimAsk({ price: undefined }), claimAsk({ sell_symbol: 'KO', sell_price: undefined }), claimAsk({ price: 'abc' })]) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assert(!('budget_fit' in r.body));
+  }
+}});
+
+Deno.test({ name: 'budget fit: sell_symbol without sell_price → refused as malformed, not answered', ...opts, async fn() {
+  for (const body of [claimAsk({ sell_symbol: 'KO' }), claimAsk({ sell_price: 110 }), claimAsk({ sell_symbol: 'KO', sell_price: null }), claimAsk({ sell_symbol: null, sell_price: null })]) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts'), [], 'refused before any league read');
+  }
 }});

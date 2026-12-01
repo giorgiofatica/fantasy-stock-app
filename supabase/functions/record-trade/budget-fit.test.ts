@@ -44,7 +44,7 @@ function runJudges(s: LedgerState, price: number, sell: { symbol: string; price:
 
 /** budgetFit's answer, checked against the run. */
 function checked(s: LedgerState, price: number, sell: { symbol: string; price: number } | null): boolean {
-  const a = budgetFit(s, A, price, sell, NOW);
+  const a = budgetFit(s, A, 'NEW', price, sell, NOW);
   assert(a.ok && a.fits !== null, JSON.stringify(a));
   const run = runJudges(s, price, sell);
   if (a.fits) assertEquals(run, { status: 'won', reason: null }, `fits at ${price}, so the run must fill`);
@@ -52,10 +52,19 @@ function checked(s: LedgerState, price: number, sell: { symbol: string; price: n
   return a.fits;
 }
 
-Deno.test('cash-paid: fits up to the cent the budget allows, and not a cent past it', () => {
-  assertEquals(checked(state(), 100, null), true);     // 200 + 100 = 300: exactly the budget
-  assertEquals(checked(state(), 100.01, null), false); // a cent over
+Deno.test('fits', () => {
   assertEquals(checked(state(), 40, null), true);
+  assertEquals(checked(state(), 210, { symbol: 'AAA', price: 110 }), true);
+});
+
+Deno.test('over', () => {
+  assertEquals(checked(state(), 100.01, null), false); // a cent over
+  assertEquals(checked(state(), 500, { symbol: 'AAA', price: 110 }), false);
+});
+
+Deno.test('exactly at the limit', () => {
+  assertEquals(checked(state(), 100, null), true); // 200 + 100 = 300: exactly the budget
+  assertEquals(checked(state(), 210, { symbol: 'AAA', price: 110 }), true); // 200 - 110 + 210 = 300
 });
 
 Deno.test('sale-paid: the sale\'s proceeds at its price are credited back, as the run credits them', () => {
@@ -82,24 +91,42 @@ Deno.test('a budget league WITH tier slots: the money rule is judged the same wa
 Deno.test('money only: a claim that fits the budget is true even where the run refuses for another reason', () => {
   // Roster full (num_rounds 2) and cash-paid: the budget fits; the run refuses roster_full, not over_budget.
   const full = state({ league: league({ num_rounds: 2 }) });
-  assertEquals(budgetFit(full, A, 50, null, NOW), { ok: true, fits: true });
+  assertEquals(budgetFit(full, A, 'NEW', 50, null, NOW), { ok: true, fits: true });
   assertEquals(runJudges(full, 50, null).reason, 'roster_full');
 });
 
-Deno.test('not a budget league: null (price tiers, per-slot, legacy)', () => {
+Deno.test('not a budget league → null (price tiers, per-slot, legacy), and ONLY there', () => {
   for (const stake_mode of ['price_tiers', 'fixed_notional', null]) {
-    assertEquals(budgetFit(state({ league: league({ stake_mode }) }), A, 100, null, NOW), { ok: true, fits: null });
+    assertEquals(budgetFit(state({ league: league({ stake_mode }) }), A, 'NEW', 100, null, NOW), { ok: true, fits: null });
+  }
+  // In a budget league every answer is a boolean or a refusal, never null: across the limit, cash and sale.
+  for (const price of [0.01, 99.99, 100, 100.01, 1e9]) {
+    for (const sell of [null, { symbol: 'AAA', price: 110 }, { symbol: 'ZZZ', price: 1 }]) {
+      const a = budgetFit(state(), A, 'NEW', price, sell, NOW);
+      assert(!(a.ok && a.fits === null), `null in a budget league at ${price} / ${JSON.stringify(sell)}`);
+    }
   }
 });
 
+Deno.test('the isolated ledger answers only money: a stock another manager holds gets a budget answer, and a negative spend is exact', () => {
+  // ZZZ is B's: the buy would refuse symbol_owned, which would describe B's holdings. Money only here.
+  assertEquals(budgetFit(state(), A, 'ZZZ', 100, null, NOW), { ok: true, fits: true });
+  assertEquals(budgetFit(state(), A, 'ZZZ', 100.01, null, NOW), { ok: true, fits: false });
+  // A spend that is negative (sales above cost) is carried exactly too.
+  const profit = state({ trades: [{ id: 't1', user_id: A, symbol: 'AAA', action: 'sell', quantity: 1, price: 400, created_at: '2026-12-01T15:00:00Z' }] });
+  // spent 200 - 400 = -200, so a buy up to $500 fits ($300 budget) and a cent more does not.
+  assertEquals(checked(profit, 500, null), true);
+  assertEquals(checked(profit, 500.01, null), false);
+});
+
 Deno.test('a sale of a stock the caller does not hold: the sell\'s own refusal, as the run fails it', () => {
-  assertEquals(budgetFit(state(), A, 100, { symbol: 'ZZZ', price: 50 }, NOW), { ok: false, reason: 'not_owned' });
+  assertEquals(budgetFit(state(), A, 'NEW', 100, { symbol: 'ZZZ', price: 50 }, NOW), { ok: false, reason: 'not_owned' });
   assertEquals(runJudges(state(), 100, { symbol: 'ZZZ', price: 50 }), { status: 'failed', reason: 'not_owned' });
 });
 
 Deno.test('pure: the ledger it was given is not changed', () => {
   const s = state();
   const before = JSON.stringify(s.trades);
-  budgetFit(s, A, 100, { symbol: 'AAA', price: 110 }, NOW);
+  budgetFit(s, A, 'NEW', 100, { symbol: 'AAA', price: 110 }, NOW);
   assertEquals(JSON.stringify(s.trades), before);
 });
