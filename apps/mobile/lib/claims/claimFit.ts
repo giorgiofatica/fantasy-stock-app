@@ -12,6 +12,7 @@
  */
 import { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT } from '../tooManyTries';
 import { pacedPreviewLine, type PreviewAnswer } from '../money/previewAnswer';
+import { COPY } from '../money/moneyCopy';
 import { OPEN_SPOT_KEY, fundingKey, type ClaimFit, type ClaimFunding } from './composer';
 
 export { SERVER_FIT_LIVE } from './composer';
@@ -78,6 +79,23 @@ export function fitFrom(state: FitState): ClaimFit | null {
     ...(state.freeSlotFits !== undefined ? { freeSlotFits: state.freeSlotFits } : {}),
     ...(hasBudget ? { budgetFits: state.budgetFits } : {}),
   };
+}
+
+/**
+ * The composer's one dead end, and what it says. A tier or category league offers nothing on a guess, so when its sale_fit question has come
+ * back with NO answer (a network error, a 5xx, a refusal we have no words for, a price we could not send) the composer would be empty and
+ * silent, against Giorgio's rule that words appear exactly when you cannot. It then says the existing "couldn't reach" line (or the "Too many
+ * tries" line when the server is pacing) with Try again, which asks again. A budget league has no dead end: an unknown fit lets the claim
+ * go, and the server judges it at the open.
+ */
+export function fitDeadEnd(input: { gated: boolean; settled: readonly string[]; hasAnswer: boolean; paced: string | null }): { line: string } | null {
+  if (!input.gated || !input.settled.includes(SALE_FIT_KEY) || input.hasAnswer) return null;
+  return { line: input.paced ?? COPY.cantReach };
+}
+
+/** Asking again: the question is open once more and the pacing line is cleared. */
+export function reopenSaleFit(state: FitState): FitState {
+  return { ...state, settled: state.settled.filter((k) => k !== SALE_FIT_KEY), paced: null };
 }
 
 /** A budget_fit question still to be asked: for the open spot (no sale), or for a drop (with its sale). */

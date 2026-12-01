@@ -34,7 +34,7 @@ import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
 import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
-import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply, type FitState } from '@/lib/claims/claimFit';
+import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
@@ -83,6 +83,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
 
   // The server's answers (sale_fit, budget_fit), judged at the last close and never a guarantee. Not asked until SERVER_FIT_LIVE.
   const [fitState, setFitState] = useState<FitState>(emptyFit);
+  // Try again after a failed sale_fit: reopens the question and asks it again.
+  const [fitTries, setFitTries] = useState(0);
   const eligible = useMemo(
     () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === true, fit: fitFrom(fitState) }, symbol),
     [rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen, fitState, symbol],
@@ -106,7 +108,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
     return () => {
       live = false;
     };
-  }, [leagueId, symbol, price, rows.mode]);
+  }, [leagueId, symbol, price, rows.mode, fitTries]);
 
   // budget_fit: a budget league with a spot open asks whether the stock fits with no drop; a drop in view (picked, or the only one) is asked
   // about once, at last closes. Each question once; an answer that never comes is "unknown", never "fits".
@@ -142,6 +144,13 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
     (SERVER_FIT_LIVE && rows.mode === 'gated' && !fitState.settled.includes(SALE_FIT_KEY)) ||
     (SERVER_FIT_LIVE && rows.mode === 'open' && stakeMode === 'budget_cap' && !rosterFull && !fitState.settled.includes(OPEN_SPOT_KEY));
 
+  // A tier or category league whose sale_fit came back with no answer: words and Try again, never an empty, silent composer.
+  const deadEnd = fitDeadEnd({ gated: SERVER_FIT_LIVE && rows.mode === 'gated', settled: fitState.settled, hasAnswer: eligible.kind !== 'unavailable', paced: fitState.paced });
+  const retryFit = () => {
+    setFitState(reopenSaleFit);
+    setFitTries((n) => n + 1);
+  };
+
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const pendingCount = rows.claims.state.claims.length;
@@ -162,12 +171,14 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   };
 
   // "Too many tries" while the server is pacing the fit questions: the claim itself is never blocked by it.
-  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : fitState.paced);
+  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : (deadEnd?.line ?? fitState.paced));
   const footer = (
     <>
       {panel ? <WarnPanel text={panel} /> : null}
       {/* "Couldn't reach trading..." comes with Try again (plan point 13): the same claim, sent again. */}
       {refusal === COPY.cantReach ? <Button label={COPY.tryAgain} variant="secondary" fullWidth disabled={sending} onPress={() => void submit()} testID="claim-composer-retry" /> : null}
+      {/* The fit question failed in a tier or category league: the same line, and Try again asks it again. */}
+      {deadEnd && !refusal ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={retryFit} testID="claim-composer-fit-retry" /> : null}
       <Button label={CLAIM_COPY.claim} variant="claim" fullWidth disabled={!gate.canSubmit} status={sending ? 'loading' : 'idle'} onPress={() => void submit()} testID="claim-composer-submit" />
     </>
   );
@@ -176,7 +187,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   // The words, only where nothing works: the reason sits at the choice (red, with Claim greyed).
   const cant =
     eligible.kind === 'nothing' && eligible.why === 'budget'
-      ? COPY.costsMoreThanBudget(symbol)
+      ? CLAIM_COPY_PENDING.pendingCase3(symbol)
       : eligible.kind === 'nothing' && eligible.why === 'room'
         ? CLAIM_COPY_PENDING.g2NoRoom(symbol)
         : null;
@@ -208,7 +219,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
           <>
             {/* A spot is open but the stock does not fit the budget: why a drop is asked for, in plain ink (the live buy's own words). */}
             {eligible.note === 'costs_more' ? (
-              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.note} testID="claim-note">{COPY.costsMoreThanBudget(symbol)}</Text>
+              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.note} testID="claim-note">{CLAIM_COPY_PENDING.pendingCase3(symbol)}</Text>
             ) : null}
             {options.map((o) => {
               const key = fundingKey(o);
@@ -229,7 +240,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
                     testID={`claim-fund-${key}`}
                   />
                   {/* budget_fit says no on the drop picked: the words sit at that drop. */}
-                  {selected && o.fits === false ? <Cant text={COPY.overBudget} /> : null}
+                  {selected && o.fits === false ? <Cant text={CLAIM_COPY_PENDING.pendingUnderDrop} /> : null}
                 </View>
               );
             })}

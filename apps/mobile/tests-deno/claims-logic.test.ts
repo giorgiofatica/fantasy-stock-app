@@ -172,6 +172,14 @@ Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choi
     assert(!(gone in CLAIM_COPY) && !(gone in CLAIM_COPY_PENDING), `${gone} is removed from the copy`);
   }
   assertEquals(CLAIM_COPY.claim, 'Claim');
+  // The three can't-do lines are PENDING again (Giorgio reopened the wording, 2026-12-01): the composer reaches them only through the
+  // pending wrapper, so a new wording changes one place; the live Buy's own COPY lines are untouched.
+  assert(!src.includes('COPY.costsMoreThanBudget') && !src.includes('COPY.overBudget'), 'the composer does not read the live Buy words directly');
+  for (const used of ['CLAIM_COPY_PENDING.pendingCase3', 'CLAIM_COPY_PENDING.pendingUnderDrop', 'CLAIM_COPY_PENDING.g2NoRoom']) assert(src.includes(used), used);
+  assertEquals(CLAIM_COPY_PENDING.pendingCase3('AMGN'), COPY.costsMoreThanBudget('AMGN'), 'placeholder: the live Buy words');
+  assertEquals(CLAIM_COPY_PENDING.pendingUnderDrop, COPY.overBudget);
+  assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your budget left.', 'the live Buy screen is unchanged');
+  assertEquals(COPY.overBudget, "That's more than your budget left.");
   assert(!/p_sold_trade_id|sold_trade_id/.test(src), 'no slot picker in build 18: nothing is built against p_sold_trade_id');
 });
 

@@ -9,7 +9,9 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { fitBody } from '../lib/money/tradeBodies.ts';
 import { readPreviewAnswer } from '../lib/money/previewAnswer.ts';
-import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply } from '../lib/claims/claimFit.ts';
+import { SOURCES } from './sourceManifest.generated.ts';
+import { COPY } from '../lib/money/moneyCopy.ts';
+import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit } from '../lib/claims/claimFit.ts';
 import { claimsOpenIn, eligibleSales, isClaimTime, offersClaim, type EligibleInput } from '../lib/claims/composer.ts';
 import { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT } from '../lib/tooManyTries.ts';
 
@@ -92,6 +94,25 @@ Deno.test('the composer rules with real replies: tier league, no list when a fre
   const r = eligibleSales({ ...tier, fit: fit({ kind: 'answered', saleFits: { DIS: true, KO: false }, freeSlotFits: false }) }, 'AMGN');
   assertEquals(r.kind === 'ready' && r.options.map((o) => o.symbol), ['DIS']);
   assertEquals(eligibleSales({ ...tier, fit: fit({ kind: 'unknown' }) }, 'AMGN'), { kind: 'unavailable' }, 'no answer: nothing offered on a guess');
+});
+
+Deno.test('a failed sale_fit in a tier or category league is never a silent dead end: the existing "couldn\'t reach" line (or "Too many tries") with Try again', () => {
+  const asked = [SALE_FIT_KEY];
+  // Not an answer (network, 5xx, no usable price): the line and a retry.
+  assertEquals(fitDeadEnd({ gated: true, settled: asked, hasAnswer: false, paced: null }), { line: COPY.cantReach });
+  assertEquals(fitDeadEnd({ gated: true, settled: asked, hasAnswer: false, paced: TOO_MANY_TRIES_WAIT }), { line: TOO_MANY_TRIES_WAIT });
+  // Still asking, answered, or not a tier or category league: no line.
+  assertEquals(fitDeadEnd({ gated: true, settled: [], hasAnswer: false, paced: null }), null, 'still asking: the skeleton, not the line');
+  assertEquals(fitDeadEnd({ gated: true, settled: asked, hasAnswer: true, paced: null }), null);
+  assertEquals(fitDeadEnd({ gated: false, settled: asked, hasAnswer: false, paced: null }), null, 'a budget league has no dead end: unknown lets the claim go');
+  // The reply folds in as unknown, then the dead end shows, and Try again reopens the question and clears the pacing line.
+  const failed = foldFit(emptyFit, { kind: 'unknown' }, SALE_FIT_KEY);
+  assertEquals(fitDeadEnd({ gated: true, settled: failed.settled, hasAnswer: false, paced: failed.paced }), { line: COPY.cantReach });
+  const again = reopenSaleFit(foldFit(emptyFit, { kind: 'paced', line: TOO_MANY_TRIES_WAIT }, SALE_FIT_KEY));
+  assertEquals([again.settled, again.paced], [[], null]);
+  // The composer renders it: the line in the panel and a Try again that re-asks.
+  const src = SOURCES['components/money/ClaimComposer.tsx'];
+  assert(src.includes('fitDeadEnd(') && src.includes('claim-composer-fit-retry') && src.includes('reopenSaleFit'));
 });
 
 Deno.test('what to ask next, each once: a spot-open budget league asks the spot first; a drop is asked once it is in view and the spot does not pay', () => {
