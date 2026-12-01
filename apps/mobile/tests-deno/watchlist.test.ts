@@ -28,6 +28,7 @@ import {
   watchRowHasPlus,
   watchingRows,
   SWITCH_SEGMENTS,
+  switchSegments,
   type LeagueWatch,
   type SaveFailure,
   type StatusInput,
@@ -237,7 +238,9 @@ Deno.test('a save of a stock you hold is refused by the server with its own reas
 });
 
 Deno.test('the switch: the board\'s words in the board\'s order (Claims joins in workstream 7)', () => {
-  assertEquals(SWITCH_SEGMENTS.map((s) => s.label), ['Available', 'Watching']);
+  assertEquals(SWITCH_SEGMENTS.map((s) => s.label), ['Available', 'Watching', 'Claims']);
+  assertEquals(switchSegments(0).map((s) => s.label), ['Available', 'Watching', 'Claims']);
+  assertEquals(switchSegments(3)[2].label, 'Claims (3)');
   assertEquals(COPY.watchingEmpty, 'Star a stock to watch it here.');
 });
 

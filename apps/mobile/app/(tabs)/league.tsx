@@ -25,6 +25,9 @@ import { DraftRoom } from '@/components/game/DraftRoom';
 import { LeagueRenewal } from '@/components/game/LeagueRenewal';
 import { HomeRenewalAsk } from '@/components/game/HomeRenewalAsk';
 import { HistoryList } from '@/components/game/HistoryList';
+import { ActivityList } from '@/components/game/ActivityList';
+import { useLeagueActivity } from '@/lib/activity/useLeagueActivity';
+import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
 import { ChampBanner } from '@/components/game/ChampBanner';
 import { championBanner } from '@/lib/game/history';
 import { leagueScreenFor, showRunItBackStrip, showsLeagueRenewalAsk, seasonSegments } from '@/lib/game/leaguePhase';
@@ -77,10 +80,11 @@ import { QUEUE_LOAD_FAILED } from '@/lib/game/draftQueueRead';
 // get_home_league); the ▲/▼ move is the through-week ranking, blank where it's unknown.
 // Drafting keeps the draft-room entry (§3 IA); before the draft, the lobby or Run it back.
 // With no leagues, Home's own empty state.
-const SEGMENT_LABEL: Record<'standings' | 'schedule' | 'playoffs' | 'history', string> = {
+const SEGMENT_LABEL: Record<'standings' | 'schedule' | 'playoffs' | 'activity' | 'history', string> = {
   standings: 'Standings',
   schedule: 'Schedule',
   playoffs: 'Playoffs',
+  activity: CLAIM_COPY.activity,
   history: 'History',
 };
 
@@ -92,8 +96,8 @@ const LEAGUE_ROW_MAX_SCALE = 1.5;
 export default function LeagueScreen() {
   const { sheetLeagues, activeLeagueId, activeLeague, refresh, setActiveLeagueId, leagues, loading, loadFailed } = useLeagueContext();
   const { width } = useWindowDimensions();
-  // League's segments: Standings | Schedule | (Playoffs) | History.
-  const [segment, setSegment] = useState<'standings' | 'schedule' | 'playoffs' | 'history'>('standings');
+  // League's segments: Standings | Schedule | (Playoffs) | Activity | History.
+  const [segment, setSegment] = useState<'standings' | 'schedule' | 'playoffs' | 'activity' | 'history'>('standings');
   // Home's Standings card opens League on Standings (?segment=standings), the way Matchup
   // reads 'all'. The tab stays mounted, so the param is applied when it arrives, then
   // cleared: a second tap from Home (League left on Schedule meanwhile) is a new value.
@@ -121,6 +125,7 @@ export default function LeagueScreen() {
   // GS-8: each finished season in History is ordered by its playoff result, as Standings is.
   const seasonPlayoffs = useSeasonPlayoffs(inSeason ? activeLeagueId : null, segment === 'history' && inSeason, reload);
   const { colors } = useTheme();
+  const activity = useLeagueActivity(inSeason ? activeLeagueId : null, segment === 'activity' && inSeason, reload);
   const st = useLeagueStandings(inSeason ? activeLeagueId : null, reload);
   const { user } = useAuth();
   const completed = phase === 'completed';
@@ -215,7 +220,13 @@ export default function LeagueScreen() {
               onChange={(v) => setSegment(v)}
               width={contentWidth}
             />
-            {segment === 'history' ? (
+            {segment === 'activity' ? (
+              activity.status === 'error' ? (
+                <LoadFailed line={CLAIM_COPY_PENDING.g6ActivityLoadFailed} onRetry={retry} />
+              ) : (
+                <ActivityList activity={activity} />
+              )
+            ) : segment === 'history' ? (
               history.status === 'error' || seasonPlayoffs.status === 'error' ? (
                 <LoadFailed line={HISTORY_LOAD_FAILED} onRetry={retry} />
               ) : history.status === 'ready' ? (

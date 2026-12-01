@@ -84,7 +84,8 @@ Deno.test('wiring: the "+" asks for the review, a row tap does not; the host and
   const screen = SOURCES['components/stocks/StocksScreen.tsx'];
   assertMatch(screen, /startReview: buy \? 'buy' : null/);
   assertMatch(screen, /onOpen=\{\(\) => openSheet\(row, 'stocks-row'\)\}/);
-  assertMatch(screen, /onPlus=\{\(\) => openSheet\(row, 'stocks-plus', true\)\}/);
+  // While a buy can start the "+" asks for the buy review; after the close in a league that can claim, for the claim composer.
+  assertMatch(screen, /onPlus=\{\(\) => \(claimRows\.time \? openClaim\(row\) : openSheet\(row, 'stocks-plus', true\)\)\}/);
   const host = SOURCES['components/money/MoneyHost.tsx'];
   assertMatch(host, /startReview: o\.startReview/);
   assertMatch(host, /startReview=\{current\.startReview\}/);
@@ -108,7 +109,7 @@ Deno.test('the two paths DIFFER: in the same allowed state the "+" starts the re
   assertEquals(shouldStartReview(null, true, blocked.buy.enabled, false), false);
   // The only difference in the screen's wiring is the third argument.
   const screen = SOURCES['components/stocks/StocksScreen.tsx'];
-  assertMatch(screen, /onOpen=\{\(\) => openSheet\(row, 'stocks-row'\)\}\s*onPlus=\{\(\) => openSheet\(row, 'stocks-plus', true\)\}/);
+  assertMatch(screen, /onOpen=\{\(\) => openSheet\(row, 'stocks-row'\)\}\s*onPlus=\{\(\) => \(claimRows\.time \? openClaim\(row\) : openSheet\(row, 'stocks-plus', true\)\)\}/);
 });
 
 // ── fixed-notional, every slot held (the NORMAL mid-season state): a pre-review gate, not a dead-end refusal (DL P1, 2026-11-19) ──

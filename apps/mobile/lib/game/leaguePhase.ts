@@ -35,8 +35,9 @@ export function showsLeagueRenewalAsk(input: { phase: SeasonPhase; isCommissione
 }
 
 /** The season's segments (the board): Standings and Schedule always, Playoffs once the
- * season is in the playoffs (or over) with a playoff bracket, History always. */
-export function seasonSegments(input: { phase: SeasonPhase; playoffTeams: number | null }): ('standings' | 'schedule' | 'playoffs' | 'history')[] {
+ * season is in the playoffs (or over) with a playoff bracket, then Activity (every buy and sell, board #call-league-activity) and
+ * History always. */
+export function seasonSegments(input: { phase: SeasonPhase; playoffTeams: number | null }): ('standings' | 'schedule' | 'playoffs' | 'activity' | 'history')[] {
   const playoffs = (input.phase === 'playoffs' || input.phase === 'completed') && (input.playoffTeams ?? 0) > 0;
-  return playoffs ? ['standings', 'schedule', 'playoffs', 'history'] : ['standings', 'schedule', 'history'];
+  return playoffs ? ['standings', 'schedule', 'playoffs', 'activity', 'history'] : ['standings', 'schedule', 'activity', 'history'];
 }

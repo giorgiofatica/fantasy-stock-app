@@ -14,6 +14,7 @@
  * Only `watchlist_full` has words (the board's, on the stock sheet); `rate_limited` and every other refusal get NONE
  * (the Planner's rule 3): the star simply returns to empty.
  */
+import { CLAIM_COPY, CLAIM_COPY_PENDING } from '../claims/copy';
 import { notDraftableHere } from '../money/draftable';
 import { COPY } from '../money/moneyCopy';
 
@@ -197,9 +198,11 @@ export interface StatusInput {
   slotLine: { text: string; full: boolean } | null;
   /** Budget / tier leagues: every slot of yours is held, so a buy has nowhere to go (useSearchOwnership's roomless). The line when the server gave none. */
   roomless: boolean;
+  /** "Claimed · fills Mon 9:30 AM ET" when YOU have a pending claim on it (claims are blind: only yours is known), else null. */
+  claimedLine?: string | null;
 }
 
-export type StatusKind = 'owned' | 'untradable' | 'full' | 'available';
+export type StatusKind = 'owned' | 'untradable' | 'claimed' | 'full' | 'available';
 
 /**
  * The one status line, in the Planner's order when two apply (the plan, "Settled during the build" 1): who owns it first ("Owned by {name}":
@@ -212,27 +215,38 @@ export function statusLine(input: StatusInput): { text: string; kind: StatusKind
   if (input.owner) return { text: COPY.ownedBy(input.owner.name ?? 'another manager'), kind: 'owned' };
   // One line for every cause (Giorgio, 2026-11-23, "ok then b"): the existing "Not in this league's list", the same words as the search row. The test is the buy path's own.
   if (notDraftableHere(input.isDraftable, input.allowUndraftable)) return { text: COPY.notInLeagueList, kind: 'untradable' };
+  // Your claim comes before the slot lines: a claimed stock must not read like an available one (PRODUCT_RULES, 2026-11-23).
+  if (input.claimedLine) return { text: input.claimedLine, kind: 'claimed' };
   if (input.slotLine) return { text: input.slotLine.text, kind: input.slotLine.full ? 'full' : 'available' };
   if (input.roomless) return { text: COPY.noFreeSlot, kind: 'full' };
   return { text: COPY.availableStatus, kind: 'available' };
 }
 
-/** The "+" on a Watching row: a stock you can get keeps it; an owned, untradable or slotless stock has none; none in a finished season. */
-export function watchRowHasPlus(status: { kind: StatusKind }, seasonOver: boolean): boolean {
-  return !seasonOver && status.kind === 'available';
+/**
+ * The "+" on a Watching row: a stock you can get keeps it; an owned, untradable, claimed or slotless stock has none; none in a finished
+ * season. While claiming is possible, a "No free slot" row gets one too: a claim names the sale that frees the slot (October ruling 13a).
+ */
+export function watchRowHasPlus(status: { kind: StatusKind }, seasonOver: boolean, claimTime = false): boolean {
+  return !seasonOver && (status.kind === 'available' || (claimTime && status.kind === 'full'));
 }
 
 // ── The switch ───────────────────────────────────────────────────────────────────────────────
 
-export type StocksView = 'available' | 'watching';
+export type StocksView = 'available' | 'watching' | 'claims';
 
 export interface SwitchSegment {
   view: StocksView;
   label: string;
 }
 
-/** The board's switch, in its order. Claims joins it in workstream 7 (one more entry here). */
+/** The board's switch, in its order. "Claims" carries the number pending (switchSegments). */
 export const SWITCH_SEGMENTS: readonly SwitchSegment[] = [
   { view: 'available', label: COPY.switchAvailable },
   { view: 'watching', label: COPY.switchWatching },
+  { view: 'claims', label: CLAIM_COPY.claims },
 ];
+
+/** The switch with the pending count on Claims (PRODUCT_RULES: "Claims (with the number pending)"; how it reads is G5). */
+export function switchSegments(pending: number): SwitchSegment[] {
+  return SWITCH_SEGMENTS.map((s) => (s.view === 'claims' ? { view: s.view, label: CLAIM_COPY_PENDING.g5SwitchLabel(pending) } : s));
+}

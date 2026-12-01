@@ -1,0 +1,160 @@
+/* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+/**
+ * ClaimsReportScreen: what the claims run filled, one day at a time (board #call-league-activity, A): "‹ League", the title, a day
+ * picker, and one card per manager in the order they were served, "Priority: 1st", with Bought and Sold. A claim paid from cash has no
+ * Sold line. THE PICKER LISTS ONLY THE DAYS THE SERVER NAMES (get_claims_report_days: days on which a claim filled), never a day the
+ * app works out. A claim that did not fill appears nowhere. Active members only (the server's gate).
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { TradeCard } from '@/components/game/ActivityCards';
+import { BackControl } from '@/components/game/SetupScaffold';
+import { LoadFailed } from '@/components/league/LeagueStates';
+import { Skeleton } from '@/components/Skeleton';
+import { Icon } from '@/components/sp/Icon';
+import { Sheet, SheetBody } from '@/components/sp/Sheet';
+import { Text } from '@/components/sp/Text';
+import { useTheme } from '@/components/sp/ThemeProvider';
+import { space } from '@/constants/tokens';
+import { dayLabel, reportCards, reportDay, type ReportRow } from '@/lib/activity/activity';
+import { readReport, readReportDays } from '@/lib/activity/activityApi';
+import { useManagerNames } from '@/lib/activity/useManagerNames';
+import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
+import { COPY } from '@/lib/money/moneyCopy';
+import { useLeagueContext } from '@/lib/LeagueContext';
+
+const TEXT_MAX_SCALE = 1.5;
+/** The league tab's own name, for the way back. */
+const BACK_LABEL = 'League';
+
+export function ClaimsReportScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const { activeLeague } = useLeagueContext();
+  const names = useManagerNames();
+  const leagueId = activeLeague?.id ?? null;
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/league'));
+
+  // undefined = reading, null = the read failed.
+  const [days, setDays] = useState<string[] | null | undefined>(undefined);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [report, setReport] = useState<{ day: string; rows: ReportRow[] | null } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [tries, setTries] = useState(0);
+  const retry = useCallback(() => setTries((n) => n + 1), []);
+
+  useEffect(() => {
+    if (!leagueId) return;
+    let live = true;
+    setDays(undefined);
+    void readReportDays(leagueId).then((d) => {
+      if (live) setDays(d);
+    });
+    return () => {
+      live = false;
+    };
+  }, [leagueId, tries]);
+
+  const day = days ? reportDay(days, picked) : null;
+  useEffect(() => {
+    if (!leagueId || !day) return;
+    let live = true;
+    setReport(null);
+    void readReport(leagueId, day).then((rows) => {
+      if (live) setReport({ day, rows });
+    });
+    return () => {
+      live = false;
+    };
+  }, [leagueId, day, tries]);
+
+  const shown = report && report.day === day ? report : null;
+  let body: React.ReactNode;
+  if (days === null || (shown && shown.rows === null)) {
+    body = <LoadFailed line={CLAIM_COPY_PENDING.g6ReportLoadFailed} onRetry={retry} />;
+  } else if (days && days.length === 0) {
+    body = <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY_PENDING.g7NoReportDays}</Text>;
+  } else if (!shown) {
+    body = (
+      <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={styles.stack} testID="claims-report-skeleton">
+        {[0, 1, 2].map((i) => <Skeleton key={i} height={92} borderRadius={12} />)}
+      </View>
+    );
+  } else {
+    body = (
+      <View style={styles.stack}>
+        {reportCards(shown.rows ?? []).map((c) => (
+          <TradeCard key={c.userId} name={names.nameOf(c.userId)} me={names.isMe(c.userId)} right={c.place ? CLAIM_COPY.priority(c.place) : null} fills={c.fills} />
+        ))}
+        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
+      <View style={styles.topRow}>
+        <View style={styles.side}>
+          <BackControl label={BACK_LABEL} onPress={back} />
+        </View>
+        <Text variant="headline" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.extraBold}>{CLAIM_COPY.claimsReport}</Text>
+        <View style={styles.side} />
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space[9] + insets.bottom }]}>
+        {day ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={dayLabel(day) ?? day}
+            accessibilityState={{ disabled: (days?.length ?? 0) < 2 }}
+            disabled={(days?.length ?? 0) < 2}
+            onPress={() => setChoosing(true)}
+            style={styles.picker}
+            testID="claims-report-day"
+          >
+            <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{dayLabel(day)}</Text>
+            {(days?.length ?? 0) > 1 ? <Icon name="chevronDown" size="caption" tone="accent" /> : null}
+          </Pressable>
+        ) : null}
+        {body}
+      </ScrollView>
+      {/* G7: the picker's list is not drawn on the board; the days alone, no heading. */}
+      <Sheet visible={choosing} onClose={() => setChoosing(false)}>
+        <SheetBody contentContainerStyle={styles.days}>
+          {(days ?? []).map((d) => (
+            <Pressable
+              key={d}
+              accessibilityRole="button"
+              accessibilityState={{ selected: d === day }}
+              onPress={() => {
+                setPicked(d);
+                setChoosing(false);
+              }}
+              style={styles.dayRow}
+              testID={`claims-report-day-${d}`}
+            >
+              <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={d === day ? styles.extraBold : null}>{dayLabel(d)}</Text>
+              {d === day ? <Icon name="check" size="callout" tone="accent" /> : null}
+            </Pressable>
+          ))}
+        </SheetBody>
+      </Sheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], minHeight: 48 },
+  side: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
+  content: { paddingHorizontal: space[6], paddingTop: space[3], gap: space[5] },
+  picker: { alignSelf: 'flex-end', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  stack: { gap: space[4] },
+  days: { paddingHorizontal: space[6], paddingBottom: space[7] },
+  dayRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[4] },
+  center: { textAlign: 'center' },
+  extraBold: { fontWeight: '800' },
+});

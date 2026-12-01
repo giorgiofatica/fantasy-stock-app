@@ -2,27 +2,183 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "cc00e46d9b1775573edeb87c1007fa6b80879179",
-    "commitShort": "cc00e46d",
+    "commit": "f0335bb92ebe2564d588596c9e7a9f8e785673c4",
+    "commitShort": "f0335bb9",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/db-snapshot-2026-12-01",
+    "branch": "feat/claims-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
+        "path": "apps/mobile/app/_layout.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/league.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/app/claims-report.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/game/ActivityCards.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/game/ActivityList.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/MoneyHost.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/StockSheetBody.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/Button.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/buttonStatus.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/icon.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/MoversList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/stocks/WaiverOrderSheetBody.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/WatchingList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/constants/tokens/color.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/constants/tokens/contrastPairs.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/activity/"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/claims/"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/leaguePhase.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/seamCalls.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/stockSheetApi.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/seamStocks.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/useRowPrices.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/watchlist.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/claims-activity.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-league-phase.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/keep-money.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/money-sheet.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sheet-scroll-pinned-action.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sp-icon.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/stocks-plus-review.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/stocks-tab-source.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/tokens-v3-game-night.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/top-movers.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/watchlist.test.ts"
       }
     ],
-    "timestamp": "2026-12-01T06:27:21Z",
-    "sourceHash": "sha256:a52fda3b52f8f82721ef9248b07b4c76e06de8adc0e259217a5797d1aa2236cf",
+    "timestamp": "2026-12-01T19:19:01Z",
+    "sourceHash": "sha256:77a822aebd81b6a651dce5af30a89b61a285b8095fc4ae07bc5b20590dba8fbf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 0,
-    "ageDays": 0,
+    "ageHours": 12.9,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -13162,12 +13318,63 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.activity.activityApi",
+      "label": "activityApi.ts",
+      "sublabel": "mobile/lib/activity/activityApi.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/activity/activityApi.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.categoryData",
       "label": "categoryData.ts",
       "sublabel": "mobile/lib/categoryData.ts",
       "kind": "client-screen",
       "source": {
         "path": "apps/mobile/lib/categoryData.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.claims.claimsApi",
+      "label": "claimsApi.ts",
+      "sublabel": "mobile/lib/claims/claimsApi.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/claims/claimsApi.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.claims.useClaims",
+      "label": "useClaims.ts",
+      "sublabel": "mobile/lib/claims/useClaims.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/claims/useClaims.ts",
         "line": 1
       }
     },
@@ -25840,6 +26047,51 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.ui.activity.activityApi->pg.get_claims_report",
+      "from": "ui.activity.activityApi",
+      "to": "pg.get_claims_report",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_claims_report')",
+      "callSites": [
+        "apps/mobile/lib/activity/activityApi.ts:28"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.activity.activityApi->pg.get_claims_report_days",
+      "from": "ui.activity.activityApi",
+      "to": "pg.get_claims_report_days",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_claims_report_days')",
+      "callSites": [
+        "apps/mobile/lib/activity/activityApi.ts:19"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.activity.activityApi->pg.get_league_activity",
+      "from": "ui.activity.activityApi",
+      "to": "pg.get_league_activity",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_league_activity')",
+      "callSites": [
+        "apps/mobile/lib/activity/activityApi.ts:10"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.ui.categoryData->pg.count_slot_matches",
       "from": "ui.categoryData",
       "to": "pg.count_slot_matches",
@@ -25915,6 +26167,132 @@
       "columns": [],
       "callSites": [
         "apps/mobile/lib/categoryData.ts:138"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->pg.cancel_claim",
+      "from": "ui.claims.claimsApi",
+      "to": "pg.cancel_claim",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('cancel_claim')",
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:51"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->pg.place_claim",
+      "from": "ui.claims.claimsApi",
+      "to": "pg.place_claim",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('place_claim')",
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:50"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->pg.set_claim_order",
+      "from": "ui.claims.claimsApi",
+      "to": "pg.set_claim_order",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('set_claim_order')",
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:52"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->tbl.claims",
+      "from": "ui.claims.claimsApi",
+      "to": "tbl.claims",
+      "protocol": "postgrest-select",
+      "payload": ".from('claims').select('symbol, sell_symbol, run_date, claim_order')",
+      "columns": [
+        "symbol, sell_symbol, run_date, claim_order"
+      ],
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:26"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->tbl.league_draft_slots",
+      "from": "ui.claims.claimsApi",
+      "to": "tbl.league_draft_slots",
+      "protocol": "postgrest-select",
+      "payload": ".from('league_draft_slots').select('price_min, price_max, category_id')",
+      "columns": [
+        "price_min, price_max, category_id"
+      ],
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:39"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.claimsApi->tbl.waiver_order",
+      "from": "ui.claims.claimsApi",
+      "to": "tbl.waiver_order",
+      "protocol": "postgrest-select",
+      "payload": ".from('waiver_order').select('user_id, position')",
+      "columns": [
+        "user_id, position"
+      ],
+      "callSites": [
+        "apps/mobile/lib/claims/claimsApi.ts:32"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.useClaims->tbl.league_draft_slots",
+      "from": "ui.claims.useClaims",
+      "to": "tbl.league_draft_slots",
+      "protocol": "postgrest-select",
+      "payload": ".from('league_draft_slots').select('price_min, price_max, category_id')",
+      "columns": [
+        "price_min, price_max, category_id"
+      ],
+      "callSites": [
+        "apps/mobile/lib/claims/useClaims.ts:50"
+      ],
+      "via": [
+        "readSlotRules"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.claims.useClaims->tbl.waiver_order",
+      "from": "ui.claims.useClaims",
+      "to": "tbl.waiver_order",
+      "protocol": "postgrest-select",
+      "payload": ".from('waiver_order').select('user_id, position')",
+      "columns": [
+        "user_id, position"
+      ],
+      "callSites": [
+        "apps/mobile/lib/claims/useClaims.ts:67"
+      ],
+      "via": [
+        "readWaiverOrder"
       ]
     },
     {
@@ -26083,7 +26461,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:170"
+        "apps/mobile/lib/game/seamCalls.ts:180"
       ]
     },
     {
@@ -26096,7 +26474,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:164"
+        "apps/mobile/lib/game/seamCalls.ts:174"
       ]
     },
     {
@@ -26109,7 +26487,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:127"
+        "apps/mobile/lib/game/seamCalls.ts:137"
       ]
     },
     {
@@ -26845,7 +27223,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/app/(tabs)/league.tsx:145"
+        "apps/mobile/app/(tabs)/league.tsx:150"
       ],
       "via": [
         "seamRpc"
@@ -30141,18 +30519,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.cancel_claim",
-      "label": "cancel_claim(p_league_id uuid, p_symbol text)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:357",
-      "outbound": [
-        "tbl.claims",
-        "tbl.league_members",
-        "tbl.market_calendar"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.cancel_league_renewal",
       "label": "cancel_league_renewal(p_league_id uuid)",
       "kind": "pg-function",
@@ -30270,37 +30636,6 @@
         "tbl.leagues",
         "tbl.matchups",
         "tbl.matchups"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_claims_report",
-      "label": "get_claims_report(p_league_id uuid, p_run_date date)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212500000_claims_order_fixes.sql:418",
-      "outbound": [
-        "tbl.claims",
-        "tbl.trades"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_claims_report_days",
-      "label": "get_claims_report_days(p_league_id uuid)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212500000_claims_order_fixes.sql:63",
-      "outbound": [
-        "tbl.claims"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_league_activity",
-      "label": "get_league_activity(p_league_id uuid, p_before_at timestamp with time zone, p_before_id uuid, p_limit integer)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212500000_claims_order_fixes.sql:376",
-      "outbound": [
-        "tbl.trades"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -30434,20 +30769,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.place_claim",
-      "label": "place_claim(p_league_id uuid, p_symbol text, p_sell_symbol text)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:212",
-      "outbound": [
-        "tbl.claims",
-        "tbl.claims",
-        "tbl.league_members",
-        "tbl.leagues",
-        "tbl.symbols"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.postpone_league_draft",
       "label": "postpone_league_draft(p_league_id uuid, p_draft_date timestamp with time zone, p_stage text, p_reason text, p_blockers jsonb, p_expect jsonb)",
       "kind": "pg-function",
@@ -30531,18 +30852,6 @@
         "tbl.user_profiles",
         "tbl.watchlist",
         "tbl.watchlist"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.set_claim_order",
-      "label": "set_claim_order(p_league_id uuid, p_symbols text[])",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:431",
-      "outbound": [
-        "tbl.claims",
-        "tbl.league_members",
-        "tbl.market_calendar"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -30744,9 +31053,33 @@
       },
       {
         "surface": "client",
+        "name": "readPendingClaims",
+        "file": "apps/mobile/lib/claims/claimsApi.ts",
+        "line": 22,
+        "kind": "seam-stub",
+        "detail": "claims.select"
+      },
+      {
+        "surface": "client",
+        "name": "readSlotRules",
+        "file": "apps/mobile/lib/claims/claimsApi.ts",
+        "line": 35,
+        "kind": "seam-stub",
+        "detail": "league_draft_slots.select"
+      },
+      {
+        "surface": "client",
+        "name": "readWaiverOrder",
+        "file": "apps/mobile/lib/claims/claimsApi.ts",
+        "line": 29,
+        "kind": "seam-stub",
+        "detail": "waiver_order.select"
+      },
+      {
+        "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 159,
+        "line": 169,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -30754,7 +31087,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 167,
+        "line": 177,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -30762,7 +31095,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 118,
+        "line": 128,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -30770,7 +31103,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 88,
+        "line": 98,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -30778,7 +31111,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 173,
+        "line": 183,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -30794,7 +31127,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 124,
+        "line": 134,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -30925,12 +31258,12 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 415,
-    "edges": 995,
+    "nodes": 418,
+    "edges": 1006,
     "flows": 7,
     "drift": 43,
     "driftHigh": 0,
-    "deadCode": 92,
+    "deadCode": 86,
     "unverified": 17
   },
   "sourceIndex": {
@@ -31009,7 +31342,7 @@
       "apps/web/src/pages/JoinLeague.jsx:49 -> join-league"
     ],
     "rpcs": [
-      "apps/mobile/app/(tabs)/league.tsx:145 -> renew_league (via seamRpc)",
+      "apps/mobile/app/(tabs)/league.tsx:150 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
       "apps/mobile/components/game/RenewalAsk.tsx:95 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",
@@ -31021,8 +31354,14 @@
       "apps/mobile/lib/account/accountApi.ts:56 -> create_takeover_invite (via seamRpc)",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:42 -> get_league_display_names",
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
+      "apps/mobile/lib/activity/activityApi.ts:10 -> get_league_activity (via seamRpc)",
+      "apps/mobile/lib/activity/activityApi.ts:19 -> get_claims_report_days (via seamRpc)",
+      "apps/mobile/lib/activity/activityApi.ts:28 -> get_claims_report (via seamRpc)",
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
+      "apps/mobile/lib/claims/claimsApi.ts:50 -> place_claim (via seamRpc)",
+      "apps/mobile/lib/claims/claimsApi.ts:51 -> cancel_claim (via seamRpc)",
+      "apps/mobile/lib/claims/claimsApi.ts:52 -> set_claim_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",
@@ -31163,9 +31502,14 @@
       "apps/mobile/lib/categoryData.ts:138 -> league_draft_slots.insert",
       "apps/mobile/lib/categoryData.ts:145 -> league_draft_slots.select",
       "apps/mobile/lib/categoryData.ts:65 -> categories.select",
-      "apps/mobile/lib/game/seamCalls.ts:127 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:164 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:170 -> league_members.insert",
+      "apps/mobile/lib/claims/claimsApi.ts:26 -> claims.select",
+      "apps/mobile/lib/claims/claimsApi.ts:32 -> waiver_order.select",
+      "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
+      "apps/mobile/lib/claims/useClaims.ts:50 -> league_draft_slots.select (via readSlotRules)",
+      "apps/mobile/lib/claims/useClaims.ts:67 -> waiver_order.select (via readWaiverOrder)",
+      "apps/mobile/lib/game/seamCalls.ts:137 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:174 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:180 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
@@ -31409,6 +31753,9 @@
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
+      "readPendingClaims seam-stub apps/mobile/lib/claims/claimsApi.ts",
+      "readSlotRules seam-stub apps/mobile/lib/claims/claimsApi.ts",
+      "readWaiverOrder seam-stub apps/mobile/lib/claims/claimsApi.ts",
       "seamInsertLeague seam-stub apps/mobile/lib/game/seamCalls.ts",
       "seamInsertMember seam-stub apps/mobile/lib/game/seamCalls.ts",
       "seamInvoke forwarder:invoke apps/mobile/lib/game/seamCalls.ts",

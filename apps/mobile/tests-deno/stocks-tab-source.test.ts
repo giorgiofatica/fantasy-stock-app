@@ -65,21 +65,24 @@ Deno.test('paging: the read is the member-only RPC through the seam, error-check
 Deno.test('a row and its "+" open the EXISTING stock sheet (the "+" asks for its review: stocks-plus-review.test.ts); nothing here buys, and nothing is a one-tap trade', () => {
   assertMatch(screen, /const openSheet = \(row: ListRow, ref: string, buy = false\) => open\(row\.symbol, \{ name: row\.name, originRef: ref, startReview: buy \? 'buy' : null \}\)/);
   assertMatch(screen, /onOpen=\{\(\) => openSheet\(row, 'stocks-row'\)\}/);
-  assertMatch(screen, /onPlus=\{\(\) => openSheet\(row, 'stocks-plus', true\)\}/);
+  assertMatch(screen, /onPlus=\{\(\) => \(claimRows\.time \? openClaim\(row\) : openSheet\(row, 'stocks-plus', true\)\)\}/);
+  assertMatch(screen, /const openClaim = \(row: ListRow\) => open\(row\.symbol, \{ name: row\.name, originRef: 'stocks-plus', startReview: 'claim' \}\);/);
   assertFalse(/useTradeSubmit|recordTrade|record-trade|functions\.invoke|seamInvoke\('record/.test(screen));
 });
 
-Deno.test('ONE accent "+" in every state: no amber, warn or Claim look; the colour is accent on onAccent', () => {
-  assertFalse(/warn|amber|Claim|claim/.test(screen.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
-  assertMatch(screen, /styles\.plusDisc, \{ backgroundColor: colors\.accent \}/);
-  assertMatch(screen, /<Icon name="add" size="caption" tone="onAccent" \/>/);
+Deno.test('the "+" is accent while a buy can start, and the claim\'s OWN colour after the close: never amber or the warning colour', () => {
+  assertFalse(/warn|amber/.test(screen.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')));
+  assertMatch(screen, /styles\.plusDisc, \{ backgroundColor: claimTime \? colors\.claim : colors\.accent \}/);
+  assertMatch(screen, /<Icon name="add" size="caption" tone=\{claimTime \? 'onClaim' : 'onAccent'\} \/>/);
   assertMatch(screen, /plusTarget: \{ width: 44, height: 44/, 'a 44pt target');
 });
 
 Deno.test('E3: the "+" is behind the ONE predicate (showsBuyPlus(seasonOver)), seasonOver is isSeasonOver, and a plus-less row keeps a chevron', () => {
   assertMatch(screen, /seasonOver=\{isSeasonOver\(activeLeague, new Date\(\), marketCalendar\)\}/);
   assertMatch(screen, /const plus = showsBuyPlus\(seasonOver\);/);
-  assertMatch(screen, /\{plus \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{`Buy \$\{row\.symbol\}`\}/);
+  assertMatch(screen, /\{plus && !claimedLine \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{`\$\{claimTime \? CLAIM_COPY\.claim : 'Buy'\} \$\{row\.symbol\}`\}/);
+  // A stock you claimed has no "+" but keeps the empty slot (it must not look available: PRODUCT_RULES, 2026-11-23).
+  assertMatch(screen, /\) : plus \? \(\s*\/\/[^\n]*\n\s*<View style=\{styles\.plusTarget\} \/>\s*\) : null\}/);
   assertMatch(screen, /\{plus \? null : <Icon name="chevronRight"/);
 });
 

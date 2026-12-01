@@ -39,7 +39,7 @@ export const FULL_WIDTH_FONT_SCALE = 1.35;
  */
 export const BUTTON_LABEL_MAX_SCALE = type.headline.maxScale ?? 1.6;
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'claim';
 export type ButtonSize = 'md' | 'sm';
 
 export interface ButtonProps extends Omit<PressableScaleProps, 'children' | 'style'> {
@@ -98,6 +98,11 @@ export function Button({ label, variant = 'primary', size = 'md', fullWidth = fa
     case 'destructive':
       backgroundColor = colors.lossFill;
       textTone = 'onYou';
+      break;
+    case 'claim':
+      // A claim's own colour (the rust, PRODUCT_RULES 2026-11-23), never the warning's or the accent.
+      backgroundColor = colors.claim;
+      textTone = 'onClaim';
       break;
     case 'secondary':
       backgroundColor = colors.secondaryBg === 'transparent' ? undefined : colors.secondaryBg;

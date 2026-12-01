@@ -1,0 +1,51 @@
+/**
+ * useClaimRows: what a Stocks tab row (and the stock sheet) needs to know about claims: whether the "+" is a claim right now, and the
+ * "Claimed · fills ..." line for a stock YOU have a claim on. Claims are blind: the list holds only the caller's own (RLS).
+ */
+import { useLeagueContext } from '@/lib/LeagueContext';
+import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
+import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
+import { seamPortfolioLeague } from '@/lib/money/portfolioSeam';
+import { decideTradeGate } from '@/lib/money/tradeGate';
+import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
+
+import { claimOn, claimedLine } from './claims';
+import { isClaimTime, type ClaimMode } from './composer';
+import { SEAM_NEXT_OPEN_AT } from './seamClaims';
+import { useClaimMode, useClaims, type UseClaims } from './useClaims';
+
+export interface ClaimRows {
+  /** The "+" is a claim (rust): the market is closed and this league can claim now. */
+  time: boolean;
+  mode: ClaimMode;
+  nextOpenAt: string | null;
+  /** "Claimed · fills Mon 9:30 AM ET" for your pending claim on this stock, else null. */
+  lineFor: (symbol: string) => string | null;
+  claims: UseClaims;
+}
+
+export function useClaimRows(): ClaimRows {
+  const { activeLeague, marketCalendar, market } = useLeagueContext();
+  const leagueId = activeLeague?.id ?? null;
+  const claims = useClaims(leagueId);
+  // The capture seam's league plays Portfolio's stake mode, as the stock sheet does.
+  const stakeMode = SEAM_ON ? seamPortfolioLeague(PORTFOLIO_STAKE_VARIANT, MATCHUP_FIXTURE_VARIANT).stake_mode : activeLeague?.stake_mode;
+  const mode = useClaimMode(leagueId, stakeMode);
+  const nextOpenAt = SEAM_ON && SEAM_MARKET_CLOSED ? SEAM_NEXT_OPEN_AT : (market?.next_open_at ?? null);
+  const now = new Date();
+  const phase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
+  // The trade gate's own reading: unknown hours, or a "closed" row whose next open has passed (stale), is never claim time.
+  const gate = decideTradeGate(now, market);
+  const time = isClaimTime({
+    marketClosed: SEAM_ON && SEAM_MARKET_CLOSED ? true : !gate.open && gate.reason === 'closed' && !gate.stale,
+    seasonOver: isSeasonOver(activeLeague, now, marketCalendar),
+    preDraft: phase === 'pre_draft' || phase === 'drafting',
+    mode,
+    nextOpenAt,
+  });
+  const lineFor = (symbol: string) => {
+    const claim = claimOn(claims.state.claims, symbol);
+    return claim ? claimedLine(claim, marketCalendar, nextOpenAt) : null;
+  };
+  return { time, mode, nextOpenAt, lineFor, claims };
+}

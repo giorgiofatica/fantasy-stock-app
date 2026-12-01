@@ -112,7 +112,7 @@ export function parseStocksKnob(raw: string | null | undefined): StocksKnob {
   };
 }
 
-type ReadResult = { data: unknown; error: { message: string; code?: string } | null };
+export type ReadResult = { data: unknown; error: { message: string; code?: string } | null };
 
 /** How many second-page reads have failed once already (page2_fail fails the first one only). */
 let page2Failed = false;

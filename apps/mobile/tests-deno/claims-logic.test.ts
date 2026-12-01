@@ -1,0 +1,302 @@
+/**
+ * Claims, the app side (plan docs/plans/2026-11-18-stocks-tab.md part 3, workstream 7): the pure rules.
+ *
+ *   cd apps/mobile/tests-deno && deno test .
+ *
+ * Covers the order and its one write, the refusals, what can pay for a claim (the G1 seam's contract, and one sale for two claims), the
+ * composer's gate, and the rule that nothing is ever said about a claim that did not fill.
+ */
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { statusLine, watchRowHasPlus } from '../lib/stocks/watchlist.ts';
+import { normalizeOpenOptions, shouldStartClaim } from '../lib/money/stockSheetApi.ts';
+import { applyOrder, claimedLine, claimOn, dragTarget, fillLabel, moveItem, myWaiverPlace, parsePendingClaims, parseWaiverOrder, removeClaim, weekdayOfDate, type PendingClaim } from '../lib/claims/claims.ts';
+import { claimMode, composerGate, defaultFunding, eligibleSales, isClaimTime, offersClaim, sellSymbolOf, type EligibleInput } from '../lib/claims/composer.ts';
+import { parseClaimReply, placeRefusal, writeRefusal } from '../lib/claims/refusals.ts';
+import { createClaimsStore, type ClaimsIo } from '../lib/claims/claimsStore.ts';
+import { CLAIM_COPY, CLAIM_COPY_PENDING } from '../lib/claims/copy.ts';
+import { COPY } from '../lib/money/moneyCopy.ts';
+
+const claim = (symbol: string, order: number, sellSymbol: string | null = null): PendingClaim => ({ symbol, sellSymbol, runDate: '2026-11-23', order });
+const rows = (...s: [string, string | null, number][]) => s.map(([symbol, sell_symbol, claim_order]) => ({ symbol, sell_symbol, run_date: '2026-11-23', claim_order }));
+
+Deno.test('pending claims: in the manager order, and an unreadable reply is a failed read, never "none pending"', () => {
+  assertEquals(parsePendingClaims(rows(['shop', 'dis', 2], ['AMGN', null, 1]))?.map((c) => [c.symbol, c.sellSymbol, c.order]), [['AMGN', null, 1], ['SHOP', 'DIS', 2]]);
+  assertEquals(parsePendingClaims([]), []);
+  assertEquals(parsePendingClaims(null), null);
+  assertEquals(parsePendingClaims([{ symbol: 'X' }]), null);
+  assertEquals(claimOn([claim('AMGN', 1)], 'amgn')?.symbol, 'AMGN');
+  assertEquals(claimOn([claim('AMGN', 1)], 'SHOP'), null);
+});
+
+Deno.test('the order: move, apply the whole list, and cancel closes the gap', () => {
+  assertEquals(moveItem(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assertEquals(moveItem(['a', 'b', 'c'], 0, 9), ['b', 'c', 'a']);
+  assertEquals(moveItem(['a', 'b'], 5, 0), ['a', 'b']);
+  const list = [claim('A', 1), claim('B', 2), claim('C', 3)];
+  assertEquals(applyOrder(list, ['C', 'A', 'B'])?.map((c) => [c.symbol, c.order]), [['C', 1], ['A', 2], ['B', 3]]);
+  assertEquals(applyOrder(list, ['C', 'A']), null, 'a partial order is never written');
+  assertEquals(applyOrder(list, ['C', 'C', 'A']), null);
+  assertEquals(applyOrder(list, ['C', 'A', 'Z']), null);
+  assertEquals(removeClaim(list, 'b').map((c) => [c.symbol, c.order]), [['A', 1], ['C', 2]]);
+});
+
+Deno.test('a drag lands on the row it has half passed', () => {
+  const h = [60, 60, 60];
+  assertEquals(dragTarget(0, 20, h), 0);
+  assertEquals(dragTarget(0, 31, h), 1);
+  assertEquals(dragTarget(0, 95, h), 2);
+  assertEquals(dragTarget(0, 900, h), 2);
+  assertEquals(dragTarget(2, -31, h), 1);
+  assertEquals(dragTarget(2, -900, h), 0);
+});
+
+Deno.test('when it fills: the calendar open for the run date, else the next open on that date, else no time at all', () => {
+  const cal = [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }];
+  assertEquals(fillLabel('2026-11-23', cal, null), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], '2026-11-23T14:30:00Z'), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], '2026-11-24T14:30:00Z'), null, 'another day is never borrowed');
+  assertEquals(fillLabel('2026-11-23', [], null), null);
+  assertEquals(weekdayOfDate('2026-11-20'), 'Friday');
+  assertEquals(weekdayOfDate('nope'), null);
+});
+
+Deno.test('the waiver order: my place by rank, and nothing when I am not in it', () => {
+  const order = parseWaiverOrder([{ user_id: 'b', position: 2 }, { user_id: 'a', position: 1 }, { user_id: 'c', position: 5 }]);
+  assertEquals(myWaiverPlace(order, 'c'), { place: 3, total: 3 });
+  assertEquals(myWaiverPlace(order, 'z'), null);
+  assertEquals(myWaiverPlace(null, 'a'), null);
+  assertEquals(parseWaiverOrder([{ user_id: 'a' }]), null);
+});
+
+// ── What can pay (the G1 seam) ─────────────────────────────────────────────
+
+const base: EligibleInput = { mode: 'open', stakeMode: 'budget_cap', holdings: [{ symbol: 'NVDA', quantity: 1 }, { symbol: 'TSLA', quantity: 1 }], rosterFull: false, openFunding: false };
+
+Deno.test('claim mode: price tiers and any constrained slot are gated; an unread slot list offers nothing', () => {
+  assertEquals(claimMode('price_tiers', []), 'gated');
+  assertEquals(claimMode('price_tiers', null), 'gated');
+  assertEquals(claimMode('budget_cap', []), 'open');
+  assertEquals(claimMode('fixed_notional', [{ priceMin: null, priceMax: null, categoryId: null }]), 'open', 'a Flex slot constrains nothing');
+  assertEquals(claimMode('budget_cap', [{ priceMin: null, priceMax: null, categoryId: 'tech' }]), 'gated');
+  assertEquals(claimMode('fixed_notional', [{ priceMin: 100, priceMax: null, categoryId: null }]), 'gated');
+  assertEquals(claimMode('budget_cap', null), 'unknown');
+  assertEquals(claimMode(null, []), 'unknown');
+});
+
+Deno.test('G1: a gated or unknown league offers NOTHING, never every holding', () => {
+  for (const mode of ['gated', 'unknown'] as const) assertEquals(eligibleSales({ ...base, mode }, 'AMGN'), { kind: 'unavailable' });
+});
+
+Deno.test('a cash league: the budget and every held stock; a full roster leaves only sales', () => {
+  const r = eligibleSales(base, 'AMGN');
+  assertEquals(r.kind === 'ready' && r.options.map((o) => sellSymbolOf(o)), [null, 'NVDA', 'TSLA']);
+  const full = eligibleSales({ ...base, rosterFull: true }, 'AMGN');
+  assertEquals(full.kind === 'ready' && full.options.map((o) => o.kind), ['sale', 'sale']);
+});
+
+Deno.test('a fixed-stake league: sales, and the open proceeds only when the server names some', () => {
+  const none = eligibleSales({ ...base, stakeMode: 'fixed_notional' }, 'AMGN');
+  assertEquals(none.kind === 'ready' && none.options.map((o) => o.kind), ['sale', 'sale']);
+  const some = eligibleSales({ ...base, stakeMode: 'fixed_notional', openFunding: true }, 'AMGN');
+  assertEquals(some.kind === 'ready' && some.options.map((o) => o.kind), ['proceeds', 'sale', 'sale']);
+  assertEquals(eligibleSales({ ...base, stakeMode: 'fixed_notional', holdings: [] }, 'AMGN'), { kind: 'nothing' });
+});
+
+Deno.test('one sale may pay for two claims: a sale another pending claim names is still offered (the run voids the later one)', () => {
+  // The seam takes no pending list at all, so it cannot filter a sale out.
+  const r = eligibleSales({ ...base, holdings: [{ symbol: 'DIS', quantity: 1 }] }, 'SHOP');
+  assert(r.kind === 'ready' && r.options.some((o) => o.kind === 'sale' && o.symbol === 'DIS'));
+});
+
+Deno.test('what the composer opens on: cash, or the only sale; several sales preselect nothing', () => {
+  assertEquals(defaultFunding([{ kind: 'sale', symbol: 'A', quantity: 1 }, { kind: 'budget' }])?.kind, 'budget');
+  assertEquals(defaultFunding([{ kind: 'sale', symbol: 'A', quantity: 1 }])?.kind, 'sale');
+  assertEquals(defaultFunding([{ kind: 'sale', symbol: 'A', quantity: 1 }, { kind: 'sale', symbol: 'B', quantity: 1 }]), null);
+});
+
+Deno.test('the 6th claim: the panel and a disabled button; nothing chosen disables too', () => {
+  assertEquals(composerGate(5, { kind: 'budget' }, false), { panel: 'five_pending', canSubmit: false });
+  assertEquals(composerGate(4, { kind: 'budget' }, false), { panel: null, canSubmit: true });
+  assertEquals(composerGate(0, null, false), { panel: null, canSubmit: false });
+  assertEquals(composerGate(0, { kind: 'budget' }, true), { panel: null, canSubmit: false });
+  assertEquals(CLAIM_COPY.fivePending, '5 claims pending. Cancel one to claim another.');
+});
+
+Deno.test('where Claim sits: only a closed market, a stock you could get, an open league and a next open', () => {
+  const ok = { marketClosed: true, seasonOver: false, preDraft: false, heldByMe: false, ownedByOther: false, notDraftable: false, mode: 'open' as const, nextOpenAt: '2026-11-23T14:30:00Z' };
+  assert(offersClaim(ok));
+  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { heldByMe: true }, { ownedByOther: true }, { notDraftable: true }, { mode: 'gated' as const }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
+    assertEquals(offersClaim({ ...ok, ...bad }), false, JSON.stringify(bad));
+  }
+});
+
+Deno.test('the "+" opens the composer only when asked, once the facts are in, and only where a claim is offered', () => {
+  assert(shouldStartClaim('claim', true, true));
+  for (const [start, ready, offered] of [['buy', true, true], [null, true, true], ['claim', false, true], ['claim', true, false]] as const) {
+    assertEquals(shouldStartClaim(start, ready, offered), false);
+  }
+  assertEquals(normalizeOpenOptions({ originRef: 'stocks-plus', startReview: 'claim' }).startReview, 'claim');
+});
+
+Deno.test('the "+" is a claim only at claim time: closed, drafted, in season, an open league and a next open', () => {
+  const ok = { marketClosed: true, seasonOver: false, preDraft: false, mode: 'open' as const, nextOpenAt: '2026-11-23T14:30:00Z' };
+  assert(isClaimTime(ok));
+  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { mode: 'gated' as const }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
+    assertEquals(isClaimTime({ ...ok, ...bad }), false, JSON.stringify(bad));
+  }
+});
+
+Deno.test('a claimed stock never reads like an available one: "Claimed · fills ..." on its row, after who owns it and the league list, with no "+"', () => {
+  const line = claimedLine(claim('AMGN', 1), [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }], null);
+  assertEquals(line, 'Claimed · fills Mon 9:30 AM ET');
+  assertEquals(claimedLine(claim('AMGN', 1), [], null), 'Claimed', 'no time is guessed');
+  const base = { owner: null, isDraftable: true, allowUndraftable: false, slotLine: { text: 'No free $400+ slot', full: true }, roomless: true, claimedLine: line };
+  assertEquals(statusLine(base), { text: line, kind: 'claimed' });
+  assertEquals(statusLine({ ...base, owner: { name: 'Paolo M.' } }).kind, 'owned');
+  assertEquals(statusLine({ ...base, isDraftable: false }).kind, 'untradable');
+  assertEquals(watchRowHasPlus({ kind: 'claimed' }, false, true), false);
+  // October ruling 13a: while claiming is possible a "No free slot" row gets a "+" too (the claim names the sale).
+  assertEquals([watchRowHasPlus({ kind: 'full' }, false, true), watchRowHasPlus({ kind: 'full' }, false, false), watchRowHasPlus({ kind: 'full' }, true, true)], [true, false, false]);
+});
+
+// ── Refusals ─────────────────────────────────────────────────────────
+
+Deno.test('replies: an error, a missing ok or a non-object is a refusal, never a success', () => {
+  assertEquals(parseClaimReply({ data: { ok: true }, error: null }), { ok: true });
+  assertEquals(parseClaimReply({ data: { ok: true }, error: { message: 'x' } }), { ok: false, reason: 'transport' });
+  assertEquals(parseClaimReply({ data: null, error: null }), { ok: false, reason: 'transport' });
+  assertEquals(parseClaimReply({ data: { ok: false, reason: 'claim_locked' }, error: null }), { ok: false, reason: 'claim_locked' });
+});
+
+Deno.test('place refusals reuse the approved lines; the 6th and the open-market ones are the October words', () => {
+  const ctx = { symbol: 'AMGN', sellSymbol: 'DIS' };
+  assertEquals(placeRefusal('claim_limit', ctx).line, CLAIM_COPY.fivePending);
+  assertEquals(placeRefusal('claim_market_open', ctx).line, "Market's open: just buy it");
+  assertEquals(placeRefusal('not_draftable', ctx).line, COPY.notDraftableSymbol('AMGN'));
+  assertEquals(placeRefusal('already_claimed', ctx), { line: null, reload: true });
+  assertEquals(placeRefusal('season_completed', ctx).line, CLAIM_COPY_PENDING.g6Failed);
+});
+
+Deno.test('a refused cancel or reorder shows the refusal and re-reads', () => {
+  assertEquals(writeRefusal('claim_locked'), { line: CLAIM_COPY_PENDING.g6Locked, reload: true });
+  assertEquals(writeRefusal('claims_changed'), { line: null, reload: true });
+  assert(writeRefusal('rate_limited').line);
+});
+
+// ── The store ───────────────────────────────────────────────────────
+
+function fakeIo(over: Partial<ClaimsIo> = {}) {
+  const calls: string[] = [];
+  let server = rows(['A', 'X', 1], ['B', 'X', 2], ['C', null, 3]);
+  const io: ClaimsIo = {
+    read: () => Promise.resolve({ data: server, error: null }),
+    place: (_l, s) => {
+      calls.push(`place ${s}`);
+      return Promise.resolve({ data: { ok: true }, error: null });
+    },
+    cancel: (_l, s) => {
+      calls.push(`cancel ${s}`);
+      server = server.filter((r) => r.symbol !== s).map((r, i) => ({ ...r, claim_order: i + 1 }));
+      return Promise.resolve({ data: { ok: true, cancelled: true }, error: null });
+    },
+    setOrder: (_l, symbols) => {
+      calls.push(`order ${symbols.join(',')}`);
+      server = symbols.map((s, i) => ({ ...server.find((r) => r.symbol === s)!, claim_order: i + 1 }));
+      return Promise.resolve({ data: { ok: true, order: symbols }, error: null });
+    },
+    ...over,
+  };
+  return { io, calls };
+}
+const symbolsOf = (s: ReturnType<typeof createClaimsStore>) => s.peek('L').claims.map((c) => c.symbol).join(',');
+
+Deno.test('a drop is ONE write of the whole order, and it shows at once', async () => {
+  const { io, calls } = fakeIo();
+  const store = createClaimsStore(io);
+  await store.load('L');
+  const done = store.reorder('L', ['C', 'A', 'B']);
+  assertEquals(symbolsOf(store), 'C,A,B');
+  assertEquals(await done, true);
+  assertEquals(calls, ['order C,A,B']);
+  assertEquals(symbolsOf(store), 'C,A,B');
+});
+
+Deno.test('a locked reorder goes back, says so, and re-reads', async () => {
+  const { io } = fakeIo({ setOrder: () => Promise.resolve({ data: { ok: false, reason: 'claim_locked', run_date: '2026-11-23' }, error: null }) });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  assertEquals(await store.reorder('L', ['C', 'A', 'B']), false);
+  assertEquals(symbolsOf(store), 'A,B,C');
+  assertEquals(store.peek('L').notice, CLAIM_COPY_PENDING.g6Locked);
+});
+
+Deno.test('claims_changed re-reads and shows what the server has (no words)', async () => {
+  let reads = 0;
+  const { io } = fakeIo({
+    read: () => Promise.resolve({ data: ++reads === 1 ? rows(['A', null, 1], ['B', null, 2]) : rows(['B', null, 1]), error: null }),
+    setOrder: () => Promise.resolve({ data: { ok: false, reason: 'claims_changed' }, error: null }),
+  });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  await store.reorder('L', ['B', 'A']);
+  assertEquals(symbolsOf(store), 'B');
+  assertEquals(store.peek('L').notice, null);
+});
+
+Deno.test('a reorder that moves nothing, or is not the same claims, sends nothing', async () => {
+  const { io, calls } = fakeIo();
+  const store = createClaimsStore(io);
+  await store.load('L');
+  assertEquals(await store.reorder('L', ['A', 'B', 'C']), null);
+  assertEquals(await store.reorder('L', ['A', 'B']), null);
+  assertEquals(calls, []);
+});
+
+Deno.test('one write at a time: a second cancel while one is in flight sends nothing', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  const { io, calls } = fakeIo({ cancel: async (_l, s) => { calls.push(`cancel ${s}`); await held; return { data: { ok: true }, error: null }; } });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  const first = store.cancel('L', 'A');
+  assertEquals(await store.cancel('L', 'B'), null);
+  assertEquals(await store.reorder('L', ['B', 'A', 'C']), null);
+  release();
+  await first;
+  assertEquals(calls, ['cancel A']);
+});
+
+Deno.test('a cancel waits for the server; a locked one keeps the claim and says so', async () => {
+  const { io } = fakeIo({ cancel: () => Promise.resolve({ data: { ok: false, reason: 'claim_locked' }, error: null }) });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  assertEquals(await store.cancel('L', 'A'), false);
+  assertEquals(symbolsOf(store), 'A,B,C');
+  assertEquals(store.peek('L').notice, CLAIM_COPY_PENDING.g6Locked);
+});
+
+Deno.test('a failed first read is "failed", never an empty list; a failed re-read keeps what is known', async () => {
+  let n = 0;
+  const { io } = fakeIo({ read: () => Promise.resolve(++n === 2 ? { data: rows(['A', null, 1]), error: null } : { data: null, error: { message: 'x' } }) });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  assertEquals(store.peek('L').status, 'failed');
+  await store.load('L', true);
+  assertEquals(store.peek('L').status, 'ready');
+  await store.load('L', true);
+  assertEquals(symbolsOf(store), 'A');
+});
+
+Deno.test('after the run a claim that did not fill is simply gone: the app keeps no ending and has no words for one', async () => {
+  let server = rows(['A', 'X', 1]);
+  const { io } = fakeIo({ read: () => Promise.resolve({ data: server, error: null }) });
+  const store = createClaimsStore(io);
+  await store.load('L');
+  server = [];
+  await store.load('L', true);
+  assertEquals(store.peek('L'), { status: 'ready', claims: [], busy: false, notice: null });
+  const words = JSON.stringify([...Object.values(CLAIM_COPY), ...Object.values(CLAIM_COPY_PENDING)].map(String));
+  for (const banned of [/not bought/i, /was not sold/i, /lower in the standings/i, /weren't processed/i, /nothing was bought/i, /\bvoid\b/i, /\blost\b/i]) {
+    assert(!banned.test(words), `no ending words: ${banned}`);
+  }
+});

@@ -195,4 +195,8 @@ export const PAIRS: readonly ContrastPair[] = [
   ['liveText', 'accentTint', 'bg', 4.5, 'LIVE chip on the page background'],
   ['liveText', 'accentTint', 'surface', 4.5, 'LIVE chip on a card or sheet'],
   ['live', 'accentTint', 'bg', 3, 'Live dot inside the LIVE chip (graphic)'],
+
+  // A CLAIM's own colour (Giorgio, 2026-11-23, the rust, A): the Claim button and the plus after the close.
+  ['onClaim', 'claim', null, 4.5, 'Claim button label and the plus on it'],
+  ['claim', 'moneyBg', null, 3, 'The claim plus on the Stocks page (graphic)'],
 ];
