@@ -34,14 +34,15 @@ Entries begin with the Recorder's first pass.
 - **The claims-order change (#637) merged at 19:43:21Z (`aa247aaf`) but is NOT applied.** Copilot found a deadlock and other gaps; a new migration (`20261212500000`) is to fix them, and Giorgio is holding every `db push` until it merges. **(Since: it merged in #642 at 20:11:35Z and all of it was applied; see the first item under Shipped.)**
 
 **Merged, nothing to confirm live** (docs, research, design boards)
-- #639 (19:59:08Z, the Planner's three claims readings, stocks plan point 12) and #640 (19:53:49Z, my record).
+- **The db-snapshot was re-captured at 21:05:47Z and merged (#643, 23:49:08Z, `0613ca98`):** 162 functions, 46 tables, 16 cron jobs; the drift panel has 37 rows, none high (8 high on `main` just before it; I counted both). It shows the purge job's new schedule and the claims functions' grants. At the Orchestrator's note, the only open pull request was the draft #279, parked on the App Store address.
+- #639 (19:59:08Z, the Planner's three claims readings, stocks plan point 12), #640 (19:53:49Z, my record) and #641 (23:53:35Z, my record).
 - #632 (18:33:51Z, crest research), #633 (18:37:30Z, the 21 crest icons), #635 (18:45:16Z, a ruling) and #636 (19:33:01Z, boards for crest kinds and the tap-for-info screen; no app or database change).
 
 **Decided**
 - **Crest shields are coloured by kind, and tapping a crest shows its name and why you have it** (Giorgio, 2026-11-30, in the Planner's chat; `docs/PRODUCT_RULES.md`). Not built; the screen is the Design Lead's to draw.
 
 **Waiting on Giorgio**
-- The size check on the purge fix (E), with check C, about 12-03, and a db-snapshot re-capture, now due: the claims release is in. His hold on `db push` is over. A name for each crest, the remaining icons, and the collection screen's words.
+- The size check on the purge fix (E), with check C, about 12-03. His hold on `db push` is over. A name for each crest, the remaining icons, and the collection screen's words.
 
 **Next** (the Orchestrator's, as reported)
 - **Correction (same day):** the "opposite release orders" below are wrong for #638: its deploy order did not matter, because the previous `draft-order-notify` never read a `claim_won` row (checked on `main` as it was before #638; `STATUS.md` §1 has the evidence and its limit). The line below is what was true and planned before the release.
