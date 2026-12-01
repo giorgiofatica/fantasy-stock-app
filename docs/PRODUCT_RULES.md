@@ -1988,6 +1988,27 @@ building anything, and don't reopen a rule without him.
         balance", and both are shown to him.
       - The new lines are not written here. The Design Lead proposes two for each, his to
         approve, and each must be true in every case it can appear in.
+    - **The can't-claim words, picked** (2026-12-01, typed in the Orchestrator's chat on
+      the redrawn board and relayed to the Planner: "B A A", answering three calls in
+      order).
+      - **A budget league offers only the drops that would cover the claim (B)**
+        (`#call-claims-short`). A (every stock offered, and a line after a tap on one that
+        falls short) was not picked. When no stock covers it: "Selling any one stock won't
+        cover {symbol}." If the server still refuses the drop picked, at review, which a
+        price that moved on the phone can cause: "Selling {drop} won't cover {symbol}.",
+        the line the board showed for A, kept as B's fallback; it goes in the next copy
+        summary for him to strike in that use. A stock with no price in the app is still
+        offered; the server decides.
+      - **"Remaining budget" (A)** (`#call-budget-noun`), not "remaining balance". In
+        every place "your budget left" was: "{symbol} costs more than your remaining
+        budget." and "That's more than your remaining budget." in the live buy, the same
+        line in the draft room, the label "Remaining budget after" in the trade review,
+        and the composer's line above the drops when a spot is open and the stock costs
+        more. Untouched: "{amount} of your budget is left to spend."
+      - **The slot line (A)** (`#call-tier-line`): "None of your stocks is in a slot
+        {symbol} fits." It names no range and no category, so it is true in every league
+        and gives nothing away.
+      - Not answered yet: the equal-stakes frames (`#call-equal-open`).
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
