@@ -2456,7 +2456,33 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     the screen stays short, and the walkthrough is where a manager learns the rule.
   - What it does not change: no heading with a grey explainer under it on the screens
     themselves; the three cards on a cold install; no tour of ordinary controls.
-  - Not built. The plan is the Planner's to write with him and his to approve.
+  - **Four screens, and in build 18** (2026-12-01, typed in the Planner's chat. Asked
+    two things, whether Stocks, the draft room, Matchup and Portfolio are the right four
+    screens, and whether the Stocks walkthrough goes into build 18 (option one) or build
+    18 ships without it and all four follow (option two, the Planner's recommendation):
+    "yes these go into build 18, option one").
+    - The four screens: Stocks (buying and claiming), the draft room, Matchup, Portfolio.
+      League and Home get none.
+    - Build 18 carries all four. He wrote "these"; asked whether that meant all four or
+      only the Stocks one that option one named, he answered, approving the plan in the
+      same words: "all four, approved".
+  - **Its form: the information popup, opened from an "i" in the top bar** (2026-12-01,
+    typed in the Orchestrator's chat on the Design Lead's board `#call-walkthrough-form`
+    and relayed to the Planner: "pop up A, info C").
+    - **A:** the walkthrough is the information popup the app already has. The taller
+      sheet was not picked.
+    - **C:** the button that brings it back is an "i" in the top bar, just to the left of
+      the manager's mark. The Design Lead recommended another place (D) because an "i" on
+      some tabs and not others makes the bar differ between tabs; he picked C.
+    - The Planner's reading of what follows, his to overrule: the "i" is on the tabs that
+      have a walkthrough (Stocks, Matchup, Portfolio) and not on Home or League. His four
+      screens stand, and a button that opened nothing, or walkthroughs made up for Home
+      and League to give it something to open, would both go against what he asked for.
+      The older rule, "the same bar on every tab", still holds for what it was about: the
+      league on the left and the mark on the right are in the same place on every tab,
+      whether the "i" is there or not. In the draft room, which has its own bar, the "i"
+      sits in the same corner.
+  - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
   Planner's chat in answer to a drawing of two options: "B"). It came from his review of a
