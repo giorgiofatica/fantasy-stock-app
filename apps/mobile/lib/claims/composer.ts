@@ -6,7 +6,7 @@
  * is 'gated': only a sale that frees a slot this stock fits can pay, the app never works that out itself (money/tierContract.ts), and the
  * server's sale_fit answers it. Until those answers are live (SERVER_FIT_LIVE) no "+" or Claim opens the composer there.
  *
- * TODO(G1): flip SERVER_FIT_LIVE when the record-trade deploy is confirmed. Never offer every holding and let the run reject.
+ * G1 is closed by the server's sale_fit (SERVER_FIT_LIVE, on). Never offer every holding and let the run reject.
  */
 import { MAX_PENDING_CLAIMS } from './claims';
 
@@ -90,7 +90,7 @@ export type EligibleResult =
  * Words only when nothing works. A sale another pending claim names STAYS on offer (the run voids the later one). The app never works a
  * fit out itself: `fit` is the server's, and an answer it did not give is UNKNOWN: neither blocking nor "fits".
  *
- * Tier and category leagues ('gated') stay 'unavailable' until `fit` answers (TODO(G1), SERVER_FIT_LIVE). Nothing is offered on a guess.
+ * Tier and category leagues ('gated') stay 'unavailable' until `fit` answers (SERVER_FIT_LIVE). Nothing is offered on a guess.
  */
 export function eligibleSales(input: EligibleInput, targetSymbol: string): EligibleResult {
   const target = targetSymbol.toUpperCase();
@@ -150,10 +150,11 @@ export function composerGate(pendingCount: number, state: { direct: boolean; cho
 }
 
 /**
- * Turned on when the Orchestrator confirms the record-trade deploy (feat/preview-sale-fit) is LIVE. While off, the composer makes no fit
- * call and a tier or category league offers no claim (TODO(G1)): the "+" stays the buy's there. ONE line to flip.
+ * The record-trade deploy with sale_fit and budget_fit is LIVE in prod (the Orchestrator, 2026-12-01: deployed from main 0935e417,
+ * byte-verified), so this is on: the composer asks the server its fit questions and a tier or category league offers claims. It stays a
+ * gate, not a deletion: set false, no fit call is made and those leagues offer no claim (the "+" stays the buy's there).
  */
-export const SERVER_FIT_LIVE = false;
+export const SERVER_FIT_LIVE = true;
 
 /** Whether a league's claims can start at all: an open league always; a gated (tier or category) one only once the server answers sale_fit. */
 export function claimsOpenIn(mode: ClaimMode, serverFitLive: boolean = SERVER_FIT_LIVE): boolean {

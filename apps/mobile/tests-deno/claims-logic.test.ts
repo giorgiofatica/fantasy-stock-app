@@ -175,10 +175,11 @@ Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choi
   assert(!/p_sold_trade_id|sold_trade_id/.test(src), 'no slot picker in build 18: nothing is built against p_sold_trade_id');
 });
 
-Deno.test('where Claim sits: only a closed market, a stock you could get, an open league and a next open', () => {
+Deno.test('where Claim sits: only a closed market, a stock you could get, a league that can claim and a next open (a gated league too, now the fit answers are live)', () => {
   const ok = { marketClosed: true, seasonOver: false, preDraft: false, heldByMe: false, ownedByOther: false, notDraftable: false, mode: 'open' as const, nextOpenAt: '2026-11-23T14:30:00Z' };
   assert(offersClaim(ok));
-  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { heldByMe: true }, { ownedByOther: true }, { notDraftable: true }, { mode: 'gated' as const }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
+  assert(offersClaim({ ...ok, mode: 'gated' }), 'tier and category leagues claim once record-trade answers sale_fit');
+  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { heldByMe: true }, { ownedByOther: true }, { notDraftable: true }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
     assertEquals(offersClaim({ ...ok, ...bad }), false, JSON.stringify(bad));
   }
 });
@@ -191,10 +192,11 @@ Deno.test('the "+" opens the composer only when asked, once the facts are in, an
   assertEquals(normalizeOpenOptions({ originRef: 'stocks-plus', startReview: 'claim' }).startReview, 'claim');
 });
 
-Deno.test('the "+" is a claim only at claim time: closed, drafted, in season, an open league and a next open', () => {
+Deno.test('the "+" is a claim only at claim time: closed, drafted, in season, a league that can claim and a next open', () => {
   const ok = { marketClosed: true, seasonOver: false, preDraft: false, mode: 'open' as const, nextOpenAt: '2026-11-23T14:30:00Z' };
   assert(isClaimTime(ok));
-  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { mode: 'gated' as const }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
+  assert(isClaimTime({ ...ok, mode: 'gated' }));
+  for (const bad of [{ marketClosed: false }, { seasonOver: true }, { preDraft: true }, { mode: 'unknown' as const }, { nextOpenAt: null }]) {
     assertEquals(isClaimTime({ ...ok, ...bad }), false, JSON.stringify(bad));
   }
 });

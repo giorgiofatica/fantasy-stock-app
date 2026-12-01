@@ -4,7 +4,7 @@
  *   cd apps/mobile/tests-deno && deno test .
  *
  * The server decides; these pin what the app sends, how it reads the answer, and that an answer it did not get is never read as "fits"
- * or "does not fit". Nothing is asked until SERVER_FIT_LIVE is flipped on the Orchestrator's word.
+ * or "does not fit". SERVER_FIT_LIVE is on (the deploy is live); with it off nothing is asked.
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { fitBody } from '../lib/money/tradeBodies.ts';
@@ -15,14 +15,15 @@ import { TOO_MANY_TRIES_LATER, TOO_MANY_TRIES_WAIT } from '../lib/tooManyTries.t
 
 const ok = (extra: Record<string, unknown>) => ({ data: { ok: true, stake_mode: 'price_tiers', stake: null, unfilled_slots: 0, sources: [], slots: [], ...extra }, error: null });
 
-Deno.test('the gate: nothing is asked and a tier or category league offers no claim until the deploy is confirmed', () => {
-  assertEquals(SERVER_FIT_LIVE, false);
-  assertEquals([claimsOpenIn('open'), claimsOpenIn('gated'), claimsOpenIn('unknown')], [true, false, false]);
-  assertEquals(claimsOpenIn('gated', true), true, 'the flip is one line');
+Deno.test('the gate: record-trade\'s sale_fit / budget_fit is live, so tier and category leagues claim; with the gate off they offer none and nothing is asked', () => {
+  assertEquals(SERVER_FIT_LIVE, true, 'deployed 2026-12-01 (main 0935e417, byte-verified)');
+  assertEquals([claimsOpenIn('open'), claimsOpenIn('gated'), claimsOpenIn('unknown')], [true, true, false], 'an unread or unknown league never claims');
+  // The gate still exists: turned off, a tier or category league offers nothing and the "+" stays the buy's.
+  assertEquals([claimsOpenIn('open', false), claimsOpenIn('gated', false), claimsOpenIn('unknown', false)], [true, false, false]);
   const t = { marketClosed: true, seasonOver: false, preDraft: false, nextOpenAt: '2026-12-02T14:30:00Z' };
-  assertEquals([isClaimTime({ ...t, mode: 'gated' }), isClaimTime({ ...t, mode: 'gated', serverFitLive: true }), isClaimTime({ ...t, mode: 'unknown', serverFitLive: true })], [false, true, false]);
+  assertEquals([isClaimTime({ ...t, mode: 'gated' }), isClaimTime({ ...t, mode: 'gated', serverFitLive: false }), isClaimTime({ ...t, mode: 'unknown' })], [true, false, false]);
   const o = { ...t, heldByMe: false, ownedByOther: false, notDraftable: false };
-  assertEquals([offersClaim({ ...o, mode: 'gated' }), offersClaim({ ...o, mode: 'gated', serverFitLive: true })], [false, true]);
+  assertEquals([offersClaim({ ...o, mode: 'gated' }), offersClaim({ ...o, mode: 'gated', serverFitLive: false }), offersClaim({ ...o, mode: 'unknown' })], [true, false, false]);
 });
 
 Deno.test('the request: LAST CLOSE prices, both sell fields or neither, and never a price the server would refuse', () => {
