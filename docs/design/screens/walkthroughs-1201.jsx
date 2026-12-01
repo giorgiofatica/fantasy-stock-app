@@ -2,7 +2,7 @@
 // Matchup, Portfolio. Plan docs/plans/2026-12-01-first-visit-walkthroughs.md ("all four, approved"), in the form he
 // picked on #call-walkthrough-form: "pop up A, info C" (the info popup; the "i" in the top bar, left of his mark).
 // Each walkthrough has a version only where its screen truly behaves differently by format (a budget, price tiers,
-// equal dollars per pick; category slots exist only with price tiers today). His approved lines are reused word for
+// Equal stakes; category slots exist only with price tiers today). His approved lines are reused word for
 // word (lib/game/infoPopups.ts LINE_*, lib/shell/firstTimeTipPolicy.ts); every other line is NEW and counted. The Stocks
 // walkthrough holds what left the claim composer (#call-claims-app), and says none of what the composer shows.
 // Pictures are drawn from the app's own pieces. Review notes sit under the phones.
@@ -159,7 +159,7 @@
     tiers: [{ lines: [NEW.saleTiers], pic: 'saleTiers' }, { lines: [NEW.sellOpen], pic: 'buy' }],
     equal: [{ lines: [SALE_EQUAL], pic: 'saleEqual' }, { lines: [NEW.sellOpen], pic: 'buy' }],
   };
-  const FMT = { budget: 'Budget cap', tiers: 'Price tiers', equal: 'Equal dollars per pick' };
+  const FMT = { budget: 'Budget cap', tiers: 'Price tiers', equal: 'Equal stakes' };
   const pageOf = (title, list, i) => ({ title, ...list[i], n: list.length, at: i });
 
   const fig = (key, cap, node, note) => (
@@ -213,13 +213,13 @@
       <section className="b-sec" id="call-wt-stocks" aria-labelledby="call-wt-stocks-h">
         <Head id="call-wt-stocks" title="Your call: the Stocks walkthrough" job="Four pages, the first time you open Stocks in a league. One version for each way a league pays for a stock." />
         <ul className="b-inv__notes">
-          <li><b>Three versions</b> (budget cap, price tiers, equal dollars per pick): pages 1 and 2 are the same in all three; page 3 (what you drop to make room) and page 4 (your league’s rule) differ. A price-tier league with category slots adds one line to page 4: “{NEW.category}”.</li>
+          <li><b>Three versions</b> (Budget cap, Price tiers, Equal stakes): pages 1 and 2 are the same in all three; page 3 (what you drop to make room) and page 4 (your league’s rule) differ. A price-tier league with category slots adds one line to page 4: “{NEW.category}”.</li>
           <li><b>What it covers:</b> buying while the market’s open; claiming while it’s closed, filled at the next open in waiver order; what you drop to make room; your league’s rule (your approved Create league line, word for word).</li>
           <li><b>Two halves of one thing with the claim screen:</b> the claim screen shows what you pick up and what you drop, and nothing else; this walkthrough says once what happens to the cash and when a claim fills. Nothing is said in both.</li>
           <li><b>When it opens:</b> the first time you open Stocks in a league, once its list has loaded; never over a buy or claim you’re in the middle of. The “i” in the bar brings it back at page 1.</li>
           <li><b>The bar</b> (settled with the Planner): the “i” only on Stocks, Matchup and Portfolio, the tabs with a walkthrough; Home and League have none, since a button that opens nothing is a dead control. Your league name stays left and your mark right, in the same place on every tab; where the “i” appears it takes room to your mark’s left. Measured on the narrowest phone (375pt) at your text size: your mark sits at exactly the same spot with or without the “i” (307pt from the left). “Tier Cup” fits whole beside the “i”. A very long name ends in “…” either way: 257pt of it shows on Home and 216pt on Stocks, so the “i” costs the name 41pt and nothing else.</li>
           <Count items={[NEW.buy, NEW.claim, NEW.dropBudget, NEW.dropTiers, NEW.dropEqual, NEW.category]} />
-          <li><b>Reused, word for word:</b> your budget-cap, price-tier and equal-dollars lines from Create league.</li>
+          <li><b>Reused, word for word:</b> your Budget cap, Price tiers and Equal stakes lines from Create league.</li>
           <li><b>Answer with:</b> yes to the pages, or the lines to change.</li>
         </ul>
         <Sub>The bar with and without the “i”</Sub>
@@ -287,7 +287,7 @@
       <section className="b-sec" id="call-wt-portfolio" aria-labelledby="call-wt-portfolio-h">
         <Head id="call-wt-portfolio" title="Your call: the Portfolio walkthrough" job="Two pages, the first time you open Portfolio in a league: what a sale does in your format." />
         <ul className="b-inv__notes">
-          <li><b>Three versions:</b> page 1 is what a sale does, and it differs in each format: cash back to the budget, a freed slot, or the cash staying in the slot (the equal-dollars line is the sell review’s own, already approved). Page 2 is the same in all three.</li>
+          <li><b>Three versions:</b> page 1 is what a sale does, and it differs in each format: cash back to the budget, a freed slot, or the cash staying in the slot (the Equal stakes line is the sell review’s own, already approved). Page 2 is the same in all three.</li>
           <li><b>Nothing said twice:</b> Stocks says how a stock comes in; Portfolio says what a sale does. Page 2 is only about when you can sell.</li>
           <li><b>When it opens:</b> the first time you open Portfolio in a league, once your holdings have loaded; never over a sale you’re reviewing.</li>
           <Count items={[NEW.saleBudget, NEW.saleTiers, NEW.sellOpen]} />

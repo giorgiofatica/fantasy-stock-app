@@ -225,7 +225,7 @@
         </header>
         <ul className="b-inv__notes">
           <li><b>The composer asks for a drop only when one is needed, and offers nothing beside it</b> (your objection: “From your budget” beside the drops read as “extra cash lets me add without dropping”, and your roster size is fixed). So: <b>a full roster</b> shows the stocks you could drop; <b>an open spot the stock fits</b> shows no list at all, just the stock and Claim; <b>an open spot it doesn’t fit</b> shows the drop list again, because a drop is what pays for it (your roster stays one short, as it was).</li>
-          <li><b>Each kind of league, the same way:</b> in a price-range or category league, a free slot the stock fits means no list; none means the stocks whose sale would make room. In a per-slot league a slot you already sold out of is the open spot: one means no list; several mean a list of those slots only, never mixed with drops, each with its cash, since that is how much is bought (the amounts are figures, not words). With several to choose from, nothing is picked for you and Claim stays grey until you tap one.</li>
+          <li><b>Each kind of league, the same way:</b> in a price-range or category league, a free slot the stock fits means no list; none means the stocks whose sale would make room. In an Equal stakes league a slot you already sold out of is the open spot: in build 18, one or several mean no list, just the stock and Claim (the oldest slot pays). Picking which slot pays comes after build 18: then several would show a list of those slots only, never mixed with drops, each with its cash (figures, not words); it’s drawn here, marked, and not asked of you now. With several to choose from, nothing is picked for you and Claim stays grey until you tap one.</li>
           <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
           <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
           <li><b>G7 · the report’s day picker, opened.</b> It lists only the days with a report (here no Tuesday or Thursday: nothing went through), newest first, the shown day ticked. <b>A:</b> a menu dropping from the date. <b>B:</b> a sheet from the bottom. <b>Recommended: A</b>: it’s the iPhone’s own pick-one control, and the report stays in view. No new words.</li>
@@ -256,17 +256,18 @@
           fig('t3', 'Nothing can make room', <Composer league="tier" none="None of your stocks can make room for AMGN." label="Composer, tier league, nothing can work" />),
         ]}</Grid>
 
-        <Sub>A per-slot league</Sub>
+        <Sub>An Equal stakes league</Sub>
         <Grid>{[
-          fig('s1', 'Full roster · pick a drop', <Composer league="slot" list={SLOT_FULL} label="Composer, per-slot league, full: the stocks you could drop" />),
-          fig('s2', 'One slot already sold out of', <Composer league="slot" label="Composer, per-slot league, one freed slot: just AMGN" />, 'That slot is the open spot: no list.'),
-          fig('s3', 'Several slots sold out of', <Composer league="slot" list={SLOTS} label="Composer, per-slot league, two freed slots with their cash" />, 'Slots only, never mixed with drops, each with its cash: it’s how much AMGN you get. A picked slot is ticked, not −: nothing is dropped.'),
+          fig('s1', 'Full roster · pick a drop', <Composer league="slot" list={SLOT_FULL} label="Composer, Equal stakes league, full: the stocks you could drop" />),
+          fig('s2', 'One slot already sold out of', <Composer league="slot" label="Composer, Equal stakes league, one freed slot: just AMGN" />, 'That slot is the open spot: no list.'),
+          fig('s2b', 'Several slots sold out of · build 18', <Composer league="slot" label="Composer, Equal stakes league, several freed slots in build 18: just AMGN" />, 'Build 18: no list. The oldest freed slot pays. This is the one to answer on.'),
+          fig('s3', 'AFTER BUILD 18 · several slots, pick which pays', <Composer league="slot" list={SLOTS} label="Composer, Equal stakes league, after build 18: two freed slots with their cash" />, 'After build 18, not asked of you now. Slots only, never mixed with drops, each with its cash; a picked slot is ticked, not −.'),
         ]}</Grid>
 
         <Sub>Your text size, Dark, grey</Sub>
         <Grid>{[
           fig('x3', 'A spot open, AMGN doesn’t fit · your text size', <Composer x={AX5} list={SHORT} label="Composer, open spot not covering AMGN, largest text size" />),
-          fig('d3', 'Several slots · Dark', <Composer t="dark" league="slot" list={SLOTS} picked={0} label="Composer, per-slot, two freed slots, Dark" />),
+          fig('d3', 'A spot open, AMGN doesn’t fit · Dark', <Composer t="dark" list={SHORT} label="Composer, open spot not covering AMGN, Dark" />),
           fig('g1', 'Full roster, KO picked · the whole screen grey', <Composer grey list={FULL} picked={1} label="Composer, full roster, greyscale" />, '+ and − read by shape.'),
         ]}</Grid>
 
