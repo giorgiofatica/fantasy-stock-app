@@ -1955,6 +1955,39 @@ building anything, and don't reopen a rule without him.
         more than your budget left.", in plain ink above the list of drops. No new words.
       - Still open on that board: the line for when nothing held can make room, and how
         the Claims report's day picker opens.
+    - **The composer's can't-claim words, reopened by him** (2026-12-01, typed in the
+      Orchestrator's chat on the same board and relayed to the Planner). His words: "For
+      the Budget League after a tap, I don't understand why you would press the minus on,
+      and then it says like that's more than your budget left. That doesn't make any
+      sense. That just reading it doesn't make any sense. I understand that it means that
+      Coca-Cola would not cover the cost of getting this, but what's written there does
+      not clearly convey that. Also, saying that cost more than your budget left does not
+      make sense. Like that does not sound good. You would have to say cost more than your
+      remaining balance or something like that, not your budget left. For the price range
+      league, I think we need to be more specific. None of your stocks can make room for
+      AMGN. Also does not really tell you, like, let's be concise, but be specific. We
+      should say something like, you know, you have no available stocks to drop in this
+      tier or something like that. Something that tells them why it's being blocked. And
+      then for the equal stakes, I don't really get what that's showing me, but yeah, I
+      hope that clarifies things."
+      - Ruled by his words: a line that blocks a claim says why, in few words and
+        specifically. "That's more than your budget left." under a picked drop does not
+        say that selling that stock would not cover the one claimed. "Your budget left"
+        is not good English to him. "None of your stocks can make room for {symbol}." is
+        not approved: it does not say why.
+      - So his "yes, C." stands for the composer's shape and for showing a line above
+        the drops in the third case, but that line's words are open again, since it used
+        "your budget left".
+      - **"Your budget left" goes, everywhere** (the Planner's reading, since he called
+        the phrase itself wrong, not its use on this screen). It is in four places: the
+        two lines of the live buy ("{symbol} costs more than your budget left.", "That's
+        more than your budget left."), the draft room's line with the same words, and the
+        label "Budget left after" in the trade review. Each is redrawn with its
+        replacement for his yes. The Planner's recommendation is "remaining budget", which
+        keeps the word the league is named for (a budget cap); he offered "remaining
+        balance", and both are shown to him.
+      - The new lines are not written here. The Design Lead proposes two for each, his to
+        approve, and each must be true in every case it can appear in.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
