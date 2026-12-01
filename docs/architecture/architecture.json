@@ -2,35 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7b51ed7282ce23edec2e79780364a3c4ce237545",
-    "commitShort": "7b51ed72",
+    "commit": "fedfaf4941610700a6ccf2f66f23243d671b5235",
+    "commitShort": "fedfaf49",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/pwr-unchecked-advance-read",
+    "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
-      },
-      {
         "code": "A",
-        "path": "supabase/functions/process-week-results/week-advance.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/process-week-results/week-advance.ts"
+        "path": "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql"
       }
     ],
-    "timestamp": "2026-12-01T00:09:15Z",
-    "sourceHash": "sha256:da8867bfa13aa188dcf642c466819b1d9466929e4ffd6d12005f1ebf5de5ad3c",
+    "timestamp": "2026-12-01T01:28:47Z",
+    "sourceHash": "sha256:2419637201e5ee6fbe7a7adc9e77bcc7ecfecdb6c89fa5e845da95fa6ffabb95",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-30T21:05:47Z",
-    "ageHours": 3.1,
-    "ageDays": 0.1,
+    "ageHours": 4.4,
+    "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:3fe99a3a7708161ede38746f6e679e5117f12851f96bbbd065803fe2d9771421",
@@ -4616,10 +4608,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261111000000_draft_auto_start.sql:841"
+          "supabase/migrations/20261111000000_draft_auto_start.sql:841",
+          "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:45"
         ],
-        "latestDefinition": "supabase/migrations/20261111000000_draft_auto_start.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -4629,8 +4622,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261111000000_draft_auto_start.sql",
-        "line": 841
+        "path": "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql",
+        "line": 45
       }
     },
     {
@@ -17738,7 +17731,8 @@
       "payload": "SELECT draft_postponements (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261111000000_draft_auto_start.sql:869"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:869",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:76"
       ]
     },
     {
@@ -17751,7 +17745,8 @@
       "payload": "SELECT draft_start_watch (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261111000000_draft_auto_start.sql:866"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:866",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:73"
       ]
     },
     {
@@ -17764,7 +17759,8 @@
       "payload": "SELECT league_draft_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261111000000_draft_auto_start.sql:856"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:856",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:63"
       ]
     },
     {
@@ -17777,7 +17773,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261111000000_draft_auto_start.sql:852"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:852",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:56"
       ]
     },
     {
@@ -17791,7 +17788,9 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261111000000_draft_auto_start.sql:860",
-        "supabase/migrations/20261111000000_draft_auto_start.sql:870"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:870",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:67",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:77"
       ]
     },
     {
@@ -17804,7 +17803,8 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261111000000_draft_auto_start.sql:871"
+        "supabase/migrations/20261111000000_draft_auto_start.sql:871",
+        "supabase/migrations/20261215000000_draft_notice_context_active_seat.sql:78"
       ]
     },
     {
@@ -29187,7 +29187,8 @@
       "20261212200000_purge_cron_run_details_sweep_1h.sql",
       "20261212300000_claims_order.sql",
       "20261212400000_claim_won_wakes_notify_cron.sql",
-      "20261212500000_claims_order_fixes.sql"
+      "20261212500000_claims_order_fixes.sql",
+      "20261215000000_draft_notice_context_active_seat.sql"
     ],
     "config": [
       "claims-run=false",

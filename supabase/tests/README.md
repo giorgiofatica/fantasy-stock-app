@@ -914,3 +914,18 @@ Mutants it catches: anon granted execute on `get_draft_order`; the gate clause r
 `_draft_order_sync` (the order then appears before the gate has judged the league).
 
 Run: `deno test --allow-read --allow-env --allow-sys --allow-run supabase/tests/draft_room_reads.pglite.test.ts`
+
+## `draft_notice_context_active_seat.pglite.test.ts` (20261215000000)
+
+A draft notice needs an ACTIVE seat: `league_members.hidden_at` and `deleted_at` both NULL. On the
+full chain: a manager is deleted through the real `scrub_deleted_manager`, then the real writers
+(room open, start, postponement, draft-time trigger) each create a notice for the kept seat. Each
+context is read before the migration (a push would be built) and after it (`not_in_order`), beside
+an active seat that is still told. The hidden-seat row is constructed: no writer can make one today.
+It also diffs the function body against its source, checks the proacl, and runs
+`docs/security/2026-12-15-draft-notice-active-seat-checks.sql` (PASS, and FAIL on the old function).
+
+Mutants it catches: either marker dropped, both dropped, `and` turned into `or`, the seat match
+losing `user_id` or `league_id`, execute granted to `authenticated`.
+
+Run: `deno test --frozen --allow-read --allow-env supabase/tests/draft_notice_context_active_seat.pglite.test.ts`
