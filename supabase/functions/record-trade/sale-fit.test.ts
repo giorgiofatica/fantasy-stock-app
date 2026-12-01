@@ -136,6 +136,27 @@ Deno.test('per-slot (fixed_notional) league with tier slots: computed, and the r
   assertEquals(fitsCheckedAgainstRun(s, 'NEW', 250), { AAA: false, BBB: true, CCC: false });
 });
 
+Deno.test('per-slot: a fractional residual (a position that rounds to 0 at 6 dp) cannot pay; one that leaves 4e-7 keeps its slot', () => {
+  const pl = league({ stake_mode: 'fixed_notional', budget_amount: null, notional_per_slot: 1000 });
+  // AAA: 1.0000004 bought, 1 sold earlier -> 4e-7 left: held (> 1e-9) but the drop refuses it (rounds to 0).
+  const picks = [pick('d1', A, 'AAA', 100, 'lo', 1), pick('d2', A, 'BBB', 300, 'mid', 2), pick('d3', A, 'CCC', 900, 'hi', 3)];
+  const trades: TradeRow[] = [
+    { id: 't1', user_id: A, symbol: 'AAA', action: 'buy', quantity: 0.0000004, price: 100, created_at: '2026-12-01T15:00:00Z', slot_id: 'lo' },
+  ];
+  const s = state({ league: pl, picks: picks.map((p) => p.id === 'd1' ? { ...p, quantity: 1 } : p), trades: [
+    ...trades,
+    { id: 't0', user_id: A, symbol: 'AAA', action: 'sell', quantity: 1, price: 110, created_at: '2026-11-30T15:00:00Z' },
+  ] });
+  const answer = saleFit(s, A, 50, NOW);
+  assertEquals(answer?.find((e) => e.symbol === 'AAA'), { symbol: 'AAA', fits: false });
+  assertEquals(runJudges(s, 'NEW', 50, 'AAA'), { status: 'failed', reason: 'not_owned' });
+  // 1.0000004 held: the drop sells 1 (6 dp), and the 4e-7 left is still held: it keeps its slot AND its
+  // roster place, so the run refuses (roster_full, checked before the slot) and this says it cannot pay.
+  const keep = state({ league: pl, picks: picks.map((p) => p.id === 'd1' ? { ...p, quantity: 1.0000004 } : p) });
+  assertEquals(saleFit(keep, A, 50, NOW)?.find((e) => e.symbol === 'AAA'), { symbol: 'AAA', fits: false });
+  assertEquals(runJudges(keep, 'NEW', 50, 'AAA').status, 'failed');
+});
+
 Deno.test('no slots: null (budget/cash and slot-less per-slot leagues), whatever is held', () => {
   assertEquals(saleFit(state({ slots: [] }), A, 250, NOW), null);
   assertEquals(saleFit(state({ slots: null }), A, 250, NOW), null);

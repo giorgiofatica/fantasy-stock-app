@@ -899,6 +899,26 @@ export interface TradeAddInputs {
 }
 
 /**
+ * budget_cap's money rule, in ONE place: does a buy of `quantity` at `price` keep the user's cash
+ * spent (userCashSpent: draft costs + buy costs - sell proceeds, over the ledger given) within the
+ * league's budget. validateTradeAdd refuses over_budget exactly when this is false; record-trade's
+ * preview (budget-fit.ts) asks it directly, on the ledger with a claim's sale appended, so its
+ * answer cannot drift from the buy's or the claims run's.
+ */
+export function budgetAllows(
+  rules: LeagueRules,
+  userId: string,
+  picks: PickRow[],
+  trades: TradeRow[],
+  price: number,
+  quantity: number,
+): boolean {
+  const budget = Number(rules.budgetAmount) || 0;
+  const spent = userCashSpent(userId, picks, trades);
+  return !(spent + price * quantity > budget + 1e-9);
+}
+
+/**
  * Post-draft ADD: validates like a pick (ownership, bracket, budget) minus
  * the turn check, plus a roster-capacity check (a drop frees a roster spot;
  * an add fills one — net positions may never exceed numRounds).
@@ -967,12 +987,8 @@ export function validateTradeAdd(i: TradeAddInputs): TradeDecision {
 
   const quantity = fillQuantity(i.rules, price);
 
-  if (i.rules.stakeMode === 'budget_cap') {
-    const budget = Number(i.rules.budgetAmount) || 0;
-    const spent = userCashSpent(i.userId, i.picks, i.trades);
-    if (spent + price * quantity > budget + 1e-9) {
-      return { legal: false, reason: 'over_budget' };
-    }
+  if (i.rules.stakeMode === 'budget_cap' && !budgetAllows(i.rules, i.userId, i.picks, i.trades, price, quantity)) {
+    return { legal: false, reason: 'over_budget' };
   }
 
   return { legal: true, quantity, ...(slotId ? { slotId } : {}) };

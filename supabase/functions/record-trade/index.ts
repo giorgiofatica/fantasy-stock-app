@@ -55,6 +55,14 @@
 //   of its own: the named stock's is the one readLedger already reads (and counts), and
 //   held stocks are placed by their recorded slot or the heldEligibility already read.
 //   Without `sale_fit: true` the body is exactly as before (no `sale_fit` key).
+//   BUDGET FIT (2026-12-01, plan part 3 point 13 "A budget as well as slots", budget-fit.ts):
+//   `budget_fit: true` (same requirements as sale_fit; optional `sell_symbol` + `sell_price`,
+//   both or neither, neither = a claim paid from cash) also answers `budget_fit`: true/false =
+//   this one claim fits the league's budget, judged AT THE PRICES GIVEN (both client-supplied:
+//   the app sends each stock's last close) by the run's own sale step and the buy's own money
+//   rule (budgetAllows). Money only; no amount is returned. null when the league is not
+//   budget_cap. A named sale the caller does not hold: 200 {ok:false, reason:'not_owned'}.
+//   It reads nothing the plain preview does not, so it adds no count.
 //
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
@@ -114,6 +122,7 @@ import { fetchDraftableAmong, fetchIsDraftable, paceCategoryPreview, previewRefu
 import { claimsHoldRefusal } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
 import { saleFit, type SaleFitEntry } from './sale-fit.ts';
+import { budgetFit } from './budget-fit.ts';
 import {
   decideMarketGate,
   marketLabel,
@@ -394,18 +403,38 @@ Deno.serve(async (req: Request) => {
       if (!parsed.ok) return json({ ok: false, reason: 'bad_request' }, 400);
       listRows = parsed.rows;
     }
-    // SALE FIT (sale-fit.ts): opt-in on a SINGLE preview only, and only for a named stock at a
-    // usable price, so every answer goes through the draftable gate below and the same category
-    // read (and counter) as would_fill. Anything else asking for it is refused, not ignored.
+    // SALE FIT (sale-fit.ts) and BUDGET FIT (budget-fit.ts): opt-in on a SINGLE preview only, and
+    // only for a named stock at a usable price, so every answer goes through the draftable gate
+    // below and the same category read (and counter) as would_fill. A preview asking for either any
+    // other way is refused (400), not ignored; a buy or a sell never reads these fields.
+    const usablePrice = (v: unknown): number | null => {
+      const p = v == null ? NaN : Number(v);
+      return Number.isFinite(p) && Math.round(p * 100) > 0 ? p : null;
+    };
     let saleFitPrice: number | null = null;
-    if (action === 'preview' && body.sale_fit !== undefined) {
-      if (typeof body.sale_fit !== 'boolean') return json({ ok: false, reason: 'bad_request' }, 400);
-      if (body.sale_fit) {
-        const p = body.price == null ? NaN : Number(body.price);
-        if (listRows || !symbol || !Number.isFinite(p) || !(Math.round(p * 100) > 0)) {
-          return json({ ok: false, reason: 'bad_request' }, 400);
+    let budgetFitAsk: { price: number; sell: { symbol: string; price: number } | null } | null = null;
+    if (action === 'preview') {
+      const bad = () => json({ ok: false, reason: 'bad_request' }, 400);
+      for (const flag of [body.sale_fit, body.budget_fit]) {
+        if (flag !== undefined && typeof flag !== 'boolean') return bad();
+      }
+      const anyFit = body.sale_fit === true || body.budget_fit === true;
+      const p = usablePrice(body.price);
+      if (anyFit && (listRows || !symbol || p == null)) return bad();
+      if (body.sale_fit === true) saleFitPrice = p;
+      // The sale a budget-fit claim names: both fields or neither (neither = paid from cash), and
+      // only with budget_fit: true.
+      const hasSell = body.sell_symbol !== undefined || body.sell_price !== undefined;
+      if (hasSell && body.budget_fit !== true) return bad();
+      if (body.budget_fit === true) {
+        let sell: { symbol: string; price: number } | null = null;
+        if (hasSell) {
+          const sellSymbol = typeof body.sell_symbol === 'string' ? body.sell_symbol.trim().toUpperCase() : '';
+          const sellPrice = usablePrice(body.sell_price);
+          if (!sellSymbol || sellPrice == null) return bad();
+          sell = { symbol: sellSymbol, price: sellPrice };
         }
-        saleFitPrice = p;
+        budgetFitAsk = { price: p!, sell };
       }
     }
     // fixed_notional only: which of the caller's own open sales a buy
@@ -520,11 +549,20 @@ Deno.serve(async (req: Request) => {
       }
       // SALE FIT only when asked (`sale_fit: true`), appended last; absent otherwise, so the
       // body without the flag is byte-for-byte the old one. Pure, over the ledger just read.
+      const nowIso = new Date().toISOString();
       const saleFitInfo: { sale_fit?: SaleFitEntry[] | null } = saleFitPrice == null
         ? {}
-        : { sale_fit: saleFit(first.value, user.id, saleFitPrice, new Date().toISOString()) };
+        : { sale_fit: saleFit(first.value, user.id, saleFitPrice, nowIso) };
+      // BUDGET FIT only when asked (`budget_fit: true`), appended after sale_fit. A named sale the
+      // caller does not hold gets the sell's own refusal (200 not_owned), as the run would fail it.
+      let budgetFitInfo: { budget_fit?: boolean | null } = {};
+      if (budgetFitAsk) {
+        const b = budgetFit(first.value, user.id, budgetFitAsk.price, budgetFitAsk.sell, nowIso);
+        if (!b.ok) return json({ ok: false, reason: b.reason });
+        budgetFitInfo = { budget_fit: b.fits };
+      }
       if (league.stake_mode !== 'fixed_notional') {
-        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo });
+        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo, ...budgetFitInfo });
       }
       const notional = league.notional_per_slot == null ? 1000 : Number(league.notional_per_slot);
       const funding = fixedNotionalFunding(user.id, picks, trades);
@@ -538,6 +576,7 @@ Deno.serve(async (req: Request) => {
         ...slotInfo,
         ...listInfo,
         ...saleFitInfo,
+        ...budgetFitInfo,
       });
     }
 

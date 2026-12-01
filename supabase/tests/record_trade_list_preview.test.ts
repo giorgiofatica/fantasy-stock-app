@@ -22,7 +22,7 @@
  *      429 rate_limited); a buy and a sell run (to a recorded trade) with
  *      those buckets exhausted.
  *
- *   4. SALE FIT (plan part 3 point 13, sale-fit.ts): `sale_fit: true` on a single
+ *   4. SALE FIT and BUDGET FIT (plan part 3 point 13, sale-fit.ts, budget-fit.ts): `sale_fit: true` and `budget_fit: true` on a single
  *      preview. Behind the same auth, membership, gate and counter as would_fill, with
  *      no request the plain preview does not make; correct per league kind; refused
  *      (400) without a stock and a price; the old body without the flag.
@@ -929,4 +929,114 @@ Deno.test({ name: 'sale fit: a non-member, and a signed-out caller, get the same
   assertEquals(outPlain.status, 401);
   assertEquals([outFlag.status, outFlag.text], [outPlain.status, outPlain.text]);
   assertEquals(outFlag.seen.filter((s) => s.table !== 'auth/v1/user'), [], 'nothing read for a signed-out caller');
+}});
+
+// ---------------------------------------------------------------------------
+// 5. Budget fit (plan part 3 point 13, "A budget as well as slots", budget-fit.ts)
+// ---------------------------------------------------------------------------
+
+/** A $300 budget league, no slots: the caller holds KO ($100) and PEP ($100), one roster place free. */
+const budgetWorld = (over: Partial<World> = {}) => tierWorld({
+  league: league({ stake_mode: 'budget_cap', budget_amount: 300, num_rounds: 3 }),
+  slots: [],
+  drafts: [held('KO', null, 100, 1), held('PEP', null, 100, 2)],
+  ...over,
+});
+const budgetFitOf = (r: { body: Record<string, unknown> }) => r.body.budget_fit;
+const claimAsk = (over: Record<string, unknown> = {}) =>
+  ({ action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100, budget_fit: true, ...over });
+
+Deno.test({ name: 'budget fit: yes or no for THIS claim, cash-paid or sale-paid, at the prices given; no amount returned', ...opts, async fn() {
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk())), true);                     // 200 + 100 = 300
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 100.01 }))), false);
+  const sale = await call(budgetWorld(), claimAsk({ price: 210, sell_symbol: 'KO', sell_price: 110 }));
+  assertEquals(budgetFitOf(sale), true);                                                      // 200 - 110 + 210
+  assertEquals(budgetFitOf(await call(budgetWorld(), claimAsk({ price: 210.01, sell_symbol: 'ko', sell_price: '110' }))), false);
+  // The answer is one boolean: no remaining budget, no spend, nothing in money is added.
+  const plain = await call(budgetWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 210 });
+  const { budget_fit: _b, ...rest } = sale.body;
+  assertEquals(JSON.stringify(rest), plain.text);
+  assertEquals(Object.keys(sale.body).at(-1), 'budget_fit');
+}});
+
+Deno.test({ name: 'budget fit: null outside a budget league; with sale_fit both come back, sale_fit then budget_fit', ...opts, async fn() {
+  const tiers = await call(fullTiers(), claimAsk({ price: 150 }));
+  assertEquals(tiers.status, 200);
+  assertEquals(budgetFitOf(tiers), null);
+  const both = await call(fullTiers(), claimAsk({ price: 150, sale_fit: true }));
+  assertEquals(Object.keys(both.body).slice(-2), ['sale_fit', 'budget_fit']);
+  assertEquals(saleFitOf(both), [{ symbol: 'KO', fits: true }, { symbol: 'NVDA', fits: false }]);
+  assertEquals(budgetFitOf(both), null);
+}});
+
+Deno.test({ name: 'budget fit: without the flag (absent or false) the body is the old one', ...opts, async fn() {
+  const plain = await call(budgetWorld(), { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 });
+  const off = await call(budgetWorld(), claimAsk({ budget_fit: false }));
+  assert(!('budget_fit' in plain.body));
+  assertEquals(off.text, plain.text);
+}});
+
+Deno.test({ name: 'budget fit: a named sale the caller does not hold gets the sell\'s own refusal', ...opts, async fn() {
+  const r = await call(budgetWorld(), claimAsk({ sell_symbol: 'TSLA', sell_price: 150 }));
+  assertEquals(r.status, 200);
+  assertEquals(r.text, JSON.stringify({ ok: false, reason: 'not_owned' }));
+}});
+
+Deno.test({ name: 'budget fit: cannot be asked about a stock the league would refuse (not_draftable, before the ledger read)', ...opts, async fn() {
+  const r = await call(budgetWorld({ undraftable: ['AAPL'] }), claimAsk({ sell_symbol: 'KO', sell_price: 110 }));
+  assertEquals(r.text, NOT_DRAFTABLE);
+  assertEquals(r.seen.filter((s) => ['drafts', 'trades', 'league_draft_slots'].includes(s.table)), []);
+}});
+
+Deno.test({ name: 'budget fit: refused (400, before any league read) when asked any other way', ...opts, async fn() {
+  const bad = [
+    claimAsk({ symbol: undefined }),
+    claimAsk({ price: undefined }),
+    claimAsk({ price: 0.004 }),
+    claimAsk({ budget_fit: 'true' }),
+    claimAsk({ sell_symbol: 'KO' }),                 // a sale needs its price
+    claimAsk({ sell_price: 110 }),                   // and its stock
+    claimAsk({ sell_symbol: '  ', sell_price: 110 }),
+    claimAsk({ sell_symbol: 7, sell_price: 110 }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 0 }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 'abc' }),
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100, sell_symbol: 'KO', sell_price: 110 }, // a sale without budget_fit
+    { action: 'preview', league_id: LEAGUE_ID, rows: [{ symbol: 'AAPL', price: 100 }], budget_fit: true },
+  ];
+  for (const body of bad) {
+    const r = await call(budgetWorld(), body);
+    assertEquals(r.status, 400, JSON.stringify(body));
+    assertEquals(r.body, { ok: false, reason: 'bad_request' });
+    assertEquals(r.seen.filter((s) => s.table === 'leagues' || s.table === 'drafts'), [], JSON.stringify(body));
+  }
+}});
+
+Deno.test({ name: 'budget fit: no request the plain preview does not make, and the counter moves exactly as without it', ...opts, async fn() {
+  // A budget league WITH a category slot, so the plain preview reads (and counts) a category.
+  const w = () => budgetWorld({ slots: [CAT, FLEX], drafts: [held('MSFT', 's-cat', 100, 1), held('XOM', 's-flex', 100, 2)] });
+  const plainWorld = w();
+  const plain = await call(plainWorld, { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 });
+  const askedWorld = w();
+  const asked = await call(askedWorld, claimAsk({ sell_symbol: 'XOM', sell_price: 90, sale_fit: true }));
+  assertEquals(asked.status, 200);
+  assertEquals(trace(asked.seen), trace(plain.seen));
+  assertEquals([hits(askedWorld, HOUR), hits(askedWorld, DAY)], [hits(plainWorld, HOUR), hits(plainWorld, DAY)]);
+  assertEquals([hits(askedWorld, HOUR), hits(askedWorld, DAY)], [1, 1]);
+  // Past the hour cap: preview_limited, nothing answered.
+  const capped = w();
+  capped.counters.set(`${HOUR}|user:${USER_ID}`, 200);
+  assertEquals((await call(capped, claimAsk())).text, JSON.stringify({ ok: false, reason: 'preview_limited' }));
+}});
+
+Deno.test({ name: 'budget fit: a non-member, and a signed-out caller, get the same refusal with the flag as without it', ...opts, async fn() {
+  const ask = { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100 };
+  const flagged = { ...ask, budget_fit: true, sell_symbol: 'KO', sell_price: 110 };
+  const without = await call(budgetWorld({ notMember: true }), ask);
+  const withFlag = await call(budgetWorld({ notMember: true }), flagged);
+  assertEquals(without.body, { ok: false, reason: 'not_a_member' });
+  assertEquals([withFlag.status, withFlag.text], [without.status, without.text]);
+  assertEquals(withFlag.seen.filter((s) => s.table === 'drafts' || s.table === 'trades'), []);
+  const outPlain = await call(budgetWorld(), ask, 'not-a-real-token');
+  const outFlag = await call(budgetWorld(), flagged, 'not-a-real-token');
+  assertEquals([outFlag.status, outFlag.text], [outPlain.status, outPlain.text]);
 }});
