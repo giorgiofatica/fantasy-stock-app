@@ -716,6 +716,20 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       the days the server says have a report.
     - **League's sections with playoffs on:** Standings, Schedule, Playoffs, Activity,
       History. The Design Lead checks that five fit at the largest text size.
+    - **A budget as well as slots** (the worker's follow-up, 2026-12-01). The app cannot
+      make such a league today: Create league offers slots only with price tiers
+      (`apps/mobile/app/create-league.tsx`, the slot builder under `price_tiers`), and a
+      price-tier league has no budget. The server would allow one, so it is not ruled
+      out. The answer the list of sales gets stays about slots only. The budget is a
+      separate, smaller check, and it matters in every budget league, slots or not: when
+      the manager has picked what pays and reviews the claim, the server says whether
+      that one claim fits the budget at the last close, yes or no. If no, the composer
+      refuses with the over-budget words the live buy already uses. No sum of money is
+      shown, so nothing a day old stands as a price; it is the approved "league fit as
+      of the last close", for money as for slots. A claim near the limit can still be
+      turned either way by the opening price; that is the run judging on the real price.
+      If this needs prices the preview does not have, the worker reports the cost before
+      building it, and it does not hold up the answer about slots.
 
 ### Risks
 
