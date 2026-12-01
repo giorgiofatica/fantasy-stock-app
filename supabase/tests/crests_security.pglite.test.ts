@@ -23,8 +23,8 @@ const FUNCS_OWNER_ONLY = [
   'crests_on_profile_insert()', 'crests_on_league_insert()', 'crests_on_seat_taken_over()', 'crests_enqueue()',
   'user_profiles_guard_crest_columns()', 'league_members_freeze_leaver()',
   'league_participant_mark(uuid,text)', 'league_participant_display_name(uuid,text)', 'league_participant_crest(uuid,text)',
-  '_crest_league_unattributed(uuid)', '_crest_resolve_unattributed(uuid,timestamptz)', '_crest_earners(uuid)', '_crest_league_weeks(uuid)', '_crest_rank(uuid,integer)',
-  '_crest_season(uuid)', '_crest_top_seed(uuid)', 'award_crests(uuid,boolean)', 'crest_award_sweep(integer)',
+  '_crest_league_unattributed(uuid)', '_crest_lost_takeovers(uuid)', '_crest_lost_takeover_candidates(uuid)', '_crest_resolve_unattributed(uuid,timestamptz)', '_crest_earners(uuid)', '_crest_league_weeks(uuid)', '_crest_rank(uuid,integer)',
+  '_crest_season(uuid)', '_crest_top_seed(uuid)', 'award_crests(uuid,boolean)', 'crest_award_sweep(integer,interval)',
 ];
 const FUNCS_AUTHENTICATED = [
   'get_my_crests()', 'get_unrevealed_crests()', 'mark_crests_revealed(text[])', 'set_worn_crest(text)',

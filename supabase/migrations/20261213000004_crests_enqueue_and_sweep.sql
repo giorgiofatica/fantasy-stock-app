@@ -30,7 +30,14 @@
 --      holds 'standard', and wears it if it wears nothing.
 --   3. Leagues: those with queued requests first, then a daily full pass over
 --      every league whose draft is completed (last_full_at older than 23 h),
---      at most p_max_leagues per run.
+--      at most p_max_leagues (25) per run, and no new league after p_budget
+--      (60 s): a statement timeout is not caught by WHEN OTHERS and would roll
+--      back every league of the run. A league that failed 3+ times in a row
+--      waits 6 h between tries (reported as backed_off). The run is one
+--      transaction (pg_cron), so its row locks (holdings' FK share locks on
+--      profiles) last until it ends; the small batch keeps that short. A
+--      deadlock with an account scrub aborts one side: if it is the sweep's
+--      league, its subtransaction catches it and the league stays queued.
 --   4. Each league in its own subtransaction: delete the requests it can SEE,
 --      run award_crests, record the report. A request committed during the
 --      run was not visible to that DELETE, so it stays and the league runs
@@ -94,7 +101,7 @@ create trigger trg_crests_enqueue_claim_won
   execute function public.crests_enqueue();
 
 -- ---- the sweep ---------------------------------------------------------------------------
-create or replace function public.crest_award_sweep(p_max_leagues int default 100)
+create or replace function public.crest_award_sweep(p_max_leagues int default 25, p_budget interval default interval '60 seconds')
 returns jsonb
 language plpgsql
 volatile
@@ -110,6 +117,9 @@ declare
   v_ran      int := 0;
   v_given    int := 0;
   v_errors   int := 0;
+  v_backoff  int := 0;
+  v_stopped  boolean := false;
+  v_t0       timestamptz := clock_timestamp();
 begin
   if not exists (select 1 from public.crest_backfill) then
     return jsonb_build_object('status', 'waiting_for_backfill');
@@ -144,9 +154,20 @@ begin
          and (r.last_full_at is null or r.last_full_at < now() - interval '23 hours')
          and not exists (select 1 from public.crest_award_requests q where q.league_id = l.id)
     ) x
+    -- Backoff: a league that failed 3+ times in a row waits 6 hours between tries, so a few broken
+    -- leagues can never starve the healthy ones (it is counted in 'backed_off' and its error kept).
+    where not exists (select 1 from public.crest_league_runs b
+                       where b.league_id = x.league_id and b.error_count >= 3
+                         and b.last_error_at > now() - interval '6 hours')
     order by x.pri, x.t
-    limit greatest(coalesce(p_max_leagues, 100), 1)
+    limit greatest(coalesce(p_max_leagues, 25), 1)
   loop
+    -- A time budget: stop starting leagues well before any statement timeout could cancel the whole
+    -- run (a cancel is not caught by WHEN OTHERS and would roll every league back). The rest wait.
+    if clock_timestamp() - v_t0 >= p_budget then
+      v_stopped := true;
+      exit;
+    end if;
     begin
       delete from public.crest_award_requests q where q.league_id = v_league;
       v_report := public.award_crests(v_league, false);
@@ -170,13 +191,16 @@ begin
     end;
   end loop;
 
+  select count(*)::int into v_backoff from public.crest_league_runs b
+   where b.error_count >= 3 and b.last_error_at > now() - interval '6 hours';
   return jsonb_build_object('status', 'ok', 'leagues_run', v_ran, 'crests_given', v_given, 'errors', v_errors,
+                            'backed_off', v_backoff, 'stopped_on_budget', v_stopped,
                             'standard_topped_up', v_topped, 'standard_worn', v_worn);
 end;
 $$;
 
-comment on function public.crest_award_sweep(int) is
+comment on function public.crest_award_sweep(int, interval) is
   'Crests: runs award_crests for queued leagues, then a daily full pass; tops up the standard crest. A no-op until '
   'the crest_backfill marker exists. Owner only: pg_cron runs it (scheduled by 20261213000007).';
 
-revoke all on function public.crest_award_sweep(int) from public, anon, authenticated, service_role;
+revoke all on function public.crest_award_sweep(int, interval) from public, anon, authenticated, service_role;

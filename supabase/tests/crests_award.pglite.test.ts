@@ -277,6 +277,52 @@ Deno.test({
       assertEquals((await award(L)).given, [], 'idempotent');
     });
 
+    await t.step('a wholly missing regular week is NOT complete: nothing that depends on it is given', async () => {
+      const L = lid(17);
+      const [P, Q, R, S] = [101, 102, 103, 104].map(uid);
+      for (const [u, n] of [[P, 'pua'], [Q, 'qeb'], [R, 'rix'], [S, 'sab']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R, S]); // num_weeks 3
+      await h.game(L, { week: 1, t1: { u: P, g: 50 }, t2: { u: Q, g: 1 } });
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
+      // week 2 has NO rows at all
+      await h.game(L, { week: 3, t1: { u: Q, g: 9 }, t2: { u: P, g: 1 } }); // Q beats first place (P, after week 1)
+      await h.game(L, { week: 3, t1: { u: S, g: 3 }, t2: { u: R, g: 2 } });
+      await q(`update leagues set season_status = 'playoffs' where id = $1`, [L]);
+      await h.game(L, { week: 4, t1: { u: P, g: 9 }, t2: { u: S, g: 1 }, playoff: { round: 1, pos: 0, seed1: 1, seed2: 2 } });
+      await h.complete(L, P, S);
+      const r = await award(L);
+      assert(r.held_back.some((x: Row) => x.reason === 'week_incomplete' && x.week === 2 && x.total === 0), JSON.stringify(r.held_back));
+      assertFalse((await crestsOf(Q)).includes('beat_first_place'), 'week 3 rests on a missing week 2');
+      assert(r.held_back.some((x: Row) => x.crest === 'season_places' && x.reason === 'regular_season_incomplete'));
+      assertFalse((await crestsOf(P)).includes('top_seed') || (await crestsOf(P)).includes('top_scorer'));
+      assert((await crestsOf(P)).includes('champion'), 'the scored final still stands');
+      assert((await crestsOf(Q)).includes('best_week'), 'week 3 itself is complete');
+    });
+
+    await t.step('a lost takeover no live seat can be: reported, nothing held, nothing excluded elsewhere', async () => {
+      const L = lid(18);
+      const [P, Q, R, S] = [111, 112, 113, 114].map(uid);
+      for (const [u, n] of [[P, 'pov'], [Q, 'qip'], [R, 'rad'], [S, 'sly']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R, S]);
+      await q(`update league_members set joined_at = (select created_at from leagues where id = $1) where league_id = $1 and user_id = $2`, [L, P]);
+      // Q, R hold recorded takeovers; S's seat is deleted (its manager deleted their account too).
+      for (const u of [Q, R]) {
+        await q(`insert into league_seat_takeovers (league_id, user_id, taken_at, source) values ($1, $2, now() - interval '300 days', 'notice_backfill')`, [L, u]);
+        await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
+                 values ($1, $2, 'takeover', $3, 'accepted', 'takeover', $4)`, [L, P, 'TKREC' + u.slice(-5), uid(96)]);
+      }
+      await q(`update league_members set deleted_at = now() where league_id = $1 and user_id = $2`, [L, S]);
+      await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
+               values ($1, $2, 'takeover', 'TKNOSEAT01', 'accepted', 'takeover', $3)`, [L, P, uid(95)]);
+      await h.game(L, { week: 1, t1: { u: P, g: 70 }, t2: { u: Q, g: 1 } });
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
+      const r = await award(L);
+      assert(r.held_back.some((x: Row) => x.reason === 'lost_takeover_no_live_seat' && x.count === 1), JSON.stringify(r.held_back));
+      assertEquals((await one(`select public._crest_league_unattributed($1) u`, [L])).u, false);
+      assertEquals(await q(`select 1 from league_seat_takeovers where league_id = $1 and source = 'record_start'`, [L]), []);
+      assert((await crestsOf(P)).includes('best_week'));
+    });
+
     await t.step('a manager mid-deletion (ledger row, profile not yet scrubbed) earns nothing', async () => {
       const L = lid(11);
       const [P, Q, R, S] = [31, 32, 33, 34].map(uid);

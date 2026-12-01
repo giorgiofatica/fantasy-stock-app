@@ -70,7 +70,7 @@ Deno.test({
       await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
                values ($1, $2, 'takeover', 'TKLOST0003', 'accepted', 'takeover', $3)`, [P3, C, uid(97)]);
       await applyFrom(h.db, '20261213000007');
-      assertEquals(await q(`select user_id, source, taken_at = date_trunc('day', now()) as at_record_start
+      assertEquals(await q(`select user_id, source, taken_at = date_trunc('day', now(), 'UTC') as at_record_start
                               from league_seat_takeovers where league_id = $1`, [P3]),
         [{ user_id: N, source: 'record_start', at_record_start: true }], '2b: only the proven seat, from the record start');
       const marker = await one(`select summary from crest_backfill`);
@@ -152,6 +152,24 @@ Deno.test({
       assertEquals(s2.r.errors, 0);
       assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L4])).n), 0);
       assertEquals((await one(`select error_count from crest_league_runs where league_id = $1`, [L4])).error_count, 0);
+    });
+
+    await t.step('a league that keeps failing backs off; a run stops starting leagues past its time budget', async () => {
+      const L5 = lid(9);
+      await h.league(L5, A, [A, B, C, D]);
+      await q(`delete from crest_award_requests`);
+      await q(`insert into crest_award_requests (league_id, reason) values ($1, 'test')`, [L5]);
+      await q(`insert into crest_league_runs (league_id, last_error, last_error_at, error_count) values ($1, 'x', now(), 3)
+               on conflict (league_id) do update set last_error = 'x', last_error_at = now(), error_count = 3`, [L5]);
+      const s1 = (await one(`select public.crest_award_sweep() r`)).r;
+      assert(s1.backed_off >= 1, JSON.stringify(s1));
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L5])).n), 1, 'still queued');
+      await q(`update crest_league_runs set error_count = 0 where league_id = $1`, [L5]);
+      const s2 = (await one(`select public.crest_award_sweep(25, interval '0 seconds') r`)).r;
+      assertEquals([s2.stopped_on_budget, s2.leagues_run], [true, 0]);
+      const s3 = (await one(`select public.crest_award_sweep() r`)).r;
+      assertEquals(s3.stopped_on_budget, false);
+      assertEquals(Number((await one(`select count(*) n from crest_award_requests where league_id = $1`, [L5])).n), 0);
     });
 
     await t.step('the sweep tops up a missing standard crest and wears it', async () => {

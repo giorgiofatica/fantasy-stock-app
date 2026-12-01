@@ -69,6 +69,8 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     ('league_participant_display_name(uuid,text)', '{postgres=X/postgres}', true),
     ('league_participant_crest(uuid,text)', '{postgres=X/postgres}', true),
     ('_crest_league_unattributed(uuid)', '{postgres=X/postgres}', true),
+    ('_crest_lost_takeovers(uuid)', '{postgres=X/postgres}', true),
+    ('_crest_lost_takeover_candidates(uuid)', '{postgres=X/postgres}', true),
     ('_crest_resolve_unattributed(uuid,timestamp with time zone)', '{postgres=X/postgres}', true),
     ('_crest_earners(uuid)', '{postgres=X/postgres}', true),
     ('_crest_league_weeks(uuid)', '{postgres=X/postgres}', true),
@@ -76,7 +78,7 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     ('_crest_season(uuid)', '{postgres=X/postgres}', true),
     ('_crest_top_seed(uuid)', '{postgres=X/postgres}', true),
     ('award_crests(uuid,boolean)', '{postgres=X/postgres}', true),
-    ('crest_award_sweep(integer)', '{postgres=X/postgres}', true),
+    ('crest_award_sweep(integer,interval)', '{postgres=X/postgres}', true),
     ('get_my_crests()', '{postgres=X/postgres,authenticated=X/postgres}', true),
     ('get_unrevealed_crests()', '{postgres=X/postgres,authenticated=X/postgres}', true),
     ('mark_crests_revealed(text[])', '{postgres=X/postgres,authenticated=X/postgres}', true),
@@ -314,13 +316,13 @@ begin
     has_function_privilege('anon', 'public.award_crests(uuid,boolean)', 'execute')
       or has_function_privilege('authenticated', 'public.award_crests(uuid,boolean)', 'execute')
       or has_function_privilege('service_role', 'public.award_crests(uuid,boolean)', 'execute')
-      or has_function_privilege('authenticated', 'public.crest_award_sweep(integer)', 'execute')
-      or has_function_privilege('service_role', 'public.crest_award_sweep(integer)', 'execute'),
+      or has_function_privilege('authenticated', 'public.crest_award_sweep(integer,interval)', 'execute')
+      or has_function_privilege('service_role', 'public.crest_award_sweep(integer,interval)', 'execute'),
     case when not (has_function_privilege('anon', 'public.award_crests(uuid,boolean)', 'execute')
                or has_function_privilege('authenticated', 'public.award_crests(uuid,boolean)', 'execute')
                or has_function_privilege('service_role', 'public.award_crests(uuid,boolean)', 'execute')
-               or has_function_privilege('authenticated', 'public.crest_award_sweep(integer)', 'execute')
-               or has_function_privilege('service_role', 'public.crest_award_sweep(integer)', 'execute'))
+               or has_function_privilege('authenticated', 'public.crest_award_sweep(integer,interval)', 'execute')
+               or has_function_privilege('service_role', 'public.crest_award_sweep(integer,interval)', 'execute'))
          then 'PASS' else 'FAIL' end);
 
   -- Deliberate: rolls back every fixture and shows the result.

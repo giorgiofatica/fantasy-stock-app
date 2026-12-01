@@ -78,7 +78,7 @@ begin
   -- starts (today). Never the whole league; each such seat stays in every run's report.
   for v_l in select distinct i.league_id from public.league_invites i
               where i.kind = 'takeover' and i.status = 'accepted' loop
-    v_r := public._crest_resolve_unattributed(v_l, date_trunc('day', now()));
+    v_r := public._crest_resolve_unattributed(v_l, date_trunc('day', now(), 'UTC'));   -- the push's UTC day
     v_lost := v_lost + jsonb_array_length(v_r);
   end loop;
 
