@@ -17,7 +17,7 @@
  * WHAT CAN PAY comes from ONE function (lib/claims/composer.ts `eligibleSales`). Two claims may name the same drop: nothing here blocks it.
  * In a tier or category league it says "unavailable" (G1) and no "+" or Claim opens this screen there.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/sp/Button';
@@ -30,12 +30,15 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
-import { SHOW_ADD_DROP_TAGS, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFit, type ClaimFunding } from '@/lib/claims/composer';
+import { SHOW_ADD_DROP_TAGS, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
+import { SERVER_FIT_LIVE, budgetAsks, emptyFit, fitFrom, foldFit, readFitReply, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
-import { fetchPreview } from '@/lib/money/recordTrade';
-import { previewBody } from '@/lib/money/tradeBodies';
+import { fetchPreview, fetchPreviewAnswer } from '@/lib/money/recordTrade';
+import { fitBody, previewBody } from '@/lib/money/tradeBodies';
+import { usablePrice } from '@/lib/game/queueRow';
+import { useSheetPrices } from '@/lib/stocks/useRowPrices';
 
 /** The composer's text follows Dynamic Type to 1.6× (the sheet's ceiling). */
 const TEXT_MAX_SCALE = 1.6;
@@ -55,13 +58,13 @@ export interface ClaimComposerProps {
   names: Readonly<Record<string, string>>;
   rosterFull: boolean;
   rows: ClaimRows;
-  /** The server's per-choice answers (sale_fit / budget_fit), once the preview carries them. */
-  fit?: ClaimFit | null;
+  /** The stock's last close (the sheet's price): the fit questions are judged at it. Null: they are not asked. */
+  price: number | null;
   /** Closes without claiming, and after a claim that went in. */
   onClose: () => void;
 }
 
-export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, rows, fit = null, onClose }: ClaimComposerProps) {
+export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, rows, price, onClose }: ClaimComposerProps) {
   const { colors } = useTheme();
   // fixed_notional: the ONE freed slot the server will use, the oldest open proceeds (preview sources[0]). undefined = reading, null = none.
   const [freed, setFreed] = useState<string | null | undefined>(stakeMode === 'fixed_notional' ? undefined : null);
@@ -76,13 +79,49 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
     };
   }, [leagueId, stakeMode]);
 
+  // The server's answers (sale_fit, budget_fit), judged at the last close and never a guarantee. Not asked until SERVER_FIT_LIVE.
+  const [fitState, setFitState] = useState<FitState>(emptyFit);
   const eligible = useMemo(
-    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlot: freed ?? null, fit }, symbol),
-    [rows.mode, stakeMode, holdings, rosterFull, freed, fit, symbol],
+    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlot: freed ?? null, fit: fitFrom(fitState) }, symbol),
+    [rows.mode, stakeMode, holdings, rosterFull, freed, fitState, symbol],
   );
   const options = eligible.kind === 'ready' ? eligible.options : [];
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const chosen: ClaimFunding | null = options.find((o) => fundingKey(o) === pickedKey) ?? defaultFunding(options);
+
+  // sale_fit: tier and category leagues only, once, at this stock's last close.
+  useEffect(() => {
+    if (!SERVER_FIT_LIVE || rows.mode !== 'gated') return;
+    const body = fitBody(leagueId, { symbol, price, saleFit: true });
+    if (!body) return;
+    let live = true;
+    void fetchPreviewAnswer(body).then((a) => {
+      if (live) setFitState((f) => foldFit(f, readFitReply(a), null));
+    });
+    return () => {
+      live = false;
+    };
+  }, [leagueId, symbol, price, rows.mode]);
+
+  // budget_fit: a budget league asks about the budget, and about the drop that is chosen (each once), each at last closes.
+  const quoteOf = useSheetPrices(SERVER_FIT_LIVE && stakeMode === 'budget_cap' ? holdings.map((h) => h.symbol) : []);
+  const asked = useRef(new Set<string>());
+  const chosenKey = chosen ? fundingKey(chosen) : null;
+  useEffect(() => {
+    if (!SERVER_FIT_LIVE || stakeMode !== 'budget_cap') return;
+    for (const c of budgetAsks(chosen, asked.current)) {
+      const quote = c.kind === 'sale' ? quoteOf(c.symbol) : undefined;
+      const sellPrice = quote?.status === 'ready' && usablePrice(quote.price) ? quote.price : null;
+      const body = fitBody(leagueId, { symbol, price, budgetFit: true, sell: c.kind === 'sale' ? { symbol: c.symbol, price: sellPrice } : undefined });
+      // No usable price yet (the drop's quote is still loading): ask again when it lands.
+      if (!body) continue;
+      const key = fundingKey(c);
+      asked.current.add(key);
+      void fetchPreviewAnswer(body).then((a) => setFitState((f) => foldFit(f, readFitReply(a), key)));
+    }
+    // quoteOf is a fresh function each render; the keys below are what the asks depend on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagueId, symbol, price, stakeMode, chosenKey, quoteOf(chosen?.kind === 'sale' ? chosen.symbol : '')?.status]);
 
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -101,7 +140,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
     else setRefusal(outcome.line);
   };
 
-  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : null);
+  // "Too many tries" while the server is pacing the fit questions: the claim itself is never blocked by it.
+  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : fitState.paced);
   const footer = (
     <>
       {panel ? <WarnPanel text={panel} /> : null}

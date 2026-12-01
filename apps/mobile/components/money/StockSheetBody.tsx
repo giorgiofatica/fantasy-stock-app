@@ -566,6 +566,7 @@ export function StockSheetBody({
         holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
         rosterFull={rosterFull}
         rows={claimRows}
+        price={data.price}
         onClose={onDone}
       />
     );

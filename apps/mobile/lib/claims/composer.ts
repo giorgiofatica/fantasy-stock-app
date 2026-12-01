@@ -47,7 +47,8 @@ export function fundingKey(f: ClaimFunding): string {
  * `budgetFits`: budget leagues, per choice key (fundingKey), "does that choice cover the stock".
  */
 export interface ClaimFit {
-  saleFits?: Readonly<Record<string, boolean>>;
+  /** Absent = not answered (unknown). null = the league has no slots, so any sale may pay. */
+  saleFits?: Readonly<Record<string, boolean>> | null;
   budgetFits?: Readonly<Record<string, boolean>>;
 }
 
@@ -83,8 +84,9 @@ export function eligibleSales(input: EligibleInput, targetSymbol: string): Eligi
   const held = input.holdings.filter((h) => h.quantity > 0 && h.symbol.toUpperCase() !== target).map((h) => ({ kind: 'sale' as const, symbol: h.symbol.toUpperCase(), quantity: h.quantity }));
   if (input.mode === 'gated') {
     const saleFits = input.fit?.saleFits;
-    if (!saleFits) return { kind: 'unavailable' };
-    const options = held.filter((h) => saleFits[h.symbol] === true);
+    // Not answered (or not yet): nothing is offered on a guess. null: no slots, any drop may pay.
+    if (saleFits === undefined) return { kind: 'unavailable' };
+    const options = saleFits === null ? held : held.filter((h) => saleFits[h.symbol] === true);
     return options.length ? { kind: 'ready', options } : { kind: 'nothing', why: 'room' };
   }
   if (input.mode !== 'open') return { kind: 'unavailable' };
@@ -132,11 +134,22 @@ export function composerGate(pendingCount: number, chosen: ClaimFunding | null, 
 export const SHOW_ADD_DROP_TAGS = false;
 
 /**
+ * Turned on when the Orchestrator confirms the record-trade deploy (feat/preview-sale-fit) is LIVE. While off, the composer makes no fit
+ * call and a tier or category league offers no claim (TODO(G1)): the "+" stays the buy's there. ONE line to flip.
+ */
+export const SERVER_FIT_LIVE = false;
+
+/** Whether a league's claims can start at all: an open league always; a gated (tier or category) one only once the server answers sale_fit. */
+export function claimsOpenIn(mode: ClaimMode, serverFitLive: boolean = SERVER_FIT_LIVE): boolean {
+  return mode === 'open' || (mode === 'gated' && serverFitLive);
+}
+
+/**
  * The "+" on the Stocks tab's rows becomes a claim (the rust one) while claiming is possible at all: the market is closed, the draft is
  * done, the season is not over, the league can claim now ('open') and there is a next open to fill at. Otherwise the "+" stays the buy's.
  */
-export function isClaimTime(input: { marketClosed: boolean; seasonOver: boolean; preDraft: boolean; mode: ClaimMode; nextOpenAt: string | null | undefined }): boolean {
-  return input.marketClosed && !input.seasonOver && !input.preDraft && input.mode === 'open' && !!input.nextOpenAt;
+export function isClaimTime(input: { marketClosed: boolean; seasonOver: boolean; preDraft: boolean; mode: ClaimMode; nextOpenAt: string | null | undefined; serverFitLive?: boolean }): boolean {
+  return input.marketClosed && !input.seasonOver && !input.preDraft && claimsOpenIn(input.mode, input.serverFitLive) && !!input.nextOpenAt;
 }
 
 /**
@@ -153,9 +166,10 @@ export function offersClaim(input: {
   notDraftable: boolean;
   mode: ClaimMode;
   nextOpenAt: string | null | undefined;
+  serverFitLive?: boolean;
 }): boolean {
   return (
     input.marketClosed && !input.seasonOver && !input.preDraft && !input.heldByMe && !input.ownedByOther && !input.notDraftable &&
-    input.mode === 'open' && !!input.nextOpenAt
+    claimsOpenIn(input.mode, input.serverFitLive) && !!input.nextOpenAt
   );
 }
