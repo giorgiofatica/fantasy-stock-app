@@ -2430,6 +2430,34 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **Not answered:** whether "Change" on the username screen rolls another name (the
     board) or opens the field for typing (today, as approved on 2026-10-14).
 
+- **A short walkthrough the first time you open a screen, where the game differs from
+  fantasy football** (2026-12-01, typed in the Orchestrator's chat and relayed to the
+  Planner the same day; the Planner did not hear it first-hand). His words: "I'm also
+  thinking like when our users first open up a screen of the app or they should get like a
+  little walkthrough. Like for example, this page about like adding and dropping and things
+  like that and some of the nuances that we have. There should be a tiny little kind of
+  like walkthrough that they can exit out of, obviously, but that should pop up when
+  they're first there so that they can, depending on the app should know what kind of
+  league format they're in, and it should kind of give them a walkthrough of how this works
+  and how it works within the rules and the confines of their league. And then there should
+  be like a little information or help button in the corner so that they can revisit it and
+  kind of see that overview. I think that would also be something good to add for our app,
+  especially in the areas where we have a bit difference and it deviates a bit from like
+  traditional fantasy football."
+  - Ruled by his words: it appears on the first visit to a screen; it is small; it can be
+    left at any point; it is written for the format of the league the manager is in; and
+    a button in the corner of that screen brings it back.
+  - Where: "especially in the areas where we … deviate a bit from like traditional fantasy
+    football". Which screens, how many steps and every word are not decided.
+  - **What it changes.** The onboarding plan of 2026-10-14 put feature tours out of
+    scope, and taught the unfamiliar in place, one line, once. This is his own later
+    word and it stands over that for the screens it covers. It is also where the
+    explaining goes now that the claim composer says less (his ruling of the same day):
+    the screen stays short, and the walkthrough is where a manager learns the rule.
+  - What it does not change: no heading with a grey explainer under it on the screens
+    themselves; the three cards on a cold install; no tour of ordinary controls.
+  - Not built. The plan is the Planner's to write with him and his to approve.
+
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
   Planner's chat in answer to a drawing of two options: "B"). It came from his review of a
   screen recording of another app's onboarding (Pure: Poker & Mahjong; the recording is kept
