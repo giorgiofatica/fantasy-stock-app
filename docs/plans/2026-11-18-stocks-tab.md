@@ -749,6 +749,28 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       that could be wrong in the unsafe direction. If any unit is refused or cannot be
       counted, no answer is given, with the existing "Too many tries" words. His rule
       of 2026-10-08: "I don't want people to be able to scrape anything."
+    - **In a per-slot league a claim is paid by the freed slot the manager picks** (the
+      Planner, 2026-12-01). His standing rule is "the user picks which freed slot funds
+      a buy", and each freed slot holds a different sum, so the pick decides how much is
+      bought. A claim cannot say which today: the server records a claim with no sale
+      as paid from cash and the run takes the oldest freed proceeds
+      (`20261212300000_claims_order.sql:324`; `claims-run/plan.ts:331-332`;
+      `_shared/draft-validation.ts:688-709`). So placing a claim takes the freed
+      proceeds that pay, checked in the database to be the caller's own and open; with
+      none named it behaves as today. If the chosen proceeds are gone at the run, the
+      claim is void, with no message, and it never falls back to another slot, which
+      would spend a sum he did not choose. Two of his claims may name one slot, as two
+      may name one sale (point 10): the first to fill uses it. This is new server work
+      before build 18: a `db push` and a deploy of `claims-run`. Told to him the same
+      day, with the alternative he can choose in a word: always the oldest, unsaid.
+    - **A draft pick that was skipped is not money for a claim** (the same day). The
+      app's Buy refuses to spend a skipped pick's stake ("an unfilled_slots count is
+      never cash"), and the composer leaves it out to match. The server's funding rule
+      would use it for a claim with no sale. That stays closed, as decided for Buy; and
+      since the change above already touches how a claim is paid, the run refuses to
+      pay a claim from a skipped pick's stake, in the run's own code, not in the file
+      other functions share. A guard for a live buy is noted for later; it is not part
+      of this.
 
 ### Risks
 
