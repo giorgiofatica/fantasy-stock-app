@@ -20,10 +20,21 @@
 --     time >= T; the champion/runner-up/playoffs/finishing go to whoever holds
 --     the seat when they happen; top seed, top scorer, unbeaten and last place
 --     only to a seat held all regular season (T <= the first regular week).
---   * A league with an accepted takeover whose time is unknown
---     (_crest_league_unattributed) is held back WHOLE, reason
---     unattributed_takeover, here and in every other league's across-season
---     reads (an unknown time must never read as "always theirs").
+--   * A takeover whose time was lost (more accepted takeover codes in a league
+--     than league_seat_takeovers rows: its notice went with an account
+--     deletion) affects ONLY the seat that was taken, and only before the day
+--     the record starts (ruling 1, the Planner's correction of 2026-11-30):
+--     _crest_resolve_unattributed records that seat with taken_at = the record
+--     start (the backfill's day; for a gap first seen later, the run that sees
+--     it) and source record_start. The accepted code names only the OLD seat id
+--     (take_over_team rewrites every row to the new one), so the seat is found
+--     from the record: a member whose account (auth.users) was created AFTER their seat's
+--     joined_at can only have taken it over. If that does not account for every
+--     lost takeover, every seat that COULD be it gets the cut-off (each member
+--     with no takeover row, except the league's proven creator), never the
+--     whole league. Every run reports each such seat as unattributed_takeover.
+--     A league whose gap is not resolved yet is left out of OTHER leagues'
+--     across-season reads until its own run resolves it.
 --   * Week complete (_crest_league_weeks): every regular row of that week is
 --     scored AND the week's teams are exactly the schedule's seats, each once.
 --     The expected set comes from the SCHEDULE (the ids on the regular-season
@@ -68,6 +79,75 @@ as $$
   select (select count(*) from public.league_invites i
            where i.league_id = p_league_id and i.kind = 'takeover' and i.status = 'accepted')
        > (select count(*) from public.league_seat_takeovers t where t.league_id = p_league_id)
+$$;
+
+-- Records the seat(s) of a lost takeover with the record-start cut-off. Idempotent; returns the seats it recorded.
+create or replace function public._crest_resolve_unattributed(p_league_id uuid, p_record_start timestamptz)
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_missing int;
+  v_proven  int;
+  v_out     jsonb;
+begin
+  select (select count(*) from public.league_invites i
+           where i.league_id = p_league_id and i.kind = 'takeover' and i.status = 'accepted')
+       - (select count(*) from public.league_seat_takeovers t where t.league_id = p_league_id)
+    into v_missing;
+  if v_missing <= 0 then
+    return '[]'::jsonb;
+  end if;
+  -- Seats PROVEN to be takeovers: the account is newer than the seat it holds. auth.users.created_at,
+  -- never user_profiles.created_at: the 2026-10-05 profile backfill (20261005000004) stamped every
+  -- older account's profile with that day, which would make every earlier member look like a taker.
+  select count(*) into v_proven
+    from public.league_members m
+    join auth.users au on m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                      and au.id = lower(m.user_id)::uuid
+   where m.league_id = p_league_id and m.deleted_at is null and au.created_at > m.joined_at
+     and not exists (select 1 from public.league_seat_takeovers t
+                      where t.league_id = m.league_id and t.user_id = lower(m.user_id));
+  with cand as (
+    select lower(m.user_id) as u
+      from public.league_members m
+      left join auth.users au on m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                             and au.id = lower(m.user_id)::uuid
+      join public.leagues l on l.id = m.league_id
+     where m.league_id = p_league_id
+       and m.deleted_at is null
+       and m.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+       and not exists (select 1 from public.league_seat_takeovers t
+                        where t.league_id = m.league_id and t.user_id = lower(m.user_id))
+       and case
+             -- enough proven takeovers: exactly those seats
+             when v_proven >= v_missing then coalesce(au.created_at > m.joined_at, false)
+             -- otherwise every seat that could be it, except the league's proven creator (the
+             -- started_league rule: never handed over, and their row made with the league)
+             else not (lower(m.user_id) = lower(l.commissioner_id)
+                       and l.previous_league_id is null
+                       and not exists (select 1 from public.league_notifications n
+                                        where n.league_id = l.id and n.kind = 'commissioner_transferred')
+                       and m.joined_at between l.created_at - interval '10 minutes' and l.created_at + interval '10 minutes')
+           end
+  ),
+  ins as (
+    insert into public.league_seat_takeovers (league_id, user_id, taken_at, source)
+    select p_league_id, c.u, p_record_start, 'record_start' from cand c
+    on conflict (league_id, user_id) do nothing
+    returning user_id, taken_at
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('user_id', ins.user_id, 'counts_from', ins.taken_at)), '[]'::jsonb)
+    into v_out from ins;
+  if v_out <> '[]'::jsonb then
+    raise warning 'crests: league % has % takeover(s) whose time was lost; seats cut off from %: %',
+      p_league_id, v_missing, p_record_start, v_out;
+  end if;
+  return v_out;
+end;
 $$;
 
 create or replace function public._crest_earners(p_league_id uuid)
@@ -331,7 +411,7 @@ declare
   v_src       text := case when p_backfill then 'backfill' else 'award' end;
   v_rev       timestamptz := case when p_backfill then now() end;
 begin
-  select l.id, l.draft_status, l.season_status, l.season_number, l.previous_league_id,
+  select l.id, l.name, l.draft_status, l.season_status, l.season_number, l.previous_league_id,
          coalesce(l.lineage_id, l.id) as lineage
     into v_league
     from public.leagues l where l.id = p_league_id;
@@ -343,10 +423,16 @@ begin
     return jsonb_build_object('league_id', p_league_id, 'status', 'draft_not_completed', 'given', '[]'::jsonb,
                               'held_back', '[]'::jsonb);
   end if;
-  if public._crest_league_unattributed(p_league_id) then
-    return jsonb_build_object('league_id', p_league_id, 'status', 'held', 'given', '[]'::jsonb,
-      'held_back', jsonb_build_array(jsonb_build_object('crest', '*', 'reason', 'unattributed_takeover')));
-  end if;
+  -- A takeover whose time was lost: cut off only the seat(s) it could be, from now (the backfill
+  -- has already done this from the record-start day for every gap that existed at the push).
+  perform public._crest_resolve_unattributed(p_league_id, now());
+  -- Every such seat stays visible in every run's report.
+  select coalesce(jsonb_agg(jsonb_build_object('crest', '*', 'reason', 'unattributed_takeover',
+                                               'user_id', t.user_id, 'counts_from', t.taken_at) order by t.user_id),
+                  '[]'::jsonb)
+    into v_x
+    from public.league_seat_takeovers t where t.league_id = p_league_id and t.source = 'record_start';
+  v_held := v_held || v_x;
 
   select count(*) filter (where not w.complete)::int, max(w.week_number)::int, min(w.week_start)
     into v_incompl, v_weeks, v_first_reg
@@ -668,9 +754,9 @@ begin
      order by c.u, c.c, c.o nulls last
   ),
   ins as (
-    insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, season_number,
+    insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, league_name, season_number,
                                        week_number, detail, revealed_at)
-    select c.u, c.c, v_src, now(), p_league_id, v_league.season_number, c.w, coalesce(c.d, '{}'::jsonb), v_rev
+    select c.u, c.c, v_src, now(), p_league_id, v_league.name, v_league.season_number, c.w, coalesce(c.d, '{}'::jsonb), v_rev
       from c
      where exists (select 1 from public.crests k where k.id = c.c and k.awardable)
        and exists (select 1 from public.user_profiles p where p.id = c.u)
@@ -699,6 +785,7 @@ comment on function public.award_crests(uuid, boolean) is
   'as already revealed (ruling 6). Owner only: run by crest_award_sweep and the backfill.';
 
 revoke all on function public._crest_league_unattributed(uuid)  from public, anon, authenticated, service_role;
+revoke all on function public._crest_resolve_unattributed(uuid, timestamptz) from public, anon, authenticated, service_role;
 revoke all on function public._crest_earners(uuid)              from public, anon, authenticated, service_role;
 revoke all on function public._crest_league_weeks(uuid)         from public, anon, authenticated, service_role;
 revoke all on function public._crest_rank(uuid, int)            from public, anon, authenticated, service_role;

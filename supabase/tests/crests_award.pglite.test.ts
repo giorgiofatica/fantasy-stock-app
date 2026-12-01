@@ -56,6 +56,11 @@ Deno.test({
       // the report names what it gave
       assert(r.given.some((g: Row) => g.crest === 'champion' && g.user_id === B));
       assertEquals(r.held_back, []);
+      // "Why you got it" keeps the league's name as it was: a later rename does not reach the holding.
+      const name = (await one(`select name from leagues where id = $1`, [L])).name;
+      await q(`update leagues set name = 'Renamed later' where id = $1`, [L]);
+      const mine = await h.as('authenticated', B, () => q(`select league_name from public.get_my_crests() where crest_id = 'champion'`));
+      assertEquals(mine[0].league_name, name);
     });
 
     await t.step('running twice writes nothing', async () => {
@@ -216,19 +221,60 @@ Deno.test({
         'the deleted seat had the best week 2: nobody earns it');
     });
 
-    await t.step('an unattributed takeover holds the whole league back', async () => {
+    await t.step('a lost takeover time cuts off ONLY that seat, before the record start; everyone else earns', async () => {
       const L = lid(10);
-      await canonicalSeason(h, L, [C, D, E, F]);
+      const [P, Q, R, T] = [81, 82, 83, 84].map(uid);
+      for (const [u, n] of [[P, 'pel'], [Q, 'qat'], [R, 'rho']]) await h.user(u, n);
+      await h.user(T, 'tak', `now() - interval '5 days'`); // T's account is newer than the seat T holds: a takeover
+      await h.league(L, P, [P, Q, R, T], { picksAt: `now() - interval '80 days'` }); // drafted before week 1
+      // The accepted code (it names only the OLD seat id); its notice is gone.
       await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
-               values ($1, $2, 'takeover', 'TKUNATTRIB', 'accepted', 'takeover', $3)`, [L, C, uid(99)]);
-      const before = await count();
+               values ($1, $2, 'takeover', 'TKLOST0001', 'accepted', 'takeover', $3)`, [L, P, uid(99)]);
+      await h.game(L, { week: 1, t1: { u: T, g: 900 }, t2: { u: P, g: 1 } }); // the seat's best week, BEFORE T's record
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: Q, g: 2 } });
+      await h.game(L, { week: 2, t1: { u: Q, g: 500 }, t2: { u: P, g: 0 } }); // Q's best week
+      await h.game(L, { week: 2, t1: { u: R, g: 4 }, t2: { u: T, g: 2 } });
+      await h.game(L, { week: 3, t1: { u: T, g: 80 }, t2: { u: Q, g: 10 } }); // T's best week, AFTER the record start
+      await h.game(L, { week: 3, t1: { u: P, g: 5 }, t2: { u: R, g: 6 } });
+      await q(`update leagues set season_status = 'playoffs' where id = $1`, [L]);
+      await h.game(L, { week: 4, t1: { u: R, g: 1 }, t2: { u: Q, g: 9 }, playoff: { round: 1, pos: 0, seed1: 1, seed2: 2 } });
+      await h.complete(L, Q, R);
+      // The backfill's step 2b, with the record starting between weeks 2 and 3.
+      const rec = await one(`select public._crest_resolve_unattributed($1, ${h.weekStart(3)} - interval '1 day') r`, [L]);
+      assertEquals(rec.r.map((x: Row) => x.user_id), [T], 'only the proven seat');
       const r = await award(L);
-      assertEquals(r.status, 'held');
-      assertEquals(r.held_back, [{ crest: '*', reason: 'unattributed_takeover' }]);
-      assertEquals(await count(), before);
-      // Recorded (the notice trigger's row), the league is no longer held.
-      await q(`insert into league_seat_takeovers (league_id, user_id, taken_at, source) values ($1, $2, now() - interval '100 days', 'notice_backfill')`, [L, E]);
-      assertEquals((await award(L)).status, 'ok');
+      assertEquals(r.status, 'ok');
+      assert(r.held_back.some((x: Row) => x.reason === 'unattributed_takeover' && x.user_id === T), JSON.stringify(r.held_back));
+      assertEquals((await one(`select week_number w from crest_holdings where user_id = $1 and crest_id = 'best_week'`, [Q])).w, 2,
+        'another manager\'s best week is given');
+      assert((await crestsOf(Q)).includes('champion'), 'and their championship');
+      assertEquals((await one(`select week_number w from crest_holdings where user_id = $1 and crest_id = 'best_week'`, [T])).w, 3,
+        'the taken seat earns from the record start, not its week-1 best');
+      assertFalse((await crestsOf(T)).includes('first_draft'), 'the draft was before the record start');
+      assertFalse((await crestsOf(T)).includes('top_scorer') || (await crestsOf(T)).includes('last_place'),
+        'season-long places need the seat held all regular season');
+      assertEquals(await q(`select 1 from crest_holdings where league_id = $1 and week_number = 1 and crest_id = 'best_week'`, [L]), [],
+        'week 1 best belonged to the seat before T\'s record: nobody');
+      assert((await crestsOf(R)).includes('first_draft') && (await crestsOf(P)).includes('first_draft'), 'the others untouched');
+    });
+
+    await t.step('a lost takeover whose seat cannot be proven: every seat that could be it, never the creator', async () => {
+      const L = lid(16);
+      const [P, Q, R, S] = [91, 92, 93, 94].map(uid);
+      for (const [u, n] of [[P, 'pom'], [Q, 'qua'], [R, 'rum'], [S, 'sid']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R, S]);
+      // P made the league and its row with it (the proven creator); nobody's account is newer than their seat.
+      await q(`update league_members set joined_at = (select created_at from leagues where id = $1) where league_id = $1 and user_id = $2`, [L, P]);
+      await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
+               values ($1, $2, 'takeover', 'TKLOST0002', 'accepted', 'takeover', $3)`, [L, P, uid(98)]);
+      await h.game(L, { week: 1, t1: { u: P, g: 70 }, t2: { u: Q, g: 1 } });
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
+      const r = await award(L);
+      const held = r.held_back.filter((x: Row) => x.reason === 'unattributed_takeover').map((x: Row) => x.user_id).sort();
+      assertEquals(held, [Q, R, S].sort(), 'the three seats that could be it, cut off from this run');
+      assert((await crestsOf(P)).includes('best_week'), 'the creator is untouched');
+      assertFalse((await crestsOf(R)).includes('first_week_won'), 'R\'s week-1 win was before the record start');
+      assertEquals((await award(L)).given, [], 'idempotent');
     });
 
     await t.step('a manager mid-deletion (ledger row, profile not yet scrubbed) earns nothing', async () => {

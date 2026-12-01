@@ -1,6 +1,9 @@
 -- Checks for the crests server, 20261213000000 - 20261213000007 (docs/plans/2026-11-25-crests.md, workstream 3).
--- Run in the Supabase SQL editor; submit each statement on its own. Everything is read-only: the effect
--- block ALWAYS ends in RAISE, so every fixture it writes (auth.users rows included) rolls back.
+-- Run in the Supabase SQL editor; submit each statement on its own. The checks only read. The effect block
+-- WRITES fixtures (five auth.users rows, their profiles and crests, a league) and ALWAYS ends in RAISE, so
+-- all of it rolls back: run it as ONE statement, never edited or split (a client that auto-commits pieces of
+-- it would keep the fixtures). Afterwards, EXPECT 0 from:
+--   select count(*) from auth.users where raw_user_meta_data ->> 'username' ~ '^fx[pqrsx]2?_';
 -- supabase/tests/crests_checks_sql.pglite.test.ts runs this whole file on the migration chain and requires
 -- every EXPECT below and the effect block's PASS.
 
@@ -10,11 +13,13 @@
 
 -- P1. Takeovers whose time would be unknown. A league with more accepted takeover codes than
 --     seat_taken_over notices has lost the notice of a takeover (the commissioner who received it
---     deleted their account). The backfill cannot tell WHICH seat changed hands, so award_crests
---     holds that whole league back (reason unattributed_takeover; ruling 1: an unknown time is
---     never "always theirs").
---     EXPECT zero rows. Any row: tell the Orchestrator before pushing; nothing is wrong yet, but
---     that league's crests will be held until someone records the time by hand.
+--     deleted their account). The accepted code names only the OLD seat id, so the backfill finds
+--     the seat from the record (an account created after the seat's joined_at); if it cannot, every
+--     seat that could be it counts only from the day of the push (ruling 1: an unknown time is never
+--     "always theirs"), and every other manager is untouched. Each such seat is reported in every run
+--     as unattributed_takeover (E3).
+--     EXPECT zero rows. Any row: tell the Orchestrator before pushing, with the league; nothing is
+--     wrong, but some manager there may lose crests for what happened before the push.
 SELECT l.id AS league_id, l.name,
        (SELECT count(*) FROM public.league_invites i
          WHERE i.league_id = l.id AND i.kind = 'takeover' AND i.status = 'accepted') AS accepted_takeovers,
@@ -64,6 +69,7 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     ('league_participant_display_name(uuid,text)', '{postgres=X/postgres}', true),
     ('league_participant_crest(uuid,text)', '{postgres=X/postgres}', true),
     ('_crest_league_unattributed(uuid)', '{postgres=X/postgres}', true),
+    ('_crest_resolve_unattributed(uuid,timestamp with time zone)', '{postgres=X/postgres}', true),
     ('_crest_earners(uuid)', '{postgres=X/postgres}', true),
     ('_crest_league_weeks(uuid)', '{postgres=X/postgres}', true),
     ('_crest_rank(uuid,integer)', '{postgres=X/postgres}', true),
@@ -88,12 +94,12 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     OR p.prosecdef IS DISTINCT FROM e.definer
     OR p.proconfig::text IS DISTINCT FROM '{"search_path=public, pg_temp"}';
 
--- C. No client role holds any privilege on the six crest tables or the queue's sequence, and RLS is on.
+-- C. No API role (anon, authenticated, service_role) holds any privilege on the six crest tables or the queue's sequence, and RLS is on.
 --    EXPECT zero rows.
 SELECT t.tbl, r.role, priv
   FROM (VALUES ('crests'), ('crest_holdings'), ('league_seat_takeovers'), ('crest_award_requests'),
                ('crest_league_runs'), ('crest_backfill')) AS t(tbl)
- CROSS JOIN (VALUES ('anon'), ('authenticated')) AS r(role)
+ CROSS JOIN (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(role)
  CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS v(priv)
  WHERE has_table_privilege(r.role, 'public.' || t.tbl, v.priv)
 UNION ALL
@@ -102,7 +108,7 @@ SELECT c.relname, 'rls', 'off' FROM pg_class c
                  'public.crest_award_requests'::regclass, 'public.crest_league_runs'::regclass, 'public.crest_backfill'::regclass)
    AND NOT c.relrowsecurity
 UNION ALL
-SELECT 'crest_award_requests_id_seq', r.role, 'USAGE' FROM (VALUES ('anon'), ('authenticated')) AS r(role)
+SELECT 'crest_award_requests_id_seq', r.role, 'USAGE' FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(role)
  WHERE has_sequence_privilege(r.role, 'public.crest_award_requests_id_seq', 'USAGE');
 
 -- D. The triggers, all enabled (O). EXPECT eight rows, every tgenabled O.

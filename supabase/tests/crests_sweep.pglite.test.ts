@@ -60,10 +60,23 @@ Deno.test({
       // Only A's own league-insert trigger gave started_league so far (lid 1, made by the fixture).
       await q(`update user_profiles set worn_crest_id = null where id = $1`, [E]);
       await q(`delete from crest_holdings where crest_id = 'standard' and user_id = $1`, [E]);
+      // A league whose takeover notice is gone: the new manager's account is newer than the seat (proven).
+      const P3 = lid(8), N = uid(30);
+      await h.user(N, 'newbie', `now() - interval '2 days'`);
+      await q(`insert into leagues (id, name, commissioner_id, invite_code, num_participants, league_type)
+               values ($1, 'Lost', $2, 'LOSTNOTICE', 8, 'matchup')`, [P3, C]);
+      await q(`insert into league_members (league_id, user_id, role, joined_at) values
+                 ($1, $2, 'commissioner', now() - interval '60 days'), ($1, $3, 'member', now() - interval '59 days')`, [P3, C, N]);
+      await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
+               values ($1, $2, 'takeover', 'TKLOST0003', 'accepted', 'takeover', $3)`, [P3, C, uid(97)]);
       await applyFrom(h.db, '20261213000007');
+      assertEquals(await q(`select user_id, source, taken_at = date_trunc('day', now()) as at_record_start
+                              from league_seat_takeovers where league_id = $1`, [P3]),
+        [{ user_id: N, source: 'record_start', at_record_start: true }], '2b: only the proven seat, from the record start');
       const marker = await one(`select summary from crest_backfill`);
       assert(marker, 'the marker exists');
       assertEquals(marker.summary.leagues, 1);
+      assertEquals(marker.summary.record_start_seats, 1);
       assertEquals((await q(`select jobname, command from cron.job where jobname = 'crest_award_sweep'`)).length, 1);
       // Standard: E's restored, unrevealed.
       const es = await one(`select source, revealed_at from crest_holdings where user_id = $1 and crest_id = 'standard'`, [E]);

@@ -41,6 +41,11 @@ security definer
 set search_path = public, pg_temp
 as $$
 begin
+  -- An account in the deletion ledger earns nothing (security review: a stale token could re-insert a
+  -- profile between the scrub and the auth user's deletion).
+  if exists (select 1 from public.account_deletions d where d.user_id = new.id) then
+    return null;
+  end if;
   begin
     insert into public.crest_holdings (user_id, crest_id, source, earned_at)
     values (new.id, 'standard', 'signup', now())
@@ -75,8 +80,8 @@ begin
     return null;
   end if;
   begin
-    insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, season_number)
-    select p.id, 'started_league', 'created', now(), new.id, new.season_number
+    insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, league_name, season_number)
+    select p.id, 'started_league', 'created', now(), new.id, new.name, new.season_number
       from public.user_profiles p
      where p.id = new.commissioner_id::uuid
        and not exists (select 1 from public.account_deletions d where d.user_id = p.id)

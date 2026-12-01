@@ -23,7 +23,7 @@ const FUNCS_OWNER_ONLY = [
   'crests_on_profile_insert()', 'crests_on_league_insert()', 'crests_on_seat_taken_over()', 'crests_enqueue()',
   'user_profiles_guard_crest_columns()', 'league_members_freeze_leaver()',
   'league_participant_mark(uuid,text)', 'league_participant_display_name(uuid,text)', 'league_participant_crest(uuid,text)',
-  '_crest_league_unattributed(uuid)', '_crest_earners(uuid)', '_crest_league_weeks(uuid)', '_crest_rank(uuid,integer)',
+  '_crest_league_unattributed(uuid)', '_crest_resolve_unattributed(uuid,timestamptz)', '_crest_earners(uuid)', '_crest_league_weeks(uuid)', '_crest_rank(uuid,integer)',
   '_crest_season(uuid)', '_crest_top_seed(uuid)', 'award_crests(uuid,boolean)', 'crest_award_sweep(integer)',
 ];
 const FUNCS_AUTHENTICATED = [
@@ -60,7 +60,7 @@ Deno.test({
         assert(r.prosecdef, `${f} is SECURITY DEFINER`);
       }
       for (const tb of TABLES) {
-        for (const role of ['anon', 'authenticated']) {
+        for (const role of ['anon', 'authenticated', 'service_role']) {
           for (const priv of ['SELECT', 'INSERT', 'UPDATE', 'DELETE']) {
             assertFalse((await one(`select has_table_privilege($1, 'public.' || $2, $3) p`, [role, tb, priv])).p,
               `${role} ${priv} on ${tb}`);
@@ -68,7 +68,9 @@ Deno.test({
         }
         assert((await one(`select relrowsecurity r from pg_class where oid = ('public.' || $1)::regclass`, [tb])).r, `${tb} RLS on`);
       }
-      assertFalse((await one(`select has_sequence_privilege('authenticated', 'public.crest_award_requests_id_seq', 'USAGE') p`)).p);
+      for (const role of ['anon', 'authenticated', 'service_role']) {
+        assertFalse((await one(`select has_sequence_privilege($1, 'public.crest_award_requests_id_seq', 'USAGE') p`, [role])).p, role);
+      }
       // The guard is an INVOKER trigger: it must see the caller's role.
       assertFalse((await one(`select prosecdef from pg_proc where proname = 'user_profiles_guard_crest_columns'`)).prosecdef);
     });
@@ -103,6 +105,17 @@ Deno.test({
         q(`insert into user_profiles (id, username, avatar, worn_crest_id) values ($1, 'neo', '💰', null)`, [N]));
       const p = await one(`select avatar, worn_crest_id w from user_profiles where id = $1`, [N]);
       assertEquals(p, { avatar: '📊', w: 'standard' }, 'avatar reset to the default; the AFTER INSERT wore the standard crest');
+    });
+
+    await t.step('a profile re-inserted for an account in the deletion ledger gets no crest', async () => {
+      const Z = uid(21);
+      await h.user(Z, 'zoe');
+      await q(`update user_profiles set worn_crest_id = null where id = $1`, [Z]);
+      await q(`delete from user_profiles where id = $1`, [Z]); // the scrub; holdings cascade
+      await q(`insert into account_deletions (user_id, stage) values ($1, 'scrubbed')`, [Z]);
+      await as('authenticated', Z, () => q(`insert into user_profiles (id, username) values ($1, 'zoe')`, [Z])); // a stale token
+      assertEquals(await q(`select crest_id from crest_holdings where user_id = $1`, [Z]), []);
+      assertEquals((await one(`select worn_crest_id w from user_profiles where id = $1`, [Z])).w, null);
     });
 
     await t.step('forging a worn crest from outside is refused', async () => {

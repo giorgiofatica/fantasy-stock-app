@@ -45,7 +45,8 @@
 -- RLS alone is the only thing standing between those grants and the rows; we
 -- remove the grants too, CLAUDE.md). Clients reach crests only through the
 -- definer RPCs in 20261213000005 and the name reads in 20261213000006.
--- service_role keeps its default table grant (it bypasses RLS anyway).
+-- service_role is revoked too: every crest write is owner code (definer functions, the
+-- pg_cron sweep), so no edge function holding a service key needs these tables.
 --
 -- PROVISIONAL TIMESTAMPS 20261213000000-07 (prod's latest applied: 20261212500000).
 -- ============================================================================
@@ -97,6 +98,7 @@ create table if not exists public.crest_holdings (
   earned_at     timestamptz not null default now(),
   source        text not null check (source in ('signup', 'created', 'award', 'backfill')),
   league_id     uuid references public.leagues(id) on delete set null,
+  league_name   text,
   season_number int,
   week_number   int,
   detail        jsonb not null default '{}'::jsonb,
@@ -106,7 +108,8 @@ create table if not exists public.crest_holdings (
 
 comment on table public.crest_holdings is
   'Crests (2026-11-25): a crest a manager holds. The primary key makes every award idempotent. Never deleted except '
-  'by the profile cascade (account deletion). league_id/season_number/week_number/detail = why it was earned. '
+  'by the profile cascade (account deletion). league_id/league_name/season_number/week_number/detail = why it was '
+  'earned; league_name is the name AT THAT TIME, so a former member never reads a later rename. '
   'revealed_at NULL = the reveal has not shown it yet.';
 
 create index if not exists crest_holdings_unrevealed_idx
@@ -117,15 +120,15 @@ create table if not exists public.league_seat_takeovers (
   league_id  uuid not null references public.leagues(id) on delete cascade,
   user_id    text not null,
   taken_at   timestamptz not null,
-  source     text not null check (source in ('take_over_team', 'notice_backfill')),
+  source     text not null check (source in ('take_over_team', 'notice_backfill', 'record_start')),
   created_at timestamptz not null default now(),
   primary key (league_id, user_id)
 );
 
 comment on table public.league_seat_takeovers is
   'Crests ruling 1 (2026-11-25): when a manager took over a deleted seat. Only what happens at or after taken_at '
-  'counts toward their crests. A league with more accepted takeover invites than rows here has a takeover whose '
-  'time is unknown, and its crests are held back (reason unattributed_takeover).';
+  'counts toward their crests. source record_start: a takeover whose time was lost (its notice went with an account '
+  'deletion); taken_at is the day the record starts, set on the seat (or seats) that could be it, never on the league.';
 
 -- ---- 4. the award queue (append-only) ------------------------------------------------
 create table if not exists public.crest_award_requests (
@@ -175,11 +178,11 @@ alter table public.crest_award_requests  enable row level security;
 alter table public.crest_league_runs     enable row level security;
 alter table public.crest_backfill        enable row level security;
 
-revoke all on table public.crests                from public, anon, authenticated;
-revoke all on table public.crest_holdings        from public, anon, authenticated;
-revoke all on table public.league_seat_takeovers from public, anon, authenticated;
-revoke all on table public.crest_award_requests  from public, anon, authenticated;
-revoke all on table public.crest_league_runs     from public, anon, authenticated;
-revoke all on table public.crest_backfill        from public, anon, authenticated;
+revoke all on table public.crests                from public, anon, authenticated, service_role;
+revoke all on table public.crest_holdings        from public, anon, authenticated, service_role;
+revoke all on table public.league_seat_takeovers from public, anon, authenticated, service_role;
+revoke all on table public.crest_award_requests  from public, anon, authenticated, service_role;
+revoke all on table public.crest_league_runs     from public, anon, authenticated, service_role;
+revoke all on table public.crest_backfill        from public, anon, authenticated, service_role;
 -- The identity column's sequence: Supabase's default privileges cover sequences too.
-revoke all on sequence public.crest_award_requests_id_seq from public, anon, authenticated;
+revoke all on sequence public.crest_award_requests_id_seq from public, anon, authenticated, service_role;

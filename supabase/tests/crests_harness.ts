@@ -41,8 +41,9 @@ export async function crestsDb(opts: { untilBefore?: string } = {}) {
     }
   };
 
-  const user = async (id: string, name: string) =>
-    q(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [id, { username: name }]);
+  /** An account made long before any fixture league (so no seat reads as "taken over" by its account age). */
+  const user = async (id: string, name: string, createdAt = `now() - interval '400 days'`) =>
+    q(`insert into auth.users (id, raw_user_meta_data, created_at) values ($1, $2, ${createdAt})`, [id, { username: name }]);
 
   /** A matchup league whose draft is completed, with a season row. Members joined in list order. */
   const league = async (id: string, comm: string, members: string[], o: {

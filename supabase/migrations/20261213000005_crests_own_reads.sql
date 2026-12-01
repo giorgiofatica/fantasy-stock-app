@@ -39,11 +39,12 @@ begin
     raise exception 'not authenticated' using errcode = '42501';
   end if;
   return query
-  select h.crest_id, k.kind, h.earned_at, h.league_id, l.name, h.season_number, h.week_number, h.detail,
+  -- league_name is the holding's own snapshot (the name when it was earned): no join to leagues,
+  -- so a former member never reads a later rename.
+  select h.crest_id, k.kind, h.earned_at, h.league_id, h.league_name, h.season_number, h.week_number, h.detail,
          h.revealed_at, (p.worn_crest_id is not distinct from h.crest_id)
     from public.crest_holdings h
     join public.crests k on k.id = h.crest_id
-    left join public.leagues l on l.id = h.league_id
     left join public.user_profiles p on p.id = h.user_id
    where h.user_id = v_caller
    order by k.sort, h.earned_at;
@@ -66,10 +67,9 @@ begin
     raise exception 'not authenticated' using errcode = '42501';
   end if;
   return query
-  select h.crest_id, k.kind, h.earned_at, h.league_id, l.name, h.season_number, h.week_number, h.detail
+  select h.crest_id, k.kind, h.earned_at, h.league_id, h.league_name, h.season_number, h.week_number, h.detail
     from public.crest_holdings h
     join public.crests k on k.id = h.crest_id
-    left join public.leagues l on l.id = h.league_id
    where h.user_id = v_caller and h.revealed_at is null
    order by h.earned_at, k.sort;
 end;

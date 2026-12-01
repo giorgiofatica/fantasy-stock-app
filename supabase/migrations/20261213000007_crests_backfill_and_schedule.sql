@@ -13,9 +13,10 @@
 --   1. The standard crest for every live profile, UNREVEALED (it is their one
 --      reveal), and worn by anyone wearing nothing.
 --   2. league_seat_takeovers from the seat_taken_over notices (every takeover
---      since 20261125000006 left one; one whose notice is gone leaves its league
---      held back as unattributed_takeover; the PRE-PUSH query in
---      docs/security/2026-12-13-crests-checks.sql counts those, expected 0).
+--      since 20261125000006 left one). 2b: a takeover whose notice is gone gets
+--      the record-start cut-off (today) on ONLY the seat that was taken, or on
+--      the seats that could be it (_crest_resolve_unattributed); the PRE-PUSH
+--      query in docs/security/2026-12-13-crests-checks.sql counts those, expected 0.
 --   3. started_league, ONLY where the record shows exactly who created the
 --      league (second report; never a guess): no previous_league_id, no
 --      commissioner_transferred notice ever in that league, and the
@@ -49,6 +50,7 @@ declare
   v_held      int := 0;
   v_l         uuid;
   v_r         jsonb;
+  v_lost      int := 0;
 begin
   -- 1. the standard crest: their one reveal (revealed_at NULL).
   insert into public.crest_holdings (user_id, crest_id, source, earned_at)
@@ -71,9 +73,18 @@ begin
   on conflict (league_id, user_id) do nothing;
   get diagnostics v_takeovers = row_count;
 
+  -- 2b. A takeover whose notice is gone (the commissioner who received it deleted their account):
+  -- only the seat that was taken, or the seats that could be it, count from the day the record
+  -- starts (today). Never the whole league; each such seat stays in every run's report.
+  for v_l in select distinct i.league_id from public.league_invites i
+              where i.kind = 'takeover' and i.status = 'accepted' loop
+    v_r := public._crest_resolve_unattributed(v_l, date_trunc('day', now()));
+    v_lost := v_lost + jsonb_array_length(v_r);
+  end loop;
+
   -- 3. started_league, exact only.
-  insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, season_number, revealed_at)
-  select p.id, 'started_league', 'backfill', now(), l.id, l.season_number, now()
+  insert into public.crest_holdings (user_id, crest_id, source, earned_at, league_id, league_name, season_number, revealed_at)
+  select p.id, 'started_league', 'backfill', now(), l.id, l.name, l.season_number, now()
     from public.leagues l
     join public.user_profiles p
       on l.commissioner_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -110,7 +121,8 @@ begin
   -- 5. the marker.
   insert into public.crest_backfill (id, completed_at, summary)
   values (true, now(), jsonb_build_object(
-    'standard', v_standard, 'worn', v_worn, 'takeovers', v_takeovers, 'started_league', v_started,
+    'standard', v_standard, 'worn', v_worn, 'takeovers', v_takeovers, 'record_start_seats', v_lost,
+    'started_league', v_started,
     'leagues', v_leagues, 'given', v_given, 'held_back_entries', v_held))
   on conflict (id) do nothing;
 

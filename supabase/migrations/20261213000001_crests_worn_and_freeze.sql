@@ -19,12 +19,16 @@
 --          other column (username, notifications_enabled, ...) is untouched:
 --          the guard compares OLD and NEW for these two columns only.
 --        - INSERT: a client-supplied avatar or worn crest is IGNORED (reset to
---          the column default / NULL), never refused, so the paused web's
---          profile upsert keeps working. Profiles are made by the signup
---          trigger anyway.
+--          the column default / NULL), never refused. Profiles are made by the
+--          signup trigger anyway. (An UPSERT onto an EXISTING row takes the
+--          UPDATE path, so one that sends a changed avatar is refused there.)
 --      Definer code (set_worn_crest, the signup chain, the award) runs as the
 --      function owner, so current_user is not a client role there and the
 --      guard lets it through. That is the ONLY way worn_crest_id changes.
+--      LIMIT (security review): the guard is keyed on the ROLE, so any FUTURE
+--      owner-run definer function that copies client input into user_profiles
+--      would pass it. The composite foreign key still refuses an unheld crest;
+--      the avatar would not be protected. Any such function must check itself.
 --   3. league_members.frozen_crest_id, frozen by league_members_freeze_leaver
 --      exactly like frozen_username (re-created here: same branches, plus the
 --      crest). A deleted seat holds none, ever.
