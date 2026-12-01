@@ -3,9 +3,9 @@
 // docs/plans/2026-11-18-stocks-tab.md (PR #655). Extends #call-stocks-tab-lists (the composer: the trade review
 // re-labelled), #call-claims-order and #call-league-activity (the Claims report). One label per option; every new
 // word is a PROPOSAL for his yes. Four calls (G2, G3, G4, G7) and two checks with no call (G5, G8).
-//   G2 · tier/category league, nothing held can pay: the reason where the choice would be.
-//   G3 · per-slot league, a named sale: the Buy line says what will happen, no shares or dollars from the last close.
-//   G4 · per-slot league, paid from a slot already freed: the live trade review's own words fit; no new line.
+//   The composer, REDRAWN 2026-12-01 on his ruling ("far too many words"): what you pick up (+), what you drop (−), and
+//   Claim; words only where you can't. A: only words the app has. B: with ADD and DROP (new). Budget, tier, per-slot.
+//   (Replaces G2, G3 and G4 of the first version; G3 is gone, not reworded.)
 //   G7 · the Claims report's day picker, opened: only the days the server says have a report.
 //   G5 · the pending number in "Claims" (his pick: "Claims (with the number pending)").
 //   G8 · Standings, Schedule, Playoffs, Activity, History at his text size.
@@ -45,75 +45,71 @@
   const Disc = ({ sym }) => <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: sym.length > 3 ? 9.5 : 10.5, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>;
   const Row = ({ x, a, b }) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--c-border)', ...fs(15, x) }}><span style={{ color: 'var(--c-text-2)', flex: '0 0 auto' }}>{a}</span><span style={{ color: 'var(--c-text)', fontWeight: 600, textAlign: 'right' }}>{b}</span></div>;
   const Label = ({ x, children }) => <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', margin: '14px 0 4px' }}>{children}</span>;
-  function ClaimBtn({ t, x, off }) {
-    return <span style={{ display: 'grid', placeItems: 'center', minHeight: 50, borderRadius: 25, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25', opacity: off ? 0.4 : 1, ...fs(17, x), fontWeight: 800, marginBottom: 26, textAlign: 'center', padding: '0 12px' }}><span>Claim · <NW>{FILLS}</NW></span></span>;
+  // ── The composer, redrawn (his ruling 2026-12-01, "far too many words"): what you pick up, what you drop (or that it
+  // comes from your budget), and Claim. Words only where you CAN'T. v: 'a' (only words the app has) | 'b' (+ "ADD"/"DROP").
+  const CO = { AMGN: 'Amgen', DIS: 'Disney', KO: 'Coca-Cola', PYPL: 'PayPal', NVDA: 'Nvidia', COST: 'Costco' };
+  const LEAGUE = { budget: 'Budget Bowl', tier: 'Tier Cup', slot: 'Stock Scudetto' };
+  // The drop choices each league offers (tier/category: only sales that would make room, sale_fit; the rest aren't shown).
+  const CHOICES = {
+    budget: [['budget'], ['sale', 'DIS'], ['sale', 'KO'], ['sale', 'PYPL']],
+    tier: [['sale', 'DIS']],
+    slot: [['sale', 'NVDA'], ['sale', 'COST'], ['freed', 'TSLA']],
+  };
+  const WALLET = 'M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17V7.5z M4 7.5 15.5 4.6 M15.5 13h2';
+  function Mark({ kind, t }) {
+    // + (pick up, the claim colour), − (the drop you chose, the loss colour), ○ (another drop you could choose).
+    const base = { width: 24, height: 24, flex: '0 0 24px', borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 17, fontWeight: 800, lineHeight: 1 };
+    if (kind === 'add') return <span style={{ ...base, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25' }}>+</span>;
+    if (kind === 'drop') return <span style={{ ...base, background: 'var(--c-loss)', color: '#fff' }}>−</span>;
+    if (kind === 'pay') return <span style={{ ...base, background: 'var(--c-accent)', color: 'var(--c-on-accent)' }}><Icon d={ICON.check} size={13} width={3} /></span>;
+    return <span style={{ ...base, boxShadow: 'inset 0 0 0 2px var(--c-border-strong)' }} />;
   }
-  function Top({ x, league, sym }) {
+  function Item({ x, t, mark, choice, chosen }) {
+    const [kind, sym] = choice;
+    const lead = kind === 'budget'
+      ? <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={WALLET} size={20} width={2} /></span>
+      : kind === 'freed'
+        ? <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, boxShadow: 'inset 0 0 0 2px var(--c-border-strong)', borderStyle: 'dashed', display: 'grid', placeItems: 'center', fontSize: 10.5, fontWeight: 800, color: 'var(--c-text-2)' }}>{sym}</span>
+        : <Disc sym={sym} />;
+    const title = kind === 'budget' ? 'From your budget' : kind === 'freed' ? `${sym} slot` : sym;
+    const sub = kind === 'sale' ? CO[sym] : null;
     return (
-      <>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0 6px' }}>
-          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}>{league}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--c-border)', opacity: mark === 'other' ? 0.85 : 1 }}>
+        <Mark kind={mark} t={t} />
+        {lead}
+        <span style={{ flex: 1, minWidth: 0, display: 'grid' }}>
+          <b style={{ ...fs(16, x), color: 'var(--c-text)' }}>{title}</b>
+          {sub ? <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{sub}</span> : null}
+        </span>
+      </div>
+    );
+  }
+  const Cant = ({ x, children }) => <div style={{ padding: '10px 0 10px 36px', ...fs(15, x), fontWeight: 600, color: 'var(--c-loss)', borderBottom: '1px solid var(--c-border)' }}>{children}</div>;
+  const Tag = ({ x, children }) => <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', margin: '12px 0 0' }}>{children}</span>;
+  /** league: budget | tier | slot. state: ok | over (budget: the chosen sale doesn't cover) | none (nothing can pay) | freed (per-slot). */
+  function Composer({ t = 'light', x = 1, v = 'a', league = 'tier', state = 'ok', grey, label }) {
+    const choices = CHOICES[league];
+    const chosen = league === 'budget' ? (state === 'over' ? 2 : 0) : league === 'slot' && state === 'freed' ? 2 : 0;
+    const cant = state === 'over' || state === 'none';
+    return (
+      <Phone t={t} grey={grey} label={label}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0 4px' }}>
+          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}>{LEAGUE[league]}</span>
           <span style={{ color: 'var(--c-text-2)', display: 'grid' }}><Icon d={ICON.close} size={22} width={2.2} /></span>
         </div>
-        <b style={{ ...fs(28, x, 1.2), color: 'var(--c-text)', margin: '4px 0 8px' }}>Claim {sym}</b>
-      </>
-    );
-  }
-  const Sale = ({ x, sym, line }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--c-border)' }}>
-      <Disc sym={sym} />
-      <span style={{ flex: 1, display: 'grid' }}><b style={{ ...fs(15, x), color: 'var(--c-text)' }}>Selling {sym}</b><span className="dr-num" style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{line}</span></span>
-      <span style={{ color: 'var(--c-text-2)', display: 'grid' }}><Icon d={ICON.right} size={14} width={2.4} /></span>
-    </div>
-  );
-
-  // ── G2 · nothing held can pay (Tier Cup, a price-tier league). ──
-  const G2_LINE = {
-    a: 'None of your sales would make room for AMGN.',
-    b: <>AMGN needs a <NW>$100–$200 slot</NW>. None of yours is.</>,
-  };
-  function G2({ t = 'light', x = 1, v, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Tier Cup" sym="AMGN" />
-        <Row x={x} a="Buy" b="1 AMGN" />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Label x={x}>PAID BY</Label>
-        <div style={{ padding: '12px 2px', ...fs(15, x), color: 'var(--c-text)', fontWeight: 600, borderBottom: '1px solid var(--c-border)' }}>{G2_LINE[v]}</div>
+        {v === 'b' ? <Tag x={x}>ADD</Tag> : <div style={{ height: 8 }} />}
+        <Item x={x} t={t} mark="add" choice={['sale', 'AMGN']} />
+        {v === 'b' ? <Tag x={x}>DROP</Tag> : <div style={{ height: 14 }} />}
+        {state === 'none'
+          ? <Cant x={x}>{league === 'budget' ? 'AMGN costs more than your budget left.' : 'None of your stocks can make room for AMGN.'}</Cant>
+          : choices.map((c, i) => (
+            <React.Fragment key={i}>
+              <Item x={x} t={t} mark={i === chosen ? (c[0] === 'budget' ? 'pay' : 'drop') : 'other'} choice={c} />
+              {state === 'over' && i === chosen ? <Cant x={x}>That’s more than your budget left.</Cant> : null}
+            </React.Fragment>
+          ))}
         <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} off />
-      </Phone>
-    );
-  }
-
-  // ── G3 · per-slot (Stock Scudetto, $2,000 a slot), a named sale. ──
-  const G3_BUY = { a: 'AMGN, with all of the NVDA sale', b: 'As much AMGN as the NVDA sale buys' };
-  function G3({ t = 'light', x = 1, v, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Stock Scudetto" sym="AMGN" />
-        <Row x={x} a="Buy" b={G3_BUY[v]} />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Label x={x}>PAID BY</Label>
-        <Sale x={x} sym="NVDA" line="All you hold · $1,492.40 at Fri close" />
-        <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} />
-      </Phone>
-    );
-  }
-  // ── G4 · per-slot, paid from a slot already freed (the NVDA sale already done, its cash in the slot). ──
-  function G4({ t = 'light', x = 1, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Stock Scudetto" sym="AMGN" />
-        <Row x={x} a="Buy" b="$1,492.40 of AMGN" />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Row x={x} a="Paid from" b="NVDA slot · $1,492.40" />
-        <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} />
+        <span style={{ display: 'grid', placeItems: 'center', minHeight: 50, borderRadius: 25, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25', opacity: cant ? 0.4 : 1, ...fs(17, x), fontWeight: 800, marginBottom: 26 }}>Claim</span>
       </Phone>
     );
   }
@@ -214,43 +210,53 @@
           <span className="b-sec__n b-sec__n--code">Claims</span>
           <div>
             <h2 id="call-claims-app-h">{archived ? 'Decided: the claim composer and the report’s days' : 'Your call: the claim composer and the report’s days'}</h2>
-            <p className="b-job">Four small calls on claiming, and two checks. Every new word is a proposal for your yes.</p>
+            <p className="b-job">The claim composer, redrawn with far fewer words: what you pick up, what you drop, and Claim. Then the report’s day picker and two checks. Every new word is a proposal for your yes.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>G2 · when none of your stocks can pay.</b> In a tier or category league, only a sale that frees a slot the stock fits can pay. When none does, the reason sits where the sales would be, and Claim stays grey. <b>A:</b> “None of your sales would make room for AMGN.” <b>B:</b> “AMGN needs a $100–$200 slot. None of yours is.” (in a category league, “a Tech slot”). <b>Recommended: B</b>: it says why, so you know what to sell first.</li>
-          <li><b>G3 · how much you buy, per-slot leagues.</b> The whole sale buys the stock at the open, and both prices are Monday’s, so no number is shown (a number from Friday’s close would pass yesterday’s price off as today’s). The Buy line: <b>A:</b> “AMGN, with all of the NVDA sale”. <b>B:</b> “As much AMGN as the NVDA sale buys”. <b>Recommended: A</b>, shorter, and it names both halves of the swap. Budget and tier leagues keep “1 AMGN”.</li>
-          <li><b>G4 · paid from a slot already freed.</b> The live trade review already says it, and fits: Buy “$1,492.40 of AMGN” (the cash is known, the shares aren’t, so no share count) and “Paid from · NVDA slot · $1,492.40”. No new words, nothing to pick.</li>
+          <li><b>The composer, redrawn on your words</b> (“far too many words … these people have played fantasy football”): what you pick up, what you drop, and Claim. Picking up is marked <b>+</b>, the stock you chose to drop <b>−</b>; tap another to drop it instead. In a budget league “From your budget” is one of the choices (ticked when chosen: nothing is dropped); in a per-slot league a slot you already sold out of shows as “TSLA slot”. A tier or category league offers only the stocks whose sale would make room, so there is nothing to explain there.</li>
+          <li><b>Words only where you can’t:</b> nothing you hold can pay (a tier or category league: “None of your stocks can make room for AMGN.”, new; a budget league: “AMGN costs more than your budget left.”, the live buy’s own); the drop you chose doesn’t cover it in a budget league (“That’s more than your budget left.”, the live buy’s own). The line sits where the choice would be, and Claim greys.</li>
+          <li><b>A · only words the app already has.</b> <b>B · with ADD and DROP</b> over the two halves (two new words). <b>Recommended: A</b>: the + and − already say it, the way a fantasy app’s green plus and red minus do, so the two labels add words and nothing else.</li>
+          <li><b>Removed since the last version:</b> the “Claim AMGN” title; the Buy, Price, Last close, Fits and As of rows; the PAID BY label; the sale’s “All you hold · $1,492.40 at Fri close” line; the per-slot Buy line (G3, both options, gone, not reworded); the freed slot’s “$1,492.40 of AMGN” and amount; “fills Mon 9:30 AM ET” on the button (it stays on the claim in Claims). “Buy 1 AMGN” survives nowhere: one share is what a budget or tier claim buys, and saying so is the explaining you ruled out.</li>
           <li><b>G7 · the report’s day picker, opened.</b> It lists only the days with a report (here no Tuesday or Thursday: nothing went through), newest first, the shown day ticked. <b>A:</b> a menu dropping from the date. <b>B:</b> a sheet from the bottom. <b>Recommended: A</b>: it’s the iPhone’s own pick-one control, and the report stays in view. No new words.</li>
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
           <li><b>G8 · check:</b> five don’t fit on one line at either size, measured on this page: the labels need 399pt in a 370pt row at the default size, and 502pt at your text size. The row already scrolls sideways when it’s wider than the screen (four do at XL today), so no label is cut or squeezed; History sits just past the right edge until you swipe. One thing for the build to confirm: when a tab off the edge is chosen, the row scrolls it into view.</li>
-          <li><b>New words, for your yes:</b> G2’s line (A or B), G3’s Buy line (A or B). Everything else is words that already exist.</li>
-          <li>{archived ? decidedNote : <><b>Answer with:</b> G2 A or B, G3 A or B, G7 A or B, and yes to the words.</>}</li>
+          
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B for the composer, yes to “None of your stocks can make room for AMGN.” (and to ADD and DROP if B), and A or B for the day picker (unchanged from the last version).</>}</li>
         </ul>
 
-        <Sub>G2 · when none of your stocks can pay</Sub>
+        <Sub>The composer: A beside B</Sub>
         <Grid>{[
-          fig('g2a', 'G2 · A', <G2 v="a" label="Claim composer, no sale can pay, line A" />),
-          fig('g2b', 'G2 · B', <G2 v="b" label="Claim composer, no sale can pay, line B" />, 'Claim stays grey: there is nothing to claim with.'),
-          fig('g2bx', 'G2 · B, your text size', <G2 v="b" x={AX5} label="Claim composer, line B, largest text size" />),
-          fig('g2bd', 'G2 · B, Dark', <G2 v="b" t="dark" label="Claim composer, line B, Dark" />),
-          fig('g2bg', 'G2 · B, the whole screen grey', <G2 v="b" grey label="Claim composer, line B, greyscale" />, 'The grey Claim still reads as off by its faded fill.'),
+          fig('cA', 'A · only words the app has', <Composer v="a" league="budget" label="Composer A, budget league" />),
+          fig('cB', 'B · with ADD and DROP (new words)', <Composer v="b" league="budget" label="Composer B, budget league" />),
         ]}</Grid>
 
-        <Sub>G3 · how much you buy, per-slot leagues</Sub>
+        <Sub>A · only words the app has, every league and state</Sub>
         <Grid>{[
-          fig('g3a', 'G3 · A', <G3 v="a" label="Claim composer, per-slot league, Buy line A" />),
-          fig('g3b', 'G3 · B', <G3 v="b" label="Claim composer, per-slot league, Buy line B" />),
-          fig('g3ax', 'G3 · A, your text size', <G3 v="a" x={AX5} label="Buy line A, largest text size" />),
-          fig('g3ad', 'G3 · A, Dark', <G3 v="a" t="dark" label="Buy line A, Dark" />),
-          fig('g3ag', 'G3 · A, the whole screen grey', <G3 v="a" grey label="Buy line A, greyscale" />),
+          fig('ab1', 'Budget league', <Composer v="a" league="budget" label="Composer, budget league: AMGN picked up, from your budget" />),
+          fig('ab2', 'Budget league · the drop doesn’t cover it', <Composer v="a" league="budget" state="over" label="Composer, budget league, the chosen sale doesn't cover AMGN" />, 'The live buy’s own words, at the drop you chose; Claim greys.'),
+          fig('ab3', 'Budget league · nothing can pay', <Composer v="a" league="budget" state="none" label="Composer, budget league, nothing can pay" />),
+          fig('at1', 'Tier league', <Composer v="a" league="tier" label="Composer, tier league: only DIS makes room" />, 'Only DIS is offered: its sale is the only one that makes room.'),
+          fig('at2', 'Tier league · nothing can pay', <Composer v="a" league="tier" state="none" label="Composer, tier league, nothing can pay" />),
+          fig('as1', 'Per-slot league', <Composer v="a" league="slot" label="Composer, per-slot league, dropping NVDA" />),
+          fig('as2', 'Per-slot league · from a freed slot', <Composer v="a" league="slot" state="freed" label="Composer, per-slot league, from the TSLA slot" />, 'The slot you already sold out of, as a thing: “TSLA slot”.'),
+          fig('ad', 'Dark · budget, the drop doesn’t cover it', <Composer v="a" t="dark" league="budget" state="over" label="Composer, Dark" />),
+          fig('ax', 'Your text size · budget, the drop doesn’t cover it', <Composer v="a" x={AX5} league="budget" state="over" label="Composer, largest text size" />),
+          fig('ag', 'The whole screen grey · tier', <Composer v="a" grey league="tier" label="Composer, greyscale" />, 'Pick up and drop still read: + and − are shapes, not just colours.'),
         ]}</Grid>
 
-        <Sub>G4 · paid from a slot already freed</Sub>
+        <Sub>B · with ADD and DROP, every league and state</Sub>
         <Grid>{[
-          fig('g4', 'G4 · the live review’s words', <G4 label="Claim composer, paid from a freed slot" />, '“$1,492.40 of AMGN” and “Paid from · NVDA slot” are the trade review’s own.'),
-          fig('g4x', 'G4 · your text size', <G4 x={AX5} label="Paid from a freed slot, largest text size" />),
-          fig('g4d', 'G4 · Dark', <G4 t="dark" label="Paid from a freed slot, Dark" />),
+          fig('bb1', 'Budget league', <Composer v="b" league="budget" label="Composer, budget league: AMGN picked up, from your budget" />),
+          fig('bb2', 'Budget league · the drop doesn’t cover it', <Composer v="b" league="budget" state="over" label="Composer, budget league, the chosen sale doesn't cover AMGN" />, 'The live buy’s own words, at the drop you chose; Claim greys.'),
+          fig('bb3', 'Budget league · nothing can pay', <Composer v="b" league="budget" state="none" label="Composer, budget league, nothing can pay" />),
+          fig('bt1', 'Tier league', <Composer v="b" league="tier" label="Composer, tier league: only DIS makes room" />, 'Only DIS is offered: its sale is the only one that makes room.'),
+          fig('bt2', 'Tier league · nothing can pay', <Composer v="b" league="tier" state="none" label="Composer, tier league, nothing can pay" />),
+          fig('bs1', 'Per-slot league', <Composer v="b" league="slot" label="Composer, per-slot league, dropping NVDA" />),
+          fig('bs2', 'Per-slot league · from a freed slot', <Composer v="b" league="slot" state="freed" label="Composer, per-slot league, from the TSLA slot" />, 'The slot you already sold out of, as a thing: “TSLA slot”.'),
+          fig('bd', 'Dark · budget, the drop doesn’t cover it', <Composer v="b" t="dark" league="budget" state="over" label="Composer, Dark" />),
+          fig('bx', 'Your text size · budget, the drop doesn’t cover it', <Composer v="b" x={AX5} league="budget" state="over" label="Composer, largest text size" />),
+          fig('bg', 'The whole screen grey · tier', <Composer v="b" grey league="tier" label="Composer, greyscale" />, 'Pick up and drop still read: + and − are shapes, not just colours.'),
         ]}</Grid>
 
         <Sub>G7 · the report’s day picker, opened</Sub>
