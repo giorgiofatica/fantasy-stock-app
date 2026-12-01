@@ -94,8 +94,11 @@ of new words is shown on each board so that it can be seen to be small.
 ## Open questions
 
 1. ANSWERED 2026-12-01: all four, in build 18 ("all four, approved").
-2. **The Design Lead's calls, each for his pick:** where the information button sits; what
-   the pictures show; whether the walkthrough is the popup as it is or a taller sheet.
+2. ANSWERED 2026-12-01 (`#call-walkthrough-form`: "pop up A, info C"): the walkthrough
+   is the popup as it is; the button is an "i" in the top bar, left of the manager's
+   mark, on the tabs that have a walkthrough and in the same corner of the draft room.
+   The league and the mark do not move between tabs. Still the Design Lead's, per screen:
+   what the pictures show, and the words.
 
 ## Scope
 
