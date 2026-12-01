@@ -44,6 +44,17 @@
 //   league with a category slot) is paced 200/hour and 500/day per person, on
 //   counters a buy or a sell never touches; past either it answers 200
 //   {ok:false, reason:'preview_limited'} (not the per-minute 429 rate_limited). The list applies the gate per row.
+//   SALE FIT (2026-12-01, plan part 3 point 13, sale-fit.ts): a single preview with
+//   `sale_fit: true` (which then REQUIRES `symbol` and a positive `price`, and refuses `rows`:
+//   400 bad_request) also answers `sale_fit`: [{symbol, fits}] for every stock the caller
+//   holds in the league, sorted by symbol, where `fits` = "if this were sold, a buy of
+//   `symbol` would take a slot", judged AT THE PRICE GIVEN (client-supplied: the app sends
+//   the last close; the run judges the real opening price) by the run's own sale + slot
+//   steps. Slot fit only, like would_fill (not budget). null when the league has no slots.
+//   It sits behind the same gate and the same counter as would_fill, and reads no category
+//   of its own: the named stock's is the one readLedger already reads (and counts), and
+//   held stocks are placed by their recorded slot or the heldEligibility already read.
+//   Without `sale_fit: true` the body is exactly as before (no `sale_fit` key).
 //
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
@@ -102,6 +113,7 @@ import {
 import { fetchDraftableAmong, fetchIsDraftable, paceCategoryPreview, previewRefusal } from './preview-gate.ts';
 import { claimsHoldRefusal } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
+import { saleFit, type SaleFitEntry } from './sale-fit.ts';
 import {
   decideMarketGate,
   marketLabel,
@@ -382,6 +394,20 @@ Deno.serve(async (req: Request) => {
       if (!parsed.ok) return json({ ok: false, reason: 'bad_request' }, 400);
       listRows = parsed.rows;
     }
+    // SALE FIT (sale-fit.ts): opt-in on a SINGLE preview only, and only for a named stock at a
+    // usable price, so every answer goes through the draftable gate below and the same category
+    // read (and counter) as would_fill. Anything else asking for it is refused, not ignored.
+    let saleFitPrice: number | null = null;
+    if (action === 'preview' && body.sale_fit !== undefined) {
+      if (typeof body.sale_fit !== 'boolean') return json({ ok: false, reason: 'bad_request' }, 400);
+      if (body.sale_fit) {
+        const p = body.price == null ? NaN : Number(body.price);
+        if (listRows || !symbol || !Number.isFinite(p) || !(Math.round(p * 100) > 0)) {
+          return json({ ok: false, reason: 'bad_request' }, 400);
+        }
+        saleFitPrice = p;
+      }
+    }
     // fixed_notional only: which of the caller's own open sales a buy
     // reinvests. Validated as "actually one of theirs" by validateTradeAdd
     // (via resolveFunding), not here.
@@ -492,8 +518,13 @@ Deno.serve(async (req: Request) => {
         if (!answered.ok) return json(answered.reply.body, answered.reply.status);
         listInfo = { rows: answered.value };
       }
+      // SALE FIT only when asked (`sale_fit: true`), appended last; absent otherwise, so the
+      // body without the flag is byte-for-byte the old one. Pure, over the ledger just read.
+      const saleFitInfo: { sale_fit?: SaleFitEntry[] | null } = saleFitPrice == null
+        ? {}
+        : { sale_fit: saleFit(first.value, user.id, saleFitPrice, new Date().toISOString()) };
       if (league.stake_mode !== 'fixed_notional') {
-        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo });
+        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo });
       }
       const notional = league.notional_per_slot == null ? 1000 : Number(league.notional_per_slot);
       const funding = fixedNotionalFunding(user.id, picks, trades);
@@ -506,6 +537,7 @@ Deno.serve(async (req: Request) => {
         market,
         ...slotInfo,
         ...listInfo,
+        ...saleFitInfo,
       });
     }
 
