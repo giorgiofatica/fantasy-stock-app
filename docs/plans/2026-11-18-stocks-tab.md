@@ -730,6 +730,25 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       turned either way by the opening price; that is the run judging on the real price.
       If this needs prices the preview does not have, the worker reports the cost before
       building it, and it does not hold up the answer about slots.
+    - **The answer about sales costs more of the pacing, one unit for each category it
+      reads** (the Planner, 2026-12-01, on the security review of the build). Told
+      whether a free slot fits, a caller learns at most one fact about a stock's
+      category for each counted call. Told which sales would make room, they learn one
+      for every category among their slots, in one call: five to ten times as fast. For
+      a stock on the league's list that tells them nothing new, because the list shows
+      its category. For a league that allows every stock it is a faster way to read
+      categories off the whole market, the scraping point 7 closed. So in a league with
+      category slots this answer spends one unit of the hourly and daily pacing for each
+      different category among the caller's slots, and never less than one. The rate for
+      any one stock and category is then exactly what point 7 already allows. A manager
+      with five category slots can still review about forty claims an hour, against five
+      claims pending at most. Chosen over two others: answering only for stocks the
+      manager has saved, which would leave a claim on an unsaved stock with no list of
+      sales; and charging more only for stocks whose category the caller cannot already
+      see, which is cheaper for nobody who matters and adds a test of "already shown"
+      that could be wrong in the unsafe direction. If any unit is refused or cannot be
+      counted, no answer is given, with the existing "Too many tries" words. His rule
+      of 2026-10-08: "I don't want people to be able to scrape anything."
 
 ### Risks
 
