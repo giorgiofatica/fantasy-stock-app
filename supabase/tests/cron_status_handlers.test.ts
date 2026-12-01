@@ -293,6 +293,66 @@ Deno.test('process-week-results: the waiver order reset runs on a quiet week too
   assert(fake.row(PWR)!.error_message!.endsWith('; waiver orders reset 2'), fake.row(PWR)!.error_message ?? 'null');
 });
 
+Deno.test('process-week-results: a failed week-advance read is reported in the status (never a clean success) and advances nothing', async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  const leaguePatches: string[] = [];
+  fake.route = (r) => {
+    // The week-advance heal's leagues read: one live league at week 3.
+    if (r.method === 'GET' && r.url.pathname === '/rest/v1/leagues' &&
+        r.url.searchParams.get('season_status') === 'in.(active,playoffs)') {
+      return new Response(JSON.stringify([{ id: 'L1', season_status: 'active', current_week: 3, num_weeks: 10, playoff_teams: 4 }]),
+        { status: 200, headers: JSON_HEADERS });
+    }
+    // Its week read fails (a resolved PostgREST error, not a throw).
+    if (r.method === 'GET' && r.url.pathname === '/rest/v1/matchups' && r.url.searchParams.get('week_number') === 'eq.3') {
+      return new Response(JSON.stringify({ message: 'statement timeout', code: '57014' }), { status: 500, headers: JSON_HEADERS });
+    }
+    if (r.method === 'PATCH' && r.url.pathname === '/rest/v1/leagues') leaguePatches.push(r.url.search);
+    return undefined;
+  };
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  assertEquals(leaguePatches, [], 'nothing advanced on a failed read');
+  const body = await res.json();
+  assertEquals(body.skipped.map((s: { reason: string }) => s.reason),
+    ['week_advance_matchups_read_failed: statement timeout']);
+  const msg = fake.row(PWR)!.error_message!;
+  assert(msg.includes('1 season transitions refused'), msg);
+});
+
+for (const [label, team2Gain, attempts] of [
+  ['a half-written non-bye game keeps it open: no transition attempted', null, false],
+  ['both halves written: the transition is attempted', -0.5, true],
+] as const) {
+  Deno.test(`process-week-results: season-transition heal, ${label}`, async () => {
+    const h = await load(PWR);
+    const fake = new Fake();
+    fake.route = (r) => {
+      // healRefusedTransitions' leagues read: one league past its last regular week.
+      if (r.method === 'GET' && r.url.pathname === '/rest/v1/leagues' &&
+          r.url.searchParams.get('draft_status') === 'eq.completed') {
+        return new Response(JSON.stringify([{
+          id: 'L1', league_type: 'matchup', season_status: 'active', draft_status: 'completed',
+          current_week: 10, num_weeks: 10, playoff_teams: 4,
+        }]), { status: 200, headers: JSON_HEADERS });
+      }
+      // Its whole-league matchups read (no week filter).
+      if (r.method === 'GET' && r.url.pathname === '/rest/v1/matchups' &&
+          r.url.searchParams.get('league_id') === 'eq.L1' && !r.url.searchParams.has('week_number')) {
+        return new Response(JSON.stringify([
+          { id: 'm1', is_playoff: false, team1_gain: 1, team2_user_id: 'b', team2_gain: -1 },
+          { id: 'm2', is_playoff: false, team1_gain: 2, team2_user_id: 'd', team2_gain: team2Gain },
+        ]), { status: 200, headers: JSON_HEADERS });
+      }
+      return undefined;
+    };
+    await run(fake, () => call(h));
+    // transitionAfterRegularSeason's first call is the standings rpc.
+    assertEquals(fake.rpcs.includes('league_standings_ranked'), attempts);
+  });
+}
+
 for (const [label, reply] of [
   ['a resolved Postgres error', new Response(JSON.stringify({ message: 'boom', code: 'XX000' }), { status: 500, headers: JSON_HEADERS })],
   ['one league failing inside it', new Response(JSON.stringify({ reset: 1, failed: [{ league_id: 'L1', error: 'x' }] }), { status: 200, headers: JSON_HEADERS })],
