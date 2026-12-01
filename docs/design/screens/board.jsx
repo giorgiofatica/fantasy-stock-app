@@ -392,7 +392,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-walkthrough-form', 'How a walkthrough looks, and where its button sits', () => window.KSWalkthroughForm],
     ['call-claims-app', 'The claim composer and the report’s days', () => window.KSClaimsApp],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
@@ -403,6 +402,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-walkthrough-form', title: 'How a walkthrough looks, and where its button sits', decision: '"pop up A, info C". A: the walkthrough is the existing info popup (a line and a picture per page, dots, x). C: the "i" in the top bar, left of his mark (over the recommended D). How C fits the same-bar rule (only on tabs with a walkthrough? the draft room\u2019s spot) is with the Planner.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkthroughFormArchived },
     { id: 'call-crest-bear', title: 'The worst-week bear', decision: '"B". The worst-week bear is the friendly face, drawn new for us in our honey and dark brown (his picture was a reference for the character only). A, the walking bear, not picked.', date: '2026-11-26', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestBearArchived },
     { id: 'call-crest-nameless', title: 'Crests where no name is beside them', decision: '"crests where no name is beside them B with names". B: Members on the pre-draft Home shows each crest with the manager\u2019s first name under it (yours first, in your colour). A (crests alone) not picked. Your mark top right takes your crest; the invite arrival and takeover landing keep today\u2019s mark; the draft-order "i" picture keeps example initials. No new words.', date: '2026-11-25', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestNamelessArchived },
     { id: 'call-crest-collection', title: 'Your crests in Profile, and their words', decision: '"your crests in Profile, and their words 2", then "let me clear that up, B crest row and A crest reveal". B: a "Crests" row on Profile opening its own screen (the worn crest large on top, the eight below, locked in grey). A not picked. The WORDS are not approved: every word on the board is still a proposal, open for his yes.', date: '2026-11-25', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestCollectionArchived },

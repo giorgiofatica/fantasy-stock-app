@@ -146,13 +146,13 @@
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B for the form, and C or D for the button.</>}</li>
         </ul>
 
-        <Sub>The form: A beside B</Sub>
+        <Sub>{archived ? 'The form: A picked, B not picked' : 'The form: A beside B'}</Sub>
         <Grid>{[
           fig('fa', 'A · the popup as it is', <Phone form="a" label="Stocks with the walkthrough as the info popup" />),
           fig('fb', 'B · a taller sheet', <Phone form="b" label="Stocks with the walkthrough as a sheet" />),
         ]}</Grid>
 
-        <Sub>The button: C beside D</Sub>
+        <Sub>{archived ? 'The button: C picked, D not picked' : 'The button: C beside D'}</Sub>
         <Grid>{[
           fig('bc', 'C · in the bar, beside your mark', <Phone btn="c" label="Stocks with the info button in the bar" />, 'The bar on Stocks would differ from Home’s and League’s.'),
           fig('bd', 'D · in the screen’s first row', <Phone btn="d" label="Stocks with the info button beside the switch" />, 'The bar stays the same on every tab.'),
@@ -179,6 +179,9 @@
     );
   }
 
-  window.KSWalkthroughForm = () => <CallWalkthroughForm />;
-  window.KSWalkthroughFormArchived = () => null;
+  window.KSWalkthroughForm = () => null;
+  window.KSWalkthroughFormArchived = () => <CallWalkthroughForm archived decidedNote={<><b>Decided 2026-12-01, in his words:</b> “pop up A, info C”. A: the walkthrough is the existing info popup. C: the “i” sits in the top bar, left of his mark, over the recommended D. How C squares with his same-bar rule (whether the “i” shows only on tabs that have a walkthrough, and where the draft room’s sits) is with the Planner.</>} />;
+  // Shared with the per-screen walkthrough calls.
+  window.KSWFStocks = Stocks;
+  window.KSWFPicture = Picture;
 })();
