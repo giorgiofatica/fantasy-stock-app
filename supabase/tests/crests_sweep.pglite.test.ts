@@ -53,7 +53,9 @@ Deno.test({
       await q(`alter table leagues enable trigger trg_crests_on_league_insert`);
       await q(`insert into league_members (league_id, user_id, role, joined_at) values
                  ($1, $2, 'commissioner', now() - interval '60 days'),
-                 ($3, $4, 'commissioner', now() - interval '20 days')`, [P1, E, P2, D]);
+                 ($3, $4, 'commissioner', now() - interval '60 days')`, [P1, E, P2, D]);
+      // D created P2 AND still commissions it, but a commissioner_transferred notice exists (say D handed it
+      // over and got it back): the record cannot prove who created it, so no crest. Only the notice rule stops it.
       await q(`insert into league_notifications (league_id, user_id, kind) values ($1, $2, 'commissioner_transferred')`, [P2, D]);
       // Only A's own league-insert trigger gave started_league so far (lid 1, made by the fixture).
       await q(`update user_profiles set worn_crest_id = null where id = $1`, [E]);

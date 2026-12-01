@@ -178,9 +178,12 @@ Deno.test({
 
     await t.step('biggest_margin holds back a week with a not_recorded row', async () => {
       const L = lid(8);
-      await h.league(L, A, [A, B, C, D]);
-      await h.game(L, { week: 1, t1: { u: A, g: 500 }, t2: { u: B, g: 0 }, reason: 'not_recorded' });
-      await h.game(L, { week: 1, t1: { u: C, g: 3 }, t2: { u: D, g: 2 } });
+      // Fresh managers: nobody here holds biggest_margin yet, so the hold is the only thing that can stop it.
+      const [P, Q, R, S] = [61, 62, 63, 64].map(uid);
+      for (const [u, n] of [[P, 'pam'], [Q, 'quiz'], [R, 'ria'], [S, 'stu']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R, S]);
+      await h.game(L, { week: 1, t1: { u: P, g: 500 }, t2: { u: Q, g: 0 }, reason: 'not_recorded' });
+      await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
       const r = await award(L);
       assert(r.held_back.some((x: Row) => x.crest === 'biggest_margin' && x.reason === 'not_recorded' && x.week === 1));
       assertEquals(await q(`select 1 from crest_holdings where crest_id = 'biggest_margin' and league_id = $1`, [L]), []);
@@ -268,6 +271,16 @@ Deno.test({
       assert((await crestsOf(R)).includes('made_playoffs'));
       assert((await crestsOf(Q)).includes('made_playoffs'));
       assertFalse((await crestsOf(S)).includes('made_playoffs'));
+    });
+
+    await t.step('running a league back is not starting one (no started_league for the renewal\'s commissioner)', async () => {
+      const [P, Q, R, S] = [71, 72, 73, 74].map(uid);
+      for (const [u, n] of [[P, 'pax'], [Q, 'quip'], [R, 'rod'], [S, 'sky']]) await h.user(u, n);
+      const L1 = lid(14), L2 = lid(15);
+      await h.league(L1, P, [P, Q, R, S]);
+      assert((await crestsOf(P)).includes('started_league'), 'P made L1');
+      await h.league(L2, Q, [P, Q, R, S], { previous: L1 }); // Q runs it back (as after a handover)
+      assertFalse((await crestsOf(Q)).includes('started_league'));
     });
   },
 });
