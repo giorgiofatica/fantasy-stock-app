@@ -2,31 +2,35 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b4ddea1d7fef2e26c22112d59154ffbdadb9f61f",
-    "commitShort": "b4ddea1d",
+    "commit": "9269deb0de9b903afb48e58f55b06dd48537c354",
+    "commitShort": "9269deb0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/pwr-unchecked-advance-read",
+    "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "supabase/functions/process-week-results/index.ts"
+      },
+      {
+        "code": "A",
         "path": "supabase/functions/process-week-results/week-advance.test.ts"
       },
       {
-        "code": "M",
+        "code": "A",
         "path": "supabase/functions/process-week-results/week-advance.ts"
       }
     ],
-    "timestamp": "2026-12-01T01:40:44Z",
-    "sourceHash": "sha256:e530a2dbb4e1e0aa2726e493b5d792025003efaa3e65603297d5888e523fe158",
+    "timestamp": "2026-12-01T04:32:03Z",
+    "sourceHash": "sha256:5aca7cc008221b4ca9f0b45dc39b5afe8caee9d851f391912a6a7acecd06e638",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-11-30T21:05:47Z",
-    "ageHours": 4.6,
-    "ageDays": 0.2,
+    "ageHours": 7.4,
+    "ageDays": 0.3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:3fe99a3a7708161ede38746f6e679e5117f12851f96bbbd065803fe2d9771421",
@@ -2355,6 +2359,347 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:190"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_earners",
+      "label": "_crest_earners()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 190
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:143"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_league_unattributed",
+      "label": "_crest_league_unattributed()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 143
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:214"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_league_weeks",
+      "label": "_crest_league_weeks()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 214
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:115"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_lost_takeover_candidates",
+      "label": "_crest_lost_takeover_candidates()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 115
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:99"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_lost_takeovers",
+      "label": "_crest_lost_takeovers()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 99
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:270"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_rank",
+      "label": "_crest_rank()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 270
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:155"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_resolve_unattributed",
+      "label": "_crest_resolve_unattributed()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 155
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:84"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_scored",
+      "label": "_crest_scored()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 84
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:339"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_season",
+      "label": "_crest_season()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 339
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:401"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_top_seed",
+      "label": "_crest_top_seed()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 401
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:55"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._crest_uuid",
+      "label": "_crest_uuid()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 55
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
@@ -3612,6 +3957,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000003_crests_award.sql:443"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000003_crests_award.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.award_crests",
+      "label": "award_crests()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000003_crests_award.sql",
+        "line": 443
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
@@ -4418,6 +4794,161 @@
       "source": {
         "path": "supabase/migrations/20261125000006_take_over_team.sql",
         "line": 214
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.crest_award_sweep",
+      "label": "crest_award_sweep()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
+        "line": 113
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:54"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.crests_enqueue",
+      "label": "crests_enqueue()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
+        "line": 54
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000002_crests_moment_grants.sql:71"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.crests_on_league_insert",
+      "label": "crests_on_league_insert()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "line": 71
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000002_crests_moment_grants.sql:37"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.crests_on_profile_insert",
+      "label": "crests_on_profile_insert()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "line": 37
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000002_crests_moment_grants.sql:104"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.crests_on_seat_taken_over",
+      "label": "crests_on_seat_taken_over()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000002_crests_moment_grants.sql",
+        "line": 104
       }
     },
     {
@@ -6132,10 +6663,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261029000000_get_home_league_rpc.sql:86",
-          "supabase/migrations/20261126000000_get_home_league_result.sql:47"
+          "supabase/migrations/20261126000000_get_home_league_result.sql:47",
+          "supabase/migrations/20261216000007_crests_more_name_reads.sql:24"
         ],
-        "latestDefinition": "supabase/migrations/20261126000000_get_home_league_result.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000007_crests_more_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6145,8 +6677,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261126000000_get_home_league_result.sql",
-        "line": 47
+        "path": "supabase/migrations/20261216000007_crests_more_name_reads.sql",
+        "line": 24
       }
     },
     {
@@ -6184,10 +6716,11 @@
           "supabase/migrations/20261011000001_get_home_summary_unified_rank.sql:30",
           "supabase/migrations/20261107000003_get_home_summary_skip_hidden.sql:28",
           "supabase/migrations/20261115000005_run_it_back_home_summary.sql:29",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:108"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:108",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:93"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 5
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 6
       },
       "drift": [],
       "annotation": null,
@@ -6197,8 +6730,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 108
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 93
       }
     },
     {
@@ -6330,10 +6863,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261004000000_participant_display_names.sql:170",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:46"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:46",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:32"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6343,8 +6877,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 46
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 32
       }
     },
     {
@@ -6379,10 +6913,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261115000003_run_it_back_rpcs.sql:632",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:637"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:637",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:632"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6392,8 +6927,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 637
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 632
       }
     },
     {
@@ -6544,6 +7079,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000005_crests_own_reads.sql:26"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.get_my_crests",
+      "label": "get_my_crests()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "line": 26
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": false,
         "searchPath": "public, pg_temp",
@@ -6572,10 +7138,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261113000000_get_portfolio_ledger.sql:60"
+          "supabase/migrations/20261113000000_get_portfolio_ledger.sql:60",
+          "supabase/migrations/20261216000007_crests_more_name_reads.sql:177"
         ],
-        "latestDefinition": "supabase/migrations/20261113000000_get_portfolio_ledger.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261216000007_crests_more_name_reads.sql",
+        "redefinitions": 2
       },
       "drift": [
         {
@@ -6593,8 +7160,8 @@
       "sublabel": "authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261113000000_get_portfolio_ledger.sql",
-        "line": 60
+        "path": "supabase/migrations/20261216000007_crests_more_name_reads.sql",
+        "line": 177
       }
     },
     {
@@ -6685,10 +7252,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261115000003_run_it_back_rpcs.sql:539",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:546"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:546",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:537"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6698,8 +7266,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 546
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 537
       }
     },
     {
@@ -6734,10 +7302,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261115000003_run_it_back_rpcs.sql:720",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:729"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:729",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:730"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6747,8 +7316,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 729
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 730
       }
     },
     {
@@ -6783,10 +7352,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261014000000_get_season_result_rpc.sql:162",
-          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:226"
+          "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:226",
+          "supabase/migrations/20261216000006_crests_name_reads.sql:213"
         ],
-        "latestDefinition": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -6796,8 +7366,39 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql",
-        "line": 226
+        "path": "supabase/migrations/20261216000006_crests_name_reads.sql",
+        "line": 213
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000005_crests_own_reads.sql:54"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.get_unrevealed_crests",
+      "label": "get_unrevealed_crests()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "line": 54
       }
     },
     {
@@ -7354,10 +7955,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261119000000_frozen_leaver_names.sql:94",
-          "supabase/migrations/20261125000001_deleted_seat_and_label.sql:89"
+          "supabase/migrations/20261125000001_deleted_seat_and_label.sql:89",
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:133"
         ],
-        "latestDefinition": "supabase/migrations/20261125000001_deleted_seat_and_label.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -7367,8 +7969,8 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261125000001_deleted_seat_and_label.sql",
-        "line": 89
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 133
       }
     },
     {
@@ -7415,6 +8017,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:258"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.league_participant_crest",
+      "label": "league_participant_crest()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 258
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
@@ -7437,10 +8070,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261119000000_frozen_leaver_names.sql:153",
-          "supabase/migrations/20261125000001_deleted_seat_and_label.sql:138"
+          "supabase/migrations/20261125000001_deleted_seat_and_label.sql:138",
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:242"
         ],
-        "latestDefinition": "supabase/migrations/20261125000001_deleted_seat_and_label.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -7450,8 +8084,39 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261125000001_deleted_seat_and_label.sql",
-        "line": 138
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 242
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:193"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.league_participant_mark",
+      "label": "league_participant_mark()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 193
       }
     },
     {
@@ -7607,6 +8272,37 @@
       "source": {
         "path": "supabase/migrations/20261013000000_draft_order_modes.sql",
         "line": 605
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000005_crests_own_reads.sql:78"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.mark_crests_revealed",
+      "label": "mark_crests_revealed()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "line": 78
       }
     },
     {
@@ -8936,6 +9632,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000005_crests_own_reads.sql:106"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.set_worn_crest",
+      "label": "set_worn_crest()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000005_crests_own_reads.sql",
+        "line": 106
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
@@ -9687,6 +10414,37 @@
     {
       "layer": "db",
       "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:89"
+        ],
+        "latestDefinition": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.user_profiles_guard_crest_columns",
+      "label": "user_profiles_guard_crest_columns()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql",
+        "line": 89
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
       "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
@@ -10095,6 +10853,116 @@
       "source": {
         "path": "supabase/migrations/20261211000000_claims.sql",
         "line": 152
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.crest_award_requests",
+      "label": "crest_award_requests",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 135
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.crest_backfill",
+      "label": "crest_backfill",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 165
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.crest_holdings",
+      "label": "crest_holdings",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 96
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.crest_league_runs",
+      "label": "crest_league_runs",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 150
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.crests",
+      "label": "crests",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 56
       }
     },
     {
@@ -10756,7 +11624,8 @@
           "supabase/migrations/20260712000002_rls_b1_02_league_members.sql",
           "supabase/migrations/20261107000000_leave_league_schema.sql",
           "supabase/migrations/20261119000000_frozen_leaver_names.sql",
-          "supabase/migrations/20261125000001_deleted_seat_and_label.sql"
+          "supabase/migrations/20261125000001_deleted_seat_and_label.sql",
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql"
         ],
         "rlsEnabled": true
       },
@@ -10940,6 +11809,28 @@
       "source": {
         "path": "supabase/migrations/20260125000000_add_league_seasons.sql",
         "line": 5
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261216000000_crests_tables.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.league_seat_takeovers",
+      "label": "league_seat_takeovers",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261216000000_crests_tables.sql",
+        "line": 120
       }
     },
     {
@@ -11658,7 +12549,8 @@
           "supabase/migrations/20251230230000_add_avatar_to_profiles.sql",
           "supabase/migrations/20260122000000_add_push_tokens.sql",
           "supabase/migrations/20261007000000_username_write_path.sql",
-          "supabase/migrations/20261017000000_f8_push_tokens_relocation.sql"
+          "supabase/migrations/20261017000000_f8_push_tokens_relocation.sql",
+          "supabase/migrations/20261216000001_crests_worn_and_freeze.sql"
         ],
         "rlsEnabled": true
       },
@@ -15946,6 +16838,270 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg._crest_earners->tbl.account_deletions",
+      "from": "pg._crest_earners",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:200"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_earners->tbl.league_members",
+      "from": "pg._crest_earners",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:195"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_earners->tbl.league_seat_takeovers",
+      "from": "pg._crest_earners",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:193"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_earners->tbl.user_profiles",
+      "from": "pg._crest_earners",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:199"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_league_weeks->tbl.leagues",
+      "from": "pg._crest_league_weeks",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:221"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_league_weeks->tbl.matchups",
+      "from": "pg._crest_league_weeks",
+      "to": "tbl.matchups",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT matchups (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:217"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeover_candidates->tbl.league_members",
+      "from": "pg._crest_lost_takeover_candidates",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:121"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeover_candidates->tbl.league_notifications",
+      "from": "pg._crest_lost_takeover_candidates",
+      "to": "tbl.league_notifications",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_notifications (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:131"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeover_candidates->tbl.league_seat_takeovers",
+      "from": "pg._crest_lost_takeover_candidates",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:127"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeover_candidates->tbl.leagues",
+      "from": "pg._crest_lost_takeover_candidates",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:122"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeovers->tbl.league_invites",
+      "from": "pg._crest_lost_takeovers",
+      "to": "tbl.league_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:102"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_lost_takeovers->tbl.league_seat_takeovers",
+      "from": "pg._crest_lost_takeovers",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:104"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_rank->tbl.league_members",
+      "from": "pg._crest_rank",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:314"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_rank->tbl.matchups",
+      "from": "pg._crest_rank",
+      "to": "tbl.matchups",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT matchups (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:280",
+        "supabase/migrations/20261216000003_crests_award.sql:304",
+        "supabase/migrations/20261216000003_crests_award.sql:307",
+        "supabase/migrations/20261216000003_crests_award.sql:322"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_resolve_unattributed->tbl.league_seat_takeovers#insert",
+      "from": "pg._crest_resolve_unattributed",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:168"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_season->tbl.league_seasons",
+      "from": "pg._crest_season",
+      "to": "tbl.league_seasons",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_seasons (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:356"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_season->tbl.leagues",
+      "from": "pg._crest_season",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:352"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_season->tbl.matchups",
+      "from": "pg._crest_season",
+      "to": "tbl.matchups",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT matchups (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:370",
+        "supabase/migrations/20261216000003_crests_award.sql:379"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_top_seed->tbl.leagues",
+      "from": "pg._crest_top_seed",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:413"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._crest_top_seed->tbl.matchups",
+      "from": "pg._crest_top_seed",
+      "to": "tbl.matchups",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT matchups (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:421"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg._draft_order_finalize->tbl.league_draft_order_meta",
       "from": "pg._draft_order_finalize",
       "to": "tbl.league_draft_order_meta",
@@ -17017,6 +18173,155 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.award_crests->tbl.claims",
+      "from": "pg.award_crests",
+      "to": "tbl.claims",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:563"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.crest_holdings#insert",
+      "from": "pg.award_crests",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:832"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.crests",
+      "from": "pg.award_crests",
+      "to": "tbl.crests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:785",
+        "supabase/migrations/20261216000003_crests_award.sql:790",
+        "supabase/migrations/20261216000003_crests_award.sql:798",
+        "supabase/migrations/20261216000003_crests_award.sql:836"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.drafts",
+      "from": "pg.award_crests",
+      "to": "tbl.drafts",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT drafts (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:508",
+        "supabase/migrations/20261216000003_crests_award.sql:805"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.league_members",
+      "from": "pg.award_crests",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:499",
+        "supabase/migrations/20261216000003_crests_award.sql:774"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.league_seat_takeovers",
+      "from": "pg.award_crests",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:484",
+        "supabase/migrations/20261216000003_crests_award.sql:776",
+        "supabase/migrations/20261216000003_crests_award.sql:806",
+        "supabase/migrations/20261216000003_crests_award.sql:814"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.leagues",
+      "from": "pg.award_crests",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:467",
+        "supabase/migrations/20261216000003_crests_award.sql:775"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.matchups",
+      "from": "pg.award_crests",
+      "to": "tbl.matchups",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT matchups (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:507",
+        "supabase/migrations/20261216000003_crests_award.sql:517",
+        "supabase/migrations/20261216000003_crests_award.sql:534",
+        "supabase/migrations/20261216000003_crests_award.sql:547",
+        "supabase/migrations/20261216000003_crests_award.sql:573",
+        "supabase/migrations/20261216000003_crests_award.sql:578",
+        "supabase/migrations/20261216000003_crests_award.sql:619",
+        "supabase/migrations/20261216000003_crests_award.sql:649",
+        "supabase/migrations/20261216000003_crests_award.sql:669",
+        "supabase/migrations/20261216000003_crests_award.sql:688",
+        "supabase/migrations/20261216000003_crests_award.sql:691"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.trades",
+      "from": "pg.award_crests",
+      "to": "tbl.trades",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trades (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:813"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.award_crests->tbl.user_profiles",
+      "from": "pg.award_crests",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000003_crests_award.sql:837"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.cancel_claim->tbl.claims",
       "from": "pg.cancel_claim",
       "to": "tbl.claims",
@@ -17683,6 +18988,247 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:229"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.account_deletions",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:140",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:146"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_award_requests",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_award_requests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_award_requests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:153",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:160",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_award_requests#delete",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_award_requests",
+      "protocol": "plpgsql-delete",
+      "payload": "DELETE crest_award_requests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_backfill",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_backfill",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_backfill (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:128"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_holdings",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:139",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:145"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_holdings#insert",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:136"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_league_runs",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_league_runs",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_league_runs (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:157",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:164",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:204"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crest_league_runs#insert",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crest_league_runs",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_league_runs (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:184",
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:195"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.leagues",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:156"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.user_profiles",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:138"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_enqueue->tbl.crest_award_requests#insert",
+      "from": "pg.crests_enqueue",
+      "to": "tbl.crest_award_requests",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_award_requests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:68"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_league_insert->tbl.account_deletions",
+      "from": "pg.crests_on_league_insert",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:83"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_league_insert->tbl.crest_holdings#insert",
+      "from": "pg.crests_on_league_insert",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:79"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_league_insert->tbl.user_profiles",
+      "from": "pg.crests_on_league_insert",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:81"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_profile_insert->tbl.account_deletions",
+      "from": "pg.crests_on_profile_insert",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:42"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_profile_insert->tbl.crest_holdings#insert",
+      "from": "pg.crests_on_profile_insert",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:46"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_profile_insert->tbl.user_profiles#update",
+      "from": "pg.crests_on_profile_insert",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-update",
+      "payload": "UPDATE user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:49"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_on_seat_taken_over->tbl.league_seat_takeovers#insert",
+      "from": "pg.crests_on_seat_taken_over",
+      "to": "tbl.league_seat_takeovers",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT league_seat_takeovers (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:109"
       ]
     },
     {
@@ -18626,7 +20172,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:141",
-        "supabase/migrations/20261126000000_get_home_league_result.sql:102"
+        "supabase/migrations/20261126000000_get_home_league_result.sql:102",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:79"
       ]
     },
     {
@@ -18640,7 +20187,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:114",
-        "supabase/migrations/20261126000000_get_home_league_result.sql:75"
+        "supabase/migrations/20261126000000_get_home_league_result.sql:75",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:52"
       ]
     },
     {
@@ -18656,7 +20204,9 @@
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:121",
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:209",
         "supabase/migrations/20261126000000_get_home_league_result.sql:171",
-        "supabase/migrations/20261126000000_get_home_league_result.sql:82"
+        "supabase/migrations/20261126000000_get_home_league_result.sql:82",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:148",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:59"
       ]
     },
     {
@@ -18674,7 +20224,10 @@
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:197",
         "supabase/migrations/20261126000000_get_home_league_result.sql:110",
         "supabase/migrations/20261126000000_get_home_league_result.sql:137",
-        "supabase/migrations/20261126000000_get_home_league_result.sql:158"
+        "supabase/migrations/20261126000000_get_home_league_result.sql:158",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:114",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:135",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:87"
       ]
     },
     {
@@ -18690,7 +20243,9 @@
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:160",
         "supabase/migrations/20261029000000_get_home_league_rpc.sql:188",
         "supabase/migrations/20261126000000_get_home_league_result.sql:121",
-        "supabase/migrations/20261126000000_get_home_league_result.sql:149"
+        "supabase/migrations/20261126000000_get_home_league_result.sql:149",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:126",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:98"
       ]
     },
     {
@@ -18707,7 +20262,8 @@
         "supabase/migrations/20261011000001_get_home_summary_unified_rank.sql:43",
         "supabase/migrations/20261107000003_get_home_summary_skip_hidden.sql:41",
         "supabase/migrations/20261115000005_run_it_back_home_summary.sql:42",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:121"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:121",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:106"
       ]
     },
     {
@@ -18724,7 +20280,8 @@
         "supabase/migrations/20261011000001_get_home_summary_unified_rank.sql:77",
         "supabase/migrations/20261107000003_get_home_summary_skip_hidden.sql:76",
         "supabase/migrations/20261115000005_run_it_back_home_summary.sql:77",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:156"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:156",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:141"
       ]
     },
     {
@@ -18756,7 +20313,9 @@
         "supabase/migrations/20261115000005_run_it_back_home_summary.sql:41",
         "supabase/migrations/20261115000005_run_it_back_home_summary.sql:95",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:120",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:174"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:174",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:105",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:159"
       ]
     },
     {
@@ -18773,7 +20332,8 @@
         "supabase/migrations/20261011000001_get_home_summary_unified_rank.sql:65",
         "supabase/migrations/20261107000003_get_home_summary_skip_hidden.sql:64",
         "supabase/migrations/20261115000005_run_it_back_home_summary.sql:65",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:144"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:144",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:129"
       ]
     },
     {
@@ -18883,7 +20443,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261004000000_participant_display_names.sql:198",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:74"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:74",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:60"
       ]
     },
     {
@@ -18897,7 +20458,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261004000000_participant_display_names.sql:190",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:66"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:66",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:52"
       ]
     },
     {
@@ -18911,7 +20473,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261004000000_participant_display_names.sql:192",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:68"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:68",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:54"
       ]
     },
     {
@@ -18927,7 +20490,9 @@
         "supabase/migrations/20261004000000_participant_display_names.sql:194",
         "supabase/migrations/20261004000000_participant_display_names.sql:196",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:70",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:72"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:72",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:56",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:58"
       ]
     },
     {
@@ -18941,7 +20506,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261004000000_participant_display_names.sql:209",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:85"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:85",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:71"
       ]
     },
     {
@@ -18955,7 +20521,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:651",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:656"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:656",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:651"
       ]
     },
     {
@@ -18969,7 +20536,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:691",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:696"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:696",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:694"
       ]
     },
     {
@@ -18989,7 +20557,11 @@
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:647",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:655",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:666",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:695"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:695",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:642",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:650",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:661",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:693"
       ]
     },
     {
@@ -19182,6 +20754,45 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.get_my_crests->tbl.crest_holdings",
+      "from": "pg.get_my_crests",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:40"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.get_my_crests->tbl.crests",
+      "from": "pg.get_my_crests",
+      "to": "tbl.crests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:41"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.get_my_crests->tbl.user_profiles",
+      "from": "pg.get_my_crests",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:42"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.get_portfolio_ledger->tbl.league_members",
       "from": "pg.get_portfolio_ledger",
       "to": "tbl.league_members",
@@ -19189,7 +20800,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261113000000_get_portfolio_ledger.sql:121"
+        "supabase/migrations/20261113000000_get_portfolio_ledger.sql:121",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:239"
       ]
     },
     {
@@ -19202,7 +20814,8 @@
       "payload": "SELECT symbols (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261113000000_get_portfolio_ledger.sql:102"
+        "supabase/migrations/20261113000000_get_portfolio_ledger.sql:102",
+        "supabase/migrations/20261216000007_crests_more_name_reads.sql:219"
       ]
     },
     {
@@ -19230,7 +20843,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:597",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:604"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:604",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:597"
       ]
     },
     {
@@ -19248,7 +20862,10 @@
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:600",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:564",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:601",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:607"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:607",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:555",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:594",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:600"
       ]
     },
     {
@@ -19262,7 +20879,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:553",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:560"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:560",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:551"
       ]
     },
     {
@@ -19276,7 +20894,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:737",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:746"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:746",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:747"
       ]
     },
     {
@@ -19294,7 +20913,10 @@
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:751",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:739",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:745",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:760"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:760",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:740",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:746",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:763"
       ]
     },
     {
@@ -19308,7 +20930,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:752",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:761"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:761",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:764"
       ]
     },
     {
@@ -19326,7 +20949,10 @@
         "supabase/migrations/20261014000000_get_season_result_rpc.sql:223",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:274",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:281",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:287"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:287",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:261",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:268",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:274"
       ]
     },
     {
@@ -19340,7 +20966,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261014000000_get_season_result_rpc.sql:201",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:265"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:265",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:252"
       ]
     },
     {
@@ -19366,7 +20993,40 @@
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:375",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:399",
         "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:471",
-        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:493"
+        "supabase/migrations/20261119000001_frozen_leaver_names_callers.sql:493",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:324",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:339",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:358",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:362",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:386",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:463",
+        "supabase/migrations/20261216000006_crests_name_reads.sql:485"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.get_unrevealed_crests->tbl.crest_holdings",
+      "from": "pg.get_unrevealed_crests",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:65"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.get_unrevealed_crests->tbl.crests",
+      "from": "pg.get_unrevealed_crests",
+      "to": "tbl.crests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:66"
       ]
     },
     {
@@ -19855,7 +21515,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261119000000_frozen_leaver_names.sql:109",
-        "supabase/migrations/20261125000001_deleted_seat_and_label.sql:111"
+        "supabase/migrations/20261125000001_deleted_seat_and_label.sql:111",
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:159"
       ]
     },
     {
@@ -19871,6 +21532,33 @@
         "supabase/migrations/20261119000000_frozen_leaver_names.sql:161",
         "supabase/migrations/20261125000001_deleted_seat_and_label.sql:149",
         "supabase/migrations/20261125000001_deleted_seat_and_label.sql:155"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.league_participant_mark->tbl.league_members",
+      "from": "pg.league_participant_mark",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:201",
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:210"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.league_participant_mark->tbl.user_profiles",
+      "from": "pg.league_participant_mark",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:225"
       ]
     },
     {
@@ -21944,6 +23632,32 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.set_worn_crest->tbl.crest_holdings",
+      "from": "pg.set_worn_crest",
+      "to": "tbl.crest_holdings",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crest_holdings (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:114"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.set_worn_crest->tbl.user_profiles#update",
+      "from": "pg.set_worn_crest",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-update",
+      "payload": "UPDATE user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000005_crests_own_reads.sql:118"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.start_league_draft->tbl.draft_postponements",
       "from": "pg.start_league_draft",
       "to": "tbl.draft_postponements",
@@ -22930,6 +24644,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.claims->pg.crests_enqueue",
+      "from": "tbl.claims",
+      "to": "pg.crests_enqueue",
+      "protocol": "pg-trigger",
+      "payload": "trigger on claims",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:107"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.claims->pg.is_member#rls",
       "from": "tbl.claims",
       "to": "pg.is_member",
@@ -23161,7 +24888,7 @@
       "payload": "trigger on league_members",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000001_deleted_seat_and_label.sql:132"
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:181"
       ]
     },
     {
@@ -23188,6 +24915,19 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000004_run_it_back_gate.sql:223"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.league_notifications->pg.crests_on_seat_taken_over",
+      "from": "tbl.league_notifications",
+      "to": "pg.crests_on_seat_taken_over",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_notifications",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:128"
       ]
     },
     {
@@ -23232,6 +24972,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.league_seasons->pg.crests_enqueue",
+      "from": "tbl.league_seasons",
+      "to": "pg.crests_enqueue",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_seasons",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:101"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.league_standings->pg.is_member#rls",
       "from": "tbl.league_standings",
       "to": "pg.is_member",
@@ -23253,6 +25006,19 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261111000001_draft_status_server_only.sql:257"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.leagues->pg.crests_on_league_insert",
+      "from": "tbl.leagues",
+      "to": "pg.crests_on_league_insert",
+      "protocol": "pg-trigger",
+      "payload": "trigger on leagues",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:99"
       ]
     },
     {
@@ -23520,6 +25286,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.user_profiles->pg.crests_on_profile_insert",
+      "from": "tbl.user_profiles",
+      "to": "pg.crests_on_profile_insert",
+      "protocol": "pg-trigger",
+      "payload": "trigger on user_profiles",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000002_crests_moment_grants.sql:66"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.user_profiles->pg.update_user_profiles_updated_at",
       "from": "tbl.user_profiles",
       "to": "pg.update_user_profiles_updated_at",
@@ -23528,6 +25307,19 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20251210100000_create_user_profiles.sql:44"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.user_profiles->pg.user_profiles_guard_crest_columns",
+      "from": "tbl.user_profiles",
+      "to": "pg.user_profiles_guard_crest_columns",
+      "protocol": "pg-trigger",
+      "payload": "trigger on user_profiles",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:120"
       ]
     },
     {
@@ -27094,6 +28886,246 @@
   ],
   "drift": [
     {
+      "node": "pg._crest_earners",
+      "label": "_crest_earners()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_league_unattributed",
+      "label": "_crest_league_unattributed()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_league_weeks",
+      "label": "_crest_league_weeks()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_lost_takeover_candidates",
+      "label": "_crest_lost_takeover_candidates()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_lost_takeovers",
+      "label": "_crest_lost_takeovers()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_rank",
+      "label": "_crest_rank()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_resolve_unattributed",
+      "label": "_crest_resolve_unattributed()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_scored",
+      "label": "_crest_scored()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_season",
+      "label": "_crest_season()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_top_seed",
+      "label": "_crest_top_seed()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg._crest_uuid",
+      "label": "_crest_uuid()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.award_crests",
+      "label": "award_crests()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.crest_award_sweep",
+      "label": "crest_award_sweep()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.crests_enqueue",
+      "label": "crests_enqueue()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.crests_on_league_insert",
+      "label": "crests_on_league_insert()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.crests_on_profile_insert",
+      "label": "crests_on_profile_insert()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.crests_on_seat_taken_over",
+      "label": "crests_on_seat_taken_over()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.get_my_crests",
+      "label": "get_my_crests()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.get_unrevealed_crests",
+      "label": "get_unrevealed_crests()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.league_participant_crest",
+      "label": "league_participant_crest()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.league_participant_mark",
+      "label": "league_participant_mark()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.mark_crests_revealed",
+      "label": "mark_crests_revealed()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.set_worn_crest",
+      "label": "set_worn_crest()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.user_profiles_guard_crest_columns",
+      "label": "user_profiles_guard_crest_columns()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -27495,6 +29527,122 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg._crest_earners",
+      "label": "_crest_earners()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:190",
+      "outbound": [
+        "tbl.account_deletions",
+        "tbl.league_members",
+        "tbl.league_seat_takeovers",
+        "tbl.user_profiles"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_league_unattributed",
+      "label": "_crest_league_unattributed()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:143",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_league_weeks",
+      "label": "_crest_league_weeks()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:214",
+      "outbound": [
+        "tbl.leagues",
+        "tbl.matchups"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_lost_takeover_candidates",
+      "label": "_crest_lost_takeover_candidates()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:115",
+      "outbound": [
+        "tbl.league_members",
+        "tbl.league_notifications",
+        "tbl.league_seat_takeovers",
+        "tbl.leagues"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_lost_takeovers",
+      "label": "_crest_lost_takeovers()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:99",
+      "outbound": [
+        "tbl.league_invites",
+        "tbl.league_seat_takeovers"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_rank",
+      "label": "_crest_rank()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:270",
+      "outbound": [
+        "tbl.league_members",
+        "tbl.matchups"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_resolve_unattributed",
+      "label": "_crest_resolve_unattributed()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:155",
+      "outbound": [
+        "tbl.league_seat_takeovers"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_scored",
+      "label": "_crest_scored()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:84",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_season",
+      "label": "_crest_season()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:339",
+      "outbound": [
+        "tbl.league_seasons",
+        "tbl.leagues",
+        "tbl.matchups"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_top_seed",
+      "label": "_crest_top_seed()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:401",
+      "outbound": [
+        "tbl.leagues",
+        "tbl.matchups"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._crest_uuid",
+      "label": "_crest_uuid()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:55",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg._draft_order_finalize",
       "label": "_draft_order_finalize(p_league_id uuid)",
       "kind": "pg-function",
@@ -27794,6 +29942,25 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.award_crests",
+      "label": "award_crests()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000003_crests_award.sql:443",
+      "outbound": [
+        "tbl.claims",
+        "tbl.crest_holdings",
+        "tbl.crests",
+        "tbl.drafts",
+        "tbl.league_members",
+        "tbl.league_seat_takeovers",
+        "tbl.leagues",
+        "tbl.matchups",
+        "tbl.trades",
+        "tbl.user_profiles"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.cancel_claim",
       "label": "cancel_claim(p_league_id uuid, p_symbol text)",
       "kind": "pg-function",
@@ -27832,6 +29999,25 @@
       "kind": "pg-function",
       "source": "supabase/migrations/20261202000000_draft_turn_lease_and_escalation_claim.sql:121",
       "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.crest_award_sweep",
+      "label": "crest_award_sweep()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113",
+      "outbound": [
+        "tbl.account_deletions",
+        "tbl.crest_award_requests",
+        "tbl.crest_award_requests",
+        "tbl.crest_backfill",
+        "tbl.crest_holdings",
+        "tbl.crest_holdings",
+        "tbl.crest_league_runs",
+        "tbl.crest_league_runs",
+        "tbl.leagues",
+        "tbl.user_profiles"
+      ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -27939,6 +30125,29 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.get_my_crests",
+      "label": "get_my_crests()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:26",
+      "outbound": [
+        "tbl.crest_holdings",
+        "tbl.crests",
+        "tbl.user_profiles"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.get_unrevealed_crests",
+      "label": "get_unrevealed_crests()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:54",
+      "outbound": [
+        "tbl.crest_holdings",
+        "tbl.crests"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.heal_account_deletions",
       "label": "heal_account_deletions(p_min_age interval, p_limit integer)",
       "kind": "pg-function",
@@ -27988,13 +30197,40 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.league_participant_crest",
+      "label": "league_participant_crest()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:258",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.league_participant_display_name",
       "label": "league_participant_display_name(p_league_id uuid, p_user_id text)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261125000001_deleted_seat_and_label.sql:138",
+      "source": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:242",
       "outbound": [
         "tbl.league_members"
       ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.league_participant_mark",
+      "label": "league_participant_mark()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:193",
+      "outbound": [
+        "tbl.league_members",
+        "tbl.user_profiles"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.mark_crests_revealed",
+      "label": "mark_crests_revealed()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:78",
+      "outbound": [],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -28144,6 +30380,17 @@
         "tbl.league_members",
         "tbl.league_renewal_responses",
         "tbl.leagues"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.set_worn_crest",
+      "label": "set_worn_crest()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:106",
+      "outbound": [
+        "tbl.crest_holdings",
+        "tbl.user_profiles"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -28394,6 +30641,150 @@
   },
   "unverified": [
     {
+      "scope": "pg._crest_uuid",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.user_profiles_guard_crest_columns",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.league_participant_mark",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.league_participant_crest",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.crests_on_profile_insert",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.crests_on_league_insert",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.crests_on_seat_taken_over",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_scored",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_lost_takeovers",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_lost_takeover_candidates",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_league_unattributed",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_resolve_unattributed",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_earners",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_league_weeks",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_rank",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_season",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg._crest_top_seed",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.award_crests",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.crests_enqueue",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.crest_award_sweep",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.get_my_crests",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.get_unrevealed_crests",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.mark_crests_revealed",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.set_worn_crest",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -28401,6 +30792,42 @@
     },
     {
       "scope": "tbl.notification_log",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.crests",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.crest_holdings",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.league_seat_takeovers",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.crest_award_requests",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.crest_league_runs",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.crest_backfill",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
       "resolve": "Re-capture the snapshot."
@@ -28498,13 +30925,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 384,
-    "edges": 932,
+    "nodes": 414,
+    "edges": 995,
     "flows": 7,
-    "drift": 37,
-    "driftHigh": 0,
-    "deadCode": 73,
-    "unverified": 17
+    "drift": 61,
+    "driftHigh": 24,
+    "deadCode": 92,
+    "unverified": 47
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -29192,7 +31619,16 @@
       "20261212300000_claims_order.sql",
       "20261212400000_claim_won_wakes_notify_cron.sql",
       "20261212500000_claims_order_fixes.sql",
-      "20261215000000_draft_notice_context_active_seat.sql"
+      "20261215000000_draft_notice_context_active_seat.sql",
+      "20261216000000_crests_tables.sql",
+      "20261216000001_crests_worn_and_freeze.sql",
+      "20261216000002_crests_moment_grants.sql",
+      "20261216000003_crests_award.sql",
+      "20261216000004_crests_enqueue_and_sweep.sql",
+      "20261216000005_crests_own_reads.sql",
+      "20261216000006_crests_name_reads.sql",
+      "20261216000007_crests_more_name_reads.sql",
+      "20261216000008_crests_backfill_and_schedule.sql"
     ],
     "config": [
       "claims-run=false",

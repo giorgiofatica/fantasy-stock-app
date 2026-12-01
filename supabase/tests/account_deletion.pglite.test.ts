@@ -70,9 +70,12 @@ function undo(body: string, pairs: [string, string][]): string {
 // ---------------------------------------------------------------------------
 // Static: each re-created function is its latest source plus ONLY the marked change.
 // ---------------------------------------------------------------------------
-const RECREATED: { fn: string; mine: string; source: string }[] = [
-  { fn: 'league_members_freeze_leaver', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql' },
-  { fn: 'league_participant_display_name', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql' },
+// later: re-created again on top of `mine` by a later feature, whose own suite diffs that pair
+// (20261216000001, crests: crests_security.pglite.test.ts and crests_freeze_body.test.ts).
+const CRESTS_FREEZE = '20261216000001_crests_worn_and_freeze.sql';
+const RECREATED: { fn: string; mine: string; source: string; later?: string }[] = [
+  { fn: 'league_members_freeze_leaver', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },
+  { fn: 'league_participant_display_name', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },
   { fn: 'get_visible_profiles', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql' },
   { fn: 'transfer_commissioner', mine: '20261125000002_deleted_seat_guards.sql', source: '20261120000000_transfer_commissioner_refuses_hidden.sql' },
   { fn: 'renew_league', mine: '20261125000002_deleted_seat_guards.sql', source: '20261115000003_run_it_back_rpcs.sql' },
@@ -86,8 +89,9 @@ Deno.test('account deletion: each re-created function supersedes exactly its lat
   for (const r of RECREATED) {
     const definers: string[] = [];
     for (const f of files) if ((await readMigration(f)).includes(`create or replace function public.${r.fn}(`)) definers.push(f);
-    assertEquals(definers.at(-1), r.mine, `${r.fn}: the latest definition must be ${r.mine}`);
-    assertEquals(definers.at(-2), r.source, `${r.fn}: the superseded definition must be ${r.source}`);
+    const chain = r.later ? definers.slice(-3) : definers.slice(-2);
+    assertEquals(chain, r.later ? [r.source, r.mine, r.later] : [r.source, r.mine],
+      `${r.fn}: the definitions must end ${r.source} -> ${r.mine}${r.later ? ' -> ' + r.later : ''}`);
   }
   // join_league_by_code is defined without the schema prefix.
   const joins: string[] = [];

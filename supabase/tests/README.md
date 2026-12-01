@@ -929,3 +929,30 @@ Mutants it catches: either marker dropped, both dropped, `and` turned into `or`,
 losing `user_id` or `league_id`, execute granted to `authenticated`.
 
 Run: `deno test --frozen --allow-read --allow-env supabase/tests/draft_notice_context_active_seat.pglite.test.ts`
+
+## The crests suites (20261216000000 - 20261216000008)
+
+The crests server (`docs/plans/2026-11-25-crests.md`, workstream 3). All run on the full chain through the
+shared fixtures in `crests_harness.ts` (users through the real signup trigger; a drafted matchup league with a
+season row; `canonicalSeason`, whose expected crests are listed at the top of `crests_award`).
+- `crests_award.pglite.test.ts`: every in-league crest's earn and hold-back: a half-scored week, a wholly
+  missing week, a half-made draft, a season that fails to complete once, a fabricated season, final_standings
+  that disagree, percent/NULL ties, a bot's best week, not_recorded weeks, a deleted seat mid-season, a
+  takeover mid-season (the real `take_over_team`), a lost takeover time (one proven seat; or every seat that
+  could be it, never the creator; or none live), a manager mid-deletion, playoff byes, renewals; idempotency.
+- `crests_across.pglite.test.ts`: unbeaten, back to back, three seasons, two leagues, Mag 7, first claim won.
+- `crests_security.pglite.test.ts`: grants by proacl / has_table_privilege, the profile guard under real
+  roles (signup as `supabase_auth_admin`), forging the worn crest, own-only collection and reveal, the worn
+  crest only beside the name in a shared league, the frozen leaver crest, the name half unchanged (the old
+  body run beside the new one), the scrub cascade.
+- `crests_sweep.pglite.test.ts`: the backfill ORDER (the sweep is a no-op and unscheduled before
+  20261216000008), ruling 6's one reveal, enqueue, drain, a broken queue never failing scoring, a failing
+  league staying queued, backoff, the time budget, the standard crest top-up.
+- `crests_checks_sql.pglite.test.ts`: runs `docs/security/2026-12-16-crests-checks.sql` whole: every EXPECT,
+  and the effect block's PASS with nothing kept.
+- `crests_name_reads.test.ts`, `crests_freeze_body.test.ts` (static): each re-created body is its source plus
+  only the marked crest lines; the six reads stay strictly additive.
+
+Mutants they catch (41, each a guard reverted in the migration): see the hand-back of the crests server build.
+
+Run: `deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/crests_*`
