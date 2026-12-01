@@ -863,6 +863,7 @@ Deno.test({ name: 'sale fit: refused (400, before any league read) without a nam
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 0.004, sale_fit: true }, // rounds to $0.00
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: -5, sale_fit: true },
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 'abc', sale_fit: true },
+    { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 1e308, sale_fit: true },
     { action: 'preview', league_id: LEAGUE_ID, rows: [{ symbol: 'AAPL', price: 150 }], sale_fit: true },
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: 'true' },
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 150, sale_fit: 1 },
@@ -1006,6 +1007,8 @@ Deno.test({ name: 'budget fit: refused (400, before any league read) when asked 
     claimAsk({ sell_symbol: 7, sell_price: 110 }),
     claimAsk({ sell_symbol: 'KO', sell_price: 0 }),
     claimAsk({ sell_symbol: 'KO', sell_price: 'abc' }),
+    claimAsk({ sell_symbol: 'KO', sell_price: 1e308 }), // finite, but its cents overflow to Infinity
+    claimAsk({ price: 1e308 }),
     { action: 'preview', league_id: LEAGUE_ID, symbol: 'AAPL', price: 100, sell_symbol: 'KO', sell_price: 110 }, // a sale without budget_fit
     { action: 'preview', league_id: LEAGUE_ID, rows: [{ symbol: 'AAPL', price: 100 }], budget_fit: true },
   ];

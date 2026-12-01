@@ -418,7 +418,9 @@ Deno.serve(async (req: Request) => {
     // other way is refused (400), not ignored; a buy or a sell never reads these fields.
     const usablePrice = (v: unknown): number | null => {
       const p = v == null ? NaN : Number(v);
-      return Number.isFinite(p) && Math.round(p * 100) > 0 ? p : null;
+      // Finite in cents too: 1e308 is finite but its cents are Infinity, and a fit judged on an
+      // infinite price would be nonsense (the security review, 2026-12-01).
+      return Number.isFinite(p) && Number.isFinite(p * 100) && Math.round(p * 100) > 0 ? p : null;
     };
     let saleFitPrice: number | null = null;
     let budgetFitAsk: { price: number; sell: { symbol: string; price: number } | null } | null = null;
