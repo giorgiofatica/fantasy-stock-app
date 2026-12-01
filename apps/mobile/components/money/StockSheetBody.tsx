@@ -343,7 +343,7 @@ export function StockSheetBody({
       const before = budget != null && league.stake_mode === 'budget_cap' ? budget - spent : null;
       // W4 defect (a): the preview's would_fill ignores the budget, so a share that costs more
       // than the budget left is refused HERE, before a review that could only end in the
-      // server's over_budget (and never "Budget left after −$X").
+      // server's over_budget (and never "Remaining budget after −$X").
       if (before != null && price > before + 1e-9) {
         return { kind, review: null, body: null, error: COPY.costsMoreThanBudget(symbol.toUpperCase()), loading: false, warn: true };
       }

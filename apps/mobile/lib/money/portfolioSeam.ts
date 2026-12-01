@@ -19,7 +19,7 @@ export type SeamStake = 'fixed_notional' | 'budget_cap' | 'budget_null' | 'price
 export const SEAM_DRAFT_TODAY_AT = '2026-09-24T22:00:00.000Z';
 
 /** The budget a budget-cap capture league leaves after its draft: enough for a cheap stock,
- * not for a $300 one, so the sheet's "costs more than your budget left" is reachable. */
+ * not for a $300 one, so the sheet's "costs more than your remaining budget" is reachable. */
 export const SEAM_BUDGET_HEADROOM = 250;
 
 /** The league Portfolio plays under the seam: the Matchup fixture's own (fixed_notional,
