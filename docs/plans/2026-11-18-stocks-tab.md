@@ -673,6 +673,63 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       report.** Both stay members only, as built. Someone who left has no screen of that
       league to read them on, and his rule of 2026-10-08 stands: "I don't want people to
       be able to scrape anything."
+13. **Eight questions from the claims app's build plan** (the Planner, 2026-12-01;
+    readings of what is already approved, not his words).
+    - **Which sale can pay (tier and category leagues).** The approved composer "shows
+      the league fit as of the last close", and nothing gives the app that fit for a slot
+      a sale would free. The server gives it: in the preview that already answers whether
+      a free slot fits, one more answer for each stock the manager holds, "would selling
+      this make room for that stock, at the last close". The app offers only the sales
+      that would. It is the same kind of answer the preview already gives, behind the same
+      gate and the same pacing, and the app still never works a fit out itself. Not built
+      as: offering every held stock and letting a wrong one fail at the run, which his
+      "no message" ruling would turn into a loss the manager is never told of. Placing a
+      claim does not repeat the check: a forged request can only waste its sender's own
+      claim. A price that crosses a tier overnight can still stop a claim at the open;
+      that is the run judging on the real price, as ruled. This is the approved composer
+      being built, not a change to the plan; it adds one deploy of `record-trade` for him.
+    - **When nothing he holds can pay.** The Design Lead draws it, with the reason shown
+      where the choice would be. Its words are his to approve.
+    - **How much is bought.** In a budget or price-tier league a buy is one share, so
+      "Buy 1 {symbol}" is exact. In a per-slot league a buy spends the whole of a sale's
+      proceeds at the open, and both prices are tomorrow's, so the number of shares is
+      not known. No figure worked out from the last close is shown: it would be a
+      yesterday's price standing as today's, which his rule of 2026-11-18 forbids. The
+      composer says what will happen without a number; the Design Lead proposes the line,
+      and it is his to approve.
+    - **A per-slot claim paid from a slot already freed.** The composer is the trade
+      review re-labelled, so it uses the trade review's own existing words for that
+      source. If none fit, the Design Lead proposes one for his yes. Its push is the cut
+      already ruled: "{symbol} is yours" and "{price} at the open".
+    - **The switch reads "Claims" with the number pending,** as his pick of 2026-11-22
+      says, not the plain "Claims" a later board drew. With none pending it is "Claims".
+    - **Refusals use words that exist.** Too many tries: "Too many tries. Wait a moment,
+      then try again." and "Too many tries. Try again later." A claim that is locked
+      because the run has begun, on a reorder or a cancel: "Claims are being processed.
+      Try again in a minute.", and the screen does not offer the drag or the cancel while
+      it is locked, so this is only for a tap that raced the lock. The rest (the market
+      calendar could not be read; the season is over; the draft is not finished; the
+      stock named to sell is no longer held) are states the screen should not offer a
+      claim in at all; when the server still refuses, the existing "couldn't reach" line
+      with Try again. No new words.
+    - **The Claims report's day picker, opened:** the Design Lead draws it, listing only
+      the days the server says have a report.
+    - **League's sections with playoffs on:** Standings, Schedule, Playoffs, Activity,
+      History. The Design Lead checks that five fit at the largest text size.
+    - **A budget as well as slots** (the worker's follow-up, 2026-12-01). The app cannot
+      make such a league today: Create league offers slots only with price tiers
+      (`apps/mobile/app/create-league.tsx`, the slot builder under `price_tiers`), and a
+      price-tier league has no budget. The server would allow one, so it is not ruled
+      out. The answer the list of sales gets stays about slots only. The budget is a
+      separate, smaller check, and it matters in every budget league, slots or not: when
+      the manager has picked what pays and reviews the claim, the server says whether
+      that one claim fits the budget at the last close, yes or no. If no, the composer
+      refuses with the over-budget words the live buy already uses. No sum of money is
+      shown, so nothing a day old stands as a price; it is the approved "league fit as
+      of the last close", for money as for slots. A claim near the limit can still be
+      turned either way by the opening price; that is the run judging on the real price.
+      If this needs prices the preview does not have, the worker reports the cost before
+      building it, and it does not hold up the answer about slots.
 
 ### Risks
 
