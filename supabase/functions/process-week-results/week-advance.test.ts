@@ -42,7 +42,23 @@ interface FakeConfig {
   update?: (leagueId: string, from: number) => Res;
 }
 
-interface Call { table: string; op: string; filters: Record<string, unknown>; payload?: unknown }
+interface Call { table: string; op: string; filters: Record<string, unknown>; payload?: unknown; columns?: string }
+
+/**
+ * Like PostgREST, return ONLY the selected columns. Without this a fixture row
+ * carries every key whatever the query asked for, so a column dropped from a
+ * select string (e.g. is_playoff, which the playoff rule keys on) would go
+ * unnoticed: in prod the key would simply be absent and the guard blind.
+ */
+function project(res: Res, columns: string | undefined): Res {
+  if (res.error || columns === undefined || columns.trim() === '*' || res.data == null) return res;
+  const keep = columns.split(',').map((c) => c.trim()).filter(Boolean);
+  const pick = (row: unknown) =>
+    row && typeof row === 'object'
+      ? Object.fromEntries(keep.filter((k) => k in row).map((k) => [k, (row as Record<string, unknown>)[k]]))
+      : row;
+  return { ...res, data: Array.isArray(res.data) ? res.data.map(pick) : pick(res.data) };
+}
 
 function fakeSupabase(cfg: FakeConfig, state: Record<string, number> = {}) {
   const calls: Call[] = [];
@@ -78,14 +94,14 @@ function fakeSupabase(cfg: FakeConfig, state: Record<string, number> = {}) {
       };
       // deno-lint-ignore no-explicit-any
       const b: any = {
-        select() { return b; },
+        select(cols?: string) { call.columns = cols; return b; },
         eq(col: string, v: unknown) { call.filters[col] = v; return b; },
         in(col: string, v: unknown) { call.filters[`${col}:in`] = v; return b; },
         not(col: string, op: string, v: unknown) { call.filters[`${col}:not.${op}`] = v; return b; },
         update(payload: unknown) { call.op = 'update'; call.payload = payload; return b; },
-        single() { call.op = 'single'; return Promise.resolve(resolveNow()); },
+        single() { call.op = 'single'; return Promise.resolve(project(resolveNow(), call.columns)); },
         then(res: (v: Res) => unknown, rej?: (e: unknown) => unknown) {
-          return Promise.resolve(resolveNow()).then(res, rej);
+          return Promise.resolve(project(resolveNow(), call.columns)).then(res, rej);
         },
       };
       return b;
@@ -263,6 +279,32 @@ Deno.test('readLeagueWeek: a NULL current_week is a refusal, never a default wee
 Deno.test('readWeekRows: a failed read is a refusal, never "none remaining"', async () => {
   const sb = fakeSupabase({ weekRows: () => ({ data: null, error: { message: 'timeout' } }) });
   assertEquals(await readWeekRows(sb, 'L', 3), { ok: false, reason: 'week_advance_matchups_read_failed: timeout' });
+});
+
+Deno.test('readWeekRows: selects every column the scored-predicate and the heal key on', async () => {
+  const sb = fakeSupabase({ weekRows: () => ({ data: [], error: null }) });
+  await readWeekRows(sb, 'L', 3);
+  const cols = (sb.calls[0].columns ?? '').split(',').map((c) => c.trim());
+  for (const c of ['id', 'is_playoff', 'playoff_round_number', 'team1_gain', 'team2_user_id', 'team2_gain']) {
+    assert(cols.includes(c), `readWeekRows does not select ${c}: ${sb.calls[0].columns}`);
+  }
+});
+
+Deno.test('readWeekRows: a playoff walkover is still seen as a playoff row through the real select (no blind guard)', async () => {
+  // The fake returns only selected columns; were is_playoff dropped from the
+  // select, this row would come back without it and read as a regular bye.
+  const sb = fakeSupabase({
+    weekRows: () => ({
+      data: [{ id: 'w', is_playoff: true, playoff_round_number: 2, team1_user_id: 's', team2_user_id: null, team1_gain: 3, team2_gain: 0 }],
+      error: null,
+    }),
+  });
+  const read = await readWeekRows(sb, 'L', 12);
+  assert(read.ok);
+  if (read.ok) {
+    assertEquals(weekCompletion(read.rows).complete, false);
+    assertEquals(weekCompletion(read.rows).playoffWithoutOpponent, ['w']);
+  }
 });
 
 Deno.test('advanceCurrentWeek: compare-and-set on the week read; a write error is a refusal', async () => {
