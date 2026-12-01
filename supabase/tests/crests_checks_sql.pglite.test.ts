@@ -1,5 +1,5 @@
 /**
- * docs/security/2026-12-13-crests-checks.sql, run whole on the migration chain:
+ * docs/security/2026-12-16-crests-checks.sql, run whole on the migration chain:
  *   - every PRE-PUSH / POST-PUSH statement runs and returns what its EXPECT line says, on a database with a
  *     finished season, a leaver and accounts made before and after the backfill;
  *   - the effect block ends in 'CRESTS EFFECT TEST: PASS (11/11 lines PASS)' and leaves nothing behind.
@@ -10,22 +10,22 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { applyFrom, migrationFiles } from './full_chain.ts';
 import { canonicalSeason, crestsDb, lid, type Row, uid } from './crests_harness.ts';
 
-const FILE = new URL('../../docs/security/2026-12-13-crests-checks.sql', import.meta.url);
+const FILE = new URL('../../docs/security/2026-12-16-crests-checks.sql', import.meta.url);
 const [A, B, C, D, E] = [1, 2, 3, 4, 5].map(uid);
 
 Deno.test({
-  name: 'docs/security/2026-12-13-crests-checks.sql: every EXPECT holds and the effect block PASSes',
+  name: 'docs/security/2026-12-16-crests-checks.sql: every EXPECT holds and the effect block PASSes',
   sanitizeResources: false,
   sanitizeOps: false,
   async fn() {
     // History before the crests file that schedules and backfills, then that file: the real push order.
-    const h = await crestsDb({ untilBefore: '20261213000007' });
+    const h = await crestsDb({ untilBefore: '20261216000007' });
     const { db, q } = h;
     for (const [u, n] of [[A, 'ann'], [B, 'bob'], [C, 'cat'], [D, 'dan']]) await h.user(u, n);
     await canonicalSeason(h, lid(1), [A, B, C, D]);
     await h.complete(lid(1), B, A);
     await q(`update league_members set hidden_at = now() where league_id = $1 and user_id = $2`, [lid(1), D]);
-    await applyFrom(db, '20261213000007');
+    await applyFrom(db, '20261216000007');
     await h.user(E, 'eve'); // an account made after the push
     // The editor's supabase_migrations table, as the CLI keeps it.
     await db.exec(`create schema if not exists supabase_migrations;

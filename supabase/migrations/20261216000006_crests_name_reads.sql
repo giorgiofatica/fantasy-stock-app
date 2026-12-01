@@ -7,7 +7,7 @@
 -- from, so no screen can show a crest by a different rule than the name."
 --
 -- EACH FUNCTION BELOW IS 20261119000001's BODY, VERBATIM, PLUS THE CREST. Every
--- added line is marked "20261213000006"; supabase/tests/crests_name_reads.test.ts
+-- added line is marked "20261216000006"; supabase/tests/crests_name_reads.test.ts
 -- asserts that removing exactly the marked additions gives back the source.
 --   * Each crest is public.league_participant_crest(<the row's league>, <id>):
 --     the crest half of league_participant_mark, whose name half is what
@@ -27,7 +27,7 @@
 --     the PGlite suite).
 -- ============================================================================
 
--- ---- get_league_display_names: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_league_display_names: 20261119000001 + the crest (20261216000006) ----------------------------
 drop function if exists public.get_league_display_names(uuid);
 create function public.get_league_display_names(p_league_id uuid)
 returns table(user_id text, display_name text, is_bot boolean, crest_id text)
@@ -79,7 +79,7 @@ begin
     p.user_id,
     public.league_participant_display_name(p_league_id, p.user_id),
     p.user_id ~* '^bot-[0-9]+(-[0-9]+)?$',
-    public.league_participant_crest(p_league_id, p.user_id)   -- 20261213000006
+    public.league_participant_crest(p_league_id, p.user_id)   -- 20261216000006
   from participant_ids p
   where p.user_id is not null;
 end;
@@ -88,7 +88,7 @@ $$;
 revoke all on function public.get_league_display_names(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.get_league_display_names(uuid) to authenticated;
 
--- ---- get_home_summary: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_home_summary: 20261119000001 + the crest (20261216000006) ----------------------------
 drop function if exists public.get_home_summary();
 create function public.get_home_summary()
 returns table(
@@ -123,8 +123,8 @@ returns table(
   team2_gain            numeric(12,2),
   previous_league_id    uuid,
   successor_league_id   uuid,
-  team1_crest_id        text,   -- 20261213000006
-  team2_crest_id        text    -- 20261213000006
+  team1_crest_id        text,   -- 20261216000006
+  team2_crest_id        text    -- 20261216000006
 )
 language plpgsql
 stable
@@ -196,8 +196,8 @@ begin
     mu.team2_gain,
     l.previous_league_id,
     (select n.id from public.leagues n where n.previous_league_id = l.id),
-    public.league_participant_crest(l.id, mu.team1_user_id),   -- 20261213000006
-    public.league_participant_crest(l.id, mu.team2_user_id)    -- 20261213000006
+    public.league_participant_crest(l.id, mu.team1_user_id),   -- 20261216000006
+    public.league_participant_crest(l.id, mu.team2_user_id)    -- 20261216000006
   from my_leagues l
   left join my_standing ms on ms.league_id = l.id
   left join my_matchup mu on mu.league_id = l.id
@@ -208,7 +208,7 @@ $$;
 revoke all on function public.get_home_summary() from public, anon, authenticated, service_role;
 grant execute on function public.get_home_summary() to authenticated;
 
--- ---- get_season_result: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_season_result: 20261119000001 + the crest (20261216000006) ----------------------------
 drop function if exists public.get_season_result(uuid, uuid);
 create function public.get_season_result(
   p_league_id uuid,
@@ -240,8 +240,8 @@ returns table(
   playoff_exit_round      int,
   best_week_number        int,
   best_week_gain          numeric,
-  champion_crest_id       text,   -- 20261213000006
-  runner_up_crest_id      text    -- 20261213000006
+  champion_crest_id       text,   -- 20261216000006
+  runner_up_crest_id      text    -- 20261216000006
 )
 language plpgsql
 stable
@@ -456,11 +456,11 @@ begin
                                  else public.league_participant_display_name(p_league_id, v_season.champion_user_id) end;
   runner_up_display_name := case when v_season.runner_up_user_id is null then null
                                  else public.league_participant_display_name(p_league_id, v_season.runner_up_user_id) end;
-  -- 20261213000006: the crest beside each name, from the same helper.
-  champion_crest_id      := case when v_season.champion_user_id is null then null   -- 20261213000006
-                                 else public.league_participant_crest(p_league_id, v_season.champion_user_id) end;   -- 20261213000006
-  runner_up_crest_id     := case when v_season.runner_up_user_id is null then null   -- 20261213000006
-                                 else public.league_participant_crest(p_league_id, v_season.runner_up_user_id) end;   -- 20261213000006
+  -- 20261216000006: the crest beside each name, from the same helper.
+  champion_crest_id      := case when v_season.champion_user_id is null then null   -- 20261216000006
+                                 else public.league_participant_crest(p_league_id, v_season.champion_user_id) end;   -- 20261216000006
+  runner_up_crest_id     := case when v_season.runner_up_user_id is null then null   -- 20261216000006
+                                 else public.league_participant_crest(p_league_id, v_season.runner_up_user_id) end;   -- 20261216000006
 
   select e.v into v_entry
   from jsonb_array_elements(v_standings) as e(v)
@@ -533,7 +533,7 @@ $$;
 revoke all on function public.get_season_result(uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function public.get_season_result(uuid, uuid) to authenticated;
 
--- ---- get_renewal_roster: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_renewal_roster: 20261119000001 + the crest (20261216000006) ----------------------------
 create or replace function public.get_renewal_roster(p_league_id uuid)
 returns jsonb
 language plpgsql
@@ -569,7 +569,7 @@ begin
     return jsonb_build_object(
       'status', 'ok', 'league_id', p_league_id, 'full_list', false,
       'commissioner_name', public.league_participant_display_name(p_league_id, v_l.commissioner_id),
-      'commissioner_crest_id', public.league_participant_crest(p_league_id, v_l.commissioner_id),   -- 20261213000006
+      'commissioner_crest_id', public.league_participant_crest(p_league_id, v_l.commissioner_id),   -- 20261216000006
       'caller_status', v_r.status, 'caller_decided_by', v_r.decided_by,
       'draft_status', v_l.draft_status, 'draft_date', v_l.draft_date);
   end if;
@@ -580,7 +580,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'user_id', x.user_id,
            'display_name', public.league_participant_display_name(p_league_id, x.user_id),
-           'crest_id', public.league_participant_crest(p_league_id, x.user_id),   -- 20261213000006
+           'crest_id', public.league_participant_crest(p_league_id, x.user_id),   -- 20261216000006
            'group', x.grp,
            'is_commissioner', x.user_id = v_l.commissioner_id,
            'decided_by', x.decided_by,
@@ -611,7 +611,7 @@ begin
     'league_id', p_league_id,
     'full_list', true,
     'commissioner_name', public.league_participant_display_name(p_league_id, v_l.commissioner_id),
-    'commissioner_crest_id', public.league_participant_crest(p_league_id, v_l.commissioner_id),   -- 20261213000006
+    'commissioner_crest_id', public.league_participant_crest(p_league_id, v_l.commissioner_id),   -- 20261216000006
     'is_commissioner', v_is_c,
     'caller_status', case when v_r.user_id is null then 'new' else v_r.status end,
     'draft_status', v_l.draft_status,
@@ -627,7 +627,7 @@ $$;
 revoke all on function public.get_renewal_roster(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.get_renewal_roster(uuid) to authenticated;
 
--- ---- get_league_history: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_league_history: 20261119000001 + the crest (20261216000006) ----------------------------
 drop function if exists public.get_league_history(uuid);
 create function public.get_league_history(p_league_id uuid)
 returns table(
@@ -647,8 +647,8 @@ returns table(
   my_losses              numeric,
   my_ties                numeric,
   my_points_for          numeric,
-  champion_crest_id      text,   -- 20261213000006
-  runner_up_crest_id     text    -- 20261213000006
+  champion_crest_id      text,   -- 20261216000006
+  runner_up_crest_id     text    -- 20261216000006
 )
 language plpgsql
 stable
@@ -692,7 +692,7 @@ begin
     public.league_participant_display_name(l.id, s.runner_up_user_id),
     case when jsonb_typeof(s.final_standings) = 'array' then (
       select jsonb_agg(e || jsonb_build_object(
-               'crest_id', public.league_participant_crest(l.id, e->>'user_id'),   -- 20261213000006
+               'crest_id', public.league_participant_crest(l.id, e->>'user_id'),   -- 20261216000006
                'display_name', public.league_participant_display_name(l.id, e->>'user_id'))
              order by (e->>'rank')::int)
         from jsonb_array_elements(s.final_standings) e)
@@ -712,8 +712,8 @@ begin
     case when jsonb_typeof(s.final_standings) = 'array' then (
       select (e->>'points_for')::numeric from jsonb_array_elements(s.final_standings) e
        where e->>'user_id' = v_caller) end,
-    public.league_participant_crest(l.id, s.champion_user_id),    -- 20261213000006
-    public.league_participant_crest(l.id, s.runner_up_user_id)    -- 20261213000006
+    public.league_participant_crest(l.id, s.champion_user_id),    -- 20261216000006
+    public.league_participant_crest(l.id, s.runner_up_user_id)    -- 20261216000006
   from public.leagues l
   left join public.league_seasons s on s.id = l.current_season_id
   where coalesce(l.lineage_id, l.id) = v_key
@@ -725,7 +725,7 @@ $$;
 revoke all on function public.get_league_history(uuid) from public, anon, authenticated, service_role;
 grant execute on function public.get_league_history(uuid) to authenticated;
 
--- ---- get_season_matchups: 20261119000001 + the crest (20261213000006) ----------------------------
+-- ---- get_season_matchups: 20261119000001 + the crest (20261216000006) ----------------------------
 drop function if exists public.get_season_matchups(uuid);
 create function public.get_season_matchups(p_league_id uuid)
 returns table(
@@ -744,8 +744,8 @@ returns table(
   team2_display_name    text,
   team2_gain            numeric,
   winner_user_id        text,
-  team1_crest_id        text,   -- 20261213000006
-  team2_crest_id        text    -- 20261213000006
+  team1_crest_id        text,   -- 20261216000006
+  team2_crest_id        text    -- 20261216000006
 )
 language plpgsql
 stable
@@ -781,8 +781,8 @@ begin
          mu.team1_user_id, public.league_participant_display_name(l.id, mu.team1_user_id), mu.team1_gain,
          mu.team2_user_id, public.league_participant_display_name(l.id, mu.team2_user_id), mu.team2_gain,
          mu.winner_user_id,
-         public.league_participant_crest(l.id, mu.team1_user_id),   -- 20261213000006
-         public.league_participant_crest(l.id, mu.team2_user_id)    -- 20261213000006
+         public.league_participant_crest(l.id, mu.team1_user_id),   -- 20261216000006
+         public.league_participant_crest(l.id, mu.team2_user_id)    -- 20261216000006
     from public.leagues l
     join public.matchups mu on mu.league_id = l.id
    where coalesce(l.lineage_id, l.id) = v_key

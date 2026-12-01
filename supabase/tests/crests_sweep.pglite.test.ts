@@ -1,7 +1,7 @@
 /**
- * Crests: the enqueue triggers, the sweep, and the backfill ORDER (20261213000004 + 20261213000007).
+ * Crests: the enqueue triggers, the sweep, and the backfill ORDER (20261216000004 + 20261216000007).
  *
- *   - Before 20261213000007 the sweep is a no-op ('waiting_for_backfill') and no cron job exists, so no award can
+ *   - Before 20261216000007 the sweep is a no-op ('waiting_for_backfill') and no cron job exists, so no award can
  *     reach an existing account before the backfill marks its history shown (ruling 6: one reveal, not a queue).
  *   - The backfill: the standard crest unrevealed (the one reveal), history revealed, started_league exact-only,
  *     the marker, and the cron job LAST.
@@ -26,7 +26,7 @@ Deno.test({
   sanitizeResources: false,
   sanitizeOps: false,
   async fn(t) {
-    const h = await crestsDb({ untilBefore: '20261213000007' });
+    const h = await crestsDb({ untilBefore: '20261216000007' });
     const { q, one } = h;
     for (const [u, n] of [[A, 'ann'], [B, 'bob'], [C, 'cat'], [D, 'dan'], [E, 'eve']]) await h.user(u, n);
     const L = lid(1);
@@ -69,7 +69,7 @@ Deno.test({
                  ($1, $2, 'commissioner', now() - interval '60 days'), ($1, $3, 'member', now() - interval '59 days')`, [P3, C, N]);
       await q(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id)
                values ($1, $2, 'takeover', 'TKLOST0003', 'accepted', 'takeover', $3)`, [P3, C, uid(97)]);
-      await applyFrom(h.db, '20261213000007');
+      await applyFrom(h.db, '20261216000007');
       assertEquals(await q(`select user_id, source, taken_at = date_trunc('day', now(), 'UTC') as at_record_start
                               from league_seat_takeovers where league_id = $1`, [P3]),
         [{ user_id: N, source: 'record_start', at_record_start: true }], '2b: only the proven seat, from the record start');

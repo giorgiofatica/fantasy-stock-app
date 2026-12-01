@@ -103,7 +103,7 @@ comment on column public.league_members.frozen_crest_id is
   'Crests (2026-11-25): the crest this manager wore when they left this league (hidden_at set), fixed while hidden. '
   'NULL for a current member, a deleted seat, and a leaver who left before crests existed.';
 
--- 20261125000001's body, with frozen_crest_id handled exactly as frozen_avatar (marked 20261213000001).
+-- 20261125000001's body, with frozen_crest_id handled exactly as frozen_avatar (marked 20261216000001).
 create or replace function public.league_members_freeze_leaver()
 returns trigger
 language plpgsql
@@ -117,22 +117,22 @@ begin
     -- keep the snapshot" branch below can never restore one.
     new.frozen_username := null;
     new.frozen_avatar   := null;
-    new.frozen_crest_id := null;   -- 20261213000001
+    new.frozen_crest_id := null;   -- 20261216000001
     new.frozen_at       := null;
   elsif new.hidden_at is null then
     -- Not hidden (a current member, or unhidden again): nothing frozen.
     new.frozen_username := null;
     new.frozen_avatar   := null;
-    new.frozen_crest_id := null;   -- 20261213000001
+    new.frozen_crest_id := null;   -- 20261216000001
     new.frozen_at       := null;
   elsif tg_op = 'INSERT' or old.hidden_at is null then
     -- The moment they leave: their profile as it is NOW.
     new.frozen_username := null;
     new.frozen_avatar   := null;
-    new.frozen_crest_id := null;   -- 20261213000001
+    new.frozen_crest_id := null;   -- 20261216000001
     -- uuid-shaped ids only reach the ::uuid cast (the #36 22P02 lesson).
     if new.user_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-      select p.username, p.avatar, p.worn_crest_id   -- 20261213000001: + worn_crest_id
+      select p.username, p.avatar, p.worn_crest_id   -- 20261216000001: + worn_crest_id
         into new.frozen_username, new.frozen_avatar, new.frozen_crest_id
         from public.user_profiles p where p.id = new.user_id::uuid;
     end if;
@@ -141,7 +141,7 @@ begin
     -- Still hidden: the snapshot is fixed.
     new.frozen_username := old.frozen_username;
     new.frozen_avatar   := old.frozen_avatar;
-    new.frozen_crest_id := old.frozen_crest_id;   -- 20261213000001
+    new.frozen_crest_id := old.frozen_crest_id;   -- 20261216000001
     new.frozen_at       := old.frozen_at;
   end if;
   return new;
@@ -150,7 +150,7 @@ $$;
 
 revoke all on function public.league_members_freeze_leaver() from public, anon, authenticated, service_role;
 
--- 20261213000001: frozen_crest_id joins the column list, so a forged write to it is reset too.
+-- 20261216000001: frozen_crest_id joins the column list, so a forged write to it is reset too.
 drop trigger if exists trg_league_members_freeze_leaver on public.league_members;
 create trigger trg_league_members_freeze_leaver
   before insert or update of hidden_at, deleted_at, frozen_username, frozen_avatar, frozen_crest_id, frozen_at
@@ -225,7 +225,7 @@ $$;
 
 comment on function public.league_participant_display_name(uuid, text) is
   'Frozen leaver names (2026-10-11), deleted seats (2026-10-21): the name half of league_participant_mark '
-  '(20261213000001). Internal: no API role may execute it.';
+  '(20261216000001). Internal: no API role may execute it.';
 
 revoke all on function public.league_participant_display_name(uuid, text) from public, anon, authenticated, service_role;
 

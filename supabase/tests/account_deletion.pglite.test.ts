@@ -71,8 +71,8 @@ function undo(body: string, pairs: [string, string][]): string {
 // Static: each re-created function is its latest source plus ONLY the marked change.
 // ---------------------------------------------------------------------------
 // later: re-created again on top of `mine` by a later feature, whose own suite diffs that pair
-// (20261213000001, crests: crests_security.pglite.test.ts and crests_freeze_body.test.ts).
-const CRESTS_FREEZE = '20261213000001_crests_worn_and_freeze.sql';
+// (20261216000001, crests: crests_security.pglite.test.ts and crests_freeze_body.test.ts).
+const CRESTS_FREEZE = '20261216000001_crests_worn_and_freeze.sql';
 const RECREATED: { fn: string; mine: string; source: string; later?: string }[] = [
   { fn: 'league_members_freeze_leaver', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },
   { fn: 'league_participant_display_name', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },

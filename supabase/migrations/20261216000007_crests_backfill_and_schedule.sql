@@ -7,7 +7,7 @@
 -- not a queue. When crests arrive, its starter is revealed on the next open;
 -- anything its history has earned is already in the collection."
 --
--- ORDER (all in this one transaction; the triggers of 20261213000002 are already
+-- ORDER (all in this one transaction; the triggers of 20261216000002 are already
 -- live, so nothing made during the push is missed, and ON CONFLICT absorbs the
 -- overlap):
 --   1. The standard crest for every live profile, UNREVEALED (it is their one
@@ -16,7 +16,7 @@
 --      since 20261125000006 left one). 2b: a takeover whose notice is gone gets
 --      the record-start cut-off (today) on ONLY the seat that was taken, or on
 --      the seats that could be it (_crest_resolve_unattributed); the PRE-PUSH
---      query in docs/security/2026-12-13-crests-checks.sql counts those, expected 0.
+--      query in docs/security/2026-12-16-crests-checks.sql counts those, expected 0.
 --   3. started_league, ONLY where the record shows exactly who created the
 --      league (second report; never a guess): no previous_league_id, no
 --      commissioner_transferred notice ever in that league, and the
@@ -36,7 +36,7 @@
 -- no-op) and db push reports it. The same bug would otherwise fail in the sweep
 -- for ever, and that league's history would later arrive unrevealed.
 --
--- POST-PUSH: docs/security/2026-12-13-crests-checks.sql.
+-- POST-PUSH: docs/security/2026-12-16-crests-checks.sql.
 -- ============================================================================
 
 do $$
@@ -113,7 +113,7 @@ begin
   end loop;
 
   -- 4b. Ruling 6, made whole: anything held before this point other than the standard crest is
-  -- history (e.g. a started_league the league-insert trigger gave between 20261213000002 and this
+  -- history (e.g. a started_league the league-insert trigger gave between 20261216000002 and this
   -- file), so it is already in the collection, not a second reveal.
   update public.crest_holdings set revealed_at = now()
    where revealed_at is null and crest_id <> 'standard';

@@ -23,7 +23,7 @@
 --      revealed_at NULL = not yet shown by the reveal.
 --   3. league_seat_takeovers: WHEN a seat changed hands (ruling 1: only what
 --      happens at or after it counts for the manager who took it). Written by
---      a trigger on the seat_taken_over notice (20261213000002), so
+--      a trigger on the seat_taken_over notice (20261216000002), so
 --      take_over_team itself is unchanged. Its own table, not a league_members
 --      column: no client can insert or forge it, and leaguemates cannot read it.
 --   4. crest_award_requests: an APPEND-ONLY queue of "look at this league".
@@ -35,7 +35,7 @@
 --      (what it looked at, what it gave, what it held back and why) and the
 --      last error. Only the sweep writes it.
 --   6. crest_backfill: a one-row marker written by the LAST migration
---      (20261213000007) after the backfill. The sweep is a no-op without it,
+--      (20261216000007) after the backfill. The sweep is a no-op without it,
 --      so no award can be written before the backfill marks history as shown
 --      (ruling 6: an existing account gets one reveal, not a queue).
 --
@@ -44,11 +44,12 @@
 -- privileges grant every new table to anon/authenticated/service_role, and
 -- RLS alone is the only thing standing between those grants and the rows; we
 -- remove the grants too, CLAUDE.md). Clients reach crests only through the
--- definer RPCs in 20261213000005 and the name reads in 20261213000006.
+-- definer RPCs in 20261216000005 and the name reads in 20261216000006.
 -- service_role is revoked too: every crest write is owner code (definer functions, the
 -- pg_cron sweep), so no edge function holding a service key needs these tables.
 --
--- PROVISIONAL TIMESTAMPS 20261213000000-07 (prod's latest applied: 20261212500000).
+-- PROVISIONAL TIMESTAMPS 20261216000000-07, after 20261215000000 (#646). Re-stamped from 20261213* on
+-- 2026-11-30 so db push will take them: it refuses a file older than the newest applied version.
 -- ============================================================================
 
 -- ---- 1. the catalogue -----------------------------------------------------------
@@ -168,7 +169,7 @@ create table if not exists public.crest_backfill (
 );
 
 comment on table public.crest_backfill is
-  'Crests: one row once 20261213000007 has backfilled existing accounts. crest_award_sweep does nothing without it.';
+  'Crests: one row once 20261216000007 has backfilled existing accounts. crest_award_sweep does nothing without it.';
 
 -- ---- grants: no client role touches any of these tables ----------------------------------
 alter table public.crests                enable row level security;

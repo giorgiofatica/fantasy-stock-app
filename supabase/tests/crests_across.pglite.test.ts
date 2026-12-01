@@ -1,5 +1,5 @@
 /**
- * award_crests (20261213000003): first_claim_won, unbeaten, and the across-season crests
+ * award_crests (20261216000003): first_claim_won, unbeaten, and the across-season crests
  * (back_to_back, three_seasons, two_leagues, mag7), earn and hold-back.
  *
  *   deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/crests_across.pglite.test.ts

@@ -1,4 +1,4 @@
--- Checks for the crests server, 20261213000000 - 20261213000007 (docs/plans/2026-11-25-crests.md, workstream 3).
+-- Checks for the crests server, 20261216000000 - 20261216000007 (docs/plans/2026-11-25-crests.md, workstream 3).
 -- Run in the Supabase SQL editor; submit each statement on its own. The checks only read. The effect block
 -- WRITES fixtures (five auth.users rows, their profiles and crests, a league) and ALWAYS ends in RAISE, so
 -- all of it rolls back: run it as ONE statement, never edited or split (a client that auto-commits pieces of
@@ -31,6 +31,10 @@ SELECT l.id AS league_id, l.name,
      > (SELECT count(DISTINCT lower(n.subject_user_id)) FROM public.league_notifications n
          WHERE n.league_id = l.id AND n.kind = 'seat_taken_over');
 
+-- P0. In /Users/giorgio/fantasy-stock/local/deploy (refreshed to origin/main), `supabase db push --dry-run`.
+--     EXPECT exactly the eight 20261216* files, 20261216000000_crests_tables.sql through
+--     20261216000007_crests_backfill_and_schedule.sql, and nothing else. Anything else listed: stop.
+
 -- P2. (Information.) Completed seasons the real-season guard will skip: not the league row's own
 --     season, or no scored final whose winner is the stored champion. The second report expects the
 --     three hand-written seasons of the "Test" league (numbers 0, -1, -2) here, and nothing else.
@@ -51,8 +55,8 @@ SELECT s.league_id, s.season_number, l.season_number AS league_season, s.champio
 -- ============================================================================================
 
 -- A. The migrations' files, by the database's record (CLAUDE.md: schema_migrations is deploy truth).
---    EXPECT eight rows, 20261213000000 .. 20261213000007.
-SELECT version FROM supabase_migrations.schema_migrations WHERE version LIKE '20261213%' ORDER BY 1;
+--    EXPECT eight rows, 20261216000000 .. 20261216000007.
+SELECT version FROM supabase_migrations.schema_migrations WHERE version LIKE '20261216%' ORDER BY 1;
 
 -- B. Function grants AS AN ASSERTION (proacl, never the migration's word). EXPECT zero rows: each
 --    function exists once, is definer (the guard alone is invoker), pins its search_path, and its ACL is

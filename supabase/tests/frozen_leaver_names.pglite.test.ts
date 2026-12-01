@@ -34,7 +34,7 @@ const ROOT = new URL('../../', import.meta.url);
 const mig = (name: string) => Deno.readTextFile(new URL(`supabase/migrations/${name}`, ROOT));
 const FREEZE = '20261119000000_frozen_leaver_names.sql';
 const CALLERS = '20261119000001_frozen_leaver_names_callers.sql';
-const CRESTS_READS = '20261213000006_crests_name_reads.sql';
+const CRESTS_READS = '20261216000006_crests_name_reads.sql';
 const EFFECT_TEST = new URL('docs/security/frozen-leaver-names-effect-test.sql', ROOT);
 
 /** The exact text from `start` up to and including the first `end` after it. */
@@ -76,7 +76,7 @@ Deno.test('frozen leaver names: each re-created caller is its latest body with O
     const defRe = new RegExp(`create (or replace )?function public\\.${c.fn}\\(`);
     const definers = [];
     for (const f of all) if (defRe.test(await mig(f))) definers.push(f);
-    // 20261213000006 (crests) re-creates all six on top of this file; crests_name_reads.test.ts diffs that pair.
+    // 20261216000006 (crests) re-creates all six on top of this file; crests_name_reads.test.ts diffs that pair.
     assertEquals(definers.slice(-3), [c.file, CALLERS, CRESTS_READS],
       `${c.fn}: the definitions must end ${c.file} -> ${CALLERS} -> ${CRESTS_READS}`);
 

@@ -914,3 +914,45 @@ Mutants it catches: anon granted execute on `get_draft_order`; the gate clause r
 `_draft_order_sync` (the order then appears before the gate has judged the league).
 
 Run: `deno test --allow-read --allow-env --allow-sys --allow-run supabase/tests/draft_room_reads.pglite.test.ts`
+
+## `draft_notice_context_active_seat.pglite.test.ts` (20261215000000)
+
+A draft notice needs an ACTIVE seat: `league_members.hidden_at` and `deleted_at` both NULL. On the
+full chain: a manager is deleted through the real `scrub_deleted_manager`, then the real writers
+(room open, start, postponement, draft-time trigger) each create a notice for the kept seat. Each
+context is read before the migration (a push would be built) and after it (`not_in_order`), beside
+an active seat that is still told. The hidden-seat row is constructed: no writer can make one today.
+It also diffs the function body against its source, checks the proacl, and runs
+`docs/security/2026-12-15-draft-notice-active-seat-checks.sql` (PASS, and FAIL on the old function).
+
+Mutants it catches: either marker dropped, both dropped, `and` turned into `or`, the seat match
+losing `user_id` or `league_id`, execute granted to `authenticated`.
+
+Run: `deno test --frozen --allow-read --allow-env supabase/tests/draft_notice_context_active_seat.pglite.test.ts`
+
+## The crests suites (20261216000000 - 20261216000007)
+
+The crests server (`docs/plans/2026-11-25-crests.md`, workstream 3). All run on the full chain through the
+shared fixtures in `crests_harness.ts` (users through the real signup trigger; a drafted matchup league with a
+season row; `canonicalSeason`, whose expected crests are listed at the top of `crests_award`).
+- `crests_award.pglite.test.ts`: every in-league crest's earn and hold-back: a half-scored week, a wholly
+  missing week, a half-made draft, a season that fails to complete once, a fabricated season, final_standings
+  that disagree, percent/NULL ties, a bot's best week, not_recorded weeks, a deleted seat mid-season, a
+  takeover mid-season (the real `take_over_team`), a lost takeover time (one proven seat; or every seat that
+  could be it, never the creator; or none live), a manager mid-deletion, playoff byes, renewals; idempotency.
+- `crests_across.pglite.test.ts`: unbeaten, back to back, three seasons, two leagues, Mag 7, first claim won.
+- `crests_security.pglite.test.ts`: grants by proacl / has_table_privilege, the profile guard under real
+  roles (signup as `supabase_auth_admin`), forging the worn crest, own-only collection and reveal, the worn
+  crest only beside the name in a shared league, the frozen leaver crest, the name half unchanged (the old
+  body run beside the new one), the scrub cascade.
+- `crests_sweep.pglite.test.ts`: the backfill ORDER (the sweep is a no-op and unscheduled before
+  20261216000007), ruling 6's one reveal, enqueue, drain, a broken queue never failing scoring, a failing
+  league staying queued, backoff, the time budget, the standard crest top-up.
+- `crests_checks_sql.pglite.test.ts`: runs `docs/security/2026-12-16-crests-checks.sql` whole: every EXPECT,
+  and the effect block's PASS with nothing kept.
+- `crests_name_reads.test.ts`, `crests_freeze_body.test.ts` (static): each re-created body is its source plus
+  only the marked crest lines; the six reads stay strictly additive.
+
+Mutants they catch (41, each a guard reverted in the migration): see the hand-back of the crests server build.
+
+Run: `deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/crests_*`

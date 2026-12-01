@@ -1,10 +1,10 @@
 /**
- * Shared fixtures for the crests suites (20261213000000-07). Not a test.
+ * Shared fixtures for the crests suites (20261216000000-07). Not a test.
  *
  * Everything runs on the WHOLE migration chain (full_chain.ts), so every other trigger
  * in the live schema (draft-status gates, league lineage, the signup trigger) is in play.
  * Users are real auth.users rows, so the signup trigger makes each profile and, since
- * 20261213000002, its standard crest.
+ * 20261216000002, its standard crest.
  */
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { loadChain } from './full_chain.ts';

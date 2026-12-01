@@ -60,7 +60,7 @@ SELECT proname, prosecdef, proconfig, proacl
 --  trigger trg_claims_before_insert enabled (O).
 SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'claims' ORDER BY indexname;
 SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = 'public.claims'::regclass ORDER BY conname;
---  (Scoped to trg_claims_* since 20261213000004 added trg_crests_enqueue_claim_won; see 2026-12-13-crests-checks.sql D.)
+--  (Scoped to trg_claims_* since 20261216000004 added trg_crests_enqueue_claim_won; see 2026-12-16-crests-checks.sql D.)
 SELECT tgname, tgenabled FROM pg_trigger WHERE tgrelid = 'public.claims'::regclass AND NOT tgisinternal
    AND tgname LIKE 'trg\_claims\_%';
 

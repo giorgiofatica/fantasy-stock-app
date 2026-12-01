@@ -1,5 +1,5 @@
 /**
- * Crests security (20261213000000-06), under the REAL roles, on the whole chain:
+ * Crests security (20261216000000-06), under the REAL roles, on the whole chain:
  *   - grants as the database has them (proacl / has_table_privilege), never the migration's say-so;
  *   - the signup chain makes the profile, the standard holding and the worn crest (and the guard lets it);
  *   - the user_profiles guard: other columns still writable, an INSERT's avatar IGNORED, avatar / worn changes REFUSED;

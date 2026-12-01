@@ -1,5 +1,5 @@
 /**
- * award_crests (20261213000003): every in-league crest's EARN and HOLD-BACK case, on the whole chain.
+ * award_crests (20261216000003): every in-league crest's EARN and HOLD-BACK case, on the whole chain.
  *
  *   deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/crests_award.pglite.test.ts
  *
