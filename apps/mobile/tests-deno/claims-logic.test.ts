@@ -116,15 +116,40 @@ Deno.test('a budget league with a spot open: it fits (or the server cannot say) 
   assertEquals(shape(short), ['sale:NVDA', 'sale:TSLA']);
   assertEquals(short.kind === 'ready' && short.note, 'costs_more');
   assertEquals(eligibleSales({ ...base, holdings: [], fit: { budgetFits: { budget: false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' }, 'nothing to drop and it does not fit: the one place the red words show');
-  assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your budget left.');
+  assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your remaining budget.');
 });
 
 Deno.test('budget_fit on a drop: false is marked at that drop; every drop and the spot short means nothing can pay', () => {
   const r = eligibleSales({ ...base, rosterFull: true, fit: { budgetFits: { 'sale:NVDA': true, 'sale:TSLA': false } } }, 'AMGN');
   assertEquals(r.kind === 'ready' && r.options.map((o) => o.fits), [true, false]);
-  assertEquals(eligibleSales({ ...base, rosterFull: true, fit: { budgetFits: { 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' });
-  assertEquals(eligibleSales({ ...base, fit: { budgetFits: { budget: false, 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'budget' });
-  assertEquals(COPY.overBudget, "That's more than your budget left.");
+  // No single drop covers it: the one line "Selling any one stock won't cover {symbol}." (#call-claims-short = B).
+  assertEquals(eligibleSales({ ...base, rosterFull: true, fit: { budgetFits: { 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'cover' });
+  assertEquals(eligibleSales({ ...base, fit: { budgetFits: { budget: false, 'sale:NVDA': false, 'sale:TSLA': false } } }, 'AMGN'), { kind: 'nothing', why: 'cover' });
+  assertEquals(COPY.overBudget, "That's more than your remaining budget.");
+});
+
+Deno.test('only the drops that cover (#call-claims-short = B): the app\'s rule hides a drop it says falls short; an unknown one stays; none covering is one line', () => {
+  const cov = (c: Record<string, boolean>) => ({ ...base, rosterFull: true, coverage: c });
+  assertEquals(shape(eligibleSales(cov({ 'sale:NVDA': true, 'sale:TSLA': false }), 'AMGN')), ['sale:NVDA']);
+  assertEquals(shape(eligibleSales(cov({ 'sale:TSLA': false }), 'AMGN')), ['sale:NVDA'], 'NVDA has no close: unknown, still offered');
+  assertEquals(eligibleSales(cov({ 'sale:NVDA': false, 'sale:TSLA': false }), 'AMGN'), { kind: 'nothing', why: 'cover' });
+  // A spot open that does not fit: the covering drops with the plain line; none covering is the one line, never both.
+  const open = { ...base, fit: { budgetFits: { budget: false } }, coverage: { 'sale:NVDA': true, 'sale:TSLA': false } };
+  const r = eligibleSales(open, 'AMGN');
+  assertEquals([shape(r), r.kind === 'ready' && r.note], [['sale:NVDA'], 'costs_more']);
+  assertEquals(eligibleSales({ ...open, coverage: { 'sale:NVDA': false, 'sale:TSLA': false } }, 'AMGN'), { kind: 'nothing', why: 'cover' });
+  // A claim the spot pays for needs no coverage question at all.
+  assertEquals(eligibleSales({ ...base, coverage: { 'sale:NVDA': false } }, 'AMGN'), { kind: 'direct' });
+});
+
+Deno.test('the words (Giorgio\'s picks, 2026-12-01): "remaining budget" app-wide, and the three composer lines', () => {
+  assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your remaining budget.');
+  assertEquals(COPY.overBudget, "That's more than your remaining budget.");
+  assertEquals(COPY.budgetLeftAfter, 'Remaining budget after');
+  assertEquals(COPY.budgetLeftToSpend('$5.00'), '$5.00 of your budget is left to spend.', 'left alone');
+  assertEquals(CLAIM_COPY.noDropCovers('AMGN'), "Selling any one stock won't cover AMGN.");
+  assertEquals(CLAIM_COPY.dropWontCover('KO', 'AMGN'), "Selling KO won't cover AMGN.");
+  assertEquals(CLAIM_COPY.noDropMakesRoom('AMGN'), 'None of your stocks is in a slot AMGN fits.');
 });
 
 Deno.test('Equal stakes (fixed_notional): a full roster shows the drops; one OR several freed slots show NO list (the oldest pays, no slot picker)', () => {
@@ -172,14 +197,9 @@ Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choi
     assert(!(gone in CLAIM_COPY) && !(gone in CLAIM_COPY_PENDING), `${gone} is removed from the copy`);
   }
   assertEquals(CLAIM_COPY.claim, 'Claim');
-  // The three can't-do lines are PENDING again (Giorgio reopened the wording, 2026-12-01): the composer reaches them only through the
-  // pending wrapper, so a new wording changes one place; the live Buy's own COPY lines are untouched.
-  assert(!src.includes('COPY.costsMoreThanBudget') && !src.includes('COPY.overBudget'), 'the composer does not read the live Buy words directly');
-  for (const used of ['CLAIM_COPY_PENDING.pendingCase3', 'CLAIM_COPY_PENDING.pendingUnderDrop', 'CLAIM_COPY_PENDING.g2NoRoom']) assert(src.includes(used), used);
-  assertEquals(CLAIM_COPY_PENDING.pendingCase3('AMGN'), COPY.costsMoreThanBudget('AMGN'), 'placeholder: the live Buy words');
-  assertEquals(CLAIM_COPY_PENDING.pendingUnderDrop, COPY.overBudget);
-  assertEquals(COPY.costsMoreThanBudget('AMGN'), 'AMGN costs more than your budget left.', 'the live Buy screen is unchanged');
-  assertEquals(COPY.overBudget, "That's more than your budget left.");
+  // The three can't-do lines are Giorgio's picks now (off pending): the composer reads the shared Buy line and the claim lines.
+  for (const used of ['COPY.costsMoreThanBudget(symbol)', 'CLAIM_COPY.noDropCovers(symbol)', 'CLAIM_COPY.dropWontCover(o.symbol, symbol)', 'CLAIM_COPY.noDropMakesRoom(symbol)']) assert(src.includes(used), used);
+  for (const gone of ['pendingCase3', 'pendingUnderDrop', 'g2NoRoom']) assert(!(gone in CLAIM_COPY_PENDING) && !src.includes(gone), `${gone} is off pending`);
   assert(!/p_sold_trade_id|sold_trade_id/.test(src), 'no slot picker in build 18: nothing is built against p_sold_trade_id');
 });
 

@@ -10,8 +10,6 @@
  * have messages for claims that didnt go through"): there is no lost, failed or void line here, and none may be added.
  */
 
-import { COPY } from '../money/moneyCopy';
-
 export const CLAIM_COPY = {
   // The switch and the lists.
   claim: 'Claim',
@@ -33,6 +31,14 @@ export const CLAIM_COPY = {
   moveUp: 'Move up',
   moveDown: 'Move down',
   // The composer (Giorgio, 2026-12-01, "yes, C"): a pick-up row, the drops only when one is needed, "Claim"; words only when nothing works.
+  // The composer's can't-do lines (Giorgio's picks, 2026-12-01: #call-claims-short = B, #call-tier-line = A). Where the composer says the live buy's
+  // "{symbol} costs more than your remaining budget." (#call-budget-noun = A) it reads COPY.costsMoreThanBudget itself.
+  /** A budget league: no drop on its own would cover the stock. */
+  noDropCovers: (symbol: string) => `Selling any one stock won't cover ${symbol}.`,
+  /** Under the drop picked, when the server's budget_fit at review says that sale would not cover the stock (the rare fallback). */
+  dropWontCover: (drop: string, symbol: string) => `Selling ${drop} won't cover ${symbol}.`,
+  /** A tier or category league where no drop makes room: true whatever blocked it (a price range, a category, both). */
+  noDropMakesRoom: (symbol: string) => `None of your stocks is in a slot ${symbol} fits.`,
   fivePending: '5 claims pending. Cancel one to claim another.',
   /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
   claimsProcessing: 'Claims are being processed. Try again in a minute.',
@@ -48,16 +54,6 @@ export const CLAIM_COPY = {
 
 /** NOT APPROVED. Placeholders only; the words are the Planner's and the Design Lead's to settle with Giorgio. */
 export const CLAIM_COPY_PENDING = {
-  // The composer's three can't-do lines, REOPENED by Giorgio (2026-12-01): "budget left" reads wrong to him (he suggests "remaining balance");
-  // the line under a drop does not say that selling THAT stock won't cover the claim; and the tier line must say WHY. The strings below are
-  // placeholders (the live buy's own words, and the earlier proposal); the new words come from a board. COPY.costsMoreThanBudget and
-  // COPY.overBudget themselves, and the live Buy screen, are untouched: the Planner decides whether the new wording goes app-wide.
-  /** Case 3, and nothing to drop: a spot is open (or there is no spot) but the stock does not fit the budget. Plain ink above the drops, or the can't-red when nothing can pay. */
-  pendingCase3: (symbol: string) => COPY.costsMoreThanBudget(symbol),
-  /** Under the drop picked when selling THAT stock would not cover the claim. */
-  pendingUnderDrop: COPY.overBudget,
-  /** A tier or category league where no drop makes room: it must say why (e.g. no stocks to drop in that tier). At the choice, with Claim greyed. */
-  g2NoRoom: (symbol: string) => `None of your stocks can make room for ${symbol}.`,
   /** League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
   g6ActivityLoadFailed: "Your league's activity didn't load.",
   /** G6: the Claims report did not load. */

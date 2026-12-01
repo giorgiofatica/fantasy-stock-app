@@ -69,12 +69,21 @@ export interface EligibleInput {
   freedSlotOpen: boolean;
   /** The server's answers; null until the preview carries them. */
   fit?: ClaimFit | null;
+  /**
+   * A budget league: the app's own rule (coverage.ts, which mirrors the server's budgetFit and is held to it by a parity test) for each drop,
+   * keyed `sale:SYM`. A drop it says does NOT cover is not offered (Giorgio, #call-claims-short = B); a drop it has no answer for (an unknown
+   * last close) is ABSENT here and is still offered, for the server to decide at review.
+   */
+  coverage?: Readonly<Record<string, boolean>>;
 }
 
 export type EligibleResult =
   | { kind: 'unavailable' }
-  /** Nothing can pay. `why` picks the words: 'budget' (the stock costs more than the budget left), 'room' (no drop makes room), 'empty' (no words: nothing to show). */
-  | { kind: 'nothing'; why: 'budget' | 'room' | 'empty' }
+  /**
+   * Nothing can pay. `why` picks the words: 'budget' (a spot is open, the stock costs more than the remaining budget, and there is nothing to drop),
+   * 'cover' (a budget league: no single drop would cover it), 'room' (a tier or category league: no drop makes room), 'empty' (no words: nothing to show).
+   */
+  | { kind: 'nothing'; why: 'budget' | 'cover' | 'room' | 'empty' }
   /** No list: the stock and Claim. A budget league's open spot that covers it, a tier league's free slot it fits, an Equal stakes freed slot. Sent with no sale. */
   | { kind: 'direct' }
   /** The drops, and nothing beside them. `note`: 'costs_more' = a spot is open but the stock does not fit the budget, so a drop pays (one plain line above the list). */
@@ -110,14 +119,18 @@ export function eligibleSales(input: EligibleInput, targetSymbol: string): Eligi
   }
   if (input.stakeMode !== 'budget_cap') return { kind: 'unavailable' };
   const budgetFits = input.fit?.budgetFits ?? {};
-  const tagged: DropChoice[] = held.map((h) => (fundingKey(h) in budgetFits ? { ...h, fits: budgetFits[fundingKey(h)] } : h));
+  const coverage = input.coverage ?? {};
   const openSpot = !input.rosterFull;
   // A spot is open: if the stock fits (or the server could not say), no list. The run judges the real open.
   if (openSpot && budgetFits[OPEN_SPOT_KEY] !== false) return { kind: 'direct' };
-  if (tagged.length === 0) return { kind: 'nothing', why: openSpot ? 'budget' : 'empty' };
-  // Every drop known NOT to cover the stock, and a spot that does not either: nothing can pay.
-  if (tagged.every((o) => o.fits === false) && (!openSpot || budgetFits[OPEN_SPOT_KEY] === false)) return { kind: 'nothing', why: 'budget' };
-  return { kind: 'ready', options: tagged, note: openSpot ? 'costs_more' : null };
+  if (held.length === 0) return { kind: 'nothing', why: openSpot ? 'budget' : 'empty' };
+  // Only the drops that would cover it: a drop the app's rule says falls short is not offered, and one it cannot judge (an unknown close) is.
+  const covering: DropChoice[] = held
+    .filter((h) => coverage[fundingKey(h)] !== false)
+    .map((h) => (fundingKey(h) in budgetFits ? { ...h, fits: budgetFits[fundingKey(h)] } : h));
+  // None does (or the server says none does): the one line, "Selling any one stock won't cover it".
+  if (covering.length === 0 || covering.every((o) => o.fits === false)) return { kind: 'nothing', why: 'cover' };
+  return { kind: 'ready', options: covering, note: openSpot ? 'costs_more' : null };
 }
 
 /** What `place_claim`'s p_sell_symbol is: a drop names its stock; "no list" names none (the server pays from the open spot, the free slot, or the oldest freed slot). */

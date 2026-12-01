@@ -292,7 +292,7 @@ Deno.test('the Message column, verbatim, with the stock and the manager', () => 
   assertEquals(line('budget_reserve'), 'AAPL would leave too little budget for your remaining picks.');
   assertEquals(line('symbol_owned'), 'AAPL is already taken.');
   assertEquals(line('no_eligible_slot'), "AAPL doesn't fit any of your open slots.");
-  assertEquals(line('over_budget'), 'AAPL costs more than your budget left.');
+  assertEquals(line('over_budget'), 'AAPL costs more than your remaining budget.');
   assertEquals(line('not_draftable'), "AAPL isn't in this league's list of stocks.");
   assertEquals(line('no_price'), 'AAPL has no usable price right now.');
   assertEquals(line('invalid_price'), 'AAPL has no usable price right now.');

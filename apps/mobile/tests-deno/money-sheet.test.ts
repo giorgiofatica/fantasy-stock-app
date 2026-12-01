@@ -108,7 +108,7 @@ Deno.test('today change: per-share move and percent; null without a prior close'
 
 Deno.test('budget: a share that costs more than the budget left is refused BEFORE the review', () => {
   const m = stockSheetModel({ ...BASE, budgetLeft: 318.36 });
-  assertEquals(m.buy, { enabled: false, reason: 'NVDA costs more than your budget left.', blockedBy: 'budget' });
+  assertEquals(m.buy, { enabled: false, reason: 'NVDA costs more than your remaining budget.', blockedBy: 'budget' });
 });
 
 Deno.test('budget: exactly the budget left is a legal buy (the server refuses only spent + price > cap)', () => {

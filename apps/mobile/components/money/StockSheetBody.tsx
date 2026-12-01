@@ -42,7 +42,7 @@ import { SalePicker } from '@/components/money/SalePicker';
 import { StockChart } from '@/components/money/StockChart';
 import { seasonStartOf } from '@/lib/money/seasonStart';
 import { defaultSourceId } from '@/lib/money/salePicker';
-import { budgetAfterBuy, budgetAfterSell, budgetLeftOf, effectiveBudgetCap, userCashSpentFromLedger } from '@/lib/money/budgetFigures';
+import { budgetAfterBuy, budgetAfterSell, budgetLeftOf, effectiveBudgetCap, userCashSpentFromLedger, userCashSpentRawFromLedger } from '@/lib/money/budgetFigures';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { fixedNotionalShares } from '@/lib/money/buyQuantity';
 import { formatShares } from '@/lib/money/formatShares';
@@ -554,6 +554,10 @@ export function StockSheetBody({
     go: () => setClaiming(true),
   };
 
+  // The composer's covering-drops rule needs the league's cap and the caller's RAW cash spent (the server compares the raw sum, never a cents-rounded one).
+  const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
+  const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
+
   if (claiming && sheetLeague) {
     return (
       <ClaimComposer
@@ -565,6 +569,7 @@ export function StockSheetBody({
         names={ledgerState.ledger?.symbol_names ?? {}}
         holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
         rosterFull={rosterFull}
+        budget={claimBudget}
         rows={claimRows}
         price={data.price}
         onClose={onDone}

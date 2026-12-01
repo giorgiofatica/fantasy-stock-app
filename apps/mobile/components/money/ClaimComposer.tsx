@@ -10,12 +10,14 @@
  *   "Claim"
  *
  * Budget league: a full roster shows the drops. A spot open and the stock fits: NO list, just the stock and Claim. A spot open but it does
- * not fit: the drops, with one line in plain ink above them (the live buy's "costs more than your budget left"). Price tiers: a free slot
+ * not fit: the drops, with one line in plain ink above them (the live buy's "costs more than your remaining budget"). Price tiers: a free slot
  * it fits: no list; none: the drops sale_fit allows. Equal stakes (fixed_notional): a full roster shows the drops; one OR several freed
  * slots: no list, and the server pays from the OLDEST (no slot picker in build 18).
  *
- * Words only when nothing works, at the choice with Claim greyed: "{symbol} costs more than your budget left." and the drop that falls
- * short ("That's more than your budget left."), and the pending "None of your stocks can make room for {symbol}.". No title, no Buy / Price /
+ * Words only when nothing works, at the choice with Claim greyed: "{symbol} costs more than your remaining budget." (nothing to drop), "Selling any
+ * one stock won't cover {symbol}." (a budget league where no drop covers it), "Selling {drop} won't cover {symbol}." (the server's budget_fit at
+ * review says the drop picked falls short: the rare fallback), and "None of your stocks is in a slot {symbol} fits." (a tier or category league).
+ * A budget league lists ONLY the drops that would cover the stock (coverage.ts, held to the server's rule by a parity test). No title, no Buy / Price /
  * Last close / PAID BY / As-of rows, no amounts, no "fills ..." on the button, no "1 AMGN". WHAT CAN PAY comes from ONE function
  * (lib/claims/composer.ts `eligibleSales`). Two claims may name the same drop: nothing here blocks it. A tier or category league stays
  * unavailable until the server's fit answers are live (SERVER_FIT_LIVE).
@@ -32,7 +34,8 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
 import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
+import { CLAIM_COPY } from '@/lib/claims/copy';
+import { dropsThatCover } from '@/lib/claims/coverage';
 import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
 import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
@@ -60,6 +63,8 @@ export interface ClaimComposerProps {
   /** Company names by symbol (the league ledger's), for the drops' second line. */
   names: Readonly<Record<string, string>>;
   rosterFull: boolean;
+  /** A budget league's cap and the caller's RAW cash spent (not cents-rounded): the app's covering-drops rule needs both. Null elsewhere or unread. */
+  budget: { cap: number; spent: number } | null;
   rows: ClaimRows;
   /** The stock's last close (the sheet's price): the fit questions are judged at it. Null: they are not asked. */
   price: number | null;
@@ -67,7 +72,7 @@ export interface ClaimComposerProps {
   onClose: () => void;
 }
 
-export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, rows, price, onClose }: ClaimComposerProps) {
+export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, budget, rows, price, onClose }: ClaimComposerProps) {
   // Equal stakes (fixed_notional): is any freed slot open? Then no drop is needed and the server pays from the oldest. undefined = reading.
   const [freedSlotOpen, setFreedSlotOpen] = useState<boolean | undefined>(stakeMode === 'fixed_notional' ? undefined : false);
   useEffect(() => {
@@ -83,11 +88,27 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
 
   // The server's answers (sale_fit, budget_fit), judged at the last close and never a guarantee. Not asked until SERVER_FIT_LIVE.
   const [fitState, setFitState] = useState<FitState>(emptyFit);
+  // A budget league lists only the drops that would cover the stock (coverage.ts, held to the server's budgetFit by a parity test). A held stock with
+  // no last close yet is simply absent from `coverage`: it is still offered, and the server decides at review.
+  const heldQuotes = useSheetPrices(stakeMode === 'budget_cap' ? holdings.map((h) => h.symbol) : []);
+  const heldCloses = holdings.map((h) => {
+    const q = heldQuotes(h.symbol);
+    return q?.status === 'ready' ? q.price : null;
+  });
+  const closesKey = heldCloses.join(',');
+  const coverage = useMemo(
+    () => (stakeMode === 'budget_cap' && budget
+      ? dropsThatCover({ cap: budget.cap, spent: budget.spent, claimedPrice: price, drops: holdings.map((h, i) => ({ symbol: h.symbol, quantity: h.quantity, price: heldCloses[i] })) })
+      : undefined),
+    // The closes are read through closesKey (a string of them), so the rule is re-run exactly when one changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [stakeMode, budget, price, holdings, closesKey],
+  );
   // Try again after a failed sale_fit: reopens the question and asks it again.
   const [fitTries, setFitTries] = useState(0);
   const eligible = useMemo(
-    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === true, fit: fitFrom(fitState) }, symbol),
-    [rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen, fitState, symbol],
+    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === true, fit: fitFrom(fitState), coverage }, symbol),
+    [rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen, fitState, coverage, symbol],
   );
   const options = eligible.kind === 'ready' ? eligible.options : [];
   const [pickedKey, setPickedKey] = useState<string | null>(null);
@@ -112,7 +133,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
 
   // budget_fit: a budget league with a spot open asks whether the stock fits with no drop; a drop in view (picked, or the only one) is asked
   // about once, at last closes. Each question once; an answer that never comes is "unknown", never "fits".
-  const quoteOf = useSheetPrices(SERVER_FIT_LIVE && stakeMode === 'budget_cap' ? holdings.map((h) => h.symbol) : []);
+  const quoteOf = heldQuotes;
   const asked = useRef(new Set<string>());
   const chosenKey = chosen ? fundingKey(chosen) : null;
   const chosenQuoteStatus = chosen ? quoteOf(chosen.symbol)?.status : undefined;
@@ -187,10 +208,12 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   // The words, only where nothing works: the reason sits at the choice (red, with Claim greyed).
   const cant =
     eligible.kind === 'nothing' && eligible.why === 'budget'
-      ? CLAIM_COPY_PENDING.pendingCase3(symbol)
-      : eligible.kind === 'nothing' && eligible.why === 'room'
-        ? CLAIM_COPY_PENDING.g2NoRoom(symbol)
-        : null;
+      ? COPY.costsMoreThanBudget(symbol)
+      : eligible.kind === 'nothing' && eligible.why === 'cover'
+        ? CLAIM_COPY.noDropCovers(symbol)
+        : eligible.kind === 'nothing' && eligible.why === 'room'
+          ? CLAIM_COPY.noDropMakesRoom(symbol)
+          : null;
 
   return (
     <SheetBody contentContainerStyle={styles.scrollContent} footerStyle={styles.footer} footer={footer}>
@@ -219,7 +242,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
           <>
             {/* A spot is open but the stock does not fit the budget: why a drop is asked for, in plain ink (the live buy's own words). */}
             {eligible.note === 'costs_more' ? (
-              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.note} testID="claim-note">{CLAIM_COPY_PENDING.pendingCase3(symbol)}</Text>
+              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.note} testID="claim-note">{COPY.costsMoreThanBudget(symbol)}</Text>
             ) : null}
             {options.map((o) => {
               const key = fundingKey(o);
@@ -240,7 +263,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
                     testID={`claim-fund-${key}`}
                   />
                   {/* budget_fit says no on the drop picked: the words sit at that drop. */}
-                  {selected && o.fits === false ? <Cant text={CLAIM_COPY_PENDING.pendingUnderDrop} /> : null}
+                  {selected && o.fits === false ? <Cant text={CLAIM_COPY.dropWontCover(o.symbol, symbol)} /> : null}
                 </View>
               );
             })}

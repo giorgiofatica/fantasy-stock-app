@@ -29,15 +29,20 @@ export function budgetLeftOf(cap: number, spent: number): number {
   return cents(cap - spent);
 }
 
-/** The caller's cash spent in the league: draft costs plus buys, minus sale proceeds. */
-export function userCashSpentFromLedger(ledger: PortfolioLedger, userId: string): number {
+/** The same sum, NOT rounded: what a fit check must use, because the server compares the raw sum (budget-fit.ts), never a cents-rounded one. */
+export function userCashSpentRawFromLedger(ledger: PortfolioLedger, userId: string): number {
   const drafts = ledger.activity
     .filter((a) => a.kind === 'draft' && a.price != null)
     .map((a) => ({ user_id: a.user_id, entry_price: a.price!, quantity: a.quantity }));
   const trades = ledger.activity
     .filter((a) => a.kind === 'trade' && a.price != null)
     .map((a) => ({ user_id: a.user_id, action: a.action, price: a.price!, quantity: a.quantity }));
-  return cents(cashSpent(userId, drafts, trades));
+  return cashSpent(userId, drafts, trades);
+}
+
+/** The caller's cash spent in the league: draft costs plus buys, minus sale proceeds. Rounded to cents, for what is SHOWN. */
+export function userCashSpentFromLedger(ledger: PortfolioLedger, userId: string): number {
+  return cents(userCashSpentRawFromLedger(ledger, userId));
 }
 
 /** The budget left after a one-share sale: the sale's cash goes back in. */
