@@ -19603,7 +19603,7 @@ window.KS_REFS = {
           <span className="b-sec__n b-sec__n--code">Claims</span>
           <div>
             <h2 id="call-claims-app-h">{archived ? 'Decided: the claim composer and the report’s days' : 'Your call: the claim composer and the report’s days'}</h2>
-            <p className="b-job">The report’s day picker, redrawn: your open call. Below it, the claim composer you said yes to, and two checks.</p>
+            <p className="b-job">The report’s day picker (A, picked) and the claim composer (yes, C), with two checks. One line is still open.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
@@ -19612,14 +19612,15 @@ window.KS_REFS = {
           <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
           <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
           <li><b>The report’s day picker, redrawn on your words</b> (“I lean more towards A, but … a floating box appears … there’s a gap … it’s lower”; B is out). <b>A:</b> the date opens in place into the list of report days, the date itself as its first row, so nothing floats and there’s no gap. <b>C:</b> the date opens in place into a small calendar: only the days with a report can be tapped (a ring), every other day is faded, and the shown day is filled, so you never pick a day with nothing in it. <b>Recommended: A</b>: one tap, and the report days are the whole list; the calendar shows the gaps but takes more looking. No new words (month and day names only).</li>
+          <li><b>Decided 2026-12-01, the day picker:</b> “A”: the date opens in place into its list of report days. C (the calendar) not picked.</li>
           <li><b>Decided 2026-12-01, the composer:</b> “yes, C.”: the composer as drawn, with case 3’s line “AMGN costs more than your budget left.” (D not picked).</li>
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
           <li><b>G8 · check:</b> five don’t fit on one line at either size, measured on this page: the labels need 399pt in a 370pt row at the default size, and 502pt at your text size. The row already scrolls sideways when it’s wider than the screen (four do at XL today), so no label is cut or squeezed; History sits just past the right edge until you swipe. One thing for the build to confirm: when a tab off the edge is chosen, the row scrolls it into view.</li>
           
-          <li>{archived ? decidedNote : <><b>Answer with:</b> A or C for the day picker.</>}</li>
+          <li>{archived ? decidedNote : <><b>Still open:</b> yes to “None of your stocks can make room for AMGN.” (a price-range or category league when nothing can make room).</>}</li>
         </ul>
 
-        <Sub>The report’s day picker: A beside C</Sub>
+        <Sub>The report’s day picker: A picked, C not picked</Sub>
         <Grid>{[
           fig('g7a', 'A · the date opens into its list', <G7 v="a" label="Claims report: the date opens in place into the report days" />, 'The list grows down from the date itself: its first row is the date, where the date was. Only report days.'),
           fig('g7c', 'C · the date opens into a calendar', <G7 v="c" label="Claims report: the date opens in place into a calendar" />, 'Report days have a ring and can be tapped; every other day is faded and can’t; Nov 30 is filled.'),
