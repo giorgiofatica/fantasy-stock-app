@@ -39,6 +39,7 @@ import { noPendingMessage, scoredMessage } from './job-status.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 import { completeLeagueSeason, healUncompletedSeasons } from './season-completion.ts';
+import { advanceAfterBatch, healMissedWeekAdvances, isMatchupScored } from './week-advance.ts';
 import { describeWeekPrices, fetchWeekPrices, scoringPriceRequest } from '../_shared/week-price.ts';
 import {
   buildPlayoffBracket,
@@ -364,7 +365,7 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
 
     const { data: rows, error: rowsErr } = await supabase
       .from('matchups')
-      .select('is_playoff, team1_gain')
+      .select('id, is_playoff, team1_gain, team2_user_id, team2_gain')
       .eq('league_id', league.id);
     if (rowsErr) {
       console.error(`Heal pass: failed to read matchups for league ${league.id} (skipping):`, rowsErr);
@@ -373,7 +374,8 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
     const regular = (rows ?? []).filter((m: any) => m.is_playoff !== true);
     const counts = {
       regularTotal: regular.length,
-      regularUnscored: regular.filter((m: any) => m.team1_gain === null).length,
+      // Both halves (isMatchupScored): a half-written non-bye game is unscored.
+      regularUnscored: regular.filter((m: any) => !isMatchupScored(m)).length,
       playoffTotal: (rows ?? []).length - regular.length,
     };
     if (!needsRegularSeasonTransition(league, counts)) continue;
@@ -468,7 +470,14 @@ Deno.serve(async (req) => {
     //    heal a failed completeLeagueSeason call would strand the league at
     //    season_status='playoffs' forever (F-B: the "all-or-nothing guard,
     //    unrecoverable partial state" family — see season-completion.ts).
+    //    First of all, advance any league stranded at a week that is fully
+    //    scored (healMissedWeekAdvances): the in-loop advance below refuses on a
+    //    failed read, and a scored week is never re-selected, so without this
+    //    heal the refusal would be permanent. Running it first lets a league
+    //    that catches up to its last regular week transition in this same run.
     const transitionRefusals = [
+      ...(await healMissedWeekAdvances(supabase, leagueIdFilter,
+        (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null))),
       ...(await healRefusedTransitions(supabase, leagueIdFilter)),
       ...(await healMissedAdvances(supabase, leagueIdFilter)),
       ...(await healUncompletedSeasons(supabase, leagueIdFilter)),
@@ -1192,86 +1201,23 @@ Deno.serve(async (req) => {
       const numWeeks = leagueMatchups[0]?.leagues?.num_weeks || 0;
       const playoffTeams: number | null = leagueMatchups[0]?.leagues?.playoff_teams ?? null;
 
-      // Re-read current_week from DB (may have changed from a prior batch)
-      const { data: leagueData } = await supabase
-        .from('leagues')
-        .select('current_week, season_status')
-        .eq('id', leagueId)
-        .single();
-
-      const currentWeek = leagueData?.current_week || 1;
-      const seasonCompleted = leagueData?.season_status === 'completed';
-
-      // Skip advancement if the season is already done, or if this batch is not
-      // the league's current week (e.g. an earlier week was skipped by the stale
-      // guard, so the league must not advance past it).
-      if (!seasonCompleted && weekNumber === currentWeek) {
-        // Check if all matchups for this week are processed
-        const { data: remainingMatchups } = await supabase
-          .from('matchups')
-          .select('id')
-          .eq('league_id', leagueId)
-          .eq('week_number', currentWeek)
-          .is('team1_gain', null);
-
-        if (!remainingMatchups || remainingMatchups.length === 0) {
-          const isPlayoffWeek = leagueMatchups.some(m => m.is_playoff);
-
-          if (isPlayoffWeek) {
-            // Was this the final? Keyed on the ADDRESS (round W of W), never on
-            // the playoff_round label. An invalid P finds no final here; its
-            // advance already refused above and is reported in skipped[].
-            const playoffWeeks = isValidPlayoffTeams(playoffTeams) ? playoffShape(playoffTeams).weeks : null;
-            const finalsMatchup = leagueMatchups.find(m => m.playoff_round_number === playoffWeeks);
-            if (finalsMatchup) {
-              // Finals completed — complete the season (do NOT advance current_week)
-              const finalsWinner = results.find(r => r.matchupId === finalsMatchup.id)?.winner;
-              if (finalsWinner) {
-                const loserId = finalsMatchup.team1_user_id === finalsWinner
-                  ? finalsMatchup.team2_user_id
-                  : finalsMatchup.team1_user_id;
-                // The game IS scored; only the completion write can still fail
-                // (a bad rpc `{ error }`, checked here — CLAUDE.md "Success
-                // signals" #5). A failure is reported and retried by
-                // healUncompletedSeasons on the next run: never a silent,
-                // fabricated "Season completed" log (the exact bug this fixes).
-                const completion = await completeLeagueSeason(supabase, leagueId, finalsWinner, loserId);
-                if (completion.ok) {
-                  console.log(`Season completed for league ${leagueId} - Champion: ${finalsWinner}`);
-                } else {
-                  console.error(`Season completion failed for league ${leagueId}: ${completion.reason}`);
-                  skipped.push({ league_id: leagueId, week_number: weekNumber, reason: completion.reason });
-                  transitionsRefused++;
-                }
-              } else {
-                console.error(`Finals processed but no winner determined for league ${leagueId}`);
-              }
-            } else {
-              // Non-finals playoff round — advance for next round
-              await supabase.from('leagues')
-                .update({ current_week: currentWeek + 1 })
-                .eq('id', leagueId);
-              console.log(`Advanced playoff week for league ${leagueId} to ${currentWeek + 1}`);
-            }
-
-          } else if (currentWeek >= numWeeks) {
-            // Last regular-season week just completed. A refusal writes nothing,
-            // so the heal pass at the top of the next run retries it.
-            const transition = await transitionAfterRegularSeason(supabase, leagueId, numWeeks, playoffTeams, currentWeek);
-            if (!transition.ok) {
-              console.error(`REFUSED season transition for league ${leagueId}: ${transition.reason}`);
-              skipped.push({ league_id: leagueId, week_number: weekNumber, reason: transition.reason });
-              transitionsRefused++;
-            }
-
-          } else {
-            // Mid-season — advance normally
-            await supabase.from('leagues')
-              .update({ current_week: currentWeek + 1 })
-              .eq('id', leagueId);
-            console.log(`Advanced league ${leagueId} to week ${currentWeek + 1}`);
-          }
-        }
+      // Advance / transition / complete (week-advance.ts). Every read and write
+      // there checks its { error } (CLAUDE.md "Success signals" #5) and "scored"
+      // is both halves. A refusal writes nothing and is reported like a refused
+      // season transition (skipped[] + transitionsRefused), so the run is never a
+      // clean success; healMissedWeekAdvances and the other heals retry it.
+      const advanceRefusals = await advanceAfterBatch(supabase, {
+        leagueId,
+        weekNumber,
+        numWeeks,
+        playoffTeams,
+        batch: leagueMatchups,
+        winnerOf: (id) => results.find(r => r.matchupId === id)?.winner,
+        playoffWeeksFor: (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null),
+      }, { transitionAfterRegularSeason, completeLeagueSeason });
+      for (const r of advanceRefusals) {
+        skipped.push(r);
+        transitionsRefused++;
       }
 
     }
