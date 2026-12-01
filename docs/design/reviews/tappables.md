@@ -4,7 +4,7 @@
 
 Every tappable element in `apps/mobile/app` and `apps/mobile/components` (the dev-only `design-gallery.tsx` excluded), with its handler and, where the code says, its destination. PRODUCT_RULES, "Nothing tappable does nothing": every control either does its job, or is not shown / disabled with its reason.
 
-- **298** tappables in **108** files.
+- **300** tappables in **108** files.
 - **130** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
 - **60** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
 - Static no-op check (`apps/mobile/tests-deno/no-op-handlers.test.ts`): **0** findings.
@@ -78,10 +78,12 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
 | `components/game/ActivityList.tsx:68` | Pressable | onPress | `inline: () => router.push('/claims-report')` | route push('/claims-report') |  |
 | `components/game/ActivityList.tsx:88` | Pressable | onPress | `activity.loadMore` | prop activity.loadMore |  |
-| `components/game/ClaimsReportScreen.tsx:78` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `components/game/ClaimsReportScreen.tsx:102` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
-| `components/game/ClaimsReportScreen.tsx:114` | Pressable | onPress | `inline: () => setChoosing(true)` | state setChoosing | `(days?.length ?? 0) < 2` |
-| `components/game/ClaimsReportScreen.tsx:132` | Pressable | onPress | `inline: () => { setPicked(d); setChoosing(false); }` | state setPicked |  |
+| `components/game/ClaimsReportScreen.tsx:91` | LoadFailed | onRetry | `retry` | fn retry |  |
+| `components/game/ClaimsReportScreen.tsx:115` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
+| `components/game/ClaimsReportScreen.tsx:129` | Pressable | onPress | `openDays` | sheet setOpen({ x, y, w }) | `(days?.length ?? 0) < 2` |
+| `components/game/ClaimsReportScreen.tsx:142` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:150` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:158` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
 | `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
 | `components/game/DraftBlockersCard.tsx:134` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |

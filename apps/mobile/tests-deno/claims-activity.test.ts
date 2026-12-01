@@ -4,7 +4,8 @@
  *   cd apps/mobile/tests-deno && deno test .
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { ACTIVITY_PAGE, activityArgs, appendActivity, dayLabel, groupActivity, hasMoreActivity, parseActivity, parseReport, parseReportDays, reportCards, reportDay, type ActivityRow } from '../lib/activity/activity.ts';
+import { SOURCES } from './sourceManifest.generated.ts';
+import { ACTIVITY_PAGE, activityArgs, appendActivity, dayLabel, groupActivity, otherReportDays, hasMoreActivity, parseActivity, parseReport, parseReportDays, reportCards, reportDay, type ActivityRow } from '../lib/activity/activity.ts';
 
 const row = (id: string, userId: string, action: 'buy' | 'sell', symbol: string, createdAt: string | null): ActivityRow => ({ id, userId, symbol, action, price: 1, createdAt });
 
@@ -63,6 +64,11 @@ Deno.test('the day picker lists ONLY the days the server names; the shown day is
   assertEquals(reportDay(days, '2026-11-20'), '2026-11-23', 'a day the server did not name is never shown');
   assertEquals(reportDay([], null), null);
   assertEquals(dayLabel('2026-11-23'), 'Mon, Nov 23');
+  // The date opens in place: its first row IS the shown day, then every OTHER report day the server named, in the server's order.
+  assertEquals(otherReportDays(days, '2026-11-23'), ['2026-11-19']);
+  assertEquals(otherReportDays(days, '2026-11-19'), ['2026-11-23']);
+  assertEquals(otherReportDays(['2026-11-23'], '2026-11-23'), [], 'one day: nothing to open');
+  assertEquals(otherReportDays([], null), []);
 });
 
 Deno.test('the report: cards in the order served with the served place, and no Sold line for a claim paid from cash', () => {
@@ -74,4 +80,13 @@ Deno.test('the report: cards in the order served with the served place, and no S
   assertEquals(reportCards(parseReport([r(1, 21, 'a', 'X', null)])!)[0].place, '21st');
   assertEquals(reportCards(parseReport([r(1, null, 'a', 'X', null)])!)[0].place, null, 'no place is guessed');
   assertEquals(parseReport([{ user_id: 'a' }]), null);
+});
+
+Deno.test('the day picker is the in-place list (Giorgio, 2026-12-01, the redrawn A): no sheet, a light dim, the date as the first row, only the server\'s days', () => {
+  const src = SOURCES['components/game/ClaimsReportScreen.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(!/<Sheet\b|components\/sp\/Sheet/.test(src), 'no bottom sheet');
+  assert(src.includes("const DIM = 'rgba(8, 12, 28, 0.1)'"), 'a light dim behind');
+  assert(src.includes('otherReportDays(days ?? [], day)'), 'beneath the date: only the days the server named');
+  assert(src.includes('chevronDown') && src.includes('chevronUp'), 'the chevron flips when it opens');
+  assert(/open\.y - CARD_BLEED_Y/.test(src), 'the card grows from where the date was measured');
 });

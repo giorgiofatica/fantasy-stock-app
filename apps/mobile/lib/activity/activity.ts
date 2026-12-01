@@ -197,6 +197,11 @@ export function reportCards(rows: readonly ReportRow[]): ReportCard[] {
   return cards;
 }
 
+/** The days listed under the date when it opens in place: every report day the server named, except the one shown (it is the list's first row). */
+export function otherReportDays(days: readonly string[], shown: string | null): string[] {
+  return days.filter((d) => d !== shown);
+}
+
 /** The day the report shows: the picked one while the server still lists it, else the newest; null with no days. */
 export function reportDay(days: readonly string[], picked: string | null): string | null {
   return picked && days.includes(picked) ? picked : (days[0] ?? null);
