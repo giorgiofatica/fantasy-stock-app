@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-01
+
+(Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). I read the merge and the files.)
+
+**Merged, nothing to confirm live**
+- **The db-snapshot taken after the crests push is on `main` (#652, 10:01:45Z, `75e060d4`; captured 06:26:38Z; the snapshot and the two regenerated map files only).** It has 52 tables, 186 functions and 17 cron jobs, including the crest award sweep. The drift panel went from 61 rows, 24 of them high, to 43 with none high. Every high row was a crests object the older snapshot did not have. Its six new low rows are the crests release's tables with row security on and no policy, which is intended (the Orchestrator's account); in the snapshot only `postgres` is granted on them. The Orchestrator calls this the last step of the server release; its follow-ups are `STATUS.md` §4 item 49, and the app is not built.
+
 ## 2026-11-30
 
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account unless marked; where I read it on GitHub, I say so.)
@@ -54,7 +61,7 @@ Entries begin with the Recorder's first pass.
 - The size check on the purge fix (E), with check C, about 12-03. His hold on `db push` is over. A name for each crest, the remaining icons, and the collection screen's words.
 
 **Next** (the Orchestrator's, as reported)
-- **The db-snapshot re-capture and map after the crests push** (the push itself is done), and **Friday 12-04's scoring run**, the first chance to see the scoring fix in prod data, though with no league scoring it will most likely find nothing pending.
+- **The db-snapshot re-capture and map after the crests push** (the push itself is done; **since:** captured 06:26:38Z on 12-01 and merged in #652, see 12-01), and **Friday 12-04's scoring run**, the first chance to see the scoring fix in prod data, though with no league scoring it will most likely find nothing pending.
 - **Correction (same day):** the "opposite release orders" below are wrong for #638: its deploy order did not matter, because the previous `draft-order-notify` never read a `claim_won` row (checked on `main` as it was before #638; `STATUS.md` §1 has the evidence and its limit). The line below is what was true and planned before the release.
 - **The two claims follow-ups are now open PRs, both re-stamped after the applied versions** (the shared stamp `20261212000000` is gone): #637 (claims order, `20261212300000`) and #638 (the claim-won push, `20261212400000`). The Orchestrator's tests passed on both; neither is merged or live. Their release orders are opposite (#637 database first, #638 function first; STATUS §1). Three product questions went to the Planner and are now answered (its readings, in PR #639, open: a cash-paid claim gets a push, the report lists only days a claim filled, a manager who left stays refused). Eight finished worker chats were archived.
 
