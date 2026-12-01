@@ -94,7 +94,7 @@
   // objection to "From your budget" as a choice: the roster size is fixed). list: null = no list (an open spot pays);
   // an array = the drops (or, per-slot with several freed slots, the slots). picked: -1 = nothing picked yet.
   // over: the picked drop doesn't cover it (budget_fit no). none: nothing can work (the one place words appear).
-  function Composer({ t = 'light', x = 1, league = 'budget', list = null, picked = -1, over, none, why, grey, label }) {
+  function Composer({ t = 'light', x = 1, league = 'budget', list = null, picked = -1, over, none, why, src, grey, label }) {
     const greyBtn = !!none || !!over || (list && list.length > 1 && picked === -1);
     const shown = list && list.length === 1 && picked === -1 ? 0 : picked; // a lone choice is picked: nothing to choose between
     return (
@@ -106,12 +106,13 @@
         <div style={{ height: 8 }} />
         <Item x={x} t={t} mark="add" choice={['sale', 'AMGN']} />
         {none ? <><div style={{ height: 14 }} /><Cant x={x}>{none}</Cant></> : null}
+        {!none && src ? <><div style={{ height: 14 }} /><Item x={x} t={t} mark="pay" choice={src} /></> : null}
         {!none && list ? <div style={{ height: 14 }} /> : null}
         {!none && list && why ? <div style={{ padding: '2px 0 8px', ...fs(15, x), fontWeight: 600, color: 'var(--c-text)' }}>{why}</div> : null}
         {!none && list ? list.map((c, i) => (
           <React.Fragment key={i}>
             <Item x={x} t={t} mark={i === shown ? (c[0] === 'freed' ? 'pay' : 'drop') : 'other'} choice={c} />
-            {over && i === shown ? <Cant x={x}>That’s more than your budget left.</Cant> : null}
+            {over && i === shown ? <Cant x={x}>{typeof over === 'string' ? over : 'That’s more than your budget left.'}</Cant> : null}
           </React.Fragment>
         )) : null}
         <div style={{ flex: 1 }} />
@@ -282,6 +283,7 @@
           <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
           <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
           <li><b>The report’s day picker, redrawn on your words</b> (“I lean more towards A, but … a floating box appears … there’s a gap … it’s lower”; B is out). <b>A:</b> the date opens in place into the list of report days, the date itself as its first row, so nothing floats and there’s no gap. <b>C:</b> the date opens in place into a small calendar: only the days with a report can be tapped (a ring), every other day is faded, and the shown day is filled, so you never pick a day with nothing in it. <b>Recommended: A</b>: one tap, and the report days are the whole list; the calendar shows the gaps but takes more looking. No new words (month and day names only).</li>
+          <li><b>Reopened 2026-12-01:</b> the can’t-claim WORDS on this board (layout and picks stand) are redrawn on their own calls: #call-claims-short, #call-budget-noun, #call-tier-line and #call-equal-open.</li>
           <li><b>Decided 2026-12-01, the day picker:</b> “A”: the date opens in place into its list of report days. C (the calendar) not picked.</li>
           <li><b>Decided 2026-12-01, the composer:</b> “yes, C.”: the composer as drawn, with case 3’s line “AMGN costs more than your budget left.” (D not picked).</li>
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
@@ -369,6 +371,7 @@
     );
   }
 
+  window.KSComposer = Composer;
   window.KSClaimsApp = () => <CallClaimsApp />;
   window.KSClaimsAppArchived = () => null;
 })();

@@ -392,6 +392,10 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-claims-short', 'A drop that doesn’t cover the stock', () => window.KSClaimsShort],
+    ['call-budget-noun', 'What replaces “budget left”', () => window.KSBudgetNoun],
+    ['call-tier-line', 'The line when no drop makes room', () => window.KSTierLine],
+    ['call-equal-open', 'Equal stakes at a glance', () => window.KSEqualOpen],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -621,6 +625,10 @@
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
+          {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
+          {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
+          {window.KSTierLine ? <window.KSTierLine /> : null}
+          {window.KSEqualOpen ? <window.KSEqualOpen /> : null}
           {window.KSWalkthroughForm ? <window.KSWalkthroughForm /> : null}
           {window.KSWtStocks ? <window.KSWtStocks /> : null}
           {window.KSWtDraft ? <window.KSWtDraft /> : null}
