@@ -213,6 +213,92 @@
         },
         {
             "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "crest_award_requests",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "crest_backfill",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "crest_backfill_id_check",
+                    "definition": "CHECK (id)"
+                }
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "crest_holdings",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "crest_holdings_source_check",
+                    "definition": "CHECK ((source = ANY (ARRAY['signup'::text, 'created'::text, 'award'::text, 'backfill'::text])))"
+                }
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "crest_league_runs",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "crests",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "crests_id_check",
+                    "definition": "CHECK ((id ~ '^[a-z][a-z0-9_]{1,39}$'::text))"
+                },
+                {
+                    "name": "crests_kind_check",
+                    "definition": "CHECK ((kind = ANY (ARRAY['standard'::text, 'first'::text, 'in_season'::text, 'end_of_season'::text, 'across_seasons'::text])))"
+                }
+            ]
+        },
+        {
+            "acl": [
                 "postgres=arwdDxtm/postgres",
                 "anon=arwd/postgres",
                 "authenticated=arwd/postgres",
@@ -844,6 +930,24 @@
             },
             "rlsEnabled": true,
             "checkConstraints": [
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "league_seat_takeovers",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "league_seat_takeovers_source_check",
+                    "definition": "CHECK ((source = ANY (ARRAY['take_over_team'::text, 'notice_backfill'::text, 'record_start'::text])))"
+                }
             ]
         },
         {
@@ -1552,6 +1656,15 @@
             "username": "postgres"
         },
         {
+            "jobid": 60,
+            "active": true,
+            "command": " select public.crest_award_sweep() ",
+            "jobname": "crest_award_sweep",
+            "database": "postgres",
+            "schedule": "4,14,24,34,44,54 * * * *",
+            "username": "postgres"
+        },
+        {
             "jobid": 48,
             "active": true,
             "command": "\n  select net.http_post(\n    url     := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/draft-autopick-sweep',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_apikey' limit 1)\n    ),\n    body    := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  )\n  where exists (\n    select 1\n      from public.overdue_draft_turns() o\n     where not exists (\n       select 1\n         from public.draft_stalls s\n        where s.league_id = o.league_id\n          and s.pick_number = o.pick_number\n          and s.reason <> 'vendor_outage'\n          and s.last_seen_at > now() - interval '60 seconds'\n     )\n       and not exists (\n       select 1\n         from public.draft_turn_outages t\n        where t.league_id = o.league_id\n          and t.pick_number = o.pick_number\n          and t.last_seen_at > now() - interval '10 seconds'\n     )\n  )\n     or public.draft_auto_start_work_due();\n  ",
@@ -1730,6 +1843,160 @@
             "searchPath": "public, pg_temp",
             "volatility": "stable",
             "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_earners",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_league_unattributed",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_league_weeks",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_lost_takeover_candidates",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_lost_takeovers",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_through_week integer",
+            "name": "_crest_rank",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_record_start timestamp with time zone",
+            "name": "_crest_resolve_unattributed",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_is_playoff boolean, p_team1 text, p_team2 text, p_gain1 numeric, p_gain2 numeric",
+            "name": "_crest_scored",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "immutable",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_season",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "_crest_top_seed",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_text text",
+            "name": "_crest_uuid",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "immutable",
+            "securityDefiner": false
         },
         {
             "acl": [
@@ -2139,6 +2406,20 @@
         },
         {
             "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_backfill boolean",
+            "name": "award_crests",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
                 "postgres=X/postgres",
                 "authenticated=X/postgres"
             ],
@@ -2382,6 +2663,76 @@
             ],
             "args": "p_league_id uuid, p_seat_user_id text",
             "name": "create_takeover_invite",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_max_leagues integer, p_budget interval",
+            "name": "crest_award_sweep",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "crests_enqueue",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "crests_on_league_insert",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "crests_on_profile_insert",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "crests_on_seat_taken_over",
             "owner": "postgres",
             "proconfig": [
                 "search_path=public, pg_temp"
@@ -3059,6 +3410,21 @@
                 "postgres=X/postgres",
                 "authenticated=X/postgres"
             ],
+            "args": "",
+            "name": "get_my_crests",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
             "args": "p_league_id uuid",
             "name": "get_portfolio_ledger",
             "owner": "postgres",
@@ -3122,6 +3488,21 @@
             ],
             "args": "p_league_id uuid, p_season_id uuid",
             "name": "get_season_result",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
+            "args": "",
+            "name": "get_unrevealed_crests",
             "owner": "postgres",
             "proconfig": [
                 "search_path=public, pg_temp"
@@ -3328,7 +3709,35 @@
                 "postgres=X/postgres"
             ],
             "args": "p_league_id uuid, p_user_id text",
+            "name": "league_participant_crest",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_user_id text",
             "name": "league_participant_display_name",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_league_id uuid, p_user_id text",
+            "name": "league_participant_mark",
             "owner": "postgres",
             "proconfig": [
                 "search_path=public, pg_temp"
@@ -3390,6 +3799,21 @@
             ],
             "args": "",
             "name": "lock_draft_order_on_start",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
+            "args": "p_crest_ids text[]",
+            "name": "mark_crests_revealed",
             "owner": "postgres",
             "proconfig": [
                 "search_path=public, pg_temp"
@@ -3808,6 +4232,21 @@
         {
             "acl": [
                 "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
+            "args": "p_crest_id text",
+            "name": "set_worn_crest",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
                 "service_role=X/postgres"
             ],
             "args": "p_league_id uuid, p_expect jsonb",
@@ -4046,6 +4485,20 @@
                 "postgres=X/postgres"
             ],
             "args": "",
+            "name": "user_profiles_guard_crest_columns",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
             "name": "watchlist_before_insert",
             "owner": "postgres",
             "proconfig": [
@@ -4085,7 +4538,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-11-30T21:05:47Z",
+    "capturedAt": "2026-12-01T06:26:38Z",
     "publications": [
         {
             "table": "drafts",
@@ -4219,7 +4672,8 @@
                 "created_at",
                 "updated_at",
                 "avatar",
-                "notifications_enabled"
+                "notifications_enabled",
+                "worn_crest_id"
             ],
             "publication": "supabase_realtime"
         },
