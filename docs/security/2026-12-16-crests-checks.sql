@@ -1,4 +1,4 @@
--- Checks for the crests server, 20261216000000 - 20261216000007 (docs/plans/2026-11-25-crests.md, workstream 3).
+-- Checks for the crests server, 20261216000000 - 20261216000008 (docs/plans/2026-11-25-crests.md, workstream 3).
 -- Run in the Supabase SQL editor; submit each statement on its own. The checks only read. The effect block
 -- WRITES fixtures (five auth.users rows, their profiles and crests, a league) and ALWAYS ends in RAISE, so
 -- all of it rolls back: run it as ONE statement, never edited or split (a client that auto-commits pieces of
@@ -32,8 +32,8 @@ SELECT l.id AS league_id, l.name,
          WHERE n.league_id = l.id AND n.kind = 'seat_taken_over');
 
 -- P0. In /Users/giorgio/fantasy-stock/local/deploy (refreshed to origin/main), `supabase db push --dry-run`.
---     EXPECT exactly the eight 20261216* files, 20261216000000_crests_tables.sql through
---     20261216000007_crests_backfill_and_schedule.sql, and nothing else. Anything else listed: stop.
+--     EXPECT exactly the nine 20261216* files, 20261216000000_crests_tables.sql through
+--     20261216000008_crests_backfill_and_schedule.sql, and nothing else. Anything else listed: stop.
 
 -- P2. (Information.) Completed seasons the real-season guard will skip: not the league row's own
 --     season, or no scored final whose winner is the stored champion. The second report expects the
@@ -55,7 +55,7 @@ SELECT s.league_id, s.season_number, l.season_number AS league_season, s.champio
 -- ============================================================================================
 
 -- A. The migrations' files, by the database's record (CLAUDE.md: schema_migrations is deploy truth).
---    EXPECT eight rows, 20261216000000 .. 20261216000007.
+--    EXPECT nine rows, 20261216000000 .. 20261216000008.
 SELECT version FROM supabase_migrations.schema_migrations WHERE version LIKE '20261216%' ORDER BY 1;
 
 -- B. Function grants AS AN ASSERTION (proacl, never the migration's word). EXPECT zero rows: each
@@ -92,7 +92,10 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     ('get_season_result(uuid,uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true),
     ('get_renewal_roster(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true),
     ('get_league_history(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true),
-    ('get_season_matchups(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true)
+    ('get_season_matchups(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true),
+    ('get_home_league(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', true),
+    -- SECURITY INVOKER in its source (20261113000000), unchanged: it reads names through the definer read above.
+    ('get_portfolio_ledger(uuid)', '{postgres=X/postgres,authenticated=X/postgres}', false)
   ) AS e(sig, want, definer)
   LEFT JOIN pg_proc p ON p.oid = to_regprocedure('public.' || e.sig)
  WHERE p.oid IS NULL
@@ -161,12 +164,16 @@ SELECT (SELECT count(*) FROM public.crest_league_runs WHERE last_run_at > now() 
        (SELECT count(*) FROM public.crest_award_requests) AS still_queued;
 SELECT league_id, last_error, last_error_at, error_count FROM public.crest_league_runs WHERE error_count > 0;
 
--- H. The six reads carry the crest LAST (strictly additive for the live app). EXPECT six rows, has_crest t on
---    every one; the five tables end in their crest column(s); get_renewal_roster is jsonb (its keys gained it).
-SELECT p.proname, position('league_participant_crest' in p.prosrc) > 0 AS has_crest, pg_get_function_result(p.oid) AS result
+-- H. The eight reads that name managers carry the crest (strictly additive for the live app). EXPECT eight
+--    rows, has_crest t on every one; the five tables end in their crest column(s); get_renewal_roster,
+--    get_home_league and get_portfolio_ledger are jsonb (their keys gained it: get_league_display_names'
+--    crest_id beside its display_name, so name and crest come from the same row).
+SELECT p.proname,
+       position('league_participant_crest' in p.prosrc) > 0 OR position('dn.crest_id' in p.prosrc) > 0 AS has_crest,
+       pg_get_function_result(p.oid) AS result
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'public'
  WHERE p.proname IN ('get_league_display_names', 'get_home_summary', 'get_season_result', 'get_renewal_roster',
-                     'get_league_history', 'get_season_matchups')
+                     'get_league_history', 'get_season_matchups', 'get_home_league', 'get_portfolio_ledger')
  ORDER BY 1;
 
 -- EFFECT BLOCK

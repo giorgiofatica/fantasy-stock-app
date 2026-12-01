@@ -19,13 +19,13 @@ Deno.test({
   sanitizeOps: false,
   async fn() {
     // History before the crests file that schedules and backfills, then that file: the real push order.
-    const h = await crestsDb({ untilBefore: '20261216000007' });
+    const h = await crestsDb({ untilBefore: '20261216000008' });
     const { db, q } = h;
     for (const [u, n] of [[A, 'ann'], [B, 'bob'], [C, 'cat'], [D, 'dan']]) await h.user(u, n);
     await canonicalSeason(h, lid(1), [A, B, C, D]);
     await h.complete(lid(1), B, A);
     await q(`update league_members set hidden_at = now() where league_id = $1 and user_id = $2`, [lid(1), D]);
-    await applyFrom(db, '20261216000007');
+    await applyFrom(db, '20261216000008');
     await h.user(E, 'eve'); // an account made after the push
     // The editor's supabase_migrations table, as the CLI keeps it.
     await db.exec(`create schema if not exists supabase_migrations;
@@ -44,7 +44,7 @@ Deno.test({
     const [p1, p2, a, b, c, d, e, e2, e3a, e3b, f, g1, g2, hh] = rows;
     assertEquals(p1, [], 'P1: no unattributed takeover');
     assertEquals(p2, [], 'P2: no fabricated season in this database');
-    assertEquals(a.length, 8, 'A: eight crests migrations');
+    assertEquals(a.length, 9, 'A: nine crests migrations');
     assertEquals(b, [], 'B: every function ACL exactly as expected');
     assertEquals(c, [], 'C: no client privilege on the crest tables');
     assertEquals(d.length, 8);
@@ -59,10 +59,10 @@ Deno.test({
     assertEquals(f[0].schedule, '4,14,24,34,44,54 * * * *');
     assertEquals(g1.length, 1);
     assertEquals(g2, []);
-    assertEquals(hh.length, 6);
+    assertEquals(hh.length, 8);
     for (const r of hh) {
       assert(r.has_crest, `${r.proname} uses the crest helper`);
-      assert(r.proname === 'get_renewal_roster' ? r.result === 'jsonb' : /crest_id text\)?$/.test(r.result),
+      assert(['get_renewal_roster', 'get_home_league', 'get_portfolio_ledger'].includes(r.proname) ? r.result === 'jsonb' : /crest_id text\)?$/.test(r.result),
         `${r.proname} ends in its crest: ${r.result}`);
     }
 

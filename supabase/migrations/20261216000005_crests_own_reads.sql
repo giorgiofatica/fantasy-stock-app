@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (6/8): the caller's own collection, the reveal pair, and wearing one
+-- Crests (6/9): the caller's own collection, the reveal pair, and wearing one
 -- ============================================================================
 -- Plan: "A manager's collection is read by that manager only. The reveal is
 -- driven by which held crests have not been shown yet, and showing one marks it

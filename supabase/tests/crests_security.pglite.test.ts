@@ -176,6 +176,17 @@ Deno.test({
       assertEquals(await as('authenticated', X, () => q(`select * from public.get_home_summary()`)), []);
       assertEquals(await as('authenticated', X, () => q(`select worn_crest_id from user_profiles where id = $1`, [B])), []);
       await assertRejects(() => as('authenticated', X, () => q(`select public.league_participant_crest($1, $2)`, [L, B])), Error, 'permission denied');
+      // get_home_league and get_portfolio_ledger: the crest beside each name, from the same row as the name.
+      // get_home_league ranks from the league_standings table (the 1-argument ranking): give it the rows.
+      for (const u of [A, B, C, D]) await q(`insert into league_standings (league_id, user_id) values ($1, $2) on conflict do nothing`, [L, u]);
+      const hl = await as('authenticated', C, () => one(`select public.get_home_league($1) r`, [L]));
+      const st = Object.fromEntries(hl.r.standings.map((e: Row) => [e.user_id, e]));
+      assertEquals([st[B].crest_id, st[A].crest_id], ['champion', 'first_draft']);
+      assert(hl.r.standings.every((e: Row) => 'display_name' in e && 'crest_id' in e));
+      const pl = await as('authenticated', C, () => one(`select public.get_portfolio_ledger($1) r`, [L]));
+      const mem = Object.fromEntries(pl.r.members.map((e: Row) => [e.user_id, e]));
+      assertEquals([mem[B].crest_id, mem[A].crest_id], ['champion', 'first_draft']);
+      assertEquals(await as('authenticated', X, () => one(`select public.get_home_league($1) r`, [L])), { r: null });
       // Home: the caller's matchup carries both crests.
       const home = await as('authenticated', C, () => one(`select team1_crest_id, team2_crest_id from public.get_home_summary() where league_id = $1`, [L]));
       assert(home && 'team1_crest_id' in home);
@@ -197,6 +208,10 @@ Deno.test({
         { display_name: (await one(`select public.deleted_manager_label() l`)).l, crest_id: null });
       assertEquals((await one(`select frozen_crest_id f from league_members where league_id = $1 and user_id = $2`, [L, B])).f, null);
       assertEquals(await one(`select * from public.league_participant_mark($1, 'bot-3')`, [L]), { display_name: 'Dividend Dee', crest_id: null });
+      // ...and the two jsonb reads follow the same rule for the deleted seat (no crest beside the label).
+      const hl2 = await as('authenticated', C, () => one(`select public.get_home_league($1) r`, [L]));
+      const b2 = hl2.r.standings.find((e: Row) => e.user_id === B);
+      assertEquals([b2.display_name, b2.crest_id], [(await one(`select public.deleted_manager_label() l`)).l, null]);
     });
 
     await t.step('the name half is unchanged: league_participant_display_name == the 20261125000001 body', async () => {

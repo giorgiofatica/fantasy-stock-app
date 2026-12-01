@@ -67,3 +67,20 @@ Deno.test('20261216000006: grants restated for authenticated only, after every d
   }
   assertEquals((neu.match(/^drop function if exists/gm) ?? []).length, 5, 'five RETURNS TABLE reads are dropped and created');
 });
+
+Deno.test('20261216000007: get_home_league and get_portfolio_ledger are their sources plus only the marked crest key', async () => {
+  const neu = await readMigration('20261216000007_crests_more_name_reads.sql');
+  for (const [fn, file] of [['get_home_league', '20261126000000_get_home_league_result.sql'],
+    ['get_portfolio_ledger', '20261113000000_get_portfolio_ledger.sql']]) {
+    const a = bodyOf(await readMigration(file), fn), b = bodyOf(neu, fn);
+    // The added key moves a ',' / ')' onto the line before it, so both sides drop trailing ',' and ')'.
+    const strip = (x: string) => x.split('\n').filter((l) => !l.includes('20261216000007'))
+      .map((l) => l.replace(/[,)\s]+$/, '')).join('\n');
+    assertEquals(strip(b), strip(a), `${fn}: anything but the marked crest key changed`);
+    const added = b.split('\n').filter((l) => l.includes('20261216000007'));
+    assertEquals(added.length, 1, fn);
+    assert(/'crest_id',\s+dn\.crest_id/.test(added[0]), `${fn}: the crest comes from the SAME dn row as the name: ${added[0]}`);
+    assert(new RegExp(`revoke all on function public\\.${fn}\\(uuid\\) from public, anon, authenticated, service_role;`).test(neu));
+    assert(new RegExp(`grant execute on function public\\.${fn}\\(uuid\\) to authenticated;`).test(neu));
+  }
+});

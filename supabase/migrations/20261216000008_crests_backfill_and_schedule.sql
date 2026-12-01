@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (8/8): existing accounts, then the marker, then the schedule
+-- Crests (9/9): existing accounts, then the marker, then the schedule
 -- ============================================================================
 -- Plan: "Existing accounts get a starter and whatever their recorded history has
 -- earned, by the same function, run once for every league" (now: the standard

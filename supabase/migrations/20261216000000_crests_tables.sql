@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (1/8): the catalogue, the holdings, the takeover record, the award queue
+-- Crests (1/9): the catalogue, the holdings, the takeover record, the award queue
 -- ============================================================================
 -- Plan: docs/plans/2026-11-25-crests.md (workstream 3, the server), with
 -- "Settled during the build", "Amended 2026-11-25: the list is his, and it is
@@ -35,7 +35,7 @@
 --      (what it looked at, what it gave, what it held back and why) and the
 --      last error. Only the sweep writes it.
 --   6. crest_backfill: a one-row marker written by the LAST migration
---      (20261216000007) after the backfill. The sweep is a no-op without it,
+--      (20261216000008) after the backfill. The sweep is a no-op without it,
 --      so no award can be written before the backfill marks history as shown
 --      (ruling 6: an existing account gets one reveal, not a queue).
 --
@@ -48,7 +48,7 @@
 -- service_role is revoked too: every crest write is owner code (definer functions, the
 -- pg_cron sweep), so no edge function holding a service key needs these tables.
 --
--- PROVISIONAL TIMESTAMPS 20261216000000-07, after 20261215000000 (#646). Re-stamped from 20261213* on
+-- PROVISIONAL TIMESTAMPS 20261216000000-08, after 20261215000000 (#646). Re-stamped from 20261213* on
 -- 2026-11-30 so db push will take them: it refuses a file older than the newest applied version.
 -- ============================================================================
 
@@ -169,7 +169,7 @@ create table if not exists public.crest_backfill (
 );
 
 comment on table public.crest_backfill is
-  'Crests: one row once 20261216000007 has backfilled existing accounts. crest_award_sweep does nothing without it.';
+  'Crests: one row once 20261216000008 has backfilled existing accounts. crest_award_sweep does nothing without it.';
 
 -- ---- grants: no client role touches any of these tables ----------------------------------
 alter table public.crests                enable row level security;

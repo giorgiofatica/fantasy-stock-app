@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (4/8): award_crests(league), worked out from the record
+-- Crests (4/9): award_crests(league), worked out from the record
 -- ============================================================================
 -- Plan: docs/plans/2026-11-25-crests.md, "How it works": "Awards are worked out
 -- from the record, not fired as events. One function, given a league, reads what

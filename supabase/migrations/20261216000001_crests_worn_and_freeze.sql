@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (2/8): the worn crest, the avatar write closed, the leaver's frozen
+-- Crests (2/9): the worn crest, the avatar write closed, the leaver's frozen
 -- crest, and one helper for a manager's name AND crest
 -- ============================================================================
 -- Plan: docs/plans/2026-11-25-crests.md, "Settled during the build" ruling 7:

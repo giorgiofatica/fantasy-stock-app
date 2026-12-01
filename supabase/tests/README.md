@@ -930,7 +930,7 @@ losing `user_id` or `league_id`, execute granted to `authenticated`.
 
 Run: `deno test --frozen --allow-read --allow-env supabase/tests/draft_notice_context_active_seat.pglite.test.ts`
 
-## The crests suites (20261216000000 - 20261216000007)
+## The crests suites (20261216000000 - 20261216000008)
 
 The crests server (`docs/plans/2026-11-25-crests.md`, workstream 3). All run on the full chain through the
 shared fixtures in `crests_harness.ts` (users through the real signup trigger; a drafted matchup league with a
@@ -946,7 +946,7 @@ season row; `canonicalSeason`, whose expected crests are listed at the top of `c
   crest only beside the name in a shared league, the frozen leaver crest, the name half unchanged (the old
   body run beside the new one), the scrub cascade.
 - `crests_sweep.pglite.test.ts`: the backfill ORDER (the sweep is a no-op and unscheduled before
-  20261216000007), ruling 6's one reveal, enqueue, drain, a broken queue never failing scoring, a failing
+  20261216000008), ruling 6's one reveal, enqueue, drain, a broken queue never failing scoring, a failing
   league staying queued, backoff, the time budget, the standard crest top-up.
 - `crests_checks_sql.pglite.test.ts`: runs `docs/security/2026-12-16-crests-checks.sql` whole: every EXPECT,
   and the effect block's PASS with nothing kept.

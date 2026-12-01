@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (7/8): the worn crest travels with the name, in every read that
+-- Crests (7/9): the worn crest travels with the name, in every read that
 -- names a manager to the app
 -- ============================================================================
 -- Plan: "The reads that name a manager for the app return the name only today;

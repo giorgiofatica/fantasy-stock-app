@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (5/8): the enqueue triggers and the sweep (NOT scheduled here)
+-- Crests (5/9): the enqueue triggers and the sweep (NOT scheduled here)
 -- ============================================================================
 -- Plan: the award "is run after a week is scored, after a draft finishes, when
 -- playoffs are set and when a season completes; and a missed run is made good
@@ -21,7 +21,7 @@
 -- reaches a manager who bought their last one through the daily full pass.
 --
 -- THE SWEEP (crest_award_sweep), run by pg_cron as the owner. The schedule is
--- in 20261216000007, AFTER the backfill, and the sweep is a no-op until the
+-- in 20261216000008, AFTER the backfill, and the sweep is a no-op until the
 -- crest_backfill marker exists: db push applies these files one transaction at
 -- a time, and an award written before the backfill would reach existing
 -- accounts unrevealed (ruling 6: one reveal, not a queue).
@@ -201,6 +201,6 @@ $$;
 
 comment on function public.crest_award_sweep(int, interval) is
   'Crests: runs award_crests for queued leagues, then a daily full pass; tops up the standard crest. A no-op until '
-  'the crest_backfill marker exists. Owner only: pg_cron runs it (scheduled by 20261216000007).';
+  'the crest_backfill marker exists. Owner only: pg_cron runs it (scheduled by 20261216000008).';
 
 revoke all on function public.crest_award_sweep(int, interval) from public, anon, authenticated, service_role;

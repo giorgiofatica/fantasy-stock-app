@@ -1,5 +1,5 @@
 -- ============================================================================
--- Crests (3/8): the three records that must be made AT THE MOMENT
+-- Crests (3/9): the three records that must be made AT THE MOMENT
 -- ============================================================================
 -- docs/research/2026-11-25-crests-awards-feasibility-2.md: two crests cannot be
 -- worked out later from the record, and one fact the awards need is not
@@ -7,14 +7,14 @@
 --   1. standard: "an account is made". AFTER INSERT on user_profiles, the
 --      table the one writer (handle_new_user_profile, on auth.users) fills, so
 --      every way an account is made (Apple, Google, email) reaches it. It
---      grants the holding and wears it. Existing accounts: 20261216000007, and
+--      grants the holding and wears it. Existing accounts: 20261216000008, and
 --      the sweep tops up any live profile missing it.
 --   2. started_league: "you create a league". AFTER INSERT on leagues: the
 --      insert policy pins commissioner_id to the caller at that moment, and a
 --      later transfer or succession rewrites it, and a league deleted before
 --      its draft leaves nothing to read later. A renewal (previous_league_id
 --      set) is not starting a league (second report, Q2). Existing accounts:
---      20261216000007, only where the record shows exactly who created it.
+--      20261216000008, only where the record shows exactly who created it.
 --   3. league_seat_takeovers: AFTER INSERT on league_notifications for kind
 --      'seat_taken_over'. take_over_team writes that notice in the same
 --      transaction as the takeover, with subject_user_id = the new manager,

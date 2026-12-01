@@ -323,6 +323,33 @@ Deno.test({
       assert((await crestsOf(P)).includes('best_week'));
     });
 
+    await t.step('a manager on a bye is in the running for the best and the worst week; an unscored bye holds its week', async () => {
+      // process-week-results writes a bye's team1_gain as the manager's REAL weekly gain (index.ts:1046-1054), or
+      // refuses the row and leaves it NULL when that manager cannot be scored (index.ts:929-946). Both cases here.
+      const L = lid(19);
+      const [P, Q, R] = [121, 122, 123].map(uid);
+      for (const [u, n] of [[P, 'pyx'], [Q, 'qor'], [R, 'ram']]) await h.user(u, n);
+      await h.league(L, P, [P, Q, R]); // three teams: one bye a week
+      await h.game(L, { week: 1, t1: { u: P, g: 10 }, t2: { u: Q, g: 5 } });
+      await h.game(L, { week: 1, t1: { u: R, g: -500 } }); // R's bye: the worst week of week 1
+      await h.game(L, { week: 2, t1: { u: P, g: 30 }, t2: { u: R, g: 20 } });
+      await h.game(L, { week: 2, t1: { u: Q, g: 900 } }); // Q's bye: the best week of week 2
+      await h.game(L, { week: 3, t1: { u: Q, g: 1 }, t2: { u: R, g: 2 } });
+      await h.game(L, { week: 3, t1: { u: P, g: 0 }, scored: false }); // P's bye, refused by the scorer: NULL
+      const r = await award(L);
+      assertEquals((await one(`select week_number w from crest_holdings where user_id = $1 and crest_id = 'worst_week'`, [R])).w, 1,
+        'the bye manager had the worst week');
+      assertEquals((await one(`select week_number w from crest_holdings where user_id = $1 and crest_id = 'best_week'`, [Q])).w, 2,
+        'the bye manager had the best week');
+      assert(r.held_back.some((x: Row) => x.reason === 'week_incomplete' && x.week === 3 && x.scored === 1 && x.total === 2),
+        JSON.stringify(r.held_back));
+      assertEquals(await q(`select crest_id from crest_holdings where league_id = $1 and week_number = 3
+                              and crest_id in ('best_week', 'worst_week', 'biggest_margin', 'beat_first_place')`, [L]), [],
+        'no whole-week crest for a week whose bye is not scored');
+      // (R's week-3 win is its own scored row: first_week_won counts at once, by design.)
+      assertEquals(r.looked_at.complete_weeks, [1, 2]);
+    });
+
     await t.step('a manager mid-deletion (ledger row, profile not yet scrubbed) earns nothing', async () => {
       const L = lid(11);
       const [P, Q, R, S] = [31, 32, 33, 34].map(uid);
