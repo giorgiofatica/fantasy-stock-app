@@ -763,6 +763,13 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       may name one sale (point 10): the first to fill uses it. This is new server work
       before build 18: a `db push` and a deploy of `claims-run`. Told to him the same
       day, with the alternative he can choose in a word: always the oldest, unsaid.
+      **WHEN: after build 18** (he asked what the change does and its pros and cons,
+      was given three timings, now, after build 18, or not at all, and typed: "yes that
+      matches, do the server change after build 18"). So in build 18 a claim in an
+      equal-stakes league with more than one freed slot is paid by the oldest, as the
+      server does today, and the composer shows no choice of slot; the choice and the
+      server change come together afterwards. The guard on a skipped pick's stake (next
+      point) travels with that change, so it too is after build 18.
     - **A draft pick that was skipped is not money for a claim** (the same day). The
       app's Buy refuses to spend a skipped pick's stake ("an unfilled_slots count is
       never cash"), and the composer leaves it out to match. The server's funding rule

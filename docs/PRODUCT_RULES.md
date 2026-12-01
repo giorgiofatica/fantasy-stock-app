@@ -1906,6 +1906,13 @@ building anything, and don't reopen a rule without him.
       and gives a budget league as his example, so this does not change what a per-slot
       league does (the whole of a sale goes into the stock picked up, as ruled on
       2026-10-05). It only takes the explaining line away there too.
+      CONFIRMED 2026-12-01: shown the three formats side by side in the Planner's chat
+      (equal stakes: a buy spends the whole of one freed slot's cash, and no add can be
+      too dear; price tiers: one share, a buy must fit a free slot; budget cap: one
+      share, a sale's cash goes back to the budget), and asked whether that matches how
+      he thinks of them, he typed "yes that matches". So his "keep the difference, can't
+      pick up one that costs more" describes a budget league, and equal stakes is
+      unchanged.
     - It joins his standing rule against a heading with a grey explainer under it.
   - **The composer never offers "from your budget" beside a drop** (2026-12-01, typed in
     the Orchestrator's chat on the redrawn composer and relayed to the Planner). His
