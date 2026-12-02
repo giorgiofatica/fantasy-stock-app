@@ -178,7 +178,7 @@ Deno.serve(async (req) => {
           const cov = await supabase.from('market_calendar_coverage').select('covered_from, covered_through');
           const result = interpretExistingRead(cal, cov);
           if (!result.ok) {
-            console.error('existing-rows read failed or was incomplete:', cal.error?.message ?? cov.error?.message ??
+            console.error(`existing-rows read failed or was incomplete (${result.cause}):`, cal.error?.message ?? cov.error?.message ??
               `calendar rows=${Array.isArray(cal.data) ? cal.data.length : 'n/a'} count=${cal.count} coverage rows=${Array.isArray(cov.data) ? cov.data.length : 'n/a'}`);
           }
           return result;

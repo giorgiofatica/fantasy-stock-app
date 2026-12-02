@@ -30,9 +30,14 @@ export type FetchCalendarResult =
  * never an empty `existingDates`: "I could not look" must not read as "nothing is
  * there to lose".
  */
+/** Why a read was refused, so the status row alone says which check fired. */
+export type ExistingReadCause =
+  | 'calendar_error' | 'calendar_shape' | 'calendar_limit' | 'calendar_count' | 'calendar_row'
+  | 'coverage_error' | 'coverage_rows' | 'coverage_value' | 'coverage_missing';
+
 export type ReadExistingResult =
   | ({ ok: true } & Pick<PriorState, 'existingDates' | 'coverage'>)
-  | { ok: false; reason: 'existing_read_failed' };
+  | { ok: false; reason: 'existing_read_failed'; cause: ExistingReadCause };
 
 /**
  * Explicit page size for the existing-rows read. The window holds ~150 sessions in 210
@@ -61,30 +66,42 @@ export interface RawRead {
  *  - a count (count:'exact') that is missing or differs from the rows returned, which also
  *    catches a server-side max-rows below our limit;
  *  - a coverage read that errors, is not an array, holds more than one row (the table is
- *    one constant-TRUE-id row) or holds non-date values. NO coverage row on a CLEAN read
- *    is a first-ever run; a coverage read error is never that.
+ *    one constant-TRUE-id row) or holds non-date values. NO coverage row AND no stored
+ *    rows on a CLEAN read is a first-ever run; a coverage read error is never that, and
+ *    stored rows with no coverage row is refused (coverage_missing).
  */
 export function interpretExistingRead(
   cal: RawRead,
   cov: RawRead,
   limit: number = EXISTING_READ_LIMIT,
 ): ReadExistingResult {
-  const fail: ReadExistingResult = { ok: false, reason: 'existing_read_failed' };
-  if (cal.error || !Array.isArray(cal.data)) return fail;
-  if (cal.data.length >= limit) return fail;
-  if (typeof cal.count !== 'number' || cal.count !== cal.data.length) return fail;
+  const fail = (cause: ExistingReadCause): ReadExistingResult => ({ ok: false, reason: 'existing_read_failed', cause });
+  if (cal.error) return fail('calendar_error');
+  if (!Array.isArray(cal.data)) return fail('calendar_shape');
+  if (cal.data.length >= limit) return fail('calendar_limit');
+  // Strict: a null or missing count (no proof of completeness) never equals a length.
+  if (cal.count !== cal.data.length) return fail('calendar_count');
   const existingDates: string[] = [];
   for (const r of cal.data as Array<{ session_date?: unknown }>) {
-    if (typeof r?.session_date !== 'string' || !ISO_DATE.test(r.session_date)) return fail;
+    if (typeof r?.session_date !== 'string' || !ISO_DATE.test(r.session_date)) return fail('calendar_row');
     existingDates.push(r.session_date);
   }
-  if (cov.error || !Array.isArray(cov.data) || cov.data.length > 1) return fail;
-  if (cov.data.length === 0) return { ok: true, existingDates, coverage: null };
+  if (cov.error) return fail('coverage_error');
+  if (!Array.isArray(cov.data) || cov.data.length > 1) return fail('coverage_rows');
+  if (cov.data.length === 0) {
+    // A first-ever run has NO rows either. Stored rows with no coverage row is an
+    // inconsistent calendar (someone deleted the coverage row alone): reading it as
+    // "first-ever" would make every day "newly covered" and silently switch off
+    // session_added and the gap guard across the whole lookback. Recovery is a
+    // deliberate human step: empty the in-window rows too (then it IS first-ever).
+    if (existingDates.length > 0) return fail('coverage_missing');
+    return { ok: true, existingDates, coverage: null };
+  }
   const row = cov.data[0] as { covered_from?: unknown; covered_through?: unknown };
   if (
     typeof row?.covered_from !== 'string' || !ISO_DATE.test(row.covered_from) ||
     typeof row?.covered_through !== 'string' || !ISO_DATE.test(row.covered_through)
-  ) return fail;
+  ) return fail('coverage_value');
   return { ok: true, existingDates, coverage: { from: row.covered_from, through: row.covered_through } };
 }
 
@@ -108,6 +125,8 @@ export interface HttpResult {
 const ATTEMPT = 1;
 /** Closed weekdays named in the success message; the rest are counted. */
 const CLOSED_ADDED_NAMED = 10;
+/** Refused dates named in the failed status message; the rest are counted. */
+const REFUSED_NAMED = 10;
 
 function failed(reason: string, http: HttpResult): JobRun<HttpResult> {
   return { outcome: { status: 'failed', attempt: ATTEMPT, message: reason }, response: http };
@@ -135,7 +154,10 @@ export async function runCalendarRefresh(
     // NEVER fall through with an empty set: a failed read would turn every guard
     // that compares against what exists into a no-op.
     console.error('Calendar existing-rows read failed; applying nothing');
-    return failed('existing_read_failed', { status: 500, body: { ok: false, reason: 'existing_read_failed' } });
+    return failed(`existing_read_failed:${prior.cause}`, {
+      status: 500,
+      body: { ok: false, reason: 'existing_read_failed', cause: prior.cause },
+    });
   }
 
   const plan = planCalendarUpdate(fetched.raw, fromIso, throughIso, {
@@ -159,8 +181,14 @@ export async function runCalendarRefresh(
         console.error(`Calendar REFUSED (${plan.reason}) ${plan.refused.length - REFUSED_LIST_CAP} more days (${plan.refused.length} in all)`);
       }
       const first = plan.refused[0];
+      // Acting on a refusal means naming every date, and the status row outlives the
+      // response and the logs, so the first REFUSED_NAMED dates ride in the message.
+      const dates = plan.refused.length > 1
+        ? ` dates=${plan.refused.slice(0, REFUSED_NAMED).map((r) => r.date).join(',')}` +
+          (plan.refused.length > REFUSED_NAMED ? ` (+${plan.refused.length - REFUSED_NAMED} more)` : '')
+        : '';
       return failed(
-        `${plan.reason} days=${plan.refused.length} first=${first.open !== undefined ? shape(first) : first.date}`,
+        `${plan.reason} days=${plan.refused.length} first=${first.open !== undefined ? shape(first) : first.date}${dates}`,
         {
           status: 502,
           body: {

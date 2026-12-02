@@ -214,13 +214,13 @@ function raw(dates: string[]): unknown[] {
 Deno.test('the existing-rows read FAILS: 500, ONE failed existing_read_failed, apply never called (never "no existing rows")', async () => {
   let applied = 0;
   const { http, writes } = await drive({
-    readExisting: () => Promise.resolve({ ok: false, reason: 'existing_read_failed' }),
+    readExisting: () => Promise.resolve({ ok: false, reason: 'existing_read_failed', cause: 'calendar_error' }),
     applyCalendar: () => { applied++; return Promise.resolve({ error: null }); },
   });
   assertEquals(http.status, 500);
-  assertEquals(http.body, { ok: false, reason: 'existing_read_failed' });
+  assertEquals(http.body, { ok: false, reason: 'existing_read_failed', cause: 'calendar_error' });
   assertEquals(writes.map((w) => w[0]), ['running', 'failed']);
-  assertEquals(writes[1][1], 'existing_read_failed');
+  assertEquals(writes[1][1], 'existing_read_failed:calendar_error');
   assertEquals(applied, 0);
 });
 
@@ -263,7 +263,7 @@ Deno.test('two consecutive newly covered closed weekdays: 502, consecutive_gap, 
   });
   assertEquals(http.status, 502);
   assertEquals(http.body.reason, 'consecutive_gap');
-  assertEquals(writes[1][1], `consecutive_gap days=2 first=${gap[0]}`);
+  assertEquals(writes[1][1], `consecutive_gap days=2 first=${gap[0]} dates=${gap.join(',')}`);
   assertEquals(applied, 0);
 });
 
@@ -342,9 +342,10 @@ Deno.test('session_added: a closed weekday returning with a session → 502, nam
 
 const COV_ROW = { covered_from: '2026-06-09', covered_through: '2027-01-08' };
 const CAL = (n: number) => Array.from({ length: n }, (_, i) => ({ session_date: `2026-07-${String(i % 28 + 1).padStart(2, '0')}` }));
-const FAILED = { ok: false, reason: 'existing_read_failed' } as const;
 const read = (calData: unknown, count: number | null | undefined, cov: unknown, calError: unknown = null, covError: unknown = null) =>
   interpretExistingRead({ data: calData, error: calError, count }, { data: cov, error: covError });
+/** The cause a FAILED read names ('ok' when it did not fail). */
+const causeOf = (r: ReturnType<typeof read>) => r.ok ? 'ok' : `${r.reason}:${r.cause}`;
 
 Deno.test('interpretExistingRead: a complete read, with and without a coverage row', () => {
   assertEquals(read(CAL(3), 3, [COV_ROW]), {
@@ -354,40 +355,53 @@ Deno.test('interpretExistingRead: a complete read, with and without a coverage r
 });
 
 Deno.test('interpretExistingRead: an errored calendar read fails even if it carried data', () => {
-  assertEquals(read(CAL(3), 3, [COV_ROW], { message: 'boom' }), FAILED);
-  assertEquals(read(null, null, [COV_ROW], { message: 'boom' }), FAILED);
+  assertEquals(causeOf(read(CAL(3), 3, [COV_ROW], { message: 'boom' })), 'existing_read_failed:calendar_error');
+  assertEquals(causeOf(read(null, null, [COV_ROW], { message: 'boom' })), 'existing_read_failed:calendar_error');
 });
 
 Deno.test('interpretExistingRead: a coverage read ERROR is a failure, never "first-ever run"', () => {
-  assertEquals(read(CAL(3), 3, null, null, { message: 'boom' }), FAILED);
-  assertEquals(read(CAL(3), 3, [], null, { message: 'boom' }), FAILED, 'an error beside an empty array is still a failure');
+  assertEquals(causeOf(read(CAL(3), 3, null, null, { message: 'boom' })), 'existing_read_failed:coverage_error');
+  assertEquals(causeOf(read([], 0, [], null, { message: 'boom' })), 'existing_read_failed:coverage_error', 'an error beside an empty array is still a failure');
+});
+
+Deno.test('interpretExistingRead: stored rows with NO coverage row is refused (not a first-ever run)', () => {
+  assertEquals(causeOf(read(CAL(3), 3, [])), 'existing_read_failed:coverage_missing');
 });
 
 Deno.test('interpretExistingRead: rows == the explicit limit means CUT OFF → failed', () => {
-  assertEquals(read(CAL(EXISTING_READ_LIMIT), EXISTING_READ_LIMIT, [COV_ROW]), FAILED);
+  assertEquals(causeOf(read(CAL(EXISTING_READ_LIMIT), EXISTING_READ_LIMIT, [COV_ROW])), 'existing_read_failed:calendar_limit');
   assertEquals(read(CAL(EXISTING_READ_LIMIT - 1), EXISTING_READ_LIMIT - 1, [COV_ROW]).ok, true);
 });
 
 Deno.test('interpretExistingRead: a count that differs from the rows returned → failed (server max-rows below our limit)', () => {
-  assertEquals(read(CAL(100), 150, [COV_ROW]), FAILED);
-  assertEquals(read(CAL(150), 100, [COV_ROW]), FAILED);
+  assertEquals(causeOf(read(CAL(100), 150, [COV_ROW])), 'existing_read_failed:calendar_count');
+  assertEquals(causeOf(read(CAL(150), 100, [COV_ROW])), 'existing_read_failed:calendar_count');
 });
 
 Deno.test('interpretExistingRead: a MISSING count → failed (no way to prove the read was complete)', () => {
-  assertEquals(read(CAL(3), null, [COV_ROW]), FAILED);
-  assertEquals(read(CAL(3), undefined, [COV_ROW]), FAILED);
+  assertEquals(causeOf(read(CAL(3), null, [COV_ROW])), 'existing_read_failed:calendar_count');
+  assertEquals(causeOf(read(CAL(3), undefined, [COV_ROW])), 'existing_read_failed:calendar_count');
 });
 
 Deno.test('interpretExistingRead: a body that is not an array, or a row without a real date → failed', () => {
-  assertEquals(read({ message: 'x' }, 0, [COV_ROW]), FAILED);
-  assertEquals(read([{ session_date: 20260701 }], 1, [COV_ROW]), FAILED);
-  assertEquals(read([{ session_date: '2026-7-1' }], 1, [COV_ROW]), FAILED);
-  assertEquals(read([{}], 1, [COV_ROW]), FAILED);
+  assertEquals(causeOf(read({ message: 'x' }, 0, [COV_ROW])), 'existing_read_failed:calendar_shape');
+  assertEquals(causeOf(read([{ session_date: 20260701 }], 1, [COV_ROW])), 'existing_read_failed:calendar_row');
+  assertEquals(causeOf(read([{ session_date: '2026-7-1' }], 1, [COV_ROW])), 'existing_read_failed:calendar_row');
+  assertEquals(causeOf(read([{}], 1, [COV_ROW])), 'existing_read_failed:calendar_row');
 });
 
 Deno.test('interpretExistingRead: more than one coverage row, a non-array, or non-date values → failed', () => {
-  assertEquals(read(CAL(3), 3, [COV_ROW, COV_ROW]), FAILED);
-  assertEquals(read(CAL(3), 3, { covered_from: '2026-06-09' }), FAILED);
-  assertEquals(read(CAL(3), 3, [{ covered_from: 20260609, covered_through: '2027-01-08' }]), FAILED);
-  assertEquals(read(CAL(3), 3, [{ covered_from: '2026-06-09' }]), FAILED);
+  assertEquals(causeOf(read(CAL(3), 3, [COV_ROW, COV_ROW])), 'existing_read_failed:coverage_rows');
+  assertEquals(causeOf(read(CAL(3), 3, { covered_from: '2026-06-09' })), 'existing_read_failed:coverage_rows');
+  assertEquals(causeOf(read(CAL(3), 3, [{ covered_from: 20260609, covered_through: '2027-01-08' }])), 'existing_read_failed:coverage_value');
+  assertEquals(causeOf(read(CAL(3), 3, [{ covered_from: '2026-06-09' }])), 'existing_read_failed:coverage_value');
+  assertEquals(causeOf(read(CAL(3), 3, [{ covered_from: 'soon', covered_through: '2027-01-08' }])), 'existing_read_failed:coverage_value');
+  assertEquals(causeOf(read(CAL(3), 3, [{ covered_from: '2026-06-09', covered_through: '2027-1-8' }])), 'existing_read_failed:coverage_value');
+});
+
+Deno.test('a refusal names up to 10 dates in the status message and counts the rest', async () => {
+  const keep = plausibleDates().slice(40);
+  const removed = plausibleDates().slice(0, 40);
+  const { writes } = await drive({ fetchCalendar: () => Promise.resolve({ ok: true, raw: raw(keep) }) });
+  assertEquals(writes[1][1], `session_removed days=40 first=${removed[0]} dates=${removed.slice(0, 10).join(',')} (+30 more)`);
 });

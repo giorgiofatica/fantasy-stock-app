@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "fc9642b2ede5e4971c0df3c619aae810e9143d0c",
-    "commitShort": "fc9642b2",
+    "commit": "bbe463ff85b1ce4e174e2fbbf852106c7b911a32",
+    "commitShort": "bbe463ff",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/calendar-no-silent-holiday",
     "dirty": true,
@@ -11,10 +11,6 @@
       {
         "code": "M",
         "path": "supabase/functions/refresh-market-calendar/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/plan.test.ts"
       },
       {
         "code": "M",
@@ -29,15 +25,15 @@
         "path": "supabase/functions/refresh-market-calendar/run.ts"
       }
     ],
-    "timestamp": "2026-12-02T06:00:05Z",
-    "sourceHash": "sha256:88b03f0a2195765e23db5972eea4a06025a40966922c51f96fcf9f43c9014d44",
+    "timestamp": "2026-12-02T06:19:47Z",
+    "sourceHash": "sha256:b0d0d4f1c05fc702a511c1872233c3fed51305606354b71f643da6726134f85f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 23.6,
+    "ageHours": 23.9,
     "ageDays": 1,
     "staleAfterDays": 14,
     "stale": false,
@@ -1248,7 +1244,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 206
+        "lines": 197
       },
       "db": null,
       "declared": null,
@@ -1261,7 +1257,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/refresh-market-calendar/index.ts",
-        "line": 89
+        "line": 91
       }
     },
     {
@@ -16641,7 +16637,7 @@
       "protocol": "vendor-https",
       "payload": "https://paper-api.alpaca.markets/v2",
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:66"
+        "supabase/functions/refresh-market-calendar/index.ts:72"
       ]
     },
     {
@@ -16665,7 +16661,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('apply_market_calendar')",
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:198"
+        "supabase/functions/refresh-market-calendar/index.ts:189"
       ]
     },
     {
@@ -16721,7 +16717,7 @@
         "session_date"
       ],
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:172"
+        "supabase/functions/refresh-market-calendar/index.ts:175"
       ]
     },
     {
@@ -31265,7 +31261,7 @@
       "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
       "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
-      "supabase/functions/refresh-market-calendar/index.ts:198 -> apply_market_calendar",
+      "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:129 -> schedule_snapshot_retry",
       "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
@@ -31517,7 +31513,7 @@
       "supabase/functions/record-trade/index.ts:635 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
-      "supabase/functions/refresh-market-calendar/index.ts:172 -> market_calendar.select",
+      "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
       "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
       "supabase/functions/refresh-symbols/index.ts:171 -> symbols.upsert",
       "supabase/functions/snapshot-week-end/index.ts:193 -> trades.select",

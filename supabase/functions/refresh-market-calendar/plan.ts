@@ -94,6 +94,10 @@ export const REGULAR_CLOSES: readonly string[] = ['16:00', '13:00'];
  * consecutive closed weekdays. Empty, and adding a date is a deliberate edit + deploy,
  * never something a supplier response does by itself. Same pattern as REGULAR_CLOSES.
  *
+ * The list has no direction and no expiry. Remove an entry once its date has aged out of
+ * the 120-day lookback (a stale entry silently switches off the guards for that date);
+ * nothing prompts for that.
+ *
  * (A date this list does not cover refuses the whole batch: see the "WHY THE WHOLE
  * BATCH" note below. There is deliberately no holiday table; a single newly covered
  * weekday with no session is accepted as the supplier's own holiday.)
