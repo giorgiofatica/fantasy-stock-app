@@ -29,7 +29,13 @@
 // trusted via a bare await.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { runCalendarRefresh, type FetchCalendarResult } from './run.ts';
+import {
+  EXISTING_READ_LIMIT,
+  interpretExistingRead,
+  runCalendarRefresh,
+  type FetchCalendarResult,
+  type ReadExistingResult,
+} from './run.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 
@@ -159,6 +165,23 @@ Deno.serve(async (req) => {
             console.error('Alpaca calendar fetch threw:', e instanceof Error ? e.message : e);
             return { ok: false, reason: 'alpaca_fetch_error' };
           }
+        },
+        readExisting: async (f, t): Promise<ReadExistingResult> => {
+          // supabase-js resolves { data, error, count } and does NOT throw on a Postgres or
+          // PostgREST error (CLAUDE.md "success signals" #5). Explicit order and limit, and
+          // count:'exact', so interpretExistingRead can tell a complete read from a short
+          // one: a failed OR short read is a FAILED run that applies nothing, never "no
+          // existing rows".
+          const cal = await supabase.from('market_calendar').select('session_date', { count: 'exact' })
+            .gte('session_date', f).lte('session_date', t)
+            .order('session_date', { ascending: true }).limit(EXISTING_READ_LIMIT);
+          const cov = await supabase.from('market_calendar_coverage').select('covered_from, covered_through');
+          const result = interpretExistingRead(cal, cov);
+          if (!result.ok) {
+            console.error(`existing-rows read failed or was incomplete (${result.cause}):`, cal.error?.message ?? cov.error?.message ??
+              `calendar rows=${Array.isArray(cal.data) ? cal.data.length : 'n/a'} count=${cal.count} coverage rows=${Array.isArray(cov.data) ? cov.data.length : 'n/a'}`);
+          }
+          return result;
         },
         applyCalendar: async (f, t, sessions) => {
           // supabase-js resolves .rpc() to { data, error } and does NOT throw on a
