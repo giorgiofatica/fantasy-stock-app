@@ -16,7 +16,7 @@
  * monitoring query on cron_job_status reads the same word as net._http_response.
  */
 
-import { planCalendarUpdate } from './plan.ts';
+import { planCalendarUpdate, REFUSED_LIST_CAP } from './plan.ts';
 import type { JobRun } from '../_shared/run-job.ts';
 import type { CalendarSession } from './plan.ts';
 
@@ -65,6 +65,32 @@ export async function runCalendarRefresh(
 
   const plan = planCalendarUpdate(fetched.raw, fromIso, throughIso);
   if (!plan.ok) {
+    if (plan.refused && plan.refused.length > 0) {
+      // A window that is not a regular session. LOUD by construction: every refused
+      // day is logged, the terminal status is 'failed' (never 'success' with a
+      // refusal tucked in a field), and applyCalendar is never reached — so every
+      // existing market_calendar row and the coverage row stay untouched. See the
+      // "WHY THE WHOLE BATCH" note in plan.ts.
+      for (const r of plan.refused.slice(0, REFUSED_LIST_CAP)) {
+        console.error(`Calendar REFUSED a non-regular session: ${r.date} ${r.open}-${r.close}`);
+      }
+      if (plan.refused.length > REFUSED_LIST_CAP) {
+        console.error(`Calendar REFUSED ${plan.refused.length - REFUSED_LIST_CAP} more non-regular sessions (${plan.refused.length} in all)`);
+      }
+      const first = plan.refused[0];
+      return failed(
+        `${plan.reason} days=${plan.refused.length} first=${first.date} ${first.open}-${first.close}`,
+        {
+          status: 502,
+          body: {
+            ok: false,
+            reason: plan.reason,
+            refused_count: plan.refused.length,
+            refused: plan.refused.slice(0, REFUSED_LIST_CAP),
+          },
+        },
+      );
+    }
     console.error(`Calendar plan rejected: ${plan.reason}`);
     return failed(plan.reason, { status: 502, body: { ok: false, reason: plan.reason } });
   }

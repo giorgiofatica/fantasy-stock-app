@@ -543,6 +543,38 @@ Deno.test('refresh-market-calendar: an implausible 200 body → failed, nothing 
   assertEquals(fake.rpcs, []);
 });
 
+Deno.test('refresh-market-calendar: a widened (04:00-20:00) day → failed non_regular_session, apply_market_calendar never called', async () => {
+  const h = await load(RMC);
+  const fake = new Fake();
+  // The fixture is built from the window the handler REQUESTED (the fake reads the
+  // start/end query params), not from a second clock read here: across UTC midnight
+  // a separately computed window would hold an out-of-window row and the handler would
+  // answer row_outside_requested_window instead.
+  let widenedDays = 0;
+  alpaca(fake, (r) => {
+    const startIso = r.url.searchParams.get('start')!;
+    const endIso = r.url.searchParams.get('end')!;
+    const rows: unknown[] = [];
+    // The widened day is the day at weekday-position 100 of the window: weekdays only
+    // (a calendar has no weekend rows), so it always exists whatever day this runs.
+    let n = 0;
+    for (let d = new Date(startIso + 'T00:00:00Z'); d.toISOString().split('T')[0] <= endIso; d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+      const bad = n === 100;
+      if (bad) widenedDays++;
+      rows.push({ date: d.toISOString().split('T')[0], open: bad ? '04:00' : '09:30', close: bad ? '20:00' : '16:00' });
+      n++;
+    }
+    return new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 502);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message!.startsWith('non_regular_session days=1 first='), true);
+  assertEquals(fake.rpcs, [], 'the calendar was not touched');
+  assertEquals(widenedDays, 1, 'the fixture held exactly one widened day');
+});
+
 // Keep LAST: tests in a file run in order, so this restores the env they overrode.
 Deno.test('restore the environment this file overrode', () => {
   for (const [k, v] of SAVED_ENV) { if (v === undefined) Deno.env.delete(k); else Deno.env.set(k, v); }
