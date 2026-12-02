@@ -30,16 +30,43 @@ export interface CalendarSession {
   close_et: string;     // HH:MM
 }
 
-/** A day whose supplied window is not a regular session, as the supplier sent it. */
+/**
+ * A day a refusal names. `open`/`close` are present when the supplier SENT a window
+ * for the day (non_regular_session, weekend_session) and absent when the day is one
+ * the supplier did not send (session_removed, consecutive_gap).
+ */
 export interface RefusedDay {
   date: string;
-  open: string;
-  close: string;
+  open?: string;
+  close?: string;
 }
 
 export type PlanResult =
-  | { ok: true; sessions: CalendarSession[] }
+  | {
+    ok: true;
+    sessions: CalendarSession[];
+    /** Newly covered weekdays the supplier sent no session for (accepted as its holidays), ascending. */
+    closedWeekdaysAdded: string[];
+  }
   | { ok: false; reason: string; refused?: RefusedDay[] };
+
+/**
+ * What the calendar looks like BEFORE this run writes, read by the caller. It is a
+ * required argument on purpose: a planner that could be called without it would
+ * skip the removal and gap guards and fail open.
+ */
+export interface PriorState {
+  /** session_date of every market_calendar row currently inside [from, through]. */
+  existingDates: readonly string[];
+  /**
+   * The previous run's coverage row, or null when the table has none (a first-ever
+   * run). The coverage row is replaced wholesale each refresh, so it states exactly
+   * what the last run vouched for: a day outside it is covered for the FIRST time.
+   */
+  coverage: { from: string; through: string } | null;
+  /** Test seam. Production leaves it unset and ACKNOWLEDGED_CLOSURES applies. */
+  acknowledged?: readonly string[];
+}
 
 /**
  * THE REGULAR-SESSION RULE. Every reader of "is the market open" (the trade gate,
@@ -59,6 +86,20 @@ export type PlanResult =
 export const REGULAR_OPEN = '09:30';
 export const REGULAR_CLOSES: readonly string[] = ['16:00', '13:00'];
 
+/**
+ * ACKNOWLEDGED CLOSURES: dates for which a person has confirmed the supplier's CURRENT
+ * answer (a national day of mourning, a storm closure, a reopened day). One list serves
+ * both directions: such a date may LEAVE (a row exists and the response omits it), may
+ * ARRIVE (it was closed and the response now sends a session), and may sit in a run of
+ * consecutive closed weekdays. Empty, and adding a date is a deliberate edit + deploy,
+ * never something a supplier response does by itself. Same pattern as REGULAR_CLOSES.
+ *
+ * (A date this list does not cover refuses the whole batch: see the "WHY THE WHOLE
+ * BATCH" note below. There is deliberately no holiday table; a single newly covered
+ * weekday with no session is accepted as the supplier's own holiday.)
+ */
+export const ACKNOWLEDGED_CLOSURES: readonly string[] = [];
+
 /** Cap on the refused days echoed in a response/log line (the count is never capped). */
 export const REFUSED_LIST_CAP = 20;
 
@@ -72,6 +113,25 @@ const TIME_RE = /^\d{2}:\d{2}$/;
  * a year-end) without masking a truly broken/sparse response.
  */
 const MIN_SESSIONS_PER_30_DAYS = 15;
+
+/** A real calendar date: JS rolls 2026-02-30 over to March, so round-trip it. */
+function isRealDate(iso: string): boolean {
+  if (!DATE_RE.test(iso)) return false;
+  const t = Date.parse(iso + 'T00:00:00Z');
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === iso;
+}
+
+/** Saturday or Sunday, from the ISO date alone with UTC arithmetic (no local zone). */
+function isWeekend(iso: string): boolean {
+  const dow = new Date(iso + 'T00:00:00Z').getUTCDay();
+  return dow === 0 || dow === 6;
+}
+
+function nextDay(iso: string): string {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 
 function daysBetween(fromIso: string, throughIso: string): number {
   const from = new Date(fromIso + 'T00:00:00Z').getTime();
@@ -88,7 +148,16 @@ function daysBetween(fromIso: string, throughIso: string): number {
  *   - any row missing or malforming its date/open/close fields;
  *   - ANY day whose window is not a regular session (see REGULAR_OPEN /
  *     REGULAR_CLOSES), with EVERY such day listed in `refused`;
+ *   - ANY Saturday/Sunday row (weekend_session);
+ *   - the same date sent twice (duplicate_session_date);
+ *   - ANY existing session day the response omits (session_removed), unless
+ *     acknowledged;
+ *   - ANY weekday inside the previous coverage that has no row and now arrives WITH a
+ *     session (session_added), unless acknowledged;
+ *   - a run of 2+ consecutive closed weekdays that touches newly covered ground
+ *     (consecutive_gap), unless the whole run is acknowledged;
  *   - a session count implausibly low for the requested window.
+ * Checked in exactly that order; each refuses before anything is written.
  *
  * WHY THE WHOLE BATCH, NOT JUST THE BAD DAY (the partial-state rule): the write
  * path, public.apply_market_calendar, DELETEs every row in [from, through],
@@ -109,8 +178,9 @@ export function planCalendarUpdate(
   raw: unknown,
   fromIso: string,
   throughIso: string,
+  prior: PriorState,
 ): PlanResult {
-  if (!DATE_RE.test(fromIso) || !DATE_RE.test(throughIso) || throughIso < fromIso) {
+  if (!isRealDate(fromIso) || !isRealDate(throughIso) || throughIso < fromIso) {
     return { ok: false, reason: 'invalid_window' };
   }
   if (!Array.isArray(raw)) {
@@ -119,11 +189,12 @@ export function planCalendarUpdate(
 
   const sessions: CalendarSession[] = [];
   const refused: RefusedDay[] = [];
+  const weekend: RefusedDay[] = [];
   for (const row of raw as RawCalendarDay[]) {
     const d = row?.date;
     const o = row?.open;
     const c = row?.close;
-    if (typeof d !== 'string' || !DATE_RE.test(d)) {
+    if (typeof d !== 'string' || !isRealDate(d)) {
       return { ok: false, reason: 'malformed_row_date' };
     }
     if (typeof o !== 'string' || !TIME_RE.test(o)) {
@@ -148,13 +219,92 @@ export function planCalendarUpdate(
       refused.push({ date: d, open: o, close: c });
       continue;
     }
+    if (isWeekend(d)) {
+      weekend.push({ date: d, open: o, close: c });
+      continue;
+    }
     sessions.push({ session_date: d, open_et: o, close_et: c });
   }
 
-  // Before the density check: a widened window is the more informative reason than
-  // "sparse", and a batch with a refused day is never written either way.
+  // Reason order is fixed (see the doc above). A widened window is the more
+  // informative reason than "sparse", and a batch with a refused day is never
+  // written either way.
   if (refused.length > 0) {
     return { ok: false, reason: 'non_regular_session', refused };
+  }
+  if (weekend.length > 0) {
+    return { ok: false, reason: 'weekend_session', refused: weekend };
+  }
+
+  // The same date twice would fail apply's primary key and roll back as apply_failed;
+  // say so here, by name, before anything else is compared.
+  const seen = new Set<string>();
+  const dupes = new Set<string>();
+  for (const sess of sessions) {
+    if (seen.has(sess.session_date)) dupes.add(sess.session_date);
+    seen.add(sess.session_date);
+  }
+  if (dupes.size > 0) {
+    return { ok: false, reason: 'duplicate_session_date', refused: [...dupes].sort().map((date) => ({ date })) };
+  }
+
+  const acknowledged = new Set(prior.acknowledged ?? ACKNOWLEDGED_CLOSURES);
+  // The two sets every guard below compares, DAY by DAY (never by count).
+  const incoming = new Set(sessions.map((s) => s.session_date));
+  const existing = new Set(prior.existingDates.filter((d) => d >= fromIso && d <= throughIso));
+  // "Newly covered" is defined by the previous coverage RANGE, at either end: any date in
+  // this window outside [coverage.from, coverage.through], or every date when the
+  // coverage read was clean and there is no row (a first-ever run). Never "the last day".
+  const cov = prior.coverage;
+  const isNew = (d: string) => cov === null || d < cov.from || d > cov.through;
+
+  // (a) An EXISTING day never leaves by omission: the window reaches 120 days back,
+  // and the DELETE would otherwise drop a past session the snapshot jobs' week math
+  // reads, with a missing weekday then reading as a holiday.
+  const removed = [...existing].filter((d) => !incoming.has(d) && !acknowledged.has(d)).sort();
+  if (removed.length > 0) {
+    return { ok: false, reason: 'session_removed', refused: removed.map((date) => ({ date })) };
+  }
+
+  // (a') The mirror: a weekday INSIDE the previous coverage that had no row (a closed
+  // day the earlier run accepted) must not come back WITH a session unannounced; that
+  // moves a past week-window cut the same way a removal does. Newly covered days have
+  // no previous answer to contradict, and weekends were refused above.
+  const reopened = [...incoming].filter((d) => !existing.has(d) && !isNew(d) && !acknowledged.has(d)).sort();
+  if (reopened.length > 0) {
+    return { ok: false, reason: 'session_added', refused: reopened.map((date) => ({ date })) };
+  }
+
+  // (b) Days covered for the FIRST time have no existing row to protect, and there is
+  // no holiday table. So: a single newly covered weekday with no session is accepted
+  // as the supplier's holiday; a run of 2+ consecutive missing weekdays that touches
+  // newly covered ground is refused (a person overrides via ACKNOWLEDGED_CLOSURES).
+  // A run lying wholly inside the previous coverage was already accepted by an
+  // earlier run and is not re-judged, or it would refuse every daily run until it
+  // aged out of the lookback. Weekends neither extend nor break a run.
+  // Known edge: a two-day emergency closure that straddles `through` is seen clipped on
+  // its first day (one closed weekday, accepted and named) and refused only on the next
+  // run, when the second day joins it. The real NYSE calendar has no such run.
+  const gapDays: RefusedDay[] = [];
+  const closedAdded: string[] = [];
+  let run: string[] = [];
+  const closeRun = () => {
+    // A run wholly on the acknowledged list contributes nothing here: only its
+    // unacknowledged days are named, and a person must list the whole run.
+    if (run.length >= 2 && run.some(isNew)) {
+      for (const d of run) if (!acknowledged.has(d)) gapDays.push({ date: d });
+    }
+    run = [];
+  };
+  for (let d = fromIso; d <= throughIso; d = nextDay(d)) {
+    if (isWeekend(d)) continue;
+    if (incoming.has(d)) { closeRun(); continue; }
+    run.push(d);
+    if (isNew(d) && !acknowledged.has(d)) closedAdded.push(d);
+  }
+  closeRun();
+  if (gapDays.length > 0) {
+    return { ok: false, reason: 'consecutive_gap', refused: gapDays };
   }
 
   const windowDays = daysBetween(fromIso, throughIso);
@@ -163,5 +313,5 @@ export function planCalendarUpdate(
     return { ok: false, reason: `sparse_response:${sessions.length}_of_min_${minExpected}` };
   }
 
-  return { ok: true, sessions };
+  return { ok: true, sessions, closedWeekdaysAdded: closedAdded };
 }

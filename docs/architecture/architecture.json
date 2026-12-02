@@ -2,27 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f1f10ab4673d317ef15a8ed8ac846ac016c2d6b4",
-    "commitShort": "f1f10ab4",
+    "commit": "fc9642b2ede5e4971c0df3c619aae810e9143d0c",
+    "commitShort": "fc9642b2",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/g1-strict-price",
+    "branch": "fix/calendar-no-silent-holiday",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
+        "path": "supabase/functions/refresh-market-calendar/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-market-calendar/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-market-calendar/plan.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-market-calendar/run.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-market-calendar/run.ts"
       }
     ],
-    "timestamp": "2026-12-01T19:51:48Z",
-    "sourceHash": "sha256:bc5b934504f740044c9f57cedfc44d3b0cd88d5c5174122115b7e9f1b8ba071d",
+    "timestamp": "2026-12-02T06:00:05Z",
+    "sourceHash": "sha256:88b03f0a2195765e23db5972eea4a06025a40966922c51f96fcf9f43c9014d44",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 13.4,
-    "ageDays": 0.6,
+    "ageHours": 23.6,
+    "ageDays": 1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -1232,7 +1248,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 174
+        "lines": 206
       },
       "db": null,
       "declared": null,
@@ -1245,7 +1261,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/refresh-market-calendar/index.ts",
-        "line": 85
+        "line": 89
       }
     },
     {
@@ -16649,7 +16665,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('apply_market_calendar')",
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:166"
+        "supabase/functions/refresh-market-calendar/index.ts:198"
       ]
     },
     {
@@ -16691,6 +16707,36 @@
       "columns": [],
       "callSites": [
         "supabase/functions/_shared/job-status-io.ts:99"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.refresh-market-calendar->tbl.market_calendar",
+      "from": "fn.refresh-market-calendar",
+      "to": "tbl.market_calendar",
+      "protocol": "postgrest-select",
+      "payload": ".from('market_calendar').select('session_date')",
+      "columns": [
+        "session_date"
+      ],
+      "callSites": [
+        "supabase/functions/refresh-market-calendar/index.ts:172"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.refresh-market-calendar->tbl.market_calendar_coverage",
+      "from": "fn.refresh-market-calendar",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "postgrest-select",
+      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
+      "columns": [
+        "covered_from, covered_through"
+      ],
+      "callSites": [
+        "supabase/functions/refresh-market-calendar/index.ts:178"
       ]
     },
     {
@@ -31025,7 +31071,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 418,
-    "edges": 998,
+    "edges": 1000,
     "flows": 7,
     "drift": 43,
     "driftHigh": 0,
@@ -31219,7 +31265,7 @@
       "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
       "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
-      "supabase/functions/refresh-market-calendar/index.ts:166 -> apply_market_calendar",
+      "supabase/functions/refresh-market-calendar/index.ts:198 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:129 -> schedule_snapshot_retry",
       "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
@@ -31471,6 +31517,8 @@
       "supabase/functions/record-trade/index.ts:635 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
+      "supabase/functions/refresh-market-calendar/index.ts:172 -> market_calendar.select",
+      "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
       "supabase/functions/refresh-symbols/index.ts:171 -> symbols.upsert",
       "supabase/functions/snapshot-week-end/index.ts:193 -> trades.select",
       "supabase/functions/snapshot-week-end/index.ts:220 -> matchups.select",
