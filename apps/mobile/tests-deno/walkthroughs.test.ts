@@ -22,7 +22,6 @@ import { COPY } from '../lib/money/moneyCopy.ts';
 import { TIPS, type TipStored } from '../lib/shell/firstTimeTipPolicy.ts';
 import {
   NEW_LINES,
-  PENDING_TRADING_HOURS,
   PICTURE_INFO,
   WALKTHROUGH_TITLE,
   needsSlotRead,
@@ -114,29 +113,28 @@ const STOCKS_CLAIM = 'After the close, + makes a claim. Claims fill at the next 
 const SELL_OPEN = 'Sell any time the market’s open.';
 
 Deno.test('the nine new lines are exactly as on the board', () => {
-  assertEquals(PENDING_TRADING_HOURS.buy, STOCKS_BUY);
-  assertEquals(PENDING_TRADING_HOURS.claim, STOCKS_CLAIM);
-  assertEquals(PENDING_TRADING_HOURS.sellOpen, SELL_OPEN);
+  assertEquals(NEW_LINES.buy, STOCKS_BUY);
+  assertEquals(NEW_LINES.claim, STOCKS_CLAIM);
+  assertEquals(NEW_LINES.sellOpen, SELL_OPEN);
   assertEquals(NEW_LINES.dropBudget, 'Not enough budget? Drop a stock to free its cash.');
   assertEquals(NEW_LINES.dropTiers, 'No free slot it fits? Drop a stock from one it fits.');
   assertEquals(NEW_LINES.dropEqual, 'Every slot full? Drop a stock. Its whole sale goes into the new one.');
   assertEquals(NEW_LINES.category, 'Some slots also take only one category.');
   assertEquals(NEW_LINES.saleBudget, 'A sale puts its cash back in your budget.');
   assertEquals(NEW_LINES.saleTiers, 'A sale frees its slot for another stock in that range.');
-  assertEquals(Object.keys(PENDING_TRADING_HOURS).length + Object.keys(NEW_LINES).length, 9);
+  assertEquals(Object.keys(NEW_LINES).length, 9);
 });
 
-Deno.test('the three lines that say when the market is open are flagged and live in ONE place', () => {
+Deno.test('the three lines that name the market being open are written once, in NEW_LINES, and name no clock time', () => {
   const src = SOURCES['lib/game/walkthroughs.ts'];
-  const block = src.slice(src.indexOf('export const PENDING_TRADING_HOURS'), src.indexOf('} as const;', src.indexOf('export const PENDING_TRADING_HOURS')));
-  assert(/trading-hours decision/i.test(src.slice(src.indexOf('PENDING THE TRADING-HOURS DECISION'))), 'marked as pending the decision');
+  assertFalse(/PENDING|trading-hours decision/i.test(src), 'no pending flag is left');
   for (const line of [STOCKS_BUY, STOCKS_CLAIM, SELL_OPEN]) {
     assertEquals(src.split(line).length - 1, 1, `"${line}" is written once in walkthroughs.ts`);
-    assert(block.includes(line), `"${line}" sits in PENDING_TRADING_HOURS`);
+    assertFalse(/\d:\d\d|\b(AM|PM|ET)\b/.test(line), `"${line}" names no clock time`);
     // And nowhere else in the app's source.
     for (const [path, text] of Object.entries(SOURCES)) {
       if (path === 'lib/game/walkthroughs.ts') continue;
-      assertFalse(text.includes(line), `${path} repeats a flagged line`);
+      assertFalse(text.includes(line), `${path} repeats a walkthrough line`);
     }
   }
 });

@@ -12,9 +12,9 @@
  *   - The GATE (walkthroughGate) decides open / wait / never. A failed read is "never", an unread one is "wait".
  *
  * Words: every APPROVED line is IMPORTED from where it lives (infoPopups LINE_*, the two tips, moneyCopy), so it is
- * the same string by reference and cannot drift. The NINE new lines are written once, here, as on the board.
- * THREE of those nine say when the market is open, and wait on Giorgio's trading-hours decision: they live in ONE
- * block, PENDING_TRADING_HOURS, and nowhere else.
+ * the same string by reference and cannot drift. The NINE new lines are written once, here, as on the board (NEW_LINES).
+ * Three of them say "open" and "the close" (buy, claim, sellOpen): they name no clock time, so they mean the trading window
+ * whatever its hours are (the Planner's ruling, 2026-12-02: they stand as written).
  */
 import { LINE_CAP, LINE_EQUAL, LINE_MATCHUP, LINE_TIERS, type InfoKey } from './infoPopups';
 import { COPY } from '../money/moneyCopy';
@@ -79,22 +79,15 @@ export const WALKTHROUGH_TITLE: Record<WalkthroughScreen, string> = {
   portfolio: 'Portfolio',
 };
 
-/**
- * PENDING THE TRADING-HOURS DECISION. These three lines say WHEN the market is open, and the exchanges may extend their
- * hours (research in progress; PRODUCT_RULES "Trading"). They are built as drawn on the board and are not final: when the
- * answer lands, this is the one place to change them.
- */
-export const PENDING_TRADING_HOURS = {
+/** The nine new lines, as on the board (Giorgio strikes any he dislikes in the next copy summary). buy, claim and sellOpen name no
+ * clock time: "open" and "the close" mean the trading window whatever its hours are (the Planner's ruling, 2026-12-02). */
+export const NEW_LINES = {
   /** Stocks page 1. */
   buy: 'While the market’s open, tap + to buy.',
   /** Stocks page 2. */
   claim: 'After the close, + makes a claim. Claims fill at the next open, in waiver order.',
   /** Portfolio page 2. */
   sellOpen: 'Sell any time the market’s open.',
-} as const;
-
-/** The other six new lines, as on the board (built; Giorgio strikes any he dislikes in the next copy summary). */
-export const NEW_LINES = {
   dropBudget: 'Not enough budget? Drop a stock to free its cash.',
   dropTiers: 'No free slot it fits? Drop a stock from one it fits.',
   dropEqual: 'Every slot full? Drop a stock. Its whole sale goes into the new one.',
@@ -112,8 +105,8 @@ const SALE_EQUAL_LINE = COPY.aSlotHoldsOneStock;
 // ── The pages ───────────────────────────────────────────────────────────────────────────────────────────────────
 const p = (picture: WalkthroughPicture, ...lines: string[]): WalkthroughPage => ({ lines, picture });
 
-const BUY = p('buy', PENDING_TRADING_HOURS.buy);
-const CLAIM = p('claim', PENDING_TRADING_HOURS.claim);
+const BUY = p('buy', NEW_LINES.buy);
+const CLAIM = p('claim', NEW_LINES.claim);
 
 /** Stocks: pages 1 and 2 are the same in every format; page 3 (what you drop) and page 4 (your league's rule) differ. */
 const STOCKS: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage[]> = {
@@ -135,7 +128,7 @@ const DRAFT: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage
 const MATCHUP: readonly WalkthroughPage[] = [p('week', WEEK_LINE), p('match', LINE_MATCHUP)];
 
 /** Portfolio: page 1 is what a sale does in your format (it differs); page 2 is only about when you can sell. Category slots do not change it. */
-const SELL = p('buy', PENDING_TRADING_HOURS.sellOpen);
+const SELL = p('buy', NEW_LINES.sellOpen);
 const PORTFOLIO: Record<'budget' | 'tiers' | 'equal', readonly WalkthroughPage[]> = {
   budget: [p('saleBudget', NEW_LINES.saleBudget), SELL],
   tiers: [p('saleTiers', NEW_LINES.saleTiers), SELL],
