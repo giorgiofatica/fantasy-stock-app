@@ -2,74 +2,54 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b17ab6b21e24d6748122a38927bc910cc037dc92",
-    "commitShort": "b17ab6b2",
+    "commit": "cd8b7f881366da08156a281cb1e69a2e59cf3cf5",
+    "commitShort": "cd8b7f88",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/(tabs)/league.tsx"
+        "path": "supabase/functions/claims-run/deps.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/claims-run/open-price.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/claims-run/open-price.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ActivityList.tsx"
+        "path": "supabase/functions/refresh-market-calendar/index.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
+        "path": "supabase/functions/refresh-market-calendar/plan.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+        "path": "supabase/functions/refresh-market-calendar/plan.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/activity/activity.ts"
+        "path": "supabase/functions/refresh-market-calendar/run.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/activity/activityApi.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/claims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/composer.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/copy.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-activity.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/claims-paying-slot.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-money.test.ts"
+        "path": "supabase/functions/refresh-market-calendar/run.ts"
       }
     ],
-    "timestamp": "2026-12-02T20:28:04Z",
-    "sourceHash": "sha256:1e80ffe9bd179c4a4f404d1409ca761cf8616025d82d7d86bd409eb7a280342d",
+    "timestamp": "2026-12-02T20:32:27Z",
+    "sourceHash": "sha256:7526cb08b7d17a07c343430ce27646b12dd73b0dd9b66871432e3152ef3e8b0f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 38,
+    "ageHours": 38.1,
     "ageDays": 1.6,
     "staleAfterDays": 14,
     "stale": false,
@@ -674,11 +654,13 @@
         "localModules": [
           "deps.ts",
           "handler.ts",
+          "open-price.ts",
           "plan.ts",
           "run.ts"
         ],
         "tests": [
           "handler.test.ts",
+          "open-price.test.ts",
           "plan.test.ts",
           "run.test.ts"
         ],
@@ -1280,7 +1262,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 174
+        "lines": 197
       },
       "db": null,
       "declared": null,
@@ -1293,7 +1275,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/refresh-market-calendar/index.ts",
-        "line": 85
+        "line": 91
       }
     },
     {
@@ -14968,6 +14950,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.claims-run->ext.alpaca-data",
+      "from": "fn.claims-run",
+      "to": "ext.alpaca-data",
+      "protocol": "vendor-https",
+      "payload": "https://data.alpaca.markets/v2",
+      "callSites": [
+        "supabase/functions/claims-run/open-price.ts:31"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.claims-run->mod.claims-run/deps",
       "from": "fn.claims-run",
       "to": "mod.claims-run/deps",
@@ -15010,7 +15004,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_day')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:57"
+        "supabase/functions/claims-run/deps.ts:61"
       ]
     },
     {
@@ -15022,7 +15016,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_state')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:74"
+        "supabase/functions/claims-run/deps.ts:78"
       ]
     },
     {
@@ -15090,7 +15084,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:95"
+        "supabase/functions/claims-run/deps.ts:99"
       ]
     },
     {
@@ -15105,7 +15099,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:115"
+        "supabase/functions/claims-run/deps.ts:119"
       ]
     },
     {
@@ -15118,7 +15112,7 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:84"
+        "supabase/functions/claims-run/deps.ts:88"
       ]
     },
     {
@@ -15133,7 +15127,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:89"
+        "supabase/functions/claims-run/deps.ts:93"
       ]
     },
     {
@@ -15148,7 +15142,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:104"
+        "supabase/functions/claims-run/deps.ts:108"
       ]
     },
     {
@@ -16724,7 +16718,7 @@
       "protocol": "vendor-https",
       "payload": "https://paper-api.alpaca.markets/v2",
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:66"
+        "supabase/functions/refresh-market-calendar/index.ts:72"
       ]
     },
     {
@@ -16748,7 +16742,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('apply_market_calendar')",
       "callSites": [
-        "supabase/functions/refresh-market-calendar/index.ts:166"
+        "supabase/functions/refresh-market-calendar/index.ts:189"
       ]
     },
     {
@@ -16790,6 +16784,36 @@
       "columns": [],
       "callSites": [
         "supabase/functions/_shared/job-status-io.ts:99"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.refresh-market-calendar->tbl.market_calendar",
+      "from": "fn.refresh-market-calendar",
+      "to": "tbl.market_calendar",
+      "protocol": "postgrest-select",
+      "payload": ".from('market_calendar').select('session_date')",
+      "columns": [
+        "session_date"
+      ],
+      "callSites": [
+        "supabase/functions/refresh-market-calendar/index.ts:175"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.refresh-market-calendar->tbl.market_calendar_coverage",
+      "from": "fn.refresh-market-calendar",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "postgrest-select",
+      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
+      "columns": [
+        "covered_from, covered_through"
+      ],
+      "callSites": [
+        "supabase/functions/refresh-market-calendar/index.ts:178"
       ]
     },
     {
@@ -31250,7 +31274,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 421,
-    "edges": 1009,
+    "edges": 1012,
     "flows": 7,
     "drift": 43,
     "driftHigh": 0,
@@ -31259,7 +31283,7 @@
   },
   "sourceIndex": {
     "edgeFunctions": [
-      "claims-run[deps.ts,handler.ts,plan.ts,run.ts]",
+      "claims-run[deps.ts,handler.ts,open-price.ts,plan.ts,run.ts]",
       "delete-account[run.ts]",
       "draft-autopick-sweep[]",
       "draft-control[rules.ts]",
@@ -31411,8 +31435,8 @@
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
       "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
-      "supabase/functions/claims-run/deps.ts:57 -> claims_run_day",
-      "supabase/functions/claims-run/deps.ts:74 -> claims_run_state",
+      "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
+      "supabase/functions/claims-run/deps.ts:78 -> claims_run_state",
       "supabase/functions/delete-account/index.ts:47 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:50 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:89 -> check_and_bump_rate_limit",
@@ -31450,7 +31474,7 @@
       "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
       "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
-      "supabase/functions/refresh-market-calendar/index.ts:166 -> apply_market_calendar",
+      "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:129 -> schedule_snapshot_retry",
       "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
@@ -31639,11 +31663,11 @@
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
       "supabase/functions/_shared/turn-lease.ts:78 -> draft_turn_leases.delete",
-      "supabase/functions/claims-run/deps.ts:104 -> trades.select",
-      "supabase/functions/claims-run/deps.ts:115 -> league_draft_slots.select",
-      "supabase/functions/claims-run/deps.ts:84 -> leagues.select",
-      "supabase/functions/claims-run/deps.ts:89 -> matchups.select",
-      "supabase/functions/claims-run/deps.ts:95 -> drafts.select",
+      "supabase/functions/claims-run/deps.ts:108 -> trades.select",
+      "supabase/functions/claims-run/deps.ts:119 -> league_draft_slots.select",
+      "supabase/functions/claims-run/deps.ts:88 -> leagues.select",
+      "supabase/functions/claims-run/deps.ts:93 -> matchups.select",
+      "supabase/functions/claims-run/deps.ts:99 -> drafts.select",
       "supabase/functions/delete-account/index.ts:71 -> rate_limit_counters.select",
       "supabase/functions/draft-control/index.ts:174 -> leagues.select",
       "supabase/functions/draft-control/index.ts:182 -> league_members.select",
@@ -31707,6 +31731,8 @@
       "supabase/functions/record-trade/index.ts:635 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
+      "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
+      "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
       "supabase/functions/refresh-symbols/index.ts:171 -> symbols.upsert",
       "supabase/functions/snapshot-week-end/index.ts:193 -> trades.select",
       "supabase/functions/snapshot-week-end/index.ts:220 -> matchups.select",

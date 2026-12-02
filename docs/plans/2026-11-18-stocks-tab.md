@@ -1,6 +1,6 @@
 # The Stocks tab, part 1: the list of stocks you can get
 
-Status: Part 1 Approved (Giorgio, 2026-11-18: "part 1 approved") and built: the server read is merged (#542) and applied (2026-11-19), with no price columns (the accurate-prices rule, #533); the layout is decided (Giorgio, 2026-11-18: "A+C" on the board `design/stocks-list-1118`; the ruling is on `main` via #536); Part 2 (the screen) is Approved (Giorgio, 2026-11-18: "part 2 approved", the Planner's relay; the approval line is on `main` via #538) and Building: it is merged (#563, 2026-11-19) and in NO build, so nothing has been seen on a phone; Part 3 (the watchlist, claims and top movers) is Approved (Giorgio, 2026-11-22: "Yeah, that plan looks good. Let's implement it.") and Building: its step 2, the watchlist server (#595), is merged and applied (migration `20261209000000`, 2026-11-23, checked by data); the db-snapshot is re-captured (#598); the `record-trade` list preview is merged and deployed (#600, 2026-11-23, byte-verified; its effect check waits for the build 18 phone pass); the Top movers server is merged, applied and deployed (#602, 2026-11-23; its first ranking was written, seen by data); the watchlist app is merged (#601, 2026-11-23) and in NO build; point 7's preview gate and pacing are merged and deployed (#604, `record-trade` at `5a1360e4`, byte-verified; effect checks at the phone pass); option A's server change is merged and applied (#606, `20261210500000`, 2026-11-23; checked by data); the claims server and run (#608) are MERGED and LIVE in prod (2026-11-24, `9dd93d32`; migrations `20261211000000` and `20261211000001` applied, `claims-run`, `record-trade` and `process-week-results` deployed; the Orchestrator's account), with no app to use them yet and no claim processed; the claims-order server (#637), its fixes (#642) and the claim-fill push (#638) are MERGED and LIVE in prod (2026-11-30; migrations `20261212300000` to `20261212500000` applied, `claims-run` and `draft-order-notify` deployed from `4abc1df8`; the Orchestrator's account), with no claim push yet shown sent (**2026-12-01 addition:** the Planner's answers to the claims app's eight questions are on `main` (#655, #657, #658; point 13); the server side of the sales answer and the budget check is verified on the branch `feat/preview-sale-fit` (`c24048b2`) but NOT merged and NOT deployed, and needs one `record-trade` deploy after it merges (the Orchestrator's account)); the screens (place and reorder by dragging, A; League › Activity and the Claims report, A) are NOT built (the rulings are on `main` via #610), and the Top movers chip (#607) is MERGED (2026-11-24 05:29:44Z, `40740b49`, app code only, no prod step, in no build until build 18; the Orchestrator's account, merge read on GitHub); the claims run is part of #608 (merged and live, above); no build carries any of the claims work
+Status: Part 1 Approved (Giorgio, 2026-11-18: "part 1 approved") and built: the server read is merged (#542) and applied (2026-11-19), with no price columns (the accurate-prices rule, #533); the layout is decided (Giorgio, 2026-11-18: "A+C" on the board `design/stocks-list-1118`; the ruling is on `main` via #536); Part 2 (the screen) is Approved (Giorgio, 2026-11-18: "part 2 approved", the Planner's relay; the approval line is on `main` via #538) and Building: it is merged (#563, 2026-11-19) and in NO build, so nothing has been seen on a phone; Part 3 (the watchlist, claims and top movers) is Approved (Giorgio, 2026-11-22: "Yeah, that plan looks good. Let's implement it.") and Building: its step 2, the watchlist server (#595), is merged and applied (migration `20261209000000`, 2026-11-23, checked by data); the db-snapshot is re-captured (#598); the `record-trade` list preview is merged and deployed (#600, 2026-11-23, byte-verified; its effect check waits for the build 18 phone pass); the Top movers server is merged, applied and deployed (#602, 2026-11-23; its first ranking was written, seen by data); the watchlist app is merged (#601, 2026-11-23) and in NO build; point 7's preview gate and pacing are merged and deployed (#604, `record-trade` at `5a1360e4`, byte-verified; effect checks at the phone pass); option A's server change is merged and applied (#606, `20261210500000`, 2026-11-23; checked by data); the claims server and run (#608) are MERGED and LIVE in prod (2026-11-24, `9dd93d32`; migrations `20261211000000` and `20261211000001` applied, `claims-run`, `record-trade` and `process-week-results` deployed; the Orchestrator's account), with no app to use them yet and no claim processed; the claims-order server (#637), its fixes (#642) and the claim-fill push (#638) are MERGED and LIVE in prod (2026-11-30; migrations `20261212300000` to `20261212500000` applied, `claims-run` and `draft-order-notify` deployed from `4abc1df8`; the Orchestrator's account), with no claim push yet shown sent (**2026-12-01 addition:** the Planner's answers to the claims app's eight questions are on `main` (#655, #657, #658; point 13); the server side of the sales answer and the budget check is verified on the branch `feat/preview-sale-fit` (`c24048b2`) but NOT merged and NOT deployed, and needs one `record-trade` deploy after it merges (the Orchestrator's account) **[SINCE, 2026-12-01 after 20:00:48Z: merged (#662) and DEPLOYED, 15 of 15 files byte-identical; its effect check is for the phone pass]**); the screens (place and reorder by dragging, A; League › Activity and the Claims report, A) are NOT built (the rulings are on `main` via #610), and the Top movers chip (#607) is MERGED (2026-11-24 05:29:44Z, `40740b49`, app code only, no prod step, in no build until build 18; the Orchestrator's account, merge read on GitHub); the claims run is part of #608 (merged and live, above); no build carries any of the claims work
 Planner session: "Planner" (Fable 5.2), 2026-11-18 · Orchestrator hand-off: 5021a5bb
 
 **Revised 2026-11-18, the same day, after a later ruling.** Giorgio: "we can't be showing a
@@ -749,6 +749,35 @@ From the watchlist's app work (workstream 3, reported 2026-11-23):
       that could be wrong in the unsafe direction. If any unit is refused or cannot be
       counted, no answer is given, with the existing "Too many tries" words. His rule
       of 2026-10-08: "I don't want people to be able to scrape anything."
+    - **In a per-slot league a claim is paid by the freed slot the manager picks** (the
+      Planner, 2026-12-01). His standing rule is "the user picks which freed slot funds
+      a buy", and each freed slot holds a different sum, so the pick decides how much is
+      bought. A claim cannot say which today: the server records a claim with no sale
+      as paid from cash and the run takes the oldest freed proceeds
+      (`20261212300000_claims_order.sql:324`; `claims-run/plan.ts:331-332`;
+      `_shared/draft-validation.ts:688-709`). So placing a claim takes the freed
+      proceeds that pay, checked in the database to be the caller's own and open; with
+      none named it behaves as today. If the chosen proceeds are gone at the run, the
+      claim is void, with no message, and it never falls back to another slot, which
+      would spend a sum he did not choose. Two of his claims may name one slot, as two
+      may name one sale (point 10): the first to fill uses it. This is new server work
+      before build 18: a `db push` and a deploy of `claims-run`. Told to him the same
+      day, with the alternative he can choose in a word: always the oldest, unsaid.
+      **WHEN: after build 18** (he asked what the change does and its pros and cons,
+      was given three timings, now, after build 18, or not at all, and typed: "yes that
+      matches, do the server change after build 18"). So in build 18 a claim in an
+      equal-stakes league with more than one freed slot is paid by the oldest, as the
+      server does today, and the composer shows no choice of slot; the choice and the
+      server change come together afterwards. The guard on a skipped pick's stake (next
+      point) travels with that change, so it too is after build 18.
+    - **A draft pick that was skipped is not money for a claim** (the same day). The
+      app's Buy refuses to spend a skipped pick's stake ("an unfilled_slots count is
+      never cash"), and the composer leaves it out to match. The server's funding rule
+      would use it for a claim with no sale. That stays closed, as decided for Buy; and
+      since the change above already touches how a claim is paid, the run refuses to
+      pay a claim from a skipped pick's stake, in the run's own code, not in the file
+      other functions share. A guard for a live buy is noted for later; it is not part
+      of this.
 
 ### Risks
 

@@ -543,6 +543,271 @@ Deno.test('refresh-market-calendar: an implausible 200 body → failed, nothing 
   assertEquals(fake.rpcs, []);
 });
 
+Deno.test('refresh-market-calendar: a widened (04:00-20:00) day → failed non_regular_session, apply_market_calendar never called', async () => {
+  const h = await load(RMC);
+  const fake = new Fake();
+  // The fixture is built from the window the handler REQUESTED (the fake reads the
+  // start/end query params), not from a second clock read here: across UTC midnight
+  // a separately computed window would hold an out-of-window row and the handler would
+  // answer row_outside_requested_window instead.
+  let widenedDays = 0;
+  alpaca(fake, (r) => {
+    const startIso = r.url.searchParams.get('start')!;
+    const endIso = r.url.searchParams.get('end')!;
+    const rows: unknown[] = [];
+    // The widened day is the day at weekday-position 100 of the window: weekdays only
+    // (a calendar has no weekend rows), so it always exists whatever day this runs.
+    let n = 0;
+    for (let d = new Date(startIso + 'T00:00:00Z'); d.toISOString().split('T')[0] <= endIso; d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+      const bad = n === 100;
+      if (bad) widenedDays++;
+      rows.push({ date: d.toISOString().split('T')[0], open: bad ? '04:00' : '09:30', close: bad ? '20:00' : '16:00' });
+      n++;
+    }
+    return new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } });
+  });
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 502);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message!.startsWith('non_regular_session days=1 first='), true);
+  assertEquals(fake.rpcs, [], 'the calendar was not touched');
+  assertEquals(widenedDays, 1, 'the fixture held exactly one widened day');
+});
+
+// ---- refresh-market-calendar: no silent holiday (real handler, real exits) ----
+//
+// Every fixture below is built from the window the handler REQUESTED (the fake Alpaca
+// reads the start/end query params), never from a second clock read in the test: across
+// UTC midnight a separately computed window would disagree with the handler's.
+
+type Win = { from: string; through: string; days: string[] };
+type Scenario = {
+  raw: unknown[];
+  existing: string[] | 'error' | { rows: string[]; count: number | null };
+  coverage: { from: string; through: string } | null | 'error' | 'two-rows';
+};
+
+const rmcJson = (v: unknown, range = '*/0') =>
+  new Response(JSON.stringify(v), { status: 200, headers: { ...JSON_HEADERS, 'content-range': range } });
+const rmcRows = (dates: string[]) => dates.map((date) => ({ date, open: '09:30', close: '16:00' }));
+function rmcWeekdays(from: string, through: string): string[] {
+  const out: string[] = [];
+  for (let d = new Date(from + 'T00:00:00Z'); d.toISOString().split('T')[0] <= through; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) out.push(d.toISOString().split('T')[0]);
+  }
+  return out;
+}
+
+/** Wires Alpaca + the two table reads for one scenario, all derived from the requested window. */
+function rmcScenario(fake: Fake, build: (w: Win) => Scenario) {
+  let sc: Scenario | undefined;
+  const prev = fake.route;
+  fake.route = (r) => {
+    if (r.method === 'GET' && r.url.pathname === '/rest/v1/market_calendar' && sc) {
+      const e = sc.existing;
+      if (e === 'error') return new Response(JSON.stringify({ message: 'calendar read down' }), { status: 500, headers: JSON_HEADERS });
+      const rows = Array.isArray(e) ? e : e.rows;
+      const count = Array.isArray(e) ? e.length : e.count;
+      return rmcJson(rows.map((session_date) => ({ session_date })), count === null ? '*/*' : rows.length ? `0-${rows.length - 1}/${count}` : `*/${count}`);
+    }
+    if (r.method === 'GET' && r.url.pathname === '/rest/v1/market_calendar_coverage' && sc) {
+      const c = sc.coverage;
+      if (c === 'error') return new Response(JSON.stringify({ message: 'coverage read down' }), { status: 500, headers: JSON_HEADERS });
+      const row = (from: string, through: string) => ({ covered_from: from, covered_through: through });
+      return rmcJson(c === null ? [] : c === 'two-rows' ? [row('2026-01-01', '2026-06-01'), row('2026-01-01', '2026-06-01')] : [row(c.from, c.through)]);
+    }
+    return prev(r);
+  };
+  alpaca(fake, (r) => {
+    const from = r.url.searchParams.get('start')!;
+    const through = r.url.searchParams.get('end')!;
+    sc = build({ from, through, days: rmcWeekdays(from, through) });
+    return rmcJson(sc.raw);
+  });
+}
+
+async function rmcRun(fake: Fake) {
+  const h = await load(RMC);
+  return await run(fake, () => call(h));
+}
+
+Deno.test('refresh-market-calendar: an existing weekday omitted → failed session_removed, apply never called', async () => {
+  const fake = new Fake();
+  let gone = '';
+  rmcScenario(fake, (w) => {
+    gone = w.days[10];
+    return { raw: rmcRows(w.days.filter((d) => d !== gone)), existing: w.days, coverage: { from: w.from, through: w.through } };
+  });
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 502);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message, `session_removed days=1 first=${gone}`);
+  assertEquals(fake.rpcs, [], 'the calendar was not touched');
+});
+
+Deno.test('refresh-market-calendar: a closed weekday returning WITH a session → failed session_added, apply never called', async () => {
+  const fake = new Fake();
+  let back = '';
+  rmcScenario(fake, (w) => {
+    back = w.days[10];
+    return { raw: rmcRows(w.days), existing: w.days.filter((d) => d !== back), coverage: { from: w.from, through: w.through } };
+  });
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 502);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message, `session_added days=1 first=${back}`);
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: the calendar read errors → failed existing_read_failed, apply never called (not "no rows")', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: 'error', coverage: null }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:calendar_error');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: the COVERAGE read errors → failed, apply never called (never a "first-ever run")', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: [], coverage: 'error' }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:coverage_error');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: stored rows but NO coverage row → failed coverage_missing, apply never called (not a first-ever run)', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: w.days, coverage: null }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:coverage_missing');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: more than one coverage row → failed, apply never called', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: w.days, coverage: 'two-rows' }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:coverage_rows');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: a TRUNCATED existing-rows read (count says more than came back) → failed, apply never called', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({
+    raw: rmcRows(w.days),
+    // the server returned 20 rows of the real set (e.g. a max-rows cap): a count mismatch
+    existing: { rows: w.days.slice(0, 20), count: w.days.length },
+    coverage: { from: w.from, through: w.through },
+  }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:calendar_count');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: an existing-rows read with NO count → failed (completeness cannot be proven)', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: { rows: w.days, count: null }, coverage: { from: w.from, through: w.through } }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:calendar_count');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: a full page of existing rows (the explicit limit) → failed, never a silently cut-off set', async () => {
+  const fake = new Fake();
+  const thousand = Array.from({ length: 1000 }, (_, i) => `2020-01-${String(i % 28 + 1).padStart(2, '0')}`);
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: { rows: thousand, count: 1000 }, coverage: { from: w.from, through: w.through } }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 500);
+  assertEquals(fake.row(RMC)!.error_message, 'existing_read_failed:calendar_limit');
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: the calendar read asks for an explicit order and an explicit limit (the count is proven by every success path)', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: w.days, coverage: { from: w.from, through: w.through } }));
+  // Installed AFTER the scenario so it sees the request before the scenario answers it.
+  let seen: URL | undefined;
+  const answer = fake.route;
+  fake.route = (r) => {
+    if (r.method === 'GET' && r.url.pathname === '/rest/v1/market_calendar') seen = r.url;
+    return answer(r);
+  };
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 200, 'with count:exact requested the read is complete, so the run applies');
+  assertEquals(seen?.searchParams.get('order'), 'session_date.asc');
+  assertEquals(seen?.searchParams.get('limit'), '1000');
+});
+
+Deno.test('refresh-market-calendar: two consecutive newly covered closed weekdays → failed consecutive_gap, apply never called', async () => {
+  const fake = new Fake();
+  let gap: string[] = [];
+  rmcScenario(fake, (w) => {
+    gap = w.days.slice(-3, -1);
+    return { raw: rmcRows(w.days.filter((d) => !gap.includes(d))), existing: w.days.filter((d) => d < gap[0]), coverage: { from: w.from, through: gap[0] } };
+  });
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 502);
+  assertEquals(fake.row(RMC)!.error_message, `consecutive_gap days=2 first=${gap[0]} dates=${gap.join(',')}`);
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: a Saturday row → failed weekend_session, apply never called', async () => {
+  const fake = new Fake();
+  let satIso = '';
+  rmcScenario(fake, (w) => {
+    const sat = new Date(w.from + 'T00:00:00Z');
+    while (sat.getUTCDay() !== 6) sat.setUTCDate(sat.getUTCDate() + 1);
+    satIso = sat.toISOString().split('T')[0];
+    return { raw: rmcRows([...w.days, satIso].sort()), existing: w.days, coverage: { from: w.from, through: w.through } };
+  });
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 502);
+  assertEquals(fake.row(RMC)!.error_message, `weekend_session days=1 first=${satIso} 09:30-16:00`);
+  assertEquals(fake.rpcs, []);
+});
+
+Deno.test('refresh-market-calendar: the first-ever run (reads OK and empty) → applied, success', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({ raw: rmcRows(w.days), existing: [], coverage: null }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 200);
+  assertEquals(fake.statusWrites, ['running', 'success']);
+  assertEquals(fake.rpcs, ['apply_market_calendar']);
+});
+
+Deno.test('refresh-market-calendar: one newly covered closed weekday → applied, and the success message names it', async () => {
+  const fake = new Fake();
+  let closed = '';
+  rmcScenario(fake, (w) => {
+    closed = w.days[w.days.length - 1];
+    return { raw: rmcRows(w.days.filter((d) => d !== closed)), existing: w.days.filter((d) => d < closed), coverage: { from: w.from, through: w.days[w.days.length - 2] } };
+  });
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 200);
+  assertEquals(fake.rpcs, ['apply_market_calendar']);
+  assertEquals(fake.row(RMC)!.error_message!.includes(`closed weekdays added: ${closed}`), true);
+});
+
+Deno.test('refresh-market-calendar: a newly covered weekday that gains a session is NOT flagged → applied', async () => {
+  const fake = new Fake();
+  rmcScenario(fake, (w) => ({
+    raw: rmcRows(w.days),
+    existing: w.days.slice(0, -2),
+    coverage: { from: w.from, through: w.days[w.days.length - 3] },
+  }));
+  const res = await rmcRun(fake);
+  assertEquals(res.status, 200);
+  assertEquals(fake.rpcs, ['apply_market_calendar']);
+});
+
 // Keep LAST: tests in a file run in order, so this restores the env they overrode.
 Deno.test('restore the environment this file overrode', () => {
   for (const [k, v] of SAVED_ENV) { if (v === undefined) Deno.env.delete(k); else Deno.env.set(k, v); }

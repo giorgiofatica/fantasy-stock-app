@@ -1362,6 +1362,39 @@ building anything, and don't reopen a rule without him.
   $100–$200 slot"). A tier is set by the entry price and never moves. Category slots name
   their category ("Fills your Tech slot"); a slot with neither is "Flex".
 - Trading follows market hours (the server refuses closed-market trades).
+- **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
+  typed in the Orchestrator's chat and relayed to the Planner). His words: "I'm pretty sure
+  starting next week, like New York Stock Exchange and NASDAQ are moving to 23-hour trading
+  windows. So the kind of the waiver wire is going to be almost non-existent. There's only
+  going to be an hour into which that won't be a thing. So we still need to build this out
+  for like the claim system, but for the most part, people are just going to be able to
+  drop and buy whenever because it's a 23-hour window. So let's have the researcher look
+  into that."
+  - Ruled by his words: claims are still built. The Researcher checks the facts first.
+  - Not decided, and not assumed: whether the exchanges' longer hours change when OUR app
+    lets a manager buy. That is the app's own rule today ("the server refuses
+    closed-market trades", on the calendar the app keeps), not the exchange's. It also
+    depends on whether our price source has prices in those hours, on his rule that a
+    price shown is the current one, and on the week being scored from Monday's open to
+    Friday's close. Each is a question for him once the facts are in.
+  - **What the Researcher found** (2026-12-01, `research/2026-12-01-23-hour-trading.md`;
+    exchange notices and our supplier's own pages; not yet confirmed to be going ahead):
+    - Overnight trading on US exchanges is due to start on Sunday 2026-12-06 at 9 PM
+      Eastern: 23 hours a day from Sunday night to Friday at 8 PM, with an hour's pause
+      from 8 to 9 PM, and nothing from Friday 8 PM to Sunday 9 PM. Of the New York Stock
+      Exchange's group only one of its exchanges (Arca) is extending; Nasdaq is. The start
+      still depends on two sign-offs that had not been given on 2026-12-01.
+    - It is a separate overnight session. The 9:30 open, the 4:00 close, their auctions
+      and the official closing price do not move. So a week scored from Monday's open to
+      Friday's close is untouched.
+    - Our app's "open" does not widen by itself. Every place that asks whether the market
+      is open reads our own calendar, which holds the regular 9:30 to 4:00 session.
+    - On the price source as the app uses it today, there is no current price overnight,
+      and on the free plan our supplier's overnight trades are fifteen minutes late. So
+      his rule that a price shown is the current one would forbid buying then.
+    - So nothing in the app changes on 2026-12-06 unless he chooses. And the waiver wire
+      does not shrink to an hour: the weekend, from Friday evening to Sunday night, stays
+      closed everywhere, as do holidays.
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
@@ -1876,6 +1909,13 @@ building anything, and don't reopen a rule without him.
       draft picks, which have their own recap.
     - A filled claim is a buy (and a sell, when it named one) like any other, so it is in
       Activity from the moment the run commits it, and in that day's report.
+    - **The report's date opens in place into the list of days (A)** (2026-12-01, typed
+      in the Orchestrator's chat on the Design Lead's board `#call-claims-app` and
+      relayed to the Planner: "A"). A tap on the date opens, where it sits, the list of
+      days that have a report, with no gap and nothing floating over the screen. C (a
+      calendar) was not picked. Only days on which a claim filled are listed (the
+      Planner's ruling of 2026-11-30, from his "no messages for claims that didn't go
+      through").
   - **The claim composer says less: drop one, pick up one, and words only when you
     can't** (2026-12-01, typed in the Orchestrator's chat on the Design Lead's board
     `#call-claims-app` and relayed to the Planner the same day; the Planner did not hear
@@ -1906,6 +1946,13 @@ building anything, and don't reopen a rule without him.
       and gives a budget league as his example, so this does not change what a per-slot
       league does (the whole of a sale goes into the stock picked up, as ruled on
       2026-10-05). It only takes the explaining line away there too.
+      CONFIRMED 2026-12-01: shown the three formats side by side in the Planner's chat
+      (equal stakes: a buy spends the whole of one freed slot's cash, and no add can be
+      too dear; price tiers: one share, a buy must fit a free slot; budget cap: one
+      share, a sale's cash goes back to the budget), and asked whether that matches how
+      he thinks of them, he typed "yes that matches". So his "keep the difference, can't
+      pick up one that costs more" describes a budget league, and equal stakes is
+      unchanged.
     - It joins his standing rule against a heading with a grey explainer under it.
   - **The composer never offers "from your budget" beside a drop** (2026-12-01, typed in
     the Orchestrator's chat on the redrawn composer and relayed to the Planner). His
@@ -1930,6 +1977,80 @@ building anything, and don't reopen a rule without him.
       affordable: the list of drops again, since a drop is what would pay for it. "From
       your budget" is never a choice the manager makes. In a per-slot league a freed slot
       is the open spot.
+    - **The redrawn composer, approved** (2026-12-01, typed in the Orchestrator's chat on
+      the Design Lead's board `#call-claims-app` and relayed to the Planner: "yes, C.").
+      - Yes to the composer as drawn: a drop is asked for only when one is needed; there
+        is no "From your budget"; and in build 18 an equal-stakes league shows no choice
+        of slot.
+      - The Planner's reading above is now his pick, the third case included: a spot open
+        and the stock costing more than the budget left shows the list of drops.
+      - **C** is that case's one line: the words the app already has, "{symbol} costs
+        more than your budget left.", in plain ink above the list of drops. No new words.
+      - Still open on that board: the line for when nothing held can make room, and how
+        the Claims report's day picker opens.
+    - **The composer's can't-claim words, reopened by him** (2026-12-01, typed in the
+      Orchestrator's chat on the same board and relayed to the Planner). His words: "For
+      the Budget League after a tap, I don't understand why you would press the minus on,
+      and then it says like that's more than your budget left. That doesn't make any
+      sense. That just reading it doesn't make any sense. I understand that it means that
+      Coca-Cola would not cover the cost of getting this, but what's written there does
+      not clearly convey that. Also, saying that cost more than your budget left does not
+      make sense. Like that does not sound good. You would have to say cost more than your
+      remaining balance or something like that, not your budget left. For the price range
+      league, I think we need to be more specific. None of your stocks can make room for
+      AMGN. Also does not really tell you, like, let's be concise, but be specific. We
+      should say something like, you know, you have no available stocks to drop in this
+      tier or something like that. Something that tells them why it's being blocked. And
+      then for the equal stakes, I don't really get what that's showing me, but yeah, I
+      hope that clarifies things."
+      - Ruled by his words: a line that blocks a claim says why, in few words and
+        specifically. "That's more than your budget left." under a picked drop does not
+        say that selling that stock would not cover the one claimed. "Your budget left"
+        is not good English to him. "None of your stocks can make room for {symbol}." is
+        not approved: it does not say why.
+      - So his "yes, C." stands for the composer's shape and for showing a line above
+        the drops in the third case, but that line's words are open again, since it used
+        "your budget left".
+      - **"Your budget left" goes, everywhere** (the Planner's reading, since he called
+        the phrase itself wrong, not its use on this screen). It is in four places: the
+        two lines of the live buy ("{symbol} costs more than your budget left.", "That's
+        more than your budget left."), the draft room's line with the same words, and the
+        label "Budget left after" in the trade review. Each is redrawn with its
+        replacement for his yes. The Planner's recommendation is "remaining budget", which
+        keeps the word the league is named for (a budget cap); he offered "remaining
+        balance", and both are shown to him.
+      - The new lines are not written here. The Design Lead proposes two for each, his to
+        approve, and each must be true in every case it can appear in.
+    - **The can't-claim words, picked** (2026-12-01, typed in the Orchestrator's chat on
+      the redrawn board and relayed to the Planner: "B A A", answering three calls in
+      order).
+      - **A budget league offers only the drops that would cover the claim (B)**
+        (`#call-claims-short`). A (every stock offered, and a line after a tap on one that
+        falls short) was not picked. When no stock covers it: "Selling any one stock won't
+        cover {symbol}." If the server still refuses the drop picked, at review, which a
+        price that moved on the phone can cause: "Selling {drop} won't cover {symbol}.",
+        the line the board showed for A, kept as B's fallback; it goes in the next copy
+        summary for him to strike in that use. A stock with no price in the app is still
+        offered; the server decides.
+      - **"Remaining budget" (A)** (`#call-budget-noun`), not "remaining balance". In
+        every place "your budget left" was: "{symbol} costs more than your remaining
+        budget." and "That's more than your remaining budget." in the live buy, the same
+        line in the draft room, the label "Remaining budget after" in the trade review,
+        and the composer's line above the drops when a spot is open and the stock costs
+        more. Untouched: "{amount} of your budget is left to spend."
+      - **The slot line (A)** (`#call-tier-line`): "None of your stocks is in a slot
+        {symbol} fits." It names no range and no category, so it is true in every league
+        and gives nothing away.
+      - **The equal-stakes composer, approved** (`#call-equal-open`; the same day, typed
+        in the Orchestrator's chat and relayed: "yes"). With a slot the manager has sold
+        out of: the stock claimed, then the slot that pays as one ticked row, its name and
+        the cash it holds ("TSLA slot · $1,492.40"), then Claim. The sum is what that sale
+        brought in, a recorded figure, not a price worked out from the last close. With a
+        full roster: the list of drops. No new words.
+        In build 18 the row is information, not a choice: with more than one freed slot
+        it shows the oldest, which is the one the server uses. Choosing among them comes
+        with the server change he put after build 18.
+      - With this the whole board `#call-claims-app` is decided.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
@@ -2505,6 +2626,37 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       league on the left and the mark on the right are in the same place on every tab,
       whether the "i" is there or not. In the draft room, which has its own bar, the "i"
       sits in the same corner.
+  - **The four walkthroughs, approved as drawn** (2026-12-01, typed in the Orchestrator's
+    chat on the Design Lead's boards for Stocks, the draft room, Matchup and Portfolio,
+    and relayed to the Planner): "Okay, looks on. I like the walkthrough. It looks good.
+    Just make sure there's like the. This might just be an issue and like just a one-off
+    error at the kind of the last row of them. The first like stocks pop-up window is
+    super long. Just make sure that's not a thing."
+    - Read as his yes to the four boards as shown: their pages, their pictures, a version
+      for each of the three formats where a screen differs, and the "i" in the draft
+      room's own bar. One thing to put right: the first Stocks popup must not run long
+      (the frame at his text size); the Design Lead checks it.
+    - **Reused, already his, word for word:** the format lines from Create league, the
+      week line, and the out-of-time line. The two old tips move into the walkthroughs
+      and stop showing as lines on the screen.
+    - **New lines, on the boards he approved.** He approved how they look and did not
+      go through the words one by one, so they are built and go in the next copy summary
+      for him to strike. Stocks, six: "While the market's open, tap + to buy."; "After
+      the close, + makes a claim. Claims fill at the next open, in waiver order."; "Not
+      enough budget? Drop a stock to free its cash."; "No free slot it fits? Drop a stock
+      from one it fits."; "Every slot full? Drop a stock. Its whole sale goes into the new
+      one."; "Some slots also take only one category." Portfolio, three: "A sale puts its
+      cash back in your budget."; "A sale frees its slot for another stock in that
+      range."; "Sell any time the market's open."
+    - The two Stocks lines about the market being open and closed depend on what he said
+      next about trading hours (Trading, below), and wait for that answer before they
+      are treated as final.
+    - **The claim picture has no numbers** (the same day, typed in the Orchestrator's
+      chat on the Stocks walkthrough's second page and relayed: "remove numbers"). The
+      picture numbered the claims 1 and 2 in the order they fill. The numbers are gone;
+      each row leads with the claim's plus. The page's line already says they fill in
+      waiver order, so the picture adds nothing the line lacks and is not read by
+      VoiceOver. No new words.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
