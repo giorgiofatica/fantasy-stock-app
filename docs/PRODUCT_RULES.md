@@ -1501,6 +1501,10 @@ building anything, and don't reopen a rule without him.
       work (the switch, claims, and the scored week on the window), all of which ships on
       today's hours. The Planner told him so in reply. It is not a go-ahead to make the
       switch, to choose or pay for a price source, or to contact a supplier.
+    - Confirmed by him in his next message: "yes that's approval, but what build? build 18
+      or building out this logic?" The Planner's answer: building out this logic on the
+      server. It is not build 18 (the next app version), whose contents are unchanged, and
+      it needs no app build to go out.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
