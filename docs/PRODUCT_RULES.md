@@ -1395,6 +1395,121 @@ building anything, and don't reopen a rule without him.
     - So nothing in the app changes on 2026-12-06 unless he chooses. And the waiver wire
       does not shrink to an hour: the weekend, from Friday evening to Sunday night, stays
       closed everywhere, as do holidays.
+- **The app follows the market's hours** (2026-12-02; typed in the Planner's chat). The
+  Planner had recommended keeping regular hours (9:30 to 4:00) for now. He overruled it. His
+  words: "What do you mean keep regular hours? That's if the market, if the NASDAQ, if
+  whoever changes the market hours, then we also need to change them. We can't just still
+  have our 9:30 to 4 thing. We need to reflect what the market shows. So if that gets
+  implemented, whether it's on December 6th, whether it's a different day, we need to be
+  ready to reflect that. So we're not keeping the regular hours. We're simply reflecting
+  what is going to be, NASDAQ and NYSE is going to be doing. So if the top next thing, if
+  that's something that we're still, haven't worked on because we have this idea that we're
+  going to keep the regular hours, then that's something we need to change. We need to be
+  ready to, at the drop of a hat, be able to switch this to have different hours. So we need
+  to work on that first and foremost if that's not ready. And then secondly, we can move on
+  to the crest boards."
+  - Ruled by his words: when the exchanges change their trading hours, the app's hours
+    change to match. The app does not keep 9:30 to 4:00 as its own rule. The change must be
+    possible quickly, on whatever day the exchanges make it. This work comes first; the
+    crest boards come second.
+  - This overtakes the sentence above ("nothing in the app changes on 2026-12-06 unless he
+    chooses"): he has chosen. It also overtakes the Planner's recommendation of 2026-12-01
+    and 12-02 to keep regular hours.
+  - The Planner's reading, not his words: "the hours" here are the hours a manager may buy
+    and sell. Where this meets the 2026-10-08 ruling below ("like a real portfolio where i
+    cant buy/sell after hours"), the later words win: once the app is switched, a manager
+    can trade whenever the exchanges trade.
+  - Not decided by these words, and each is his to decide: which price source serves the
+    added hours (his rule that a price shown is the current one still stands, and today's
+    source has no current price overnight); the words on screens that name 9:30 or "the
+    close"; the day the switch is made. (Whether the scored week moves too was open here;
+    he decided it the same day, below.)
+  - **The switchover is kept light** (2026-12-02, later the same day; typed in the Planner's
+    chat). His words: "Okay, since this isn't live and the switch hasn't happened yet, we
+    don't need to stress too much about the formalities of switching from the classic 9:30
+    to 4 to the new window. And because ultimately it is the same logic, right? It's just a
+    larger expansion of the trading hours. So instead of a market closing at 4 p.m., it's
+    going to be closing at, 11 p.m. Pacific time. Or sorry, instead of closing at like 1
+    p.m. Pacific time, it's going to be closing at 11 p.m. Pacific time. So I'm not too
+    worried about that switchover. I think that will be manageable. Do I have that
+    understanding correct?"
+    - Ruled by his words: the switch is not a ceremony. The app is not live, so the plan
+      does not need a staged or scheduled changeover.
+    - Told to him in reply, as corrections: the new daily pause is 5 to 6 PM Pacific (8 to 9
+      PM Eastern), not 11 PM, and the week runs Sunday 6 PM to Friday 5 PM Pacific. The gate
+      is the same logic over a longer window. What is not the same: our price source may
+      have no current price in the added hours, and "the close" a week is scored at (1 PM
+      Pacific) is no longer the moment trading stops.
+  - **The scored week is the trading hours: B** (2026-12-02, later the same day; typed in the
+    Planner's chat). Shown a drawing of two options (A: the week stays scored from Monday's
+    official open to Friday's official close while trading runs longer; B: the scored week
+    moves to match the trading hours exactly), with the Planner recommending A, he picked B.
+    His words: "I don't understand the disconnect with what I'm saying and what you're
+    presenting. It needs to be B. It absolutely has to be B. And I don't think that that is
+    a complicated thing to have happen, because what is the difference between if the
+    trading hours, right? Like, let's say it's Monday. Well, there's no difference between
+    if it's Monday to Friday, 9:30 Eastern to 4 p.m. Eastern, or Monday to Friday, midnight
+    Monday to like 11 p.m. Like, there's no difference. It's just a matter of when we take
+    the snapshots. I don't quite understand why we would have to have a different scoring
+    window than the trading hours. They have to match up, right? If they all of a sudden
+    move the trading hours from just 12 p.m. to 1 p.m. Eastern, then we would just move the
+    snapshots to reflect that. And that would be our scoring pivot. But we can't have it
+    different. It has to be B. It has to, where your score comes from has to be the trading
+    hours. There's the 1 hour. Once they move to 23-hour trading windows, the 1 hour break
+    is where there is no effect of the score, right? That is when we can do all of our
+    calculations on stuff. But we need to match the trading hours. Otherwise, what? We end
+    our scoring early, and then what if there's a big move? What if there's a big shift?"
+    - Ruled by his words: the week is scored over the hours the market trades. The week's
+      first snapshot is taken when trading opens for the week and its last when trading
+      closes for the week. Whatever the exchanges make the hours, the snapshots move to
+      them. There is one window, not two. The hour with no trading is when the app does its
+      calculations.
+    - This overtakes the Planner's recommendation (A) and the earlier sentence in this
+      passage that a week scored from Monday's open to Friday's close "is untouched". It is
+      untouched only until the switch.
+    - It also settles the question left open on 2026-11-18 ("whether scoring uses the same
+      calculated price or the day's official open and close") in one respect: once the
+      hours are longer, scoring cannot rest on the day's official 9:30 open and 4:00 close,
+      because the week no longer starts and ends there.
+    - The Planner's reading, not his words: on the new hours the week runs from Sunday
+      9:00 PM Eastern to Friday 8:00 PM Eastern. A snapshot needs a price at that moment,
+      so the price source for the added hours now serves scoring as well as buying. That is
+      a condition to meet, not a reason to hold back; it is the same price-source decision
+      already his.
+  - **Scoring always takes in the whole of the market's hours, and the build starts now**
+    (2026-12-02, later the same day; typed in the Planner's chat). His words: "Yes, the
+    scoring window and the trading window are the exact same window, because if we make our
+    scoring window an hour shorter than the trading window, and then that last hour there
+    are big moves, big shifts, then what? That's like if we made the scoring window for an
+    NFL game everything but the fourth quarter. Well, what if there's points in that fourth
+    quarter that make or break a week, that change a season? We need to account for that.
+    So there will never, and please make sure, never be a case where our scoring does not
+    take in the totality of the market hours. We need an accurate reflection of what has
+    happened from start to finish. That needs to happen. And what I'm saying is we can
+    easily start making the changes and build it out with what we have right now, to where
+    at a snap of a finger, we just change when the scoring window occurs to account for any
+    changes in the market hours. We should have our code, we should have our app set up to
+    where right now it's the 9:30 to 4 p.m. Eastern or whatever. At a snap of a finger, we
+    just change how long that window is, and it will reflect."
+    - Ruled by his words, as a standing rule: the scoring window and the trading window are
+      the same window, always. There is never a case where a week is scored over less than
+      the whole of the hours the market traded. This holds for any future change of hours,
+      not only this one.
+    - Ruled by his words: build it now, on today's hours (9:30 to 4:00 Eastern), so that
+      changing the length of the window is one quick change and everything reflects it.
+    - The Planner's reading, not his words: this is his go-ahead to build the plan's server
+      work (the switch, claims, and the scored week on the window), all of which ships on
+      today's hours. The Planner told him so in reply. It is not a go-ahead to make the
+      switch, to choose or pay for a price source, or to contact a supplier.
+    - Confirmed by him in his next message: "yes that's approval, but what build? build 18
+      or building out this logic?" The Planner's answer: building out this logic on the
+      server. It is not build 18 (the next app version), whose contents are unchanged, and
+      it needs no app build to go out.
+    - How the rule is kept, and it is the Planner's design: scoring has no setting of its
+      own. The week's start and end are taken from the same window the trade gate reads, so
+      the two cannot be set apart; a test fails if they ever differ.
+  - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
+    (server work approved to build, 2026-12-02).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
