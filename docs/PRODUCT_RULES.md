@@ -2633,6 +2633,12 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     - The two Stocks lines about the market being open and closed depend on what he said
       next about trading hours (Trading, below), and wait for that answer before they
       are treated as final.
+    - **The claim picture has no numbers** (the same day, typed in the Orchestrator's
+      chat on the Stocks walkthrough's second page and relayed: "remove numbers"). The
+      picture numbered the claims 1 and 2 in the order they fill. The numbers are gone;
+      each row leads with the claim's plus. The page's line already says they fill in
+      waiver order, so the picture adds nothing the line lacks and is not read by
+      VoiceOver. No new words.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
