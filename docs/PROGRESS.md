@@ -35,8 +35,11 @@ Entries begin with the Recorder's first pass.
 - My records #671 and #672 (19:16:48Z, 19:28:36Z): docs, nothing to confirm.
 - **#669 (`714d951b`, 18:54:56Z): `claims-run` fills a claim at the first regular-session minute bar.** One `claims-run` deploy; the Orchestrator has given Giorgio the command for after today's close. Not deployed, so the old bytes are still live. `STATUS.md` §1 and §4 item 51 (2).
 
+**Decided** (relayed by the Orchestrator from the Planner's chat; I did not hear it; the text is on `planner/follow-market-hours`, not yet on `main`)
+- **The app follows the exchanges' hours, not its own 9:30 to 4:00, and this comes before the crest boards.** It must be possible to switch quickly, on whatever day the exchanges make it. He overruled the Planner's recommendation to keep regular hours. The price source, the scored week, the words on screens and the day of the switch are still his to decide. The plan is a DRAFT, not approved; nothing is built; workstreams 0 and 1 are with the Researcher, 2 is not started. `STATUS.md` §1 and §4 item 54.
+
 **Waiting on Giorgio**
-- The `claims-run` deploy for #669, after today's close, then its byte-verification.
+- The `claims-run` deploy for #669, after today's close (16:00 ET; the Orchestrator says it goes ahead tonight), then its byte-verification.
 
 **Next**
 - **[SINCE, after 19:32:49Z: that branch merged as #673 and is deployed, see above.]** A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
@@ -63,7 +66,7 @@ Entries begin with the Recorder's first pass.
 - **First-visit walkthroughs on Stocks, the draft room, Matchup and Portfolio: plan approved ("all four, approved"), all four in build 18.** The plan is on the branch `plan/walkthroughs-approved` (`50bcb096`) with no pull request yet; his rule of the day is no new pull requests until the open ones merge. The idea itself is the open #660. **[SINCE: the plan and #660 are on `main` (#661, #660); his form pick is popup A with an "i" in the top bar (C).]**
 - **The claims composer's words and shape (Giorgio, typed in the Orchestrator's chat and relayed; now in `PRODUCT_RULES.md` on `main` via #663).** The redraw is approved ("yes, C."); he then reopened the words that block a claim and picked "B A A": a budget league offers only drops that cover the claim ("Selling any one stock won't cover {symbol}." when none does), "remaining budget" (not "remaining balance") replaces "your budget left" everywhere, and the slot line is "None of your stocks is in a slot {symbol} fits." The line "None of your stocks can make room for AMGN." was not approved. The Equal stakes composer ("yes") and the day picker (A) are approved. Drawings and words only; nothing is built.
 - **The four walkthroughs are approved as drawn** (all four in build 18; the first Stocks popup must not run long; "remove numbers" on the claim picture), and **the freed-slot server change comes after build 18** ("yes that matches, do the server change after build 18").
-- **Trading hours: a heads-up, not a ruling.** He thinks the exchanges are about to move to 23-hour windows; claims are still built; the Researcher checks first. Nothing is decided. **[SINCE: the Researcher's report is on `main` (#664); see Merged. Still nothing decided.]**
+- **Trading hours: a heads-up, not a ruling.** He thinks the exchanges are about to move to 23-hour windows; claims are still built; the Researcher checks first. Nothing is decided. **[SINCE: the Researcher's report is on `main` (#664); see Merged. Still nothing decided.]** **[SINCE 12-02 about 20:00Z: ruled; see Decided in the 2026-12-02 entry.]**
 
 **Waiting on Giorgio**
 - **A strike pass on the new copy:** nine walkthrough lines, and the review fallback "Selling {drop} won't cover {symbol}."; they go in the next copy summary. The two Stocks walkthrough lines about the market being open or closed wait on trading hours.
