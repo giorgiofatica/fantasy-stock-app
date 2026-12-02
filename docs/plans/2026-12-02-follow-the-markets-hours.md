@@ -187,8 +187,20 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
 - **Workstream 4 (the app) is now a known list** (audit, "What this means"): a trading-day
   test that does not depend on a fixed list of reasons ("+$ today"); the hard-coded
   Monday-to-Friday fallbacks; a refetch when the window opens or closes (Home has no clock
-  tick); claim labels built from the server's run time, not a typed "Mon 9:30". The claims
-  screens are not built yet, so the last one costs nothing if done now.
+  tick); claim labels built from the server's run time, not a typed "Mon 9:30".
+- **Two more for that list, found when the claims screens were checked** (the Orchestrator,
+  2026-12-02; `apps/mobile/lib/claims/claims.ts` on `feat/claims-app`). The fill time
+  (`fillLabel`) and the lock that hides Cancel and the drag (`claimLocked`) both fall back
+  to the calendar's 9:30 open for the claim's date. Right today; under the longer window a
+  claim that fills Sunday 9:00 PM would read "Mon 9:30 AM ET", and Cancel would vanish at
+  Monday 9:30 AM for a claim still cancellable until 9:00 PM. Both must take the claim's
+  opening instant from the server (build spec, section 3). The screens can merge as they
+  are; this change has to be in the app before the switch is ever made.
+- **A claim belongs to its trading day** (build spec, section 3). A claim that fills
+  Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
+  the switch be made with claims waiting. The day a claims report is listed under then
+  reads "Monday" for fills on Sunday evening; whether that needs a word on screen goes
+  with the words and pictures (decision 3).
 - **The three walkthrough lines stand as written** (the Planner's ruling): "While the
   market's open, tap + to buy.", "After the close, + makes a claim. Claims fill at the next
   open, in waiver order.", "Sell any time the market's open." They name no clock time, and

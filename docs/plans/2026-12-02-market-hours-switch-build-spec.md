@@ -89,7 +89,29 @@ otherwise. Say so in the migration's header.
 
 `public.trading_window_status(p_now timestamptz default now())`, `stable`, `security
 invoker`, pinned `search_path`. It returns the columns `market_session_status` returns
-today, plus `schedule text` (the name it used) so the verdict says what it looked at.
+today, plus `schedule text` (the name it used) so the verdict says what it looked at, plus
+two dates:
+
+- `trading_day`: the trading day whose window is open. Set only when `status = 'open'`.
+- `next_trading_day`: the trading day of the window that starts at `next_open_at`. Set
+  whenever `next_open_at` is.
+
+Under `regular` each is the Eastern date of its instant. Under `extended` it is not: the
+window that opens Sunday 21:00 is **Monday's**, so its trading day is Monday. This is the
+exchanges' own convention (a trade from 9:00 PM to midnight carries the next day's trade
+date; research 12-01).
+
+The two dates go in **now**, in pull request 1, although their first reader is pull
+request 2. A function's return columns cannot be changed by `CREATE OR REPLACE`; adding
+them later means a drop, and a drop loses the grants (CLAUDE.md, Postgres function grants).
+
+**One helper holds the window arithmetic:**
+`public.trading_window_bounds(p_day date)` returns one row, `opens_at timestamptz` and
+`closes_at timestamptz`, for trading day `p_day` under the schedule in force. Both are
+null when `p_day` has no row in `market_calendar`, lies outside coverage, or no schedule
+in force can be read: never a guessed time. `trading_window_status` is built on it, and so
+is everything in pull requests 2 and 3 that needs a window's start or end. There is no
+second copy. Same properties and grants as `trading_window_status`.
 
 Rules:
 
@@ -159,6 +181,12 @@ test it.
   window, open Sunday 21:00); a Monday holiday; a half day (17:00); both clock-change
   weekends; the coverage edge (rule 3). No window spans a clock change, since Saturday
   night is always closed; assert it.
+- **The trading day.** At every instant of both fixtures: when open, `trading_day` is the
+  day whose `trading_window_bounds` contains the instant; `next_trading_day` is the day
+  whose `opens_at` equals `next_open_at`. Under `regular` both equal the Eastern date of
+  their instant. Under `extended`, Sunday 21:00 answers Monday, and the evening of a
+  holiday answers the next trading day. `trading_window_bounds` is null, not a time, for a
+  Saturday, a holiday, a day past coverage, and with no in-force row.
 - **The switch.** `extended` cannot be put in force while `price_ready` is false. With
   `price_ready` set true inside the test, it can, and the wrapper, `place_claim`'s gate and
   `claims_hold_active` follow it. A missing in-force row is `unknown`.
@@ -194,19 +222,73 @@ byte-verified.
 Under `extended` a trading day's window opens the evening before, so "the run date's
 `open_et`" stops being the moment claims run.
 
+**A claim's `run_date` is its trading day, under every schedule.** It is the day `D` whose
+window the claim runs in, not the Eastern date of the instant that window opens. Under
+`regular` the two are the same date, so no stored row changes and nothing is backfilled.
+Under `extended` they differ: a claim placed on Saturday runs Sunday 21:00, and its
+`run_date` is Monday. Three reasons:
+
+- It is the exchanges' own trade date for that evening (2b).
+- **The switch stays a switch.** Today's three functions take the date from the opening
+  instant. With that reading, a claim placed under `extended` on a Saturday carries
+  Sunday; switch back to `regular` and Monday's run fails it as `missed_run`
+  (`claims-run/plan.ts:188-189` fails any claim whose `run_date` is before the run's
+  date). Keyed on the trading day, a pending claim carries the same date under either
+  schedule and runs at the next opening, whichever way the switch went.
+- The model has one window per trading day, so "when does this claim's window open" is a
+  direct lookup, `trading_window_bounds(run_date)`, with no search.
+
+What changes:
+
+- `place_claim` (`20261212300000_claims_order.sql:271`): `run_date` is
+  `next_trading_day` from `trading_window_status`, in place of the Eastern date of
+  `next_open_at`.
+- `claims_run_day` and `claims_hold_active` (`20261211000000_claims.sql:566, 624`): the
+  day is `trading_day`, in place of the Eastern date of `session_open_at`. The reply keeps
+  its shape; `session_date` now carries the trading day and `session_open_at` the window's
+  opening instant. Nothing in `claims-run` then changes: it passes the date through and
+  compares claims against it.
 - `cancel_claim` and `set_claim_order` (`20261212300000_claims_order.sql:403-408,
   480-485`) lock a claim at `(run_date + market_calendar.open_et)` and fall back to
-  midnight when there is no row. Lock instead at the trading window's opening instant for
-  that claim. Derive it from the schedule in force through one helper; do not add a second
-  copy of the window arithmetic.
-- `place_claim`, `claims_run_day` and `claims_hold_active` already take their date from
-  `next_open_at` or `session_open_at`, so they agree with each other under either
-  schedule. Test that they do: a claim placed Saturday under `extended` is due at the
-  window that opens Sunday 21:00, and the 10-minute hold starts there.
-- `draft-order-notify/plan.ts:296` drops a claim push unless the Eastern date equals the
-  run date (audit S9). Test it against a Sunday-evening run; change it only if that test
-  fails.
-- Under `regular`: identical to today, by the same kind of comparison as 2e.
+  midnight when there is no row. Lock instead at `opens_at` of
+  `trading_window_bounds(run_date)`. Keep today's fallback for a null and say in the
+  header what it is.
+- All of these are `CREATE OR REPLACE` with unchanged signatures. Their grants must be
+  the same after as before; show it by `proacl`.
+- `draft-order-notify/plan.ts:296` drops a claim push unless the Eastern date of now
+  **equals** the run date (audit S9). Under `extended` that drops every push from Sunday
+  21:00 to midnight. Its purpose is "the run's own day, never later", so make it exactly
+  that: drop when the Eastern date of now is **later than** `run_date`. A won claim cannot
+  exist before its own run, so under `regular` this is the same answer as today at every
+  instant; test that, and the Sunday-evening run.
+- `claims-run` prices a claim at the window's opening (`open-price.ts`, given the date and
+  the opening instant). **No change to pricing here.** Under `regular` the two arguments
+  are what they are today. Report what `open-price.ts` uses the date for, so workstream 3
+  starts from a fact.
+- Under `regular`: identical to today, by the same kind of comparison as 2e, over the
+  claims functions' answers.
+
+Tests, beyond that comparison: a claim placed Saturday under `extended` gets Monday,
+is due at the window that opens Sunday 21:00, and the 10-minute hold starts there; a claim
+placed in the Monday evening hour gets Tuesday and locks at Monday 21:00, not Monday 9:30
+and not Tuesday 9:30; a claim placed the evening before a holiday gets the next trading
+day; **a pending claim survives the switch in both directions** (placed under one
+schedule, switched over a weekend, it runs at the other schedule's next opening and is not
+`missed_run`).
+
+**What the app needs from this pull request** (the app change itself is workstream 4, on
+the claims screens' branch or after it, not here). On `feat/claims-app`,
+`apps/mobile/lib/claims/claims.ts` builds a claim's fill time (`fillLabel`) from
+`next_open_at` only when its Eastern date equals `run_date`, and otherwise from
+`market_calendar.open_et` for that date; `claimLocked` locks at `run_date` plus
+`open_et`. Both are right under `regular` and wrong under `extended`: the label would
+read "Mon 9:30 AM ET" for a claim that fills Sunday 9:00 PM, and the screen would hide
+Cancel and the drag from Monday 9:30 AM for a claim that can still be cancelled until
+9:00 PM. The app must take a claim's opening instant from the server and never work it
+out: `trading_window_bounds(run_date)`, which `authenticated` can already execute (2b).
+The label is that instant's; the lock is "now is at or after it". When the server returns
+null the app keeps its two existing safe answers: no time on the line, and not locked
+(the server decides and its refusal is shown). The `open_et` fallback goes.
 
 **Why claims follow the trading window and not the 9:30 open** (the audit's S4 asks). It
 is Giorgio's rule of 2026-12-01, taken literally: with a longer window managers "drop and
@@ -215,9 +297,13 @@ with trading open from the evening before would let a manager buy ahead of the w
 order. Running claims when the window opens, with the hold there, keeps the order. The
 thin prices at an evening open are a price-source problem, and belong to workstream 3.
 
-**Known and accepted:** a claim left pending across the moment of a switch can run a
-window late. The app is not live; the pull request's checklist says to switch while no
-claim is pending, with the query that shows it.
+**When to switch.** With `run_date` as the trading day, pending claims no longer stand in
+the way of a switch. What remains is a switch made in the middle of an open window: a
+league whose claims already ran for that trading day would not run again that day. So the
+pull request's checklist says one thing: make the switch while the market is closed under
+**both** schedules, which is any time from Friday 8:00 PM to Sunday 9:00 PM Eastern, the
+same weekend an exchange would change its own hours. No function enforces it (kept light,
+plan section 2d).
 
 ## 4. Pull request 3: the scored week follows the window (after pull request 1 merges)
 
