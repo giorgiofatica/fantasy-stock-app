@@ -240,6 +240,13 @@ the week, whatever the hours are. Under `regular` this pull request changes noth
   another ends with the right cut, or refuses, and never keeps a stale one silently
   (audit S12).
 
+**The calendar guard stays exactly as it is.** `refresh-market-calendar` accepts only a
+09:30 open and a 16:00 or 13:00 close, and that is still right under ruling B:
+`market_calendar` records which days are trading days and which are half days, in the
+supplier's own regular-session terms, and the schedule derives the window from them. Do
+not loosen the guard to accept 21:00 or 20:00 rows, and do not write window times into
+`market_calendar`. A half day is still recognised by its `13:00` close.
+
 ### 4b. When the jobs run
 
 The three weekly jobs fire at fixed UTC times built for a 9:30 open and a 4:00 close
@@ -252,6 +259,13 @@ The three weekly jobs fire at fixed UTC times built for a 9:30 open and a 4:00 c
   switch time. A firing that finds nothing due ends `success` with a message that says so.
 - Every new cron `net.http_post` carries `timeout_milliseconds`
   (`cron_timeouts.pglite.test.ts` enforces it).
+- **"Has this job done its work" is judged per participant, never by "a row exists"**
+  (CLAUDE.md, guards blind to partial state). The new firings add more runs at more
+  moments, so a run that wrote some of a league's rows and stopped will be met by another
+  run sooner. The existing per-participant gates (`snapshot-week-start/plan.ts`,
+  `snapshot-week-end/close.ts`, `decideUserScorer` / `decideMatchupScoring`) must be what
+  decides, at the new moments as at the old. "Not yet due" is decided from the cut alone
+  and is a different answer from "already complete".
 - Weekly scoring must not run before the week's close under the schedule in force. Under
   `extended` the Friday 21:15Z run is before the 20:00 Eastern close for part of the year;
   it must refuse as "week not closed", not score early.
@@ -279,13 +293,21 @@ measurements and Giorgio's price-source decision. Until it is built, `extended` 
   second before the close, at it.
 - The jobs: a firing before the week's open or close does nothing and says so; scoring
   refuses before the close.
-- Mutation checks on the fixpoint, the floor and the "not yet due" refusals.
+- A rerun after a partial write, at the new moments: week start written for some
+  participants and not others, then the next firing; the same for week end, with both of
+  its write paths (closing a Monday row, inserting a mid-week buy). The rerun completes the
+  league and does not skip it, and a league that cannot be completed is refused in a way
+  the next run can still repair.
+- Mutation checks on the fixpoint, the floor, the "not yet due" refusals and the
+  per-participant completeness gate at the new firings.
 
 ### 4e. Release
 
-`_shared/week-window.ts` is imported by more than one function. List every importer,
-directly and through other `_shared` files, and treat this as a deliberate release of all
-of them, each byte-verified, mid-week and away from a week's open and close.
+`_shared/week-window.ts` is imported by more than one function. The list of functions to
+deploy and byte-verify is made by grep on the merge commit, never from memory: every file
+that imports `week-window.ts`, and every function that imports one of those through
+another `_shared` file. Put the grep and its output in the pull request. Treat it as a
+deliberate release of all of them, mid-week and away from a week's open and close.
 
 ## 5. Not to be done here
 
