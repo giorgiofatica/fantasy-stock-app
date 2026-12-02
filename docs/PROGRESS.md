@@ -31,13 +31,15 @@ Entries begin with the Recorder's first pass.
 - **The calendar guard's first scheduled run passed (cron 10:20 UTC, `refreshed_at` 10:20:03Z).** `refresh-market-calendar` ended `success` with `work=145 sessions 2026-08-04..2027-03-02`, and coverage now runs 2026-08-04 to 2027-03-02 (Giorgio's status query, relayed by the Orchestrator). The count checks: 151 weekdays minus six market holidays is 145. This is also the first evidence the guard takes the 13:00 half-days. `STATUS.md` §1 and §4 item 51 (1).
 
 **Merged, not confirmed live**
+- **#673 (`5fac4cae`, 19:32:49Z): `refresh-market-calendar`'s second guard** (an existing day never leaves or arrives by omission; an unreadable existing-rows read fails the run) is on `main` and DEPLOYED, byte-verified 6 of 6 after a clean read-only pre-check (the Orchestrator's account of Giorgio's runs; I ran none of it). **Not confirmed live:** no run under it yet; the first is due 12-03 10:20 UTC. It merged with Copilot's lite review still pending, 0 findings so far. `STATUS.md` §1 and §4 item 53.
+- My records #671 and #672 (19:16:48Z, 19:28:36Z): docs, nothing to confirm.
 - **#669 (`714d951b`, 18:54:56Z): `claims-run` fills a claim at the first regular-session minute bar.** One `claims-run` deploy; the Orchestrator has given Giorgio the command for after today's close. Not deployed, so the old bytes are still live. `STATUS.md` §1 and §4 item 51 (2).
 
 **Waiting on Giorgio**
 - The `claims-run` deploy for #669, after today's close, then its byte-verification.
 
 **Next**
-- A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
+- **[SINCE, after 19:32:49Z: that branch merged as #673 and is deployed, see above.]** A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
 
 ## 2026-12-01
 
