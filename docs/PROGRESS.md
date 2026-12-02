@@ -38,10 +38,13 @@ Entries begin with the Recorder's first pass.
 **Decided** (relayed by the Orchestrator from the Planner's chat; I did not hear it; the text is on `planner/follow-market-hours`, not yet on `main`)
 - **The app follows the exchanges' hours, not its own 9:30 to 4:00, and this comes before the crest boards.** It must be possible to switch quickly, on whatever day the exchanges make it. He overruled the Planner's recommendation to keep regular hours. The price source, the scored week, the words on screens and the day of the switch are still his to decide. The plan is a DRAFT, not approved; nothing is built; workstreams 0 and 1 are with the Researcher, 2 is not started. `STATUS.md` §1 and §4 item 54.
 
+- **"The switchover is kept light"** (relayed; text on the Planner's branch): the app is not live, so no staged changeover. The Planner corrected his reading of the new hours (pause 8 to 9 PM Eastern; week Sunday 6 PM to Friday 5 PM Pacific). `STATUS.md` §4 item 54.
+
 **Waiting on Giorgio**
 - The `claims-run` deploy for #669, after today's close (16:00 ET; the Orchestrator says it goes ahead tonight), then its byte-verification.
 
 **Next**
+- **In flight, nothing merged or deployed (the Orchestrator's verified account; I read the branches):** the Planner's branch `planner/follow-market-hours` @ `ca191108` now also holds a BUILD SPEC for the trading-hours switch; build NOT approved, the chip is held until Giorgio approves via the Planner; migration stamps `20261218000000-09` and `20261219000000-09` are reserved. Three Researcher branches are pushed, no PRs: the audit (`aa3118d9`), the overnight plan coverage (`0e80bfda`) and the read-only age script (`d559b716`; no result yet). #667 (draft) is at `6fe439d3`, the pending-hours flag dropped, waiting on the simulator check and the Design Lead's gate. `STATUS.md` §4 item 54.
 - **[SINCE, after 19:32:49Z: that branch merged as #673 and is deployed, see above.]** A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
 
 ## 2026-12-01
