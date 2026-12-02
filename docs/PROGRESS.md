@@ -37,7 +37,7 @@ Entries begin with the Recorder's first pass.
 - The `claims-run` deploy for #669, after today's close, then its byte-verification.
 
 **Next**
-- A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it).
+- A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
 
 ## 2026-12-01
 
