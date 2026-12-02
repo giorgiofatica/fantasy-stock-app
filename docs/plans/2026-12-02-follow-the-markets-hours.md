@@ -76,6 +76,20 @@ One row of data, changed by one statement Giorgio runs. No deploy, no app build.
   from the days that exist in `market_calendar`, so a missing day closes the window; it
   never opens it.
 
+### 2d. Kept light (Giorgio, 2026-12-02, later the same day)
+
+His steer: the app is not live and the switch has not happened, so "we don't need to stress
+too much about the formalities" of the changeover; it is the same logic over a longer
+window. So this plan drops the ceremony and keeps the substance:
+
+- **Dropped:** setting the change in advance with a timestamp; a staged changeover; a
+  written runbook as its own workstream (workstream 5 becomes a short checklist in the pull
+  request). The switch is a row and one statement, run when he chooses.
+- **Kept, because they are correctness and not ceremony:** the scored day stays apart from
+  the trading window (2a); one answer for every reader (2b); fail closed (2c); and the
+  price condition in section 3. With `regular` in force the answers must still equal
+  today's, checked by tests, since that is what lets the switch ship early.
+
 ## 3. Prices: the part the switch cannot solve by itself
 
 This is the real gate, and Giorgio should know it before anything else.

@@ -1425,6 +1425,22 @@ building anything, and don't reopen a rule without him.
     Monday's 9:30 open to Friday's 4:00 close, which the exchanges keep as their official
     open and close; the words on screens that name 9:30 or "the close"; the day the switch
     is made.
+  - **The switchover is kept light** (2026-12-02, later the same day; typed in the Planner's
+    chat). His words: "Okay, since this isn't live and the switch hasn't happened yet, we
+    don't need to stress too much about the formalities of switching from the classic 9:30
+    to 4 to the new window. And because ultimately it is the same logic, right? It's just a
+    larger expansion of the trading hours. So instead of a market closing at 4 p.m., it's
+    going to be closing at, 11 p.m. Pacific time. Or sorry, instead of closing at like 1
+    p.m. Pacific time, it's going to be closing at 11 p.m. Pacific time. So I'm not too
+    worried about that switchover. I think that will be manageable. Do I have that
+    understanding correct?"
+    - Ruled by his words: the switch is not a ceremony. The app is not live, so the plan
+      does not need a staged or scheduled changeover.
+    - Told to him in reply, as corrections: the new daily pause is 5 to 6 PM Pacific (8 to 9
+      PM Eastern), not 11 PM, and the week runs Sunday 6 PM to Friday 5 PM Pacific. The gate
+      is the same logic over a longer window. What is not the same: our price source may
+      have no current price in the added hours, and "the close" a week is scored at (1 PM
+      Pacific) is no longer the moment trading stops.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (draft).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
