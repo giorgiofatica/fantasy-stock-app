@@ -1362,6 +1362,21 @@ building anything, and don't reopen a rule without him.
   $100–$200 slot"). A tier is set by the entry price and never moves. Category slots name
   their category ("Fills your Tech slot"); a slot with neither is "Flex".
 - Trading follows market hours (the server refuses closed-market trades).
+- **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
+  typed in the Orchestrator's chat and relayed to the Planner). His words: "I'm pretty sure
+  starting next week, like New York Stock Exchange and NASDAQ are moving to 23-hour trading
+  windows. So the kind of the waiver wire is going to be almost non-existent. There's only
+  going to be an hour into which that won't be a thing. So we still need to build this out
+  for like the claim system, but for the most part, people are just going to be able to
+  drop and buy whenever because it's a 23-hour window. So let's have the researcher look
+  into that."
+  - Ruled by his words: claims are still built. The Researcher checks the facts first.
+  - Not decided, and not assumed: whether the exchanges' longer hours change when OUR app
+    lets a manager buy. That is the app's own rule today ("the server refuses
+    closed-market trades", on the calendar the app keeps), not the exchange's. It also
+    depends on whether our price source has prices in those hours, on his rule that a
+    price shown is the current one, and on the week being scored from Monday's open to
+    Friday's close. Each is a question for him once the facts are in.
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
@@ -2593,6 +2608,31 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       league on the left and the mark on the right are in the same place on every tab,
       whether the "i" is there or not. In the draft room, which has its own bar, the "i"
       sits in the same corner.
+  - **The four walkthroughs, approved as drawn** (2026-12-01, typed in the Orchestrator's
+    chat on the Design Lead's boards for Stocks, the draft room, Matchup and Portfolio,
+    and relayed to the Planner): "Okay, looks on. I like the walkthrough. It looks good.
+    Just make sure there's like the. This might just be an issue and like just a one-off
+    error at the kind of the last row of them. The first like stocks pop-up window is
+    super long. Just make sure that's not a thing."
+    - Read as his yes to the four boards as shown: their pages, their pictures, a version
+      for each of the three formats where a screen differs, and the "i" in the draft
+      room's own bar. One thing to put right: the first Stocks popup must not run long
+      (the frame at his text size); the Design Lead checks it.
+    - **Reused, already his, word for word:** the format lines from Create league, the
+      week line, and the out-of-time line. The two old tips move into the walkthroughs
+      and stop showing as lines on the screen.
+    - **New lines, on the boards he approved.** He approved how they look and did not
+      go through the words one by one, so they are built and go in the next copy summary
+      for him to strike. Stocks, six: "While the market's open, tap + to buy."; "After
+      the close, + makes a claim. Claims fill at the next open, in waiver order."; "Not
+      enough budget? Drop a stock to free its cash."; "No free slot it fits? Drop a stock
+      from one it fits."; "Every slot full? Drop a stock. Its whole sale goes into the new
+      one."; "Some slots also take only one category." Portfolio, three: "A sale puts its
+      cash back in your budget."; "A sale frees its slot for another stock in that
+      range."; "Sell any time the market's open."
+    - The two Stocks lines about the market being open and closed depend on what he said
+      next about trading hours (Trading, below), and wait for that answer before they
+      are treated as final.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
