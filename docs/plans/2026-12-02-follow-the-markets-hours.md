@@ -18,11 +18,10 @@ says "not known", nobody has checked it yet.
   but a regular session; claims fill at the first regular-session minute; a trading day
   cannot quietly vanish or appear). They stop the hours changing BY ACCIDENT. Nothing yet
   lets us change them ON PURPOSE.
-- **One calendar does two jobs.** `market_calendar` holds one open and one close per day.
-  The same row answers "may a manager trade now?" and "which instants is the week scored
-  between?". To follow longer trading hours those two have to come apart, because the
-  exchanges are keeping the 9:30 open and the 4:00 close as their official open and close
-  while adding trading around them.
+- **The hours are fixed in the calendar.** `market_calendar` holds one open and one close
+  per day, 9:30 and 4:00, and every reader takes the day's start and end from that pair:
+  the trade gate, claims, and the scored week. Nothing lets a different set of hours be put
+  in their place.
 - **Changing the hours today means editing code and deploying.** The session times are
   constants in `refresh-market-calendar/plan.ts`, and the readers each compute "open" for
   themselves (`_shared/market-hours.ts`, SQL `market_session_status`, the app's
