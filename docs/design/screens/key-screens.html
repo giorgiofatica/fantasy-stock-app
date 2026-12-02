@@ -20205,7 +20205,8 @@ window.KS_REFS = {
     return (
       <>
         <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', zIndex: 4 }} />
-        <div style={{ position: 'absolute', left: 16, right: 16, top: x > 1 ? 62 : 150, bottom: x > 1 ? 30 : undefined, zIndex: 5, borderRadius: 22, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', padding: 18, display: 'grid', alignContent: 'start', gap: 12 }}>
+        {/* At large sizes the card fits its content (it no longer stretches to the bottom) and scrolls only past the screen. */}
+        <div style={{ position: 'absolute', left: 16, right: 16, top: x > 1 ? 62 : 150, maxHeight: x > 1 ? 'calc(100% - 92px)' : undefined, overflow: 'auto', zIndex: 5, borderRadius: 22, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', padding: 18, display: 'grid', alignContent: 'start', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ ...fs(20, x), color: 'var(--c-text)' }}>{title}</b><span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span></div>
           {lines.map((l, i) => <span key={i} style={{ ...fs(16, x), color: 'var(--c-text)' }}>{l}</span>)}
           <Pic kind={pic} t={t} />
@@ -20273,7 +20274,7 @@ window.KS_REFS = {
     <>
       <Sub>{`${title} · your text size, Dark, grey`}</Sub>
       <Grid>{[
-        fig(`${screen}-x`, 'Your text size', <Phone x={AX5} screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, largest text size`} />, 'The card takes the full height and its page scrolls, as the popup does today.'),
+        fig(`${screen}-x`, 'Your text size', <Phone x={AX5} screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, largest text size`} />, 'The card fits its words and picture; it grows to the full height, and scrolls, only when a page is longer than the screen. (Today’s info popup always stretches to the bottom at this size, which left a short page in a tall empty card; the build changes that.)'),
         fig(`${screen}-d`, 'Dark', <Phone t="dark" screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, Dark`} />),
         fig(`${screen}-g`, 'The whole screen grey', <Phone grey screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, greyscale`} />),
       ]}</Grid>
