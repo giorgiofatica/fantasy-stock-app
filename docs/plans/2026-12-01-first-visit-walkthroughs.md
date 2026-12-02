@@ -1,6 +1,6 @@
 # A walkthrough the first time you open a screen
 
-Status: Approved (Giorgio, 2026-12-01: "all four, approved"). Not built.
+Status: Approved (Giorgio, 2026-12-01: "all four, approved"). Building: the app work is on the branch `feat/first-visit-walkthroughs` (`dabd866b`), verified by the Orchestrator (3,949 app tests pass; 4 of 4 mutants killed), NOT merged, no pull request, not seen on a device (the Orchestrator's account, 2026-12-02). **[SINCE 2026-12-02: the branch is at `7abcf433` and open as the DRAFT pull request #667 (3,958 app tests pass; 4 of 4 mutants killed); not mergeable until the Design Lead's on-screen gate.]**
 Planner, 2026-12-01.
 
 ## Goal
