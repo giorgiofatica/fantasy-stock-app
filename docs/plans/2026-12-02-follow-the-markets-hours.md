@@ -144,6 +144,42 @@ from the server's next-open time, so they must be checked rather than assumed (w
 Workstreams 0, 1 and 2 need no decision from him and can start now. 2 changes nothing a
 manager sees.
 
+### 5a. After the audit (2026-12-02, the same day)
+
+Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
+`docs/research/2026-12-02-overnight-plan-coverage.md`, and the read-only measuring script
+(Giorgio runs it tonight). What they change here:
+
+- **Workstream 2 is specified:**
+  [`2026-12-02-market-hours-switch-build-spec.md`](2026-12-02-market-hours-switch-build-spec.md).
+  Two pull requests, server only. The existing status function becomes a wrapper over the
+  new one, so the app's gate, its "Opens ..." words, Home's live or closed state, the
+  claims gates and the movers job all follow the switch with no change of their own.
+- **The switch cannot be made before prices are ready, by construction.** The `extended`
+  schedule ships marked not ready, and the database refuses to put a schedule in force
+  until it is. Workstream 3 turns that on.
+- **Claims follow the trading window** (section 4 stands). The audit asked whether they
+  should stay at the 9:30 open; the build spec's section 3 says why not.
+- **A correction to this plan's author:** I told Giorgio the hard-coded week helper
+  (`standardWeekSessions`) fed capture fixtures only. It is also the fallback on Portfolio,
+  the player's Portfolio and the stock sheet when the calendar read comes back empty
+  (audit A14). It joins workstream 4.
+- **Workstream 4 (the app) is now a known list** (audit, "What this means"): a trading-day
+  test that does not depend on a fixed list of reasons ("+$ today"); the hard-coded
+  Monday-to-Friday fallbacks; a refetch when the window opens or closes (Home has no clock
+  tick); claim labels built from the server's run time, not a typed "Mon 9:30". The claims
+  screens are not built yet, so the last one costs nothing if done now.
+- **The three walkthrough lines stand as written** (the Planner's ruling): "While the
+  market's open, tap + to buy.", "After the close, + makes a claim. Claims fill at the next
+  open, in waiver order.", "Sell any time the market's open." They name no clock time, and
+  "open" and "the close" mean the trading window under either schedule. They no longer wait
+  on this plan.
+- **What the supplier's public pages say about price** (not yet measured): on the free plan,
+  overnight quotes are live but "indicative" and overnight trades are 15 minutes late; a
+  live trade price from every exchange is the $99-a-month plan. Its terms are personal use
+  (PRODUCT_RULES, 2026-11-18), so the price is not the whole question. 4:00 to 9:30 AM is
+  not documented for either plan.
+
 ## 6. Decisions that are his, one at a time, in this order
 
 1. **The price source for the added hours**, once workstream 0 has measured what we have.
