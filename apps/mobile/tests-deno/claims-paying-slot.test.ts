@@ -59,6 +59,16 @@ Deno.test('a full roster: no freed slot, no row (the drops show instead)', () =>
   assertEquals(eligibleSales({ ...full, freedSlotOpen: true }, 'AMGN'), { kind: 'direct' }, 'a freed slot: no list');
 });
 
+Deno.test('a source with no usable amount or symbol gives NO row, so the composer never renders "$NaN"', () => {
+  const bad = (amount: unknown, symbol = 'TSLA') => payingSlot([{ symbol, amount } as unknown as { symbol: string; amount: number }]);
+  for (const amount of [Number.NaN, Infinity, -Infinity, '1492.40', '', null, undefined, {}]) assertEquals(bad(amount), null, String(amount));
+  assertEquals(bad(1492.4, ''), null, 'no symbol, no row');
+  // Only the FIRST source is read: a good second one never rescues a bad oldest, and a bad second one never matters.
+  assertEquals(payingSlot([{ symbol: 'TSLA', amount: Number.NaN }, { symbol: 'KO', amount: 10 }]), null);
+  assertEquals(payingSlot([{ symbol: 'TSLA', amount: 5 }, { symbol: 'KO', amount: Number.NaN }]), { symbol: 'TSLA', amount: 5 });
+  assertEquals(payingSlot([{ symbol: 'TSLA', amount: 0 }]), { symbol: 'TSLA', amount: 0 }, 'a recorded zero is a number, not missing');
+});
+
 Deno.test('the cash is what the sale RECORDED (total_value), never price x quantity worked out again', () => {
   // 3 shares at a recorded price of 100.004 each, total_value rounded to the cent by the server: 300.01 (not 300.012).
   const t: TradeRow = { id: 's1', user_id: ME, symbol: 'AAA', action: 'sell', quantity: 3, price: 100.004, total_value: 300.01, created_at: '2026-11-20T15:00:00Z', funded_by_trade_id: null, slot_id: null };
