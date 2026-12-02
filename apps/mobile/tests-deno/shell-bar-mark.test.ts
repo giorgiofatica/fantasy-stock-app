@@ -47,6 +47,22 @@ Deno.test('the mark is in EXACTLY the same place with or without the "i", at eve
   }
 });
 
+Deno.test('the draft starts and ends: the "i" appears and disappears and the mark does not move, nor does the bar change height', () => {
+  // The League tab has no "i" while there is no draft; the draft room brings one in; when the draft ends the room goes and so does the "i".
+  const states = [false, true, false, true, false]; // no draft, draft starts, draft ends, a second league drafts, ends
+  for (const w of WIDTHS) {
+    const marks = states.map((hasInfo) => markLeft(w, hasInfo));
+    assertEquals(new Set(marks).size, 1, `the mark stays put at ${w}`);
+  }
+  assert(INFO_SIZE <= MARK_SIZE, 'the bar is as tall with the "i" as without: nothing below the bar shifts when it comes or goes');
+  // Both League states draw the SAME header with the same props apart from `info`, and the mark is not keyed on it.
+  const league = code(SOURCES['app/(tabs)/league.tsx']);
+  const room = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
+  const withI = room.match(/<ShellHeader\b[^>]*\/>/)![0];
+  assertEquals(withI.replace(/\s*info=\{walkthrough\.info\}/, ''), '<ShellHeader title="League" showAvatar />', 'the draft room\'s bar is the League bar plus `info`');
+  assert(!/key=\{[^}]*info/.test(code(SOURCES['components/shell/ShellHeader.tsx'])), 'no key on the info that would remount the mark');
+});
+
 Deno.test('the "i" sits just left of the mark and costs the league pill exactly its own width plus the gap, nothing else', () => {
   assertEquals(infoLeft(375, false), null);
   assertEquals(infoLeft(375, true), 279, '323 - 8 - 36');

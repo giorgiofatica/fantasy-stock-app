@@ -16,7 +16,7 @@
  * THREE of those nine say when the market is open, and wait on Giorgio's trading-hours decision: they live in ONE
  * block, PENDING_TRADING_HOURS, and nowhere else.
  */
-import { LINE_CAP, LINE_EQUAL, LINE_MATCHUP, LINE_TIERS } from './infoPopups';
+import { LINE_CAP, LINE_EQUAL, LINE_MATCHUP, LINE_TIERS, type InfoKey } from './infoPopups';
 import { COPY } from '../money/moneyCopy';
 import { TIPS, tipVisible, type TipStored } from '../shell/firstTimeTipPolicy';
 
@@ -41,8 +41,30 @@ export type WalkthroughPicture =
   | 'saleTiers'
   | 'saleEqual';
 
-/** One page: one or two lines and one picture. The picture is drawn for the eye; VoiceOver reads the lines (the picture
- * has no description of its own, so no new copy: Giorgio's "Q2", Orchestrator 2026-12-01). */
+/**
+ * The pictures that ARE a Create league format picture: the page shows that popup's own picture and VoiceOver reads its approved
+ * description (infoPopups.ts, VO_*), so a VoiceOver user learns what a sighted one does (the Planner's condition, with the Design
+ * Lead's picture-by-picture pass, 2026-12-01). The tier picture also serves the category version (its extra category chips need
+ * no description of their own). Every OTHER picture is drawn for the eye and hidden from VoiceOver: the page's line covers it.
+ * ZERO new spoken descriptions.
+ */
+export const PICTURE_INFO = {
+  budget: 'cap',
+  tiers: 'tiers',
+  tiersCat: 'tiers',
+  equal: 'equal',
+  match: 'matchup',
+} as const satisfies Partial<Record<WalkthroughPicture, InfoKey>>;
+
+/** The pictures drawn here and hidden from VoiceOver (components/game/WalkthroughVisuals.tsx draws each). */
+export type HiddenPicture = Exclude<WalkthroughPicture, keyof typeof PICTURE_INFO>;
+
+/** The Create league popup whose picture and spoken description a page reuses, or null when the picture is hidden from VoiceOver. */
+export function pictureInfo(picture: WalkthroughPicture): InfoKey | null {
+  return (PICTURE_INFO as Partial<Record<WalkthroughPicture, InfoKey>>)[picture] ?? null;
+}
+
+/** One page: one or two lines and one picture. */
 export interface WalkthroughPage {
   lines: readonly string[];
   picture: WalkthroughPicture;

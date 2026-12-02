@@ -7,6 +7,7 @@
  */
 import { assert, assertEquals, assertFalse, assertNotEquals } from 'jsr:@std/assert';
 import {
+  INFO_POPUPS,
   LINE_CAP,
   LINE_EQUAL,
   LINE_MATCHUP,
@@ -22,9 +23,11 @@ import { TIPS } from '../lib/shell/firstTimeTipPolicy.ts';
 import {
   NEW_LINES,
   PENDING_TRADING_HOURS,
+  PICTURE_INFO,
   WALKTHROUGH_TITLE,
   needsSlotRead,
   pickWalkthroughVersion,
+  pictureInfo,
   walkthroughGate,
   walkthroughKey,
   walkthroughPages,
@@ -186,11 +189,31 @@ Deno.test('every page has one picture and at least one line; the pictures match 
   assertEquals(pics('portfolio', 'equal'), ['saleEqual', 'buy']);
 });
 
-Deno.test('every picture the pages use is drawn (WalkthroughVisuals has a case for each)', () => {
-  const used = new Set<WalkthroughPicture>();
-  for (const screen of SCREENS) for (const v of ['budget', 'tiers', 'tiers-cat', 'equal', 'all'] as const) for (const p of walkthroughPages(screen, v)) used.add(p.picture);
+Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own picture and its approved description; the other eight are hidden', () => {
+  // The Planner\'s condition and the Design Lead\'s picture-by-picture pass (2026-12-01): a VoiceOver user learns what a sighted one does.
+  assertEquals({ ...PICTURE_INFO }, { budget: 'cap', tiers: 'tiers', tiersCat: 'tiers', equal: 'equal', match: 'matchup' });
+  const all: WalkthroughPicture[] = ['buy', 'claim', 'drop', 'budget', 'tiers', 'tiersCat', 'equal', 'clock', 'week', 'match', 'saleBudget', 'saleTiers', 'saleEqual'];
+  const reused = all.filter((p) => pictureInfo(p) !== null).sort();
+  const hidden = all.filter((p) => pictureInfo(p) === null).sort();
+  assertEquals(reused, ['budget', 'equal', 'match', 'tiers', 'tiersCat']);
+  assertEquals(hidden, ['buy', 'claim', 'clock', 'drop', 'saleBudget', 'saleEqual', 'saleTiers', 'week']);
+  // The description is the approved VO_* line of that popup, by reference: zero new spoken copy.
+  assertEquals(INFO_POPUPS[PICTURE_INFO.budget].voice, 'Example: one share each of F, NVDA, MSFT and COST costs $1,628.10, under a $2,500 cap.');
+  assertEquals(INFO_POPUPS[PICTURE_INFO.tiers].voice, 'Example: slot 1 takes stocks under $50, like F. Slot 2, $50 to $300, like NVDA. Slot 3, $300 and up, like COST.');
+  assertEquals(INFO_POPUPS[PICTURE_INFO.equal].voice, 'Example: $1,000 buys 89.29 shares of F, 5.36 of NVDA, or 1.09 of COST.');
+  assertEquals(INFO_POPUPS[PICTURE_INFO.match].voice, 'Example: in week 3 you gain $24.10 and Marco R. loses $8.30, so you win the week. After the regular season, the top 4 play off.');
+  // The popup reads that description for a reused picture, and hides every other picture.
+  const popup = code(SOURCES['components/game/InfoPopup.tsx']);
+  assert(popup.includes('accessibilityLabel={INFO_POPUPS[info].voice}') && popup.includes('<InfoPicture info={info} />'), 'a format picture is the real one, with its approved words');
+  assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"\s*>\s*<WalkthroughPictureView picture=\{picture as HiddenPicture\}/.test(popup), 'the rest are hidden');
+  // No picture has a spoken description of its own in the new files.
+  for (const path of ['lib/game/walkthroughs.ts', 'components/game/WalkthroughVisuals.tsx']) assertFalse(/accessibilityLabel/.test(code(SOURCES[path])), `${path} adds a spoken description`);
+});
+
+Deno.test('every picture drawn for the eye has a case (and the four format pictures are not drawn twice)', () => {
   const visuals = SOURCES['components/game/WalkthroughVisuals.tsx'];
-  for (const pic of used) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
+  for (const pic of ['buy', 'claim', 'drop', 'clock', 'week', 'saleBudget', 'saleTiers', 'saleEqual'] as const) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
+  for (const pic of Object.keys(PICTURE_INFO)) assertFalse(new RegExp(`case '${pic}'`).test(visuals), `${pic} is Create league's picture, not a second drawing`);
 });
 
 Deno.test('the claim picture has no numbers: both rows lead with the claim\'s plus (Giorgio, "remove numbers")', () => {
@@ -372,6 +395,4 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
-  // The picture of a walkthrough is not read aloud: the lines carry the meaning.
-  assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"\s*>\s*<WalkthroughPictureView/.test(src));
 });

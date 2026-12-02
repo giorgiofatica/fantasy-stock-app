@@ -24,7 +24,15 @@ import {
   turnPage,
   type InfoKey,
 } from '@/lib/game/infoPopups';
-import { WALKTHROUGH_TITLE, walkthroughPages, type WalkthroughScreen, type WalkthroughVersion } from '@/lib/game/walkthroughs';
+import {
+  WALKTHROUGH_TITLE,
+  pictureInfo,
+  walkthroughPages,
+  type HiddenPicture,
+  type WalkthroughPicture as WalkthroughPictureKind,
+  type WalkthroughScreen,
+  type WalkthroughVersion,
+} from '@/lib/game/walkthroughs';
 
 // The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
 // Spec: the Design Lead's board, docs/design/screens/info-i.jsx (InfoI, Popup).
@@ -163,10 +171,7 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
             {w.lines.map((line) => (
               <Text key={line} variant="body" selectable={false}>{line}</Text>
             ))}
-            {/* Drawn for the eye, never read aloud: the lines above carry the meaning (no new words to approve). */}
-            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <WalkthroughPictureView picture={w.picture} />
-            </View>
+            <WalkthroughPicture picture={w.picture} />
           </View>
         ));
   const total = pages.length;
@@ -238,6 +243,27 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
         </View>
       </Pressable>
     </Card>
+  );
+}
+
+/**
+ * A walkthrough page's picture. A format picture is Create league's own, with its approved spoken description (PICTURE_INFO); every
+ * other picture is drawn for the eye and hidden from VoiceOver, because the page's line already says what it shows. No new words.
+ */
+function WalkthroughPicture({ picture }: { picture: WalkthroughPictureKind }) {
+  const { colors } = useTheme();
+  const info = pictureInfo(picture);
+  if (info) {
+    return (
+      <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
+        <InfoPicture info={info} />
+      </View>
+    );
+  }
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <WalkthroughPictureView picture={picture as HiddenPicture} />
+    </View>
   );
 }
 

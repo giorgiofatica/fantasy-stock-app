@@ -5,12 +5,13 @@ import { StyleSheet, View } from 'react-native';
 import { radius, space } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import type { WalkthroughPicture } from '@/lib/game/walkthroughs';
+import type { HiddenPicture } from '@/lib/game/walkthroughs';
 
-// The walkthroughs' pictures (the Design Lead's board, docs/design/screens/walkthroughs-1201.jsx, `Pic`): small, built
-// from the app's own pieces (a stock row, a "+", chips, bars), example names and numbers only. They are drawn for the
-// eye and are NOT read aloud: the page's line carries the meaning (the popup hides this view from VoiceOver), so no
-// picture has words of its own to approve. Labels inside a picture stop at 1.4x so a diagram keeps its shape at the
+// The walkthroughs' own pictures (the Design Lead's board, docs/design/screens/walkthroughs-1201.jsx, `Pic`): small, built
+// from the app's own pieces (a stock row, a "+", chips, bars), example names and numbers only. The four FORMAT pictures
+// (budget cap, price tiers, Equal stakes, the matchup) are not drawn here: those pages show Create league's own picture and
+// its approved description (PICTURE_INFO). What is drawn here is NOT read aloud: the page's line carries the meaning (the
+// popup hides this view from VoiceOver), so no picture has words of its own to approve. Labels inside a picture stop at 1.4x so a diagram keeps its shape at the
 // accessibility sizes (like InfoVisuals); the page's line is the part that grows the whole way.
 
 const VIS = 1.4;
@@ -70,7 +71,7 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-export function WalkthroughPictureView({ picture }: { picture: WalkthroughPicture }) {
+export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) {
   const { colors } = useTheme();
   const plus = <Dot bg={colors.accent} ink={colors.onAccent} glyph="+" />;
   // A claim's "+" is the amber one (the claims app's own colour is not on main yet; the warn tone is its stand-in).
@@ -104,44 +105,6 @@ export function WalkthroughPictureView({ picture }: { picture: WalkthroughPictur
           <Row lead={minus} sym="DIS" />
         </>,
       );
-    case 'budget':
-      return wrap(
-        <>
-          <Bar share={0.72} />
-          <View style={styles.chips}>
-            {['AMGN', 'DIS', 'KO', 'PYPL'].map((s) => (
-              <Chip key={s}>{s}</Chip>
-            ))}
-          </View>
-        </>,
-      );
-    case 'tiers':
-    case 'tiersCat':
-      return wrap(
-        <View style={styles.chips}>
-          <Chip>$0–$100</Chip>
-          <Chip tint>$100–$200 · AMGN</Chip>
-          {picture === 'tiersCat' ? (
-            <>
-              <Chip>Health</Chip>
-              <Chip>Tech</Chip>
-            </>
-          ) : (
-            <Chip>$200+</Chip>
-          )}
-        </View>,
-      );
-    case 'equal':
-      return wrap(
-        <View style={styles.cols}>
-          {['NVDA', 'KO', 'AMGN'].map((s) => (
-            <View key={s} style={styles.col}>
-              <View style={[styles.stake, { backgroundColor: colors.accent }]} />
-              <V bold>{s}</V>
-            </View>
-          ))}
-        </View>,
-      );
     case 'clock':
       return wrap(
         <View style={styles.clockRow}>
@@ -166,13 +129,6 @@ export function WalkthroughPictureView({ picture }: { picture: WalkthroughPictur
             </View>
           ))}
         </View>,
-      );
-    case 'match':
-      return wrap(
-        <>
-          <Row lead={<Dot bg={colors.you} ink={colors.onYou} glyph="RB" />} sym="You" right={<V bold color={colors.gain}>+$412.30</V>} />
-          <Row lead={<Dot bg={colors.inset} ink={colors.text} glyph="PM" />} sym="Paolo M." right={<V bold color={colors.gain}>+$268.10</V>} faded />
-        </>,
       );
     case 'saleBudget':
       return wrap(
@@ -225,7 +181,6 @@ const styles = StyleSheet.create({
   bar: { height: 14, borderRadius: 7, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   cols: { flexDirection: 'row', gap: space[3] },
   col: { flex: 1, alignItems: 'center', gap: space[2] },
-  stake: { width: '100%', height: 44, borderRadius: radius.sm },
   day: { width: '100%', height: 28, borderRadius: radius.sm },
   clockRow: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   ring: { width: 56, height: 56, borderRadius: 28, borderWidth: 4, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },

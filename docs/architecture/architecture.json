@@ -2,102 +2,34 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "0935e41779688afe9c4de3980c3603b22a509ef6",
-    "commitShort": "0935e417",
+    "commit": "dabd866b49cd040600a6345b9f798f5e1f307c4e",
+    "commitShort": "dabd866b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/first-visit-walkthroughs",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/(tabs)/league.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/(tabs)/matchup.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/DraftRoom.tsx"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/components/game/InfoPopup.tsx"
       },
       {
-        "code": "??",
+        "code": "M",
         "path": "apps/mobile/components/game/WalkthroughVisuals.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/home/PreDraftCard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/money/PortfolioScreen.tsx"
-      },
-      {
-        "code": "D",
-        "path": "apps/mobile/components/shell/FirstTimeTip.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/ShellHeader.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/infoPopups.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/game/useWalkthrough.ts"
-      },
-      {
-        "code": "??",
         "path": "apps/mobile/lib/game/walkthroughs.ts"
       },
       {
-        "code": "D",
-        "path": "apps/mobile/lib/shell/firstTimeTip.ts"
-      },
-      {
         "code": "M",
-        "path": "apps/mobile/lib/shell/firstTimeTipPolicy.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/shell/shellBarLayout.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/create-league-rule12.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/onboarding-w4.test.ts"
-      },
-      {
-        "code": "??",
         "path": "apps/mobile/tests-deno/shell-bar-mark.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/top-bar-scrolls.test.ts"
-      },
-      {
-        "code": "??",
         "path": "apps/mobile/tests-deno/walkthroughs.test.ts"
       }
     ],
-    "timestamp": "2026-12-02T03:54:39Z",
+    "timestamp": "2026-12-02T03:58:20Z",
     "sourceHash": "sha256:5297de16a1e67fd027d8c895dd3989816a14f75be83f46fa176a383757067063",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
