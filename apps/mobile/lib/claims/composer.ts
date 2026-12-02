@@ -133,6 +133,25 @@ export function eligibleSales(input: EligibleInput, targetSymbol: string): Eligi
   return { kind: 'ready', options: covering, note: openSpot ? 'costs_more' : null };
 }
 
+/** The slot that pays an Equal stakes claim with no drop: the stock sold out of, and the cash that sale RECORDED (not a last-close figure). */
+export interface PayingSlot {
+  symbol: string;
+  amount: number;
+}
+
+/**
+ * The ONE slot the run will spend (call 4, #call-equal-open): the preview's sources[0]. record-trade builds `sources` from fixedNotionalFunding
+ * (index.ts: `funding.open.map(...)`), and the run's resolveFunding takes `state.open[0]` of the SAME function over the same ledger order
+ * (created_at, then id), so the first source IS the oldest open proceeds. Never a choice, and never more than one row even with several freed
+ * slots (build 18 has no slot picker). The amount is the sale's recorded proceeds (total_value), not a price worked out from a last close.
+ * Null when no slot is open (or the preview could not be read).
+ */
+export function payingSlot(sources: readonly { symbol: string; amount: number }[] | null | undefined): PayingSlot | null {
+  const first = sources?.[0];
+  if (!first || !first.symbol || !Number.isFinite(first.amount)) return null;
+  return { symbol: first.symbol.toUpperCase(), amount: first.amount };
+}
+
 /** What `place_claim`'s p_sell_symbol is: a drop names its stock; "no list" names none (the server pays from the open spot, the free slot, or the oldest freed slot). */
 export function sellSymbolOf(f: ClaimFunding | null): string | null {
   return f ? f.symbol : null;

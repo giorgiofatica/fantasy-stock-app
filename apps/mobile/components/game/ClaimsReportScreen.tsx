@@ -22,10 +22,10 @@ import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { space } from '@/constants/tokens';
-import { dayLabel, otherReportDays, reportCards, reportDay, type ReportRow } from '@/lib/activity/activity';
+import { dayLabel, otherReportDays, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
 import { readReport, readReportDays } from '@/lib/activity/activityApi';
 import { useManagerNames } from '@/lib/activity/useManagerNames';
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
+import { CLAIM_COPY } from '@/lib/claims/copy';
 import { COPY } from '@/lib/money/moneyCopy';
 import { useLeagueContext } from '@/lib/LeagueContext';
 
@@ -87,11 +87,13 @@ export function ClaimsReportScreen() {
 
   const shown = report && report.day === day ? report : null;
   let body: React.ReactNode;
-  if (days === null || (shown && shown.rows === null)) {
-    body = <LoadFailed line={CLAIM_COPY_PENDING.g6ReportLoadFailed} onRetry={retry} />;
-  } else if (days && days.length === 0) {
-    body = <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY_PENDING.g7NoReportDays}</Text>;
-  } else if (!shown) {
+  // Three outcomes: the read FAILED (its line and Try again), none yet (only when the server answered with no day), some. A failed read is never "none yet".
+  const state = reportState(days, shown ? shown.rows : undefined);
+  if (state === 'failed') {
+    body = <LoadFailed line={CLAIM_COPY.reportLoadFailed} onRetry={retry} />;
+  } else if (state === 'none') {
+    body = <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noReportYet}</Text>;
+  } else if (state === 'loading') {
     body = (
       <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={styles.stack} testID="claims-report-skeleton">
         {[0, 1, 2].map((i) => <Skeleton key={i} height={92} borderRadius={12} />)}
@@ -100,7 +102,7 @@ export function ClaimsReportScreen() {
   } else {
     body = (
       <View style={styles.stack}>
-        {reportCards(shown.rows ?? []).map((c) => (
+        {reportCards(shown?.rows ?? []).map((c) => (
           <TradeCard key={c.userId} name={names.nameOf(c.userId)} me={names.isMe(c.userId)} right={c.place ? CLAIM_COPY.priority(c.place) : null} fills={c.fills} />
         ))}
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text>

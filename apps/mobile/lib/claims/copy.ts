@@ -39,6 +39,8 @@ export const CLAIM_COPY = {
   dropWontCover: (drop: string, symbol: string) => `Selling ${drop} won't cover ${symbol}.`,
   /** A tier or category league where no drop makes room: true whatever blocked it (a price range, a category, both). */
   noDropMakesRoom: (symbol: string) => `None of your stocks is in a slot ${symbol} fits.`,
+  /** The slot that pays an Equal stakes claim: the live trade review's own words ("TSLA slot"). */
+  freedSlot: (symbol: string) => `${symbol} slot`,
   fivePending: '5 claims pending. Cancel one to claim another.',
   /** The October plan's approved sentence for the hold while the claims run; also what a cancel or reorder that raced the run reads. */
   claimsProcessing: 'Claims are being processed. Try again in a minute.',
@@ -50,14 +52,11 @@ export const CLAIM_COPY = {
   sold: 'Sold',
   priority: (place: string) => `Priority: ${place}`,
   noBuysOrSells: 'No buys or sells yet.',
+  // Settled by the Planner, 2026-12-01 (no board): a failed read says so and offers Try again; none yet says only that.
+  activityLoadFailed: "Your league's activity didn't load.",
+  reportLoadFailed: "The claims report didn't load.",
+  noReportYet: 'No claims report yet.',
 } as const;
 
-/** NOT APPROVED. Placeholders only; the words are the Planner's and the Design Lead's to settle with Giorgio. */
-export const CLAIM_COPY_PENDING = {
-  /** League › Activity did not load (the app's own "... didn't load." shape, for League's retry card). */
-  g6ActivityLoadFailed: "Your league's activity didn't load.",
-  /** G6: the Claims report did not load. */
-  g6ReportLoadFailed: "The claims report didn't load.",
-  /** G7: the report opened with no day to show (the server lists none). */
-  g7NoReportDays: 'No claims report yet.',
-} as const;
+/** The claims app has no pending words: every string above is Giorgio's, or the Planner's settled reading of his rulings. Kept so a new unapproved word has one place to go. */
+export const CLAIM_COPY_PENDING = {} as const;

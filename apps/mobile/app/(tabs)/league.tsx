@@ -27,7 +27,8 @@ import { HomeRenewalAsk } from '@/components/game/HomeRenewalAsk';
 import { HistoryList } from '@/components/game/HistoryList';
 import { ActivityList } from '@/components/game/ActivityList';
 import { useLeagueActivity } from '@/lib/activity/useLeagueActivity';
-import { CLAIM_COPY, CLAIM_COPY_PENDING } from '@/lib/claims/copy';
+import { CLAIM_COPY } from '@/lib/claims/copy';
+import { activityState } from '@/lib/activity/activity';
 import { ChampBanner } from '@/components/game/ChampBanner';
 import { championBanner } from '@/lib/game/history';
 import { leagueScreenFor, showRunItBackStrip, showsLeagueRenewalAsk, seasonSegments } from '@/lib/game/leaguePhase';
@@ -221,8 +222,8 @@ export default function LeagueScreen() {
               width={contentWidth}
             />
             {segment === 'activity' ? (
-              activity.status === 'error' ? (
-                <LoadFailed line={CLAIM_COPY_PENDING.g6ActivityLoadFailed} onRetry={retry} />
+              activityState(activity) === 'failed' ? (
+                <LoadFailed line={CLAIM_COPY.activityLoadFailed} onRetry={retry} />
               ) : (
                 <ActivityList activity={activity} />
               )

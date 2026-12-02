@@ -2,51 +2,75 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c439492dd96be4ac0ca6f325c9703b527126fac2",
-    "commitShort": "c439492d",
+    "commit": "b17ab6b21e24d6748122a38927bc910cc037dc92",
+    "commitShort": "b17ab6b2",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-app",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "A",
-        "path": "supabase/functions/record-trade/budget-fit.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/record-trade/budget-fit.ts"
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/league.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
+        "path": "apps/mobile/components/game/ActivityList.tsx"
       },
       {
-        "code": "A",
-        "path": "supabase/functions/record-trade/sale-fit-pacing.test.ts"
+        "code": "M",
+        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
       },
       {
-        "code": "A",
-        "path": "supabase/functions/record-trade/sale-fit-pacing.ts"
+        "code": "M",
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
       },
       {
-        "code": "A",
-        "path": "supabase/functions/record-trade/sale-fit.test.ts"
+        "code": "M",
+        "path": "apps/mobile/lib/activity/activity.ts"
       },
       {
-        "code": "A",
-        "path": "supabase/functions/record-trade/sale-fit.ts"
+        "code": "M",
+        "path": "apps/mobile/lib/activity/activityApi.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/claims.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/composer.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/copy.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-activity.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/claims-paying-slot.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/keep-money.test.ts"
       }
     ],
-    "timestamp": "2026-12-01T20:01:13Z",
-    "sourceHash": "sha256:c2377409aa673b339caf7a1755117ec667a259e83ea8be94d0be2b1eb4819949",
+    "timestamp": "2026-12-02T20:28:04Z",
+    "sourceHash": "sha256:1e80ffe9bd179c4a4f404d1409ca761cf8616025d82d7d86bd409eb7a280342d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 13.6,
-    "ageDays": 0.6,
+    "ageHours": 38,
+    "ageDays": 1.6,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -26020,7 +26044,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_claims_report')",
       "callSites": [
-        "apps/mobile/lib/activity/activityApi.ts:28"
+        "apps/mobile/lib/activity/activityApi.ts:26"
       ],
       "via": [
         "seamRpc"
@@ -26035,7 +26059,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_claims_report_days')",
       "callSites": [
-        "apps/mobile/lib/activity/activityApi.ts:19"
+        "apps/mobile/lib/activity/activityApi.ts:18"
       ],
       "via": [
         "seamRpc"
@@ -27190,7 +27214,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/app/(tabs)/league.tsx:150"
+        "apps/mobile/app/(tabs)/league.tsx:151"
       ],
       "via": [
         "seamRpc"
@@ -31309,7 +31333,7 @@
       "apps/web/src/pages/JoinLeague.jsx:49 -> join-league"
     ],
     "rpcs": [
-      "apps/mobile/app/(tabs)/league.tsx:150 -> renew_league (via seamRpc)",
+      "apps/mobile/app/(tabs)/league.tsx:151 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
       "apps/mobile/components/game/RenewalAsk.tsx:95 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",
@@ -31322,8 +31346,8 @@
       "apps/mobile/lib/account/deleteLeaguesApi.ts:42 -> get_league_display_names",
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
       "apps/mobile/lib/activity/activityApi.ts:10 -> get_league_activity (via seamRpc)",
-      "apps/mobile/lib/activity/activityApi.ts:19 -> get_claims_report_days (via seamRpc)",
-      "apps/mobile/lib/activity/activityApi.ts:28 -> get_claims_report (via seamRpc)",
+      "apps/mobile/lib/activity/activityApi.ts:18 -> get_claims_report_days (via seamRpc)",
+      "apps/mobile/lib/activity/activityApi.ts:26 -> get_claims_report (via seamRpc)",
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
       "apps/mobile/lib/claims/claimsApi.ts:50 -> place_claim (via seamRpc)",

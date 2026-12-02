@@ -16,7 +16,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { radius, space } from '@/constants/tokens';
-import { groupActivity } from '@/lib/activity/activity';
+import { activityState, groupActivity } from '@/lib/activity/activity';
 import type { LeagueActivity } from '@/lib/activity/useLeagueActivity';
 import { useManagerNames } from '@/lib/activity/useManagerNames';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -46,14 +46,15 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
     return fold?.subscribe(measure);
   }, [fold, measure, activity.rows.length]);
 
-  if (activity.status === 'loading') {
+  const state = activityState(activity);
+  if (state === 'loading') {
     return (
       <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }} style={styles.stack} testID="activity-skeleton">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} height={72} borderRadius={12} />)}
       </View>
     );
   }
-  if (activity.rows.length === 0) {
+  if (state === 'none') {
     return (
       <View style={styles.empty} testID="activity-empty">
         <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noBuysOrSells}</Text>

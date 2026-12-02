@@ -16,15 +16,15 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | Where | Element | Prop | Handler | Destination | Disabled when |
 |---|---|---|---|---|---|
 | `app/(tabs)/index.tsx:284` | PhaseMessageCard | onAction | `inline: () => router.push(BRACKET_HREF)` | route push(BRACKET_HREF) |  |
-| `app/(tabs)/league.tsx:202` | Button | onPress | `inline: () => void runItBack()` | fn runItBack |  |
-| `app/(tabs)/league.tsx:220` | SegmentTabs | onChange | `inline: (v) => setSegment(v)` | state setSegment |  |
-| `app/(tabs)/league.tsx:225` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `app/(tabs)/league.tsx:231` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `app/(tabs)/league.tsx:241` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `app/(tabs)/league.tsx:283` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
-| `app/(tabs)/league.tsx:468` | Button | onPress | `auto.reread` | prop auto.reread |  |
-| `app/(tabs)/league.tsx:536` | Button | onPress | `queue.refresh` | prop queue.refresh |  |
-| `app/(tabs)/league.tsx:547` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
+| `app/(tabs)/league.tsx:203` | Button | onPress | `inline: () => void runItBack()` | fn runItBack |  |
+| `app/(tabs)/league.tsx:221` | SegmentTabs | onChange | `inline: (v) => setSegment(v)` | state setSegment |  |
+| `app/(tabs)/league.tsx:226` | LoadFailed | onRetry | `retry` | fn retry |  |
+| `app/(tabs)/league.tsx:232` | LoadFailed | onRetry | `retry` | fn retry |  |
+| `app/(tabs)/league.tsx:242` | LoadFailed | onRetry | `retry` | fn retry |  |
+| `app/(tabs)/league.tsx:284` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
+| `app/(tabs)/league.tsx:469` | Button | onPress | `auto.reread` | prop auto.reread |  |
+| `app/(tabs)/league.tsx:537` | Button | onPress | `queue.refresh` | prop queue.refresh |  |
+| `app/(tabs)/league.tsx:548` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
 | `app/(tabs)/matchup.tsx:143` | SegmentedControl | onChange | `inline: (v) => setSegment(v === 'all' ? 'all' : 'mine')` | state setSegment |  |
 | `app/(tabs)/matchup.tsx:164` | LoadFailure | onRetry | `state.retry` | prop state.retry |  |
 | `app/create-account.tsx:133` | Button | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
@@ -76,14 +76,14 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SlotBuilder.tsx:197` | ChoiceRow | onPress | `inline: () => pick(c.id)` | fn pick |  |
 | `components/SymbolSearchField.tsx:203` | TouchableOpacity | onPress | `inline: () => handleSelect(item)` | fn handleSelect | `!item.selectable` |
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
-| `components/game/ActivityList.tsx:68` | Pressable | onPress | `inline: () => router.push('/claims-report')` | route push('/claims-report') |  |
-| `components/game/ActivityList.tsx:88` | Pressable | onPress | `activity.loadMore` | prop activity.loadMore |  |
-| `components/game/ClaimsReportScreen.tsx:91` | LoadFailed | onRetry | `retry` | fn retry |  |
-| `components/game/ClaimsReportScreen.tsx:115` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
-| `components/game/ClaimsReportScreen.tsx:129` | Pressable | onPress | `openDays` | sheet setOpen({ x, y, w }) | `(days?.length ?? 0) < 2` |
-| `components/game/ClaimsReportScreen.tsx:142` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
-| `components/game/ClaimsReportScreen.tsx:150` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
-| `components/game/ClaimsReportScreen.tsx:158` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
+| `components/game/ActivityList.tsx:69` | Pressable | onPress | `inline: () => router.push('/claims-report')` | route push('/claims-report') |  |
+| `components/game/ActivityList.tsx:89` | Pressable | onPress | `activity.loadMore` | prop activity.loadMore |  |
+| `components/game/ClaimsReportScreen.tsx:93` | LoadFailed | onRetry | `retry` | fn retry |  |
+| `components/game/ClaimsReportScreen.tsx:117` | BackControl | onPress | `back` | route replace('/(tabs)/league'); route back |  |
+| `components/game/ClaimsReportScreen.tsx:131` | Pressable | onPress | `openDays` | sheet setOpen({ x, y, w }) | `(days?.length ?? 0) < 2` |
+| `components/game/ClaimsReportScreen.tsx:144` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:152` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/game/ClaimsReportScreen.tsx:160` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
 | `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
 | `components/game/DraftBlockersCard.tsx:134` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
@@ -167,12 +167,12 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/home/YourSeason.tsx:165` | PressableScale | onPress | `inline: () => router.push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF ` | route push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF : SCHEDU) |  |
 | `components/league/LeagueStates.tsx:44` | Button | onPress | `onRetry` | prop onRetry (the caller's) |  |
 | `components/league/MembersSection.tsx:63` | Button | onPress | `onFind` | prop onFind (the caller's) |  |
-| `components/money/ClaimComposer.tsx:200` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
-| `components/money/ClaimComposer.tsx:202` | Button | onPress | `retryFit` | fn retryFit |  |
-| `components/money/ClaimComposer.tsx:203` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
-| `components/money/ClaimComposer.tsx:223` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/money/ClaimComposer.tsx:259` | Line | onPress | `inline: () => { setPickedKey(key); setRefusal(null); }` | state setPickedKey |  |
-| `components/money/ClaimComposer.tsx:298` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
+| `components/money/ClaimComposer.tsx:205` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
+| `components/money/ClaimComposer.tsx:207` | Button | onPress | `retryFit` | fn retryFit |  |
+| `components/money/ClaimComposer.tsx:208` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
+| `components/money/ClaimComposer.tsx:228` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/ClaimComposer.tsx:279` | Line | onPress | `inline: () => { setPickedKey(key); setRefusal(null); }` | state setPickedKey |  |
+| `components/money/ClaimComposer.tsx:319` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/money/HoldingRow.tsx:87` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/money/LoadFailure.tsx:30` | EmptyState | onAction | `onRetry` | prop onRetry (the caller's) |  |
 | `components/money/PlayerPortfolioScreen.tsx:202` | LoadFailure | onRetry | `inline: () => { seasonEnd.refresh(); retry(); }` | fn seasonEnd.refresh |  |

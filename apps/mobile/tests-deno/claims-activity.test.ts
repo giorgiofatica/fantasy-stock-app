@@ -90,3 +90,72 @@ Deno.test('the day picker is the in-place list (Giorgio, 2026-12-01, the redrawn
   assert(src.includes('chevronDown') && src.includes('chevronUp'), 'the chevron flips when it opens');
   assert(/open\.y - CARD_BLEED_Y/.test(src), 'the card grows from where the date was measured');
 });
+
+// ── Three states on each screen: failed, none yet, some (the Planner, 2026-12-01: no board) ─────────────────────────
+
+import { activityState, readActivityReply, readReportDaysReply, readReportReply, reportState } from '../lib/activity/activity.ts';
+import { CLAIM_COPY } from '../lib/claims/copy.ts';
+
+Deno.test('the three strings are the Planner\'s, and nothing is pending', () => {
+  assertEquals(CLAIM_COPY.activityLoadFailed, "Your league's activity didn't load.");
+  assertEquals(CLAIM_COPY.reportLoadFailed, "The claims report didn't load.");
+  assertEquals(CLAIM_COPY.noReportYet, 'No claims report yet.');
+  assertEquals(CLAIM_COPY.noBuysOrSells, 'No buys or sells yet.');
+});
+
+Deno.test('a read FAILED only when its { error } is set (supabase-js does not throw), never because it is empty', () => {
+  const err = { message: 'x' };
+  assertEquals(readActivityReply({ data: null, error: err }), null);
+  assertEquals(readActivityReply({ data: [{ id: '1', user_id: 'u', symbol: 'A', action: 'buy', price: 1, created_at: null }], error: err }), null, 'an error wins over any data');
+  assertEquals(readActivityReply({ data: [], error: null }), [], 'an empty page is not a failure');
+  assertEquals(readActivityReply({ data: { not: 'a page' }, error: null }), null);
+  assertEquals(readReportDaysReply({ data: null, error: err }), null);
+  assertEquals(readReportDaysReply({ data: [{ run_date: '2026-11-23' }], error: err }), null);
+  assertEquals(readReportDaysReply({ data: [], error: null }), [], 'no day yet is an answer');
+  assertEquals(readReportReply({ data: null, error: err }), null);
+  assertEquals(readReportReply({ data: [], error: null }), []);
+});
+
+Deno.test('Activity: failed, none yet, some (and loading)', () => {
+  assertEquals(activityState({ status: 'error', rows: [] }), 'failed');
+  assertEquals(activityState({ status: 'ready', rows: [] }), 'none');
+  assertEquals(activityState({ status: 'ready', rows: [{}] }), 'some');
+  assertEquals(activityState({ status: 'loading', rows: [] }), 'loading');
+  // The reads, end to end through the reply readers.
+  const stateOf = (r: { data: unknown; error: unknown }) => { const rows = readActivityReply(r); return activityState(rows === null ? { status: 'error', rows: [] } : { status: 'ready', rows }); };
+  assertEquals(stateOf({ data: null, error: { message: 'x' } }), 'failed');
+  assertEquals(stateOf({ data: [], error: null }), 'none');
+  assertEquals(stateOf({ data: [{ id: '1', user_id: 'u', symbol: 'A', action: 'buy', price: 1, created_at: null }], error: null }), 'some');
+});
+
+Deno.test('Claims report: failed, none yet, some; "No claims report yet." NEVER shows when the days read FAILED', () => {
+  assertEquals(reportState(undefined, undefined), 'loading');
+  assertEquals(reportState(null, undefined), 'failed', 'the days read failed: failed, never none');
+  assertEquals(reportState(null, null), 'failed');
+  assertEquals(reportState(null, []), 'failed');
+  assertEquals(reportState([], undefined), 'none');
+  assertEquals(reportState(['2026-11-23'], null), 'failed', 'a day listed but its report failed to read');
+  assertEquals(reportState(['2026-11-23'], undefined), 'loading');
+  assertEquals(reportState(['2026-11-23'], []), 'some');
+  assertEquals(reportState(['2026-11-23'], [{}]), 'some');
+  // End to end: an error on the days read is failed; an empty answer is none.
+  const days = (r: { data: unknown; error: unknown }) => reportState(readReportDaysReply(r), undefined);
+  assertEquals(days({ data: null, error: { message: 'x' } }), 'failed');
+  assertEquals(days({ data: [], error: null }), 'none');
+  assertEquals(days({ data: [{ run_date: '2026-11-23' }], error: null }), 'loading');
+});
+
+Deno.test('the screens use those states and those strings, and the failed ones offer Try again (source guard)', () => {
+  const league = SOURCES['app/(tabs)/league.tsx'];
+  assert(league.includes("activityState(activity) === 'failed'") && league.includes('CLAIM_COPY.activityLoadFailed') && league.includes('onRetry={retry}'));
+  const list = SOURCES['components/game/ActivityList.tsx'];
+  assert(list.includes("state === 'none'") && list.includes('CLAIM_COPY.noBuysOrSells'));
+  const report = SOURCES['components/game/ClaimsReportScreen.tsx'];
+  assert(report.includes("state === 'failed'") && report.includes('CLAIM_COPY.reportLoadFailed') && report.includes('onRetry={retry}'));
+  assert(report.includes("state === 'none'") && report.includes('CLAIM_COPY.noReportYet'));
+  const api = SOURCES['lib/activity/activityApi.ts'];
+  assert(api.includes('readActivityReply(') && api.includes('readReportDaysReply(') && api.includes('readReportReply('), 'every read goes through the { error } check');
+  for (const f of ['app/(tabs)/league.tsx', 'components/game/ActivityList.tsx', 'components/game/ClaimsReportScreen.tsx', 'lib/activity/activityApi.ts']) {
+    assert(!SOURCES[f].includes('CLAIM_COPY_PENDING'), `${f} has no pending string`);
+  }
+});

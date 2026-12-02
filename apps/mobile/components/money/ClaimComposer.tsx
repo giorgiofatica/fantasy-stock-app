@@ -36,9 +36,11 @@ import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { dropsThatCover } from '@/lib/claims/coverage';
-import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, sellSymbolOf, type ClaimFunding } from '@/lib/claims/composer';
+import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, payingSlot, sellSymbolOf, type ClaimFunding, type PayingSlot } from '@/lib/claims/composer';
 import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
+import { formatMoney } from '@/components/sp/logic/money';
+import { keepMoney } from '@/lib/game/keepDots';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
 import { fetchPreview, fetchPreviewAnswer } from '@/lib/money/recordTrade';
@@ -73,13 +75,16 @@ export interface ClaimComposerProps {
 }
 
 export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, budget, rows, price, onClose }: ClaimComposerProps) {
-  // Equal stakes (fixed_notional): is any freed slot open? Then no drop is needed and the server pays from the oldest. undefined = reading.
-  const [freedSlotOpen, setFreedSlotOpen] = useState<boolean | undefined>(stakeMode === 'fixed_notional' ? undefined : false);
+  const { colors } = useTheme();
+  // Equal stakes (fixed_notional): the slot that pays, if any freed slot is open: no drop is needed and the server pays from the OLDEST (the preview's
+  // first source). undefined = reading, null = none open.
+  const [paying, setPaying] = useState<PayingSlot | null | undefined>(stakeMode === 'fixed_notional' ? undefined : null);
+  const freedSlotOpen = paying === undefined ? undefined : paying !== null;
   useEffect(() => {
     if (stakeMode !== 'fixed_notional') return;
     let live = true;
     void fetchPreview(previewBody(leagueId)).then((p) => {
-      if (live) setFreedSlotOpen(!!p && p.stakeMode === 'fixed_notional' && p.sources.length > 0);
+      if (live) setPaying(p && p.stakeMode === 'fixed_notional' ? payingSlot(p.sources) : null);
     });
     return () => {
       live = false;
@@ -234,6 +239,21 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
           testID="claim-pickup"
         />
 
+        {/* Equal stakes with a freed slot: the slot that pays, ticked. Information, not a choice: ONE row even with several (the oldest), its cash as recorded. */}
+        {!waiting && eligible.kind === 'direct' && paying ? (
+          <View style={styles.payGap}>
+            <Line
+              mark="pay"
+              lead={<View style={[styles.lead, styles.dashed, { borderColor: colors.borderStrong }]}><Text variant="caption" tone="secondary" allowFontScaling={false} style={styles.leadText}>{paying.symbol}</Text></View>}
+              title={CLAIM_COPY.freedSlot(paying.symbol)}
+              sub={null}
+              trailing={formatMoney(paying.amount)}
+              label={`${CLAIM_COPY.freedSlot(paying.symbol)}, ${formatMoney(paying.amount)}`}
+              testID="claim-paying-slot"
+            />
+          </View>
+        ) : null}
+
         {waiting ? (
           <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }}>
             <Skeleton height={56} borderRadius={12} />
@@ -275,10 +295,10 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   );
 }
 
-type MarkKind = 'add' | 'drop' | 'other';
+type MarkKind = 'add' | 'drop' | 'pay' | 'other';
 
 /** One row: the mark (+ in the claim's colour, − in the loss fill for the drop picked, an empty circle for another drop), the disc, the symbol and the company. */
-function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { mark: MarkKind; lead: React.ReactNode; title: string; sub: string | null; label: string; selected?: boolean; onPress?: () => void; testID: string }) {
+function Line({ mark, lead, title, sub, trailing, label, selected, onPress, testID }: { mark: MarkKind; lead: React.ReactNode; title: string; sub: string | null; trailing?: string; label: string; selected?: boolean; onPress?: () => void; testID: string }) {
   const { colors } = useTheme();
   const body = (
     <>
@@ -288,6 +308,7 @@ function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { ma
         <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{title}</Text>
         {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} numberOfLines={2}>{sub}</Text> : null}
       </View>
+      {trailing ? <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.trailing}>{keepMoney(trailing)}</Text> : null}
     </>
   );
   const style = [styles.line, { borderBottomColor: colors.border }];
@@ -304,11 +325,12 @@ function Line({ mark, lead, title, sub, label, selected, onPress, testID }: { ma
 function Mark({ kind }: { kind: MarkKind }) {
   const { colors } = useTheme();
   if (kind === 'other') return <View style={[styles.mark, styles.ring, { borderColor: colors.borderStrong }]} />;
-  const fill = kind === 'add' ? colors.claim : colors.lossFill;
-  const ink = kind === 'add' ? 'onClaim' : 'onYou';
+  // + in the claim's colour, − in the loss fill (the drop), a tick in the accent (the slot that pays).
+  const fill = kind === 'add' ? colors.claim : kind === 'drop' ? colors.lossFill : colors.accent;
+  const ink = kind === 'add' ? 'onClaim' : kind === 'drop' ? 'onYou' : 'onAccent';
   return (
     <View style={[styles.mark, { backgroundColor: fill }]}>
-      <Icon name={kind === 'add' ? 'add' : 'remove'} size="caption" tone={ink} />
+      <Icon name={kind === 'add' ? 'add' : kind === 'drop' ? 'remove' : 'check'} size="caption" tone={ink} />
     </View>
   );
 }
@@ -330,6 +352,11 @@ const styles = StyleSheet.create({
   lineText: { flex: 1, minWidth: 0, gap: space[1] },
   mark: { width: MARK, height: MARK, borderRadius: MARK / 2, alignItems: 'center', justifyContent: 'center' },
   ring: { borderWidth: 2 },
+  dashed: { borderWidth: 2, borderStyle: 'dashed' },
+  leadText: { fontWeight: '800', fontSize: 10.5 },
+  payGap: { paddingTop: space[3] },
+  trailing: { fontWeight: '800', fontVariant: ['tabular-nums'] },
+  lead: { width: LEAD, height: LEAD, borderRadius: LEAD / 2, alignItems: 'center', justifyContent: 'center' },
   // The one plain-ink line above a drop list (a spot is open but the stock does not fit): aligned with the row's text, not the can't-red.
   note: { fontWeight: '600', paddingVertical: space[3], paddingLeft: MARK + LEAD + space[4] * 2 },
   // Aligned with the row's text: the mark, the gap, the disc and the gap before it.

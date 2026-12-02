@@ -62,6 +62,26 @@ Deno.test('when it fills: the calendar open for the run date, else the next open
   assertEquals(weekdayOfDate('nope'), null);
 });
 
+Deno.test('a claim\'s fill time comes from the server\'s run instant, never a typed time: a non-9:30 open renders as it is (a late open, a half day, EST and EDT)', () => {
+  // The run instant (next_open_at on the market row) wins when it falls on the run date.
+  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T15:00:00Z'), 'Mon 10:00 AM ET', 'EST: 15:00Z is 10:00 AM');
+  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T14:45:00Z'), 'Mon 9:45 AM ET');
+  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T13:30:00Z'), 'Mon 9:30 AM ET', 'EDT: 13:30Z is 9:30 AM');
+  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T17:00:00Z'), 'Mon 1:00 PM ET', 'a PM open');
+  // It beats a calendar row that says otherwise (the server's instant is the truth the run uses).
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '09:30:00', closeEt: '16:00:00' }], '2026-12-07T15:00:00Z'), 'Mon 10:00 AM ET');
+  // No instant on that date (the market is open now, next open is tomorrow): the calendar's open for the date, whatever it is.
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '10:00:00', closeEt: '13:00:00' }], '2026-12-08T14:30:00Z'), 'Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '00:30:00', closeEt: '13:00:00' }], null), 'Mon 12:30 AM ET');
+  assertEquals(fillLabel('2026-12-07', [], null), null, 'nothing names it: no time, never a guess');
+  assertEquals(claimedLine({ ...claim('AMGN', 1), runDate: '2026-12-07' }, [], '2026-12-07T15:00:00Z'), 'Claimed · fills Mon 10:00 AM ET');
+  // The code carries no fixed time: only comments and fixtures mention one.
+  for (const f of ['lib/claims/claims.ts', 'lib/claims/composer.ts', 'lib/claims/useClaimRows.ts', 'components/stocks/ClaimsList.tsx', 'components/money/ClaimComposer.tsx', 'components/stocks/StocksScreen.tsx']) {
+    const code = SOURCES[f].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    assert(!/9:30|09:30|\b930\b/.test(code), `${f} types no fixed time`);
+  }
+});
+
 Deno.test('the waiver order: my place by rank, and nothing when I am not in it', () => {
   const order = parseWaiverOrder([{ user_id: 'b', position: 2 }, { user_id: 'a', position: 1 }, { user_id: 'c', position: 5 }]);
   assertEquals(myWaiverPlace(order, 'c'), { place: 3, total: 3 });
@@ -190,10 +210,10 @@ Deno.test('what is sent: a drop names its stock; "no list" names none', () => {
 
 Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choice, no slot choice, no Buy / PAID BY rows, no "fills" on the button, no ADD / DROP', () => {
   const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  for (const gone of ['buyRow', 'priceRow', 'lastCloseRow', 'paidByLabel', 'asOf', 'composerTitle', 'holdingAtClose', 'openingPrice', 'claimFills', 'buyValue', 'keepMoney', 'formatMoney', 'fromBudget', 'freedSlot(', 'SHOW_ADD_DROP_TAGS', 'bAdd', 'bDrop', 'wallet', "'pay'"]) {
+  for (const gone of ['buyRow', 'priceRow', 'lastCloseRow', 'paidByLabel', 'asOf', 'composerTitle', 'holdingAtClose', 'openingPrice', 'claimFills', 'buyValue', 'fromBudget', 'SHOW_ADD_DROP_TAGS', 'bAdd', 'bDrop', 'wallet']) {
     assert(!src.includes(gone), `${gone} is gone from the composer`);
   }
-  for (const gone of ['buyOne', 'claimFills', 'composerTitle', 'paidByLabel', 'g3PerSlotBuy', 'g4OpenProceeds', 'g1Unavailable', 'freedSlot', 'bAdd', 'bDrop']) {
+  for (const gone of ['buyOne', 'claimFills', 'composerTitle', 'paidByLabel', 'g3PerSlotBuy', 'g4OpenProceeds', 'g1Unavailable', 'bAdd', 'bDrop']) {
     assert(!(gone in CLAIM_COPY) && !(gone in CLAIM_COPY_PENDING), `${gone} is removed from the copy`);
   }
   assertEquals(CLAIM_COPY.claim, 'Claim');

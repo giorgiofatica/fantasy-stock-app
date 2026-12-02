@@ -206,3 +206,40 @@ export function otherReportDays(days: readonly string[], shown: string | null): 
 export function reportDay(days: readonly string[], picked: string | null): string | null {
   return picked && days.includes(picked) ? picked : (days[0] ?? null);
 }
+
+// ── A read's reply, and the three states a screen shows ──────────────────────────────────────
+
+/** `{ data, error }` of a read. supabase-js does not throw on a Postgres error: an `error` is a FAILED read whatever `data` holds. */
+export interface Reply {
+  data: unknown;
+  error: unknown;
+}
+
+/** One Activity page, or null when the read FAILED (an `error`, or a body that is not a page). An empty page is `[]`, never null. */
+export const readActivityReply = (r: Reply): ActivityRow[] | null => (r.error ? null : parseActivity(r.data));
+/** The days that have a report, or null when the read FAILED. No day yet is `[]`, never null. */
+export const readReportDaysReply = (r: Reply): string[] | null => (r.error ? null : parseReportDays(r.data));
+/** One day's report, or null when the read FAILED. */
+export const readReportReply = (r: Reply): ReportRow[] | null => (r.error ? null : parseReport(r.data));
+
+export type ScreenState = 'loading' | 'failed' | 'none' | 'some';
+
+/** League › Activity: failed (the read failed), none ("No buys or sells yet."), some. An empty answer is not a failure. */
+export function activityState(read: { status: 'loading' | 'ready' | 'error'; rows: readonly unknown[] }): ScreenState {
+  if (read.status === 'loading') return 'loading';
+  if (read.status === 'error') return 'failed';
+  return read.rows.length === 0 ? 'none' : 'some';
+}
+
+/**
+ * The Claims report: `days` is undefined while reading, null when the days read FAILED, [] when the server names none. "No claims report yet."
+ * is ONLY the empty answer: a failed days read is "failed", never "none", because "none yet" would tell a manager nothing went through when the
+ * app does not know. `report` is the shown day's rows (null = that read failed, undefined = still reading).
+ */
+export function reportState(days: readonly string[] | null | undefined, report: readonly unknown[] | null | undefined): ScreenState {
+  if (days === undefined) return 'loading';
+  if (days === null) return 'failed';
+  if (days.length === 0) return 'none';
+  if (report === null) return 'failed';
+  return report === undefined ? 'loading' : 'some';
+}

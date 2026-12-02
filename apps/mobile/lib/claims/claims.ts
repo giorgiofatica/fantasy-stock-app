@@ -117,19 +117,21 @@ export function etDateOfInstant(iso: string): string | null {
 }
 
 /**
- * "Mon 9:30 AM ET" for a claim's run date: the market calendar's open for that date; else the next open, only when it falls on that date.
- * Null when neither names it: the line then says no time rather than guess one.
+ * The time a claim fills, e.g. "Mon 9:30 AM ET", built from what the SERVER says and never from a typed time (the Planner, 2026-12-02: the app
+ * follows the exchanges' hours, which may change on short notice). First the run instant: `next_open_at` on the market row, when it falls on the
+ * claim's run date. Otherwise the market calendar's open for that date. Null when neither names it: the line then says no time rather than guess one.
  */
 export function fillLabel(runDate: string, calendar: readonly MarketCalendarSession[], nextOpenAt: string | null | undefined): string | null {
   const day = weekdayOfDate(runDate);
+  if (!day) return null;
+  const next = marketOpensLabel(nextOpenAt);
+  if (next && nextOpenAt && etDateOfInstant(nextOpenAt) === runDate) return next;
   const session = calendar.find((s) => s.sessionDate === runDate);
   const m = session ? /^(\d{2}):(\d{2})/.exec(session.openEt) : null;
-  if (day && m) {
+  if (m) {
     const h = Number(m[1]);
     return `${day.slice(0, 3)} ${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h < 12 ? 'AM' : 'PM'} ET`;
   }
-  const next = marketOpensLabel(nextOpenAt);
-  if (next && day && nextOpenAt && etDateOfInstant(nextOpenAt) === runDate) return next;
   return null;
 }
 
