@@ -1421,10 +1421,9 @@ building anything, and don't reopen a rule without him.
     can trade whenever the exchanges trade.
   - Not decided by these words, and each is his to decide: which price source serves the
     added hours (his rule that a price shown is the current one still stands, and today's
-    source has no current price overnight); whether the scored week still runs from
-    Monday's 9:30 open to Friday's 4:00 close, which the exchanges keep as their official
-    open and close; the words on screens that name 9:30 or "the close"; the day the switch
-    is made.
+    source has no current price overnight); the words on screens that name 9:30 or "the
+    close"; the day the switch is made. (Whether the scored week moves too was open here;
+    he decided it the same day, below.)
   - **The switchover is kept light** (2026-12-02, later the same day; typed in the Planner's
     chat). His words: "Okay, since this isn't live and the switch hasn't happened yet, we
     don't need to stress too much about the formalities of switching from the classic 9:30
@@ -1441,6 +1440,42 @@ building anything, and don't reopen a rule without him.
       is the same logic over a longer window. What is not the same: our price source may
       have no current price in the added hours, and "the close" a week is scored at (1 PM
       Pacific) is no longer the moment trading stops.
+  - **The scored week is the trading hours: B** (2026-12-02, later the same day; typed in the
+    Planner's chat). Shown a drawing of two options (A: the week stays scored from Monday's
+    official open to Friday's official close while trading runs longer; B: the scored week
+    moves to match the trading hours exactly), with the Planner recommending A, he picked B.
+    His words: "I don't understand the disconnect with what I'm saying and what you're
+    presenting. It needs to be B. It absolutely has to be B. And I don't think that that is
+    a complicated thing to have happen, because what is the difference between if the
+    trading hours, right? Like, let's say it's Monday. Well, there's no difference between
+    if it's Monday to Friday, 9:30 Eastern to 4 p.m. Eastern, or Monday to Friday, midnight
+    Monday to like 11 p.m. Like, there's no difference. It's just a matter of when we take
+    the snapshots. I don't quite understand why we would have to have a different scoring
+    window than the trading hours. They have to match up, right? If they all of a sudden
+    move the trading hours from just 12 p.m. to 1 p.m. Eastern, then we would just move the
+    snapshots to reflect that. And that would be our scoring pivot. But we can't have it
+    different. It has to be B. It has to, where your score comes from has to be the trading
+    hours. There's the 1 hour. Once they move to 23-hour trading windows, the 1 hour break
+    is where there is no effect of the score, right? That is when we can do all of our
+    calculations on stuff. But we need to match the trading hours. Otherwise, what? We end
+    our scoring early, and then what if there's a big move? What if there's a big shift?"
+    - Ruled by his words: the week is scored over the hours the market trades. The week's
+      first snapshot is taken when trading opens for the week and its last when trading
+      closes for the week. Whatever the exchanges make the hours, the snapshots move to
+      them. There is one window, not two. The hour with no trading is when the app does its
+      calculations.
+    - This overtakes the Planner's recommendation (A) and the earlier sentence in this
+      passage that a week scored from Monday's open to Friday's close "is untouched". It is
+      untouched only until the switch.
+    - It also settles the question left open on 2026-11-18 ("whether scoring uses the same
+      calculated price or the day's official open and close") in one respect: once the
+      hours are longer, scoring cannot rest on the day's official 9:30 open and 4:00 close,
+      because the week no longer starts and ends there.
+    - The Planner's reading, not his words: on the new hours the week runs from Sunday
+      9:00 PM Eastern to Friday 8:00 PM Eastern. A snapshot needs a price at that moment,
+      so the price source for the added hours now serves scoring as well as buying. That is
+      a condition to meet, not a reason to hold back; it is the same price-source decision
+      already his.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (draft).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a

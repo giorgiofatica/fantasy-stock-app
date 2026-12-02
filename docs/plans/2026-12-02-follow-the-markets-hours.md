@@ -30,22 +30,34 @@ says "not known", nobody has checked it yet.
 
 ## 2. The design
 
-### 2a. Two things, kept apart
+### 2a. One window (Giorgio's ruling B, 2026-12-02)
 
-| | What it is | Where it lives | Changes on the switch? |
-|---|---|---|---|
-| **The scored day** | the official open and close (9:30 and 4:00, or 1:00 on a half day) | `market_calendar`, as now, with its guards | No |
-| **The trading window** | when a manager may buy and sell | new: derived from the scored days plus a schedule held as data | Yes |
+*This section replaces the draft's "two things, kept apart". The Planner had proposed
+leaving the scored week on the official 9:30 open and 4:00 close while trading ran longer.
+He ruled against it: "where your score comes from has to be the trading hours."*
 
-Readers that stay on the scored day: the week window, both snapshot jobs, weekly scoring,
-the "week runs Monday's open to Friday's close" rule, the team-list order after the day
-settles. (Whether the scored week should also move is Giorgio's decision 2 below; the plan
-keeps it where it is unless he says otherwise.)
+There is **one window**: the hours the market trades. A schedule defines it. Everything
+follows it:
 
-Readers that move to the trading window: the `record-trade` market gate, `place_claim`, the
-claim reorder gate, `claims_run_day` and its cron, the 10-minute hold after an open, the
-`rank_top_movers` cron's "is it open", and in the app `tradeGate.ts` and every line that
-says when the market opens or closes.
+| What | Follows the window how |
+|---|---|
+| Buying and selling | allowed while the window is open |
+| Claims | placed while it is closed; run when it next opens |
+| The scored week | starts when the window first opens that week, ends when it last closes |
+| Daily calculations | done in the hour the window is closed |
+
+`market_calendar` stays as the list of **which days are trading days** (and which are half
+days), filled from the supplier and guarded as now. It no longer says when the day starts
+and ends for anyone; the schedule in force does.
+
+On the new hours that makes the week Sunday 9:00 PM to Friday 8:00 PM Eastern, with the
+8:00 to 9:00 PM hour closed each evening. On today's hours it is exactly what it is today.
+
+**What this asks of prices.** A snapshot is a price at a moment. Today the week's first and
+last snapshots use the day's official opening and closing price. On the new hours they need
+the price at Sunday 9:00 PM and at Friday 8:00 PM Eastern, so the price source for the
+added hours (section 3) serves scoring as well as buying. It is the same condition, met
+once.
 
 ### 2b. The switch
 
@@ -72,7 +84,7 @@ One row of data, changed by one statement Giorgio runs. No deploy, no app build.
   and says why. An unreadable switch is never "regular" and never "open".
 - **A failed read is not an empty answer.** Every read of the switch checks `{ error }`.
 - **The verdict says what it looked at.** The status answer names the schedule it used.
-- **A holiday is derived from the scored days, per day.** The extended window is built
+- **A holiday is derived from the trading days, per day.** The extended window is built
   from the days that exist in `market_calendar`, so a missing day closes the window; it
   never opens it.
 
@@ -85,8 +97,8 @@ window. So this plan drops the ceremony and keeps the substance:
 - **Dropped:** setting the change in advance with a timestamp; a staged changeover; a
   written runbook as its own workstream (workstream 5 becomes a short checklist in the pull
   request). The switch is a row and one statement, run when he chooses.
-- **Kept, because they are correctness and not ceremony:** the scored day stays apart from
-  the trading window (2a); one answer for every reader (2b); fail closed (2c); and the
+- **Kept, because they are correctness and not ceremony:** one answer for every reader
+  (2b); fail closed (2c); and the
   price condition in section 3. With `regular` in force the answers must still equal
   today's, checked by tests, since that is what lets the switch ship early.
 
@@ -152,7 +164,8 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
 
 - **Workstream 2 is specified:**
   [`2026-12-02-market-hours-switch-build-spec.md`](2026-12-02-market-hours-switch-build-spec.md).
-  Two pull requests, server only. The existing status function becomes a wrapper over the
+  Three pull requests, server only (the third moves the scored week onto the window, by
+  his ruling B). The existing status function becomes a wrapper over the
   new one, so the app's gate, its "Opens ..." words, Home's live or closed state, the
   claims gates and the movers job all follow the switch with no change of their own.
 - **The switch cannot be made before prices are ready, by construction.** The `extended`
@@ -185,10 +198,8 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
 1. **The price source for the added hours**, once workstream 0 has measured what we have.
    This is a money decision and it is the same decision as the feed he picked the kind of
    on 2026-11-18.
-2. **The scored week.** The Planner's recommendation: it stays Monday's 9:30 open to
-   Friday's 4:00 close. The exchanges keep those as the official open and close and leave
-   overnight trades out of the day's official numbers, so a week scored on them still
-   reflects the market.
+2. ~~The scored week.~~ **Decided 2026-12-02: B.** The scored week is the trading hours
+   (section 2a). The Planner had recommended otherwise.
 3. **The words and pictures**, as boards from the Design Lead: what the app says when the
    window is open at 2:00 AM, what "today's change" means then, the claim labels.
 4. **The day of the switch.**
