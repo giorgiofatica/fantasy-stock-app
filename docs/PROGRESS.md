@@ -34,6 +34,7 @@ Entries begin with the Recorder's first pass.
 **Merged, not confirmed live**
 - **#673 (`5fac4cae`, 19:32:49Z): `refresh-market-calendar`'s second guard** (an existing day never leaves or arrives by omission; an unreadable existing-rows read fails the run) is on `main` and DEPLOYED, byte-verified 6 of 6 after a clean read-only pre-check (the Orchestrator's account of Giorgio's runs; I ran none of it). **Not confirmed live:** no run under it yet; the first is due 12-03 10:20 UTC. It merged with Copilot's lite review still pending, 0 findings so far. `STATUS.md` §1 and §4 item 53.
 - My records #671 and #672 (19:16:48Z, 19:28:36Z): docs, nothing to confirm.
+- **#674 (`b2128d12`, 21:14:40Z): my record plus the Planner's plan, rules text and build spec for the app to follow the exchanges' hours, and the Researcher's audit and overnight plan coverage.** Docs only; nothing to confirm live. The plan and spec are on `main` now (byte-identical to the Planner's branch at `b71efc8a`); `STATUS.md` §3 has a row for the workstream.
 - **#669 (`714d951b`, 18:54:56Z): `claims-run` fills a claim at the first regular-session minute bar.** One `claims-run` deploy; the Orchestrator has given Giorgio the command for after today's close. Not deployed, so the old bytes are still live. `STATUS.md` §1 and §4 item 51 (2). **[SINCE, shortly after 16:00 ET: deployed, see Shipped.]**
 
 **Decided** (relayed by the Orchestrator from the Planner's chat; I did not hear it; the text is on `planner/follow-market-hours`, not yet on `main`)
