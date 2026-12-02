@@ -1377,6 +1377,24 @@ building anything, and don't reopen a rule without him.
     depends on whether our price source has prices in those hours, on his rule that a
     price shown is the current one, and on the week being scored from Monday's open to
     Friday's close. Each is a question for him once the facts are in.
+  - **What the Researcher found** (2026-12-01, `research/2026-12-01-23-hour-trading.md`;
+    exchange notices and our supplier's own pages; not yet confirmed to be going ahead):
+    - Overnight trading on US exchanges is due to start on Sunday 2026-12-06 at 9 PM
+      Eastern: 23 hours a day from Sunday night to Friday at 8 PM, with an hour's pause
+      from 8 to 9 PM, and nothing from Friday 8 PM to Sunday 9 PM. Of the New York Stock
+      Exchange's group only one of its exchanges (Arca) is extending; Nasdaq is. The start
+      still depends on two sign-offs that had not been given on 2026-12-01.
+    - It is a separate overnight session. The 9:30 open, the 4:00 close, their auctions
+      and the official closing price do not move. So a week scored from Monday's open to
+      Friday's close is untouched.
+    - Our app's "open" does not widen by itself. Every place that asks whether the market
+      is open reads our own calendar, which holds the regular 9:30 to 4:00 session.
+    - On the price source as the app uses it today, there is no current price overnight,
+      and on the free plan our supplier's overnight trades are fifteen minutes late. So
+      his rule that a price shown is the current one would forbid buying then.
+    - So nothing in the app changes on 2026-12-06 unless he chooses. And the waiver wire
+      does not shrink to an hour: the weekend, from Friday evening to Sunday night, stays
+      closed everywhere, as do holidays.
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
