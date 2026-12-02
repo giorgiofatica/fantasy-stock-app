@@ -107,7 +107,7 @@ Deno.test('ShellHeader draws the pill and the avatar and no phase chip', () => {
 
 Deno.test('Portfolio has the bar with the avatar, inside its page (money colour for the fade)', () => {
   const src = code(SOURCES['components/money/PortfolioScreen.tsx']);
-  assert(src.includes('<BarsRefresh header={<ShellHeader title="Portfolio" showAvatar />} fadeColor={colors.moneyBg}'));
+  assert(src.includes('<BarsRefresh header={<ShellHeader title="Portfolio" showAvatar info={walkthrough.info} />} fadeColor={colors.moneyBg}'));
   assert(!src.includes('<ScrollView'), 'one scroll view: the one BarsRefresh provides');
 });
 
@@ -200,7 +200,7 @@ Deno.test('the league sheet still opens from the pill, and the pill is in the ba
 Deno.test('the draft room sits in BarsRefresh with the bar as its header, so a pinned "Your pick" clock can sit at the top later', () => {
   const league = code(SOURCES['app/(tabs)/league.tsx']);
   const room = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
-  assert(/<BarsRefresh onRefresh=\{refresh\} header=\{<ShellHeader title="League" showAvatar \/>\}/.test(room));
+  assert(/<BarsRefresh onRefresh=\{refresh\} header=\{<ShellHeader title="League" showAvatar info=\{walkthrough\.info\} \/>\}/.test(room));
   // Any pinned element would be a sibling of BarsRefresh (the fade is one too): nothing in the bar assumes it is alone.
   assert(room.includes('<View style={{ flex: 1, backgroundColor: colors.bg }}>'));
 });

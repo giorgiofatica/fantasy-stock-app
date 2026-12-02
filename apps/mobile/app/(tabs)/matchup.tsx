@@ -12,6 +12,7 @@ import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
 import { LeagueListGate } from '@/components/shell/NoLeagueState';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
+import { useWalkthrough } from '@/lib/game/useWalkthrough';
 import { Scoreboard } from '@/components/sp/gn';
 import { type ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
 import { MatchupRoster, type RosterLedger } from '@/components/game/MatchupRoster';
@@ -132,10 +133,12 @@ function MatchupScreen() {
   // A league without weeks (Duration) has no matchups: the tab draws nothing under its header
   // (no switch, no "$0.00" vs "$0.00", no "Starts …", no recap), with nothing in its place.
   const blank = knownWithoutWeeks(activeLeague);
+  // First visit (plan 2026-12-01): once the scores have loaded. A league without weeks has no matchup to explain: no walkthrough, no "i".
+  const walkthrough = useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank });
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Matchup" showAvatar />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}>
+      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Matchup" showAvatar info={blank ? undefined : walkthrough.info} />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}>
         {m.derived && !blank ? (
           <SegmentedControl
             options={[{ label: 'My matchup', value: 'mine' }, { label: 'All matchups', value: 'all' }]}
@@ -153,6 +156,7 @@ function MatchupScreen() {
           <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={m.derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} />
         )}
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }

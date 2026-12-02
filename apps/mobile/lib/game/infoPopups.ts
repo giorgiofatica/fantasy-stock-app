@@ -113,6 +113,21 @@ export function aboutLabel(title: string): string {
 export const CLOSE_LABEL = 'Close';
 export const PAGES = 2;
 
+/**
+ * How tall the pager is, from how tall the page showing is and how much room the screen leaves it (the card's maximum
+ * height, less the dots). The card FITS ITS CONTENT at every text size and scrolls only when a page is longer than the
+ * room (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"; the old large-text branch pinned the card to
+ * the bottom of the screen, so a short page sat in a tall empty card). `height` is null until a page has been measured
+ * (let it size itself; the card's maximum height still holds).
+ */
+export function popupFit({ pageHeight, available }: { pageHeight: number | undefined; available: number }): { height: number | null; scrolls: boolean } {
+  if (!(typeof pageHeight === 'number' && pageHeight > 0) || !Number.isFinite(pageHeight)) return { height: null, scrolls: false };
+  if (!(available > 0) || !Number.isFinite(available)) return { height: pageHeight, scrolls: false };
+  // A rounding pixel of overflow is not worth a scroll.
+  if (pageHeight <= available + 1) return { height: pageHeight, scrolls: false };
+  return { height: available, scrolls: true };
+}
+
 /** The page dots' VoiceOver label: "Page 1 of 2" (a swipe up or down turns the page). */
 export function pageLabel(page: number, total: number = PAGES): string {
   return `Page ${page} of ${total}`;

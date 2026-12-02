@@ -37,6 +37,7 @@ import { formatMoney } from '@/components/sp/logic/money';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
 import { useStockSheet } from '@/components/money/MoneyHost';
+import { useWalkthrough } from '@/lib/game/useWalkthrough';
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { HoldingRow, ROW_TEXT_MAX_SCALE } from '@/components/money/HoldingRow';
 import { PortfolioSkeleton } from '@/components/money/PortfolioSkeleton';
@@ -243,6 +244,9 @@ export function PortfolioScreen() {
   useCaptureAction('league', (id) => { if (id) setActiveLeagueId(id); });
   // (The 'scrollto' step lives in BarsRefresh, on every tab's scroll view: Portfolio's page is one now.)
 
+  // First visit (plan 2026-12-01): the walkthrough opens once holdings have loaded, never over a card or a sale being reviewed.
+  const walkthrough = useWalkthrough('portfolio', { loaded: data.status === 'ready' && !!data.view && !finished, busy: selected !== null || shown !== null || stockSheet.symbol !== null });
+
   let body: React.ReactNode;
   const preDraft = activeLeague ? preDraftPortfolio(activeLeague.draft_status, activeLeague.draft_date) : null;
   if (preDraft) {
@@ -409,7 +413,8 @@ export function PortfolioScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: colors.moneyBg }]}>
       {/* The same top bar as every tab (pill + avatar, no chip), first thing in the page so it scrolls away. */}
-      <BarsRefresh header={<ShellHeader title="Portfolio" showAvatar />} fadeColor={colors.moneyBg} contentContainerStyle={styles.content}>{body}</BarsRefresh>
+      <BarsRefresh header={<ShellHeader title="Portfolio" showAvatar info={walkthrough.info} />} fadeColor={colors.moneyBg} contentContainerStyle={styles.content}>{body}</BarsRefresh>
+      {walkthrough.popup}
       {card && ownership ? (
         <PlayerCard
           {...card.data}

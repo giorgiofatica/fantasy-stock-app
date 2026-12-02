@@ -1,0 +1,370 @@
+/**
+ * The four first-visit walkthroughs (plan docs/plans/2026-12-01-first-visit-walkthroughs.md; PRODUCT_RULES, Onboarding):
+ * the version picker over every format, the pages and their words, the shown-once keys, the open/wait/never gate, the
+ * popup's fit-content sizing, and the wiring (which screens have an "i", the two tips folded in).
+ *
+ *   deno test apps/mobile/tests-deno/walkthroughs.test.ts --allow-read
+ */
+import { assert, assertEquals, assertFalse, assertNotEquals } from 'jsr:@std/assert';
+import {
+  LINE_CAP,
+  LINE_EQUAL,
+  LINE_MATCHUP,
+  LINE_TIERS,
+  offsetForPage,
+  pageAtOffset,
+  pageLabel,
+  popupFit,
+  turnPage,
+} from '../lib/game/infoPopups.ts';
+import { COPY } from '../lib/money/moneyCopy.ts';
+import { TIPS } from '../lib/shell/firstTimeTipPolicy.ts';
+import {
+  NEW_LINES,
+  PENDING_TRADING_HOURS,
+  WALKTHROUGH_TITLE,
+  needsSlotRead,
+  pickWalkthroughVersion,
+  walkthroughGate,
+  walkthroughKey,
+  walkthroughPages,
+  type WalkthroughGateInput,
+  type WalkthroughPicture,
+  type WalkthroughScreen,
+  type WalkthroughVersion,
+} from '../lib/game/walkthroughs.ts';
+import { SOURCES } from './sourceManifest.generated.ts';
+
+/** Source without comments, so a guard never passes on a comment that names the thing. */
+function code(src: string): string {
+  return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');
+}
+
+const SCREENS: WalkthroughScreen[] = ['stocks', 'draft', 'matchup', 'portfolio'];
+const MODES = ['budget_cap', 'price_tiers', 'fixed_notional'] as const;
+
+// ── The version picker: one function, every format ────────────────────────────────────────────
+
+Deno.test('picker: Stocks and the draft room, every format (a tier league splits on its category slots)', () => {
+  for (const screen of ['stocks', 'draft'] as const) {
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'budget_cap', hasCategorySlots: false }), 'budget');
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'budget_cap', hasCategorySlots: true }), 'budget', 'slots do not matter outside tiers');
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'fixed_notional', hasCategorySlots: false }), 'equal');
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'price_tiers', hasCategorySlots: false }), 'tiers');
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'price_tiers', hasCategorySlots: true }), 'tiers-cat');
+  }
+});
+
+Deno.test('picker: Portfolio is the same with or without category slots; Matchup is one version for every format', () => {
+  for (const hasCategorySlots of [true, false, null]) {
+    assertEquals(pickWalkthroughVersion('portfolio', { stakeMode: 'price_tiers', hasCategorySlots }), 'tiers');
+    assertEquals(pickWalkthroughVersion('portfolio', { stakeMode: 'budget_cap', hasCategorySlots }), 'budget');
+    assertEquals(pickWalkthroughVersion('portfolio', { stakeMode: 'fixed_notional', hasCategorySlots }), 'equal');
+    for (const stakeMode of [...MODES, null, undefined, 'something_new']) {
+      assertEquals(pickWalkthroughVersion('matchup', { stakeMode, hasCategorySlots }), 'all');
+    }
+  }
+});
+
+Deno.test('picker: when it is not sure it returns null, so nothing opens by itself (a wrong version is worse than none)', () => {
+  for (const screen of ['stocks', 'draft', 'portfolio'] as const) {
+    for (const stakeMode of [null, undefined, '', 'something_new', 'duration']) {
+      for (const hasCategorySlots of [true, false, null]) {
+        assertEquals(pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots }), null, `${screen} ${String(stakeMode)}`);
+      }
+    }
+  }
+  // A tier league whose slots have not been read yet: Stocks and the draft room wait for the read.
+  assertEquals(pickWalkthroughVersion('stocks', { stakeMode: 'price_tiers', hasCategorySlots: null }), null);
+  assertEquals(pickWalkthroughVersion('draft', { stakeMode: 'price_tiers', hasCategorySlots: null }), null);
+});
+
+Deno.test('picker: only a tier league\'s Stocks and draft room need the slots read', () => {
+  for (const screen of SCREENS) {
+    for (const stakeMode of [...MODES, null, undefined]) {
+      assertEquals(needsSlotRead(screen, stakeMode), stakeMode === 'price_tiers' && (screen === 'stocks' || screen === 'draft'), `${screen} ${String(stakeMode)}`);
+    }
+  }
+});
+
+Deno.test('every version the picker can return has pages on its screen (and an impossible pair has none)', () => {
+  for (const screen of SCREENS) {
+    for (const stakeMode of MODES) {
+      for (const hasCategorySlots of [true, false]) {
+        const v = pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots });
+        assert(v !== null);
+        const pages = walkthroughPages(screen, v);
+        assert(pages.length >= 2 && pages.length <= 4, `${screen}/${v}: two to four pages, got ${pages.length}`);
+      }
+    }
+  }
+  assertEquals(walkthroughPages('matchup', 'budget').length, 0);
+  assertEquals(walkthroughPages('stocks', 'all').length, 0);
+  assertEquals(walkthroughPages('portfolio', 'tiers-cat').length, 0);
+  assertEquals(walkthroughPages('stocks', null).length, 0);
+});
+
+// ── The pages and their words ────────────────────────────────────────────────────────────────
+
+const STOCKS_BUY = 'While the market’s open, tap + to buy.';
+const STOCKS_CLAIM = 'After the close, + makes a claim. Claims fill at the next open, in waiver order.';
+const SELL_OPEN = 'Sell any time the market’s open.';
+
+Deno.test('the nine new lines are exactly as on the board', () => {
+  assertEquals(PENDING_TRADING_HOURS.buy, STOCKS_BUY);
+  assertEquals(PENDING_TRADING_HOURS.claim, STOCKS_CLAIM);
+  assertEquals(PENDING_TRADING_HOURS.sellOpen, SELL_OPEN);
+  assertEquals(NEW_LINES.dropBudget, 'Not enough budget? Drop a stock to free its cash.');
+  assertEquals(NEW_LINES.dropTiers, 'No free slot it fits? Drop a stock from one it fits.');
+  assertEquals(NEW_LINES.dropEqual, 'Every slot full? Drop a stock. Its whole sale goes into the new one.');
+  assertEquals(NEW_LINES.category, 'Some slots also take only one category.');
+  assertEquals(NEW_LINES.saleBudget, 'A sale puts its cash back in your budget.');
+  assertEquals(NEW_LINES.saleTiers, 'A sale frees its slot for another stock in that range.');
+  assertEquals(Object.keys(PENDING_TRADING_HOURS).length + Object.keys(NEW_LINES).length, 9);
+});
+
+Deno.test('the three lines that say when the market is open are flagged and live in ONE place', () => {
+  const src = SOURCES['lib/game/walkthroughs.ts'];
+  const block = src.slice(src.indexOf('export const PENDING_TRADING_HOURS'), src.indexOf('} as const;', src.indexOf('export const PENDING_TRADING_HOURS')));
+  assert(/trading-hours decision/i.test(src.slice(src.indexOf('PENDING THE TRADING-HOURS DECISION'))), 'marked as pending the decision');
+  for (const line of [STOCKS_BUY, STOCKS_CLAIM, SELL_OPEN]) {
+    assertEquals(src.split(line).length - 1, 1, `"${line}" is written once in walkthroughs.ts`);
+    assert(block.includes(line), `"${line}" sits in PENDING_TRADING_HOURS`);
+    // And nowhere else in the app's source.
+    for (const [path, text] of Object.entries(SOURCES)) {
+      if (path === 'lib/game/walkthroughs.ts') continue;
+      assertFalse(text.includes(line), `${path} repeats a flagged line`);
+    }
+  }
+});
+
+Deno.test('Stocks: four pages, the same first two in every format, then what you drop and your league\'s rule', () => {
+  const pageLines = (v: WalkthroughVersion) => walkthroughPages('stocks', v).map((p) => p.lines);
+  assertEquals(pageLines('budget'), [[STOCKS_BUY], [STOCKS_CLAIM], [NEW_LINES.dropBudget], [LINE_CAP]]);
+  assertEquals(pageLines('tiers'), [[STOCKS_BUY], [STOCKS_CLAIM], [NEW_LINES.dropTiers], [LINE_TIERS]]);
+  assertEquals(pageLines('tiers-cat'), [[STOCKS_BUY], [STOCKS_CLAIM], [NEW_LINES.dropTiers], [LINE_TIERS, NEW_LINES.category]]);
+  assertEquals(pageLines('equal'), [[STOCKS_BUY], [STOCKS_CLAIM], [NEW_LINES.dropEqual], [LINE_EQUAL]]);
+});
+
+Deno.test('the draft room: your format\'s line, then the out-of-time tip (it folded in, word for word)', () => {
+  const pageLines = (v: WalkthroughVersion) => walkthroughPages('draft', v).map((p) => p.lines);
+  assertEquals(pageLines('budget'), [[LINE_CAP], [TIPS.outOfTime.text]]);
+  assertEquals(pageLines('tiers'), [[LINE_TIERS], [TIPS.outOfTime.text]]);
+  assertEquals(pageLines('tiers-cat'), [[LINE_TIERS, NEW_LINES.category], [TIPS.outOfTime.text]]);
+  assertEquals(pageLines('equal'), [[LINE_EQUAL], [TIPS.outOfTime.text]]);
+  assertEquals(TIPS.outOfTime.text, "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.");
+});
+
+Deno.test('Matchup: the week tip (folded in) then the matchup line, one version', () => {
+  assertEquals(walkthroughPages('matchup', 'all').map((p) => p.lines), [[TIPS.weekWindow.text], [LINE_MATCHUP]]);
+  assertEquals(TIPS.weekWindow.text, "Your week runs Monday's open to Friday's close. Best performance wins.");
+});
+
+Deno.test('Portfolio: what a sale does in your format, then when you can sell', () => {
+  const pageLines = (v: WalkthroughVersion) => walkthroughPages('portfolio', v).map((p) => p.lines);
+  assertEquals(pageLines('budget'), [[NEW_LINES.saleBudget], [SELL_OPEN]]);
+  assertEquals(pageLines('tiers'), [[NEW_LINES.saleTiers], [SELL_OPEN]]);
+  // The Equal stakes line is the sell review's own, already approved.
+  assertEquals(pageLines('equal'), [[COPY.aSlotHoldsOneStock], [SELL_OPEN]]);
+  assertEquals(COPY.aSlotHoldsOneStock, 'A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest.');
+});
+
+Deno.test('every page has one picture and at least one line; the pictures match the board', () => {
+  for (const screen of SCREENS) {
+    for (const v of ['budget', 'tiers', 'tiers-cat', 'equal', 'all'] as const) {
+      for (const page of walkthroughPages(screen, v)) {
+        assert(page.lines.length >= 1 && page.lines.length <= 2);
+        assert(page.lines.every((l) => l.trim().length > 0));
+      }
+    }
+  }
+  const pics = (s: WalkthroughScreen, v: WalkthroughVersion) => walkthroughPages(s, v).map((p) => p.picture);
+  assertEquals(pics('stocks', 'budget'), ['buy', 'claim', 'drop', 'budget']);
+  assertEquals(pics('stocks', 'tiers-cat'), ['buy', 'claim', 'drop', 'tiersCat']);
+  assertEquals(pics('draft', 'equal'), ['equal', 'clock']);
+  assertEquals(pics('matchup', 'all'), ['week', 'match']);
+  assertEquals(pics('portfolio', 'equal'), ['saleEqual', 'buy']);
+});
+
+Deno.test('every picture the pages use is drawn (WalkthroughVisuals has a case for each)', () => {
+  const used = new Set<WalkthroughPicture>();
+  for (const screen of SCREENS) for (const v of ['budget', 'tiers', 'tiers-cat', 'equal', 'all'] as const) for (const p of walkthroughPages(screen, v)) used.add(p.picture);
+  const visuals = SOURCES['components/game/WalkthroughVisuals.tsx'];
+  for (const pic of used) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
+});
+
+Deno.test('Equal stakes, never "per-slot": not in the new files\' code or comments, nor in a line', () => {
+  for (const path of ['lib/game/walkthroughs.ts', 'lib/game/useWalkthrough.ts', 'lib/shell/shellBarLayout.ts', 'components/game/WalkthroughVisuals.tsx']) {
+    assertFalse(/per[- ]slot/i.test(SOURCES[path]), `${path} says per-slot`);
+  }
+  assertEquals(WALKTHROUGH_TITLE, { stocks: 'Stocks', draft: 'Draft', matchup: 'Matchup', portfolio: 'Portfolio' });
+});
+
+// ── Shown once, per format ────────────────────────────────────────────────────────────────────
+
+Deno.test('the stored flag is per screen and per FORMAT (never per league), one key each', () => {
+  assertEquals(walkthroughKey('stocks', 'budget'), 'sp.wt.stocks.budget.v1');
+  assertEquals(walkthroughKey('stocks', 'tiers-cat'), 'sp.wt.stocks.tiers-cat.v1');
+  assertEquals(walkthroughKey('draft', 'equal'), 'sp.wt.draft.equal.v1');
+  assertEquals(walkthroughKey('matchup', 'all'), 'sp.wt.matchup.all.v1');
+  assertEquals(walkthroughKey('portfolio', 'tiers'), 'sp.wt.portfolio.tiers.v1');
+  const keys = new Set<string>();
+  for (const screen of SCREENS) for (const v of ['budget', 'tiers', 'tiers-cat', 'equal', 'all'] as const) if (walkthroughPages(screen, v).length) keys.add(walkthroughKey(screen, v));
+  // 3 screens x 4 or 3 versions + matchup: stocks 4, draft 4, portfolio 3, matchup 1.
+  assertEquals(keys.size, 12);
+  // A second league with the same format and a first one with another format: the key does not carry the league.
+  assertEquals(walkthroughKey('stocks', 'budget'), walkthroughKey('stocks', 'budget'));
+  assertNotEquals(walkthroughKey('stocks', 'budget'), walkthroughKey('stocks', 'tiers'));
+});
+
+// ── The gate: open, wait, never ───────────────────────────────────────────────────────────────
+
+const READY: WalkthroughGateInput = { stored: null, version: 'budget', loaded: true, focused: true, busy: false, myTurn: false };
+
+Deno.test('gate: opens only when never seen, version known, loaded, focused, not busy and not your turn', () => {
+  assertEquals(walkthroughGate(READY), 'open');
+  assertEquals(walkthroughGate({ ...READY, loaded: false }), 'wait', 'never over a spinner');
+  assertEquals(walkthroughGate({ ...READY, focused: false }), 'wait', 'a tab that is not on screen');
+  assertEquals(walkthroughGate({ ...READY, busy: true }), 'wait', 'never over an action in progress');
+  assertEquals(walkthroughGate({ ...READY, myTurn: true }), 'wait', 'never on your own turn in the draft room');
+  assertEquals(walkthroughGate({ ...READY, version: null }), 'wait', 'the picker was not sure');
+});
+
+Deno.test('gate: seen is never, and a failed read is never (not a repeat); an unread flag waits', () => {
+  assertEquals(walkthroughGate({ ...READY, stored: '1' }), 'never');
+  assertEquals(walkthroughGate({ ...READY, stored: 'error' }), 'never');
+  assertEquals(walkthroughGate({ ...READY, stored: undefined }), 'wait', 'a read in flight never flashes it');
+  // Seen wins over everything else: even with every other input clear.
+  assertEquals(walkthroughGate({ ...READY, stored: 'error', loaded: false, busy: true }), 'never');
+});
+
+Deno.test('gate: over EVERY input combination it opens only for (never seen AND all clear), and nothing else opens', () => {
+  const storeds = [undefined, null, '1', 'error', '0', ''] as const;
+  const versions: (WalkthroughVersion | null)[] = [null, 'tiers'];
+  const bools = [true, false];
+  let opened = 0;
+  for (const stored of storeds) for (const version of versions) for (const loaded of bools) for (const focused of bools) for (const busy of bools) for (const myTurn of bools) {
+    const r = walkthroughGate({ stored: stored as never, version, loaded, focused, busy, myTurn });
+    const shouldOpen = stored === null && version !== null && loaded && focused && !busy && !myTurn;
+    assertEquals(r === 'open', shouldOpen, JSON.stringify({ stored, version, loaded, focused, busy, myTurn }));
+    if (r === 'never') assert(stored === '1' || stored === 'error');
+    if (shouldOpen) opened++;
+  }
+  assertEquals(opened, 1);
+});
+
+Deno.test('the draft room waits until your pick is in: your turn blocks, and it opens on the first clear render after', () => {
+  const onYourTurn = walkthroughGate({ ...READY, myTurn: true });
+  const afterYourPick = walkthroughGate({ ...READY, myTurn: false });
+  assertEquals([onYourTurn, afterYourPick], ['wait', 'open']);
+});
+
+// ── The hook and the screens ──────────────────────────────────────────────────────────────────
+
+Deno.test('hook: marks seen the moment it opens (by itself or by the "i"), reads once, and a failed read stores "error"', () => {
+  const src = code(SOURCES['lib/game/useWalkthrough.ts']);
+  assert(src.indexOf('markSeen(key);') > -1 && src.indexOf('markSeen(key);') < src.indexOf('openWalkthrough(screen, version);'), 'marked seen before it opens');
+  assert(/markSeen\(walkthroughKey\(screen, buttonVersion\)\);\s*openWalkthrough\(screen, buttonVersion\);/.test(src), 'the "i" marks it seen too');
+  assert(src.includes("AsyncStorage.getItem(key)") && src.includes(".catch(() => values.set(key, 'error'))"), 'a failed read stores "error"');
+  assert(src.includes("AsyncStorage.setItem(key, '1')"), 'persisted: a relaunch reads the flag');
+  assert(src.includes('if (values.has(key)) return;'), 'read once per key');
+  assert(src.includes('useIsFocused()') && src.includes('busy: busy || visible'), 'tab focus and the popup already being up both hold it back');
+  assert(src.includes("{ data, error }") && src.includes('!error'), 'the slot read checks its resolved { error } (a Postgres error does not throw)');
+});
+
+Deno.test('the "i" is on Stocks, Matchup, Portfolio and the draft room ONLY; Home and the League tab have none', () => {
+  const withInfo = Object.entries(SOURCES)
+    .filter(([path, text]) => /<ShellHeader\b[^>]*\binfo=/.test(code(text)) && !path.startsWith('tests-deno'))
+    .map(([path]) => path)
+    .sort();
+  assertEquals(withInfo, ['app/(tabs)/league.tsx', 'app/(tabs)/matchup.tsx', 'components/money/PortfolioScreen.tsx', 'components/stocks/StocksScreen.tsx']);
+
+  // League: the "i" is inside the DRAFT ROOM component only; the tab with no draft has none.
+  const league = code(SOURCES['app/(tabs)/league.tsx']);
+  const room = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
+  assertEquals((room.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 1);
+  assertEquals((league.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 1, 'no other League header (no draft, the lobby, the standings) carries one');
+  assertEquals((league.match(/<ShellHeader\b/g) ?? []).length > 1, true, 'the other League headers exist and have none');
+
+  // Home: none.
+  assertFalse(/<ShellHeader\b[^>]*\binfo=/.test(code(SOURCES['app/(tabs)/index.tsx'])));
+  // Matchup: none for a league without weeks (nothing to explain).
+  assert(code(SOURCES['app/(tabs)/matchup.tsx']).includes('info={blank ? undefined : walkthrough.info}'));
+});
+
+Deno.test('each screen mounts its walkthrough once, waits for what it shows, and renders the popup', () => {
+  const stocks = code(SOURCES['components/stocks/StocksScreen.tsx']);
+  assert(stocks.includes("useWalkthrough('stocks', { loaded: list.state.status === 'ready', busy: sheetOpen })"), 'Stocks: once the list is ready, never over a stock sheet (a buy or claim)');
+  assert(stocks.includes('{walkthrough.popup}'));
+  const portfolio = code(SOURCES['components/money/PortfolioScreen.tsx']);
+  assert(/useWalkthrough\('portfolio', \{ loaded: data\.status === 'ready' && !!data\.view && !finished, busy: selected !== null \|\| shown !== null \|\| stockSheet\.symbol !== null \}\)/.test(portfolio), 'Portfolio: holdings loaded, never over a card or a sale');
+  assert(portfolio.includes('{walkthrough.popup}'));
+  const matchup = code(SOURCES['app/(tabs)/matchup.tsx']);
+  assert(matchup.includes("useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank })"), 'Matchup: once the scores have loaded');
+  assert(matchup.includes('{walkthrough.popup}'));
+});
+
+Deno.test('the draft room: the host owns the walkthrough, the room reports loaded / your turn / a pick being made', () => {
+  const league = code(SOURCES['app/(tabs)/league.tsx']);
+  const host = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
+  assert(host.includes("useWalkthrough('draft', gates)") && host.includes('onWalkthroughGates={setGates}') && host.includes('{walkthrough.popup}'));
+  const room = code(SOURCES['components/game/DraftRoom.tsx']);
+  assert(room.includes("room.status === 'ready' && !draftDone"), 'loaded');
+  assert(room.includes('onWalkthroughGates?.({ loaded: walkthroughLoaded, busy: walkthroughBusy, myTurn: isMyTurn })'), 'your own turn is reported');
+  assert(room.includes('pending || selected !== null'), 'a pick being made (sent, or chosen and not yet sent) is busy');
+});
+
+Deno.test('the two tips are folded in: no line on Home or in the draft room, and the old store is gone', () => {
+  assertFalse(code(SOURCES['components/home/PreDraftCard.tsx']).includes('FirstTimeTip'));
+  assertFalse(code(SOURCES['components/game/DraftRoom.tsx']).includes('FirstTimeTip'));
+  assertEquals(SOURCES['components/shell/FirstTimeTip.tsx'], undefined, 'no caller left: removed');
+  assertEquals(SOURCES['lib/shell/firstTimeTip.ts'], undefined, 'no caller left: removed');
+});
+
+// ── The popup: N pages, and the card fits its content ─────────────────────────────────────────
+
+Deno.test('popup: the page control takes any page count ("Page 3 of 4"), and the default stays two', () => {
+  assertEquals(pageLabel(3, 4), 'Page 3 of 4');
+  assertEquals(pageLabel(1), 'Page 1 of 2');
+  assertEquals(turnPage(4, 1, 4), 4, 'held at the end');
+  assertEquals(turnPage(1, -1, 4), 1, 'held at the start');
+  assertEquals(turnPage(2, 1, 4), 3);
+  assertEquals(offsetForPage(4, 300, 4), 900);
+  assertEquals(offsetForPage(9, 300, 4), 900, 'clamped to the last page');
+  assertEquals(pageAtOffset(600, 300, 4), 3);
+  assertEquals(pageAtOffset(5000, 300, 4), 4);
+});
+
+Deno.test('popup fit: a SHORT page at the largest text size is its own height, never the full height (Giorgio: "super long")', () => {
+  // A phone 874 tall at AX5: top inset ~59 + 8, bottom 34; the pager gets what is left after the dots.
+  const available = 874 - 67 - 34 - 56;
+  // A walkthrough page (one line and a short picture) and an existing 2-page popup's first page (name and line).
+  for (const pageHeight of [220, 330, 420]) {
+    const fit = popupFit({ pageHeight, available });
+    assertEquals(fit, { height: pageHeight, scrolls: false });
+    assert(fit.height! < available / 1.5, `a ${pageHeight} pt page does not fill ${available} pt`);
+  }
+});
+
+Deno.test('popup fit: a page longer than the room is as tall as the room and scrolls; unmeasured and degenerate inputs are safe', () => {
+  assertEquals(popupFit({ pageHeight: 900, available: 700 }), { height: 700, scrolls: true });
+  assertEquals(popupFit({ pageHeight: 700, available: 700 }), { height: 700, scrolls: false });
+  assertEquals(popupFit({ pageHeight: 700.5, available: 700 }), { height: 700.5, scrolls: false }, 'a rounding pixel is not worth a scroll');
+  assertEquals(popupFit({ pageHeight: undefined, available: 700 }), { height: null, scrolls: false }, 'unmeasured: let it size itself');
+  assertEquals(popupFit({ pageHeight: 0, available: 700 }), { height: null, scrolls: false });
+  assertEquals(popupFit({ pageHeight: NaN, available: 700 }), { height: null, scrolls: false });
+  assertEquals(popupFit({ pageHeight: 300, available: 0 }), { height: 300, scrolls: false }, 'no room known: never collapse the page');
+});
+
+Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled pager at any text size', () => {
+  const src = code(SOURCES['components/game/InfoPopup.tsx']);
+  assertFalse(/\bbottom:\s*Math\.max/.test(src), 'the large-text branch no longer pins the card to the bottom');
+  assertFalse(src.includes('pagerFill'), 'the pager never fills the card');
+  assert(/maxHeight:\s*maxCard/.test(src), 'the card is capped to the room instead');
+  assert(src.includes('popupFit({ pageHeight: heights[page - 1], available: maxCard - DOTS_ROW })'));
+  // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
+  assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
+  assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
+  // The picture of a walkthrough is not read aloud: the lines carry the meaning.
+  assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"\s*>\s*<WalkthroughPictureView/.test(src));
+});

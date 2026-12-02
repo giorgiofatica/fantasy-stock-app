@@ -96,16 +96,16 @@ Deno.test('the "i" is a SIBLING of the row\'s control, never inside it (it must 
 Deno.test('the popup: two pages, no button, the dots are the page control, the x closes, it opens on page 1', () => {
   assertFalse(/See an example|Back/.test(popup), 'no "See an example" and no "Back"');
   assert(/pagingEnabled/.test(popup) && /horizontal/.test(popup), 'a swipe turns the page');
-  assert(/accessibilityLabel=\{pageLabel\(page\)\}/.test(popup), '"Page 1 of 2" to VoiceOver');
+  assert(/accessibilityLabel=\{pageLabel\(page, total\)\}/.test(popup), '"Page 1 of 2" (or of N) to VoiceOver');
   assert(/accessibilityActions=\{\[\{ name: 'increment' \}, \{ name: 'decrement' \}\]\}/.test(popup), 'swipe up or down on the dots turns the page');
   assert(/onPress=\{\(\) => onTurn\(n\)\}/.test(popup), 'a tap on a dot turns the page');
   assert(/accessibilityLabel=\{CLOSE_LABEL\}/.test(popup), 'the x says Close');
-  assert(/const open = useCallback\(\(info: InfoKey, page = 1\)/.test(popup), 'a person always opens on page 1 (only a DEV capture passes another)');
+  assert(/const open = useCallback\(\(info: InfoKey, page = 1\) => show\(/.test(popup), 'a person always opens on page 1 (only a DEV capture passes another)');
   assert(/useState\(startPage\)/.test(popup));
   assert(/key=\{`\$\{shown\.id\}-\$\{fontScaleKey\(fontScale\)\}`\}/.test(popup), 'each opening is a fresh mount (page 1), and a text-size change re-measures');
   assert(/accessibilityLabel=\{aboutLabel\(INFO_POPUPS\[info\]\.title\)\}/.test(popup), '"About Matchup"');
-  assert(/isLargeText\(fontScale\)/.test(popup) && /<ScrollView contentContainerStyle=\{styles\.pageContent\}/.test(popup), 'at the large sizes each page scrolls inside the card');
-  assert(/accessibilityLabel=\{copy\.voice\}/.test(popup), 'the picture has its spoken description');
+  assert(/popupFit\(/.test(popup) && /scrollEnabled=\{page === i \+ 1 \? fit\.scrolls : false\}/.test(popup), 'a page scrolls inside the card ONLY when it is longer than the room (popupFit), at any size');
+  assert(/accessibilityLabel=\{INFO_POPUPS\[spec\.info\]\.voice\}/.test(popup), 'the picture has its spoken description');
 });
 
 Deno.test('the pictures label every group with the SAME tag variant, and the bracket\'s round labels never break inside a word (DL gate, Phase 1 P2)', () => {

@@ -1,0 +1,205 @@
+/**
+ * The first-visit walkthroughs (plan docs/plans/2026-12-01-first-visit-walkthroughs.md, "all four, approved";
+ * PRODUCT_RULES, Onboarding, "A short walkthrough the first time you open a screen"). Pure, so tests-deno pins
+ * every page, every version and every gate. Spec: the Design Lead's boards, docs/design/screens/walkthroughs-1201.jsx.
+ *
+ * A walkthrough is the existing "i" popup with more pages: one line (or two) and one picture per page. It opens by
+ * itself ONCE per (screen, version) on this phone, and the "i" in the top bar brings it back at page 1.
+ *
+ *   - The VERSION is picked from the league's own settings by ONE function (pickWalkthroughVersion). When it is not
+ *     sure it returns null and nothing opens by itself: a budget explained to a tier league is worse than nothing.
+ *   - SHOWN ONCE is per FORMAT, not per league (walkthroughKey): a second league in the same format shows nothing.
+ *   - The GATE (walkthroughGate) decides open / wait / never. A failed read is "never", an unread one is "wait".
+ *
+ * Words: every APPROVED line is IMPORTED from where it lives (infoPopups LINE_*, the two tips, moneyCopy), so it is
+ * the same string by reference and cannot drift. The NINE new lines are written once, here, as on the board.
+ * THREE of those nine say when the market is open, and wait on Giorgio's trading-hours decision: they live in ONE
+ * block, PENDING_TRADING_HOURS, and nowhere else.
+ */
+import { LINE_CAP, LINE_EQUAL, LINE_MATCHUP, LINE_TIERS } from './infoPopups';
+import { COPY } from '../money/moneyCopy';
+import { TIPS, tipVisible, type TipStored } from '../shell/firstTimeTipPolicy';
+
+export type WalkthroughScreen = 'stocks' | 'draft' | 'matchup' | 'portfolio';
+
+/** The three ways a league pays for a stock, with the tier league's category slots as their own version where a screen says more. */
+export type WalkthroughVersion = 'budget' | 'tiers' | 'tiers-cat' | 'equal' | 'all';
+
+/** The pictures drawn on the board (components/game/WalkthroughVisuals.tsx draws each). */
+export type WalkthroughPicture =
+  | 'buy'
+  | 'claim'
+  | 'drop'
+  | 'budget'
+  | 'tiers'
+  | 'tiersCat'
+  | 'equal'
+  | 'clock'
+  | 'week'
+  | 'match'
+  | 'saleBudget'
+  | 'saleTiers'
+  | 'saleEqual';
+
+/** One page: one or two lines and one picture. The picture is drawn for the eye; VoiceOver reads the lines (the picture
+ * has no description of its own, so no new copy: Giorgio's "Q2", Orchestrator 2026-12-01). */
+export interface WalkthroughPage {
+  lines: readonly string[];
+  picture: WalkthroughPicture;
+}
+
+// ── The words ───────────────────────────────────────────────────────────────────────────────────────────────────
+/** The popup's heading for each screen: the screen's own name, and the "i"'s VoiceOver label is aboutLabel(title). */
+export const WALKTHROUGH_TITLE: Record<WalkthroughScreen, string> = {
+  stocks: 'Stocks',
+  draft: 'Draft',
+  matchup: 'Matchup',
+  portfolio: 'Portfolio',
+};
+
+/**
+ * PENDING THE TRADING-HOURS DECISION. These three lines say WHEN the market is open, and the exchanges may extend their
+ * hours (research in progress; PRODUCT_RULES "Trading"). They are built as drawn on the board and are not final: when the
+ * answer lands, this is the one place to change them.
+ */
+export const PENDING_TRADING_HOURS = {
+  /** Stocks page 1. */
+  buy: 'While the market’s open, tap + to buy.',
+  /** Stocks page 2. */
+  claim: 'After the close, + makes a claim. Claims fill at the next open, in waiver order.',
+  /** Portfolio page 2. */
+  sellOpen: 'Sell any time the market’s open.',
+} as const;
+
+/** The other six new lines, as on the board (built; Giorgio strikes any he dislikes in the next copy summary). */
+export const NEW_LINES = {
+  dropBudget: 'Not enough budget? Drop a stock to free its cash.',
+  dropTiers: 'No free slot it fits? Drop a stock from one it fits.',
+  dropEqual: 'Every slot full? Drop a stock. Its whole sale goes into the new one.',
+  category: 'Some slots also take only one category.',
+  saleBudget: 'A sale puts its cash back in your budget.',
+  saleTiers: 'A sale frees its slot for another stock in that range.',
+} as const;
+
+/** The approved lines reused as they stand (PRODUCT_RULES): the week line and the out-of-time line (the two tips that fold in),
+ * and the Equal stakes sale line (the sell review's own, moneyCopy). */
+const WEEK_LINE = TIPS.weekWindow.text;
+const OUT_OF_TIME_LINE = TIPS.outOfTime.text;
+const SALE_EQUAL_LINE = COPY.aSlotHoldsOneStock;
+
+// ── The pages ───────────────────────────────────────────────────────────────────────────────────────────────────
+const p = (picture: WalkthroughPicture, ...lines: string[]): WalkthroughPage => ({ lines, picture });
+
+const BUY = p('buy', PENDING_TRADING_HOURS.buy);
+const CLAIM = p('claim', PENDING_TRADING_HOURS.claim);
+
+/** Stocks: pages 1 and 2 are the same in every format; page 3 (what you drop) and page 4 (your league's rule) differ. */
+const STOCKS: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage[]> = {
+  budget: [BUY, CLAIM, p('drop', NEW_LINES.dropBudget), p('budget', LINE_CAP)],
+  tiers: [BUY, CLAIM, p('drop', NEW_LINES.dropTiers), p('tiers', LINE_TIERS)],
+  'tiers-cat': [BUY, CLAIM, p('drop', NEW_LINES.dropTiers), p('tiersCat', LINE_TIERS, NEW_LINES.category)],
+  equal: [BUY, CLAIM, p('drop', NEW_LINES.dropEqual), p('equal', LINE_EQUAL)],
+};
+
+/** The draft room: your format's line, then the out-of-time line (the tip that folds in). Never on your own turn. */
+const DRAFT: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage[]> = {
+  budget: [p('budget', LINE_CAP), p('clock', OUT_OF_TIME_LINE)],
+  tiers: [p('tiers', LINE_TIERS), p('clock', OUT_OF_TIME_LINE)],
+  'tiers-cat': [p('tiersCat', LINE_TIERS, NEW_LINES.category), p('clock', OUT_OF_TIME_LINE)],
+  equal: [p('equal', LINE_EQUAL), p('clock', OUT_OF_TIME_LINE)],
+};
+
+/** Matchup: one version, the same in every format. Page 1 is the week line (the tip that folds in). */
+const MATCHUP: readonly WalkthroughPage[] = [p('week', WEEK_LINE), p('match', LINE_MATCHUP)];
+
+/** Portfolio: page 1 is what a sale does in your format (it differs); page 2 is only about when you can sell. Category slots do not change it. */
+const SELL = p('buy', PENDING_TRADING_HOURS.sellOpen);
+const PORTFOLIO: Record<'budget' | 'tiers' | 'equal', readonly WalkthroughPage[]> = {
+  budget: [p('saleBudget', NEW_LINES.saleBudget), SELL],
+  tiers: [p('saleTiers', NEW_LINES.saleTiers), SELL],
+  equal: [p('saleEqual', SALE_EQUAL_LINE), SELL],
+};
+
+// ── The version picker ──────────────────────────────────────────────────────────────────────────────────────────
+export interface LeagueFormat {
+  /** leagues.stake_mode; null on a league that predates it. */
+  stakeMode: string | null | undefined;
+  /** Whether any of the league's slots takes only one category: true / false, or null while it has not been read. */
+  hasCategorySlots: boolean | null;
+}
+
+/**
+ * The version of a screen's walkthrough for a league, from the league's own settings. ONE function, so the wrong version
+ * is one bug in one place. Returns null when it is not sure (an unknown or missing stake mode; a tier league whose slots
+ * have not been read yet), and then nothing opens by itself. Matchup does not depend on the format.
+ */
+export function pickWalkthroughVersion(screen: WalkthroughScreen, league: LeagueFormat): WalkthroughVersion | null {
+  if (screen === 'matchup') return 'all';
+  switch (league.stakeMode) {
+    case 'budget_cap':
+      return 'budget';
+    case 'fixed_notional':
+      return 'equal';
+    case 'price_tiers':
+      // Portfolio's page 1 is the same with or without category slots.
+      if (screen === 'portfolio') return 'tiers';
+      if (league.hasCategorySlots === null) return null;
+      return league.hasCategorySlots ? 'tiers-cat' : 'tiers';
+    default:
+      return null;
+  }
+}
+
+/** Whether the version needs the league's slots read before it can be picked (only a tier league's Stocks and draft room). */
+export function needsSlotRead(screen: WalkthroughScreen, stakeMode: string | null | undefined): boolean {
+  return stakeMode === 'price_tiers' && (screen === 'stocks' || screen === 'draft');
+}
+
+/** The pages of a version, or [] when the pair does not exist (Matchup has 'all' only; Portfolio has no 'tiers-cat'). */
+export function walkthroughPages(screen: WalkthroughScreen, version: WalkthroughVersion | null): readonly WalkthroughPage[] {
+  if (version === null) return [];
+  switch (screen) {
+    case 'matchup':
+      return version === 'all' ? MATCHUP : [];
+    case 'stocks':
+      return version === 'all' ? [] : STOCKS[version];
+    case 'draft':
+      return version === 'all' ? [] : DRAFT[version];
+    case 'portfolio':
+      return version === 'budget' || version === 'tiers' || version === 'equal' ? PORTFOLIO[version] : [];
+  }
+}
+
+// ── Shown once, per format, on this phone ──────────────────────────────────────────────────────────────────────
+/** The stored flag's key: per screen and per FORMAT (not per league), like the tips' keys. */
+export function walkthroughKey(screen: WalkthroughScreen, version: WalkthroughVersion): string {
+  return `sp.wt.${screen}.${version}.v1`;
+}
+
+// ── The gate ────────────────────────────────────────────────────────────────────────────────────────────────────
+export interface WalkthroughGateInput {
+  /** The stored flag for this (screen, version): see TipStored (undefined = not read yet, 'error' = the read failed). */
+  stored: TipStored;
+  /** The picked version, or null when the picker was not sure. */
+  version: WalkthroughVersion | null;
+  /** The screen has loaded what it shows (never over a spinner). */
+  loaded: boolean;
+  /** The tab is the one on screen. Tabs stay mounted, so mounted is not on screen. */
+  focused: boolean;
+  /** An action is in progress on the screen: a buy or a sale being reviewed or sent, a pick being sent, another popup up. */
+  busy: boolean;
+  /** The draft room only: it is the manager's own turn (their clock is running; nothing covers it). */
+  myTurn: boolean;
+}
+
+/**
+ * 'open': open it now, once. 'wait': not yet, ask again when an input changes. 'never': never by itself on this phone
+ * (already seen, or the read failed: never nag because storage failed, as the tips do).
+ */
+export function walkthroughGate(i: WalkthroughGateInput): 'open' | 'wait' | 'never' {
+  if (i.stored === 'error' || i.stored === '1') return 'never';
+  if (!tipVisible(i.stored)) return 'wait'; // not read yet (or any other stored value): never flash it
+  if (i.version === null) return 'wait';
+  if (!i.loaded || !i.focused || i.busy || i.myTurn) return 'wait';
+  return 'open';
+}

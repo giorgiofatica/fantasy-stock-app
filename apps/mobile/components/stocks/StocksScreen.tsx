@@ -65,6 +65,7 @@ import type { LastSession } from '@/lib/stocks/topMovers';
 import { TOP_MOVERS_CHIP_ID, chipsWithMovers, lastSessionBefore, lastSessionDayWord, selectedChipId } from '@/lib/stocks/topMovers';
 import { useTopMovers, type UseTopMovers } from '@/lib/stocks/useTopMovers';
 import { useStocksList } from '@/lib/stocks/useStocksList';
+import { useWalkthrough } from '@/lib/game/useWalkthrough';
 import { useRowPrices } from '@/lib/stocks/useRowPrices';
 import { useSearchOwnership } from '@/lib/stocks/useSearchOwnership';
 import { useWatchlist, type UseWatchlist } from '@/lib/stocks/useWatchlist';
@@ -103,6 +104,9 @@ export function StocksScreen() {
   const { activeLeague, marketCalendar, market } = useLeagueContext();
   const leagueId = activeLeague?.id ?? null;
   const list = useStocksList(leagueId);
+  // First visit (plan 2026-12-01): opens once the list has loaded, never over a stock sheet (a buy or claim in progress).
+  const sheetOpen = useStockSheet().symbol !== null;
+  const walkthrough = useWalkthrough('stocks', { loaded: list.state.status === 'ready', busy: sheetOpen });
   const wl = useWatchlist(leagueId);
   const [view, setView] = useState<StocksView>('available');
   const [control, setControl] = useState<ControlRow>({ mode: 'chips', query: '' });
@@ -153,7 +157,7 @@ export function StocksScreen() {
   const onRefresh = view === 'watching' ? async () => wl.reload() : control.mode === 'chips' ? (moversOn ? movers.reload : list.refresh) : undefined;
   return (
     <View style={[styles.screen, { backgroundColor: colors.moneyBg }]}>
-      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Stocks" showAvatar />} fadeColor={colors.moneyBg} contentContainerStyle={styles.content}>
+      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Stocks" showAvatar info={walkthrough.info} />} fadeColor={colors.moneyBg} contentContainerStyle={styles.content}>
         <StocksBody
           list={list}
           wl={wl}
@@ -173,6 +177,7 @@ export function StocksScreen() {
           seasonOver={isSeasonOver(activeLeague, new Date(), marketCalendar)}
         />
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }
