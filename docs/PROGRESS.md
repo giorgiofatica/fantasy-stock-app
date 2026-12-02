@@ -23,6 +23,22 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-02
+
+(Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account of Giorgio's query; I ran none of it. I read the merge and the files.)
+
+**Shipped**
+- **The calendar guard's first scheduled run passed (cron 10:20 UTC, `refreshed_at` 10:20:03Z).** `refresh-market-calendar` ended `success` with `work=145 sessions 2026-08-04..2027-03-02`, and coverage now runs 2026-08-04 to 2027-03-02 (Giorgio's status query, relayed by the Orchestrator). The count checks: 151 weekdays minus six market holidays is 145. This is also the first evidence the guard takes the 13:00 half-days. `STATUS.md` §1 and §4 item 51 (1).
+
+**Merged, not confirmed live**
+- **#669 (`714d951b`, 18:54:56Z): `claims-run` fills a claim at the first regular-session minute bar.** One `claims-run` deploy; the Orchestrator has given Giorgio the command for after today's close. Not deployed, so the old bytes are still live. `STATUS.md` §1 and §4 item 51 (2).
+
+**Waiting on Giorgio**
+- The `claims-run` deploy for #669, after today's close, then its byte-verification.
+
+**Next**
+- A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
+
 ## 2026-12-01
 
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). I read the merge and the files.)
@@ -55,6 +71,7 @@ Entries begin with the Recorder's first pass.
 - **One `record-trade` deploy after `feat/preview-sale-fit` (`c24048b2`) merges.** The branch is verified by the Orchestrator (1,918 tests pass, 7 of 7 mutants killed) and holds code and tests, with no migration. It is not merged and not deployed. **[SINCE: merged (#662) and deployed; see Shipped.]**
 - **The claims app (workstream 7)** is being rebuilt to the redrawn composer on `feat/claims-app`; not pushed. **In flight too, nothing in prod** (the Orchestrator's account): the walkthroughs worker; the calendar regular-session guard (`refresh-market-calendar` to refuse a non-regular window; one deploy later); a parked report on the claims fill price after 12-06; and the open docs batch `docs/batch-2026-12-01c` (the Researcher's 23-hour-trading report and the Planner's facts commit).
 - **In flight, nothing in prod, verified by the Orchestrator and not merged:** #665 (open), the calendar regular-session guard: 1,934 tests pass, 3 of 3 mutants killed; one deploy after it merges. The walkthroughs build on `feat/first-visit-walkthroughs` (`dabd866b`): lint, `tsc` and 3,949 tests clean, 4 of 4 mutants killed; no pull request; not seen on a device. My record of the earlier picks is open as #666. **[SINCE, 12-02 06:15Z: #665 merged and deployed (see Shipped). The walkthroughs build is now `7abcf433`, the DRAFT #667 (3,958 tests pass, 4 of 4 mutants killed; not mergeable until the Design Lead's on-screen gate). New and open: #669, `claims-run` filling at the first regular-session minute bar (verified by the Orchestrator, review pending, not merged); and the read-only check script on `research/claims-open-price-check` (`d0840614`), which Giorgio may run.]**
+- **An open item, nothing built** (a Planner ruling of 12-02, relayed by the Orchestrator; `STATUS.md` §4 item 52): `_shared/week-price.ts` reads some malformed 200 replies (a top-level array, or an array under `bars`, `trades` or `quotes`) as "no bar" or an empty answer instead of a failed read, which can let the scoring price path fall through to a live trade. One twelve-function deploy (four importers of `week-price.ts` plus eight functions that bundle it through `alpaca-price.ts`; for those eight only the deployed bytes change, not the behaviour), mid-week, when the closing-price check reports or build 18 ships, whichever is first.
 - **Build 18 waits on** the claims app, ~~that deploy~~ (done), the four walkthroughs (boards, then build) and the phone pass. The freed-slot server change (`feat/claim-names-freed-slot`, parked and unmerged, no pull request) comes after build 18, by his order; no push can take its migration until it merges. The Planner's three rule branches (`planner/composer-pick`, `planner/day-picker-pick`, `planner/after-build-18`) are for the next docs batch.
 
 ## 2026-11-30
