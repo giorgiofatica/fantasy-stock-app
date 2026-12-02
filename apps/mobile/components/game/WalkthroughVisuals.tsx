@@ -89,10 +89,12 @@ export function WalkthroughPictureView({ picture }: { picture: WalkthroughPictur
     case 'buy':
       return wrap(<Row lead={plus} sym="AMGN" right={price} />);
     case 'claim':
+      // No 1/2 numbers (Giorgio, 2026-12-01, "remove numbers"): each row leads with the claim's plus. The page's line already says
+      // claims fill in waiver order, so the picture adds nothing the line lacks.
       return wrap(
         <>
-          <Row lead={num('1')} sym="AMGN" right={fills} />
-          <Row lead={num('2')} sym="SHOP" right={fills} />
+          <Row lead={claimPlus} sym="AMGN" right={fills} />
+          <Row lead={claimPlus} sym="SHOP" right={fills} />
         </>,
       );
     case 'drop':

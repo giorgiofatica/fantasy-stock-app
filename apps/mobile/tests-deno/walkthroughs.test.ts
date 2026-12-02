@@ -193,6 +193,13 @@ Deno.test('every picture the pages use is drawn (WalkthroughVisuals has a case f
   for (const pic of used) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
 });
 
+Deno.test('the claim picture has no numbers: both rows lead with the claim\'s plus (Giorgio, "remove numbers")', () => {
+  const visuals = code(SOURCES['components/game/WalkthroughVisuals.tsx']);
+  const claim = visuals.slice(visuals.indexOf("case 'claim':"), visuals.indexOf("case 'drop':"));
+  assertEquals((claim.match(/lead=\{claimPlus\}/g) ?? []).length, 2);
+  assertFalse(/num\(/.test(claim), 'no 1 or 2 in the claim picture');
+});
+
 Deno.test('Equal stakes, never "per-slot": not in the new files\' code or comments, nor in a line', () => {
   for (const path of ['lib/game/walkthroughs.ts', 'lib/game/useWalkthrough.ts', 'lib/shell/shellBarLayout.ts', 'components/game/WalkthroughVisuals.tsx']) {
     assertFalse(/per[- ]slot/i.test(SOURCES[path]), `${path} says per-slot`);
