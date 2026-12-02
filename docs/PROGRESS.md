@@ -23,6 +23,22 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-02
+
+(Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account of Giorgio's query; I ran none of it. I read the merge and the files.)
+
+**Shipped**
+- **The calendar guard's first scheduled run passed (cron 10:20 UTC, `refreshed_at` 10:20:03Z).** `refresh-market-calendar` ended `success` with `work=145 sessions 2026-08-04..2027-03-02`, and coverage now runs 2026-08-04 to 2027-03-02 (Giorgio's status query, relayed by the Orchestrator). The count checks: 151 weekdays minus six market holidays is 145. This is also the first evidence the guard takes the 13:00 half-days. `STATUS.md` §1 and §4 item 51 (1).
+
+**Merged, not confirmed live**
+- **#669 (`714d951b`, 18:54:56Z): `claims-run` fills a claim at the first regular-session minute bar.** One `claims-run` deploy; the Orchestrator has given Giorgio the command for after today's close. Not deployed, so the old bytes are still live. `STATUS.md` §1 and §4 item 51 (2).
+
+**Waiting on Giorgio**
+- The `claims-run` deploy for #669, after today's close, then its byte-verification.
+
+**Next**
+- A calendar follow-up branch, `fix/calendar-no-silent-holiday`, is not handed off yet (the Orchestrator's account; I have not read it). **[SINCE the same day, about 19:30Z: handed off and pushed at `bd44668d`, no PR yet; `STATUS.md` §4 item 53.]**
+
 ## 2026-12-01
 
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). I read the merge and the files.)
