@@ -1476,8 +1476,36 @@ building anything, and don't reopen a rule without him.
       so the price source for the added hours now serves scoring as well as buying. That is
       a condition to meet, not a reason to hold back; it is the same price-source decision
       already his.
+  - **Scoring always takes in the whole of the market's hours, and the build starts now**
+    (2026-12-02, later the same day; typed in the Planner's chat). His words: "Yes, the
+    scoring window and the trading window are the exact same window, because if we make our
+    scoring window an hour shorter than the trading window, and then that last hour there
+    are big moves, big shifts, then what? That's like if we made the scoring window for an
+    NFL game everything but the fourth quarter. Well, what if there's points in that fourth
+    quarter that make or break a week, that change a season? We need to account for that.
+    So there will never, and please make sure, never be a case where our scoring does not
+    take in the totality of the market hours. We need an accurate reflection of what has
+    happened from start to finish. That needs to happen. And what I'm saying is we can
+    easily start making the changes and build it out with what we have right now, to where
+    at a snap of a finger, we just change when the scoring window occurs to account for any
+    changes in the market hours. We should have our code, we should have our app set up to
+    where right now it's the 9:30 to 4 p.m. Eastern or whatever. At a snap of a finger, we
+    just change how long that window is, and it will reflect."
+    - Ruled by his words, as a standing rule: the scoring window and the trading window are
+      the same window, always. There is never a case where a week is scored over less than
+      the whole of the hours the market traded. This holds for any future change of hours,
+      not only this one.
+    - Ruled by his words: build it now, on today's hours (9:30 to 4:00 Eastern), so that
+      changing the length of the window is one quick change and everything reflects it.
+    - The Planner's reading, not his words: this is his go-ahead to build the plan's server
+      work (the switch, claims, and the scored week on the window), all of which ships on
+      today's hours. The Planner told him so in reply. It is not a go-ahead to make the
+      switch, to choose or pay for a price source, or to contact a supplier.
+    - How the rule is kept, and it is the Planner's design: scoring has no setting of its
+      own. The week's start and end are taken from the same window the trade gate reads, so
+      the two cannot be set apart; a test fails if they ever differ.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
-    (draft).
+    (server work approved to build, 2026-12-02).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on

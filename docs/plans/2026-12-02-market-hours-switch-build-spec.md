@@ -1,9 +1,16 @@
 # Build spec: the trading-hours switch (server)
 
-**Status:** Written by the Planner, 2026-12-02, at Giorgio's instruction ("ok write the
-build spec"). It specifies workstream 2 of
-[`2026-12-02-follow-the-markets-hours.md`](2026-12-02-follow-the-markets-hours.md). The
-build starts when Giorgio approves the plan; this document is not that approval.
+**Status:** Approved to build by Giorgio, 2026-12-02 ("we can easily start making the
+changes and build it out with what we have right now"; full quote in
+`docs/PRODUCT_RULES.md`, Trading). Written by the Planner the same day. It specifies
+workstream 2 of
+[`2026-12-02-follow-the-markets-hours.md`](2026-12-02-follow-the-markets-hours.md).
+
+**The rule every part of this serves** (his words): "never be a case where our scoring does
+not take in the totality of the market hours." So scoring gets **no setting of its own**.
+The week's start and end come from the same window the trade gate reads. Nothing in this
+build may introduce a second place where scoring's hours could be set, defaulted or
+hard-coded.
 
 **Read first:** the plan above, and the Researcher's audit
 `docs/research/2026-12-02-market-hours-audit.md` (row numbers such as B5 and S4 below are
@@ -218,6 +225,14 @@ His ruling: the week is scored from when trading opens for the week to when it c
 the week, whatever the hours are. Under `regular` this pull request changes nothing.
 
 ### 4a. The cut
+
+**The invariant, tested directly.** For every schedule and every week of the fixture
+calendar: the week's open equals the start of that week's first trading window (or the
+first one at or after the floor), and the week's close equals the end of its last. Assert
+it by computing both sides from the two code paths (the status function and `weekCut`) and
+comparing, under `regular`, under `extended`, and under a third made-up schedule added in
+the test, so the test proves "any schedule", not "these two". A mutation that narrows the
+scored week by one minute at either end must fail it.
 
 - `_shared/week-window.ts` `weekCut` takes the week's first open and last close from
   `market_calendar`'s `open_et` and `close_et`. It takes them instead from the windows of

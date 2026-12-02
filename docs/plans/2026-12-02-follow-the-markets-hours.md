@@ -1,8 +1,16 @@
 # The app follows the market's hours
 
-**Status:** Draft. Not approved. Written by the Planner on 2026-12-02 from Giorgio's ruling
-of the same day (`docs/PRODUCT_RULES.md`, Trading: "The app follows the market's hours").
-Nothing here is built.
+**Status:** Server work approved to build by Giorgio, 2026-12-02 (his words: "we can
+easily start making the changes and build it out with what we have right now, to where at a
+snap of a finger, we just change when the scoring window occurs"; the full quote is in
+`docs/PRODUCT_RULES.md`, Trading). That covers workstream 2 (the three pull requests in the
+build spec), all of which ships on today's hours. NOT approved by those words: making the
+switch, the price source (workstream 3 and his decision 1), the app's words (decision 3).
+Written by the Planner on 2026-12-02. Nothing here is built yet.
+
+**The rule that must never break** (his words, same day): "never be a case where our
+scoring does not take in the totality of the market hours." The scoring window and the
+trading window are the same window, for these hours and for any later change.
 
 **The ruling, in short:** when the exchanges change their trading hours, the app changes to
 match, and the change must be possible "at the drop of a hat", on whatever day it happens.
