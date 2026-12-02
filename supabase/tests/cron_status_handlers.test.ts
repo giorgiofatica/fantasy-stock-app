@@ -543,6 +543,33 @@ Deno.test('refresh-market-calendar: an implausible 200 body → failed, nothing 
   assertEquals(fake.rpcs, []);
 });
 
+Deno.test('refresh-market-calendar: a widened (04:00-20:00) day → failed non_regular_session, apply_market_calendar never called', async () => {
+  const h = await load(RMC);
+  const fake = new Fake();
+  const rows: unknown[] = [];
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - 120);
+  // The widened day is the FIRST WEEKDAY at or after offset 150, not offset 150 itself:
+  // a fixed offset can land on a weekend (skipped below) and the test would then send a
+  // clean calendar and fail on the days it does. Counted, so it always exists.
+  let widened = false;
+  for (let i = 0; i <= 210; i++) {
+    const d = new Date(start);
+    d.setUTCDate(start.getUTCDate() + i);
+    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+    const bad = i >= 150 && !widened;
+    if (bad) widened = true;
+    rows.push({ date: d.toISOString().split('T')[0], open: bad ? '04:00' : '09:30', close: bad ? '20:00' : '16:00' });
+  }
+  assertEquals(widened, true, 'the fixture must contain exactly one widened day');
+  alpaca(fake, () => new Response(JSON.stringify(rows), { status: 200, headers: { 'content-type': 'application/json' } }));
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 502);
+  assertEquals(fake.statusWrites, ['running', 'failed']);
+  assertEquals(fake.row(RMC)!.error_message!.startsWith('non_regular_session days=1 first='), true);
+  assertEquals(fake.rpcs, [], 'the calendar was not touched');
+});
+
 // Keep LAST: tests in a file run in order, so this restores the env they overrode.
 Deno.test('restore the environment this file overrode', () => {
   for (const [k, v] of SAVED_ENV) { if (v === undefined) Deno.env.delete(k); else Deno.env.set(k, v); }
