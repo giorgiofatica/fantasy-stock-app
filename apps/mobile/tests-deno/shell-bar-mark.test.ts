@@ -63,6 +63,15 @@ Deno.test('the draft starts and ends: the "i" appears and disappears and the mar
   assert(!/key=\{[^}]*info/.test(code(SOURCES['components/shell/ShellHeader.tsx'])), 'no key on the info that would remount the mark');
 });
 
+Deno.test('the lobby\'s bar is the League bar plus the same "i": lobby to live room, the mark does not move', () => {
+  const league = code(SOURCES['app/(tabs)/league.tsx']);
+  const lobby = league.slice(league.indexOf('function LeagueLobby'), league.indexOf('const styles = StyleSheet.create'));
+  const bar = lobby.match(/<ShellHeader\b[^>]*\/>/)![0];
+  assertEquals(bar, '<ShellHeader title="League" showAvatar info={walkthrough.info} />', 'the lobby draws the same bar as the live room');
+  // Lobby (i), live room (i), the draft ending (no i): the mark is in the same place in every state.
+  for (const w of WIDTHS) assertEquals(new Set([true, true, false].map((i) => markLeft(w, i))).size, 1);
+});
+
 Deno.test('the "i" sits just left of the mark and costs the league pill exactly its own width plus the gap, nothing else', () => {
   assertEquals(infoLeft(375, false), null);
   assertEquals(infoLeft(375, true), 279, '323 - 8 - 36');

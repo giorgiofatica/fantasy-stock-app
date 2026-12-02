@@ -444,6 +444,9 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
   const { ds, view, serverNow } = auto;
   // The order re-reads with the status (T-1h, T, fixes, pull-to-refresh): set at T-1h, never stale "waiting".
   const data = usePreDraftData(leagueId, auto.statusKey);
+  // The draft walkthrough (plan 2026-12-01; the Planner: "the time to read how a pick works is while waiting, not on a running clock").
+  // The SAME ('draft', format) key as the live room's, so seen here means no reopen there. It waits for the lobby to have loaded.
+  const walkthrough = useWalkthrough('draft', { loaded: ds.status === 'ready' && !data.loading });
 
   const commissionerName =
     data.members.find((m) => m.userId === activeLeague?.commissioner_id)?.displayName || COMMISSIONER_FALLBACK;
@@ -455,7 +458,7 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
           auto.reread();
           await refresh();
         }}
-        header={<ShellHeader title="League" showAvatar />}
+        header={<ShellHeader title="League" showAvatar info={walkthrough.info} />}
         // 16pt between the lobby's blocks, the draft room's own gap (Design Lead, Draft gate item 4).
         contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}
       >
@@ -546,6 +549,7 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
           </SetupCard>
         ) : null}
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }

@@ -19,7 +19,7 @@ import {
   turnPage,
 } from '../lib/game/infoPopups.ts';
 import { COPY } from '../lib/money/moneyCopy.ts';
-import { TIPS } from '../lib/shell/firstTimeTipPolicy.ts';
+import { TIPS, type TipStored } from '../lib/shell/firstTimeTipPolicy.ts';
 import {
   NEW_LINES,
   PENDING_TRADING_HOURS,
@@ -309,12 +309,15 @@ Deno.test('the "i" is on Stocks, Matchup, Portfolio and the draft room ONLY; Hom
     .sort();
   assertEquals(withInfo, ['app/(tabs)/league.tsx', 'app/(tabs)/matchup.tsx', 'components/money/PortfolioScreen.tsx', 'components/stocks/StocksScreen.tsx']);
 
-  // League: the "i" is inside the DRAFT ROOM component only; the tab with no draft has none.
+  // League: the "i" is in the DRAFT ROOM and the PRE-DRAFT LOBBY only (the Planner, 2026-12-01); the standings, the empty state and the
+  // renewed pre-draft handover have none.
   const league = code(SOURCES['app/(tabs)/league.tsx']);
   const room = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
+  const lobby = league.slice(league.indexOf('function LeagueLobby'), league.indexOf('const styles = StyleSheet.create'));
   assertEquals((room.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 1);
-  assertEquals((league.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 1, 'no other League header (no draft, the lobby, the standings) carries one');
-  assertEquals((league.match(/<ShellHeader\b/g) ?? []).length > 1, true, 'the other League headers exist and have none');
+  assertEquals((lobby.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 1, 'the lobby has the "i" too');
+  assertEquals((league.match(/<ShellHeader\b[^>]*\binfo=/g) ?? []).length, 2, 'no other League header (no draft, the standings, the empty state) carries one');
+  assertEquals((league.match(/<ShellHeader\b/g) ?? []).length > 2, true, 'the other League headers exist and have none');
 
   // Home: none.
   assertFalse(/<ShellHeader\b[^>]*\binfo=/.test(code(SOURCES['app/(tabs)/index.tsx'])));
@@ -395,4 +398,54 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
+});
+
+Deno.test('the lobby mounts the SAME draft walkthrough as the live room: one key, waits for the lobby to load, renders the popup', () => {
+  const league = code(SOURCES['app/(tabs)/league.tsx']);
+  const lobby = league.slice(league.indexOf('function LeagueLobby'), league.indexOf('const styles = StyleSheet.create'));
+  assert(lobby.includes("useWalkthrough('draft', { loaded: ds.status === 'ready' && !data.loading })"), 'screen "draft": the same store key as the room; never over a loading or failed lobby');
+  assert(lobby.includes('info={walkthrough.info}') && lobby.includes('{walkthrough.popup}'));
+  assertFalse(/myTurn/.test(lobby), 'there is no clock to wait out in the lobby');
+});
+
+// The store is one module-level map keyed by walkthroughKey(screen, version): the lobby and the live room are different components,
+// but the same ('draft', version) key. This replays the memory the way the hook does (markSeen when it opens, gate on the stored value).
+function replay(steps: { where: 'lobby' | 'live'; myTurn?: boolean; tap?: boolean }[], version: WalkthroughVersion = 'tiers'): string[] {
+  const store = new Map<string, TipStored>([[walkthroughKey('draft', version), null]]);
+  const key = walkthroughKey('draft', version);
+  const log: string[] = [];
+  for (const s of steps) {
+    if (s.tap) {
+      store.set(key, '1'); // the "i": marks seen and opens, in either place
+      log.push(`${s.where}:i`);
+      continue;
+    }
+    const g = walkthroughGate({ stored: store.get(key), version, loaded: true, focused: true, busy: false, myTurn: s.myTurn ?? false });
+    if (g === 'open') {
+      store.set(key, '1');
+      log.push(`${s.where}:open`);
+    } else log.push(`${s.where}:${g}`);
+  }
+  return log;
+}
+
+Deno.test('the lobby first, then the live room: shown ONCE, in the lobby', () => {
+  assertEquals(replay([{ where: 'lobby' }, { where: 'live' }]), ['lobby:open', 'live:never']);
+});
+
+Deno.test('straight into the live room: shown there once', () => {
+  assertEquals(replay([{ where: 'live' }, { where: 'live' }]), ['live:open', 'live:never']);
+});
+
+Deno.test('the live room on your own turn waits; it opens when your pick is in, once', () => {
+  assertEquals(replay([{ where: 'live', myTurn: true }, { where: 'live', myTurn: true }, { where: 'live' }, { where: 'live' }]), ['live:wait', 'live:wait', 'live:open', 'live:never']);
+});
+
+Deno.test('the "i" reopens it in both places, after it was seen', () => {
+  assertEquals(replay([{ where: 'lobby' }, { where: 'lobby', tap: true }, { where: 'live' }, { where: 'live', tap: true }]), ['lobby:open', 'lobby:i', 'live:never', 'live:i']);
+});
+
+Deno.test('a second format is its own memory: a tier lobby seen does not silence a budget lobby', () => {
+  assertEquals(replay([{ where: 'lobby' }], 'tiers'), ['lobby:open']);
+  assertEquals(replay([{ where: 'lobby' }], 'budget'), ['lobby:open']);
 });
