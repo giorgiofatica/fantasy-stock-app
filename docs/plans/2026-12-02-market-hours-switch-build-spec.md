@@ -162,7 +162,17 @@ test it.
 
 One migration, then one `record-trade` deploy, in that order. The order is safe: after the
 migration and before the deploy, the old `record-trade` still reads `market_calendar`
-directly, which is untouched. Check by data: `trading_window_status()` and the old answer
+directly, which is untouched.
+
+Between the two steps the two gates agree at every instant, the close included. The old
+`record-trade` gate is already exclusive at the close (`market-hours.ts:211`), and the
+migration makes the SQL function exclusive too, so the one-instant disagreement that
+exists on `main` today ends with the migration, not with the deploy. Even so, run the two
+back to back, outside trading hours, with nothing else released in between: until the
+deploy, `record-trade` does not read the switch, so the switch must not be touched in that
+gap.
+
+Check by data: `trading_window_status()` and the old answer
 agree at the time of the check; the in-force row says `regular`; the deploy is
 byte-verified.
 
