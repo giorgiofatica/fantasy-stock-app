@@ -2,27 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f1f10ab4673d317ef15a8ed8ac846ac016c2d6b4",
-    "commitShort": "f1f10ab4",
+    "commit": "a9d5e2ce161cf56cad7941d35299200a9c902978",
+    "commitShort": "a9d5e2ce",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/g1-strict-price",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
-      }
-    ],
-    "timestamp": "2026-12-01T19:51:48Z",
-    "sourceHash": "sha256:bc5b934504f740044c9f57cedfc44d3b0cd88d5c5174122115b7e9f1b8ba071d",
+    "branch": "fix/claims-run-session-open-price",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-02T05:59:28Z",
+    "sourceHash": "sha256:87d4e200ac4b877a55e9dfb3f9f73368a9bc6c34bb581c7601de56b1a1f5205e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 13.4,
-    "ageDays": 0.6,
+    "ageHours": 23.5,
+    "ageDays": 1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -626,11 +621,13 @@
         "localModules": [
           "deps.ts",
           "handler.ts",
+          "open-price.ts",
           "plan.ts",
           "run.ts"
         ],
         "tests": [
           "handler.test.ts",
+          "open-price.test.ts",
           "plan.test.ts",
           "run.test.ts"
         ],
@@ -14869,6 +14866,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.claims-run->ext.alpaca-data",
+      "from": "fn.claims-run",
+      "to": "ext.alpaca-data",
+      "protocol": "vendor-https",
+      "payload": "https://data.alpaca.markets/v2",
+      "callSites": [
+        "supabase/functions/claims-run/open-price.ts:31"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.claims-run->mod.claims-run/deps",
       "from": "fn.claims-run",
       "to": "mod.claims-run/deps",
@@ -14911,7 +14920,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_day')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:57"
+        "supabase/functions/claims-run/deps.ts:61"
       ]
     },
     {
@@ -14923,7 +14932,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('claims_run_state')",
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:74"
+        "supabase/functions/claims-run/deps.ts:78"
       ]
     },
     {
@@ -14991,7 +15000,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:95"
+        "supabase/functions/claims-run/deps.ts:99"
       ]
     },
     {
@@ -15006,7 +15015,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:115"
+        "supabase/functions/claims-run/deps.ts:119"
       ]
     },
     {
@@ -15019,7 +15028,7 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:84"
+        "supabase/functions/claims-run/deps.ts:88"
       ]
     },
     {
@@ -15034,7 +15043,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:89"
+        "supabase/functions/claims-run/deps.ts:93"
       ]
     },
     {
@@ -15049,7 +15058,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/claims-run/deps.ts:104"
+        "supabase/functions/claims-run/deps.ts:108"
       ]
     },
     {
@@ -31025,7 +31034,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 418,
-    "edges": 998,
+    "edges": 999,
     "flows": 7,
     "drift": 43,
     "driftHigh": 0,
@@ -31034,7 +31043,7 @@
   },
   "sourceIndex": {
     "edgeFunctions": [
-      "claims-run[deps.ts,handler.ts,plan.ts,run.ts]",
+      "claims-run[deps.ts,handler.ts,open-price.ts,plan.ts,run.ts]",
       "delete-account[run.ts]",
       "draft-autopick-sweep[]",
       "draft-control[rules.ts]",
@@ -31180,8 +31189,8 @@
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
       "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
-      "supabase/functions/claims-run/deps.ts:57 -> claims_run_day",
-      "supabase/functions/claims-run/deps.ts:74 -> claims_run_state",
+      "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
+      "supabase/functions/claims-run/deps.ts:78 -> claims_run_state",
       "supabase/functions/delete-account/index.ts:47 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:50 -> check_and_bump_rate_limit",
       "supabase/functions/delete-account/index.ts:89 -> check_and_bump_rate_limit",
@@ -31403,11 +31412,11 @@
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
       "supabase/functions/_shared/turn-lease.ts:78 -> draft_turn_leases.delete",
-      "supabase/functions/claims-run/deps.ts:104 -> trades.select",
-      "supabase/functions/claims-run/deps.ts:115 -> league_draft_slots.select",
-      "supabase/functions/claims-run/deps.ts:84 -> leagues.select",
-      "supabase/functions/claims-run/deps.ts:89 -> matchups.select",
-      "supabase/functions/claims-run/deps.ts:95 -> drafts.select",
+      "supabase/functions/claims-run/deps.ts:108 -> trades.select",
+      "supabase/functions/claims-run/deps.ts:119 -> league_draft_slots.select",
+      "supabase/functions/claims-run/deps.ts:88 -> leagues.select",
+      "supabase/functions/claims-run/deps.ts:93 -> matchups.select",
+      "supabase/functions/claims-run/deps.ts:99 -> drafts.select",
       "supabase/functions/delete-account/index.ts:71 -> rate_limit_counters.select",
       "supabase/functions/draft-control/index.ts:174 -> leagues.select",
       "supabase/functions/draft-control/index.ts:182 -> league_members.select",
