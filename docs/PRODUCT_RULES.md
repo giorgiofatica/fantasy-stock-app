@@ -1395,6 +1395,38 @@ building anything, and don't reopen a rule without him.
     - So nothing in the app changes on 2026-12-06 unless he chooses. And the waiver wire
       does not shrink to an hour: the weekend, from Friday evening to Sunday night, stays
       closed everywhere, as do holidays.
+- **The app follows the market's hours** (2026-12-02; typed in the Planner's chat). The
+  Planner had recommended keeping regular hours (9:30 to 4:00) for now. He overruled it. His
+  words: "What do you mean keep regular hours? That's if the market, if the NASDAQ, if
+  whoever changes the market hours, then we also need to change them. We can't just still
+  have our 9:30 to 4 thing. We need to reflect what the market shows. So if that gets
+  implemented, whether it's on December 6th, whether it's a different day, we need to be
+  ready to reflect that. So we're not keeping the regular hours. We're simply reflecting
+  what is going to be, NASDAQ and NYSE is going to be doing. So if the top next thing, if
+  that's something that we're still, haven't worked on because we have this idea that we're
+  going to keep the regular hours, then that's something we need to change. We need to be
+  ready to, at the drop of a hat, be able to switch this to have different hours. So we need
+  to work on that first and foremost if that's not ready. And then secondly, we can move on
+  to the crest boards."
+  - Ruled by his words: when the exchanges change their trading hours, the app's hours
+    change to match. The app does not keep 9:30 to 4:00 as its own rule. The change must be
+    possible quickly, on whatever day the exchanges make it. This work comes first; the
+    crest boards come second.
+  - This overtakes the sentence above ("nothing in the app changes on 2026-12-06 unless he
+    chooses"): he has chosen. It also overtakes the Planner's recommendation of 2026-12-01
+    and 12-02 to keep regular hours.
+  - The Planner's reading, not his words: "the hours" here are the hours a manager may buy
+    and sell. Where this meets the 2026-10-08 ruling below ("like a real portfolio where i
+    cant buy/sell after hours"), the later words win: once the app is switched, a manager
+    can trade whenever the exchanges trade.
+  - Not decided by these words, and each is his to decide: which price source serves the
+    added hours (his rule that a price shown is the current one still stands, and today's
+    source has no current price overnight); whether the scored week still runs from
+    Monday's 9:30 open to Friday's 4:00 close, which the exchanges keep as their official
+    open and close; the words on screens that name 9:30 or "the close"; the day the switch
+    is made.
+  - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
+    (draft).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on

@@ -1,0 +1,160 @@
+# The app follows the market's hours
+
+**Status:** Draft. Not approved. Written by the Planner on 2026-12-02 from Giorgio's ruling
+of the same day (`docs/PRODUCT_RULES.md`, Trading: "The app follows the market's hours").
+Nothing here is built.
+
+**The ruling, in short:** when the exchanges change their trading hours, the app changes to
+match, and the change must be possible "at the drop of a hat", on whatever day it happens.
+This comes before the crest boards.
+
+**Facts this plan stands on:** `docs/research/2026-12-01-23-hour-trading.md` (the
+Researcher), and the Planner's own reading of the code on `main` @ `5fac4cae`. Where a line
+says "not known", nobody has checked it yet.
+
+## 1. Where we are today
+
+- **Protected, not ready.** Three guards went in this week (the calendar refuses anything
+  but a regular session; claims fill at the first regular-session minute; a trading day
+  cannot quietly vanish or appear). They stop the hours changing BY ACCIDENT. Nothing yet
+  lets us change them ON PURPOSE.
+- **One calendar does two jobs.** `market_calendar` holds one open and one close per day.
+  The same row answers "may a manager trade now?" and "which instants is the week scored
+  between?". To follow longer trading hours those two have to come apart, because the
+  exchanges are keeping the 9:30 open and the 4:00 close as their official open and close
+  while adding trading around them.
+- **Changing the hours today means editing code and deploying.** The session times are
+  constants in `refresh-market-calendar/plan.ts`, and the readers each compute "open" for
+  themselves (`_shared/market-hours.ts`, SQL `market_session_status`, the app's
+  `tradeGate.ts`). That is not "at the drop of a hat".
+
+## 2. The design
+
+### 2a. Two things, kept apart
+
+| | What it is | Where it lives | Changes on the switch? |
+|---|---|---|---|
+| **The scored day** | the official open and close (9:30 and 4:00, or 1:00 on a half day) | `market_calendar`, as now, with its guards | No |
+| **The trading window** | when a manager may buy and sell | new: derived from the scored days plus a schedule held as data | Yes |
+
+Readers that stay on the scored day: the week window, both snapshot jobs, weekly scoring,
+the "week runs Monday's open to Friday's close" rule, the team-list order after the day
+settles. (Whether the scored week should also move is Giorgio's decision 2 below; the plan
+keeps it where it is unless he says otherwise.)
+
+Readers that move to the trading window: the `record-trade` market gate, `place_claim`, the
+claim reorder gate, `claims_run_day` and its cron, the 10-minute hold after an open, the
+`rank_top_movers` cron's "is it open", and in the app `tradeGate.ts` and every line that
+says when the market opens or closes.
+
+### 2b. The switch
+
+One row of data, changed by one statement Giorgio runs. No deploy, no app build.
+
+- A **schedule** is data: a name, the weekly opening and closing instants in Eastern time,
+  the daily pause, and how a holiday and a half day change it. Two schedules ship:
+  `regular` (today's behaviour, exactly) and `extended` (Sunday 9:00 PM to Friday 8:00 PM,
+  paused 8:00 to 9:00 PM Monday to Thursday; holiday rules from the research, section D).
+  A third can be added as data if the exchanges choose something else.
+- The **switch** is a row saying which schedule is in force and from when. "From when" is a
+  timestamp, so the change can be set in advance for Sunday 9:00 PM and nobody has to be at
+  a keyboard. Switching back is the same statement.
+- One function answers for everyone: is the trading window open now, when did it open, when
+  does it close, when does it next open. The server gates and the app all read that one
+  answer, so they cannot disagree.
+- The schedule in force is `regular` until Giorgio changes it. With `regular` in force every
+  reader must return exactly what it returns today; tests compare old and new answers over
+  a year of instants, holidays and half days included.
+
+### 2c. Rules this codebase has taught us, applied here
+
+- **Fail closed.** If the switch row or the schedule cannot be read, the window is closed
+  and says why. An unreadable switch is never "regular" and never "open".
+- **A failed read is not an empty answer.** Every read of the switch checks `{ error }`.
+- **The verdict says what it looked at.** The status answer names the schedule it used.
+- **A holiday is derived from the scored days, per day.** The extended window is built
+  from the days that exist in `market_calendar`, so a missing day closes the window; it
+  never opens it.
+
+## 3. Prices: the part the switch cannot solve by itself
+
+This is the real gate, and Giorgio should know it before anything else.
+
+- **Every price the app reads is pinned to one small exchange's feed** (`feed=iex`, eleven
+  places in the server code). Whether that feed has any prices in the added hours is not
+  known. The supplier's documented overnight source on the free plan is a different feed
+  whose trades are 15 minutes late.
+- **The buy path has no age limit on the price it uses.** `_shared/alpaca-price.ts` takes
+  the latest trade whatever its age (its own comment: the time window "is HELD for a
+  Giorgio ruling"). Today that is safe only because the market gate is closed outside
+  9:30 to 4:00. If the window opened overnight on today's feed, a manager could buy all
+  night at the afternoon's price after news broke. That is the off-hours exploit that was
+  closed on 2026-09-30, reopened.
+- **So the switch to `extended` has a hard condition:** a price source that is current in
+  every hour the window is open. His rule of 2026-11-18 already says this (a price shown is
+  the current one, never old, never missing), and he already picked the kind of feed that
+  meets it (a calculated price for every stock; the one low-cost supplier in that research
+  describes its price as running 24 hours, five days). No supplier has been contacted, by
+  his instruction, and that stays his to start.
+- **In code, not only in prose:** the fill path gets an age limit in the added hours, so
+  that if the switch were ever made without a current source, a buy is refused instead of
+  filled at an old price. This is a backstop, not the answer; his rule also forbids
+  refusing for want of a price.
+
+## 4. Claims once the window is longer
+
+His words of 2026-12-01, taken literally: claims are still built; with a 23-hour window
+"people are just going to be able to drop and buy whenever", and the waiver wire applies
+only while the market is closed. So under `extended`:
+
+- A claim can be placed only while the trading window is closed: the 8:00 to 9:00 PM hour,
+  the weekend, and holidays.
+- It is processed at the next opening of the trading window, in waiver order, as now.
+- The 10-minute hold on live trading follows that opening.
+
+The words on screens that name 9:30 ("fills Mon 9:30 AM ET", "Opens Mon 9:30 AM ET") come
+from the server's next-open time, so they must be checked rather than assumed (workstream
+1).
+
+## 5. Workstreams
+
+| # | What | Who | Needs |
+|---|---|---|---|
+| 0 | **Measure the price source in the added hours.** A read-only script (GETs only, his saved key, no new key) that asks today's feed and the supplier's overnight feed for a handful of stocks after 4:00 PM, after 8:00 PM and before 9:30 AM, and prints each price's age. Overnight trading already exists at the supplier, so this can be measured now. Separately the Researcher re-reads, on 12-04 to 12-06, whether the exchanges' start is confirmed, and lists from public pages what each price plan covers overnight. | Researcher writes; Giorgio runs | nothing |
+| 1 | **Audit.** Every reader of "open", sorted into scored day or trading window. Every place the app or server writes a time or the words "open"/"close". The output says exactly what a server change covers and what needs an app build. | Researcher | nothing |
+| 2 | **Server: the trading window and the switch** (section 2). A migration and the gates that read it. Behaviour identical while `regular` is in force. | worker | 1 |
+| 3 | **Prices in the added hours** (section 3): the feed chosen per session, the age limit on fills. | worker | 0, and his decision 1 |
+| 4 | **App: follow the server's window.** The gate, the labels, the walkthrough lines, the claim labels, "today's change" outside the regular session. Must be in a build that is on phones BEFORE any switch. | worker, after boards | 1, 2, his decision 3 |
+| 5 | **The switch runbook.** The conditions that must be true, the one statement, how the effect is checked by data, how to switch back. | Planner writes; Giorgio runs | 2, 3, 4 |
+
+Workstreams 0, 1 and 2 need no decision from him and can start now. 2 changes nothing a
+manager sees.
+
+## 6. Decisions that are his, one at a time, in this order
+
+1. **The price source for the added hours**, once workstream 0 has measured what we have.
+   This is a money decision and it is the same decision as the feed he picked the kind of
+   on 2026-11-18.
+2. **The scored week.** The Planner's recommendation: it stays Monday's 9:30 open to
+   Friday's 4:00 close. The exchanges keep those as the official open and close and leave
+   overnight trades out of the day's official numbers, so a week scored on them still
+   reflects the market.
+3. **The words and pictures**, as boards from the Design Lead: what the app says when the
+   window is open at 2:00 AM, what "today's change" means then, the claim labels.
+4. **The day of the switch.**
+
+## 7. What will and will not be ready by 2026-12-06
+
+- **Will not:** trading in the added hours. It needs an app build on phones and a price
+  source that is current overnight. Neither exists four days out.
+- **Safe in the meantime:** until the switch is made the app keeps today's hours and
+  nothing breaks, whatever the exchanges do. The cost of not being ready is that a manager
+  cannot trade in our app at an hour the real market is open. It is a gap, not a fault.
+- **Can be ready within days:** workstreams 0 to 2, which make the switch itself real.
+
+## 8. Not in this plan
+
+- Choosing or contacting a price supplier.
+- Changing how a week is scored (unless decision 2 says so).
+- The web app's own hard-coded hours (`apps/web/src/utils/marketHours.js`); the web app is
+  paused. Its holiday list ends with 2026, which is noted for whoever unpauses it.
