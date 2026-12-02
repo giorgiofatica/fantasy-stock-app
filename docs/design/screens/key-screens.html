@@ -19349,9 +19349,9 @@ window.KS_REFS = {
 // docs/plans/2026-11-18-stocks-tab.md (PR #655). Extends #call-stocks-tab-lists (the composer: the trade review
 // re-labelled), #call-claims-order and #call-league-activity (the Claims report). One label per option; every new
 // word is a PROPOSAL for his yes. Four calls (G2, G3, G4, G7) and two checks with no call (G5, G8).
-//   G2 · tier/category league, nothing held can pay: the reason where the choice would be.
-//   G3 · per-slot league, a named sale: the Buy line says what will happen, no shares or dollars from the last close.
-//   G4 · per-slot league, paid from a slot already freed: the live trade review's own words fit; no new line.
+//   The composer, REDRAWN 2026-12-01 twice: "far too many words", then no "From your budget" choice (the roster size is
+//   fixed). It asks for a drop only when one is needed; words only when nothing can work. B (ADD/DROP) withdrawn.
+//   (Replaces G2, G3 and G4 of the first version; G3 is gone, not reworded.)
 //   G7 · the Claims report's day picker, opened: only the days the server says have a report.
 //   G5 · the pending number in "Claims" (his pick: "Claims (with the number pending)").
 //   G8 · Standings, Schedule, Playoffs, Activity, History at his text size.
@@ -19391,82 +19391,90 @@ window.KS_REFS = {
   const Disc = ({ sym }) => <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: sym.length > 3 ? 9.5 : 10.5, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>;
   const Row = ({ x, a, b }) => <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--c-border)', ...fs(15, x) }}><span style={{ color: 'var(--c-text-2)', flex: '0 0 auto' }}>{a}</span><span style={{ color: 'var(--c-text)', fontWeight: 600, textAlign: 'right' }}>{b}</span></div>;
   const Label = ({ x, children }) => <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', margin: '14px 0 4px' }}>{children}</span>;
-  function ClaimBtn({ t, x, off }) {
-    return <span style={{ display: 'grid', placeItems: 'center', minHeight: 50, borderRadius: 25, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25', opacity: off ? 0.4 : 1, ...fs(17, x), fontWeight: 800, marginBottom: 26, textAlign: 'center', padding: '0 12px' }}><span>Claim · <NW>{FILLS}</NW></span></span>;
+  // ── The composer, redrawn (his ruling 2026-12-01, "far too many words"): what you pick up, what you drop (or that it
+  // comes from your budget), and Claim. Words only where you CAN'T. v: 'a' (only words the app has) | 'b' (+ "ADD"/"DROP").
+  const CO = { AMGN: 'Amgen', DIS: 'Disney', KO: 'Coca-Cola', PYPL: 'PayPal', NVDA: 'Nvidia', COST: 'Costco' };
+  const LEAGUE = { budget: 'Budget Bowl', tier: 'Tier Cup', slot: 'Stock Scudetto' };
+  // The drop choices each league offers (tier/category: only sales that would make room, sale_fit; the rest aren't shown).
+  const CHOICES = {
+    budget: [['budget'], ['sale', 'DIS'], ['sale', 'KO'], ['sale', 'PYPL']],
+    tier: [['sale', 'DIS']],
+    slot: [['sale', 'NVDA'], ['sale', 'COST'], ['sale', 'PYPL']],
+    slotFreed: [['sale', 'NVDA'], ['sale', 'COST'], ['freed', 'TSLA']],
+  };
+  const WALLET = 'M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17V7.5z M4 7.5 15.5 4.6 M15.5 13h2';
+  function Mark({ kind, t }) {
+    // + (pick up, the claim colour), − (the drop you chose, the loss colour), ○ (another drop you could choose).
+    const base = { width: 24, height: 24, flex: '0 0 24px', borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 17, fontWeight: 800, lineHeight: 1 };
+    if (kind === 'add') return <span style={{ ...base, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25' }}>+</span>;
+    if (kind === 'drop') return <span style={{ ...base, background: 'var(--c-loss-fill)', color: 'var(--c-on-you)' }}>−</span>;
+    if (kind === 'pay') return <span style={{ ...base, background: 'var(--c-accent)', color: 'var(--c-on-accent)' }}><Icon d={ICON.check} size={13} width={3} /></span>;
+    return <span style={{ ...base, boxShadow: 'inset 0 0 0 2px var(--c-border-strong)' }} />;
   }
-  function Top({ x, league, sym }) {
+  function Item({ x, t, mark, choice, chosen }) {
+    const [kind, sym] = choice;
+    const lead = kind === 'budget'
+      ? <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={WALLET} size={20} width={2} /></span>
+      : kind === 'freed'
+        ? <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, boxShadow: 'inset 0 0 0 2px var(--c-border-strong)', borderStyle: 'dashed', display: 'grid', placeItems: 'center', fontSize: 10.5, fontWeight: 800, color: 'var(--c-text-2)' }}>{sym}</span>
+        : <Disc sym={sym} />;
+    const title = kind === 'budget' ? 'From your budget' : kind === 'freed' ? `${sym} slot` : sym;
+    const sub = kind === 'sale' ? CO[sym] : null;
+    const amt = choice[2];
     return (
-      <>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0 6px' }}>
-          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}>{league}</span>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderBottom: '1px solid var(--c-border)', opacity: mark === 'other' ? 0.85 : 1 }}>
+        <Mark kind={mark} t={t} />
+        {lead}
+        <span style={{ flex: 1, minWidth: 0, display: 'grid' }}>
+          <b style={{ ...fs(16, x), color: 'var(--c-text)' }}>{title}</b>
+          {sub ? <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{sub}</span> : null}
+        </span>
+        {amt ? <b className="dr-num" style={{ ...fs(15, x), color: 'var(--c-text)' }}>{amt}</b> : null}
+      </div>
+    );
+  }
+  const Cant = ({ x, children }) => <div style={{ padding: '10px 0 10px 36px', ...fs(15, x), fontWeight: 600, color: 'var(--c-loss)', borderBottom: '1px solid var(--c-border)' }}>{children}</div>;
+  const Tag = ({ x, children }) => <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', margin: '12px 0 0' }}>{children}</span>;
+  /** league: budget | tier | slot. state: ok | over (budget: the chosen sale doesn't cover) | none (nothing can pay) | freed (per-slot). */
+  // The composer asks for a drop ONLY when one is needed, and offers nothing beside it (the Planner, 2026-12-01, on his
+  // objection to "From your budget" as a choice: the roster size is fixed). list: null = no list (an open spot pays);
+  // an array = the drops (or, per-slot with several freed slots, the slots). picked: -1 = nothing picked yet.
+  // over: the picked drop doesn't cover it (budget_fit no). none: nothing can work (the one place words appear).
+  function Composer({ t = 'light', x = 1, league = 'budget', list = null, picked = -1, over, none, why, src, grey, label }) {
+    const greyBtn = !!none || !!over || (list && list.length > 1 && picked === -1);
+    const shown = list && list.length === 1 && picked === -1 ? 0 : picked; // a lone choice is picked: nothing to choose between
+    return (
+      <Phone t={t} grey={grey} label={label}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0 4px' }}>
+          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}>{LEAGUE[league]}</span>
           <span style={{ color: 'var(--c-text-2)', display: 'grid' }}><Icon d={ICON.close} size={22} width={2.2} /></span>
         </div>
-        <b style={{ ...fs(28, x, 1.2), color: 'var(--c-text)', margin: '4px 0 8px' }}>Claim {sym}</b>
-      </>
-    );
-  }
-  const Sale = ({ x, sym, line }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0', borderBottom: '1px solid var(--c-border)' }}>
-      <Disc sym={sym} />
-      <span style={{ flex: 1, display: 'grid' }}><b style={{ ...fs(15, x), color: 'var(--c-text)' }}>Selling {sym}</b><span className="dr-num" style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{line}</span></span>
-      <span style={{ color: 'var(--c-text-2)', display: 'grid' }}><Icon d={ICON.right} size={14} width={2.4} /></span>
-    </div>
-  );
-
-  // ── G2 · nothing held can pay (Tier Cup, a price-tier league). ──
-  const G2_LINE = {
-    a: 'None of your sales would make room for AMGN.',
-    b: <>AMGN needs a <NW>$100–$200 slot</NW>. None of yours is.</>,
-  };
-  function G2({ t = 'light', x = 1, v, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Tier Cup" sym="AMGN" />
-        <Row x={x} a="Buy" b="1 AMGN" />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Label x={x}>PAID BY</Label>
-        <div style={{ padding: '12px 2px', ...fs(15, x), color: 'var(--c-text)', fontWeight: 600, borderBottom: '1px solid var(--c-border)' }}>{G2_LINE[v]}</div>
+        <div style={{ height: 8 }} />
+        <Item x={x} t={t} mark="add" choice={['sale', 'AMGN']} />
+        {none ? <><div style={{ height: 14 }} /><Cant x={x}>{none}</Cant></> : null}
+        {!none && src ? <><div style={{ height: 14 }} /><Item x={x} t={t} mark="pay" choice={src} /></> : null}
+        {!none && list ? <div style={{ height: 14 }} /> : null}
+        {!none && list && why ? <div style={{ padding: '2px 0 8px', ...fs(15, x), fontWeight: 600, color: 'var(--c-text)' }}>{why}</div> : null}
+        {!none && list ? list.map((c, i) => (
+          <React.Fragment key={i}>
+            <Item x={x} t={t} mark={i === shown ? (c[0] === 'freed' ? 'pay' : 'drop') : 'other'} choice={c} />
+            {over && i === shown ? <Cant x={x}>{typeof over === 'string' ? over : 'That’s more than your budget left.'}</Cant> : null}
+          </React.Fragment>
+        )) : null}
         <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} off />
+        <span style={{ display: 'grid', placeItems: 'center', minHeight: 50, borderRadius: 25, background: CLAIM[t], color: t === 'light' ? '#fff' : '#080D25', opacity: greyBtn ? 0.4 : 1, ...fs(17, x), fontWeight: 800, marginBottom: 26 }}>Claim</span>
       </Phone>
     );
   }
-
-  // ── G3 · per-slot (Stock Scudetto, $2,000 a slot), a named sale. ──
-  const G3_BUY = { a: 'AMGN, with all of the NVDA sale', b: 'As much AMGN as the NVDA sale buys' };
-  function G3({ t = 'light', x = 1, v, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Stock Scudetto" sym="AMGN" />
-        <Row x={x} a="Buy" b={G3_BUY[v]} />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Label x={x}>PAID BY</Label>
-        <Sale x={x} sym="NVDA" line="All you hold · $1,492.40 at Fri close" />
-        <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} />
-      </Phone>
-    );
-  }
-  // ── G4 · per-slot, paid from a slot already freed (the NVDA sale already done, its cash in the slot). ──
-  function G4({ t = 'light', x = 1, grey, label }) {
-    return (
-      <Phone t={t} grey={grey} label={label}>
-        <Top x={x} league="Stock Scudetto" sym="AMGN" />
-        <Row x={x} a="Buy" b="$1,492.40 of AMGN" />
-        <Row x={x} a="Price" b="Monday’s opening price" />
-        <Row x={x} a="Last close" b="$187.20 · Fri" />
-        <Row x={x} a="Paid from" b="NVDA slot · $1,492.40" />
-        <div style={{ flex: 1 }} />
-        <ClaimBtn t={t} x={x} />
-      </Phone>
-    );
-  }
+  const S = (sym) => ['sale', sym];
+  const FULL = [S('DIS'), S('KO'), S('PYPL'), S('COST')];
+  const SHORT = [S('DIS'), S('KO'), S('PYPL')];
+  const SLOT_FULL = [S('NVDA'), S('COST'), S('PYPL')];
+  const SLOTS = [['freed', 'TSLA', '$1,492.40'], ['freed', 'KO', '$2,104.10']];
 
   // ── G7 · the Claims report's day picker, opened. Only report days: no Tue Nov 24, no Thu Nov 26. ──
   const DAYS = ['Mon, Nov 30', 'Fri, Nov 27', 'Wed, Nov 25', 'Mon, Nov 23', 'Fri, Nov 20', 'Thu, Nov 19'];
-  function Report({ x }) {
+  function Report({ x, open, t = 'light' }) {
     const card = (who, place, buy, sell) => (
       <div style={{ display: 'grid', gap: 6, padding: '10px 12px', borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', marginBottom: 8 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(15, x), color: 'var(--c-text)' }}>{who}</b><span style={{ ...fs(13, x), color: 'var(--c-text-2)', fontWeight: 600 }}>{place}</span></div>
@@ -19480,35 +19488,71 @@ window.KS_REFS = {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--c-accent)', ...fs(16, x), fontWeight: 600 }}><Icon d={ICON.left} size={18} width={2.4} />League</span>
           <b style={{ ...fs(17, x), color: 'var(--c-text)', whiteSpace: 'nowrap' }}>Claims report</b><span />
         </div>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700 }}><NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span></span>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12, position: 'relative', zIndex: 5 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700, visibility: open ? 'hidden' : 'visible' }}><NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span></span>
+          {open ? <DayOpen x={x} kind={open} t={t} /> : null}
         </div>
         {card('Paolo M.', 'Priority: 1st', 'AMD', 'QCOM')}
         {card('Roberto B.', 'Priority: 3rd', 'AMGN', 'DIS')}
       </>
     );
   }
-  function G7({ t = 'light', x = 1, v, grey, label }) {
-    const item = (d, i) => (
-      <div key={d} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: v === 'a' ? '11px 14px' : '14px 4px', borderTop: i ? '1px solid var(--c-border)' : 'none', ...fs(16, x), color: 'var(--c-text)' }}>
-        <span style={{ width: 18, color: 'var(--c-accent)', display: 'grid' }}>{i === 0 ? <Icon d={ICON.check} size={16} width={2.6} /> : null}</span><NW>{d}</NW>
+  // The date opens IN PLACE: the card's first row is the date itself, at the date's own position (no gap, no float).
+  const CAL = { 19: 1, 20: 1, 23: 1, 25: 1, 27: 1, 30: 1 }; // November's report days (none on Tue Nov 24 or Thu Nov 26)
+  function DayOpen({ x, kind, t }) {
+    const head = (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 6, padding: '8px 12px', color: 'var(--c-accent)', ...fs(15, x), fontWeight: 700 }}>
+        <NW>Mon, Nov 30</NW><span style={{ display: 'grid', transform: 'rotate(-90deg)' }}><Icon d={ICON.right} size={13} width={2.6} /></span>
       </div>
     );
+    const shell = { position: 'absolute', top: -8, right: -12, borderRadius: 14, background: 'var(--c-surface)', boxShadow: '0 14px 40px rgba(0,0,0,.22), inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' };
+    if (kind === 'a') {
+      return (
+        <div style={{ ...shell, width: x > 1 ? 300 : 220 }}>
+          {head}
+          {DAYS.slice(1).map((d) => (
+            <div key={d} style={{ padding: '10px 12px', borderTop: '1px solid var(--c-border)', textAlign: 'right', ...fs(16, x), color: 'var(--c-text)' }}><NW>{d}</NW></div>
+          ))}
+        </div>
+      );
+    }
+    // C: a calendar. Report days are tappable; every other day is visibly unavailable; the shown day is filled.
+    const cells = [];
+    for (let i = 0; i < 0; i++) cells.push(null); // Nov 1, 2026 is a Sunday: no lead-in
+    for (let d = 1; d <= 30; d++) cells.push(d);
+    const cell = Math.round(36 * k(x, 1.3));
+    return (
+      <div style={{ ...shell, width: 7 * cell + 24 }}>
+        {head}
+        <div style={{ borderTop: '1px solid var(--c-border)', padding: '8px 12px 12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span style={{ color: 'var(--c-accent)', display: 'grid' }}><Icon d={ICON.left} size={16} width={2.6} /></span>
+            <b style={{ ...fs(15, x), color: 'var(--c-text)' }}>November 2026</b>
+            <span style={{ color: 'var(--c-text-2)', display: 'grid', opacity: 0.35 }}><Icon d={ICON.right} size={16} width={2.6} /></span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${cell}px)`, rowGap: 2 }}>
+            {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w, i) => <span key={i} style={{ textAlign: 'center', ...fs(12, x), fontWeight: 700, color: 'var(--c-text-2)' }}>{w}</span>)}
+            {cells.map((d, i) => {
+              const on = d && CAL[d];
+              const sel = d === 30;
+              return (
+                <span key={i} style={{ height: cell, display: 'grid', placeItems: 'center' }}>
+                  {d ? <span className="dr-num" style={{ width: cell - 4, height: cell - 4, borderRadius: '50%', display: 'grid', placeItems: 'center', ...fs(15, x), fontWeight: on ? 700 : 500,
+                    background: sel ? 'var(--c-accent)' : 'transparent', color: sel ? 'var(--c-on-accent)' : on ? 'var(--c-text)' : 'var(--c-text-2)', opacity: on ? 1 : 0.35,
+                    boxShadow: on && !sel ? 'inset 0 0 0 1.5px var(--c-border-strong)' : 'none' }}>{d}</span> : null}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  function G7({ t = 'light', x = 1, v, grey, label }) {
     return (
       <Phone t={t} grey={grey} label={label}>
-        <Report x={x} />
-        <div style={{ position: 'absolute', inset: 0, background: v === 'a' ? 'rgba(8,12,28,.12)' : 'rgba(8,12,28,.42)' }} />
-        {v === 'a' ? (
-          <div style={{ position: 'absolute', right: 16, top: x > 1 ? 100 : 92, width: x > 1 ? 300 : 230, borderRadius: 14, background: 'var(--c-surface)', boxShadow: '0 14px 40px rgba(0,0,0,.28), inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' }}>
-            {DAYS.map(item)}
-          </div>
-        ) : (
-          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, borderRadius: '22px 22px 0 0', background: 'var(--c-bg)', padding: '10px 20px 40px', boxShadow: '0 -8px 30px rgba(0,0,0,.25)' }}>
-            <div style={{ display: 'flex', justifyContent: 'center' }}><span style={{ width: 38, height: 5, borderRadius: 3, background: 'var(--c-border-strong)' }} /></div>
-            <div style={{ display: 'flex', margin: '6px 0 4px' }}><span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span></div>
-            {DAYS.map(item)}
-          </div>
-        )}
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.10)', zIndex: 4, pointerEvents: 'none' }} />
+        <Report x={x} open={v} t={t} />
       </Phone>
     );
   }
@@ -19547,6 +19591,22 @@ window.KS_REFS = {
     );
   }
 
+  /** "Your team": board art, NOT app UI. A tile per slot: a ticker, or a dashed slot you sold out of with its cash. */
+  function Team({ slots }) {
+    return (
+      <div aria-label="Your team, as board art" style={{ display: 'grid', gap: 6, marginBottom: 8, padding: '8px 10px', borderRadius: 12, background: 'var(--c-inset)' }}>
+        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>YOUR TEAM</span>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'nowrap' }}>
+        {slots.map(([sym, cash], i) => (cash
+          ? <span key={i} style={{ padding: '5px 8px', borderRadius: 8, border: '1.5px dashed var(--c-border-strong)', fontSize: 11.5, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{sym} slot · {cash}</span>
+          : <span key={i} style={{ padding: '5px 8px', borderRadius: 8, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', fontSize: 12, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>))}
+        </div>
+      </div>
+    );
+  }
+  const figTeam = (key, slots, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Team slots={slots} /><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
   const fig = (key, cap, node, note) => (
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
@@ -19560,52 +19620,85 @@ window.KS_REFS = {
           <span className="b-sec__n b-sec__n--code">Claims</span>
           <div>
             <h2 id="call-claims-app-h">{archived ? 'Decided: the claim composer and the report’s days' : 'Your call: the claim composer and the report’s days'}</h2>
-            <p className="b-job">Four small calls on claiming, and two checks. Every new word is a proposal for your yes.</p>
+            <p className="b-job">The report’s day picker (A, picked) and the claim composer (yes, C), with two checks. One line is still open.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>G2 · when none of your stocks can pay.</b> In a tier or category league, only a sale that frees a slot the stock fits can pay. When none does, the reason sits where the sales would be, and Claim stays grey. <b>A:</b> “None of your sales would make room for AMGN.” <b>B:</b> “AMGN needs a $100–$200 slot. None of yours is.” (in a category league, “a Tech slot”). <b>Recommended: B</b>: it says why, so you know what to sell first.</li>
-          <li><b>G3 · how much you buy, per-slot leagues.</b> The whole sale buys the stock at the open, and both prices are Monday’s, so no number is shown (a number from Friday’s close would pass yesterday’s price off as today’s). The Buy line: <b>A:</b> “AMGN, with all of the NVDA sale”. <b>B:</b> “As much AMGN as the NVDA sale buys”. <b>Recommended: A</b>, shorter, and it names both halves of the swap. Budget and tier leagues keep “1 AMGN”.</li>
-          <li><b>G4 · paid from a slot already freed.</b> The live trade review already says it, and fits: Buy “$1,492.40 of AMGN” (the cash is known, the shares aren’t, so no share count) and “Paid from · NVDA slot · $1,492.40”. No new words, nothing to pick.</li>
-          <li><b>G7 · the report’s day picker, opened.</b> It lists only the days with a report (here no Tuesday or Thursday: nothing went through), newest first, the shown day ticked. <b>A:</b> a menu dropping from the date. <b>B:</b> a sheet from the bottom. <b>Recommended: A</b>: it’s the iPhone’s own pick-one control, and the report stays in view. No new words.</li>
+          <li><b>The composer asks for a drop only when one is needed, and offers nothing beside it</b> (your objection: “From your budget” beside the drops read as “extra cash lets me add without dropping”, and your roster size is fixed). So: <b>a full roster</b> shows the stocks you could drop; <b>an open spot the stock fits</b> shows no list at all, just the stock and Claim; <b>an open spot it doesn’t fit</b> shows the drop list again, because a drop is what pays for it (your roster stays one short, as it was), with one short line above it saying why, so an open spot asking for a drop isn’t a puzzle (your words: “insufficient balance or something like that”). <b>C:</b> “AMGN costs more than your budget left.” (the live buy’s own, no new words). <b>D:</b> “Not enough budget.” (NEW, shorter). <b>Recommended: C</b>: it costs no new words and names the stock. Only a budget league has this case: anywhere else an open spot pays.</li>
+          <li><b>Each kind of league, the same way:</b> in a price-range or category league, a free slot the stock fits means no list; none means the stocks whose sale would make room. In an Equal stakes league a slot you already sold out of is the open spot: in build 18, one or several mean no list, just the stock and Claim (the oldest slot pays). Picking which slot pays comes after build 18: then several would show a list of those slots only, never mixed with drops, each with its cash (figures, not words); it’s drawn here, marked, and not asked of you now. With several to choose from, nothing is picked for you and Claim stays grey until you tap one.</li>
+          <li><b>Words only when nothing can work:</b> “None of your stocks can make room for AMGN.” (new, price-range and category leagues), or the live buy’s own “That’s more than your budget left.” at a drop that doesn’t cover it, and “AMGN costs more than your budget left.” when there’s nothing to drop.</li>
+          <li><b>Removed since the last version:</b> “From your budget” (gone from the composer entirely); the list when a spot is open and pays. <b>B (ADD and DROP) is withdrawn:</b> with drops shown only when needed, “ADD” would sit over a lone stock and “DROP” over a list that already wears −, so the labels add words and nothing else.</li>
+          <li><b>The report’s day picker, redrawn on your words</b> (“I lean more towards A, but … a floating box appears … there’s a gap … it’s lower”; B is out). <b>A:</b> the date opens in place into the list of report days, the date itself as its first row, so nothing floats and there’s no gap. <b>C:</b> the date opens in place into a small calendar: only the days with a report can be tapped (a ring), every other day is faded, and the shown day is filled, so you never pick a day with nothing in it. <b>Recommended: A</b>: one tap, and the report days are the whole list; the calendar shows the gaps but takes more looking. No new words (month and day names only).</li>
+          <li><b>Reopened 2026-12-01:</b> the can’t-claim WORDS on this board (layout and picks stand) are redrawn on their own calls: #call-claims-short, #call-budget-noun, #call-tier-line and #call-equal-open.</li>
+          <li><b>Decided 2026-12-01, the day picker:</b> “A”: the date opens in place into its list of report days. C (the calendar) not picked.</li>
+          <li><b>Decided 2026-12-01, the composer:</b> “yes, C.”: the composer as drawn, with case 3’s line “AMGN costs more than your budget left.” (D not picked).</li>
           <li><b>G5 · check:</b> “Claims” carries the number pending as a small count beside the word, as your pick said; with none it is plain “Claims”. It fits at your text size.</li>
           <li><b>G8 · check:</b> five don’t fit on one line at either size, measured on this page: the labels need 399pt in a 370pt row at the default size, and 502pt at your text size. The row already scrolls sideways when it’s wider than the screen (four do at XL today), so no label is cut or squeezed; History sits just past the right edge until you swipe. One thing for the build to confirm: when a tab off the edge is chosen, the row scrolls it into view.</li>
-          <li><b>New words, for your yes:</b> G2’s line (A or B), G3’s Buy line (A or B). Everything else is words that already exist.</li>
-          <li>{archived ? decidedNote : <><b>Answer with:</b> G2 A or B, G3 A or B, G7 A or B, and yes to the words.</>}</li>
+          
+          <li>{archived ? decidedNote : <><b>Still open:</b> yes to “None of your stocks can make room for AMGN.” (a price-range or category league when nothing can make room).</>}</li>
         </ul>
 
-        <Sub>G2 · when none of your stocks can pay</Sub>
+        <Sub>The report’s day picker: A picked, C not picked</Sub>
         <Grid>{[
-          fig('g2a', 'G2 · A', <G2 v="a" label="Claim composer, no sale can pay, line A" />),
-          fig('g2b', 'G2 · B', <G2 v="b" label="Claim composer, no sale can pay, line B" />, 'Claim stays grey: there is nothing to claim with.'),
-          fig('g2bx', 'G2 · B, your text size', <G2 v="b" x={AX5} label="Claim composer, line B, largest text size" />),
-          fig('g2bd', 'G2 · B, Dark', <G2 v="b" t="dark" label="Claim composer, line B, Dark" />),
-          fig('g2bg', 'G2 · B, the whole screen grey', <G2 v="b" grey label="Claim composer, line B, greyscale" />, 'The grey Claim still reads as off by its faded fill.'),
+          fig('g7a', 'A · the date opens into its list', <G7 v="a" label="Claims report: the date opens in place into the report days" />, 'The list grows down from the date itself: its first row is the date, where the date was. Only report days.'),
+          fig('g7c', 'C · the date opens into a calendar', <G7 v="c" label="Claims report: the date opens in place into a calendar" />, 'Report days have a ring and can be tapped; every other day is faded and can’t; Nov 30 is filled.'),
+        ]}</Grid>
+        <Sub>The day picker at your text size, Dark, grey</Sub>
+        <Grid>{[
+          fig('g7ax', 'A · your text size', <G7 v="a" x={AX5} label="Day list, largest text size" />),
+          fig('g7cx', 'C · your text size', <G7 v="c" x={AX5} label="Calendar, largest text size" />),
+          fig('g7ad', 'A · Dark', <G7 v="a" t="dark" label="Day list, Dark" />),
+          fig('g7cd', 'C · Dark', <G7 v="c" t="dark" label="Calendar, Dark" />),
+          fig('g7ag', 'A · the whole screen grey', <G7 v="a" grey label="Day list, greyscale" />),
+          fig('g7cg', 'C · the whole screen grey', <G7 v="c" grey label="Calendar, greyscale" />, 'Report days read by their ring and weight, the shown day by its fill: not by colour.'),
         ]}</Grid>
 
-        <Sub>G3 · how much you buy, per-slot leagues</Sub>
+        <Sub>A budget league: full, open and it fits, open and it doesn’t</Sub>
         <Grid>{[
-          fig('g3a', 'G3 · A', <G3 v="a" label="Claim composer, per-slot league, Buy line A" />),
-          fig('g3b', 'G3 · B', <G3 v="b" label="Claim composer, per-slot league, Buy line B" />),
-          fig('g3ax', 'G3 · A, your text size', <G3 v="a" x={AX5} label="Buy line A, largest text size" />),
-          fig('g3ad', 'G3 · A, Dark', <G3 v="a" t="dark" label="Buy line A, Dark" />),
-          fig('g3ag', 'G3 · A, the whole screen grey', <G3 v="a" grey label="Buy line A, greyscale" />),
+          fig('c1', 'Full roster · pick a drop', <Composer list={FULL} label="Composer, full roster: the stocks you could drop, nothing picked yet" />, 'Nothing is picked for you; tap the one to drop.'),
+          fig('c2', 'A spot open, AMGN fits', <Composer label="Composer, an open spot that pays: just AMGN and Claim" />, 'No list: the open spot pays.'),
+          fig('c3', 'A spot open, AMGN doesn’t fit', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Composer, an open spot that doesn't cover AMGN: why, then the drop list" />, 'One line says why a drop is asked for though a spot is open; the drop pays for it, and your roster stays one short, as it was.'),
         ]}</Grid>
 
-        <Sub>G4 · paid from a slot already freed</Sub>
+        <Sub>Case 3’s line: C picked, D not picked</Sub>
         <Grid>{[
-          fig('g4', 'G4 · the live review’s words', <G4 label="Claim composer, paid from a freed slot" />, '“$1,492.40 of AMGN” and “Paid from · NVDA slot” are the trade review’s own.'),
-          fig('g4x', 'G4 · your text size', <G4 x={AX5} label="Paid from a freed slot, largest text size" />),
-          fig('g4d', 'G4 · Dark', <G4 t="dark" label="Paid from a freed slot, Dark" />),
+          fig('w-c', 'C · the live buy’s own words', <Composer list={SHORT} why="AMGN costs more than your budget left." label="Case 3 with line C" />, 'No new words: the buy screen already says this when a stock costs too much.'),
+          fig('w-d', 'D · shorter (NEW)', <Composer list={SHORT} why="Not enough budget." label="Case 3 with line D" />, 'Three new words.'),
         ]}</Grid>
 
-        <Sub>G7 · the report’s day picker, opened</Sub>
+        <Sub>A budget league, after a tap</Sub>
         <Grid>{[
-          fig('g7a', 'G7 · A, a menu', <G7 v="a" label="Claims report, day menu open: only report days" />, 'Six report days; Tue Nov 24 and Thu Nov 26 had none, so they aren’t there.'),
-          fig('g7b', 'G7 · B, a sheet', <G7 v="b" label="Claims report, day sheet open" />),
-          fig('g7ax', 'G7 · A, your text size', <G7 v="a" x={AX5} label="Day menu, largest text size" />),
-          fig('g7ad', 'G7 · A, Dark', <G7 v="a" t="dark" label="Day menu, Dark" />),
-          fig('g7ag', 'G7 · A, the whole screen grey', <G7 v="a" grey label="Day menu, greyscale" />, 'The shown day is marked by its tick, not by colour.'),
+          fig('c1p', 'Full roster · KO picked', <Composer list={FULL} picked={1} label="Composer, full roster, KO picked" />),
+          fig('c1o', 'Full roster · KO doesn’t cover it', <Composer list={FULL} picked={1} over label="Composer, full roster, KO doesn't cover AMGN" />, 'The live buy’s own words, at the drop you picked; Claim greys.'),
+          fig('c6b', 'Nothing to drop, AMGN doesn’t fit', <Composer none="AMGN costs more than your budget left." label="Composer, nothing can work, budget league" />, 'The live buy’s own words.'),
+        ]}</Grid>
+
+        <Sub>A price-range league</Sub>
+        <Grid>{[
+          fig('t1', 'A free slot AMGN fits', <Composer league="tier" label="Composer, tier league, a free slot fits: just AMGN" />),
+          fig('t2', 'No free slot it fits', <Composer league="tier" list={[S('DIS')]} label="Composer, tier league, only DIS makes room" />, 'Only DIS is offered: its sale is the only one that makes room.'),
+          fig('t3', 'Nothing can make room', <Composer league="tier" none="None of your stocks can make room for AMGN." label="Composer, tier league, nothing can work" />),
+        ]}</Grid>
+
+        <Sub>An Equal stakes league</Sub>
+        <p style={{ margin: '0 0 12px', maxWidth: 760, fontWeight: 700, color: 'var(--c-text)' }}>In Equal stakes, a slot you’ve sold out of keeps its cash; that cash is the open spot.</p>
+        <Grid>{[
+          figTeam('s1', [['NVDA'], ['COST'], ['PYPL']], 'You hold NVDA, COST and PYPL; every slot is full → pick one to drop', <Composer league="slot" list={SLOT_FULL} label="Composer, Equal stakes league, full: the stocks you could drop" />),
+          figTeam('s2', [['NVDA'], ['COST'], ['TSLA', '$1,492.40']], 'You sold TSLA last week; its slot holds $1,492.40 → no list, just Claim', <Composer league="slot" label="Composer, Equal stakes league, one freed slot: just AMGN" />),
+          figTeam('s2b', [['NVDA'], ['TSLA', '$1,492.40'], ['KO', '$2,104.10']], 'You sold TSLA and KO; two slots hold cash → still no list in build 18: the oldest (TSLA’s) pays', <Composer league="slot" label="Composer, Equal stakes league, several freed slots in build 18: just AMGN" />, 'This is the one to answer on.'),
+        ]}</Grid>
+        <Sub>After build 18, not asked of you now</Sub>
+        <div style={{ opacity: 0.55, filter: 'grayscale(0.6)' }}>
+          <Grid>{[
+            figTeam('s3', [['NVDA'], ['TSLA', '$1,492.40'], ['KO', '$2,104.10']], 'AFTER BUILD 18 · you sold TSLA and KO → pick which slot’s cash pays', <Composer league="slot" list={SLOTS} label="Composer, Equal stakes league, after build 18: two freed slots with their cash" />, 'Slots only, never mixed with drops, each with its cash; a picked slot is ticked, not −.'),
+          ]}</Grid>
+        </div>
+
+        <Sub>Your text size, Dark, grey</Sub>
+        <Grid>{[
+          fig('x3', 'A spot open, AMGN doesn’t fit · your text size', <Composer x={AX5} list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, largest text size" />),
+          fig('d3', 'A spot open, AMGN doesn’t fit · Dark', <Composer t="dark" list={SHORT} why="AMGN costs more than your budget left." label="Composer, open spot not covering AMGN, Dark" />),
+          fig('g1', 'Full roster, KO picked · the whole screen grey', <Composer grey list={FULL} picked={1} label="Composer, full roster, greyscale" />, '+ and − read by shape.'),
         ]}</Grid>
 
         <Sub>G5 · check: the number in “Claims”</Sub>
@@ -19624,8 +19717,681 @@ window.KS_REFS = {
     );
   }
 
-  window.KSClaimsApp = () => <CallClaimsApp />;
-  window.KSClaimsAppArchived = () => null;
+  window.KSComposer = Composer;
+  window.KSClaimsApp = () => null;
+  window.KSClaimsAppArchived = () => <CallClaimsApp archived decidedNote={<><b>Decided 2026-12-01:</b> the composer, “yes, C.” (a drop only when one is needed, no “From your budget”, case 3’s line above the drops); the day picker, “A” (the date opens in place into its list; C not picked). Its can’t-claim words were reopened and settled on #call-claims-short (B), #call-budget-noun (A, “remaining budget”), #call-tier-line (A) and #call-equal-open (yes).</>} />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — the claim composer's can't-claim words, reopened (2026-12-01). Four calls:
+//   #call-claims-short  · a budget drop that falls short: A (every drop, a line naming both) / B (only drops that cover)
+//   #call-budget-noun   · "budget left" changes in all four places on main: "remaining budget" / "remaining balance"
+//   #call-tier-line     · the tier/category line: true in every case, never a hidden category
+//   #call-equal-open    · Equal stakes: each phone reads on its own (an open slot, the stock, Claim)
+// From the Planner's answers (planner/composer-words-reopened). Every word his to approve; one label per option.
+// The composer itself is the one on #call-claims-app (window.KSComposer). Review notes sit under the phones.
+(function () {
+  const GN = window.KSGN;
+  const { Fit } = GN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const C = (props) => window.KSComposer(props);
+  const AX5 = 3.1;
+  const S = (sym) => ['sale', sym];
+  const FULL = [S('DIS'), S('KO'), S('PYPL'), S('COST')];
+  const COVER = [S('DIS'), S('COST')]; // only the drops whose sale would cover AMGN (B)
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const figPlain = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Grid = ({ children }) => <div className="b-concepts b-concepts--three">{children}</div>;
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+  const Head = ({ id, title, job }) => (
+    <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Claims</span><div><h2 id={`${id}-h`}>{title}</h2><p className="b-job">{job}</p></div></header>
+  );
+
+  // ── 1 · A budget drop that falls short ──
+  const SHORT_A = 'Selling KO won’t cover AMGN.';
+  const NONE_B = 'Selling any one stock won’t cover AMGN.';
+  function CallShort() {
+    return (
+      <section className="b-sec" id="call-claims-short" aria-labelledby="call-claims-short-h">
+        <Head id="call-claims-short" title="Your call: a drop that doesn’t cover the stock" job="In a budget league, what happens when the stock you’d drop doesn’t raise enough for the one you want." />
+        <ul className="b-inv__notes">
+          <li><b>A:</b> every stock you hold is offered as a drop. Pick one that falls short and a line names both: “{SHORT_A}” (NEW). Claim greys until you pick one that covers it.</li>
+          <li><b>B:</b> only the drops that would cover it are offered, as a price-tier league offers only the drops that make room. Nothing to explain after a tap; a line only when no single drop covers it: “{NONE_B}” (NEW). <b>Rare:</b> if the server’s check when you review says no after all (a price moved), the drop you picked shows A’s line, the same words: “Selling DIS won’t cover AMGN.” A stock you hold with no last-close price is still offered, never hidden.</li>
+          <li><b>Recommended: B</b> (the Planner’s, and mine): you can’t pick a drop that fails, so there’s nothing to read in the usual case. It needs the server to say which drops cover the stock, not only the one picked: the Planner’s to arrange.</li>
+          <li><b>Decided 2026-12-01:</b> B, only the drops that cover it; “Selling any one stock won’t cover AMGN.” when none does, and A’s line only as the rare fallback at review. A not picked.</li>
+        </ul>
+        <Sub>B picked, A not picked</Sub>
+        <Grid>{[
+          fig('sa', 'A · every drop; KO falls short', <C list={FULL} picked={1} over={SHORT_A} label="Composer A: KO picked, doesn't cover AMGN" />),
+          fig('sb', 'B · only the drops that cover AMGN', <C list={COVER} label="Composer B: only DIS and COST offered" />, 'KO and PYPL aren’t offered: their sale wouldn’t cover AMGN.'),
+        ]}</Grid>
+        <Sub>The rest of each</Sub>
+        <Grid>{[
+          fig('sa0', 'A · opening, nothing picked', <C list={FULL} label="Composer A, opening" />),
+          fig('sb1', 'B · after a tap', <C list={COVER} picked={0} label="Composer B, DIS picked" />),
+          fig('sb2', 'B · no single drop covers it', <C none={NONE_B} label="Composer B, no drop covers AMGN" />),
+          fig('sb3', 'B · rare: the server says no at review', <C list={COVER} picked={0} over="Selling DIS won’t cover AMGN." label="Composer B, rare: the server refuses DIS at review" />, 'Only if a price moved between the list and the review: the same words as A.'),
+          fig('sax', 'A · your text size', <C x={AX5} list={FULL} picked={1} over={SHORT_A} label="Composer A, largest text size" />),
+          fig('sbx', 'B · your text size', <C x={AX5} list={COVER} label="Composer B, largest text size" />),
+          fig('sbd', 'B · Dark', <C t="dark" list={COVER} picked={0} label="Composer B, Dark" />),
+          fig('sag', 'A · the whole screen grey', <C grey list={FULL} picked={1} over={SHORT_A} label="Composer A, greyscale" />),
+        ]}</Grid>
+      </section>
+    );
+  }
+
+  // ── 2 · "budget left" everywhere ──
+  const NOUNS = { a: 'remaining budget', b: 'remaining balance' };
+  const PLACES = [
+    ['A stock you can’t afford (stock sheet, Buy greyed; the composer when nothing can be dropped)', (n) => `AMGN costs more than your ${n}.`, 'AMGN costs more than your budget left.', 'moneyCopy costsMoreThanBudget'],
+    ['A buy the server refuses as too dear', (n) => `That’s more than your ${n}.`, 'That’s more than your budget left.', 'moneyCopy overBudget'],
+    ['A pick the draft room refuses', (n) => `AMGN costs more than your ${n}.`, 'AMGN costs more than your budget left.', 'draftRoom over_budget'],
+    ['The trade review’s row', (n) => `${n[0].toUpperCase()}${n.slice(1)} after`, 'Budget left after', 'moneyCopy budgetLeftAfter'],
+  ];
+  function Table({ t = 'light' }) {
+    const cell = (txt, strong) => <div style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', fontSize: 14, fontWeight: strong ? 700 : 500, color: strong ? 'var(--c-text)' : 'var(--c-text-2)' }}>{txt}</div>;
+    return (
+      <Th t={t}>
+        <div role="img" aria-label="The four places that say budget left, and their replacements" style={{ background: 'var(--c-bg)', padding: 16, borderRadius: 16, display: 'grid', gridTemplateColumns: '260px 230px 260px 260px', gap: 10, alignItems: 'center', width: 'max-content' }}>
+          <b style={{ fontSize: 12, color: 'var(--c-text-2)' }}>WHERE (ON MAIN)</b><b style={{ fontSize: 12, color: 'var(--c-text-2)' }}>TODAY</b><b style={{ fontSize: 12, color: 'var(--c-text-2)' }}>A · REMAINING BUDGET</b><b style={{ fontSize: 12, color: 'var(--c-text-2)' }}>B · REMAINING BALANCE</b>
+          {PLACES.map(([where, f, today, key]) => (
+            <React.Fragment key={key}>
+              <span style={{ fontSize: 13, color: 'var(--c-text)' }}>{where}<br /><span style={{ color: 'var(--c-text-2)', fontSize: 11.5 }}>{key}</span></span>
+              {cell(today)}{cell(f(NOUNS.a), true)}{cell(f(NOUNS.b), true)}
+            </React.Fragment>
+          ))}
+        </div>
+      </Th>
+    );
+  }
+  function CallNoun() {
+    return (
+      <section className="b-sec" id="call-budget-noun" aria-labelledby="call-budget-noun-h">
+        <Head id="call-budget-noun" title="Your call: what replaces “budget left”" job="“Budget left” goes everywhere it appears: four places on main today. Two nouns to choose from." />
+        <ul className="b-inv__notes">
+          <li><b>A: “remaining budget”</b> (recommended: a budget league already calls it your budget, so the word you know stays). <b>B: “remaining balance”</b> (your example).</li>
+          <li><b>Where it changes:</b> the four places in the table, each with its replacement, plus the claim screen’s line when a spot is open but the stock costs too much (case 3), which is the first sentence below.</li>
+          <li><b>Not touched:</b> “{'{amount}'} of your budget is left to spend.” on Portfolio doesn’t use the phrase, so it stays unless you pull it in.</li>
+          <li><b>Decided 2026-12-01:</b> A, “remaining budget”, in all four places and in case 3’s line. B (“remaining balance”) not picked.</li>
+        </ul>
+        <Sub>The four places: today, A (picked), B (not picked)</Sub>
+        <div style={{ overflowX: 'auto', margin: '0 0 28px' }}>{figPlain('tbl', 'Every “budget left” on main', <Table />)}</div>
+        <Sub>The claim screen’s case 3 with each</Sub>
+        <Grid>{[
+          fig('na', 'A · remaining budget', <C list={[S('DIS'), S('KO'), S('PYPL')]} why={`AMGN costs more than your ${NOUNS.a}.`} label="Case 3 with remaining budget" />, 'A spot is open, but AMGN costs more than what’s left: the line says why a drop is asked for.'),
+          fig('nb', 'B · remaining balance', <C list={[S('DIS'), S('KO'), S('PYPL')]} why={`AMGN costs more than your ${NOUNS.b}.`} label="Case 3 with remaining balance" />),
+          fig('nax', 'A · your text size', <C x={AX5} list={[S('DIS'), S('KO'), S('PYPL')]} why={`AMGN costs more than your ${NOUNS.a}.`} label="Case 3, remaining budget, largest text size" />),
+        ]}</Grid>
+      </section>
+    );
+  }
+
+  // ── 3 · The tier / category line ──
+  const TIER_A = 'None of your stocks is in a slot AMGN fits.';
+  const TIER_B = 'AMGN is Healthcare. None of your stocks is in a Healthcare slot.';
+  function CallTier() {
+    return (
+      <section className="b-sec" id="call-tier-line" aria-labelledby="call-tier-line-h">
+        <Head id="call-tier-line" title="Your call: the line when no drop makes room" job="In a league with price ranges or categories on its slots, when no stock you hold could make room. “None of your stocks can make room for AMGN.” is gone." />
+        <ul className="b-inv__notes">
+          <li><b>A, one line for every league:</b> “{TIER_A}” (NEW). It is true whatever blocked the claim (a price range, a category, both, or no slot fitting AMGN at all), because it says only what the server knows: none of your stocks sits in a slot AMGN fits.</li>
+          <li><b>B, naming the category, only where it’s certainly the reason:</b> “{TIER_B}” (NEW). Only in a league whose slots have categories and no price ranges, and only when AMGN is on the league’s list (its row already shows Healthcare); in every other case A shows.</li>
+          <li><b>Not drawn, and why:</b> a line naming a price range (“a $100–$200 slot”) can’t be made true with what the app holds: with a full roster it doesn’t know which range AMGN needs without working the fit out itself, which it may not. It would need the server to return AMGN’s slot or the reason; that’s the Planner’s to decide. And “no slot in this league fits AMGN at all” can’t be told apart by the server today; A stays true there.</li>
+          <li><b>Decided 2026-12-01:</b> A, “None of your stocks is in a slot AMGN fits.”, in every league with slot rules. B not picked.</li>
+        </ul>
+        <Sub>A picked, B not picked</Sub>
+        <Grid>{[
+          fig('ta', 'A · any league with slot rules', <C league="tier" none={TIER_A} label="Composer, no drop makes room, line A" />),
+          fig('tb', 'B · a category league, AMGN on its list', <C league="tier" none={TIER_B} label="Composer, no drop makes room, line B" />),
+        ]}</Grid>
+        <Sub>A at your text size, Dark, grey</Sub>
+        <Grid>{[
+          fig('tax', 'Your text size', <C x={AX5} league="tier" none={TIER_A} label="Line A, largest text size" />),
+          fig('tad', 'Dark', <C t="dark" league="tier" none={TIER_A} label="Line A, Dark" />),
+          fig('tag', 'The whole screen grey', <C grey league="tier" none={TIER_A} label="Line A, greyscale" />),
+        ]}</Grid>
+      </section>
+    );
+  }
+
+  // ── 4 · Equal stakes: each phone reads on its own ──
+  function CallEqual() {
+    return (
+      <section className="b-sec" id="call-equal-open" aria-labelledby="call-equal-open-h">
+        <Head id="call-equal-open" title="Your call: Equal stakes at a glance" job="Each screen should say it by itself: an open slot, the stock, Claim." />
+        <ul className="b-inv__notes">
+          <li><b>The open slot is shown, not left out.</b> Where a slot you sold out of pays, it sits under the stock as a row of its own, ticked: “TSLA slot” and its cash. It isn’t a choice, it’s what pays, so one glance reads: AMGN, from the TSLA slot, Claim. With several such slots (build 18), the one that pays (the oldest) is the row.</li>
+          <li><b>A full roster</b> still shows the stocks you could drop, nothing picked until you tap.</li>
+          <li><b>No new words:</b> “TSLA slot” is the trade review’s own; the cash is a figure. <b>Decided 2026-12-01:</b> yes.</li>
+        </ul>
+        <Grid>{[
+          fig('e1', 'One slot sold out of', <C league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes: AMGN, paid from the TSLA slot, Claim" />),
+          fig('e2', 'Several sold out of (build 18): the oldest pays', <C league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes, several freed slots: AMGN from the oldest, the TSLA slot" />),
+          fig('e3', 'Full roster', <C league="slot" list={[S('NVDA'), S('COST'), S('PYPL')]} label="Equal stakes, full: pick a stock to drop" />),
+          fig('ex', 'One slot · your text size', <C x={AX5} league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes, largest text size" />),
+          fig('ed', 'One slot · Dark', <C t="dark" league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes, Dark" />),
+          fig('eg', 'One slot · the whole screen grey', <C grey league="slot" src={['freed', 'TSLA', '$1,492.40']} label="Equal stakes, greyscale" />),
+        ]}</Grid>
+      </section>
+    );
+  }
+
+  window.KSClaimsShort = () => null;
+  window.KSClaimsShortArchived = () => <CallShort />;
+  window.KSBudgetNoun = () => null;
+  window.KSBudgetNounArchived = () => <CallNoun />;
+  window.KSTierLine = () => null;
+  window.KSTierLineArchived = () => <CallTier />;
+  window.KSEqualOpen = () => null;
+  window.KSEqualOpenArchived = () => <CallEqual />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — "Your call: how a walkthrough looks, and where its button sits" (2026-12-01).
+// Plan docs/plans/2026-12-01-first-visit-walkthroughs.md (approved: "all four, approved"), open question 2: the form,
+// and the information button. Drawn on Stocks. Two questions, one call, separate labels:
+//   the FORM:   A · the info popup as it is (components/game/InfoPopup.tsx), a line and a picture on each page;
+//               B · a taller sheet from the bottom, a bigger picture.
+//   the BUTTON: C · an "i" in the bar, beside your mark (the bar stays league left, mark right);
+//               D · an "i" in the screen's own first row; the bar is untouched on every tab.
+// The words on the pages are STAND-INS (the Stocks call writes them); the pictures too. AX5, Reduce Motion, Dark, grey.
+// Review notes sit under the phones.
+(function () {
+  const { Icon, ICON } = window.KSKit;
+  const GN = window.KSGN;
+  const { Fit } = GN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const k = (x, cap) => Math.min(x, cap || x);
+  const fs = (px, x, cap = 1.3, lh = 1.3) => ({ fontSize: Math.round(px * k(x, cap)), lineHeight: `${Math.round(px * lh * k(x, cap))}px` });
+  const AX5 = 3.1;
+  const STORE = 'M4.5 4h15l1.5 5H3z M3 9c0 1.5 1.1 2.5 2.5 2.5S8 10.5 8 9c0 1.5 1.1 2.5 2.5 2.5S13 10.5 13 9c0 1.5 1.1 2.5 2.5 2.5S18 10.5 18 9c0 1.5 1.1 2.5 2.5 2.5 M5 11.5V20h14v-8.5 M10 20v-5h4v5';
+  const INFO = 'M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18z M12 10.5v6 M12 7.4v.2';
+
+  function OS() {
+    return <div className="ks-os"><span>9:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  }
+  function TabBar() {
+    const tb = (d, l, on) => <span key={l} style={{ display: 'grid', justifyItems: 'center', gap: 2, color: on ? 'var(--c-accent)' : 'var(--c-text-2)', fontSize: 10, fontWeight: 600 }}><Icon d={d} size={22} width={2} />{l}</span>;
+    return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 78, background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', paddingTop: 8, zIndex: 3 }}>{tb(ICON.home, 'Home')}{tb(ICON.matchup, 'Matchup')}{tb(ICON.league, 'League')}{tb(ICON.portfolio, 'Portfolio')}{tb(STORE, 'Stocks', true)}</div>;
+  }
+  const InfoBtn = ({ x }) => <span aria-label="About Stocks" style={{ width: 36, height: 36, flex: '0 0 36px', display: 'grid', placeItems: 'center', color: 'var(--c-text-2)' }}><Icon d={INFO} size={Math.round(22 * k(x, 1.2))} width={2} /></span>;
+
+  /** The Stocks tab behind the walkthrough. btn: 'c' (in the bar) | 'd' (in the first row). */
+  function Stocks({ x = 1, btn = 'd' }) {
+    const row = (sym, name, price, chg) => (
+      <div key={sym} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid var(--c-border)' }}>
+        <span style={{ width: 28, height: 28, borderRadius: 14, background: 'var(--c-accent)', color: 'var(--c-on-accent)', display: 'grid', placeItems: 'center', fontWeight: 800 }}>+</span>
+        <span style={{ width: 40, height: 40, borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: 10.5, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>
+        <span style={{ flex: 1, display: 'grid' }}><b style={{ ...fs(16, x), color: 'var(--c-text)' }}>{sym}</b><span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{name}</span></span>
+        <span style={{ display: 'grid', justifyItems: 'end' }}><b className="dr-num" style={{ ...fs(15, x), color: 'var(--c-text)' }}>{price}</b><span className="dr-num" style={{ ...fs(13, x), color: 'var(--c-gain)', fontWeight: 700 }}>{chg}</span></span>
+      </div>
+    );
+    return (
+      <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: 78, padding: '0 16px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0 10px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', ...fs(16, x), fontWeight: 600, color: 'var(--c-text)' }}>Tier Cup<Icon d={ICON.chevron} size={13} width={2.4} /></span>
+          <span style={{ flex: 1 }} />
+          {btn === 'c' ? <InfoBtn x={x} /> : null}
+          <span style={{ width: 36, height: 36, borderRadius: 18, background: 'var(--c-you)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>RB</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+          <div style={{ flex: 1, display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', padding: 3, borderRadius: 10, background: 'var(--c-inset)', ...fs(14, x), fontWeight: 600 }}>
+            {['Available', 'Watching', 'Claims'].map((l) => <span key={l} style={{ textAlign: 'center', padding: '7px 2px', borderRadius: 8, background: l === 'Available' ? 'var(--c-surface)' : 'transparent', color: l === 'Available' ? 'var(--c-text)' : 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{l}</span>)}
+          </div>
+          {btn === 'd' ? <InfoBtn x={x} /> : null}
+        </div>
+        {row('AMGN', 'Amgen', '$187.20', '+1.4%')}{row('SHOP', 'Shopify', '$142.80', '+2.1%')}{row('LOW', 'Lowe’s', '$203.10', '+0.6%')}{row('ABNB', 'Airbnb', '$131.55', '+0.9%')}
+      </div>
+    );
+  }
+
+  /** The stand-in picture: a stock row whose "+" is the thing the page is about. */
+  function Picture({ big }) {
+    return (
+      <div style={{ borderRadius: 16, background: 'var(--c-inset)', padding: big ? '26px 18px' : '16px 14px', display: 'grid', gap: 10, justifyItems: 'stretch' }} role="img" aria-label="A stock row with its plus">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)' }}>
+          <span style={{ width: big ? 34 : 28, height: big ? 34 : 28, borderRadius: 17, background: 'var(--c-accent)', color: 'var(--c-on-accent)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: big ? 20 : 17, boxShadow: '0 0 0 5px color-mix(in srgb, var(--c-accent) 25%, transparent)' }}>+</span>
+          <b style={{ color: 'var(--c-text)', fontSize: big ? 18 : 15 }}>AMGN</b>
+          <span style={{ flex: 1 }} />
+          <b className="dr-num" style={{ color: 'var(--c-text)', fontSize: big ? 16 : 14 }}>$187.20</b>
+        </div>
+        {big ? <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', opacity: 0.55 }}>
+          <span style={{ width: 34, height: 34, borderRadius: 17, background: 'var(--c-accent)', color: 'var(--c-on-accent)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 20 }}>+</span>
+          <b style={{ color: 'var(--c-text)', fontSize: 18 }}>SHOP</b><span style={{ flex: 1 }} /><b className="dr-num" style={{ color: 'var(--c-text)', fontSize: 16 }}>$142.80</b>
+        </div> : null}
+      </div>
+    );
+  }
+  const LINE = 'While the market’s open, tap + to buy.'; // stand-in for the Stocks call
+  const Dots = ({ n = 3, at = 0 }) => <div style={{ display: 'flex', justifyContent: 'center', gap: 7 }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ width: 7, height: 7, borderRadius: 4, background: i === at ? 'var(--c-text)' : 'var(--c-border-strong)' }} />)}</div>;
+  const Close = () => <span aria-label="Close" style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span>;
+
+  /** A · the popup as it is: a card from 150pt down, the title, then a line and a picture on the page, dots, ×. */
+  function FormA({ x }) {
+    return (
+      <>
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', zIndex: 4 }} />
+        <div style={{ position: 'absolute', left: 16, right: 16, top: x > 1 ? 62 : 150, bottom: x > 1 ? 30 : undefined, zIndex: 5, borderRadius: 22, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', padding: '16px 18px 16px', display: 'grid', alignContent: 'start', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ ...fs(20, x), color: 'var(--c-text)' }}>Stocks</b><Close /></div>
+          <span style={{ ...fs(16, x), color: 'var(--c-text)' }}>{LINE}</span>
+          <Picture />
+          <Dots />
+        </div>
+      </>
+    );
+  }
+  /** B · a taller sheet from the bottom: × top left, a bigger picture, the line under it, dots. */
+  function FormB({ x }) {
+    return (
+      <>
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', zIndex: 4 }} />
+        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: x > 1 ? 70 : 250, zIndex: 5, borderRadius: '22px 22px 0 0', background: 'var(--c-bg)', boxShadow: '0 -8px 30px rgba(0,0,0,.25)', padding: '10px 20px 44px', display: 'grid', alignContent: 'start', gap: 14 }}>
+          <div style={{ display: 'flex', justifyContent: 'center' }}><span style={{ width: 38, height: 5, borderRadius: 3, background: 'var(--c-border-strong)' }} /></div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Close /><b style={{ ...fs(20, x), color: 'var(--c-text)' }}>Stocks</b></div>
+          <Picture big />
+          <span style={{ ...fs(18, x), color: 'var(--c-text)', fontWeight: 600 }}>{LINE}</span>
+          <Dots />
+        </div>
+      </>
+    );
+  }
+  function Phone({ t = 'light', x = 1, form, btn = 'd', grey, label }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS />
+          <Stocks x={x} btn={btn} />
+          <TabBar />
+          {form === 'a' ? <FormA x={x} /> : form === 'b' ? <FormB x={x} /> : null}
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Grid = ({ children }) => <div className="b-concepts b-concepts--three">{children}</div>;
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+
+  function CallWalkthroughForm({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-walkthrough-form" aria-labelledby="call-walkthrough-form-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Walkthroughs</span>
+          <div>
+            <h2 id="call-walkthrough-form-h">{archived ? 'Decided: how a walkthrough looks, and where its button sits' : 'Your call: how a walkthrough looks, and where its button sits'}</h2>
+            <p className="b-job">Two questions before any walkthrough is written, both drawn on Stocks: the walkthrough’s form, and where the button that brings it back sits.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>The form.</b> <b>A:</b> the info popup the app already has (Create league uses it): a card near the top, a title, and on each page one line and one picture, dots to turn, × to close. <b>B:</b> a taller sheet from the bottom with a bigger picture, the line under it, dots, × at the top left (it also closes with a swipe down, at once, like every sheet).</li>
+          <li><b>Recommended: A.</b> It already exists and you approved its lines and pictures in Create league, so the walkthroughs read as the same family; it covers less of the screen, and the screen it explains stays in view behind it. B shows the picture bigger but hides the screen.</li>
+          <li><b>The button.</b> <b>C:</b> an “i” in the bar, just left of your mark. <b>D:</b> an “i” at the end of the screen’s own first row (on Stocks, beside the switch); the bar stays exactly as it is on every tab.</li>
+          <li><b>Recommended: D.</b> Your rule is that every tab has the same bar, league left and your mark right. Only four screens have a walkthrough, so C would put an “i” in the bar on four tabs and not on Home or League, and the bar would no longer be the same everywhere. D keeps the bar identical and puts the “i” by the thing it explains.</li>
+          <li><b>Your text size:</b> the popup grows to the full height and its page scrolls inside it (as it does today); the sheet rises to near the top. The “i” keeps its 44pt target. <b>Reduce Motion:</b> either form appears at once, and pages change without sliding; nothing else changes.</li>
+          <li><b>Words:</b> none here. The line on the page is a stand-in, and so is the picture: the Stocks call writes them. VoiceOver reads the “i” as “About Stocks”, the form the app’s other “i” buttons use.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B for the form, and C or D for the button.</>}</li>
+        </ul>
+
+        <Sub>{archived ? 'The form: A picked, B not picked' : 'The form: A beside B'}</Sub>
+        <Grid>{[
+          fig('fa', 'A · the popup as it is', <Phone form="a" label="Stocks with the walkthrough as the info popup" />),
+          fig('fb', 'B · a taller sheet', <Phone form="b" label="Stocks with the walkthrough as a sheet" />),
+        ]}</Grid>
+
+        <Sub>{archived ? 'The button: C picked, D not picked' : 'The button: C beside D'}</Sub>
+        <Grid>{[
+          fig('bc', 'C · in the bar, beside your mark', <Phone btn="c" label="Stocks with the info button in the bar" />, 'The bar on Stocks would differ from Home’s and League’s.'),
+          fig('bd', 'D · in the screen’s first row', <Phone btn="d" label="Stocks with the info button beside the switch" />, 'The bar stays the same on every tab.'),
+        ]}</Grid>
+
+        <Sub>At your text size</Sub>
+        <Grid>{[
+          fig('xa', 'A · your text size', <Phone x={AX5} form="a" label="The popup, largest text size" />, 'The card takes the full height; the page scrolls inside it.'),
+          fig('xb', 'B · your text size', <Phone x={AX5} form="b" label="The sheet, largest text size" />),
+          fig('xc', 'C · your text size', <Phone x={AX5} btn="c" label="Info button in the bar, largest text size" />),
+          fig('xd', 'D · your text size', <Phone x={AX5} btn="d" label="Info button beside the switch, largest text size" />),
+        ]}</Grid>
+
+        <Sub>Reduce Motion, Dark, grey</Sub>
+        <Grid>{[
+          fig('ra', 'A · Reduce Motion on', <Phone form="a" label="The popup with Reduce Motion: there at once" />, 'There at once, no slide; the dots change pages without sliding. It looks the same still.'),
+          fig('rb', 'B · Reduce Motion on', <Phone form="b" label="The sheet with Reduce Motion: there at once" />, 'There at once, no rise from the bottom.'),
+          fig('da', 'A · Dark', <Phone t="dark" form="a" label="The popup, Dark" />),
+          fig('db', 'B · Dark', <Phone t="dark" form="b" label="The sheet, Dark" />),
+          fig('ga', 'A · the whole screen grey', <Phone grey form="a" label="The popup, greyscale" />, 'The page’s dot and the × read by shape, not colour.'),
+          fig('gd', 'D · the whole screen grey', <Phone grey btn="d" label="Info button beside the switch, greyscale" />),
+        ]}</Grid>
+      </section>
+    );
+  }
+
+  window.KSWalkthroughForm = () => null;
+  window.KSWalkthroughFormArchived = () => <CallWalkthroughForm archived decidedNote={<><b>Decided 2026-12-01, in his words:</b> “pop up A, info C”. A: the walkthrough is the existing info popup. C: the “i” sits in the top bar, left of his mark, over the recommended D. How C squares with his same-bar rule (whether the “i” shows only on tabs that have a walkthrough, and where the draft room’s sits) is with the Planner.</>} />;
+  // Shared with the per-screen walkthrough calls.
+  window.KSWFStocks = Stocks;
+  window.KSWFPicture = Picture;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — the four first-visit walkthroughs (2026-12-01). Four calls: Stocks, the draft room,
+// Matchup, Portfolio. Plan docs/plans/2026-12-01-first-visit-walkthroughs.md ("all four, approved"), in the form he
+// picked on #call-walkthrough-form: "pop up A, info C" (the info popup; the "i" in the top bar, left of his mark).
+// Each walkthrough has a version only where its screen truly behaves differently by format (a budget, price tiers,
+// Equal stakes; category slots exist only with price tiers today). His approved lines are reused word for
+// word (lib/game/infoPopups.ts LINE_*, lib/shell/firstTimeTipPolicy.ts); every other line is NEW and counted. The Stocks
+// walkthrough holds what left the claim composer (#call-claims-app), and says none of what the composer shows.
+// Pictures are drawn from the app's own pieces. Review notes sit under the phones.
+(function () {
+  const { Icon, ICON } = window.KSKit;
+  const GN = window.KSGN;
+  const { Fit } = GN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const k = (x, cap) => Math.min(x, cap || x);
+  const fs = (px, x, cap = 1.3, lh = 1.3) => ({ fontSize: Math.round(px * k(x, cap)), lineHeight: `${Math.round(px * lh * k(x, cap))}px` });
+  const AX5 = 3.1;
+  const CLAIM = { light: '#A34C1B', dark: '#F9A781' };
+  const STORE = 'M4.5 4h15l1.5 5H3z M3 9c0 1.5 1.1 2.5 2.5 2.5S8 10.5 8 9c0 1.5 1.1 2.5 2.5 2.5S13 10.5 13 9c0 1.5 1.1 2.5 2.5 2.5S18 10.5 18 9c0 1.5 1.1 2.5 2.5 2.5 M5 11.5V20h14v-8.5 M10 20v-5h4v5';
+  const INFO = 'M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18z M12 10.5v6 M12 7.4v.2';
+  const NW = ({ children }) => <span style={{ whiteSpace: 'nowrap' }}>{children}</span>;
+
+  // ── His approved lines, word for word ──
+  const LINE_MATCHUP = 'Each week you play one team, and the bigger dollar gain wins. The best records make the playoffs.';
+  const LINE_EQUAL = 'Every pick is the same dollar amount, so a cheap stock counts as much as an expensive one.';
+  const LINE_TIERS = 'One share per pick. Each slot takes stocks in its own price range.';
+  const LINE_CAP = "One share per pick. Your shares together can't cost more than the cap.";
+  const TIP_WEEK = "Your week runs Monday's open to Friday's close. Best performance wins.";
+  const TIP_TIME = "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.";
+  const RULE = { budget: LINE_CAP, tiers: LINE_TIERS, equal: LINE_EQUAL };
+  // ── NEW lines (proposals) ──
+  const NEW = {
+    buy: 'While the market’s open, tap + to buy.',
+    claim: 'After the close, + makes a claim. Claims fill at the next open, in waiver order.',
+    dropBudget: 'Not enough budget? Drop a stock to free its cash.',
+    dropTiers: 'No free slot it fits? Drop a stock from one it fits.',
+    dropEqual: 'Every slot full? Drop a stock. Its whole sale goes into the new one.',
+    category: 'Some slots also take only one category.',
+    saleBudget: 'A sale puts its cash back in your budget.',
+    saleTiers: 'A sale frees its slot for another stock in that range.',
+    sellOpen: 'Sell any time the market’s open.',
+  };
+  // An existing approved line (moneyCopy aSlotHoldsOneStock), reused for an equal-dollars Portfolio.
+  const SALE_EQUAL = 'A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest.';
+  const words = (s) => s.replace(/[.,?:;’']/g, ' ').split(/\s+/).filter(Boolean).length;
+
+  // ── Pictures: small, built from the app's own pieces ──
+  const Box = ({ children }) => <div style={{ borderRadius: 16, background: 'var(--c-inset)', padding: '14px 14px', display: 'grid', gap: 8 }} role="img" aria-label="Picture">{children}</div>;
+  const Chip = ({ children, tone }) => <span style={{ padding: '6px 10px', borderRadius: 10, background: tone || 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', fontSize: 13, fontWeight: 700, color: 'var(--c-text)', whiteSpace: 'nowrap' }}>{children}</span>;
+  const Dot = ({ c, ink, ch }) => <span style={{ width: 26, height: 26, flex: '0 0 26px', borderRadius: 13, background: c, color: ink || '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 16 }}>{ch}</span>;
+  const Line = ({ lead, sym, right, faded }) => (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', opacity: faded ? 0.5 : 1 }}>
+      {lead}<b style={{ color: 'var(--c-text)', fontSize: 15 }}>{sym}</b><span style={{ flex: 1 }} />{right}
+    </div>
+  );
+  function Pic({ kind, t = 'light' }) {
+    const plus = <Dot c="var(--c-accent)" ink="var(--c-on-accent)" ch="+" />;
+    const claimPlus = <Dot c={CLAIM[t]} ink={t === 'light' ? '#fff' : '#080D25'} ch="+" />;
+    const minus = <Dot c="var(--c-loss-fill)" ink="var(--c-on-you)" ch="−" />;
+    const muted = (s) => <span style={{ fontSize: 13, color: 'var(--c-text-2)', fontWeight: 600 }}>{s}</span>;
+    switch (kind) {
+      case 'buy': return <Box><Line lead={plus} sym="AMGN" right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-text)' }}>$187.20</b>} /></Box>;
+      // No 1/2 numbers (the Planner, 12-01): the line covers the picture, so it is hidden from VoiceOver; ordering your own
+      // claims is taught on Claims itself.
+      case 'claim': return <Box><Line lead={claimPlus} sym="AMGN" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /><Line lead={claimPlus} sym="SHOP" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /></Box>;
+      case 'drop': return <Box><Line lead={claimPlus} sym="AMGN" /><Line lead={minus} sym="DIS" /></Box>;
+      case 'budget': return <Box><div style={{ height: 14, borderRadius: 7, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' }}><div style={{ width: '72%', height: '100%', background: 'var(--c-accent)' }} /></div><div style={{ display: 'flex', gap: 6 }}><Chip>AMGN</Chip><Chip>DIS</Chip><Chip>KO</Chip><Chip>PYPL</Chip></div></Box>;
+      case 'tiers': return <Box><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><Chip>$0–$100</Chip><Chip tone="var(--c-accent-tint)">$100–$200 · AMGN</Chip><Chip>$200+</Chip></div></Box>;
+      case 'tiersCat': return <Box><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><Chip>$0–$100</Chip><Chip tone="var(--c-accent-tint)">$100–$200 · AMGN</Chip><Chip>Health</Chip><Chip>Tech</Chip></div></Box>;
+      case 'equal': return <Box><div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>{['NVDA', 'KO', 'AMGN'].map((s) => <div key={s} style={{ display: 'grid', gap: 6, justifyItems: 'center' }}><div style={{ width: '100%', height: 44, borderRadius: 8, background: 'var(--c-accent)' }} /><b style={{ fontSize: 13, color: 'var(--c-text)' }}>{s}</b></div>)}</div></Box>;
+      case 'clock': return <Box><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><span style={{ width: 52, height: 52, borderRadius: 26, boxShadow: 'inset 0 0 0 4px var(--c-loss-fill)', display: 'grid', placeItems: 'center', fontWeight: 800, color: 'var(--c-text)' }} className="dr-num">0:00</span><div style={{ flex: 1, display: 'grid', gap: 6 }}><Line lead={<Dot c="var(--c-inset)" ink="var(--c-text)" ch="1" />} sym="NVDA" /><Line lead={<Dot c="var(--c-inset)" ink="var(--c-text)" ch="2" />} sym="AMD" faded /></div></div></Box>;
+      case 'week': return <Box><div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <div key={d} style={{ display: 'grid', gap: 4, justifyItems: 'center' }}><div style={{ width: '100%', height: 28, borderRadius: 6, background: 'var(--c-accent)' }} /><b style={{ fontSize: 12, color: 'var(--c-text)' }}>{d}</b></div>)}</div></Box>;
+      case 'match': return <Box><Line lead={<Dot c="var(--c-you)" ch="RB" />} sym="You" right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-gain)' }}>+$412.30</b>} /><Line lead={<Dot c="var(--c-inset)" ink="var(--c-text)" ch="PM" />} sym="Paolo M." right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-gain)' }}>+$268.10</b>} faded /></Box>;
+      case 'saleBudget': return <Box><Line lead={minus} sym="DIS" /><div style={{ height: 14, borderRadius: 7, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' }}><div style={{ width: '58%', height: '100%', background: 'var(--c-accent)' }} /></div></Box>;
+      case 'saleTiers': return <Box><Line lead={minus} sym="DIS" /><div style={{ display: 'flex', gap: 6 }}><Chip>$0–$100 · KO</Chip><span style={{ padding: '6px 10px', borderRadius: 10, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', borderStyle: 'dashed', fontSize: 13, fontWeight: 700, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>$100–$200</span></div></Box>;
+      case 'saleEqual': return <Box><Line lead={minus} sym="NVDA" /><div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 12, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', borderStyle: 'dashed' }}><b style={{ fontSize: 15, color: 'var(--c-text-2)' }}>NVDA slot</b></div></Box>;
+      default: return <Box><Line lead={plus} sym="AMGN" /></Box>;
+    }
+  }
+
+  function OS() {
+    return <div className="ks-os"><span>9:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  }
+  function TabBar({ on }) {
+    const tb = (d, l) => <span key={l} style={{ display: 'grid', justifyItems: 'center', gap: 2, color: l === on ? 'var(--c-accent)' : 'var(--c-text-2)', fontSize: 10, fontWeight: 600 }}><Icon d={d} size={22} width={2} />{l}</span>;
+    return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 78, background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', paddingTop: 8, zIndex: 3 }}>{tb(ICON.home, 'Home')}{tb(ICON.matchup, 'Matchup')}{tb(ICON.league, 'League')}{tb(ICON.portfolio, 'Portfolio')}{tb(STORE, 'Stocks')}</div>;
+  }
+  const IBtn = ({ x }) => <span style={{ width: 36, height: 36, flex: '0 0 36px', display: 'grid', placeItems: 'center', color: 'var(--c-text-2)' }}><Icon d={INFO} size={Math.round(22 * k(x, 1.2))} width={2} /></span>;
+  /** The bar he picked (C): league left, the "i" then his mark right. */
+  // The bar (settled by the Planner): league left and mark right in the same place on every tab; the "i" only on a tab
+  // with a walkthrough, taking space to the mark's LEFT; the league pill gives up width (it shrinks), the mark never moves.
+  const Bar = ({ x, i = true, name = 'Tier Cup' }) => (
+    <div className="wt-bar" style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 0 10px' }}>
+      <span className="wt-pill" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', borderRadius: 20, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', ...fs(16, x), fontWeight: 600, color: 'var(--c-text)', minWidth: 0, flexShrink: 1 }}><span className="wt-name" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }}>{name}</span><Icon d={ICON.chevron} size={13} width={2.4} /></span>
+      <span style={{ flex: 1 }} />{i ? <IBtn x={x} /> : null}
+      <span className="wt-mark" style={{ width: 36, height: 36, flex: '0 0 36px', borderRadius: 18, background: 'var(--c-you)', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 13, fontWeight: 700 }}>RB</span>
+    </div>
+  );
+  const card = (children) => <div className="dr-a-card" style={{ padding: 16, display: 'grid', gap: 8, marginBottom: 12 }}>{children}</div>;
+  function Backdrop({ screen, x, turn }) {
+    if (screen === 'stocks') return window.KSWFStocks({ x, btn: 'c' });
+    const area = (children) => <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: screen === 'draft' ? 0 : 78, padding: '0 16px', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>{children}</div>;
+    if (screen === 'home') return area(<><Bar x={x} i={false} />{card(<><span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>THIS WEEK</span><b style={{ ...fs(18, x), color: 'var(--c-text)' }}>You vs Paolo M.</b></>)}{card(<span style={{ ...fs(14, x), color: 'var(--c-text-2)' }}>Your season</span>)}</>);
+    if (screen === 'matchup') return area(<><Bar x={x} />{card(<><span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>WEEK 7</span><div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(16, x), color: 'var(--c-text)' }}>You</b><b className="dr-num" style={{ ...fs(22, x), color: 'var(--c-gain)' }}>+$412.30</b></div><div style={{ display: 'flex', justifyContent: 'space-between' }}><b style={{ ...fs(16, x), color: 'var(--c-text-2)' }}>Paolo M.</b><b className="dr-num" style={{ ...fs(22, x), color: 'var(--c-gain)' }}>+$268.10</b></div></>)}{card(<span style={{ ...fs(14, x), color: 'var(--c-text-2)' }}>NVDA · AMGN · DIS · KO</span>)}</>);
+    if (screen === 'portfolio') return area(<><Bar x={x} /><b className="dr-num" style={{ ...fs(34, x), color: 'var(--c-text)', margin: '6px 0 2px' }}>$10,412.30</b><span className="dr-num" style={{ ...fs(15, x), color: 'var(--c-gain)', fontWeight: 700, marginBottom: 14 }}>+$412.30 (+4.12%)</span>{['NVDA', 'AMGN', 'DIS', 'KO'].map((s) => <div key={s} style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--c-border)', ...fs(16, x) }}><b style={{ color: 'var(--c-text)' }}>{s}</b><span className="dr-num" style={{ color: 'var(--c-text-2)' }}>$2,104.10</span></div>)}</>);
+    // the draft room: no tab bar; its own top row. The "i" spot is a PROPOSAL: the right end of that row.
+    return area(<>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center', padding: '8px 0 12px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, color: 'var(--c-accent)', ...fs(16, x), fontWeight: 600 }}><Icon d={ICON.left} size={18} width={2.4} />Tier Cup</span>
+        <b style={{ ...fs(17, x), color: 'var(--c-text)' }}>Draft</b>
+        <span style={{ justifySelf: 'end', display: 'grid', borderRadius: 18, boxShadow: '0 0 0 2px var(--c-accent)' }}><IBtn x={x} /></span>
+      </div>
+      {card(<>
+        <span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>ROUND 2 OF 6 · PICK 11</span>
+        <b style={{ ...fs(22, x), color: turn === 'mine' ? 'var(--c-accent)' : 'var(--c-text)' }}>{turn === 'mine' ? 'Your pick' : 'Sofia is up'}</b>
+        {turn === 'mine' ? <span className="dr-num" style={{ ...fs(28, x), fontWeight: 800, color: 'var(--c-text)' }}>0:47</span> : null}
+      </>)}
+      {card(<span style={{ ...fs(14, x), color: 'var(--c-text-2)' }}>NVDA · AMD · AMGN · COST · KO · DIS</span>)}
+    </>);
+  }
+  function Popup({ x, title, lines, pic, n, at, t }) {
+    return (
+      <>
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', zIndex: 4 }} />
+        {/* At large sizes the card fits its content (it no longer stretches to the bottom) and scrolls only past the screen. */}
+        <div style={{ position: 'absolute', left: 16, right: 16, top: x > 1 ? 62 : 150, maxHeight: x > 1 ? 'calc(100% - 92px)' : undefined, overflow: 'auto', zIndex: 5, borderRadius: 22, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', padding: 18, display: 'grid', alignContent: 'start', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}><b style={{ ...fs(20, x), color: 'var(--c-text)' }}>{title}</b><span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span></div>
+          {lines.map((l, i) => <span key={i} style={{ ...fs(16, x), color: 'var(--c-text)' }}>{l}</span>)}
+          <Pic kind={pic} t={t} />
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 7 }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ width: 7, height: 7, borderRadius: 4, background: i === at ? 'var(--c-text)' : 'var(--c-border-strong)' }} />)}</div>
+        </div>
+      </>
+    );
+  }
+  function Phone({ t = 'light', x = 1, screen, page, grey, turn, label }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS />
+          <Backdrop screen={screen} x={x} turn={turn} />
+          {screen === 'draft' ? null : <TabBar on={{ stocks: 'Stocks', matchup: 'Matchup', portfolio: 'Portfolio', home: 'Home' }[screen]} />}
+          {page ? <Popup x={x} t={t} {...page} /> : null}
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  // ── The pages ──
+  const STOCKS = {
+    budget: [{ lines: [NEW.buy], pic: 'buy' }, { lines: [NEW.claim], pic: 'claim' }, { lines: [NEW.dropBudget], pic: 'drop' }, { lines: [LINE_CAP], pic: 'budget' }],
+    tiers: [{ lines: [NEW.buy], pic: 'buy' }, { lines: [NEW.claim], pic: 'claim' }, { lines: [NEW.dropTiers], pic: 'drop' }, { lines: [LINE_TIERS], pic: 'tiers' }],
+    equal: [{ lines: [NEW.buy], pic: 'buy' }, { lines: [NEW.claim], pic: 'claim' }, { lines: [NEW.dropEqual], pic: 'drop' }, { lines: [LINE_EQUAL], pic: 'equal' }],
+  };
+  const DRAFT = {
+    budget: [{ lines: [LINE_CAP], pic: 'budget' }, { lines: [TIP_TIME], pic: 'clock' }],
+    tiers: [{ lines: [LINE_TIERS], pic: 'tiers' }, { lines: [TIP_TIME], pic: 'clock' }],
+    equal: [{ lines: [LINE_EQUAL], pic: 'equal' }, { lines: [TIP_TIME], pic: 'clock' }],
+  };
+  const MATCHUP = [{ lines: [TIP_WEEK], pic: 'week' }, { lines: [LINE_MATCHUP], pic: 'match' }];
+  const PORTFOLIO = {
+    budget: [{ lines: [NEW.saleBudget], pic: 'saleBudget' }, { lines: [NEW.sellOpen], pic: 'buy' }],
+    tiers: [{ lines: [NEW.saleTiers], pic: 'saleTiers' }, { lines: [NEW.sellOpen], pic: 'buy' }],
+    equal: [{ lines: [SALE_EQUAL], pic: 'saleEqual' }, { lines: [NEW.sellOpen], pic: 'buy' }],
+  };
+  const FMT = { budget: 'Budget cap', tiers: 'Price tiers', equal: 'Equal stakes' };
+  const pageOf = (title, list, i) => ({ title, ...list[i], n: list.length, at: i });
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Grid = ({ children }) => <div className="b-concepts b-concepts--three">{children}</div>;
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+  const Head = ({ id, title, job }) => (
+    <header className="b-sec__head">
+      <span className="b-sec__n b-sec__n--code">Walkthroughs</span>
+      <div><h2 id={`${id}-h`}>{title}</h2><p className="b-job">{job}</p></div>
+    </header>
+  );
+  const Count = ({ items }) => {
+    const total = items.reduce((a, s) => a + words(s), 0);
+    return <li><b>New words: {total}</b>, in {items.length} line{items.length === 1 ? '' : 's'}, for your yes: {items.map((s, i) => <React.Fragment key={i}>{i ? '; ' : ''}“{s}” ({words(s)})</React.Fragment>)}.</li>;
+  };
+  const versions = (title, set, screen) => Object.keys(set).map((f) => (
+    <React.Fragment key={f}>
+      <Sub>{`${title} · ${FMT[f]}`}</Sub>
+      <Grid>{set[f].map((_, i) => fig(`${screen}-${f}-${i}`, `${FMT[f]} · page ${i + 1} of ${set[f].length}`, <Phone screen={screen} page={pageOf(title, set[f], i)} label={`${title} walkthrough, ${FMT[f]}, page ${i + 1}`} />))}</Grid>
+    </React.Fragment>
+  ));
+  const looks = (title, list, screen) => (
+    <>
+      <Sub>{`${title} · your text size, Dark, grey`}</Sub>
+      <Grid>{[
+        fig(`${screen}-x`, 'Your text size', <Phone x={AX5} screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, largest text size`} />, 'The card fits its words and picture; it grows to the full height, and scrolls, only when a page is longer than the screen. (Today’s info popup always stretches to the bottom at this size, which left a short page in a tall empty card; the build changes that.)'),
+        fig(`${screen}-d`, 'Dark', <Phone t="dark" screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, Dark`} />),
+        fig(`${screen}-g`, 'The whole screen grey', <Phone grey screen={screen} page={pageOf(title, list, 0)} label={`${title} walkthrough, greyscale`} />),
+      ]}</Grid>
+    </>
+  );
+
+  function Strip({ x = AX5, i, name, label }) {
+    return (
+      <Th t="light">
+        <div role="img" aria-label={label} className="wt-strip" style={{ width: 375, boxSizing: 'border-box', padding: '0 16px', background: 'var(--c-bg)', borderRadius: 14, boxShadow: '0 0 0 1px var(--c-rim)' }}>
+          <Bar x={x} i={i} name={name} />
+        </div>
+      </Th>
+    );
+  }
+  const figPlain = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+
+  // ── Stocks ──
+  function CallStocks() {
+    return (
+      <section className="b-sec" id="call-wt-stocks" aria-labelledby="call-wt-stocks-h">
+        <Head id="call-wt-stocks" title="Your call: the Stocks walkthrough" job="Four pages, the first time you open Stocks in a league. One version for each way a league pays for a stock." />
+        <ul className="b-inv__notes">
+          <li><b>Three versions</b> (Budget cap, Price tiers, Equal stakes): pages 1 and 2 are the same in all three; page 3 (what you drop to make room) and page 4 (your league’s rule) differ. A price-tier league with category slots adds one line to page 4: “{NEW.category}”.</li>
+          <li><b>What it covers:</b> buying while the market’s open; claiming while it’s closed, filled at the next open in waiver order; what you drop to make room; your league’s rule (your approved Create league line, word for word).</li>
+          <li><b>Two halves of one thing with the claim screen:</b> the claim screen shows what you pick up and what you drop, and nothing else; this walkthrough says once what happens to the cash and when a claim fills. Nothing is said in both.</li>
+          <li><b>When it opens:</b> the first time you open Stocks in a league, once its list has loaded; never over a buy or claim you’re in the middle of. The “i” in the bar brings it back at page 1.</li>
+          <li><b>The bar</b> (settled with the Planner): the “i” only on Stocks, Matchup and Portfolio, the tabs with a walkthrough; Home and League have none, since a button that opens nothing is a dead control. Your league name stays left and your mark right, in the same place on every tab; where the “i” appears it takes room to your mark’s left. Measured on the narrowest phone (375pt) at your text size: your mark sits at exactly the same spot with or without the “i” (307pt from the left). “Tier Cup” fits whole beside the “i”. A very long name ends in “…” either way: 257pt of it shows on Home and 216pt on Stocks, so the “i” costs the name 41pt and nothing else.</li>
+          <Count items={[NEW.buy, NEW.claim, NEW.dropBudget, NEW.dropTiers, NEW.dropEqual, NEW.category]} />
+          <li><b>Reused, word for word:</b> your Budget cap, Price tiers and Equal stakes lines from Create league.</li>
+          <li><b>Answer with:</b> yes to the pages, or the lines to change.</li>
+        </ul>
+        <Sub>The bar with and without the “i”</Sub>
+        <Grid>{[
+          fig('bar-home', 'Home: no walkthrough, no “i”', <Phone screen="home" label="Home: league left, mark right, no info button" />),
+          fig('bar-stocks', 'Stocks: the “i” left of your mark', <Phone screen="stocks" label="Stocks: the info button sits left of the mark" />, 'Your mark is in exactly the same place on both; the “i” takes room from the league name’s side, never from the mark.'),
+          fig('bar-home-x', 'Home · your text size', <Phone x={AX5} screen="home" label="Home, largest text size" />),
+          fig('bar-stocks-x', 'Stocks · your text size', <Phone x={AX5} screen="stocks" label="Stocks, largest text size" />),
+        ]}</Grid>
+        <div style={{ display: 'grid', gap: 14, margin: '0 0 28px' }}>
+          {figPlain('strip1', 'Narrowest phone (375pt), your text size · Stocks, “Tier Cup”', <Strip i name="Tier Cup" label="Bar at 375 points, largest text size, with the info button" />)}
+          {figPlain('strip2', 'Narrowest phone, your text size · Stocks, a long league name', <Strip i name="The Friday Night Stock Pickers Club of Milan" label="Bar at 375 points, largest text size, long league name, with the info button" />, 'Measured: 216pt of a 423pt name shows, then “…”. Without the “i” (below), 257pt shows; it ends in “…” on any tab.')}
+          {figPlain('strip3', 'Narrowest phone, your text size · Home, the same long name', <Strip i={false} name="The Friday Night Stock Pickers Club of Milan" label="Bar at 375 points, largest text size, long league name, no info button" />)}
+        </div>
+        {versions('Stocks', STOCKS, 'stocks')}
+        <Sub>Stocks · a price-tier league with category slots, page 4</Sub>
+        <Grid>{[fig('stocks-cat', 'Price tiers with category slots · page 4 of 4', <Phone screen="stocks" page={{ title: 'Stocks', lines: [LINE_TIERS, NEW.category], pic: 'tiersCat', n: 4, at: 3 }} label="Stocks walkthrough, tiers with categories, page 4" />)]}</Grid>
+        {looks('Stocks', STOCKS.tiers, 'stocks')}
+      </section>
+    );
+  }
+  // ── Draft room ──
+  function CallDraft() {
+    return (
+      <section className="b-sec" id="call-wt-draft" aria-labelledby="call-wt-draft-h">
+        <Head id="call-wt-draft" title="Your call: the draft room walkthrough" job="Two pages, the first time you’re in a draft room, never on your own turn." />
+        <ul className="b-inv__notes">
+          <li><b>Three versions</b>, one per format: page 1 is your format’s Create league line, page 2 is your “Out of time?” line (it was the first-draft tip; it moves in here and stops showing on its own). A price-tier league with category slots adds “{NEW.category}” to page 1.</li>
+          <li><b>When it opens:</b> as you enter the room when it isn’t your turn (before the draft, or while someone else picks). If you walk in on your own turn, it waits: your clock is running and nothing covers it. It opens after your pick is in. It never opens over a pick being made.</li>
+          <li><b>The “i”, a PROPOSAL:</b> the draft room has no tab bar, so its “i” sits at the right end of its own top row, opposite the back arrow (drawn ringed here to point it out). Where it goes is with the Planner alongside your C.</li>
+          <li><b>New words: 0.</b> Everything here is your approved words (the category line is counted on Stocks).</li>
+          <li><b>Answer with:</b> yes to the pages and the moment, and to the “i” spot.</li>
+        </ul>
+        <Sub>The moment it opens</Sub>
+        <Grid>{[
+          fig('draft-m1', 'You walk in while Sofia picks: it opens', <Phone screen="draft" page={pageOf('Draft', DRAFT.tiers, 0)} label="Draft room, someone else's turn, walkthrough open" />),
+          fig('draft-m2', 'You walk in on your turn: it waits', <Phone screen="draft" turn="mine" label="Draft room, your turn, no walkthrough" />, 'Your clock runs and nothing covers it.'),
+          fig('draft-m3', 'Your pick is in: now it opens', <Phone screen="draft" page={pageOf('Draft', DRAFT.tiers, 0)} label="Draft room after your pick, walkthrough open" />),
+        ]}</Grid>
+        {versions('Draft', DRAFT, 'draft')}
+        {looks('Draft', DRAFT.tiers, 'draft')}
+      </section>
+    );
+  }
+  // ── Matchup ──
+  function CallMatchup() {
+    return (
+      <section className="b-sec" id="call-wt-matchup" aria-labelledby="call-wt-matchup-h">
+        <Head id="call-wt-matchup" title="Your call: the Matchup walkthrough" job="Two pages, the first time you open Matchup in a league. The same in every format." />
+        <ul className="b-inv__notes">
+          <li><b>One version:</b> a matchup works the same whatever the format. Page 1 is your week line (it was the first pre-draft Home’s tip; it moves in here and stops showing on its own); page 2 is your matchup line from Create league.</li>
+          <li><b>When it opens:</b> the first time you open Matchup in a league, once the scores have loaded.</li>
+          <li><b>New words: 0.</b> Both lines are yours, word for word.</li>
+          <li><b>Answer with:</b> yes, or the page to change.</li>
+        </ul>
+        <Sub>Matchup · every format</Sub>
+        <Grid>{MATCHUP.map((_, i) => fig(`matchup-${i}`, `Page ${i + 1} of ${MATCHUP.length}`, <Phone screen="matchup" page={pageOf('Matchup', MATCHUP, i)} label={`Matchup walkthrough, page ${i + 1}`} />))}</Grid>
+        {looks('Matchup', MATCHUP, 'matchup')}
+      </section>
+    );
+  }
+  // ── Portfolio ──
+  function CallPortfolio() {
+    return (
+      <section className="b-sec" id="call-wt-portfolio" aria-labelledby="call-wt-portfolio-h">
+        <Head id="call-wt-portfolio" title="Your call: the Portfolio walkthrough" job="Two pages, the first time you open Portfolio in a league: what a sale does in your format." />
+        <ul className="b-inv__notes">
+          <li><b>Three versions:</b> page 1 is what a sale does, and it differs in each format: cash back to the budget, a freed slot, or the cash staying in the slot (the Equal stakes line is the sell review’s own, already approved). Page 2 is the same in all three.</li>
+          <li><b>Nothing said twice:</b> Stocks says how a stock comes in; Portfolio says what a sale does. Page 2 is only about when you can sell.</li>
+          <li><b>When it opens:</b> the first time you open Portfolio in a league, once your holdings have loaded; never over a sale you’re reviewing.</li>
+          <Count items={[NEW.saleBudget, NEW.saleTiers, NEW.sellOpen]} />
+          <li><b>Answer with:</b> yes to the pages, or the lines to change.</li>
+        </ul>
+        {versions('Portfolio', PORTFOLIO, 'portfolio')}
+        {looks('Portfolio', PORTFOLIO.tiers, 'portfolio')}
+      </section>
+    );
+  }
+
+  window.KSWtStocks = () => <CallStocks />;
+  window.KSWtDraft = () => <CallDraft />;
+  window.KSWtMatchup = () => <CallMatchup />;
+  window.KSWtPortfolio = () => <CallPortfolio />;
 })();
 
 </script>
@@ -20024,7 +20790,10 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-claims-app', 'The claim composer and the report’s days', () => window.KSClaimsApp],
+    ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
+    ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
+    ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
+    ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
     ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
@@ -20034,6 +20803,12 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-equal-open', title: 'Equal stakes at a glance', decision: 'Yes: each phone reads alone \u2014 the stock, the slot that pays as a ticked row ("TSLA slot" and its cash; the oldest when there are several in build 18), Claim; a full roster shows the drops.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSEqualOpenArchived },
+    { id: 'call-claims-app', title: 'The claim composer and the report\u2019s days', decision: 'Composer: "yes, C." (a drop only when needed, no "From your budget", case 3\u2019s line above the drops). Day picker: "A" (opens in place; C not picked). Words settled on #call-claims-short, #call-budget-noun, #call-tier-line, #call-equal-open.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsAppArchived },
+    { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },
+    { id: 'call-budget-noun', title: 'What replaces \u201cbudget left\u201d', decision: 'A: "remaining budget", in all four places on main (costsMoreThanBudget, overBudget, draftRoom over_budget, budgetLeftAfter: "Remaining budget after") and case 3\u2019s line. B ("remaining balance") not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSBudgetNounArchived },
+    { id: 'call-tier-line', title: 'The line when no drop makes room', decision: 'A: "None of your stocks is in a slot {symbol} fits." in every league with slot rules (true whatever blocked it). B (naming the category) not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSTierLineArchived },
+    { id: 'call-walkthrough-form', title: 'How a walkthrough looks, and where its button sits', decision: '"pop up A, info C". A: the walkthrough is the existing info popup (a line and a picture per page, dots, x). C: the "i" in the top bar, left of his mark (over the recommended D). How C fits the same-bar rule (only on tabs with a walkthrough? the draft room\u2019s spot) is with the Planner.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkthroughFormArchived },
     { id: 'call-crest-bear', title: 'The worst-week bear', decision: '"B". The worst-week bear is the friendly face, drawn new for us in our honey and dark brown (his picture was a reference for the character only). A, the walking bear, not picked.', date: '2026-11-26', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestBearArchived },
     { id: 'call-crest-nameless', title: 'Crests where no name is beside them', decision: '"crests where no name is beside them B with names". B: Members on the pre-draft Home shows each crest with the manager\u2019s first name under it (yours first, in your colour). A (crests alone) not picked. Your mark top right takes your crest; the invite arrival and takeover landing keep today\u2019s mark; the draft-order "i" picture keeps example initials. No new words.', date: '2026-11-25', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestNamelessArchived },
     { id: 'call-crest-collection', title: 'Your crests in Profile, and their words', decision: '"your crests in Profile, and their words 2", then "let me clear that up, B crest row and A crest reveal". B: a "Crests" row on Profile opening its own screen (the worn crest large on top, the eight below, locked in grey). A not picked. The WORDS are not approved: every word on the board is still a proposal, open for his yes.', date: '2026-11-25', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestCollectionArchived },
@@ -20248,6 +21023,15 @@ window.KS_REFS = {
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
+          {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
+          {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
+          {window.KSTierLine ? <window.KSTierLine /> : null}
+          {window.KSEqualOpen ? <window.KSEqualOpen /> : null}
+          {window.KSWalkthroughForm ? <window.KSWalkthroughForm /> : null}
+          {window.KSWtStocks ? <window.KSWtStocks /> : null}
+          {window.KSWtDraft ? <window.KSWtDraft /> : null}
+          {window.KSWtMatchup ? <window.KSWtMatchup /> : null}
+          {window.KSWtPortfolio ? <window.KSWtPortfolio /> : null}
           {window.KSBuyTop ? <window.KSBuyTop /> : null}
           {window.KSDraftCard ? <window.KSDraftCard /> : null}
           {window.KSQueueCard ? <window.KSQueueCard /> : null}
