@@ -39,6 +39,14 @@
 //      Optional: --symbols AAPL,MSFT,NVDA   (default: ten liquid names below)
 //   3. Close the terminal (or `unset ALPACA_API_KEY ALPACA_API_SECRET`) when done.
 // A useful baseline: run it once for a session BEFORE 2026-12-06 too (e.g. --date 2026-12-04).
+//
+// --close MODE (the same question for the week-END price; snapshot-week-end scores from the 1Day bar
+// CLOSE via _shared/week-price.ts): compares the daily bar's close with the close of the LAST 1Min
+// bar before the regular close (16:00 ET, or --close-at HH:MM on a half day, e.g. 13:00), and, when
+// they differ, names the LATER print (after-hours, 16:00-20:00 ET) the daily close matches.
+//   node scripts/check-claims-open-price.mjs --close --date 2026-12-07
+// Run it after 8:05 PM ET on that date, so the after-hours session is over. Same verdicts and exit
+// codes: DIFFERENT means a week-end price would be an after-hours print, not the regular close.
 // Pre-market prints (4:00-9:30 AM ET) already exist, so a DIFFERENT there means the daily bar was
 // never regular-session-only, overnight or not.
 
@@ -54,13 +62,19 @@ function fail(msg, code = 2) {
 }
 
 function args(argv) {
-  const out = { date: null, symbols: DEFAULT_SYMBOLS };
+  const out = { date: null, symbols: DEFAULT_SYMBOLS, close: false, closeAt: [16, 0] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--date') out.date = argv[++i];
+    else if (a === '--close') out.close = true;
+    else if (a === '--close-at') {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(String(argv[++i] ?? ''));
+      if (!m) fail('--close-at takes HH:MM (ET), e.g. 13:00');
+      out.closeAt = [Number(m[1]), Number(m[2])];
+    }
     else if (a === '--symbols') out.symbols = String(argv[++i] ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
     else if (a === '-h' || a === '--help') {
-      console.log('usage: node scripts/check-claims-open-price.mjs --date YYYY-MM-DD [--symbols AAPL,MSFT]');
+      console.log('usage: node scripts/check-claims-open-price.mjs [--close [--close-at HH:MM]] --date YYYY-MM-DD [--symbols AAPL,MSFT]');
       process.exit(0);
     } else fail(`unknown argument ${a}`);
   }
@@ -152,17 +166,39 @@ async function checkOne(sym, date, openMs) {
   return { sym, verdict: 'DIFFERENT', line: `${cols}  (${why})` };
 }
 
+async function checkClose(sym, date, closeMs) {
+  const daily = (await bars(sym, '1Day', date, date, 5))[0] ?? null;
+  const regular = await bars(sym, '1Min', closeMs - 30 * 60_000, closeMs - 1, 10000);
+  const last = regular.length > 0 ? regular[regular.length - 1] : null;
+  const late = await bars(sym, '1Min', closeMs, nyInstant(date, 20, 0), 10000);
+  const fmt = (v) => (v == null ? '   n/a' : Number(v).toFixed(2).padStart(8));
+  const cols = `daily close ${fmt(daily?.c)} | last regular bar close ${fmt(last?.c)}` +
+    (last ? ` (${nyLabel(last.t)} bar)` : '') + ` | after-close bars ${String(late.length).padStart(4)}`;
+  if (!daily || !last) return { sym, verdict: "CAN'T TELL", line: `${cols}  (${!daily ? 'no daily bar' : 'no bar in the last 30 min before the close'})` };
+  if (sameCent(daily.c, last.c)) return { sym, verdict: 'SAME', line: cols };
+  const match = [...late].reverse().find((b) => sameCent(b.c, daily.c));
+  const why = match
+    ? `daily close matches the ${nyLabel(match.t)} bar, AFTER the regular close`
+    : 'daily close matches no 1Min bar from the close to 8 PM';
+  return { sym, verdict: 'DIFFERENT', line: `${cols}  (${why})` };
+}
+
 async function main() {
-  const { date, symbols } = args(process.argv.slice(2));
+  const { date, symbols, close, closeAt } = args(process.argv.slice(2));
   if (!KEY || !SECRET) fail('set ALPACA_API_KEY and ALPACA_API_SECRET in this shell first (see the header)');
   const openMs = nyInstant(date, 9, 30);
-  if (Date.now() < openMs + 11 * 60_000) fail(`the ${date} session has not run 10 minutes yet; run after 9:45 AM ET`);
+  const closeMs = nyInstant(date, closeAt[0], closeAt[1]);
+  if (!close && Date.now() < openMs + 11 * 60_000) fail(`the ${date} session has not run 10 minutes yet; run after 9:45 AM ET`);
+  if (close && Date.now() < nyInstant(date, 20, 5)) fail(`the ${date} after-hours session is not over yet; run --close after 8:05 PM ET`);
 
-  console.log(`Session ${date}: regular open ${nyLabel(iso(openMs))} (${iso(openMs)}), feed=${FEED}`);
+  console.log(close
+    ? `Session ${date}: regular close ${nyLabel(iso(closeMs))} (${iso(closeMs)}), feed=${FEED}, mode=close`
+    : `Session ${date}: regular open ${nyLabel(iso(openMs))} (${iso(openMs)}), feed=${FEED}`);
+  const what = close ? 'close' : 'open';
   const results = [];
   for (const sym of symbols) {
     try {
-      const r = await checkOne(sym, date, openMs);
+      const r = close ? await checkClose(sym, date, closeMs) : await checkOne(sym, date, openMs);
       results.push(r);
       console.log(`${r.verdict.padEnd(10)} ${sym.padEnd(6)} ${r.line}`);
     } catch (e) {
@@ -173,15 +209,18 @@ async function main() {
   const n = (v) => results.filter((r) => r.verdict === v).length;
   console.log(`\nSUMMARY: ${n('SAME')} same, ${n('DIFFERENT')} different, ${n("CAN'T TELL")} can't tell, ${n('ERROR')} errors`);
   if (n('DIFFERENT') > 0) {
-    console.log('VERDICT: the daily bar open is NOT the regular session\'s first print for at least one stock.');
-    console.log('         Claims would fill at an earlier (pre-market or overnight) price. Send this output to the Orchestrator.');
+    console.log(close
+      ? 'VERDICT: the daily bar close is NOT the regular session\'s last print for at least one stock.\n' +
+        '         A week-end price would be an after-hours print. Send this output to the Orchestrator.'
+      : 'VERDICT: the daily bar open is NOT the regular session\'s first print for at least one stock.\n' +
+        '         Claims would fill at an earlier (pre-market or overnight) price. Send this output to the Orchestrator.');
     process.exit(1);
   }
   if (n('SAME') === 0) {
     console.log('VERDICT: nothing could be judged (missing bars or errors). Re-run later in the session or for another date.');
     process.exit(2);
   }
-  console.log('VERDICT: SAME. The daily bar open is the regular session\'s first print for every stock judged.');
+  console.log(`VERDICT: SAME. The daily bar ${what} is the regular session's ${close ? 'last' : 'first'} print for every stock judged.`);
   process.exit(n('ERROR') > 0 ? 2 : 0);
 }
 
