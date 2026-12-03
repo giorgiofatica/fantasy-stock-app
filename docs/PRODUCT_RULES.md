@@ -2982,7 +2982,175 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       record has it, such as the league and the week or season it was earned in. So the
       server keeps that with each crest a manager holds.
     - **Not answered:** whether the icons themselves are approved. The board named three
-      weaker ones (the seven-point star, the globe, the dog's face).
+      weaker ones (the seven-point star, the globe, the dog's face). Answered on
+      2026-12-03, below.
+  - **The icons are approved, and the standard crest takes the logo's colours**
+    (2026-12-03; typed in the Planner's chat on three stills of the set coloured by kind:
+    all 21, the across-seasons row enlarged, and all 21 at the smallest size a phone draws
+    them: "the standard crest should be in our logo colors, our brand logo. approve the
+    rest").
+    - **Approved as drawn:** the icons of the 20 earned crests. That includes the
+      seven-point star (every Mag 7 stock) and the globe (a title in two leagues), which
+      the Planner had recommended redrawing; he did not take that up.
+    - **The standard crest is in the colours of the brand logo,** in place of the neutral
+      grey shield the board drew. The Planner's reading: its icon stays the app's three
+      bars, which is the logo, and it is the colours that change. The Design Lead draws it
+      and he confirms it by looking.
+    - A fact for that drawing, not a ruling: the logo exists in two colourings today. The
+      app icon is three green-to-teal bars on white (`apps/mobile/assets/images/icon.png`);
+      the mark drawn inside the app is two grey bars with the tallest in the accent colour
+      (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
+      Which of the two he means is for him to say on the drawing.
+    - **The logo's colours are the app icon's (A)** (the same day, the same chat; typed
+      in answer to the Design Lead's board `#call-crest-standard`, which drew the standard
+      crest both ways beside one crest of every other kind, in Light, Dark and grey: "A").
+      A: the three bars in the app icon's green to teal on a white shield, with no gold
+      rim. B (the in-app mark: two grey bars and the tallest in the accent colour, on the
+      surface colour) was not picked. The board found that B's accent bar in Light is
+      nearly the shade of the blue that means "you", and that in grey A still stands apart
+      as the only white shield. The Design Lead and the Planner recommended A.
+      - Told to him with the options, and not objected to: on white the shortest green
+        bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
+        darken it a touch. He was shown A as drawn, so a darker green is shown to him
+        before it stands.
+    - Still his to decide: whether "a friend joined" stays as it is. (The names are
+      below.)
+  - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
+    (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
+    `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
+    next line, "should say wear").
+    - **A, picked:** the crest's info slides up as a sheet over the dimmed Crests screen:
+      the crest large, its kind, its name, why the manager got it and when, and the button.
+      It closes with the x, a swipe down or a tap above it, at once, as every sheet does. B
+      (the tapped tile grows into a card in the middle of the screen) was not picked. The
+      Design Lead and the Planner recommended A.
+    - **"Wear" is the button's word,** on a crest the manager holds and is not wearing.
+      The Planner's reading of "should say wear": a yes to the word as drawn. On the board
+      the worn crest's sheet says "Wearing" in place of the button, and a locked crest has
+      no button; he was not asked about those apart and did not speak to them.
+    - **Asked in the same message and not answered then:** the quieter Crests screen
+      (crests only, by kind, with no name or line under each), and the four headings
+      "Firsts", "In season", "End of season", "Across seasons".
+    - **Both approved** (the same day, the same chat; asked "yes or no to each", he typed:
+      "Yes to both"). The Crests screen shows crests only, grouped by kind, held ones in
+      colour and locked ones in grey, the worn one large at the top; a crest's name and
+      its line are in the sheet, one tap away. The four headings are the kinds' words on
+      that screen. Not asked: a heading for the standard crest's row, which the board
+      draws as "Standard".
+    - The names and lines in the picture were placeholders in ‹ ›; none is approved.
+  - **The 21 names** (2026-12-03; typed in the Planner's chat on a table of the Planner's
+    proposals, one pick and one other idea for each crest: "yes to all"). The names, as
+    written:
+    - Standard: **Rookie** (making an account).
+    - Firsts: **Draft Day** (a first draft finished); **First Win** (a first week won);
+      **Off the Wire** (a first claim won); **Founder** (starting your own league);
+      **Recruiter** (a friend joining from your invite).
+    - In season: **Bull Run** (the best week in the league); **Blowout** (the biggest
+      margin of the week); **Underdog** (beating the manager in first place); **Bear
+      Week** (the worst week in the league).
+    - End of season: **Champion** (winning the league); **Runner-Up** (losing the final);
+      **Playoff Bound** (making the playoffs); **Top Seed** (the best regular-season
+      record); **Top Scorer** (the biggest total gain of the season); **Unbeaten** (no
+      loss in the regular season); **Wooden Spoon** (finishing last).
+    - Across seasons: **Back to Back** (winning the same league twice running);
+      **Veteran** (finishing three seasons); **Globetrotter** (a title in two different
+      leagues); **Mag 7** (holding every Mag 7 stock).
+    - Told to him with the table: "Founder" and not "Commissioner", because the
+      commissioner's role can be handed on; "Unbeaten" and not "Perfect Season", because
+      the rule is no loss and a tie is not a loss; Underdog, Bull Run, Bear Week, Wooden
+      Spoon and Globetrotter each match the approved icon.
+    - Not picked (the other idea beside each): Member, First Pick, On the Board, First
+      Claim, Commissioner, Plus One, Week's Best, Landslide, Giant Killer, Rough Week,
+      Title, Finalist, Clinched, First Seed, Peak, Perfect Season, Last Place, Repeat,
+      Three Seasons, Double Crown, Magnificent Seven.
+    - **Not written yet, and his to approve:** the line under each name (why a manager got
+      it, and for a locked crest what earns it).
+    - **A crest's line is the same for everyone** (the same day, the same chat). The
+      Planner proposed lines with a manager's own league, week, season and stock filled
+      in, shown with an example. His words: "for these lines, can you please put what
+      will be said? i dont want examples, it should be the same for everyone." So a
+      crest's line is fixed words with nothing filled in. This overtakes the Planner's
+      reading of 2026-11-30 above ("more than the general rule where the record has it,
+      such as the league and the week or season it was earned in"). The date a crest was
+      earned, drawn on its own under the line, was not spoken to.
+    - **The lines, approved** (the same day, the same chat; on a table of fixed lines,
+      one for a crest the manager holds and one for a locked crest: "yes to all"). As
+      written, held first, then locked:
+      - Rookie: "You made your account." (Never locked: everyone has it.)
+      - Draft Day: "You finished your first draft." / "Finish a draft."
+      - First Win: "You won your first week." / "Win a week."
+      - Off the Wire: "You won your first claim." / "Win a claim."
+      - Founder: "You started a league." / "Start a league."
+      - Bull Run: "You had the best week in your league." / "Have the best week in your
+        league."
+      - Blowout: "You won by the biggest margin of the week." / "Win by the biggest margin
+        of the week."
+      - Underdog: "You beat the manager in first place." / "Beat the manager in first
+        place."
+      - Bear Week: "You had the worst week in your league." / "Have the worst week in your
+        league."
+      - Champion: "You won a league." / "Win a league."
+      - Runner-Up: "You finished second in a league." / "Finish second in a league."
+      - Playoff Bound: "You made the playoffs." / "Make the playoffs."
+      - Top Seed: "You had the best regular-season record." / "Finish the regular season
+        with the best record."
+      - Top Scorer: "You had the biggest total gain of a season." / "Have the biggest total
+        gain of a season."
+      - Unbeaten: "You went a regular season without a loss." / "Go a regular season
+        without a loss."
+      - Wooden Spoon: "You finished last in a league." / "Finish last in a league."
+      - Back to Back: "You won the same league two seasons running." / "Win the same league
+        two seasons running."
+      - Veteran: "You finished three seasons." / "Finish three seasons."
+      - Globetrotter: "You won a title in two different leagues." / "Win a title in two
+        different leagues."
+      - Mag 7: "You've held every Mag 7 stock." / "Hold all seven: Apple, Microsoft,
+        Alphabet, Amazon, Nvidia, Meta, Tesla."
+      - Recruiter's two lines are not written: they come with the personal invites plan.
+      - Told to him with the table and not answered: the earned date under the line
+        differs per manager and is left as drawn.
+  - **Recruiter is earned through a personal invite: every member gets their own (A)**
+    (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
+    example through both, a member who is not the commissioner sharing the link and a new
+    manager joining: "A").
+    - Why he was asked: the crest for a friend joining from your invite cannot be given
+      today. A league has one invite link, every member can share it, and a join does not
+      record whose share it was. For the same reason the invite page names the
+      commissioner whoever sent the link, which is not what the rule under Onboarding
+      says ("the inviter only").
+    - **A, picked:** each member has their own invite to a league; a join remembers whose
+      it was; the invite page names the person who sent it; that person earns Recruiter.
+    - **B, not picked:** leave the one league link, and give Recruiter to the manager who
+      started the league when anyone joins.
+    - Told to him with the options: A is new server and app work about the size of all the
+      other crest work together, and it needs a security review, because an invite lets
+      its holder into a league. The other 20 crests do not depend on it.
+    - **The other 20 go now, and the invite system is worked on alongside** (the same
+      day, the same chat; asked whether the 20 go first or all 21 wait and go together,
+      his words: "other 20 now and we work on the invite system in conjuction"). This
+      changes "all 21 go in the first version" (2026-11-25) in one respect: the first
+      version of crests has the 20 that can be earned, and Recruiter joins when personal
+      invites are built and reviewed. Until then the server lists Recruiter and never
+      gives it, the app does not show it, and the collection counts 20. The invite work
+      is not put off until the crests are out: it runs at the same time.
+    - **Each member has their own code and link (A)** (the same day, the same chat; on a
+      drawing of two members of one league under each option: "A"). A: the invite code a
+      member sees is their own, and so is the link Share sends; the screen looks as it
+      does today and only the code's value differs from one member to the next; a friend
+      who types the code or taps the link is credited to that member. His approved share
+      sentence ("Join my league with code ...") is unchanged. B (one league code on
+      screen for everyone, and only the shared link personal, so that a typed code
+      credits nobody) was not picked.
+      - Told to him with the options as things the Planner would settle in the plan
+        "unless you object", and not objected to: links and codes already sent keep
+        working, and a join through a league's old code credits nobody; a takeover link
+        counts, so someone joining through a commissioner's takeover link is a friend
+        joining from that commissioner's invite. Both are the Planner's readings, not his
+        words.
+    - **Not asked, and not decided yet:** what the invite page says when a friend
+      arrives through a league's old code, whose sender is not known; whether a member
+      can replace their own code. These are for the plan, the Planner's to write and his
+      to approve. Nothing is built by these picks.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
