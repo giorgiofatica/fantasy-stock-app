@@ -85,7 +85,7 @@ export function ScheduleWeekRow({ row: r, weekLabel, roundChip = false, spokenWe
       ) : (
         <Text variant="tag" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP} style={styles.week}>{week}</Text>
       )}
-      {r.bye || !r.opponent ? null : <Avatar name={r.opponent} size={24} tone="neutral" />}
+      {r.bye || !r.opponent ? null : <Avatar name={r.opponent} crest={r.opponentCrestId} size={24} tone="neutral" />}
       <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ROW_TEXT_CAP} tone={r.state === 'future' || r.state === 'next' ? 'secondary' : undefined} style={[styles.opponent, r.state === 'live' ? styles.bold : null]}>
         {/* A name never breaks (keepName): a long one moves whole to the next line after "vs". */}
         {r.bye ? 'Bye' : r.opponent === null ? '' : vsOpponentLabel(keepName(r.opponent))}

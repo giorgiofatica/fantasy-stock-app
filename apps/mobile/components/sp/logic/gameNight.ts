@@ -20,6 +20,8 @@ export type Side = 'you' | 'opp';
 export interface ScoreSide {
   name: string;
   gain: number;
+  /** The manager's worn crest (from the same read as the name), drawn in place of the disc. */
+  crestId?: string | null;
 }
 
 export interface ScoreboardModel {
@@ -345,6 +347,8 @@ export function howTitle(owner: 'you' | 'other'): string {
 export interface PlayerCardOwnerInfo {
   name: string;
   avatarUri?: string | null;
+  /** The owner's worn crest, from the same read as the name. */
+  crestId?: string | null;
 }
 
 /** Whose stock, and the one action that goes with it — typed so no button can render

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Constants from 'expo-constants';
 
@@ -10,7 +11,9 @@ import { Card } from '@/components/sp/Card';
 import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme, type ThemePreference } from '@/components/sp/ThemeProvider';
+import { CrestMark } from '@/components/crests/CrestMark';
 import { DELETE_ROW } from '@/lib/account/deleteCopy';
+import type { CrestId } from '@/lib/crests/catalog';
 
 // Phase 3b-1 — Profile (spec row 11, board "Profile"). It left the tab bar;
 // the Home avatar opens it. Username (→ the Pick-a-username validation in
@@ -40,24 +43,35 @@ export interface ProfileViewProps {
   /** Opens the three onboarding cards, still (onboarding W4). */
   onHowItWorks: () => void;
   onSignOut: () => void;
+  /** The crest the manager wears (null: none yet), drawn as the identity mark and in the Crests row. */
+  wornCrest?: CrestId | null;
+  /** The Crests row's count, "3 of 20"; null while the collection is still loading (the row then shows no count). */
+  crestCount?: string | null;
+  /** Opens the Crests screen. */
+  onCrests: () => void;
   /** Account deletion (W4): the last row, plain danger text like Sign out, NO highlight (Giorgio, 2026-10-21). */
   onDeleteAccount: () => void;
 }
 
-export function ProfileView({ username, email, onUsername, onChangePassword, onAppearance, onHowItWorks, onSignOut, onDeleteAccount }: ProfileViewProps) {
+export function ProfileView({ username, email, onUsername, onChangePassword, onAppearance, onHowItWorks, onSignOut, wornCrest = null, crestCount = null, onCrests, onDeleteAccount }: ProfileViewProps) {
   const { preference } = useTheme();
   const version = Constants.expoConfig?.version ?? '';
 
   return (
     <>
       <View style={styles.identity}>
-        <Avatar name={username ?? email ?? ''} size={84} />
+        <Avatar name={username ?? email ?? ''} crest={wornCrest} size={84} />
         {username ? (
           <Text variant="title" accessibilityRole="header">
             {username}
           </Text>
         ) : null}
       </View>
+
+      <Card style={styles.card}>
+        {/* The collection's own screen (his pick, 2026-12-03: a "Crests" row on Profile). The worn crest sits beside the count. */}
+        <Row label="Crests" value={crestCount ?? ''} adorn={wornCrest ? <CrestMark id={wornCrest} size={20} /> : null} onPress={onCrests} />
+      </Card>
 
       <Card style={styles.card}>
         <Row label="Username" value={username ?? ''} onPress={onUsername} />
@@ -89,7 +103,7 @@ function RowGap() {
   return <View style={styles.rowGap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />;
 }
 
-function Row({ label, value, onPress, danger = false }: { label: string; value?: string; onPress?: () => void; danger?: boolean }) {
+function Row({ label, value, adorn, onPress, danger = false }: { label: string; value?: string; adorn?: ReactNode; onPress?: () => void; danger?: boolean }) {
   const { colors } = useTheme();
   // At accessibility sizes the value moves under its label (full width, wrapping)
   // instead of being squeezed into an ellipsis beside it — nothing truncates.
@@ -100,7 +114,17 @@ function Row({ label, value, onPress, danger = false }: { label: string; value?:
       <Text variant="body" color={danger ? colors.danger : colors.text} maxFontSizeMultiplier={PROFILE_ROW_MAX_SCALE} style={styles.rowLabel}>
         {label}
       </Text>
-      {value ? (
+      {adorn ? (
+        // A mark before the value (the Crests row). Only this row is wrapped: the plain rows keep their exact layout.
+        <View style={stacked ? styles.adornStacked : styles.adornInline}>
+          {adorn}
+          {value ? (
+            <Text variant="body" tone="secondary" maxFontSizeMultiplier={PROFILE_ROW_MAX_SCALE}>
+              {value}
+            </Text>
+          ) : null}
+        </View>
+      ) : value ? (
         <Text variant="body" tone="secondary" numberOfLines={stacked ? undefined : 1} maxFontSizeMultiplier={PROFILE_ROW_MAX_SCALE} style={stacked ? null : styles.rowValue}>
           {value}
         </Text>
@@ -166,6 +190,19 @@ const styles = StyleSheet.create({
   rowValue: {
     flex: 1,
     textAlign: 'right',
+  },
+  // The value with a mark before it (the Crests row): right-aligned beside the label, left-aligned under it once stacked.
+  adornInline: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: space[2],
+  },
+  adornStacked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
   },
   version: {
     textAlign: 'center',

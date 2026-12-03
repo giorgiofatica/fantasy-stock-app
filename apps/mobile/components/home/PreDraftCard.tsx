@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { radius, space, type as typeScale } from '@/constants/tokens';
@@ -15,6 +15,7 @@ import { draftDateTimeLabel } from '@/lib/home/draftCountdown';
 import { ordinal } from '@/lib/home/ordinal';
 import { useAuth } from '@/lib/useAuth';
 import { membersYouFirst } from '@/lib/home/preDraftMembers';
+import { MEMBER_LABEL_MAX_SCALE, memberFirstName, memberLabelWidth } from '@/lib/crests/memberLabel';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useDraftAutoStart } from '@/lib/game/useDraftAutoStart';
 import { inviteShareDraftTime, inviteShareMessage, inviteShareShownFor } from '@/lib/game/leagueSettingsEntry';
@@ -87,6 +88,7 @@ export interface PreDraftCardProps {
 
 export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants, repliesPending = false, pullKey = 0 }: PreDraftCardProps) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const { user } = useAuth();
   const { activeLeague } = useLeagueContext();
   const auto = useDraftAutoStart(leagueId, { kick: false });
@@ -249,7 +251,13 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
           {/* S-3: you are marked by your own id and placed first, never "whoever the server listed first". */}
           {membersYouFirst(members, user?.id).map(({ member: m, isYou }) => (
             // §9C: yours on your fill (`you` + `onYou`), everyone else's on `inset` + `text`.
-            <Avatar key={m.userId} name={m.displayName} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />
+            // Crests (2026-11-25, "B, with names"): the crest, and the manager's first name under it, yours first and in your colour.
+            <View key={m.userId} style={[styles.memberCell, { width: memberLabelWidth(fontScale) }]}>
+              <Avatar name={m.displayName} crest={m.crestId} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />
+              <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={MEMBER_LABEL_MAX_SCALE} color={isYou ? colors.you : colors.text2} style={isYou ? styles.memberNameYou : styles.memberName}>
+                {memberFirstName(m.displayName)}
+              </Text>
+            </View>
           ))}
           {overflow > 0 ? (
             <View style={[styles.plusDisc, { borderColor: colors.borderStrong }]}>
@@ -349,8 +357,16 @@ const styles = StyleSheet.create({
   membersRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space[2],
+    columnGap: space[1],
+    rowGap: space[3],
+    alignItems: 'flex-start',
   },
+  memberCell: {
+    alignItems: 'center',
+    gap: space[1],
+  },
+  memberName: { fontWeight: '600', maxWidth: '100%' },
+  memberNameYou: { fontWeight: '800', maxWidth: '100%' },
   // The "+N" disc never clips its text: its text takes the chips' cap (PLUS_MAX_SCALE) and the disc is a MINIMUM size, so at the sizes where
   // "+2" fits in 36pt it is the same 36pt dashed circle as before, and where it does not the disc grows (into a pill) around it.
   plusDisc: {

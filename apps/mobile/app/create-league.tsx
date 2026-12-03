@@ -72,6 +72,8 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Field } from '@/components/shell/Field';
 import { SetupScaffold } from '@/components/game/SetupScaffold';
+import { CrestReveal } from '@/components/crests/CrestReveal';
+import { useInlineStandardReveal } from '@/lib/crests/useInlineReveal';
 import { Stepper } from '@/components/game/Stepper';
 import { SeasonStrip } from '@/components/game/SeasonStrip';
 import { WEEKS_UNIT_SHOWN, WEEKS_UNIT_SPOKEN, seasonByeLine } from '@/lib/game/seasonStep';
@@ -115,6 +117,46 @@ interface WizardState {
 const TYPE_OPTIONS: { value: WizardState['type']; label: string }[] = [
   { value: 'matchup', label: 'Matchup' },
 ];
+
+/** The done screen: "{name} is ready", the invite code, "Go to the league". Its own component so the crest reveal's read and hold
+ * start only when this screen is on, never while the wizard's steps are being filled in. */
+function CreatedDone({ created }: { created: { name: string; inviteCode: string; noDate: boolean } }) {
+  // Crests: the first time only (a manager's first league is one they created), the tick turns over into the standard crest and
+  // the crest then sits above the code. A later league shows today's screen, unchanged. No new words.
+  const crestReveal = useInlineStandardReveal();
+  const share = async () => {
+    try {
+      await Share.share({ message: inviteShareMessage(created.inviteCode) });
+    } catch {
+      // A dismissed share sheet is not an error.
+    }
+  };
+  return (
+    <SetupScaffold
+      title={createdTitle(created.name)}
+      footer={<Button label={GO_TO_LEAGUE} onPress={() => void pushAskRouteFor('/(tabs)/league').then((to) => router.replace(to as never))} />}
+    >
+      <View style={styles.doneBody} onTouchStart={crestReveal.onTouch}>
+        {crestReveal.reveal ? (
+          <View style={styles.doneCrest}>
+            <CrestReveal id="standard" skip={crestReveal.skip} onDone={crestReveal.onDone} />
+          </View>
+        ) : null}
+        {/* The pre-draft Home invite-code card (board). */}
+        <SetupCard style={styles.codeCard}>
+          <View style={styles.grow}>
+            <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('title')}>{INVITE_CODE_LABEL}</Text>
+            <InviteCodeText variant="title" style={styles.code} selectable code={created.inviteCode} />
+          </View>
+          <Button label="Share" variant="secondary" size="sm" onPress={() => void share()} />
+        </SetupCard>
+        {created.noDate ? (
+          <Text variant="body" tone="secondary">{CREATED_NO_DATE}</Text>
+        ) : null}
+      </View>
+    </SetupScaffold>
+  );
+}
 
 export default function CreateLeagueWizard() {
   const { colors } = useTheme();
@@ -597,33 +639,7 @@ export default function CreateLeagueWizard() {
     }
   };
 
-  if (created) {
-    const share = async () => {
-      try {
-        await Share.share({ message: inviteShareMessage(created.inviteCode) });
-      } catch {
-        // A dismissed share sheet is not an error.
-      }
-    };
-    return (
-      <SetupScaffold
-        title={createdTitle(created.name)}
-        footer={<Button label={GO_TO_LEAGUE} onPress={() => void pushAskRouteFor('/(tabs)/league').then((to) => router.replace(to as never))} />}
-      >
-        {/* The pre-draft Home invite-code card (board). */}
-        <SetupCard style={styles.codeCard}>
-          <View style={styles.grow}>
-            <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('title')}>{INVITE_CODE_LABEL}</Text>
-            <InviteCodeText variant="title" style={styles.code} selectable code={created.inviteCode} />
-          </View>
-          <Button label="Share" variant="secondary" size="sm" onPress={() => void share()} />
-        </SetupCard>
-        {created.noDate ? (
-          <Text variant="body" tone="secondary">{CREATED_NO_DATE}</Text>
-        ) : null}
-      </SetupScaffold>
-    );
-  }
+  if (created) return <CreatedDone created={created} />;
 
   const last = step === 'stakes';
   const blocked = createNextDisabled(step, stakesStepError(state.stakeMode, state.slots.length, slotErrors, slotCheck.blockReason));
@@ -680,6 +696,12 @@ const styles = StyleSheet.create({
   },
   tabular: {
     fontVariant: ['tabular-nums'],
+  },
+  doneBody: {
+    gap: space[5],
+  },
+  doneCrest: {
+    alignItems: 'center',
   },
   codeCard: {
     flexDirection: 'row',

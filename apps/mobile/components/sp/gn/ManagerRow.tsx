@@ -32,6 +32,8 @@ interface ManagerRowBase {
   delta?: number | null;
   name: string;
   avatarUri?: string | null;
+  /** The manager's worn crest (`crest_id` from the same read as the name): drawn in place of the disc. */
+  crestId?: string | null;
   isYou?: boolean;
   onPress?: () => void;
   /** VoiceOver's hint for a pressable row ("View Paolo M.'s team"): the label keeps the row's
@@ -74,7 +76,7 @@ export type ManagerRowProps = ManagerRowBase & (
 );
 
 export function ManagerRow(props: ManagerRowProps) {
-  const { rank, delta, name, avatarUri, isYou = false, onPress, hint, excerpt = false, showMove = !excerpt, medal = false, tag = null, stacked: stackedProp, textCap, recordWidth, gainWidth, rankLeads = true } = props;
+  const { rank, delta, name, avatarUri, crestId, isYou = false, onPress, hint, excerpt = false, showMove = !excerpt, medal = false, tag = null, stacked: stackedProp, textCap, recordWidth, gainWidth, rankLeads = true } = props;
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   // Before any early return: a hook (the medal disc's size; League's final standings).
@@ -87,7 +89,7 @@ export function ManagerRow(props: ManagerRowProps) {
       <View style={tile} accessible accessibilityLabel={`${rank}, ${name}${youA11y(isYou)}`}>
         {isYou ? <View testID="manager-row-you" pointerEvents="none" style={[styles.youOverlay, { backgroundColor: colors.youTint, borderColor: colors.you }]} /> : null}
         <Text variant="score.md" color={colors.text2} style={styles.rank}>{rank}</Text>
-        <Avatar name={name} uri={avatarUri} size={32} tone={isYou ? 'you' : 'neutral'} />
+        <Avatar name={name} uri={avatarUri} crest={crestId} size={32} tone={isYou ? 'you' : 'neutral'} />
         {/* DL gate (Phase 2, P2): at AX5 the uncapped name broke between "Roberto" and "B.". It stops at 1.3x, as Holdings, Schedule and queue
             rows do (ORDER_NAME_CAP), and keepName keeps a short name whole: it moves to the next line as one piece, never "Robert / o". */}
         <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ORDER_NAME_CAP} style={[styles.name, yourNameStyle(isYou)]} color={seatInk}>{keepName(name)}</Text>
@@ -114,7 +116,7 @@ export function ManagerRow(props: ManagerRowProps) {
         <Text variant="score.md" color={rank === 1 && rankLeads ? colors.text : colors.text2} style={[styles.rank, medal ? { width: Math.max(22, disc), textAlign: 'center' } : null]}>{rank}</Text>
       )}
       {showMove ? (known ? <Move dir={move.dir} text={move.text} cap={textCap} /> : <View style={styles.move} />) : null}
-      <Avatar name={name} uri={avatarUri} size={excerpt ? 24 : 32} tone={isYou ? 'you' : 'neutral'} />
+      <Avatar name={name} uri={avatarUri} crest={crestId} size={excerpt ? 24 : 32} tone={isYou ? 'you' : 'neutral'} />
       {leagueStacked ? (
         // League at large text (the open P2): the name takes its own line(s), the record and
         // gain sit under it; no line of the row is larger than its gain (textCap).

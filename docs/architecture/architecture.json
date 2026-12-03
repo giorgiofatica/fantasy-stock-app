@@ -2,36 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4f97ae5450023669a525a701556392b79830a87c",
-    "commitShort": "4f97ae54",
+    "commit": "1bce57ac6973b05c6612c3c20bd689b440198b8f",
+    "commitShort": "1bce57ac",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/preview-league-read-errors",
+    "branch": "chore/db-snapshot-2026-12-03b",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/preview-league/index.ts"
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-03T20:01:00Z",
-    "sourceHash": "sha256:d01c075029d19ca5ae4e7439b5a546f9d9664c7620ebe163c486aa1f1e4b019a",
+    "timestamp": "2026-12-03T22:44:08Z",
+    "sourceHash": "sha256:7fcdefee0d92adc156947d374e8a9e1b5f3016db11473aa0483267c699f3a8b6",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 61.6,
-    "ageDays": 2.6,
+    "capturedAt": "2026-12-03T20:32:04Z",
+    "ageHours": 2.2,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
+    "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 186,
-      "tables": 52,
-      "cronJobs": 17
+      "functions": 196,
+      "tables": 56,
+      "cronJobs": 20
     }
   },
   "layers": [
@@ -330,6 +330,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "25 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "process-week-results",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "25 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.process-weekly-matchups-window",
+      "label": "process-weekly-matchups-window",
+      "sublabel": "25 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 108
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "8,18,28,38,48,58 * * * *",
         "active": true,
         "username": "postgres",
@@ -532,6 +560,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "5 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-end",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-end-window",
+      "label": "snapshot-week-end-window",
+      "sublabel": "5 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 92
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "35 14 * * 1,2",
         "active": true,
         "username": "postgres",
@@ -558,6 +614,34 @@
       "source": {
         "path": "supabase/migrations/20261108000000_cron_explicit_timeouts.sql",
         "line": 114
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "5 1,2 * * 1,2",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-start",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 1,2 * * 1,2",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-start-window",
+      "label": "snapshot-week-start-window",
+      "sublabel": "5 1,2 * * 1,2",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 76
       }
     },
     {
@@ -3294,7 +3378,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:221"
@@ -3302,20 +3404,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_client_reset",
       "label": "_join_code_client_reset()",
-      "sublabel": "not in snapshot",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -3325,7 +3419,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:328"
@@ -3333,20 +3445,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
-      "sublabel": "not in snapshot",
+      "label": "_join_code_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -3356,7 +3460,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:125"
@@ -3364,20 +3486,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_unique_across",
       "label": "_join_code_unique_across()",
-      "sublabel": "not in snapshot",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -5164,7 +5278,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:1035"
@@ -5172,20 +5311,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.crests_awardable",
       "label": "crests_awardable()",
-      "sublabel": "not in snapshot",
+      "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -8850,7 +8981,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:857"
@@ -8858,20 +9014,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.member_invite_resolve",
-      "label": "member_invite_resolve()",
-      "sublabel": "not in snapshot",
+      "label": "member_invite_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -8881,7 +9029,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:361"
@@ -8889,20 +9062,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.my_league_invite",
-      "label": "my_league_invite()",
-      "sublabel": "not in snapshot",
+      "label": "my_league_invite(p_league_id uuid)",
+      "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -10684,7 +10849,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261220000000_trading_calendar_windows.sql:47"
@@ -10692,20 +10882,12 @@
         "latestDefinition": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_calendar_windows",
       "label": "trading_calendar_windows()",
-      "sublabel": "not in snapshot",
+      "sublabel": "service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
@@ -10715,7 +10897,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:124"
@@ -10723,20 +10923,12 @@
         "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_schedule_in_force_touch",
       "label": "trading_schedule_in_force_touch()",
-      "sublabel": "not in snapshot",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -10746,7 +10938,39 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:164"
@@ -10756,18 +10980,18 @@
       },
       "drift": [
         {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
         }
       ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
-      "sublabel": "not in snapshot",
+      "label": "trading_window_bounds(p_day date)",
+      "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -10777,7 +11001,39 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:203"
@@ -10787,18 +11043,18 @@
       },
       "drift": [
         {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
         }
       ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_window_status",
-      "label": "trading_window_status()",
-      "sublabel": "not in snapshot",
+      "label": "trading_window_status(p_now timestamp with time zone)",
+      "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -12298,19 +12554,31 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261221000000_personal_invites.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.league_invite_credits",
       "label": "league_invite_credits",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 0 policies",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -12369,19 +12637,31 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261221000000_personal_invites.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.league_member_invites",
       "label": "league_member_invites",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 0 policies",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -13318,19 +13598,43 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
+            "name": "trading_schedule_in_force_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.trading_schedule_in_force",
       "label": "trading_schedule_in_force",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 1 policy",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -13340,19 +13644,43 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
+            "name": "trading_schedules_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.trading_schedules",
       "label": "trading_schedules",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 1 policy",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -13680,6 +14008,23 @@
       "kind": "client-screen",
       "source": {
         "path": "apps/mobile/app/create-league.tsx",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.crests.crestApi",
+      "label": "crestApi.ts",
+      "sublabel": "mobile/lib/crests/crestApi.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/crests/crestApi.ts",
         "line": 1
       }
     },
@@ -15229,6 +15574,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.process-weekly-matchups-window->fn.process-week-results",
+      "from": "cron.process-weekly-matchups-window",
+      "to": "fn.process-week-results",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.rank_top_movers->fn.rank-top-movers",
       "from": "cron.rank_top_movers",
       "to": "fn.rank-top-movers",
@@ -15289,6 +15646,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.snapshot-week-end-window->fn.snapshot-week-end",
+      "from": "cron.snapshot-week-end-window",
+      "to": "fn.snapshot-week-end",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.snapshot-week-start->fn.snapshot-week-start",
       "from": "cron.snapshot-week-start",
       "to": "fn.snapshot-week-start",
@@ -15296,6 +15665,18 @@
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
         "supabase/migrations/20261108000000_cron_explicit_timeouts.sql:114"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.snapshot-week-start-window->fn.snapshot-week-start",
+      "from": "cron.snapshot-week-start-window",
+      "to": "fn.snapshot-week-start",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
       ]
     },
     {
@@ -27021,7 +27402,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:287"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27037,7 +27418,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:287"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27053,7 +27434,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:235"
+        "apps/mobile/app/create-league.tsx:277"
       ],
       "via": [
         "seamInsertMember"
@@ -27069,10 +27450,85 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:208"
+        "apps/mobile/app/create-league.tsx:250"
       ],
       "via": [
         "seamInsertLeague"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.crests_awardable",
+      "from": "ui.crests.crestApi",
+      "to": "pg.crests_awardable",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('crests_awardable')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:53"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_my_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_my_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_my_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:34"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_unrevealed_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_unrevealed_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_unrevealed_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:63"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.mark_crests_revealed",
+      "from": "ui.crests.crestApi",
+      "to": "pg.mark_crests_revealed",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('mark_crests_revealed')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:79"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.set_worn_crest",
+      "from": "ui.crests.crestApi",
+      "to": "pg.set_worn_crest",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('set_worn_crest')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:93"
+      ],
+      "via": [
+        "crestRpc"
       ]
     },
     {
@@ -27084,9 +27540,9 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('validate-and-record-pick')",
       "callSites": [
-        "apps/mobile/components/game/DraftRoom.tsx:239",
-        "apps/mobile/components/game/DraftRoom.tsx:267",
-        "apps/mobile/components/game/DraftRoom.tsx:313"
+        "apps/mobile/components/game/DraftRoom.tsx:242",
+        "apps/mobile/components/game/DraftRoom.tsx:270",
+        "apps/mobile/components/game/DraftRoom.tsx:316"
       ],
       "via": [
         "seamInvoke"
@@ -27177,7 +27633,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:170"
+        "apps/mobile/lib/game/seamCalls.ts:179"
       ]
     },
     {
@@ -27190,7 +27646,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:164"
+        "apps/mobile/lib/game/seamCalls.ts:173"
       ]
     },
     {
@@ -27203,7 +27659,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:127"
+        "apps/mobile/lib/game/seamCalls.ts:136"
       ]
     },
     {
@@ -27531,7 +27987,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('leave-league')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:47"
+        "apps/mobile/lib/game/useLeaveLeague.ts:49"
       ],
       "via": [
         "seamInvoke"
@@ -27546,7 +28002,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_display_names')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:29"
+        "apps/mobile/lib/game/useLeaveLeague.ts:31"
       ],
       "via": [
         "seamRpc"
@@ -27565,8 +28021,8 @@
         "user_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:33",
-        "apps/mobile/lib/game/useLeaveLeague.ts:60"
+        "apps/mobile/lib/game/useLeaveLeague.ts:35",
+        "apps/mobile/lib/game/useLeaveLeague.ts:62"
       ]
     },
     {
@@ -27824,7 +28280,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:711"
+        "apps/mobile/lib/home/useHomeLeague.ts:714"
       ]
     },
     {
@@ -27836,7 +28292,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:694"
+        "apps/mobile/lib/home/useHomeLeague.ts:697"
       ]
     },
     {
@@ -27848,7 +28304,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:667"
+        "apps/mobile/lib/home/useHomeLeague.ts:670"
       ]
     },
     {
@@ -27915,7 +28371,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:94"
+        "apps/mobile/app/join-league.tsx:96"
       ]
     },
     {
@@ -27927,7 +28383,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:85"
+        "apps/mobile/app/join-league.tsx:87"
       ]
     },
     {
@@ -28177,7 +28633,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28195,7 +28651,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28213,7 +28669,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28231,7 +28687,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -29732,7 +30188,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:85"
+            "apps/mobile/app/join-league.tsx:87"
           ]
         },
         {
@@ -29748,7 +30204,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:94"
+            "apps/mobile/app/join-league.tsx:96"
           ]
         },
         {
@@ -30266,7 +30722,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:694",
+            "apps/mobile/lib/home/useHomeLeague.ts:697",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -30330,7 +30786,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:711",
+            "apps/mobile/lib/home/useHomeLeague.ts:714",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -30341,106 +30797,6 @@
     }
   ],
   "drift": [
-    {
-      "node": "pg._join_code_client_reset",
-      "label": "_join_code_client_reset()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._join_code_unique_across",
-      "label": "_join_code_unique_across()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.crests_awardable",
-      "label": "crests_awardable()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.member_invite_resolve",
-      "label": "member_invite_resolve()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.my_league_invite",
-      "label": "my_league_invite()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_calendar_windows",
-      "label": "trading_calendar_windows()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_schedule_in_force_touch",
-      "label": "trading_schedule_in_force_touch()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_window_status",
-      "label": "trading_window_status()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
     {
       "node": "tbl.categories",
       "label": "categories",
@@ -30502,6 +30858,26 @@
       "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
     },
     {
+      "node": "tbl.trading_schedule_in_force",
+      "label": "trading_schedule_in_force",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
+      "node": "tbl.trading_schedules",
+      "label": "trading_schedules",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
       "node": "pg._league_standings_rank_core",
       "label": "_league_standings_rank_core(p_rows jsonb, p_games jsonb)",
       "groupKey": "grants",
@@ -30554,6 +30930,26 @@
     {
       "node": "pg.market_session_status",
       "label": "market_session_status(p_now timestamp with time zone)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds(p_day date)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status(p_now timestamp with time zone)",
       "groupKey": "grants",
       "field": "grants",
       "declared": "n/a",
@@ -30734,6 +31130,26 @@
     {
       "node": "tbl.invite_preview_limits",
       "label": "invite_preview_limits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_invite_credits",
+      "label": "league_invite_credits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_member_invites",
+      "label": "league_member_invites",
       "groupKey": "policies",
       "field": "policies",
       "declared": "n/a",
@@ -31124,7 +31540,7 @@
     },
     {
       "node": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
+      "label": "_join_code_resolve(p_code text)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261221000000_personal_invites.sql:328",
       "outbound": [
@@ -31412,16 +31828,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.crests_awardable",
-      "label": "crests_awardable()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:1035",
-      "outbound": [
-        "tbl.crests"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.draft_auto_start_work_due",
       "label": "draft_auto_start_work_due()",
       "kind": "pg-function",
@@ -31526,29 +31932,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.get_my_crests",
-      "label": "get_my_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:26",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests",
-        "tbl.user_profiles"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_unrevealed_crests",
-      "label": "get_unrevealed_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:54",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.heal_account_deletions",
       "label": "heal_account_deletions(p_min_age interval, p_limit integer)",
       "kind": "pg-function",
@@ -31627,16 +32010,8 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.mark_crests_revealed",
-      "label": "mark_crests_revealed(p_crest_ids text[])",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:78",
-      "outbound": [],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.my_league_invite",
-      "label": "my_league_invite()",
+      "label": "my_league_invite(p_league_id uuid)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261221000000_personal_invites.sql:361",
       "outbound": [
@@ -31799,17 +32174,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.set_worn_crest",
-      "label": "set_worn_crest(p_crest_id text)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:106",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.user_profiles"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.start_league_draft",
       "label": "start_league_draft(p_league_id uuid, p_expect jsonb)",
       "kind": "pg-function",
@@ -31855,7 +32219,7 @@
     },
     {
       "node": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
+      "label": "trading_window_bounds(p_day date)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:164",
       "outbound": [
@@ -31868,7 +32232,7 @@
     },
     {
       "node": "pg.trading_window_status",
-      "label": "trading_window_status()",
+      "label": "trading_window_status(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:203",
       "outbound": [
@@ -32008,6 +32372,14 @@
       },
       {
         "surface": "client",
+        "name": "crestRpc",
+        "file": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 28,
+        "kind": "forwarder:rpc",
+        "detail": "argument 0 is the RPC name"
+      },
+      {
+        "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
         "line": 44,
@@ -32018,7 +32390,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 159,
+        "line": 168,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -32026,7 +32398,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 167,
+        "line": 176,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -32034,7 +32406,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 118,
+        "line": 127,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -32042,7 +32414,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 88,
+        "line": 97,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -32050,7 +32422,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 173,
+        "line": 182,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -32066,7 +32438,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 124,
+        "line": 133,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -32093,66 +32465,6 @@
   },
   "unverified": [
     {
-      "scope": "pg.trading_schedule_in_force_touch",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_window_bounds",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_window_status",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_calendar_windows",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_unique_across",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_client_reset",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_resolve",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.my_league_invite",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.member_invite_resolve",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.crests_awardable",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -32160,30 +32472,6 @@
     },
     {
       "scope": "tbl.notification_log",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.trading_schedules",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.trading_schedule_in_force",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.league_member_invites",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.league_invite_credits",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
       "resolve": "Re-capture the snapshot."
@@ -32281,13 +32569,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 433,
-    "edges": 1035,
+    "nodes": 437,
+    "edges": 1043,
     "flows": 7,
-    "drift": 53,
-    "driftHigh": 10,
-    "deadCode": 98,
-    "unverified": 31
+    "drift": 49,
+    "driftHigh": 0,
+    "deadCode": 93,
+    "unverified": 17
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -32317,22 +32605,22 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:85 -> preview-league",
-      "apps/mobile/app/join-league.tsx:94 -> join-league",
+      "apps/mobile/app/join-league.tsx:87 -> preview-league",
+      "apps/mobile/app/join-league.tsx:96 -> join-league",
       "apps/mobile/app/league-settings.tsx:300 -> draft-control (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:239 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:267 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:313 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
       "apps/mobile/lib/game/useDraftAutoStart.ts:158 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useDraftAutoStart.ts:89 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:47 -> leave-league (via seamInvoke)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:694 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:711 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:697 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:714 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -32379,6 +32667,11 @@
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
+      "apps/mobile/lib/crests/crestApi.ts:34 -> get_my_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:53 -> crests_awardable (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:63 -> get_unrevealed_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:79 -> mark_crests_revealed (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:93 -> set_worn_crest (via crestRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",
@@ -32386,13 +32679,13 @@
       "apps/mobile/lib/game/useLeagueHistory.ts:26 -> get_league_history (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:49 -> get_home_league (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:64 -> league_standings_ranked (via seamRpc)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:29 -> get_league_display_names (via seamRpc)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:31 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/game/useRenewalRoster.ts:56 -> get_renewal_roster (via seamRpc)",
       "apps/mobile/lib/game/useSeasonPlayoffs.ts:30 -> get_season_matchups (via seamRpc)",
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:667 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:670 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
@@ -32490,17 +32783,17 @@
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> drafts.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> trades.select (via useRosterData)",
-      "apps/mobile/app/create-league.tsx:208 -> leagues.insert (via seamInsertLeague)",
-      "apps/mobile/app/create-league.tsx:235 -> league_members.insert (via seamInsertMember)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:250 -> leagues.insert (via seamInsertLeague)",
+      "apps/mobile/app/create-league.tsx:277 -> league_members.insert (via seamInsertMember)",
+      "apps/mobile/app/create-league.tsx:287 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:287 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
       "apps/mobile/app/league-settings.tsx:330 -> leagues.update (via seamUpdateLeague)",
       "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
       "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/matchup-week.tsx:72 -> categories.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> trades.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> categories.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> categories.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> drafts.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> league_draft_slots.select (via useRosterData)",
@@ -32522,9 +32815,9 @@
       "apps/mobile/lib/categoryData.ts:138 -> league_draft_slots.insert",
       "apps/mobile/lib/categoryData.ts:145 -> league_draft_slots.select",
       "apps/mobile/lib/categoryData.ts:65 -> categories.select",
-      "apps/mobile/lib/game/seamCalls.ts:127 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:164 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:170 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:136 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:173 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:179 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
@@ -32537,8 +32830,8 @@
       "apps/mobile/lib/game/useFinalLineups.ts:53 -> week_snapshots.select",
       "apps/mobile/lib/game/useFinalLineups.ts:63 -> trades.select",
       "apps/mobile/lib/game/useFinalOutcome.ts:39 -> matchups.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:33 -> league_members.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:60 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:35 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:62 -> league_members.select",
       "apps/mobile/lib/game/useMemberSnapshots.ts:38 -> week_snapshots.select",
       "apps/mobile/lib/game/useQueueQuotes.ts:78 -> symbols.select",
       "apps/mobile/lib/game/useRosterData.ts:54 -> league_draft_slots.select",
@@ -32766,6 +33059,7 @@
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
+      "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
       "seamInsertLeague seam-stub apps/mobile/lib/game/seamCalls.ts",
       "seamInsertMember seam-stub apps/mobile/lib/game/seamCalls.ts",
@@ -33019,6 +33313,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164"
+    "dbSnapshot": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6"
   }
 }

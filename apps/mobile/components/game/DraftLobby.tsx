@@ -35,6 +35,7 @@ export function DraftLobby({ data, myUserId, draftDate, rounds, now, showCountdo
   if (!lobbyDraws(showCountdown, card)) return null; // nothing to draw: no empty View holding a gap slot
   const yourPicks = order && seat > 0 ? mySnakePicks(seat, order.length, rounds).slice(0, 3) : [];
   const nameOf = (id: string) => data.members.find((m) => m.userId === id)?.displayName ?? '';
+  const crestOf = (id: string) => data.members.find((m) => m.userId === id)?.crestId ?? null;
 
   return (
     <View style={styles.stack}>
@@ -68,7 +69,7 @@ export function DraftLobby({ data, myUserId, draftDate, rounds, now, showCountdo
           <View style={styles.order}>
             {/* Standings' ManagerRow itself, its order kind (the seat, the avatar, the name). */}
             {order.map((id, i) => (
-              <ManagerRow key={id} kind="order" rank={i + 1} name={nameOf(id)} isYou={id === myUserId} />
+              <ManagerRow key={id} kind="order" rank={i + 1} name={nameOf(id)} crestId={crestOf(id)} isYou={id === myUserId} />
             ))}
           </View>
         </View>
