@@ -345,6 +345,80 @@ Deno.test('claim_won: sent on the run\'s own Eastern day only ("the next morning
   assertEquals(easternDate(new Date('2026-07-01T03:59:00Z')), '2026-06-30'); // EDT
 });
 
+// 20261219000000 (trading-hours switch, PR 2): a claim's run_date is its TRADING DAY. The push is
+// dropped only when the Eastern date of now is LATER than run_date, no longer when it merely differs.
+
+/** The UTC instant of an Eastern wall-clock time on `date` (EST or EDT, whichever the day has). */
+function etInstant(date: string, hh: number, mm: number): Date {
+  const [y, m, d] = date.split('-').map(Number);
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  for (const off of [4, 5]) {
+    const c = new Date(Date.UTC(y, m - 1, d, hh + off, mm));
+    if (easternDate(c) === date && hour.format(c) === `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`) return c;
+  }
+  throw new Error(`no ET instant ${date} ${hh}:${mm}`);
+}
+
+Deno.test('claim_won: under regular the "not later than" check answers exactly as "equals" did, at every instant a won claim can be pushed', () => {
+  // A won claim exists only after its run, which under `regular` is at its run date's 9:30 ET open.
+  // Every weekday of a 13.5-month span (both clock changes inside it), every 15 minutes from the
+  // run to four days later: the new decision equals the old rule (send iff the Eastern date of now
+  // EQUALS run_date) at every instant.
+  let compared = 0, sent = 0;
+  for (let t = Date.UTC(2026, 9, 26); t <= Date.UTC(2027, 11, 10); t += 864e5) {
+    const runDate = new Date(t).toISOString().slice(0, 10);
+    const dow = new Date(t).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    const run = etInstant(runDate, 9, 30).getTime();
+    for (let now = run; now <= run + 4 * 864e5; now += 15 * 60_000) {
+      const f = claimFacts({ claim: { run_date: runDate }, now: new Date(now) });
+      const oldSend = easternDate(f.now) === runDate;
+      const d = decideClaimWon(f);
+      assertEquals(d.send, oldSend, `${runDate} @ ${new Date(now).toISOString()}`);
+      if (!d.send) assertEquals(d, { send: false, outcome: 'superseded' });
+      compared++;
+      if (d.send) sent++;
+    }
+  }
+  assertEquals(compared > 100_000 && sent > 10_000, true, `${compared} compared, ${sent} sent`);
+});
+
+Deno.test('claim_won: under extended, Monday\'s run at Sunday 21:00 pushes that evening; still never later than the run date', () => {
+  const monday = '2026-12-07';
+  const at = (date: string, hh: number, mm: number) => decideClaimWon(claimFacts({ claim: { run_date: monday }, now: etInstant(date, hh, mm) }));
+  // Sunday 21:05 ET: Monday's window opened at 21:00, the run filled the claim. "Equals" dropped it.
+  assertEquals(at('2026-12-06', 21, 5).send, true);
+  assertEquals(easternDate(etInstant('2026-12-06', 21, 5)) === monday, false, 'the old rule would have dropped it');
+  assertEquals(at('2026-12-06', 23, 59).send, true);
+  assertEquals(at('2026-12-07', 0, 0).send, true);
+  assertEquals(at('2026-12-07', 23, 59).send, true);
+  // Tuesday: later than the run date, too late as before.
+  assertEquals(at('2026-12-08', 0, 0), { send: false, outcome: 'superseded' });
+  assertEquals(at('2026-12-10', 12, 0), { send: false, outcome: 'superseded' });
+});
+
+Deno.test('claim_won: a run_date that is not an ISO date is refused (fail closed, as "equals" was)', () => {
+  for (const bad of ['', '2026-11-2', '2026/11/24', 'zzzz', ' 2026-11-24', '2026-11-24T00:00:00Z', null, undefined, 20261124]) {
+    assertEquals(decideClaimWon(claimFacts({ claim: { run_date: bad as unknown as string } })), { send: false, outcome: 'superseded' }, String(bad));
+  }
+  // ... while the well-formed run date of the same claim is sent (the refusal is the shape, nothing else).
+  assertEquals(decideClaimWon(claimFacts()).send, true);
+});
+
+Deno.test('claim_won: an unpadded or short-year run_date is refused, so string order can never send a stale push', () => {
+  // String comparison is date order ONLY for zero-padded YYYY-MM-DD. '2026-12-10' > '2026-12-3' is
+  // FALSE, so a looser shape (e.g. /^\d{2,4}-\d{1,2}-\d{1,2}$/) would SEND a push a week late.
+  const later = etInstant('2026-12-10', 12, 0);
+  for (const bad of ['2026-12-3', '2026-1-03', '2026-1-3', '26-12-03', '026-12-03', '20261-12-03', '2026-012-03', '2026-12-003']) {
+    assertEquals(decideClaimWon(claimFacts({ claim: { run_date: bad }, now: later })), { send: false, outcome: 'superseded' }, bad);
+  }
+  // On the run day itself too: the shape alone refuses it.
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-11-3' }, now: etInstant('2026-11-03', 9, 31) })), { send: false, outcome: 'superseded' });
+  // Control: the padded date, a week later, is refused by the day check; on its day it is sent.
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-12-03' }, now: later })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-12-03' }, now: etInstant('2026-12-03', 9, 31) })).send, true);
+});
+
 Deno.test('claim_won: a cash-paid fill is the approved line with the sale cut, and nothing else', () => {
   const d = decideClaimWon(claimFacts({ claim: { funded_by: 'cash', sell_symbol: null } }));
   assertEquals(d, {

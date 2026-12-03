@@ -607,7 +607,8 @@ async function suite(t: Deno.TestContext, clock: { set(iso: string): void }) {
 
     // Mon 2027-02-01 21:05 ET: regular is closed (after hours); extended's Tuesday window opened 5 minutes ago.
     clock.set('2027-02-02T02:05:00Z');
-    // A pending claim dated on or before the session the hold judges (Monday under extended's v_date).
+    // A pending claim dated on or before the day the hold judges (under extended, from 20261219000000,
+    // the open window's trading day: Tuesday; Monday's claim is on or before it either way).
     await q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XE', 'cash', '2027-02-01')`, [L, A]);
 
     assertEquals(await mkt(), { status: 'closed', reason: 'after_hours' });
