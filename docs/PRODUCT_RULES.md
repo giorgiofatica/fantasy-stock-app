@@ -2967,6 +2967,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the mark drawn inside the app is two grey bars with the tallest in the accent colour
       (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
       Which of the two he means is for him to say on the drawing.
+    - **The logo's colours are the app icon's (A)** (the same day, the same chat; typed
+      in answer to the Design Lead's board `#call-crest-standard`, which drew the standard
+      crest both ways beside one crest of every other kind, in Light, Dark and grey: "A").
+      A: the three bars in the app icon's green to teal on a white shield, with no gold
+      rim. B (the in-app mark: two grey bars and the tallest in the accent colour, on the
+      surface colour) was not picked. The board found that B's accent bar in Light is
+      nearly the shade of the blue that means "you", and that in grey A still stands apart
+      as the only white shield. The Design Lead and the Planner recommended A.
+      - Told to him with the options, and not objected to: on white the shortest green
+        bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
+        darken it a touch. He was shown A as drawn, so a darker green is shown to him
+        before it stands.
     - Still his to decide: whether "a friend joined" stays as it is. (The names are
       below.)
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
