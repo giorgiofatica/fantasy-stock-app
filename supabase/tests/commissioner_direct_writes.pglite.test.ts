@@ -440,6 +440,11 @@ Deno.test({
             // NEW id up and finds no league, so RLS refuses a changed id on its own. The line stays as
             // the readable refusal and the second layer.
             await assertRejects(attack, Error, 'row-level security');
+          } else if (col === 'invite_code') {
+            // EQUIVALENT mutant since 20261221000000 (personal invites): _join_code_client_reset refuses a
+            // client's change of the code on its own, with the same message, so the code never depends on
+            // this trigger's order against the across-tables one. This line stays as the first layer.
+            await assertRejects(attack, Error, `${SERVER_ONLY}: only the server writes these league columns (invite_code)`);
           } else {
             assertEquals((await attack()).length, 1, `${col} got through with its line removed`);
           }

@@ -44,7 +44,7 @@ export interface PreviewLeagueBody {
     num_weeks: number | null;
     draft_date: string | null;
     draft_status: string;
-    /** The commissioner's username, or null (Onboarding W3, decision 7). The only person ever named here. */
+    /** The inviter's username (the owner of a member's code), or null (decision 7; personal invites 2026-12-03). The only person ever named here. */
     inviter: string | null;
   };
 }

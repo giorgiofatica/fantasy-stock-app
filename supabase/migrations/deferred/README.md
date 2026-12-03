@@ -6,7 +6,7 @@ Supabase CLI applies only the timestamped `.sql` files directly in
 Do **not** move a file back to the parent directory until its stated precondition
 is met.
 
-**Currently held:** 1 file (see *Held* below): `20261116000002_revoke_anon_default_grants.sql` (a PROPOSAL awaiting Giorgio's go-ahead).
+**Currently held:** 2 files (see *Held* below): `20261116000002_revoke_anon_default_grants.sql` (a PROPOSAL awaiting Giorgio's go-ahead) and `20261222000000_recruiter_switch_on.sql` (personal invites, workstream 4: waits on the app build that knows Recruiter).
 
 ## How to use it
 
@@ -52,6 +52,31 @@ of exposing the function. Tested: `supabase/tests/revoke_anon_default_grants.pgl
 **After applying:** run the header's three checks (no anon table/sequence
 privilege, no anon-callable function, the default-privilege rules), then the
 signed-in app end to end and a signed-out `GET /rest/v1/<table>` → 401/42501.
+
+### `20261222000000_recruiter_switch_on.sql` — personal invites, workstream 4 (switch Recruiter on)
+
+One statement: `update public.crests set awardable = true where id = 'friend_joined';`. The award path
+(`crest_award_sweep` step 2b, from `league_invite_credits`) shipped switched off in
+`20261221000000_personal_invites.sql`; this flag is the only thing that turns it on. Spec:
+`docs/plans/2026-12-03-personal-invites-build-spec.md` section 5.
+
+**Precondition:** an app build that knows Recruiter (name, icon, both lines), reads
+`crests_awardable`, and shares each member's own code is out. The lines are "A friend joined from
+your invite." when held and "Have a friend join from your invite." when locked (approved 2026-12-03).
+Without the last part the crest would show locked while only a takeover link could earn it. Prove it
+by the build: its build number, and its commit containing (1) the Recruiter entry in the app's crest
+list, (2) the `supabase.rpc('crests_awardable')` read that shows Recruiter only when the answer contains
+`friend_joined`, and (3) Share sending `my_league_invite`'s code in all four places.
+Also: `20261221000000` is applied
+(`SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261221000000';`).
+
+**Promote:** `git mv` it into `supabase/migrations/` under a timestamp newer than the newest applied
+version, `db push` as a HUMAN ACTION.
+
+**After applying (by data):** `SELECT awardable FROM public.crests WHERE id = 'friend_joined';` is
+`t`; after the next sweep (or `SELECT public.crest_award_sweep() -> 'recruiter';`, never
+`{"error": ...}`), the number of `friend_joined` holdings equals the number of distinct live inviters
+in `league_invite_credits` (the queries are in the file's header).
 
 ## History
 
