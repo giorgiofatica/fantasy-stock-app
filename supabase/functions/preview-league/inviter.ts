@@ -1,8 +1,10 @@
-// The commissioner's username for preview-league's `inviter` field (Onboarding W3, plan decision 7).
+// The inviter's username for preview-league's `inviter` field (Onboarding W3, plan decision 7).
 //
 // Giorgio, 2026-10-14: the invite page and the link-arrival preview read "{Roberto} invited you to {league}";
 // "the inviter only; nobody else". This is the ONLY profile read in preview-league: one username, by the
-// commissioner's id, for a code that already resolved to a league. It is kept out of index.ts on purpose, so
+// inviter's id, for a code that already resolved to a league. Since personal invites (2026-12-03) the inviter
+// is the owner of a member's code (read from the code's row by the database), and only that kind of code
+// names anyone. It is kept out of index.ts on purpose, so
 // supabase/tests/preview_league_names_nobody.test.ts can keep proving the handler itself looks nobody up.
 // (The no-session function invite-preview reads the same single column inside its SQL.)
 
@@ -17,13 +19,13 @@ export function cleanUsername(v: unknown): string | null {
 
 /**
  * `read` fetches the `username` column of ONE user_profiles row (RLS-bypassing; the caller supplies it).
- * Commissioner ids that are not uuids (bots are 'bot-N') have no profile and never reach the read. Any read
+ * Ids that are not uuids (bots are 'bot-N') have no profile and never reach the read. Any read
  * failure is a null inviter, not an error: the preview still works without the name.
  */
-export async function lookupInviter(commissionerId: unknown, read: (id: string) => Promise<unknown>): Promise<string | null> {
-  if (typeof commissionerId !== 'string' || !UUID.test(commissionerId)) return null;
+export async function lookupInviter(inviterId: unknown, read: (id: string) => Promise<unknown>): Promise<string | null> {
+  if (typeof inviterId !== 'string' || !UUID.test(inviterId)) return null;
   try {
-    return cleanUsername(await read(commissionerId));
+    return cleanUsername(await read(inviterId));
   } catch {
     return null;
   }

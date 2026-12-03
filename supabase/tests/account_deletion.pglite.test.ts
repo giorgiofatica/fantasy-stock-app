@@ -73,6 +73,8 @@ function undo(body: string, pairs: [string, string][]): string {
 // later: re-created again on top of `mine` by a later feature, whose own suite diffs that pair
 // (20261216000001, crests: crests_security.pglite.test.ts and crests_freeze_body.test.ts).
 const CRESTS_FREEZE = '20261216000001_crests_worn_and_freeze.sql';
+// 20261221000000 (personal invites: personal_invites_bodies.test.ts diffs its re-creations).
+const PERSONAL_INVITES = '20261221000000_personal_invites.sql';
 const RECREATED: { fn: string; mine: string; source: string; later?: string }[] = [
   { fn: 'league_members_freeze_leaver', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },
   { fn: 'league_participant_display_name', mine: '20261125000001_deleted_seat_and_label.sql', source: '20261119000000_frozen_leaver_names.sql', later: CRESTS_FREEZE },
@@ -81,7 +83,8 @@ const RECREATED: { fn: string; mine: string; source: string; later?: string }[] 
   { fn: 'renew_league', mine: '20261125000002_deleted_seat_guards.sql', source: '20261115000003_run_it_back_rpcs.sql' },
   { fn: 'leave_league', mine: '20261125000004_leave_before_draft_shared.sql', source: '20261110000001_leave_league_transfer_first.sql' },
   { fn: 'enforce_league_draft_order_rows', mine: '20261125000006_take_over_team.sql', source: '20261013000000_draft_order_modes.sql' },
-  { fn: 'invite_preview_lookup', mine: '20261125000008_takeover_codes_not_join_codes.sql', source: '20261124000000_invite_preview.sql' },
+  { fn: 'invite_preview_lookup', mine: '20261125000008_takeover_codes_not_join_codes.sql', source: '20261124000000_invite_preview.sql',
+    later: PERSONAL_INVITES },
 ];
 
 Deno.test('account deletion: each re-created function supersedes exactly its latest source', async () => {
@@ -96,9 +99,10 @@ Deno.test('account deletion: each re-created function supersedes exactly its lat
   // join_league_by_code is defined without the schema prefix.
   const joins: string[] = [];
   for (const f of files) if (/create or replace function (public\.)?join_league_by_code\(/.test(await readMigration(f))) joins.push(f);
-  // 20261128000000 re-creates it again on top of 20261125000008 (its own suite diffs that pair).
-  assertEquals(joins.slice(-3), ['20261123000000_join_refuses_once_room_opens.sql', '20261125000008_takeover_codes_not_join_codes.sql',
-    '20261128000000_reconfirm_clears_at_four.sql']);
+  // 20261128000000 re-creates it again on top of 20261125000008 (its own suite diffs that pair), and
+  // 20261221000000 on top of that (personal_invites_bodies.test.ts diffs that pair).
+  assertEquals(joins.slice(-4), ['20261123000000_join_refuses_once_room_opens.sql', '20261125000008_takeover_codes_not_join_codes.sql',
+    '20261128000000_reconfirm_clears_at_four.sql', PERSONAL_INVITES]);
 });
 
 Deno.test('account deletion: re-created bodies differ from their source ONLY by the marked change', async () => {
