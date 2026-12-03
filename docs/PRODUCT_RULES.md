@@ -1508,8 +1508,42 @@ building anything, and don't reopen a rule without him.
     - How the rule is kept, and it is the Planner's design: scoring has no setting of its
       own. The week's start and end are taken from the same window the trade gate reads, so
       the two cannot be set apart; a test fails if they ever differ.
+  - **Prices in the added hours: start on what we have (A)** (2026-12-03; typed in the
+    Planner's chat: "A"). He was shown what three read-only measuring runs found on the
+    present supplier's free plan (run by him on 2026-12-02 and 03, just after the close,
+    after 8:00 PM and at 1:24 AM Eastern, on ten stocks), then one drawing of two options
+    for a Sunday at 11:00 PM Eastern, and a table.
+    - What the runs found, as told to him: a heavily traded stock has a live buy and sell
+      quote all night, seconds old and a few cents apart, while its actual trades arrive 15
+      minutes late; a rarely traded stock has no overnight trade on any feed we can reach
+      (two of the four tested have never had one) and its quotes are hours old and far
+      apart; the feed the app uses today stops around 4:45 PM Eastern; live trades from
+      every exchange need the supplier's paid plan, whose terms are personal use.
+    - **A, picked:** the app follows the longer hours on the present supplier and plan,
+      once the price work is built. Overnight, a heavily traded stock shows a live price
+      worked out from its buy and sell quotes and can be bought and sold. A rarely traded
+      stock shows its last real trade, and buying and selling it waits until it has a live
+      price. The week's start and end are scored from real trades on every exchange, read
+      after the close (the 15-minute delay has passed by then). No monthly cost.
+    - **B, not picked:** stay on 9:30 to 4:00 until a full-market supplier is signed.
+    - Told to him with the options, and not objected to:
+      1. A does not meet his rule of 2026-11-18 (Scoring and standings: no refusal because
+         the app has no price) for a rarely traded stock overnight. Under A such a stock
+         waits. The Planner's reading, given as a reading: that mirrors the real market,
+         where nobody is selling that stock at 11:00 PM.
+      2. 4:00 to 9:30 AM Eastern is not measured. A depends on a live quote existing then
+         too, so one more run in that stretch comes before the price work is built.
+      3. A does not replace the feed he picked on 2026-11-18 (a calculated price for every
+         stock). That is still needed before launch, and the enquiry, when he sends it,
+         should also ask whether the feed covers the overnight hours. "No fresh price, no
+         trade" stays as a safety net under any feed.
+    - **Not asked, and not decided by this pick:** the words a manager sees on a stock
+      that is waiting, and on a price worked out from quotes (the Design Lead's boards);
+      how close together the two quotes must be, and how fresh, to count as a live price
+      (the Planner's to propose in the price spec); the day of the switch; any supplier, any
+      payment, any contact with a supplier.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
-    (server work approved to build, 2026-12-02).
+    (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
