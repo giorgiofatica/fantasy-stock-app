@@ -5,6 +5,7 @@ import { Tabs } from 'expo-router';
 
 import { motion } from '@/constants/tokens';
 import { useTheme } from '@/components/sp/ThemeProvider';
+import { CrestRevealHost } from '@/components/crests/CrestRevealHost';
 import { ShellTabBar } from '@/components/shell/ShellTabBar';
 import { useMotion } from '@/components/sp/motion';
 import { consumeSignInEntrance } from '@/lib/shell/signInTransition';
@@ -75,6 +76,8 @@ export default function TabLayout() {
         <Tabs.Screen name="stocks" options={{ title: 'Stocks' }} />
         <Tabs.Screen name="draft" options={{ href: null }} />
       </Tabs>
+      {/* A crest earned after the first league is revealed here (components/crests/CrestRevealHost.tsx). */}
+      <CrestRevealHost />
     </Animated.View>
   );
 }

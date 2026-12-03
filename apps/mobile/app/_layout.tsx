@@ -396,6 +396,7 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
                 <Stack.Protected guard={!needsUsername}>
                   <Stack.Screen name="(tabs)" options={crossfade} />
                   <Stack.Screen name="profile" />
+                  <Stack.Screen name="crests" />
                   <Stack.Screen name="username" />
                   <Stack.Screen name="appearance" />
                   <Stack.Screen name="change-password" />

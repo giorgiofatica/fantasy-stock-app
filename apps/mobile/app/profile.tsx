@@ -4,6 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { AuthScaffold } from '@/components/shell/AuthScaffold';
 import { HowItWorksSheet } from '@/components/shell/HowItWorksSheet';
 import { ProfileView } from '@/components/shell/ProfileView';
+import { crestCountLabel } from '@/lib/crests/holdings';
+import { useMyCrests } from '@/lib/crests/myCrestsStore';
 import { useSession } from '@/lib/SessionProvider';
 import { profileBackLabel } from '@/lib/shell/profileBack';
 
@@ -11,6 +13,7 @@ import { profileBackLabel } from '@/lib/shell/profileBack';
 export default function ProfileScreen() {
   const { user, username, signOut } = useSession();
   const [howItWorks, setHowItWorks] = useState(false);
+  const { mine, loaded } = useMyCrests();
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   return (
     <AuthScaffold back={{ label: profileBackLabel(from), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}>
@@ -22,6 +25,9 @@ export default function ProfileScreen() {
         onAppearance={() => router.push('/appearance')}
         onHowItWorks={() => setHowItWorks(true)}
         onSignOut={signOut}
+        wornCrest={mine.worn}
+        crestCount={loaded ? crestCountLabel(mine) : null}
+        onCrests={() => router.push('/crests')}
         onDeleteAccount={() => router.push('/delete-account')}
       />
       <HowItWorksSheet visible={howItWorks} onClose={() => setHowItWorks(false)} />

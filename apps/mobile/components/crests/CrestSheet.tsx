@@ -1,0 +1,149 @@
+/* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { space } from '@/constants/tokens';
+import { CrestMark } from '@/components/crests/CrestMark';
+import { Button } from '@/components/sp/Button';
+import { Icon } from '@/components/sp/Icon';
+import { Sheet, SheetBody } from '@/components/sp/Sheet';
+import { Text } from '@/components/sp/Text';
+import { useTheme } from '@/components/sp/ThemeProvider';
+import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
+import { earnedDateLabel, type CrestTile } from '@/lib/crests/holdings';
+
+// Crests: the info for one crest, a sheet from the bottom over the dimmed Crests screen (his pick "A", 2026-12-03; board
+// docs/design/screens/crest-info-1130.jsx). The crest large, its kind, its name, why the manager has it (or what earns it,
+// grey, when locked) and when, then the button: "Wear" on a held crest that is not worn, "Wearing" in place of the button
+// on the worn one, nothing on a locked one. It closes with the x, a swipe down or a tap above it, at once.
+//
+// Wearing is a step inside the sheet: Wear asks the server and the sheet then says "Wearing". A refused Wear leaves the sheet as
+// it was (the words for a failure are not approved, so none is drawn).
+
+/** The sheet's own text caps. The crest's name is the standout; the rest wraps rather than grows past it. */
+const NAME_MAX_SCALE = 1.6;
+const BODY_MAX_SCALE = 2;
+const CREST_SIZE = 104;
+
+export interface CrestSheetProps {
+  /** The tapped crest; null when the sheet is closed. Kept through the close so the content does not flash empty. */
+  tile: CrestTile | null;
+  visible: boolean;
+  onClose: () => void;
+  onClosed?: () => void;
+  /** Wears the crest; resolves true only if the server accepted it. */
+  onWear: (tile: CrestTile) => Promise<boolean>;
+  /** The date's "now", for the year rule; the device's clock by default. */
+  now?: Date;
+}
+
+export function CrestSheet({ tile, visible, onClose, onClosed, onWear, now }: CrestSheetProps) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [wearing, setWearing] = useState(false);
+
+  const wear = async () => {
+    if (!tile || wearing) return;
+    setWearing(true);
+    try {
+      await onWear(tile);
+    } finally {
+      setWearing(false);
+    }
+  };
+
+  const def = tile?.def;
+  const line = tile && def ? crestLine(def.id, tile.held) : null;
+  const when = tile?.held ? earnedDateLabel(tile.earnedAt, now) : null;
+
+  let footer = null;
+  if (tile?.held) {
+    footer = tile.worn ? (
+      <View style={styles.wearingBox} accessible accessibilityLabel="Wearing">
+        <Text variant="headline" color={colors.youText} maxFontSizeMultiplier={BODY_MAX_SCALE}>
+          Wearing
+        </Text>
+      </View>
+    ) : (
+      <Button label="Wear" status={wearing ? 'loading' : 'idle'} onPress={wear} fullWidth testID="crest-wear" />
+    );
+  }
+
+  return (
+    <Sheet visible={visible} onClose={onClose} onClosed={onClosed}>
+      <SheetBody
+        footer={footer}
+        footerStyle={styles.footer}
+        contentContainerStyle={[styles.body, { paddingBottom: footer ? space[3] : Math.max(insets.bottom, space[5]) + space[3] }]}
+      >
+        <View style={styles.closeRow}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={6} style={styles.close} testID="crest-sheet-close">
+            <View style={[styles.closeDisc, { backgroundColor: colors.inset }]}>
+              <Icon name="close" size="callout" tone="text" />
+            </View>
+          </Pressable>
+        </View>
+        {tile && def ? (
+          <View style={styles.centre}>
+            <CrestMark id={def.id} size={CREST_SIZE} locked={!tile.held} />
+            <Text variant="tag" tone="secondary" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
+              {KIND_HEADING[def.kind]}
+            </Text>
+            <Text variant="title" accessibilityRole="header" numberOfLines={0} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.centred}>
+              {def.name}
+            </Text>
+            {line ? (
+              <Text variant="body" numberOfLines={0} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
+                {line}
+              </Text>
+            ) : null}
+            {when ? (
+              <Text variant="callout" tone="secondary" numberOfLines={0} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
+                {when}
+              </Text>
+            ) : null}
+          </View>
+        ) : null}
+      </SheetBody>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: {
+    paddingHorizontal: space[6],
+    paddingTop: space[3],
+    gap: space[3],
+  },
+  footer: {
+    paddingHorizontal: space[6],
+  },
+  closeRow: {
+    flexDirection: 'row',
+  },
+  close: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  closeDisc: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centre: {
+    alignItems: 'center',
+    gap: space[3],
+  },
+  centred: {
+    textAlign: 'center',
+  },
+  wearingBox: {
+    minHeight: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

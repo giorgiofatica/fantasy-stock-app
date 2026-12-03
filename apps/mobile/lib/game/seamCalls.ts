@@ -13,6 +13,7 @@ import { markFixtureAnswer } from './renewalFixture';
 import { draftRoomClockRead, parseDraftRoomVariant, roomVariantAfterAutoPick } from './seamRoom';
 import { FIXTURE_TAKEOVER_CODE, parseTakeoverFixture, seatify, takeoverFixtureFor, takeoverInviteFixture } from './seamAccountDeletion';
 import { pendingTakeover } from '../invite/pendingTakeoverStore';
+import { createCrestFixtureState, crestFixtureRpc, parseCrestFixture, withFixtureCrests } from '../crests/crestFixture';
 import { parseStocksKnob, seamStocksRead, seamStockPrices, seamListPreview, seamTickerQuote, seamTopMoversRead, seamWatchlistRead, seamWatchlistWrite } from '../stocks/seamStocks';
 
 /** DEV captures (account deletion): the seat reads as the label (EXPO_PUBLIC_DELETED_SEAT=1) and the takeover answers (EXPO_PUBLIC_TAKEOVER_FIXTURE). Seam only. */
@@ -21,6 +22,11 @@ const TAKEOVER_FIXTURE = SEAM_ON ? parseTakeoverFixture(process.env.EXPO_PUBLIC_
 // The knob raises the REAL pending-takeover store once per launch; the root layout then opens the real landing.
 // The shared https link previews by itself; only 'tap' captures the SCHEME origin (a link that waits for the person's tap).
 if (TAKEOVER_FIXTURE) pendingTakeover.capture(FIXTURE_TAKEOVER_CODE, TAKEOVER_FIXTURE === 'tap' ? 'scheme' : 'https');
+
+/** DEV captures (crests): EXPO_PUBLIC_CREST_FIXTURE answers the four crest reads in memory and puts a crest beside every fixture manager
+ * (lib/crests/crestFixture.ts). Seam only. */
+const CREST_FIXTURE = SEAM_ON ? parseCrestFixture(process.env.EXPO_PUBLIC_CREST_FIXTURE) : null;
+const crestState = CREST_FIXTURE ? createCrestFixtureState(CREST_FIXTURE) : null;
 
 /** EXPO_PUBLIC_DRAFT_ROOM_FIXTURE: how far the board's draft has gone (seamRoom.ts).
  * 'turn_arrives' moves on once, when the room's auto-pick backstop reaches the seam. */
@@ -59,6 +65,10 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
     // DRAFT_ROOM_FIXTURE=loading: the room's clock read never answers, so its skeleton stays up for the capture.
     if (name === 'get_draft_clock' && draftRoomClockRead(roomVariant) === 'pending') return new Promise<never>(() => {});
     if (name === 'create_takeover_invite') return takeoverInviteFixture();
+    if (crestState) {
+      const c = crestFixtureRpc(crestState, name, args);
+      if (c) return { ...c, count: null, status: c.error ? 400 : 200, statusText: 'fixture' };
+    }
     if (name === 'get_league_available_stocks') {
       // The Stocks list: the catalogue's page, or (knobs) a read that never answers / fails / answers nothing.
       const read = seamStocksRead(args, STOCKS_KNOB);
@@ -83,7 +93,7 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
     // An answer moves the fixture roster's caller, as the real roster would.
     if (f && name === 'respond_to_renewal') markFixtureAnswer(args.p_response);
     if (f && name === 'set_draft_queue') seamStoredQueue = Array.isArray(args.p_symbols) ? (args.p_symbols as string[]).slice() : [];
-    if (f) return seatify(f, DELETED_SEAT);
+    if (f) return seatify(crestState ? withFixtureCrests(f, crestState) : f, DELETED_SEAT);
   }
   return supabase.rpc(name, args);
 }
