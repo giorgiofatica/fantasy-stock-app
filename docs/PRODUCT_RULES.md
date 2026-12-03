@@ -3186,9 +3186,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       earned date and "Wear" are the same, and a tap skips the turn-over. The Design Lead
       and the Planner recommended B. This is how point 4 of "The shape of crests" (11-25; "Each
       unlock gets its own reveal") looks for a crest earned after sign-up; the sign-up
-      crest's reveal ("the tick turns over") is unchanged. When it may play (never over
-      the draft room, an open sheet, or a trade or claim in progress) is a separate
-      question, not yet put to him.
+      crest's reveal ("the tick turns over") is unchanged. When it may play was put to
+      him as a separate question; see the next rule.
+    - **The crest sheet never opens by itself over the draft room, an open sheet, or a
+      trade or claim in progress; it waits until the manager is next on Home, League or
+      Profile, then opens once** (2026-12-03; the same chat, on one picture of three whole
+      phones from the same board, "In the draft room: it waits", "A sheet is open: it
+      waits", "Next on Home: it plays, once", and asked "Yes to this rule, or do you want
+      it to open right away wherever the manager is?": "yes"). The rule was the Design
+      Lead's proposal; the Planner recommended yes. Opening right away wherever the
+      manager is was not picked. This narrows point 4 of "The shape of crests" ("the next
+      time the app is opened after it is earned"): the next time the manager is on one
+      of those three screens with nothing open over it.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
