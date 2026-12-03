@@ -3039,6 +3039,42 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       reading of 2026-11-30 above ("more than the general rule where the record has it,
       such as the league and the week or season it was earned in"). The date a crest was
       earned, drawn on its own under the line, was not spoken to.
+    - **The lines, approved** (the same day, the same chat; on a table of fixed lines,
+      one for a crest the manager holds and one for a locked crest: "yes to all"). As
+      written, held first, then locked:
+      - Rookie: "You made your account." (Never locked: everyone has it.)
+      - Draft Day: "You finished your first draft." / "Finish a draft."
+      - First Win: "You won your first week." / "Win a week."
+      - Off the Wire: "You won your first claim." / "Win a claim."
+      - Founder: "You started a league." / "Start a league."
+      - Bull Run: "You had the best week in your league." / "Have the best week in your
+        league."
+      - Blowout: "You won by the biggest margin of the week." / "Win by the biggest margin
+        of the week."
+      - Underdog: "You beat the manager in first place." / "Beat the manager in first
+        place."
+      - Bear Week: "You had the worst week in your league." / "Have the worst week in your
+        league."
+      - Champion: "You won a league." / "Win a league."
+      - Runner-Up: "You finished second in a league." / "Finish second in a league."
+      - Playoff Bound: "You made the playoffs." / "Make the playoffs."
+      - Top Seed: "You had the best regular-season record." / "Finish the regular season
+        with the best record."
+      - Top Scorer: "You had the biggest total gain of a season." / "Have the biggest total
+        gain of a season."
+      - Unbeaten: "You went a regular season without a loss." / "Go a regular season
+        without a loss."
+      - Wooden Spoon: "You finished last in a league." / "Finish last in a league."
+      - Back to Back: "You won the same league two seasons running." / "Win the same league
+        two seasons running."
+      - Veteran: "You finished three seasons." / "Finish three seasons."
+      - Globetrotter: "You won a title in two different leagues." / "Win a title in two
+        different leagues."
+      - Mag 7: "You've held every Mag 7 stock." / "Hold all seven: Apple, Microsoft,
+        Alphabet, Amazon, Nvidia, Meta, Tesla."
+      - Recruiter's two lines are not written: they come with the personal invites plan.
+      - Told to him with the table and not answered: the earned date under the line
+        differs per manager and is left as drawn.
   - **Recruiter is earned through a personal invite: every member gets their own (A)**
     (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
     example through both, a member who is not the commissioner sharing the link and a new
