@@ -3236,6 +3236,15 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         leaves the league, is removed, or deletes their account.
       - Not in the plan, and so not approved by it: showing who invited whom; letting a
         member replace their own code; retiring a league's own code.
+    - **Share starts sending each member's own code in build 18** (2026-12-03; typed in
+      the Planner's chat, asked "should Share start sending each member's own code in A ·
+      build 18 or B · the build after 18?", his words: "build 18"). No drawing: the
+      screen looks the same either way. Told to him with the options: with build 18,
+      Recruiter can be switched on without waiting for another build, and the invites
+      server work must be live before build 18 goes out, so build 18 waits on it if it
+      runs late. B (the build after 18; Recruiter hidden until then) was not picked. The
+      Planner recommended build 18. So build 18 is the claims screens, the four
+      first-visit walkthroughs, the crest screens, and each member's own code on Share.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
