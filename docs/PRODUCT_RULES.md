@@ -3031,6 +3031,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       Three Seasons, Double Crown, Magnificent Seven.
     - **Not written yet, and his to approve:** the line under each name (why a manager got
       it, and for a locked crest what earns it).
+    - **A crest's line is the same for everyone** (the same day, the same chat). The
+      Planner proposed lines with a manager's own league, week, season and stock filled
+      in, shown with an example. His words: "for these lines, can you please put what
+      will be said? i dont want examples, it should be the same for everyone." So a
+      crest's line is fixed words with nothing filled in. This overtakes the Planner's
+      reading of 2026-11-30 above ("more than the general rule where the record has it,
+      such as the league and the week or season it was earned in"). The date a crest was
+      earned, drawn on its own under the line, was not spoken to.
   - **Recruiter is earned through a personal invite: every member gets their own (A)**
     (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
     example through both, a member who is not the commissioner sharing the link and a new
