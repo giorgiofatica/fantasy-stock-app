@@ -2967,8 +2967,25 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the mark drawn inside the app is two grey bars with the tallest in the accent colour
       (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
       Which of the two he means is for him to say on the drawing.
-    - Still his to decide: a name for each of the 21; how tapping a crest opens
-      (`#call-crest-info`); whether "a friend joined" stays as it is.
+    - Still his to decide: a name for each of the 21; whether "a friend joined" stays as
+      it is.
+  - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
+    (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
+    `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
+    next line, "should say wear").
+    - **A, picked:** the crest's info slides up as a sheet over the dimmed Crests screen:
+      the crest large, its kind, its name, why the manager got it and when, and the button.
+      It closes with the x, a swipe down or a tap above it, at once, as every sheet does. B
+      (the tapped tile grows into a card in the middle of the screen) was not picked. The
+      Design Lead and the Planner recommended A.
+    - **"Wear" is the button's word,** on a crest the manager holds and is not wearing.
+      The Planner's reading of "should say wear": a yes to the word as drawn. On the board
+      the worn crest's sheet says "Wearing" in place of the button, and a locked crest has
+      no button; he was not asked about those apart and did not speak to them.
+    - **Asked in the same message and not answered:** the quieter Crests screen (crests
+      only, by kind, with no name or line under each), and the four headings "Firsts", "In
+      season", "End of season", "Across seasons". Neither is approved by this pick.
+    - The names and lines in the picture were placeholders in ‹ ›; none is approved.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
