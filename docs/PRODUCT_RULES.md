@@ -3099,10 +3099,24 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       invites are built and reviewed. Until then the server lists Recruiter and never
       gives it, the app does not show it, and the collection counts 20. The invite work
       is not put off until the crests are out: it runs at the same time.
-    - **Not asked, and not decided by this pick:** what a personal invite
-      looks like to share; what happens to the league's one link and code; whether a
-      takeover link counts. These are for the plan, the Planner's to write and his to
-      approve. Nothing is built by this pick.
+    - **Each member has their own code and link (A)** (the same day, the same chat; on a
+      drawing of two members of one league under each option: "A"). A: the invite code a
+      member sees is their own, and so is the link Share sends; the screen looks as it
+      does today and only the code's value differs from one member to the next; a friend
+      who types the code or taps the link is credited to that member. His approved share
+      sentence ("Join my league with code ...") is unchanged. B (one league code on
+      screen for everyone, and only the shared link personal, so that a typed code
+      credits nobody) was not picked.
+      - Told to him with the options as things the Planner would settle in the plan
+        "unless you object", and not objected to: links and codes already sent keep
+        working, and a join through a league's old code credits nobody; a takeover link
+        counts, so someone joining through a commissioner's takeover link is a friend
+        joining from that commissioner's invite. Both are the Planner's readings, not his
+        words.
+    - **Not asked, and not decided yet:** what the invite page says when a friend
+      arrives through a league's old code, whose sender is not known; whether a member
+      can replace their own code. These are for the plan, the Planner's to write and his
+      to approve. Nothing is built by these picks.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
