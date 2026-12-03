@@ -183,6 +183,9 @@
       </section>
     );
   }
-  window.KSCrestEarned = () => <CallCrestEarned />;
-  window.KSCrestEarnedArchived = () => null;
+  // Decided 2026-12-03: "B" (the crest sheet opens by itself). Timing is a separate question, still open.
+  window.KSCrestEarned = () => null;
+  window.KSCrestEarnedArchived = () => (
+    <CallCrestEarned archived decidedNote={<><b>Decided:</b> “B”. A crest earned later is shown by the crest sheet opening by itself, the crest turning over in its place from the locked grey crest to the earned one; it closes like every sheet. A (its own moment) not picked. The words, the earned date and Wear are the same as a tapped crest; a tap skips the turn. <b>Still open:</b> when it may play (the strip below), the Planner’s next question.</>} />
+  );
 })();

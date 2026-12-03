@@ -19714,8 +19714,11 @@ window.KS_REFS = {
       </section>
     );
   }
-  window.KSCrestEarned = () => <CallCrestEarned />;
-  window.KSCrestEarnedArchived = () => null;
+  // Decided 2026-12-03: "B" (the crest sheet opens by itself). Timing is a separate question, still open.
+  window.KSCrestEarned = () => null;
+  window.KSCrestEarnedArchived = () => (
+    <CallCrestEarned archived decidedNote={<><b>Decided:</b> “B”. A crest earned later is shown by the crest sheet opening by itself, the crest turning over in its place from the locked grey crest to the earned one; it closes like every sheet. A (its own moment) not picked. The words, the earned date and Wear are the same as a tapped crest; a tap skips the turn. <b>Still open:</b> when it may play (the strip below), the Planner’s next question.</>} />
+  );
 })();
 
 </script>
@@ -21166,7 +21169,6 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-crest-earned', 'A crest earned later', () => window.KSCrestEarned],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -21178,6 +21180,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. When it may play is a separate question, still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },
     { id: 'call-crest-standard', title: 'The standard crest in the logo\u2019s colours', decision: '"A": the app icon\u2019s colours, three green-to-teal bars on a white shield, no gold rim. B (the in-app mark, tallest bar in the accent) not picked. The bars stand as drawn (the icon\u2019s own green, not darkened).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestStandardArchived },
     { id: 'call-crest-set', title: 'The 21 crest icons', decision: '"the standard crest should be in our logo colors, our brand logo. approve the rest". The 20 earned icons approved as drawn (coloured by kind, gold rim; no redraw). The standard crest: the logo\u2019s colours, settled as A on #call-crest-standard. Names approved separately ("yes to all"); the lines under them still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestSetArchived },
     { id: 'call-crest-info', title: 'Tap a crest to see what it means', decision: '"A" and "should say wear", then "Yes to both". A: a tapped crest opens as a bottom sheet (B, opens in place, not picked). "Wear" approved as drawn. The quieter Crests screen (crests only, by kind) and the four headings "Firsts", "In season", "End of season", "Across seasons" approved. Later the same day: the standard row\u2019s heading "Standard" (A) and the date "Earned Nov 9, 2026" (C).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInfoArchived },
