@@ -19338,8 +19338,11 @@ window.KS_REFS = {
     );
   }
 
-  window.KSCrestInfo = () => <CallCrestInfo />;
-  window.KSCrestInfoArchived = () => null;
+  // Decided 2026-12-03: "A" and "should say wear", then "Yes to both" (quieter screen, four headings).
+  window.KSCrestInfo = () => null;
+  window.KSCrestInfoArchived = () => (
+    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. <b>Not asked:</b> a heading for the standard crest’s own row (drawn here as “Standard”), so it is not approved; still open.</>} />
+  );
 })();
 
 </script>
@@ -20893,13 +20896,13 @@ window.KS_REFS = {
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
-    ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-crest-info', title: 'Tap a crest to see what it means', decision: '"A" and "should say wear", then "Yes to both". A: a tapped crest opens as a bottom sheet (B, opens in place, not picked). "Wear" approved as drawn. The quieter Crests screen (crests only, by kind) and the four headings "Firsts", "In season", "End of season", "Across seasons" approved. Not asked: a heading for the standard crest\u2019s own row ("Standard" as drawn is not approved).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInfoArchived },
     { id: 'call-equal-open', title: 'Equal stakes at a glance', decision: 'Yes: each phone reads alone \u2014 the stock, the slot that pays as a ticked row ("TSLA slot" and its cash; the oldest when there are several in build 18), Claim; a full roster shows the drops.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSEqualOpenArchived },
     { id: 'call-claims-app', title: 'The claim composer and the report\u2019s days', decision: 'Composer: "yes, C." (a drop only when needed, no "From your budget", case 3\u2019s line above the drops). Day picker: "A" (opens in place; C not picked). Words settled on #call-claims-short, #call-budget-noun, #call-tier-line, #call-equal-open.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsAppArchived },
     { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },

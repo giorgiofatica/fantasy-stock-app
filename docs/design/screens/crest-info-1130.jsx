@@ -187,6 +187,9 @@
     );
   }
 
-  window.KSCrestInfo = () => <CallCrestInfo />;
-  window.KSCrestInfoArchived = () => null;
+  // Decided 2026-12-03: "A" and "should say wear", then "Yes to both" (quieter screen, four headings).
+  window.KSCrestInfo = () => null;
+  window.KSCrestInfoArchived = () => (
+    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. <b>Not asked:</b> a heading for the standard crest’s own row (drawn here as “Standard”), so it is not approved; still open.</>} />
+  );
 })();
