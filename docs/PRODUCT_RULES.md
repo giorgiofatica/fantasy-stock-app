@@ -3013,8 +3013,11 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
         darken it a touch. He was shown A as drawn, so a darker green is shown to him
         before it stands.
-    - Still his to decide: whether "a friend joined" stays as it is. (The names are
-      below.)
+    - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
+      2026-12-03**, by three rulings below: it stays, earned through a personal invite
+      ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
+      ("approved, yes to both lines"). It joins the other 20 when personal invites are
+      built ("other 20 now and we work on the invite system in conjuction").
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
@@ -3133,6 +3136,38 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       invites are built and reviewed. Until then the server lists Recruiter and never
       gives it, the app does not show it, and the collection counts 20. The invite work
       is not put off until the crests are out: it runs at the same time.
+    - **The crest screens go in build 18** (2026-12-03; typed in the Orchestrator's chat,
+      relayed to the Planner by the Orchestrator and checked by the Planner against that
+      chat's transcript; his words: "crests should be in build 18"). The Orchestrator had
+      recommended after build 18; he chose inside it. Build 18 is now the claims screens,
+      the four first-visit walkthroughs and the crest screens.
+      - What that build shows: the 20 crests that can be earned. It knows Recruiter
+        (name, icon, both lines) and hides it, as the rule just above says.
+      - The Planner's design, not his words: Recruiter appears, locked, and the
+        collection counts 21, from the day the server can give it, with no new app
+        build. The app asks the server which crests can be given and hides Recruiter
+        when it cannot get an answer
+        ([`plans/2026-12-03-personal-invites-build-spec.md`](plans/2026-12-03-personal-invites-build-spec.md),
+        section 5).
+    - **The standard crest's row is headed "Standard" (A)** (2026-12-03; typed in the
+      Planner's chat on one drawing of three phones that differed only in that heading:
+      "A"). A: "Standard", as the Design Lead's board drew it, and his own word for this
+      crest. B ("Starter") and C (no heading, the crest alone above "Firsts") were not
+      picked. The Planner recommended A. With the four he approved, the Crests screen's
+      headings are: "Standard", "Firsts", "In season", "End of season", "Across seasons".
+    - **The date under a held crest's line reads "Earned Nov 9, 2026" (C)** (2026-12-03;
+      typed in the Planner's chat on one drawing of three sheets that differed only in
+      that date: "C"). C: the word "Earned", then the month, the day and the year, the
+      year always there. A ("Nov 9", as the board drew it) and B ("Nov 9, 2026") were not
+      picked. The Planner recommended B; he chose C. This settles what was "left as
+      drawn" under the lines above. A locked crest has no date.
+    - **The "Crests" row on Profile shows the count as "3 of 20" (A)** (2026-12-03; typed
+      in the Planner's chat on one drawing of three phones that differed only in what
+      sits at the right of that row: "A"). A: how many the manager holds, "of", how many
+      there are. B (the number held alone, "3") and C (no count) were not picked. The
+      Planner recommended A. The total is the number of crests that can be earned: 20
+      now, 21 from the day Recruiter can be. This settles "the count", one of the words
+      of the 11-25 collection board that were asked again and not answered then.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
@@ -3174,8 +3209,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **All 21 are in the first version** (the same chat; asked whether he meant all of
     them or the 13 the Planner suggested, the standard one, the firsts and the end of
     season: "all 21 go in the first version").
-  - **Still his to decide:** a name for each; the icons he has not picked, on the Design
-    Lead's board.
+  - ~~**Still his to decide:** a name for each; the icons he has not picked, on the Design
+    Lead's board.~~ **Both settled 2026-12-03**, above: the 21 names ("yes to all") and
+    the icons ("approve the rest").
   - The Planner's readings, told to him: the standard crest is the same for everybody
     (the idea of one design in several colours was the Planner's and he did not take it
     up); the worst week and last place are crests like any other, held and worn or not as

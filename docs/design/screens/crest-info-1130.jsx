@@ -22,12 +22,12 @@
   // roberto_b holds the standard crest, first draft, first week won and beat first place (worn).
   const HELD = ['mark', 'gavel', 'flag', 'dog'];
   const WORN = 'dog';
-  // Lines: the approved fixed words (window.KSCrestLines), the same for every manager. The earned date stays as drawn.
+  // Lines: the approved fixed words (window.KSCrestLines), the same for every manager. Date: "Earned Nov 9, 2026" (C, 2026-12-03).
   const KIND_NAME = (id) => (window.KSCrestKinds.find(([, list]) => list.some(([k]) => k === id)) || [''])[0];
   const info = (id, when) => ({ kind: KIND_NAME(id), name: window.KSCrestNames[id], why: window.KSCrestLines[id][0], earn: window.KSCrestLines[id][1], when });
   const INFO = {
-    get dog() { return info('dog', '‹Nov 23›'); },
-    get flag() { return info('flag', '‹Nov 9›'); },
+    get dog() { return info('dog', 'Earned Nov 23, 2026'); },
+    get flag() { return info('flag', 'Earned Nov 9, 2026'); },
     get cup() { return info('cup'); },
   };
 
@@ -189,7 +189,7 @@
           <li><b>A · a sheet from the bottom</b> over the dimmed screen; close with × at the top left, a swipe down, or a tap above it (as every sheet in the app closes, at once). <b>B · the crest opens in place:</b> its tile grows into a card in the middle; close with × or a tap outside.</li>
           <li><b>Recommended: A.</b> It is how every other detail opens in the app (a stock, League settings), the thumb is already there for Wear, and at your text size it has the whole width and height to grow into. B looks lovely for a moment but has less room at your size.</li>
           <li><b>The grid can be quieter:</b> with the name and the reason one tap away, the screen no longer needs a name and a line under every crest. It shows the crests only, by kind, held ones in colour and locked ones in grey, and the one you wear outlined and large on top.</li>
-          <li><b>Words, all proposals or placeholders:</b> the names and the fixed lines are the ones approved on 2026-12-03 (“yes to all”), the same words for every manager; the earned date (in ‹ ›) stays as drawn; Recruiter is not shown until personal invites; new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
+          <li><b>Words, all proposals or placeholders:</b> the names and the fixed lines are the ones approved on 2026-12-03 (“yes to all”), the same words for every manager; the date reads “Earned Nov 9, 2026” (C, ruled 2026-12-03); Recruiter is not shown until personal invites; new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B, quieter grid yes or no, and yes to Wear and the headings.</>}</li>
         </ul>
 
@@ -235,6 +235,6 @@
   // Decided 2026-12-03: "A" and "should say wear", then "Yes to both" (quieter screen, four headings).
   window.KSCrestInfo = () => null;
   window.KSCrestInfoArchived = () => (
-    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. <b>Not asked:</b> a heading for the standard crest’s own row (drawn here as “Standard”), so it is not approved; still open.</>} />
+    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. Later the same day: the standard crest’s row is headed <b>“Standard”</b> (A), and the date reads <b>“Earned Nov 9, 2026”</b> (C).</>} />
   );
 })();
