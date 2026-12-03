@@ -25,6 +25,8 @@ export interface LedgerMember {
   user_id: string;
   display_name: string;
   is_bot: boolean;
+  /** The crest worn beside the name, from the same read as the name; null when none (or an older server). */
+  crest_id?: string | null;
 }
 
 export interface PortfolioLedger {
@@ -78,7 +80,7 @@ export function parsePortfolioLedger(raw: unknown): PortfolioLedger | null {
     if (!m || typeof m !== 'object') return null;
     const mm = m as Record<string, unknown>;
     if (!isStr(mm.user_id) || !isStr(mm.display_name) || typeof mm.is_bot !== 'boolean') return null;
-    members.push({ user_id: mm.user_id, display_name: mm.display_name, is_bot: mm.is_bot });
+    members.push({ user_id: mm.user_id, display_name: mm.display_name, is_bot: mm.is_bot, crest_id: typeof mm.crest_id === 'string' ? mm.crest_id : null });
   }
 
   const symbol_names: Record<string, string> = {};

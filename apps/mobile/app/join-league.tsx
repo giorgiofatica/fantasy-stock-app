@@ -18,6 +18,8 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useArrivalInvite } from '@/lib/invite/useArrivalInvite';
 import { fixtureJoinedRows, joinedFactRows } from '@/lib/join/joinedFacts';
+import { CrestReveal } from '@/components/crests/CrestReveal';
+import { useInlineStandardReveal } from '@/lib/crests/useInlineReveal';
 import { supabase } from '@/lib/supabase';
 import { inviteScreenMode, shouldClearOnDismiss, staleRunExit } from '@/lib/invite/autoJoin';
 import { activeLeagueNow, activeLeagueOnContinue, completeInviteJoin, runInvitePreviewOnly, runInviteJoin, type InviteJoinDeps, type InviteJoinResult, type InviteTapResult } from '@/lib/invite/inviteJoin';
@@ -541,14 +543,25 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name
   }, [reduced, duration.slow, easing.settle, pop]);
   const popStyle = useAnimatedStyle(() => ({ opacity: pop.value >= 1 ? 1 : (pop.value - 0.8) * 5, transform: [{ scale: pop.value }] }));
   const v = joinedView(name, draftDate);
+  // Crests: the first time only, the tick turns over into the standard crest and the crest then sits there (no new words, nothing
+  // delayed: the tick is drawn at once, as before, and turns only if the server says the crest is still unshown).
+  const crestReveal = useInlineStandardReveal();
   return (
     <AuthScaffold>
       {/* Nothing to go back to: the join is done, so no back arrow and no swipe-back. */}
       <Stack.Screen options={{ gestureEnabled: false }} />
-      <View style={styles.center}>
-        <Animated.View style={popStyle}>
-          <Icon name="check" size="medallion" tone="onYou" discTone="you" />
-        </Animated.View>
+      <View style={styles.center} onTouchStart={crestReveal.onTouch}>
+        <View>
+          {/* While the crest is revealed the tick keeps its place (nothing moves) but is not drawn: the reveal's own tick turns over on top of it. */}
+          <Animated.View style={[popStyle, crestReveal.reveal ? styles.tickHidden : null]}>
+            <Icon name="check" size="medallion" tone="onYou" discTone="you" />
+          </Animated.View>
+          {crestReveal.reveal ? (
+            <View pointerEvents="none" style={styles.revealOver}>
+              <CrestReveal id="standard" fromTick skip={crestReveal.skip} onDone={crestReveal.onDone} />
+            </View>
+          ) : null}
+        </View>
         <FittedTitle lead={v.lead} name={v.name} label={v.title} />
         <Text variant="body" tone="secondary" maxFontSizeMultiplier={PREVIEW_ROW_MAX_SCALE} style={styles.centerText}>
           {keepDotsIn(v.body, v.when ?? '')}
@@ -618,6 +631,14 @@ const styles = StyleSheet.create({
   },
   centerText: {
     textAlign: 'center',
+  },
+  tickHidden: {
+    opacity: 0,
+  },
+  revealOver: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   centerButton: {
     alignSelf: 'stretch',

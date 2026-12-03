@@ -256,7 +256,7 @@ Deno.test('Profile: rows and the version line never outgrow the username heading
   assert(type.body.fontSize * PROFILE_ROW_MAX_SCALE < heading, 'body row < title');
   const s = src('components/shell/ProfileView.tsx');
   assert(s.includes('export const PROFILE_ROW_MAX_SCALE = 2;'));
-  assertEquals(s.match(/maxFontSizeMultiplier=\{PROFILE_ROW_MAX_SCALE\}/g)?.length, 3, 'label, value, version');
+  assertEquals(s.match(/maxFontSizeMultiplier=\{PROFILE_ROW_MAX_SCALE\}/g)?.length, 4, 'label, value, the Crests row\'s value, version');
   assert(src('components/shell/AuthScaffold.tsx').includes('maxFontSizeMultiplier={2}'), 'the back row is capped');
 });
 

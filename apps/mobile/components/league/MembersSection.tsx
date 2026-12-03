@@ -51,7 +51,7 @@ function MemberRow({ row, showFind, busy, onFind }: { row: MemberRowModel; showF
   const seatInk = useSeatInk(row.name);
   return (
     <View style={styles.row} accessible={!showFind} accessibilityLabel={`${row.name}${row.isCommissioner ? `, ${COMMISSIONER_ROW}` : ''}`}>
-      <Avatar name={row.name} size={32} tone={row.isYou ? 'you' : 'neutral'} />
+      <Avatar name={row.name} crest={row.crestId} size={32} tone={row.isYou ? 'you' : 'neutral'} />
       <Text variant="body" maxFontSizeMultiplier={ROW_MAX_SCALE} color={seatInk} style={[styles.name, row.isYou ? styles.you : null]}>
         {row.name}
       </Text>

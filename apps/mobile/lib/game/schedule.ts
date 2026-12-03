@@ -24,6 +24,8 @@ export interface ScheduleRow {
   week: number;
   /** The opponent's display name, or '' when unknown (never invented), or null when there is no matchup. */
   opponent: string | null;
+  /** The opponent's worn crest, from the same names read as `opponent`. */
+  opponentCrestId?: string | null;
   bye: boolean;
   state: 'past' | 'live' | 'next' | 'future';
   /** W / L / T once both gains post (lib/game/weekResult); null for a bye or before posting. */
@@ -38,7 +40,7 @@ export function buildSchedule(input: {
   myUserId: string;
   currentWeek: number;
   numWeeks: number;
-  names: { user_id: string; display_name: string }[];
+  names: { user_id: string; display_name: string; crest_id?: string | null }[];
   matchups: ScheduleMatchup[];
 }): ScheduleRow[] {
   const nameOf = (id: string | null) => (id === null ? '' : input.names.find((n) => n.user_id === id)?.display_name ?? '');
@@ -61,6 +63,7 @@ export function buildSchedule(input: {
     rows.push({
       week,
       opponent: !isMine ? null : bye ? null : nameOf(opponentId),
+      opponentCrestId: !isMine || bye || opponentId === null ? null : input.names.find((n) => n.user_id === opponentId)?.crest_id ?? null,
       bye,
       state,
       // The one decider: the server's winner (a percent tiebreak, an empty portfolio's

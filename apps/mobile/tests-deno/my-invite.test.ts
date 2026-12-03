@@ -132,7 +132,7 @@ Deno.test('nothing in the app reads a league row\'s invite_code except the uses 
 Deno.test('the four Share call sites each go through the member\'s own code (no league-row code)', () => {
   // 1. Create league's done screen
   const create = code('app/create-league.tsx');
-  assert(create.includes('useMyInvite(created?.leagueId ?? null)'));
+  assert(create.includes('useMyInvite(created.leagueId)'));
   assert(create.includes('const inviteCode = invite.code;'));
   assert(create.includes('Share.share({ message: inviteShareMessage(inviteCode) })'));
   assert(!create.includes('league.invite_code,') && !/inviteCode:\s*league\./.test(create), 'the just-inserted row\'s code is not kept for display');

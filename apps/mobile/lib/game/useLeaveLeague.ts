@@ -15,6 +15,8 @@ export interface LeagueName {
   user_id: string;
   display_name: string | null;
   is_bot?: boolean | null;
+  /** The worn crest (same read as the name). */
+  crest_id?: string | null;
 }
 
 export function useLeaveLeague(leagueId: string | null, enabled: boolean, me: string, leagueName: string) {
