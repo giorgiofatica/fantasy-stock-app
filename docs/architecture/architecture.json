@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c82fdf4b17c1a905ca42e1e0afee4d06bcffabe3",
-    "commitShort": "c82fdf4b",
+    "commit": "458e66044e6ca7ea67f9e70843d99e9158ecd9a4",
+    "commitShort": "458e6604",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/personal-invites-server",
     "dirty": true,
@@ -11,17 +11,9 @@
       {
         "code": "M",
         "path": "supabase/migrations/20261221000000_personal_invites.sql"
-      },
-      {
-        "code": "M",
-        "path": "supabase/migrations/deferred/20261222000000_recruiter_switch_on.sql"
-      },
-      {
-        "code": "M",
-        "path": "supabase/migrations/deferred/README.md"
       }
     ],
-    "timestamp": "2026-12-03T07:35:09Z",
+    "timestamp": "2026-12-03T07:43:24Z",
     "sourceHash": "sha256:e3231633540ab00158254b4c663682dc8b57064d63ad90c570bc1f3d958d42f3",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -29,8 +21,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 49.1,
-    "ageDays": 2,
+    "ageHours": 49.3,
+    "ageDays": 2.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -3284,7 +3276,38 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261221000000_personal_invites.sql:225"
+          "supabase/migrations/20261221000000_personal_invites.sql:211"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg._join_code_client_reset",
+      "label": "_join_code_client_reset()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 211
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:302"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
@@ -3306,7 +3329,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 225
+        "line": 302
       }
     },
     {
@@ -3315,7 +3338,7 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261221000000_personal_invites.sql:114"
+          "supabase/migrations/20261221000000_personal_invites.sql:123"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
@@ -3337,7 +3360,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 114
+        "line": 123
       }
     },
     {
@@ -3552,7 +3575,7 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261115000003_run_it_back_rpcs.sql:35",
-          "supabase/migrations/20261221000000_personal_invites.sql:187"
+          "supabase/migrations/20261221000000_personal_invites.sql:264"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 2
@@ -3566,7 +3589,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 187
+        "line": 264
       }
     },
     {
@@ -5097,7 +5120,7 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113",
-          "supabase/migrations/20261221000000_personal_invites.sql:786"
+          "supabase/migrations/20261221000000_personal_invites.sql:863"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 2
@@ -5111,7 +5134,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 786
+        "line": 863
       }
     },
     {
@@ -5120,7 +5143,7 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261221000000_personal_invites.sql:930"
+          "supabase/migrations/20261221000000_personal_invites.sql:1007"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
@@ -5142,7 +5165,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 930
+        "line": 1007
       }
     },
     {
@@ -8061,7 +8084,7 @@
         "definedIn": [
           "supabase/migrations/20261124000000_invite_preview.sql:112",
           "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:149",
-          "supabase/migrations/20261221000000_personal_invites.sql:617"
+          "supabase/migrations/20261221000000_personal_invites.sql:694"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 3
@@ -8075,7 +8098,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 617
+        "line": 694
       }
     },
     {
@@ -8266,7 +8289,7 @@
           "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:68",
           "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:38",
           "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:275",
-          "supabase/migrations/20261221000000_personal_invites.sql:329"
+          "supabase/migrations/20261221000000_personal_invites.sql:406"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 7
@@ -8280,7 +8303,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 329
+        "line": 406
       }
     },
     {
@@ -8806,7 +8829,7 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261221000000_personal_invites.sql:752"
+          "supabase/migrations/20261221000000_personal_invites.sql:829"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
@@ -8828,7 +8851,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 752
+        "line": 829
       }
     },
     {
@@ -8837,7 +8860,7 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261221000000_personal_invites.sql:258"
+          "supabase/migrations/20261221000000_personal_invites.sql:335"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
@@ -8859,7 +8882,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 258
+        "line": 335
       }
     },
     {
@@ -10526,7 +10549,7 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261125000006_take_over_team.sql:458",
-          "supabase/migrations/20261221000000_personal_invites.sql:498"
+          "supabase/migrations/20261221000000_personal_invites.sql:575"
         ],
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 2
@@ -10540,7 +10563,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 498
+        "line": 575
       }
     },
     {
@@ -12234,7 +12257,7 @@
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 85
+        "line": 94
       }
     },
     {
@@ -12305,7 +12328,7 @@
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
-        "line": 68
+        "line": 77
       }
     },
     {
@@ -18274,7 +18297,7 @@
       "payload": "SELECT league_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:237"
+        "supabase/migrations/20261221000000_personal_invites.sql:314"
       ]
     },
     {
@@ -18287,7 +18310,7 @@
       "payload": "SELECT league_member_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:242"
+        "supabase/migrations/20261221000000_personal_invites.sql:319"
       ]
     },
     {
@@ -18300,7 +18323,7 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:232"
+        "supabase/migrations/20261221000000_personal_invites.sql:309"
       ]
     },
     {
@@ -18313,7 +18336,8 @@
       "payload": "SELECT league_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:150"
+        "supabase/migrations/20261221000000_personal_invites.sql:158",
+        "supabase/migrations/20261221000000_personal_invites.sql:180"
       ]
     },
     {
@@ -18326,7 +18350,8 @@
       "payload": "SELECT league_member_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:154"
+        "supabase/migrations/20261221000000_personal_invites.sql:159",
+        "supabase/migrations/20261221000000_personal_invites.sql:184"
       ]
     },
     {
@@ -18339,7 +18364,8 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:146"
+        "supabase/migrations/20261221000000_personal_invites.sql:157",
+        "supabase/migrations/20261221000000_personal_invites.sql:176"
       ]
     },
     {
@@ -18523,7 +18549,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:49",
-        "supabase/migrations/20261221000000_personal_invites.sql:201"
+        "supabase/migrations/20261221000000_personal_invites.sql:278"
       ]
     },
     {
@@ -18536,7 +18562,7 @@
       "payload": "SELECT league_member_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:202"
+        "supabase/migrations/20261221000000_personal_invites.sql:279"
       ]
     },
     {
@@ -18550,7 +18576,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261115000003_run_it_back_rpcs.sql:48",
-        "supabase/migrations/20261221000000_personal_invites.sql:200"
+        "supabase/migrations/20261221000000_personal_invites.sql:277"
       ]
     },
     {
@@ -19931,9 +19957,9 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:140",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:146",
-        "supabase/migrations/20261221000000_personal_invites.sql:815",
-        "supabase/migrations/20261221000000_personal_invites.sql:821",
-        "supabase/migrations/20261221000000_personal_invites.sql:839"
+        "supabase/migrations/20261221000000_personal_invites.sql:892",
+        "supabase/migrations/20261221000000_personal_invites.sql:898",
+        "supabase/migrations/20261221000000_personal_invites.sql:916"
       ]
     },
     {
@@ -19949,9 +19975,9 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:153",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:160",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
-        "supabase/migrations/20261221000000_personal_invites.sql:853",
-        "supabase/migrations/20261221000000_personal_invites.sql:860",
-        "supabase/migrations/20261221000000_personal_invites.sql:877"
+        "supabase/migrations/20261221000000_personal_invites.sql:930",
+        "supabase/migrations/20261221000000_personal_invites.sql:937",
+        "supabase/migrations/20261221000000_personal_invites.sql:954"
       ]
     },
     {
@@ -19965,7 +19991,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
-        "supabase/migrations/20261221000000_personal_invites.sql:877"
+        "supabase/migrations/20261221000000_personal_invites.sql:954"
       ]
     },
     {
@@ -19979,7 +20005,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:128",
-        "supabase/migrations/20261221000000_personal_invites.sql:803"
+        "supabase/migrations/20261221000000_personal_invites.sql:880"
       ]
     },
     {
@@ -19994,9 +20020,9 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:139",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:145",
-        "supabase/migrations/20261221000000_personal_invites.sql:814",
-        "supabase/migrations/20261221000000_personal_invites.sql:820",
-        "supabase/migrations/20261221000000_personal_invites.sql:840"
+        "supabase/migrations/20261221000000_personal_invites.sql:891",
+        "supabase/migrations/20261221000000_personal_invites.sql:897",
+        "supabase/migrations/20261221000000_personal_invites.sql:917"
       ]
     },
     {
@@ -20010,8 +20036,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:136",
-        "supabase/migrations/20261221000000_personal_invites.sql:811",
-        "supabase/migrations/20261221000000_personal_invites.sql:832"
+        "supabase/migrations/20261221000000_personal_invites.sql:888",
+        "supabase/migrations/20261221000000_personal_invites.sql:909"
       ]
     },
     {
@@ -20027,9 +20053,9 @@
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:157",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:164",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:204",
-        "supabase/migrations/20261221000000_personal_invites.sql:857",
-        "supabase/migrations/20261221000000_personal_invites.sql:864",
-        "supabase/migrations/20261221000000_personal_invites.sql:904"
+        "supabase/migrations/20261221000000_personal_invites.sql:934",
+        "supabase/migrations/20261221000000_personal_invites.sql:941",
+        "supabase/migrations/20261221000000_personal_invites.sql:981"
       ]
     },
     {
@@ -20044,8 +20070,8 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:184",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:195",
-        "supabase/migrations/20261221000000_personal_invites.sql:884",
-        "supabase/migrations/20261221000000_personal_invites.sql:895"
+        "supabase/migrations/20261221000000_personal_invites.sql:961",
+        "supabase/migrations/20261221000000_personal_invites.sql:972"
       ]
     },
     {
@@ -20058,7 +20084,7 @@
       "payload": "SELECT crests (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:838"
+        "supabase/migrations/20261221000000_personal_invites.sql:915"
       ]
     },
     {
@@ -20071,7 +20097,7 @@
       "payload": "SELECT league_invite_credits (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:835"
+        "supabase/migrations/20261221000000_personal_invites.sql:912"
       ]
     },
     {
@@ -20085,8 +20111,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:156",
-        "supabase/migrations/20261221000000_personal_invites.sql:837",
-        "supabase/migrations/20261221000000_personal_invites.sql:856"
+        "supabase/migrations/20261221000000_personal_invites.sql:914",
+        "supabase/migrations/20261221000000_personal_invites.sql:933"
       ]
     },
     {
@@ -20100,7 +20126,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:138",
-        "supabase/migrations/20261221000000_personal_invites.sql:813"
+        "supabase/migrations/20261221000000_personal_invites.sql:890"
       ]
     },
     {
@@ -20113,7 +20139,7 @@
       "payload": "SELECT crests (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:933"
+        "supabase/migrations/20261221000000_personal_invites.sql:1010"
       ]
     },
     {
@@ -22207,9 +22233,9 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:182",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:186",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:188",
-        "supabase/migrations/20261221000000_personal_invites.sql:652",
-        "supabase/migrations/20261221000000_personal_invites.sql:656",
-        "supabase/migrations/20261221000000_personal_invites.sql:658"
+        "supabase/migrations/20261221000000_personal_invites.sql:729",
+        "supabase/migrations/20261221000000_personal_invites.sql:733",
+        "supabase/migrations/20261221000000_personal_invites.sql:735"
       ]
     },
     {
@@ -22224,7 +22250,7 @@
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:145",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:182",
-        "supabase/migrations/20261221000000_personal_invites.sql:652"
+        "supabase/migrations/20261221000000_personal_invites.sql:729"
       ]
     },
     {
@@ -22243,9 +22269,9 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:193",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:201",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:226",
-        "supabase/migrations/20261221000000_personal_invites.sql:663",
-        "supabase/migrations/20261221000000_personal_invites.sql:671",
-        "supabase/migrations/20261221000000_personal_invites.sql:709"
+        "supabase/migrations/20261221000000_personal_invites.sql:740",
+        "supabase/migrations/20261221000000_personal_invites.sql:748",
+        "supabase/migrations/20261221000000_personal_invites.sql:786"
       ]
     },
     {
@@ -22260,7 +22286,7 @@
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:178",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:215",
-        "supabase/migrations/20261221000000_personal_invites.sql:689"
+        "supabase/migrations/20261221000000_personal_invites.sql:766"
       ]
     },
     {
@@ -22275,8 +22301,8 @@
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:208",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:246",
-        "supabase/migrations/20261221000000_personal_invites.sql:697",
-        "supabase/migrations/20261221000000_personal_invites.sql:730"
+        "supabase/migrations/20261221000000_personal_invites.sql:774",
+        "supabase/migrations/20261221000000_personal_invites.sql:807"
       ]
     },
     {
@@ -22293,9 +22319,9 @@
         "supabase/migrations/20261124000000_invite_preview.sql:181",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:212",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:219",
-        "supabase/migrations/20261221000000_personal_invites.sql:686",
-        "supabase/migrations/20261221000000_personal_invites.sql:693",
-        "supabase/migrations/20261221000000_personal_invites.sql:701"
+        "supabase/migrations/20261221000000_personal_invites.sql:763",
+        "supabase/migrations/20261221000000_personal_invites.sql:770",
+        "supabase/migrations/20261221000000_personal_invites.sql:778"
       ]
     },
     {
@@ -22310,7 +22336,7 @@
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:198",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:236",
-        "supabase/migrations/20261221000000_personal_invites.sql:720"
+        "supabase/migrations/20261221000000_personal_invites.sql:797"
       ]
     },
     {
@@ -22349,7 +22375,7 @@
       "payload": "INSERT league_invite_credits (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:420"
+        "supabase/migrations/20261221000000_personal_invites.sql:497"
       ]
     },
     {
@@ -22368,7 +22394,7 @@
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:79",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:49",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:287",
-        "supabase/migrations/20261221000000_personal_invites.sql:348"
+        "supabase/migrations/20261221000000_personal_invites.sql:425"
       ]
     },
     {
@@ -22387,7 +22413,7 @@
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:132",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:103",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341",
-        "supabase/migrations/20261221000000_personal_invites.sql:425"
+        "supabase/migrations/20261221000000_personal_invites.sql:502"
       ]
     },
     {
@@ -22412,9 +22438,9 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:94",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:313",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:332",
-        "supabase/migrations/20261221000000_personal_invites.sql:370",
-        "supabase/migrations/20261221000000_personal_invites.sql:387",
-        "supabase/migrations/20261221000000_personal_invites.sql:406"
+        "supabase/migrations/20261221000000_personal_invites.sql:447",
+        "supabase/migrations/20261221000000_personal_invites.sql:464",
+        "supabase/migrations/20261221000000_personal_invites.sql:483"
       ]
     },
     {
@@ -22433,7 +22459,7 @@
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:128",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:99",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337",
-        "supabase/migrations/20261221000000_personal_invites.sql:411"
+        "supabase/migrations/20261221000000_personal_invites.sql:488"
       ]
     },
     {
@@ -22451,8 +22477,8 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:107",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:350",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366",
-        "supabase/migrations/20261221000000_personal_invites.sql:434",
-        "supabase/migrations/20261221000000_personal_invites.sql:450"
+        "supabase/migrations/20261221000000_personal_invites.sql:511",
+        "supabase/migrations/20261221000000_personal_invites.sql:527"
       ]
     },
     {
@@ -22470,8 +22496,8 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:107",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:350",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366",
-        "supabase/migrations/20261221000000_personal_invites.sql:434",
-        "supabase/migrations/20261221000000_personal_invites.sql:450"
+        "supabase/migrations/20261221000000_personal_invites.sql:511",
+        "supabase/migrations/20261221000000_personal_invites.sql:527"
       ]
     },
     {
@@ -22502,8 +22528,8 @@
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:285",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:292",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:301",
-        "supabase/migrations/20261221000000_personal_invites.sql:357",
-        "supabase/migrations/20261221000000_personal_invites.sql:364"
+        "supabase/migrations/20261221000000_personal_invites.sql:434",
+        "supabase/migrations/20261221000000_personal_invites.sql:441"
       ]
     },
     {
@@ -22846,7 +22872,7 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:761"
+        "supabase/migrations/20261221000000_personal_invites.sql:838"
       ]
     },
     {
@@ -22859,7 +22885,7 @@
       "payload": "SELECT account_deletions (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:280"
+        "supabase/migrations/20261221000000_personal_invites.sql:357"
       ]
     },
     {
@@ -22872,8 +22898,8 @@
       "payload": "SELECT league_member_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:284",
-        "supabase/migrations/20261221000000_personal_invites.sql:307"
+        "supabase/migrations/20261221000000_personal_invites.sql:361",
+        "supabase/migrations/20261221000000_personal_invites.sql:384"
       ]
     },
     {
@@ -22886,7 +22912,7 @@
       "payload": "INSERT league_member_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:295"
+        "supabase/migrations/20261221000000_personal_invites.sql:372"
       ]
     },
     {
@@ -22899,7 +22925,7 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:272"
+        "supabase/migrations/20261221000000_personal_invites.sql:349"
       ]
     },
     {
@@ -22912,7 +22938,7 @@
       "payload": "SELECT user_profiles (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:279"
+        "supabase/migrations/20261221000000_personal_invites.sql:356"
       ]
     },
     {
@@ -25193,7 +25219,7 @@
       "payload": "SELECT account_deletions (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:572"
+        "supabase/migrations/20261221000000_personal_invites.sql:649"
       ]
     },
     {
@@ -25207,7 +25233,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:514",
-        "supabase/migrations/20261221000000_personal_invites.sql:554"
+        "supabase/migrations/20261221000000_personal_invites.sql:631"
       ]
     },
     {
@@ -25221,7 +25247,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:532",
-        "supabase/migrations/20261221000000_personal_invites.sql:586"
+        "supabase/migrations/20261221000000_personal_invites.sql:663"
       ]
     },
     {
@@ -25235,7 +25261,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:498",
-        "supabase/migrations/20261221000000_personal_invites.sql:538"
+        "supabase/migrations/20261221000000_personal_invites.sql:615"
       ]
     },
     {
@@ -25249,7 +25275,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:526",
-        "supabase/migrations/20261221000000_personal_invites.sql:580"
+        "supabase/migrations/20261221000000_personal_invites.sql:657"
       ]
     },
     {
@@ -25263,7 +25289,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:480",
-        "supabase/migrations/20261221000000_personal_invites.sql:520"
+        "supabase/migrations/20261221000000_personal_invites.sql:597"
       ]
     },
     {
@@ -25276,7 +25302,7 @@
       "payload": "INSERT league_invite_credits (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:565"
+        "supabase/migrations/20261221000000_personal_invites.sql:642"
       ]
     },
     {
@@ -25289,7 +25315,7 @@
       "payload": "SELECT league_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:568"
+        "supabase/migrations/20261221000000_personal_invites.sql:645"
       ]
     },
     {
@@ -25303,7 +25329,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:518",
-        "supabase/migrations/20261221000000_personal_invites.sql:558"
+        "supabase/migrations/20261221000000_personal_invites.sql:635"
       ]
     },
     {
@@ -25317,7 +25343,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:525",
-        "supabase/migrations/20261221000000_personal_invites.sql:579"
+        "supabase/migrations/20261221000000_personal_invites.sql:656"
       ]
     },
     {
@@ -25331,7 +25357,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:483",
-        "supabase/migrations/20261221000000_personal_invites.sql:523"
+        "supabase/migrations/20261221000000_personal_invites.sql:600"
       ]
     },
     {
@@ -25345,7 +25371,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:520",
-        "supabase/migrations/20261221000000_personal_invites.sql:574"
+        "supabase/migrations/20261221000000_personal_invites.sql:651"
       ]
     },
     {
@@ -25359,7 +25385,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:534",
-        "supabase/migrations/20261221000000_personal_invites.sql:588"
+        "supabase/migrations/20261221000000_personal_invites.sql:665"
       ]
     },
     {
@@ -25373,7 +25399,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:502",
-        "supabase/migrations/20261221000000_personal_invites.sql:542"
+        "supabase/migrations/20261221000000_personal_invites.sql:619"
       ]
     },
     {
@@ -25387,7 +25413,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:530",
-        "supabase/migrations/20261221000000_personal_invites.sql:584"
+        "supabase/migrations/20261221000000_personal_invites.sql:661"
       ]
     },
     {
@@ -25401,7 +25427,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:494",
-        "supabase/migrations/20261221000000_personal_invites.sql:534"
+        "supabase/migrations/20261221000000_personal_invites.sql:611"
       ]
     },
     {
@@ -25415,7 +25441,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:536",
-        "supabase/migrations/20261221000000_personal_invites.sql:590"
+        "supabase/migrations/20261221000000_personal_invites.sql:667"
       ]
     },
     {
@@ -25429,7 +25455,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:527",
-        "supabase/migrations/20261221000000_personal_invites.sql:581"
+        "supabase/migrations/20261221000000_personal_invites.sql:658"
       ]
     },
     {
@@ -25443,7 +25469,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:487",
-        "supabase/migrations/20261221000000_personal_invites.sql:527"
+        "supabase/migrations/20261221000000_personal_invites.sql:604"
       ]
     },
     {
@@ -25457,7 +25483,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:533",
-        "supabase/migrations/20261221000000_personal_invites.sql:587"
+        "supabase/migrations/20261221000000_personal_invites.sql:664"
       ]
     },
     {
@@ -25471,7 +25497,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:500",
-        "supabase/migrations/20261221000000_personal_invites.sql:540"
+        "supabase/migrations/20261221000000_personal_invites.sql:617"
       ]
     },
     {
@@ -25484,7 +25510,7 @@
       "payload": "SELECT user_profiles (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:571"
+        "supabase/migrations/20261221000000_personal_invites.sql:648"
       ]
     },
     {
@@ -25498,7 +25524,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:510",
-        "supabase/migrations/20261221000000_personal_invites.sql:550"
+        "supabase/migrations/20261221000000_personal_invites.sql:627"
       ]
     },
     {
@@ -25512,7 +25538,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:531",
-        "supabase/migrations/20261221000000_personal_invites.sql:585"
+        "supabase/migrations/20261221000000_personal_invites.sql:662"
       ]
     },
     {
@@ -25526,7 +25552,7 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261125000006_take_over_team.sql:496",
-        "supabase/migrations/20261221000000_personal_invites.sql:536"
+        "supabase/migrations/20261221000000_personal_invites.sql:613"
       ]
     },
     {
@@ -26112,6 +26138,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.league_invites->pg._join_code_client_reset",
+      "from": "tbl.league_invites",
+      "to": "pg._join_code_client_reset",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_invites",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:244"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.league_invites->pg._join_code_unique_across",
       "from": "tbl.league_invites",
       "to": "pg._join_code_unique_across",
@@ -26119,7 +26158,7 @@
       "payload": "trigger on league_invites",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:177"
+        "supabase/migrations/20261221000000_personal_invites.sql:254"
       ]
     },
     {
@@ -26146,7 +26185,7 @@
       "payload": "trigger on league_member_invites",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:182"
+        "supabase/migrations/20261221000000_personal_invites.sql:259"
       ]
     },
     {
@@ -26308,6 +26347,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.leagues->pg._join_code_client_reset",
+      "from": "tbl.leagues",
+      "to": "pg._join_code_client_reset",
+      "protocol": "pg-trigger",
+      "payload": "trigger on leagues",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:239"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.leagues->pg._join_code_unique_across",
       "from": "tbl.leagues",
       "to": "pg._join_code_unique_across",
@@ -26315,7 +26367,7 @@
       "payload": "trigger on leagues",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261221000000_personal_invites.sql:172"
+        "supabase/migrations/20261221000000_personal_invites.sql:249"
       ]
     },
     {
@@ -29660,7 +29712,7 @@
             "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:128",
             "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:99",
             "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337",
-            "supabase/migrations/20261221000000_personal_invites.sql:411"
+            "supabase/migrations/20261221000000_personal_invites.sql:488"
           ]
         },
         {
@@ -29674,7 +29726,7 @@
             "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:132",
             "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:103",
             "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341",
-            "supabase/migrations/20261221000000_personal_invites.sql:425"
+            "supabase/migrations/20261221000000_personal_invites.sql:502"
           ]
         }
       ],
@@ -30223,6 +30275,16 @@
     }
   ],
   "drift": [
+    {
+      "node": "pg._join_code_client_reset",
+      "label": "_join_code_client_reset()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
     {
       "node": "pg._join_code_resolve",
       "label": "_join_code_resolve()",
@@ -30988,7 +31050,7 @@
       "node": "pg._join_code_resolve",
       "label": "_join_code_resolve()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:225",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:302",
       "outbound": [
         "tbl.league_invites",
         "tbl.league_member_invites",
@@ -31047,7 +31109,7 @@
       "node": "pg._renewal_invite_code",
       "label": "_renewal_invite_code()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:187",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:264",
       "outbound": [
         "tbl.league_invites",
         "tbl.league_member_invites",
@@ -31256,7 +31318,7 @@
       "node": "pg.crest_award_sweep",
       "label": "crest_award_sweep(p_max_leagues integer, p_budget interval)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:786",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:863",
       "outbound": [
         "tbl.account_deletions",
         "tbl.crest_award_requests",
@@ -31277,7 +31339,7 @@
       "node": "pg.crests_awardable",
       "label": "crests_awardable()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:930",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:1007",
       "outbound": [
         "tbl.crests"
       ],
@@ -31500,7 +31562,7 @@
       "node": "pg.my_league_invite",
       "label": "my_league_invite()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:258",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:335",
       "outbound": [
         "tbl.account_deletions",
         "tbl.league_member_invites",
@@ -31968,6 +32030,12 @@
       "resolve": "Re-capture the snapshot, or confirm the migration was applied."
     },
     {
+      "scope": "pg._join_code_client_reset",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
       "scope": "pg._join_code_resolve",
       "claim": "function exists in prod",
       "reason": "Present in migrations, absent from db-snapshot.json.",
@@ -32120,13 +32188,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 430,
-    "edges": 1033,
+    "nodes": 431,
+    "edges": 1035,
     "flows": 7,
-    "drift": 51,
-    "driftHigh": 8,
+    "drift": 52,
+    "driftHigh": 9,
     "deadCode": 97,
-    "unverified": 29
+    "unverified": 30
   },
   "sourceIndex": {
     "edgeFunctions": [

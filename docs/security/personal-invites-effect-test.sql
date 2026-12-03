@@ -39,8 +39,11 @@ SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261
 --      my_league_invite, crests_awardable                           owner + authenticated
 --      member_invite_resolve                                        owner + service_role
 --      _join_code_resolve, _join_code_unique_across                 owner only
+--      _join_code_client_reset                                      owner only, and SECURITY INVOKER (it must see the
+--                                                                   client as current_user; every other one is DEFINER)
 SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
   FROM (VALUES
+    ('_join_code_client_reset()', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}'),
     ('_join_code_unique_across()', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}'),
     ('_join_code_resolve(text)', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}'),
     ('_renewal_invite_code()', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}'),
@@ -56,13 +59,13 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
   LEFT JOIN pg_proc p ON p.oid = to_regprocedure('public.' || e.sig)
  WHERE p.oid IS NULL
     OR p.proacl::text IS DISTINCT FROM e.want
-    OR p.prosecdef IS DISTINCT FROM true
+    OR p.prosecdef IS DISTINCT FROM (e.sig <> '_join_code_client_reset()')
     OR p.proconfig::text IS DISTINCT FROM e.cfg
 UNION ALL
 -- one overload each
 SELECT proname, 'one overload', count(*)::text, null, null FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
-   AND proname IN ('_join_code_unique_across', '_join_code_resolve', '_renewal_invite_code', 'my_league_invite',
+   AND proname IN ('_join_code_client_reset', '_join_code_unique_across', '_join_code_resolve', '_renewal_invite_code', 'my_league_invite',
                    'member_invite_resolve', 'join_league_by_code', 'take_over_team', 'invite_preview_lookup', 'crest_award_sweep',
                    'crests_awardable')
  GROUP BY proname HAVING count(*) <> 1;
@@ -85,12 +88,15 @@ UNION ALL
 SELECT 'league_invite_credits_id_seq', r.role, 'USAGE' FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(role)
  WHERE has_sequence_privilege(r.role, 'public.league_invite_credits_id_seq', 'USAGE');
 
--- D. The three across-tables triggers, all enabled (O), BEFORE INSERT OR UPDATE OF the code column.
---    EXPECT three rows, every tgenabled O, each def naming its table's code column.
+-- D. The five code triggers, all enabled (O). EXPECT five rows, every tgenabled O:
+--      the three across-tables ones, BEFORE INSERT OR UPDATE OF the code column;
+--      the two client resets (leagues, league_invites), BEFORE INSERT, whose names sort BEFORE their table's
+--      across-tables one (before-row triggers fire in name order: the reset must run first).
 SELECT c.relname, t.tgname, t.tgenabled, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
  WHERE t.tgname IN ('trg_leagues_join_code_unique_across', 'trg_league_invites_join_code_unique_across',
-                    'trg_league_member_invites_join_code_unique_across')
- ORDER BY 1;
+                    'trg_league_member_invites_join_code_unique_across',
+                    'trg_leagues_join_code_client_reset', 'trg_league_invites_join_code_client_reset')
+ ORDER BY 1, 2;
 
 -- E. The bodies prod HAS (a lockdown or a re-creation is never evidence by its migration alone). EXPECT one row, all t.
 SELECT
@@ -133,7 +139,9 @@ SELECT coalesce(r -> 'recruiter', to_jsonb(r ->> 'status')) AS recruiter FROM (S
 --      H6  member_invite_resolve answers {league, Q} for Q's code
 --      H7  R's seat is deleted: R's code is invalid_code to the join, not_found to the page, null to the resolver,
 --          and nothing is written
---      H8  a league cannot be created with Q's code (23505), nor an invite row
+--      H8  P, signed in, creates a league and an invite row sending Q's live code, then an unused one: all four
+--          succeed and NONE keeps the code sent (the server's own code, every time); the owner (a definer's
+--          write) still cannot store Q's code in a league (23505)
 --      H9  no API role may execute the internals; anon/service_role may not call my_league_invite;
 --          anon/authenticated may not call member_invite_resolve or the join; crests_awardable is authenticated only
 --    The verdict is the error text: 'PERSONAL INVITES EFFECT TEST: PASS (9/9 lines PASS) ...' or '... FAIL ...'.
@@ -152,6 +160,8 @@ declare
   rep    jsonb;
   rep2   jsonb;
   got    text;
+  sent   text;
+  stored text;
   n      int;
   m      int;
   out    text := '';
@@ -228,16 +238,29 @@ begin
          then 'PASS' else 'FAIL' end);
 
   got := '';
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+  foreach sent in array array[q_code, 'UNUSED' || upper(substr(sfx, 1, 4))] loop
+    begin
+      insert into public.leagues (name, commissioner_id, invite_code, num_participants, league_type)
+      values ('clash ' || sfx, p_uid::text, sent, 8, 'matchup') returning invite_code into stored;
+      got := got || case when stored <> sent and stored ~ '^[A-HJ-NP-Z2-9]{10}$' then 'L ' else 'L-kept ' end;
+    exception when others then got := got || 'L-' || sqlstate || ' '; end;
+    begin
+      insert into public.league_invites (league_id, inviter_id, invited_identifier, code)
+      values (l, p_uid::text, 'x', sent) returning code into stored;
+      got := got || case when stored <> sent and stored ~ '^[A-HJ-NP-Z2-9]{10}$' then 'I ' else 'I-kept ' end;
+    exception when others then got := got || 'I-' || sqlstate || ' '; end;
+  end loop;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
   begin
     insert into public.leagues (id, name, commissioner_id, invite_code, num_participants, league_type)
     values (gen_random_uuid(), 'clash ' || sfx, p_uid::text, q_code, 8, 'matchup');
-    got := got || 'league-ok ';
-  exception when others then got := got || sqlstate || ' '; end;
-  begin
-    insert into public.league_invites (league_id, inviter_id, invited_identifier, code) values (l, p_uid::text, 'x', q_code);
-    got := got || 'invite-ok';
-  exception when others then got := got || sqlstate; end;
-  out := out || format(E'H8  Q''s code as a league / invite code: %s  %s\n', got, case when got = '23505 23505' then 'PASS' else 'FAIL' end);
+    got := got || 'owner-kept';
+  exception when others then got := got || 'owner-' || sqlstate; end;
+  out := out || format(E'H8  client sends Q''s code / an unused one, then the owner Q''s: %s  %s\n', got,
+    case when got = 'L I L I owner-23505' then 'PASS' else 'FAIL' end);
 
   got := concat_ws(' ',
     case when has_function_privilege('anon', 'public.my_league_invite(uuid)', 'execute') then 'anon:my' end,
@@ -256,6 +279,9 @@ begin
     case when has_function_privilege('service_role', 'public._join_code_unique_across()', 'execute')
            or has_function_privilege('authenticated', 'public._join_code_unique_across()', 'execute')
            or has_function_privilege('anon', 'public._join_code_unique_across()', 'execute') then 'internal:trigger' end,
+    case when has_function_privilege('service_role', 'public._join_code_client_reset()', 'execute')
+           or has_function_privilege('authenticated', 'public._join_code_client_reset()', 'execute')
+           or has_function_privilege('anon', 'public._join_code_client_reset()', 'execute') then 'internal:reset' end,
     case when has_function_privilege('service_role', 'public._renewal_invite_code()', 'execute')
            or has_function_privilege('authenticated', 'public._renewal_invite_code()', 'execute')
            or has_function_privilege('anon', 'public._renewal_invite_code()', 'execute') then 'internal:generator' end);

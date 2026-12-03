@@ -117,6 +117,18 @@ Deno.test({
       }
     });
 
+    await t.step('grants: _join_code_client_reset is SECURITY INVOKER, owner only, search_path pinned', async () => {
+      const r = await one(`select proacl::text acl, prosecdef, proconfig::text cfg
+                             from pg_proc where oid = to_regprocedure('public._join_code_client_reset()')`);
+      assert(r, 'exists once');
+      assertEquals(r.acl, '{postgres=X/postgres}');
+      assertEquals(r.prosecdef, false, 'INVOKER: current_user must be the client, never the owner');
+      assertEquals(r.cfg, '{"search_path=public, pg_temp"}');
+      // The generator stays out of a client's reach: the fill runs in the DEFINER trigger.
+      assertEquals((await one(`select proacl::text acl from pg_proc where oid = 'public._renewal_invite_code()'::regprocedure`)).acl,
+        '{postgres=X/postgres}');
+    });
+
     await t.step('grants: both tables RLS on, no policy, relacl owner only, sequence owner only', async () => {
       for (const tbl of ['league_member_invites', 'league_invite_credits']) {
         const r = await one(`select relrowsecurity rls, relacl::text acl from pg_class where oid = ('public.' || $1)::regclass`, [tbl]);
@@ -255,10 +267,16 @@ Deno.test({
 
     await t.step('the across-tables trigger takes the per-code advisory lock BEFORE it looks (static: the race is untestable here)', async () => {
       const src = (await one(`select prosrc from pg_proc where proname = '_join_code_unique_across'`)).prosrc as string;
-      const lock = src.indexOf(`perform pg_advisory_xact_lock(hashtextextended('join-code:' || v_code, 0));`);
-      assert(lock > 0, 'the lock is taken');
-      assert(lock < src.indexOf('exists (select 1 from public.leagues'), 'before the first look');
-      assertEquals((src.match(/pg_advisory_xact_lock/g) ?? []).length, 1);
+      const LOCK = `perform pg_advisory_xact_lock(hashtextextended('join-code:' || v_code, 0));`;
+      // Two paths: the fill (a client's nulled code) and the server's code. Each locks, then looks.
+      const fill = src.indexOf('for i in 1 .. 5 loop');
+      const lock1 = src.indexOf(LOCK, fill);
+      assert(fill > 0 && lock1 > fill, 'the fill takes the lock');
+      assert(lock1 < src.indexOf('exists (select 1 from public.leagues', fill), 'the fill: before its first look');
+      const lock2 = src.indexOf(LOCK, lock1 + 1);
+      assert(lock2 > 0, 'the server path takes the lock');
+      assert(lock2 < src.indexOf('exists (select 1 from public.leagues', lock2), 'the server path: before its first look');
+      assertEquals((src.match(/pg_advisory_xact_lock/g) ?? []).length, 2);
       // A blocking lock (it waits), not a try-lock: a writer must never skip the check.
       assertEquals(/pg_try_advisory/.test(src), false);
     });
@@ -396,6 +414,112 @@ Deno.test({
       assertEquals((await one(`select public.takeover_preview($1, $2) r`, [codeAk, N])).r, { ok: false, reason: 'invalid_code' });
       assertEquals((await state()).members, before.members);
       assertEquals((await state()).credits, before.credits);
+    });
+
+    await t.step('a code a client chose is never kept: 8 inserts as authenticated, the same answer whatever was sent', async () => {
+      // A is L1's commissioner. Four codes: a live member's, a live (pending) takeover code, another league's, unused.
+      const memberLive = codeB1, takeoverLive = tk1, otherLeague = 'LEAGUEBBB2', unused = 'UNUSEDQQQ2';
+      assertEquals((await one(`select status from league_invites where code = $1`, [takeoverLive])).status, 'pending');
+      assertEquals(Number((await one(`select (select count(*) from leagues where invite_code = $1)
+                                             + (select count(*) from league_invites where code = $1)
+                                             + (select count(*) from league_member_invites where code = $1) n`, [unused])).n), 0);
+      const before = await state();
+      const leaguesBefore = Number((await one(`select count(*) n from leagues`)).n);
+      const shapes: string[] = [];
+      const made: string[] = [];
+      for (const sent of [memberLive, takeoverLive, otherLeague, unused]) {
+        const lg = await as('authenticated', A, async () => {
+          try {
+            return { row: await one(`insert into leagues (name, commissioner_id, invite_code, num_participants, league_type)
+                                      values ('client league', $1, $2, 8, 'matchup') returning *`, [A, sent]) };
+          } catch (e) {
+            return { err: (e as { code?: string }).code };
+          }
+        });
+        const inv = await as('authenticated', A, async () => {
+          try {
+            return { row: await one(`insert into league_invites (league_id, inviter_id, invited_identifier, code)
+                                      values ($1, $2, 'friend', $3) returning *`, [L1, A, sent]) };
+          } catch (e) {
+            return { err: (e as { code?: string }).code };
+          }
+        });
+        assert(lg.row && inv.row, `${sent}: both succeed (${JSON.stringify([lg, inv])})`);
+        assertNotEquals(lg.row.invite_code, sent, `${sent}: the league does not keep it`);
+        assertNotEquals(inv.row.code, sent, `${sent}: the invite row does not keep it`);
+        assertMatch(lg.row.invite_code, CODE_RE);
+        assertMatch(inv.row.code, CODE_RE);
+        // The stored code is what the read-back shows (no later trigger changed it).
+        assertEquals((await one(`select invite_code from leagues where id = $1`, [lg.row.id])).invite_code, lg.row.invite_code);
+        made.push(lg.row.id);
+        // Everything but the per-row values is identical across the four cases.
+        const { id: _a, invite_code: _b, created_at: _c, ...lgRest } = lg.row;
+        const { id: _d, code: _e, created_at: _f, ...invRest } = inv.row;
+        shapes.push(JSON.stringify([lgRest, invRest]));
+      }
+      assertEquals(new Set(shapes).size, 1, 'no difference between the four cases');
+      assertEquals(Number((await one(`select count(*) n from leagues`)).n), leaguesBefore + 4);
+      // A client's kind 'takeover' row: refused by the policy (42501) whatever code it carries (the code is
+      // replaced before row-level security looks, so no 23505 can come first).
+      for (const sent of [memberLive, unused]) {
+        assertEquals(await as('authenticated', A, () => sqlstate(`insert into league_invites
+          (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id, expires_at)
+          values ($1, $2, 'x', $3, 'pending', 'takeover', $4, now() + interval '1 day')`, [L1, A, sent, C])), '42501', sent);
+      }
+      // Neither trigger function says anything on the way (no notice to time or read).
+      for (const fn of ['_join_code_client_reset', '_join_code_unique_across']) {
+        const src = (await one(`select prosrc from pg_proc where proname = $1`, [fn])).prosrc as string;
+        assertEquals(/raise\s+(notice|warning|info|log|debug)/i.test(src), false, fn);
+      }
+      // Tidy (as the owner): the four leagues and the four invite rows.
+      await q(`delete from league_invites where league_id = $1 and invited_identifier = 'friend'`, [L1]);
+      await q(`delete from leagues where id = any($1::uuid[])`, [made]);
+      assertEquals(await state(), before);
+    });
+
+    await t.step('a code the server made is kept, and a clash there still raises 23505', async () => {
+      // A definer function keeps its own code: renew_league returns the code that is stored.
+      const LR = lid(191);
+      await h.league(LR, A, [A, B]);
+      await q(`update league_seasons set completed_at = now() where league_id = $1`, [LR]);
+      await q(`update leagues set season_status = 'completed' where id = $1`, [LR]);
+      const r = (await as('authenticated', A, () => one(`select public.renew_league($1) r`, [LR]))).r;
+      assertEquals(r.status, 'renewed', JSON.stringify(r));
+      assertEquals((await one(`select invite_code from leagues where id = $1`, [r.league_id])).invite_code, r.invite_code,
+        'renew_league: the code it returns is the code stored');
+      // create_takeover_invite: the code it returned is the code stored (tk1, made above).
+      assertEquals(Number((await one(`select count(*) n from league_invites where code = $1 and kind = 'takeover'`, [tk1])).n), 1);
+      // A server write of a takeover row with a code in use elsewhere: refused, not swapped.
+      assertEquals(await sqlstate(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind,
+                                     seat_user_id, expires_at)
+                                   values ($1, $2, 'x', $3, 'pending', 'takeover', $4, now() + interval '1 day')`,
+        [L1, A, codeB1, C]), '23505', 'takeover row <- member code');
+      assertEquals(await sqlstate(`insert into league_invites (league_id, inviter_id, invited_identifier, code, status, kind,
+                                     seat_user_id, expires_at)
+                                   values ($1, $2, 'x', 'LEAGUEBBB2', 'pending', 'takeover', $3, now() + interval '1 day')`,
+        [L1, A, C]), '23505', 'takeover row <- league code');
+      // The service role is a server writer too (it does not get the client reset).
+      assertEquals(await as('service_role', null, () => sqlstate(`insert into leagues (name, commissioner_id, invite_code,
+        num_participants, league_type) values ('svc', $1, $2, 8, 'matchup')`, [A, codeB1])), '23505', 'service_role <- member code');
+      // INSERT only. An update that nulls a code is the NOT NULL error, never a fill ...
+      assertEquals(await sqlstate(`update leagues set invite_code = null where id = $1`, [L3]), '23502', 'leagues update to null');
+      assertEquals(await sqlstate(`update league_invites set code = null where code = 'OLDINVITE2'`), '23502', 'invite update to null');
+      // ... and a commissioner's direct update keeps the league's code (the reset never runs on UPDATE).
+      const keep = (await one(`select invite_code from leagues where id = $1`, [L1])).invite_code;
+      assertEquals(await as('authenticated', A, () => sqlstate(`update leagues set name = name where id = $1`, [L1])), null);
+      assertEquals((await one(`select invite_code from leagues where id = $1`, [L1])).invite_code, keep);
+    });
+
+    await t.step('the client reset fires before the fill: trigger names sort that way, both BEFORE INSERT row triggers', async () => {
+      for (const tbl of ['leagues', 'league_invites']) {
+        const rows = await q(`select tgname, pg_get_triggerdef(oid) def from pg_trigger
+                               where tgrelid = ('public.' || $1)::regclass and tgname like 'trg_%join_code%' order by tgname`, [tbl]);
+        assertEquals(rows.map((x: Row) => x.tgname), [`trg_${tbl}_join_code_client_reset`, `trg_${tbl}_join_code_unique_across`]);
+        assertMatch(rows[0].def, /BEFORE INSERT ON .* FOR EACH ROW EXECUTE FUNCTION _join_code_client_reset\(\)/);
+        assertMatch(rows[1].def, /BEFORE INSERT OR UPDATE OF (invite_code|code) ON .* FOR EACH ROW/);
+      }
+      assertEquals(Number((await one(`select count(*) n from pg_trigger where tgrelid = 'public.league_member_invites'::regclass
+                                       and tgname like '%client_reset%'`)).n), 0, 'a member code is always the server\'s');
     });
 
     await t.step('takeover: the credit goes to the link\'s MAKER, even after the commissioner role moved', async () => {

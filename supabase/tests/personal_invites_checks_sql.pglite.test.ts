@@ -39,9 +39,15 @@ Deno.test({
     assertEquals(a, [{ version: '20261221000000' }], 'A');
     assertEquals(b, [], 'B: every function ACL, definer flag and config exactly as expected');
     assertEquals(c, [], 'C: no API role privilege, RLS on, no policy');
-    assertEquals(d.length, 3, 'D: three triggers');
+    assertEquals(d.length, 5, 'D: five triggers');
     assert(d.every((r: Row) => r.tgenabled === 'O'));
-    assert(d.every((r: Row) => /BEFORE INSERT OR UPDATE OF (invite_code|code) ON/.test(r.def)), JSON.stringify(d));
+    assertEquals(d.map((r: Row) => r.tgname), ['trg_league_invites_join_code_client_reset', 'trg_league_invites_join_code_unique_across',
+      'trg_league_member_invites_join_code_unique_across', 'trg_leagues_join_code_client_reset', 'trg_leagues_join_code_unique_across'],
+      'per table, the reset sorts first');
+    for (const r of d as Row[]) {
+      assertMatch(r.def, r.tgname.endsWith('_client_reset') ? /BEFORE INSERT ON .* EXECUTE FUNCTION _join_code_client_reset\(\)$/
+        : /BEFORE INSERT OR UPDATE OF (invite_code|code) ON/, r.tgname);
+    }
     assertEquals(e, [{
       join_resolves_and_credits: true, takeover_credits_the_maker: true, page_names_no_commissioner: true,
       sweep_has_recruiter_step: true, generator_checks_member_codes: true,
