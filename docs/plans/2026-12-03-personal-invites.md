@@ -79,8 +79,10 @@ references are to `main` on 2026-12-03.
   a league's code, so it looks the same on screen.
 - **One code can never mean two things.** A member's code must never equal any league's
   code, any `league_invites` code, or another member's code, now or later. The database
-  refuses the clash in both directions (a new league code that equals an existing member
-  code is refused too). A length or a prefix that sets them apart is not enough by
+  never lets the clash exist, in either direction. *Corrected 2026-12-03 (security
+  review):* a code the server makes is refused if it clashes; a code sent by a phone, for
+  a new league, is always replaced by one the server makes, so that nobody can learn which
+  codes are live by trying them. Creating a league can no longer fail on a clash. A length or a prefix that sets them apart is not enough by
   itself: the screen is to look as it does today.
 - A member's code works for as long as they are a member of that league. It is checked
   **at the moment of the join**, against the member list: a code whose owner has left,
@@ -190,7 +192,8 @@ to both reviewers before it is handed back.
 - Two friends, one last seat, two different members' codes: one joins, one is refused as
   full, and exactly one credit is written.
 - A league's old code and an old `league_invites` code still join, and write no credit.
-- A code that equals another code of any kind cannot be created, in either direction.
+- A code that equals another code of any kind cannot exist, in either direction; and a
+  code sent by a client is always replaced, whatever it was.
 - Recruiter: given once; not given for a bot, for oneself, or through an old code; given
   on a later run when the first attempt failed; not taken back when the friend leaves.
 - The invite page: a member's code names that member; an old league code names nobody.
