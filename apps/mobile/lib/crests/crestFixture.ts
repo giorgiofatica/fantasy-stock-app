@@ -10,6 +10,8 @@
  *   all     every crest the collection counts, held; Champion worn.
  *   none    nothing held, nothing worn (the empty read).
  *   recruiter  as `held`, and `crests_awardable` answers ['friend_joined'] (Recruiter drawn, the collection counts 21).
+ *   earned2 as `held`, plus Bull Run and Mag 7 earned and NOT yet shown (two crests: the reveal plays them one after another).
+ *   wearfail  as `held`, but `set_worn_crest` fails (a returned error), so the sheet shows its refused-Wear line and the worn crest stays.
  *
  * Every other variant answers `crests_awardable` with the error a missing function gives, as build 18 will see it: Recruiter hidden.
  *
@@ -18,7 +20,7 @@
  */
 import { visibleCrests, type CrestId } from './catalog';
 
-export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none', 'recruiter'] as const;
+export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none', 'recruiter', 'earned2', 'wearfail'] as const;
 export type CrestFixture = (typeof CREST_FIXTURES)[number];
 
 export function parseCrestFixture(raw: string | null | undefined): CrestFixture | null {
@@ -34,6 +36,8 @@ interface FixtureRow {
 export interface CrestFixtureState {
   held: FixtureRow[];
   worn: string | null;
+  /** `set_worn_crest` answers an error (the `wearfail` capture), and the worn crest never changes. */
+  wearFails?: boolean;
   /** `crests_awardable` lists Recruiter (otherwise the call errors, as a function that does not exist yet does). */
   awardable: boolean;
 }
@@ -52,6 +56,14 @@ export function createCrestFixtureState(variant: CrestFixture): CrestFixtureStat
       return { held: [{ crest_id: 'standard', earned_at: '2026-12-03T10:00:00Z', revealed_at: null }], worn: 'standard', awardable: false };
     case 'earned':
       return { held: [...HELD_ROWS, { crest_id: 'best_week', earned_at: '2026-11-30T21:15:00Z', revealed_at: null }], worn: 'beat_first_place', awardable: false };
+    case 'earned2':
+      return {
+        held: [...HELD_ROWS, { crest_id: 'best_week', earned_at: '2026-11-30T21:15:00Z', revealed_at: null }, { crest_id: 'mag7', earned_at: '2026-12-01T21:15:00Z', revealed_at: null }],
+        worn: 'beat_first_place',
+        awardable: false,
+      };
+    case 'wearfail':
+      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'beat_first_place', awardable: false, wearFails: true };
     case 'all':
       return { held: visibleCrests().map((c) => ({ crest_id: c.id, earned_at: '2026-11-23T21:15:00Z', revealed_at: SHOWN })), worn: 'champion', awardable: false };
     case 'none':
@@ -82,6 +94,7 @@ export function crestFixtureRpc(state: CrestFixtureState, name: string, args: Re
     }
     case 'set_worn_crest': {
       const id = String(args.p_crest_id);
+      if (state.wearFails) return { data: null, error: { message: 'fixture: set_worn_crest failed', code: 'P0001' } };
       if (!state.held.some((r) => r.crest_id === id)) return { data: null, error: { message: 'fixture: crest not held', code: 'P0001' } };
       state.worn = id;
       return { data: null, error: null };

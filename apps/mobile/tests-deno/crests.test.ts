@@ -440,6 +440,11 @@ Deno.test('refused Wear: shown on a returned error, a refused status and a throw
   assertEquals(await runWear(() => Promise.resolve(false)), false, 'a returned error / refused status (wearCrest resolves false)');
   assertEquals(await runWear(() => Promise.reject(new Error('network'))), false, 'a throw');
   assertEquals(await runWear(() => { throw new Error('sync'); }), false, 'a synchronous throw');
+  // C5: success is ONLY a resolved `true`. Anything else that could come back (undefined, null, a truthy non-boolean) is a failure,
+  // so a wear() that forgets to answer can never flip the worn crest.
+  for (const v of [undefined, null, 0, 1, 'true', 'ok', {}, [], NaN]) {
+    assertEquals(await runWear(() => Promise.resolve(v as unknown as boolean)), false, 'a resolved ' + String(v === null ? 'null' : typeof v === 'object' ? JSON.stringify(v) : v) + ' is a failure');
+  }
   // The line over time.
   let st = WEAR_LINE_INITIAL;
   assertEquals(st.refused, false);
@@ -608,4 +613,44 @@ Deno.test('earned later: the host holds no timer and no cooldown; where it plays
   assert(host.includes('crestRevealAllowed(pathname, held)'));
   assert(!/setTimeout|delay|cooldown/i.test(host.replace(/\/\/.*$/gm, '')), 'no timing in the host');
   assert(!host.includes("'/league'") && !host.includes("'/profile'"), 'the screen list lives in one place');
+});
+
+// ── DEV capture fixtures: several unrevealed crests, a failing Wear, and the crest on Home and League ──────────────
+
+Deno.test('fixture earned2: two crests earned and not yet shown, oldest first; the rest as held', () => {
+  const st = createCrestFixtureState('earned2');
+  const un = crestFixtureRpc(st, 'get_unrevealed_crests', {});
+  assertEquals((un?.data as { crest_id: string }[]).map((r) => r.crest_id), ['best_week', 'mag7']);
+  assertEquals(st.worn, 'beat_first_place');
+  // marking one leaves the other waiting
+  crestFixtureRpc(st, 'mark_crests_revealed', { p_crest_ids: ['best_week'] });
+  assertEquals((crestFixtureRpc(st, 'get_unrevealed_crests', {})?.data as { crest_id: string }[]).map((r) => r.crest_id), ['mag7']);
+});
+
+Deno.test('fixture wearfail: set_worn_crest answers an error and the worn crest never changes', () => {
+  const st = createCrestFixtureState('wearfail');
+  const r = crestFixtureRpc(st, 'set_worn_crest', { p_crest_id: 'standard' });
+  assert(r?.error, 'an error comes back');
+  assertEquals(st.worn, 'beat_first_place', 'the worn crest is unchanged');
+  const read = crestFixtureRpc(st, 'get_my_crests', {});
+  assertEquals((read?.data as { crest_id: string; is_worn: boolean }[]).filter((x) => x.is_worn).map((x) => x.crest_id), ['beat_first_place']);
+  // the other variants still wear
+  const held = createCrestFixtureState('held');
+  assertEquals(crestFixtureRpc(held, 'set_worn_crest', { p_crest_id: 'standard' })?.error, null);
+  assertEquals(held.worn, 'standard');
+});
+
+Deno.test('fixture crests reach Home and League: both read their fixture data through crestifyFixture, from the one state', () => {
+  const home = code('lib/home/useHomeLeague.ts');
+  assert(home.includes("import { crestifyFixture } from '../crests/devCrestFixture';"));
+  assert(home.includes('const r = { ...raw, data: crestifyFixture(raw.data) };'), 'fixtureHomeLeague carries the crests (Home and League both read it)');
+  const seam = code('lib/game/seamCalls.ts');
+  assert(seam.includes("import { crestState, crestifyFixture } from '../crests/devCrestFixture';"), 'one state shared with the crest reads');
+  assert(seam.includes('seatify(crestifyFixture(f), DELETED_SEAT)'));
+  assert(!seam.includes('createCrestFixtureState('), 'the state is made in one place');
+  const dev = code('lib/crests/devCrestFixture.ts');
+  assert(dev.includes('SEAM_ON ? parseCrestFixture(process.env.EXPO_PUBLIC_CREST_FIXTURE) : null'), 'seam only');
+  assert(dev.includes('return crestState ? withFixtureCrests(value, crestState) : value;'), 'unchanged when the knob is off');
+  // The Home fixture's manager ids are the ones the crest fixture knows, so every name gets a crest.
+  for (const id of ['paolo', 'luca', 'marco', 'chiara', 'gianluigi']) assert(fixtureCrestOf(id, createCrestFixtureState('held')) !== null, id);
 });

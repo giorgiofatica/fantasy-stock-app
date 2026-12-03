@@ -2,35 +2,47 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "a13ce834160d8f05c611a2cbeb15a2cd426c867e",
-    "commitShort": "a13ce834",
+    "commit": "9cab6121f5a7f33b3032fc1477e1b224d186f9b2",
+    "commitShort": "9cab6121",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/shell/ShellOverlay.tsx"
+        "path": "apps/mobile/lib/crests/crestFixture.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/crests/devCrestFixture.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/crests/revealPlacement.ts"
+        "path": "apps/mobile/lib/game/seamCalls.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/useHomeLeague.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/crests.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       }
     ],
-    "timestamp": "2026-12-03T08:03:38Z",
-    "sourceHash": "sha256:0bc85ffbb3c149148a2938eec7526a7d935c59048495944efb66d45ef2fc2bdd",
+    "timestamp": "2026-12-03T11:48:41Z",
+    "sourceHash": "sha256:d1f1fab87cbee87c3f1ad20d5ad53853a0f99735b1b958dcae8222acdae633a3",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 49.6,
-    "ageDays": 2.1,
+    "ageHours": 53.4,
+    "ageDays": 2.2,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -26574,7 +26586,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:180"
+        "apps/mobile/lib/game/seamCalls.ts:179"
       ]
     },
     {
@@ -26587,7 +26599,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:174"
+        "apps/mobile/lib/game/seamCalls.ts:173"
       ]
     },
     {
@@ -26600,7 +26612,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:137"
+        "apps/mobile/lib/game/seamCalls.ts:136"
       ]
     },
     {
@@ -27221,7 +27233,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:711"
+        "apps/mobile/lib/home/useHomeLeague.ts:714"
       ]
     },
     {
@@ -27233,7 +27245,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:694"
+        "apps/mobile/lib/home/useHomeLeague.ts:697"
       ]
     },
     {
@@ -27245,7 +27257,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:667"
+        "apps/mobile/lib/home/useHomeLeague.ts:670"
       ]
     },
     {
@@ -29661,7 +29673,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:694",
+            "apps/mobile/lib/home/useHomeLeague.ts:697",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -29725,7 +29737,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:711",
+            "apps/mobile/lib/home/useHomeLeague.ts:714",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -31251,7 +31263,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 169,
+        "line": 168,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -31259,7 +31271,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 177,
+        "line": 176,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -31267,7 +31279,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 128,
+        "line": 127,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -31275,7 +31287,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 98,
+        "line": 97,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -31283,7 +31295,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 183,
+        "line": 182,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -31299,7 +31311,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 134,
+        "line": 133,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -31510,8 +31522,8 @@
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:694 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:711 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:697 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:714 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -31576,7 +31588,7 @@
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:667 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:670 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
@@ -31704,9 +31716,9 @@
       "apps/mobile/lib/categoryData.ts:138 -> league_draft_slots.insert",
       "apps/mobile/lib/categoryData.ts:145 -> league_draft_slots.select",
       "apps/mobile/lib/categoryData.ts:65 -> categories.select",
-      "apps/mobile/lib/game/seamCalls.ts:137 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:174 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:180 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:136 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:173 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:179 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
