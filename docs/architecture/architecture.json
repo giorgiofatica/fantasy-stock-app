@@ -2,27 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ba1afdd8847385454fa83f8c4672fdf8664016dc",
-    "commitShort": "ba1afdd8",
+    "commit": "b7d4e80e4c676f582776b79fd6f40241ae01d517",
+    "commitShort": "b7d4e80e",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/personal-invites-server",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/migrations/20261221000000_personal_invites.sql"
+        "path": "supabase/functions/preview-league/index.ts"
       }
     ],
-    "timestamp": "2026-12-03T07:51:21Z",
-    "sourceHash": "sha256:641ebde3d444a87c313c79ff6c3b5ff25ded48eab20553aa770c14bb7a649bda",
+    "timestamp": "2026-12-03T18:37:50Z",
+    "sourceHash": "sha256:81950fb5538885aefde85560d74a405e663c1554fcdb18180d2f1bf3f395738e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 49.4,
-    "ageDays": 2.1,
+    "ageHours": 60.2,
+    "ageDays": 2.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -1022,7 +1022,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 150
+        "lines": 153
       },
       "db": null,
       "declared": null,
@@ -16203,8 +16203,8 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:119",
-        "supabase/functions/preview-league/index.ts:123"
+        "supabase/functions/preview-league/index.ts:122",
+        "supabase/functions/preview-league/index.ts:126"
       ]
     },
     {
@@ -16219,7 +16219,7 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:104",
+        "supabase/functions/preview-league/index.ts:106",
         "supabase/functions/preview-league/index.ts:79",
         "supabase/functions/preview-league/index.ts:89"
       ]
@@ -32619,9 +32619,9 @@
       "supabase/functions/enrich-symbols/batch.ts:315 -> symbols.update",
       "supabase/functions/leave-league/index.ts:118 -> league_notifications.update",
       "supabase/functions/leave-league/index.ts:94 -> league_notifications.update",
-      "supabase/functions/preview-league/index.ts:104 -> leagues.select",
-      "supabase/functions/preview-league/index.ts:119 -> league_members.select",
-      "supabase/functions/preview-league/index.ts:123 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:106 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:122 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:126 -> league_members.select",
       "supabase/functions/preview-league/index.ts:79 -> leagues.select",
       "supabase/functions/preview-league/index.ts:86 -> league_invites.select",
       "supabase/functions/preview-league/index.ts:89 -> leagues.select",

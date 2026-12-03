@@ -101,7 +101,10 @@ Deno.serve(async (req: Request) => {
       if (mErr) throw new Error('member_invite_resolve failed');
       if (m && typeof m === 'object' && typeof m.league_id === 'string' && typeof m.owner_id === 'string') {
         ownerId = m.owner_id;
-        const { data: lg } = await admin.from('leagues').select('*').eq('id', m.league_id).maybeSingle();
+        // The same rule for the read that follows: a failed read is the generic 500, never "invalid code".
+        // Only a read that succeeds and finds no row (the league was deleted in between) is invalid_code.
+        const { data: lg, error: lgErr } = await admin.from('leagues').select('*').eq('id', m.league_id).maybeSingle();
+        if (lgErr) throw new Error('member league read failed');
         league = lg;
       }
     }

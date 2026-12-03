@@ -76,6 +76,8 @@ Deno.test({
 
     // ---- the PostgREST stand-in ----------------------------------------------------------------------
     let rpcFails = false;
+    /** The by-id leagues read (after member_invite_resolve): 'fail' = a PostgREST error, 'empty' = no row. */
+    let leaguesById: 'ok' | 'fail' | 'empty' = 'ok';
     const requests: string[] = [];
     const json = (b: unknown, status = 200, extra: Record<string, string> = {}) =>
       new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...extra } });
@@ -98,6 +100,10 @@ Deno.test({
       }
       if (url.pathname === '/rest/v1/leagues') {
         const code = eq(url, 'invite_code'), id = eq(url, 'id');
+        if (id !== null && leaguesById === 'fail') {
+          return json({ code: '57014', message: 'canceling statement due to statement timeout' }, 500);
+        }
+        if (id !== null && leaguesById === 'empty') return json([]);
         return json(code !== null ? await q(`select * from leagues where invite_code = $1`, [code])
           : await q(`select * from leagues where id = $1`, [id]));
       }
@@ -194,6 +200,23 @@ Deno.test({
         } finally {
           rpcFails = false;
         }
+      });
+
+      await t.step('the league read after member_invite_resolve: an error is the generic 500, no row is invalid_code', async () => {
+        // Copilot on #685: the read's { error } was dropped, so a failed read fell through to "invalid code"
+        // (CLAUDE.md, success signals #5).
+        try {
+          leaguesById = 'fail';
+          assertEquals(await preview(codeB), { status: 500, body: { error: 'unhandled', message: 'Something went wrong. Please try again.' } });
+          // A league's own code never takes that read, so it still answers.
+          assertEquals((await preview('PREVIEWLG2')).status, 200);
+          // A read that succeeds and finds no row (the league deleted in between) is an unknown code.
+          leaguesById = 'empty';
+          assertEquals(await preview(codeB), { status: 200, body: { found: false, reason: 'invalid_code' } });
+        } finally {
+          leaguesById = 'ok';
+        }
+        assertEquals((await preview(codeB)).body.league.inviter, 'bob', 'and back');
       });
 
       await t.step('parity: each kind of code, the same league or refusal from preview-league, the no-sign-in page and the join', async () => {
