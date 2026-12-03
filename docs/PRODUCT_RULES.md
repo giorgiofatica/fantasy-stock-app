@@ -3031,6 +3031,27 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       Three Seasons, Double Crown, Magnificent Seven.
     - **Not written yet, and his to approve:** the line under each name (why a manager got
       it, and for a locked crest what earns it).
+  - **Recruiter is earned through a personal invite: every member gets their own (A)**
+    (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
+    example through both, a member who is not the commissioner sharing the link and a new
+    manager joining: "A").
+    - Why he was asked: the crest for a friend joining from your invite cannot be given
+      today. A league has one invite link, every member can share it, and a join does not
+      record whose share it was. For the same reason the invite page names the
+      commissioner whoever sent the link, which is not what the rule under Onboarding
+      says ("the inviter only").
+    - **A, picked:** each member has their own invite to a league; a join remembers whose
+      it was; the invite page names the person who sent it; that person earns Recruiter.
+    - **B, not picked:** leave the one league link, and give Recruiter to the manager who
+      started the league when anyone joins.
+    - Told to him with the options: A is new server and app work about the size of all the
+      other crest work together, and it needs a security review, because an invite lets
+      its holder into a league. The other 20 crests do not depend on it.
+    - **Not asked, and not decided by this pick:** whether the other 20 crests wait for it
+      (he ruled "all 21 go in the first version"; asked next); what a personal invite
+      looks like to share; what happens to the league's one link and code; whether a
+      takeover link counts. These are for the plan, the Planner's to write and his to
+      approve. Nothing is built by this pick.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
