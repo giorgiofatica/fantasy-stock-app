@@ -2982,9 +2982,15 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       The Planner's reading of "should say wear": a yes to the word as drawn. On the board
       the worn crest's sheet says "Wearing" in place of the button, and a locked crest has
       no button; he was not asked about those apart and did not speak to them.
-    - **Asked in the same message and not answered:** the quieter Crests screen (crests
-      only, by kind, with no name or line under each), and the four headings "Firsts", "In
-      season", "End of season", "Across seasons". Neither is approved by this pick.
+    - **Asked in the same message and not answered then:** the quieter Crests screen
+      (crests only, by kind, with no name or line under each), and the four headings
+      "Firsts", "In season", "End of season", "Across seasons".
+    - **Both approved** (the same day, the same chat; asked "yes or no to each", he typed:
+      "Yes to both"). The Crests screen shows crests only, grouped by kind, held ones in
+      colour and locked ones in grey, the worn one large at the top; a crest's name and
+      its line are in the sheet, one tap away. The four headings are the kinds' words on
+      that screen. Not asked: a heading for the standard crest's row, which the board
+      draws as "Standard".
     - The names and lines in the picture were placeholders in ‹ ›; none is approved.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
