@@ -141,6 +141,14 @@
       </Th>
     );
   }
+  // The 21 names, approved 2026-12-03 ("yes to all"), mapped per PRODUCT_RULES (planner/crest-icons-approved @ 2c2c447d).
+  window.KSCrestNames = {
+    mark: 'Rookie',
+    gavel: 'Draft Day', flag: 'First Win', hook: 'Off the Wire', whistle: 'Founder', rings: 'Recruiter',
+    bull: 'Bull Run', bolt: 'Blowout', dog: 'Underdog', bearFace: 'Bear Week',
+    cup: 'Champion', medal: 'Runner-Up', ladder: 'Playoff Bound', seed: 'Top Seed', summit: 'Top Scorer', diamond: 'Unbeaten', spoon: 'Wooden Spoon',
+    repeat: 'Back to Back', chevrons: 'Veteran', globe: 'Globetrotter', star7: 'Mag 7',
+  };
   window.KSCrest21 = Crest;
   window.KSCrestKinds = KINDS;
 
