@@ -405,6 +405,20 @@ Deno.test('claim_won: a run_date that is not an ISO date is refused (fail closed
   assertEquals(decideClaimWon(claimFacts()).send, true);
 });
 
+Deno.test('claim_won: an unpadded or short-year run_date is refused, so string order can never send a stale push', () => {
+  // String comparison is date order ONLY for zero-padded YYYY-MM-DD. '2026-12-10' > '2026-12-3' is
+  // FALSE, so a looser shape (e.g. /^\d{2,4}-\d{1,2}-\d{1,2}$/) would SEND a push a week late.
+  const later = etInstant('2026-12-10', 12, 0);
+  for (const bad of ['2026-12-3', '2026-1-03', '2026-1-3', '26-12-03', '026-12-03', '20261-12-03', '2026-012-03', '2026-12-003']) {
+    assertEquals(decideClaimWon(claimFacts({ claim: { run_date: bad }, now: later })), { send: false, outcome: 'superseded' }, bad);
+  }
+  // On the run day itself too: the shape alone refuses it.
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-11-3' }, now: etInstant('2026-11-03', 9, 31) })), { send: false, outcome: 'superseded' });
+  // Control: the padded date, a week later, is refused by the day check; on its day it is sent.
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-12-03' }, now: later })), { send: false, outcome: 'superseded' });
+  assertEquals(decideClaimWon(claimFacts({ claim: { run_date: '2026-12-03' }, now: etInstant('2026-12-03', 9, 31) })).send, true);
+});
+
 Deno.test('claim_won: a cash-paid fill is the approved line with the sale cut, and nothing else', () => {
   const d = decideClaimWon(claimFacts({ claim: { funded_by: 'cash', sell_symbol: null } }));
   assertEquals(d, {
