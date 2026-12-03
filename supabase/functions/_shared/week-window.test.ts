@@ -6,7 +6,7 @@
  *   deno test supabase/functions/_shared/week-window.test.ts
  */
 
-import { assertEquals, assertThrows } from 'jsr:@std/assert';
+import { assert, assertEquals, assertThrows } from 'jsr:@std/assert';
 import { etWallClockToUtc, weekCut, weekMondayOf, weekSurelyOverAt, type CalendarSession, type Coverage } from './week-window.ts';
 import { regularWindows } from './week-window.testkit.ts';
 
@@ -337,4 +337,20 @@ Deno.test('weekSurelyOverAt: Saturday 00:00 in New York after the week\'s Friday
   assertEquals(weekSurelyOverAt(new Date('2027-06-08T13:30:00Z')).toISOString(), '2027-06-12T04:00:00.000Z'); // EDT
   // A Sunday anchor belongs to the week after.
   assertEquals(weekSurelyOverAt(etWallClockToUtc('2027-01-31', '21:00')).toISOString(), '2027-02-06T05:00:00.000Z');
+});
+
+Deno.test('weekCut: a ZERO-LENGTH or inverted window on any trading day of the week refuses invalid_calendar_data', () => {
+  const anchor = new Date('2026-09-29T14:30:00.000Z');
+  const good = regularWindows(normalWeek('2026-09-28'));
+  assert(weekCut(anchor, null, good, WIDE_COVERAGE).ok, 'the unbroken week cuts');
+  for (const i of [0, 2, 4]) { // the first day, a middle day, the last day
+    const at = good[i].opensAt!;
+    const zero = good.map((w, j) => (j === i ? { ...w, closesAt: new Date(at.getTime()) } : w));
+    assertEquals(weekCut(anchor, null, zero, WIDE_COVERAGE), { ok: false, reason: 'invalid_calendar_data' }, `zero-length day ${i}`);
+    const inverted = good.map((w, j) => (j === i ? { ...w, closesAt: new Date(at.getTime() - 1) } : w));
+    assertEquals(weekCut(anchor, null, inverted, WIDE_COVERAGE), { ok: false, reason: 'invalid_calendar_data' }, `inverted day ${i}`);
+  }
+  // One millisecond long is a window (the refusal is about length, not shortness).
+  const tiny = good.map((w, j) => (j === 2 ? { ...w, closesAt: new Date(w.opensAt!.getTime() + 1) } : w));
+  assert(weekCut(anchor, null, tiny, WIDE_COVERAGE).ok);
 });
