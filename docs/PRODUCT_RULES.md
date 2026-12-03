@@ -3161,6 +3161,13 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       year always there. A ("Nov 9", as the board drew it) and B ("Nov 9, 2026") were not
       picked. The Planner recommended B; he chose C. This settles what was "left as
       drawn" under the lines above. A locked crest has no date.
+    - **The "Crests" row on Profile shows the count as "3 of 20" (A)** (2026-12-03; typed
+      in the Planner's chat on one drawing of three phones that differed only in what
+      sits at the right of that row: "A"). A: how many the manager holds, "of", how many
+      there are. B (the number held alone, "3") and C (no count) were not picked. The
+      Planner recommended A. The total is the number of crests that can be earned: 20
+      now, 21 from the day Recruiter can be. This settles "the count", one of the words
+      of the 11-25 collection board that were asked again and not answered then.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
