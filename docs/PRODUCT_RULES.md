@@ -3065,6 +3065,92 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       Three Seasons, Double Crown, Magnificent Seven.
     - **Not written yet, and his to approve:** the line under each name (why a manager got
       it, and for a locked crest what earns it).
+    - **A crest's line is the same for everyone** (the same day, the same chat). The
+      Planner proposed lines with a manager's own league, week, season and stock filled
+      in, shown with an example. His words: "for these lines, can you please put what
+      will be said? i dont want examples, it should be the same for everyone." So a
+      crest's line is fixed words with nothing filled in. This overtakes the Planner's
+      reading of 2026-11-30 above ("more than the general rule where the record has it,
+      such as the league and the week or season it was earned in"). The date a crest was
+      earned, drawn on its own under the line, was not spoken to.
+    - **The lines, approved** (the same day, the same chat; on a table of fixed lines,
+      one for a crest the manager holds and one for a locked crest: "yes to all"). As
+      written, held first, then locked:
+      - Rookie: "You made your account." (Never locked: everyone has it.)
+      - Draft Day: "You finished your first draft." / "Finish a draft."
+      - First Win: "You won your first week." / "Win a week."
+      - Off the Wire: "You won your first claim." / "Win a claim."
+      - Founder: "You started a league." / "Start a league."
+      - Bull Run: "You had the best week in your league." / "Have the best week in your
+        league."
+      - Blowout: "You won by the biggest margin of the week." / "Win by the biggest margin
+        of the week."
+      - Underdog: "You beat the manager in first place." / "Beat the manager in first
+        place."
+      - Bear Week: "You had the worst week in your league." / "Have the worst week in your
+        league."
+      - Champion: "You won a league." / "Win a league."
+      - Runner-Up: "You finished second in a league." / "Finish second in a league."
+      - Playoff Bound: "You made the playoffs." / "Make the playoffs."
+      - Top Seed: "You had the best regular-season record." / "Finish the regular season
+        with the best record."
+      - Top Scorer: "You had the biggest total gain of a season." / "Have the biggest total
+        gain of a season."
+      - Unbeaten: "You went a regular season without a loss." / "Go a regular season
+        without a loss."
+      - Wooden Spoon: "You finished last in a league." / "Finish last in a league."
+      - Back to Back: "You won the same league two seasons running." / "Win the same league
+        two seasons running."
+      - Veteran: "You finished three seasons." / "Finish three seasons."
+      - Globetrotter: "You won a title in two different leagues." / "Win a title in two
+        different leagues."
+      - Mag 7: "You've held every Mag 7 stock." / "Hold all seven: Apple, Microsoft,
+        Alphabet, Amazon, Nvidia, Meta, Tesla."
+      - Recruiter's two lines are not written: they come with the personal invites plan.
+      - Told to him with the table and not answered: the earned date under the line
+        differs per manager and is left as drawn.
+  - **Recruiter is earned through a personal invite: every member gets their own (A)**
+    (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
+    example through both, a member who is not the commissioner sharing the link and a new
+    manager joining: "A").
+    - Why he was asked: the crest for a friend joining from your invite cannot be given
+      today. A league has one invite link, every member can share it, and a join does not
+      record whose share it was. For the same reason the invite page names the
+      commissioner whoever sent the link, which is not what the rule under Onboarding
+      says ("the inviter only").
+    - **A, picked:** each member has their own invite to a league; a join remembers whose
+      it was; the invite page names the person who sent it; that person earns Recruiter.
+    - **B, not picked:** leave the one league link, and give Recruiter to the manager who
+      started the league when anyone joins.
+    - Told to him with the options: A is new server and app work about the size of all the
+      other crest work together, and it needs a security review, because an invite lets
+      its holder into a league. The other 20 crests do not depend on it.
+    - **The other 20 go now, and the invite system is worked on alongside** (the same
+      day, the same chat; asked whether the 20 go first or all 21 wait and go together,
+      his words: "other 20 now and we work on the invite system in conjuction"). This
+      changes "all 21 go in the first version" (2026-11-25) in one respect: the first
+      version of crests has the 20 that can be earned, and Recruiter joins when personal
+      invites are built and reviewed. Until then the server lists Recruiter and never
+      gives it, the app does not show it, and the collection counts 20. The invite work
+      is not put off until the crests are out: it runs at the same time.
+    - **Each member has their own code and link (A)** (the same day, the same chat; on a
+      drawing of two members of one league under each option: "A"). A: the invite code a
+      member sees is their own, and so is the link Share sends; the screen looks as it
+      does today and only the code's value differs from one member to the next; a friend
+      who types the code or taps the link is credited to that member. His approved share
+      sentence ("Join my league with code ...") is unchanged. B (one league code on
+      screen for everyone, and only the shared link personal, so that a typed code
+      credits nobody) was not picked.
+      - Told to him with the options as things the Planner would settle in the plan
+        "unless you object", and not objected to: links and codes already sent keep
+        working, and a join through a league's old code credits nobody; a takeover link
+        counts, so someone joining through a commissioner's takeover link is a friend
+        joining from that commissioner's invite. Both are the Planner's readings, not his
+        words.
+    - **Not asked, and not decided yet:** what the invite page says when a friend
+      arrives through a league's old code, whose sender is not known; whether a member
+      can replace their own code. These are for the plan, the Planner's to write and his
+      to approve. Nothing is built by these picks.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
