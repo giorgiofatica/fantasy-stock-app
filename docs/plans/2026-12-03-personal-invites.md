@@ -1,7 +1,8 @@
 # Personal invites
 
-**Status:** Draft for Giorgio's approval. Written by the Planner on 2026-12-03. Nothing here
-is built, and nothing is to be built or handed to a worker until he approves it.
+**Status:** Approved by Giorgio, 2026-12-03 (typed in the Planner's chat: "approved, yes to
+both lines"). Written by the Planner the same day. Nothing here is built yet. The next
+step is the server's build spec (workstream 1).
 
 **What it is for:** the app cannot tell whose invite a new manager used. A league has one
 invite code, every member can share it, and a join does not record who shared it. Two
@@ -199,8 +200,9 @@ nothing breaks in between.
 
 ## 6. Still his to decide
 
-1. **Recruiter's two lines.** Proposed, fixed words as he ruled: "A friend joined from
-   your invite." when held, and "Have a friend join from your invite." when locked.
+1. ~~Recruiter's two lines.~~ **Approved 2026-12-03** ("yes to both lines"), fixed words
+   as he ruled: "A friend joined from your invite." when held, and "Have a friend join
+   from your invite." when locked.
 2. **Which app build carries the app side.** The Orchestrator's to propose with the build
    18 order.
 
