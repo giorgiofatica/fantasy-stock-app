@@ -3176,6 +3176,19 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       Planner's proposal in the pattern of "Couldn't delete your account. Try again.",
       and he approved them by picking A. Where the line sits in the sheet is the Design
       Lead's.
+    - **A crest earned later is shown by the crest sheet opening by itself (B)**
+      (2026-12-03; typed in the Planner's chat on one picture of two whole phones from the
+      Design Lead's board `#call-crest-earned`, A beside B in Light: "B"). B: the crest
+      sheet he approved (the one a tap on a crest in the collection opens) opens by
+      itself, and the crest turns over in its place, from the locked grey crest to the
+      earned one; it closes like every sheet. A (its own moment: the whole screen dims
+      and the crest turns over in the centre) was not picked. In both, the words, the
+      earned date and "Wear" are the same, and a tap skips the turn-over. The Design Lead
+      and the Planner recommended B. This is how point 4 of "The shape of crests" (11-25; "Each
+      unlock gets its own reveal") looks for a crest earned after sign-up; the sign-up
+      crest's reveal ("the tick turns over") is unchanged. When it may play (never over
+      the draft room, an open sheet, or a trade or claim in progress) is a separate
+      question, not yet put to him.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
