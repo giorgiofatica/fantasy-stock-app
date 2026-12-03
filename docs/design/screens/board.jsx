@@ -400,6 +400,8 @@
     ['call-hours-claims', 'The day a Sunday-evening claim is listed under', () => window.KSHoursClaims],
     ['call-hours-week', 'The two lines that name Monday’s open', () => window.KSHoursWeek],
     ['call-hours-today', 'What “today” counts at night', () => window.KSHoursToday],
+    ['call-hours-waiting', 'A stock waiting for a price at night', () => window.KSHoursWaiting],
+    ['call-hours-quotes', 'A price worked out from quotes', () => window.KSHoursQuotes],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
@@ -634,6 +636,8 @@
           {window.KSHoursClaims ? <window.KSHoursClaims /> : null}
           {window.KSHoursWeek ? <window.KSHoursWeek /> : null}
           {window.KSHoursToday ? <window.KSHoursToday /> : null}
+          {window.KSHoursWaiting ? <window.KSHoursWaiting /> : null}
+          {window.KSHoursQuotes ? <window.KSHoursQuotes /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
