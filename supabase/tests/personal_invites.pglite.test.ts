@@ -483,6 +483,31 @@ Deno.test({
       }
       assertEquals((await one(`select pg_get_triggerdef(oid) d from pg_trigger
                                 where tgname = 'trg_league_invites_join_code_unique_across'`)).d, def, 'restored');
+      // anon, the reset alone (the leagues across-tables trigger re-created WITHOUT its WHEN). anon keeps
+      // Supabase's default table grant on leagues and is refused only by row-level security, which runs AFTER
+      // the before-row triggers; so the reset must treat anon as a client too, or a live code would answer
+      // 23505 first. (With the WHEN in place anon is skipped there as well: two layers, each tested alone.)
+      const anonLeague = async () => {
+        const out: string[] = [];
+        for (const sent of [memberLive, unused]) {
+          out.push(String(await as('anon', null, () => sqlstate(`insert into leagues (name, commissioner_id, invite_code,
+            num_participants, league_type) values ('anon', $1, $2, 8, 'matchup')`, [A, sent]))));
+        }
+        return out;
+      };
+      assertEquals(await anonLeague(), ['42501', '42501'], 'anon, both layers');
+      const ldef = (await one(`select pg_get_triggerdef(oid) d from pg_trigger
+                                where tgname = 'trg_leagues_join_code_unique_across'`)).d as string;
+      await q(`drop trigger trg_leagues_join_code_unique_across on leagues`);
+      await q(ldef.replace(/ WHEN \(.*\) EXECUTE /, ' EXECUTE '));
+      try {
+        assertEquals(await anonLeague(), ['42501', '42501'], 'anon, the reset alone');
+      } finally {
+        await q(`drop trigger trg_leagues_join_code_unique_across on leagues`);
+        await q(ldef);
+      }
+      assertEquals((await one(`select pg_get_triggerdef(oid) d from pg_trigger
+                                where tgname = 'trg_leagues_join_code_unique_across'`)).d, ldef, 'restored');
       // UPDATE: a commissioner changing their own league's code hears the same refusal whatever the code
       // (it used to be 23505 for a live one: the across-tables trigger sorted before the server-columns one).
       // Each layer alone keeps it closed: the reset's refusal, and the WHEN that keeps a client's own code
@@ -531,6 +556,48 @@ Deno.test({
       await q(`delete from league_invites where league_id = $1 and invited_identifier = 'friend'`, [L1]);
       await q(`delete from leagues where id = any($1::uuid[])`, [made]);
       assertEquals(await state(), before);
+    });
+
+    await t.step('the fill re-checks ALL THREE tables: a generator that returns a live code first is never believed', async () => {
+      // _renewal_invite_code already skips codes in use, so randomness hides the fill's own re-check (a 2^-50
+      // race). Here the generator is replaced by a stub that returns a LIVE code first and a fresh one second:
+      // the fill must refuse the first and store the second. Without the fill's check on league_member_invites a
+      // league would be stored with a member's code, and the resolver (league first) would shadow that invite.
+      const orig = (await one(`select pg_get_functiondef('public._renewal_invite_code()'::regprocedure) d`)).d as string;
+      const acl = (await one(`select proacl::text a from pg_proc where oid = 'public._renewal_invite_code()'::regprocedure`)).a;
+      await q(`create or replace function public._renewal_invite_code() returns text
+               language plpgsql volatile security definer set search_path = public, pg_temp as $$
+               declare n int := coalesce(nullif(current_setting('test.gen_n', true), ''), '0')::int + 1;
+               begin
+                 perform set_config('test.gen_n', n::text, false);
+                 if n % 2 = 1 then return current_setting('test.gen_live'); end if;
+                 return 'FRESH' || chr(64 + n / 2) || 'AAA2';
+               end $$`);
+      const made: string[] = [];
+      try {
+        const cases: [string, string][] = [['a live member code', codeB1], ['a live league code', 'LEAGUEBBB2'],
+          ['a live invite row code', 'OLDINVITE2']];
+        for (const [what, live] of cases) {
+          await q(`select set_config('test.gen_live', $1, false)`, [live]);
+          const lg = await as('authenticated', A, () => one(`insert into leagues (name, commissioner_id, invite_code,
+            num_participants, league_type) values ('stub', $1, 'ANYTHING22', 8, 'matchup') returning id, invite_code`, [A]));
+          assertMatch(lg.invite_code, /^FRESH[A-F]AAA2$/, `league, generator gave ${what} first`);
+          made.push(lg.id);
+          const inv = await as('authenticated', A, () => one(`insert into league_invites (league_id, inviter_id,
+            invited_identifier, code) values ($1, $2, 'stub', 'ANYTHING22') returning code`, [L1, A]));
+          assertMatch(inv.code, /^FRESH[A-F]AAA2$/, `invite row, generator gave ${what} first`);
+        }
+        // Each live code still means exactly one thing.
+        assertEquals((await resolveMember(codeB1))?.owner_id, B, 'B\'s code still resolves to B');
+        assertEquals(Number((await one(`select count(*) n from leagues where invite_code = $1`, [codeB1])).n), 0);
+      } finally {
+        await q(orig);
+        await q(`select set_config('test.gen_n', '', false), set_config('test.gen_live', '', false)`);
+        await q(`delete from league_invites where invited_identifier = 'stub'`);
+        if (made.length) await q(`delete from leagues where id = any($1::uuid[])`, [made]);
+      }
+      assertEquals((await one(`select pg_get_functiondef('public._renewal_invite_code()'::regprocedure) d`)).d, orig, 'restored');
+      assertEquals((await one(`select proacl::text a from pg_proc where oid = 'public._renewal_invite_code()'::regprocedure`)).a, acl);
     });
 
     await t.step('a code the server made is kept, and a clash there still raises 23505', async () => {
