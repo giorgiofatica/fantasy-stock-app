@@ -2,35 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b9e9a4c7ff42c3789a9558629709ec2938f62b8b",
-    "commitShort": "b9e9a4c7",
+    "commit": "cd8d6341d716c26f78cab40805c8232f773dc7ea",
+    "commitShort": "cd8d6341",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/calendar-no-silent-holiday",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "supabase/functions/claims-run/deps.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/open-price.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/claims-run/open-price.ts"
-      }
-    ],
-    "timestamp": "2026-12-02T18:57:04Z",
-    "sourceHash": "sha256:66fde5828f53010b94b533aec54eddb1c18f9de63349d262d992b247137d9ab2",
+    "branch": "feat/hours-switch-pr1",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-03T01:35:32Z",
+    "sourceHash": "sha256:69b7c12d66f5679ed853c912b7089ce57f5a72dea314c29cd405859d41c69f30",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 36.5,
-    "ageDays": 1.5,
+    "ageHours": 43.1,
+    "ageDays": 1.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -1204,7 +1191,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 702
+        "lines": 670
       },
       "db": null,
       "declared": null,
@@ -1217,7 +1204,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/record-trade/index.ts",
-        "line": 337
+        "line": 303
       }
     },
     {
@@ -8677,10 +8664,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261005000002_market_calendar.sql:160"
+          "supabase/migrations/20261005000002_market_calendar.sql:160",
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:343"
         ],
-        "latestDefinition": "supabase/migrations/20261005000002_market_calendar.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 2
       },
       "drift": [
         {
@@ -8698,8 +8686,8 @@
       "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261005000002_market_calendar.sql",
-        "line": 160
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 343
       }
     },
     {
@@ -10469,6 +10457,99 @@
       "source": {
         "path": "supabase/migrations/20261125000006_take_over_team.sql",
         "line": 424
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:124"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.trading_schedule_in_force_touch",
+      "label": "trading_schedule_in_force_touch()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 124
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:164"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.trading_window_bounds",
+      "label": "trading_window_bounds()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 164
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:203"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "existence",
+          "declared": "created by migration",
+          "live": "ABSENT from prod snapshot",
+          "severity": "high",
+          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+        }
+      ],
+      "annotation": null,
+      "verified": false,
+      "id": "pg.trading_window_status",
+      "label": "trading_window_status()",
+      "sublabel": "not in snapshot",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 203
       }
     },
     {
@@ -12935,6 +13016,50 @@
       "source": {
         "path": "supabase/migrations/20250118000000_create_trades.sql",
         "line": 2
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.trading_schedule_in_force",
+      "label": "trading_schedule_in_force",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 106
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": null,
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": false,
+      "id": "tbl.trading_schedules",
+      "label": "trading_schedules",
+      "sublabel": "not in snapshot",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 75
       }
     },
     {
@@ -16460,8 +16585,8 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('check_and_bump_rate_limit')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:210",
-        "supabase/functions/record-trade/index.ts:213",
+        "supabase/functions/record-trade/index.ts:176",
+        "supabase/functions/record-trade/index.ts:179",
         "supabase/functions/record-trade/preview-gate.ts:72"
       ]
     },
@@ -16486,7 +16611,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_watchlist')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:555"
+        "supabase/functions/record-trade/index.ts:522"
       ]
     },
     {
@@ -16498,7 +16623,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:676"
+        "supabase/functions/record-trade/index.ts:644"
       ]
     },
     {
@@ -16513,7 +16638,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:285"
+        "supabase/functions/record-trade/index.ts:251"
       ]
     },
     {
@@ -16528,7 +16653,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:310"
+        "supabase/functions/record-trade/index.ts:276"
       ]
     },
     {
@@ -16543,7 +16668,7 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:477"
+        "supabase/functions/record-trade/index.ts:444"
       ]
     },
     {
@@ -16556,38 +16681,8 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:274",
-        "supabase/functions/record-trade/index.ts:461"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.record-trade->tbl.market_calendar",
-      "from": "fn.record-trade",
-      "to": "tbl.market_calendar",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar').select('session_date, open_et, close_et')",
-      "columns": [
-        "session_date, open_et, close_et"
-      ],
-      "callSites": [
-        "supabase/functions/record-trade/index.ts:190"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.record-trade->tbl.market_calendar_coverage",
-      "from": "fn.record-trade",
-      "to": "tbl.market_calendar_coverage",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
-      "columns": [
-        "covered_from, covered_through"
-      ],
-      "callSites": [
-        "supabase/functions/record-trade/index.ts:189"
+        "supabase/functions/record-trade/index.ts:240",
+        "supabase/functions/record-trade/index.ts:428"
       ]
     },
     {
@@ -16602,7 +16697,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:238"
+        "supabase/functions/record-trade/index.ts:204"
       ]
     },
     {
@@ -16618,7 +16713,7 @@
         "symbol, is_draftable"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:635",
+        "supabase/functions/record-trade/index.ts:602",
         "supabase/functions/record-trade/preview-gate.ts:102",
         "supabase/functions/record-trade/preview-gate.ts:122"
       ]
@@ -16635,7 +16730,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:294"
+        "supabase/functions/record-trade/index.ts:260"
       ]
     },
     {
@@ -24863,6 +24958,110 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.market_calendar",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.market_calendar",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:182"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.market_calendar_coverage",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar_coverage (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:179"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.trading_schedule_in_force",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:177"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.trading_schedules",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.trading_schedules",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedules (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:178"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.market_calendar",
+      "from": "pg.trading_window_status",
+      "to": "tbl.market_calendar",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:290"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.market_calendar_coverage",
+      "from": "pg.trading_window_status",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar_coverage (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:228"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.trading_schedule_in_force",
+      "from": "pg.trading_window_status",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:223"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.trading_schedules",
+      "from": "pg.trading_window_status",
+      "to": "tbl.trading_schedules",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedules (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:224"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.transfer_commissioner->tbl.league_members",
       "from": "pg.transfer_commissioner",
       "to": "tbl.league_members",
@@ -25792,6 +25991,19 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261210500000_watchlist_held_leaves.sql:248"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.trading_schedule_in_force->pg.trading_schedule_in_force_touch",
+      "from": "tbl.trading_schedule_in_force",
+      "to": "pg.trading_schedule_in_force_touch",
+      "protocol": "pg-trigger",
+      "payload": "trigger on trading_schedule_in_force",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:136"
       ]
     },
     {
@@ -29184,7 +29396,7 @@
           "edge": "e.fn.record-trade->pg.check_and_bump_rate_limit",
           "detail": "Per-user and per-IP buckets.",
           "files": [
-            "supabase/functions/record-trade/index.ts:210"
+            "supabase/functions/record-trade/index.ts:176"
           ]
         },
         {
@@ -29200,7 +29412,7 @@
           "edge": "e.fn.record-trade->tbl.symbols",
           "detail": "is_draftable gate for buys (bypassed only when the commissioner set allow_undraftable).",
           "files": [
-            "supabase/functions/record-trade/index.ts:635"
+            "supabase/functions/record-trade/index.ts:602"
           ]
         },
         {
@@ -29396,6 +29608,36 @@
     }
   ],
   "drift": [
+    {
+      "node": "pg.trading_schedule_in_force_touch",
+      "label": "trading_schedule_in_force_touch()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status()",
+      "groupKey": "existence",
+      "field": "existence",
+      "declared": "created by migration",
+      "live": "ABSENT from prod snapshot",
+      "severity": "high",
+      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+    },
     {
       "node": "tbl.categories",
       "label": "categories",
@@ -30759,6 +31001,32 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:164",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.market_calendar_coverage",
+        "tbl.trading_schedule_in_force",
+        "tbl.trading_schedules"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:203",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.market_calendar_coverage",
+        "tbl.trading_schedule_in_force",
+        "tbl.trading_schedules"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.trigger_week_end_snapshot",
       "label": "trigger_week_end_snapshot()",
       "kind": "pg-function",
@@ -30972,6 +31240,24 @@
   },
   "unverified": [
     {
+      "scope": "pg.trading_schedule_in_force_touch",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.trading_window_bounds",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
+      "scope": "pg.trading_window_status",
+      "claim": "function exists in prod",
+      "reason": "Present in migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
+    },
+    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -30979,6 +31265,18 @@
     },
     {
       "scope": "tbl.notification_log",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.trading_schedules",
+      "claim": "table exists in prod",
+      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
+      "resolve": "Re-capture the snapshot."
+    },
+    {
+      "scope": "tbl.trading_schedule_in_force",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
       "resolve": "Re-capture the snapshot."
@@ -31076,13 +31374,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 418,
-    "edges": 1001,
+    "nodes": 423,
+    "edges": 1008,
     "flows": 7,
-    "drift": 43,
-    "driftHigh": 0,
-    "deadCode": 92,
-    "unverified": 17
+    "drift": 46,
+    "driftHigh": 3,
+    "deadCode": 94,
+    "unverified": 22
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -31230,6 +31528,7 @@
       "supabase/functions/_shared/draft-write.ts:852 -> auto_pick_search_candidates",
       "supabase/functions/_shared/draft-write.ts:895 -> record_live_prices",
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
+      "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
       "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
       "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
@@ -31266,10 +31565,10 @@
       "supabase/functions/process-week-results/waiver-reset.ts:31 -> reset_due_waiver_orders",
       "supabase/functions/rank-top-movers/deps.ts:65 -> replace_top_movers",
       "supabase/functions/record-trade/claims-hold.ts:28 -> claims_hold_active",
-      "supabase/functions/record-trade/index.ts:210 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:213 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
-      "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
+      "supabase/functions/record-trade/index.ts:176 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:179 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:522 -> get_league_watchlist",
+      "supabase/functions/record-trade/index.ts:644 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:129 -> schedule_snapshot_retry",
@@ -31511,16 +31810,14 @@
       "supabase/functions/process-week-results/week-advance.ts:179 -> leagues.update",
       "supabase/functions/process-week-results/week-advance.ts:410 -> leagues.select",
       "supabase/functions/rank-top-movers/deps.ts:41 -> symbols.select",
-      "supabase/functions/record-trade/index.ts:189 -> market_calendar_coverage.select",
-      "supabase/functions/record-trade/index.ts:190 -> market_calendar.select",
-      "supabase/functions/record-trade/index.ts:238 -> matchups.select",
-      "supabase/functions/record-trade/index.ts:274 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:285 -> drafts.select",
-      "supabase/functions/record-trade/index.ts:294 -> trades.select",
-      "supabase/functions/record-trade/index.ts:310 -> league_draft_slots.select",
-      "supabase/functions/record-trade/index.ts:461 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:477 -> league_members.select",
-      "supabase/functions/record-trade/index.ts:635 -> symbols.select",
+      "supabase/functions/record-trade/index.ts:204 -> matchups.select",
+      "supabase/functions/record-trade/index.ts:240 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:251 -> drafts.select",
+      "supabase/functions/record-trade/index.ts:260 -> trades.select",
+      "supabase/functions/record-trade/index.ts:276 -> league_draft_slots.select",
+      "supabase/functions/record-trade/index.ts:428 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:444 -> league_members.select",
+      "supabase/functions/record-trade/index.ts:602 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
@@ -31781,7 +32078,8 @@
       "20261216000005_crests_own_reads.sql",
       "20261216000006_crests_name_reads.sql",
       "20261216000007_crests_more_name_reads.sql",
-      "20261216000008_crests_backfill_and_schedule.sql"
+      "20261216000008_crests_backfill_and_schedule.sql",
+      "20261218000000_trading_schedule_switch.sql"
     ],
     "config": [
       "claims-run=false",

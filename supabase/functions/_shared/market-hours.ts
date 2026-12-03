@@ -1,44 +1,48 @@
 /**
  * The record-trade market-hours gate — closes the "trade off-hours, fill at
  * the stale last quote" exploit (docs/audits/2026-09-30-week-window-audit.md
- * S5/U2, PR #87). Pure: no DB, no Alpaca, no Deno runtime APIs beyond
- * Intl.DateTimeFormat and Date. See market-hours.test.ts.
+ * S5/U2, PR #87). No Alpaca and no Deno runtime APIs beyond Date; the one read
+ * (fetchMarketWindow) takes the client as an argument, so every part is
+ * hermetically testable. See market-hours.test.ts and
+ * supabase/tests/trading_schedule_switch.pglite.test.ts.
  *
- * CONSOLIDATE AFTER #87 (fix/week-window-single-cut): that branch's
- * _shared/week-window.ts has its own ET-instant helpers (etDateParts,
- * etWallClockToUtc) reading the SAME public.market_calendar /
- * market_calendar_coverage tables. This module is deliberately independent
- * of it — #87 had not merged when this was written — but the two should be
- * folded into one module once #87 lands rather than carrying two ET-instant
- * implementations long-term. Until then, this module validates its own
- * Intl output the same way week-window.ts does (throw on a missing/
- * unrecognized part, never a silent default — CLAUDE.md, the Hermes
- * formatToParts lesson) and additionally validates the SHAPE of the rows
- * read from market_calendar (week-window.ts trusts its caller's shape;
- * record-trade reads straight off PostgREST, so a malformed row here must
- * refuse, not throw past the handler's try/catch as an 'unhandled' 500).
+ * ONE ANSWER (the trading-hours switch, docs/plans/2026-12-02-market-hours-
+ * switch-build-spec.md section 2d). The gate no longer works out the window
+ * from market_calendar itself: record-trade reads ONE row from
+ * public.trading_window_status(p_now) — the same function the app, the claims
+ * gates and the movers cron read through market_session_status — and this
+ * module only compares instants from that row. The calendar arithmetic (ET
+ * dates, wall-clock to UTC, the schedule in force) lives in SQL alone
+ * (trading_window_bounds), so the server gate and the app cannot disagree, and
+ * switching the schedule needs no deploy.
  *
- * FAIL CLOSED: every branch that cannot prove the market is open returns
- * open:false. There is no "assume open" path.
+ * FAIL CLOSED: every branch that cannot prove the window is open returns
+ * open:false. A missing, malformed or 'unknown' row is calendar_unavailable
+ * (HTTP 503), never a plain market_closed and never open.
  *
- * CLOSE BOUNDARY IS EXCLUSIVE (now < close), not inclusive like SQL's
- * public.market_session_status (now <= close). The two disagree only in the
- * single instant at exactly the close (e.g. 16:00:00.000 ET on a normal
- * day) — market_session_status calls that "open", this calls it "closed".
- * Deliberate for a trade gate (the exchange itself is closed AT the close,
- * not through it); a follow-up could align the two, but that is a decision
- * beyond this fix's scope.
+ * CLOSE IS EXCLUSIVE (open for session_open_at <= now < session_close_at), the
+ * same rule as the SQL function since 20261218000000 (it used to be inclusive
+ * there; this gate always was exclusive).
+ *
+ * THE FRESH-CLOCK RE-CHECK (commit.ts) calls decideMarketGate again with a new
+ * `now` and the SAME row: past the open interval's end it refuses
+ * (after_hours) with next_open_at null — it never assumes the next window, which
+ * this row does not describe.
  */
 
-export interface CalendarRow {
-  session_date: unknown;
-  open_et: unknown;
-  close_et: unknown;
-}
-
-export interface Coverage {
-  covered_from: unknown;
-  covered_through: unknown;
+/**
+ * One row of public.trading_window_status, as PostgREST serializes it
+ * (timestamptz as ISO 8601 strings, date as YYYY-MM-DD). Fields are `unknown`
+ * because they arrive straight off the wire: decideMarketGate validates each one
+ * it reads.
+ */
+export interface WindowStatusRow {
+  status: unknown;
+  reason: unknown;
+  session_open_at: unknown;
+  session_close_at: unknown;
+  next_open_at: unknown;
+  trading_day: unknown;
 }
 
 export type MarketGate =
@@ -55,185 +59,102 @@ export type MarketGate =
       nextOpenAt: Date | null;
     };
 
-const ET_ZONE = 'America/New_York';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-// PostgREST serializes `time` as HH:MM:SS (seconds always present); accept
-// HH:MM too rather than assume a specific driver version.
-const TIME_RE = /^\d{2}:\d{2}(:\d{2})?$/;
+const CLOSED_REASONS = ['pre_market', 'after_hours', 'weekend', 'holiday'] as const;
+type ClosedReason = (typeof CLOSED_REASONS)[number];
 
-/**
- * ET calendar date (YYYY-MM-DD) of an instant. Throws rather than silently
- * defaulting if Intl.DateTimeFormat ever returns a part set missing
- * 'year'/'month'/'day' — same discipline as week-window.ts's etDateParts,
- * for the same reason: a silent default would mis-derive "today" and could
- * read a closed market as open.
- */
-function etDateStr(instant: Date): string {
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: ET_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  const parts = fmt.formatToParts(instant);
-  const get = (t: string): string => {
-    const v = parts.find((p) => p.type === t)?.value;
-    if (v === undefined) throw new Error(`etDateStr: missing '${t}' part from Intl.DateTimeFormat`);
-    return v;
-  };
-  return `${get('year')}-${get('month')}-${get('day')}`;
+const UNAVAILABLE: MarketGate = { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
+
+/** An ISO instant off the wire, or null when it is not one. */
+function instant(v: unknown): Date | null {
+  if (typeof v !== 'string' || v === '') return null;
+  const ms = Date.parse(v);
+  return Number.isNaN(ms) ? null : new Date(ms);
 }
 
 /**
- * Convert an ET wall-clock date + time into the UTC instant it denotes,
- * correct across the EST/EDT boundary. Same round-trip technique as
- * week-window.ts's etWallClockToUtc (duplicated deliberately — see the
- * CONSOLIDATE AFTER #87 header note). Throws on a missing Intl part.
+ * The rpc's `data` as exactly one row. trading_window_status always returns one
+ * row; anything else (null, an empty array, two rows, a non-object) is not an
+ * answer and reads as null, which decideMarketGate refuses as
+ * calendar_unavailable.
  */
-function etWallClockToUtc(dateStr: string, timeStr: string): Date {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const [hh, mm] = timeStr.split(':').map(Number);
-  const guess = Date.UTC(y, m - 1, d, hh, mm);
-
-  const fmt = new Intl.DateTimeFormat('en-US', {
-    timeZone: ET_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  });
-  const parts = fmt.formatToParts(new Date(guess));
-  const get = (t: string): number => {
-    const v = parts.find((p) => p.type === t)?.value;
-    if (v === undefined) throw new Error(`etWallClockToUtc: missing '${t}' part from Intl.DateTimeFormat`);
-    return parseInt(v, 10);
-  };
-  const shownAsIfUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour') % 24, get('minute'), get('second'));
-  const offset = guess - shownAsIfUtc;
-  return new Date(guess + offset);
+export function windowRowFromRpc(data: unknown): WindowStatusRow | null {
+  if (!Array.isArray(data) || data.length !== 1) return null;
+  const row = data[0];
+  if (row === null || typeof row !== 'object') return null;
+  return row as WindowStatusRow;
 }
 
-/** Pure calendar-day arithmetic on a YYYY-MM-DD string (UTC date math only —
- * never represents a real instant, so no timezone is crossed). */
-function shiftDateStr(dateStr: string, days: number): string {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const t = Date.UTC(y, m - 1, d) + days * 86_400_000;
-  const dt = new Date(t);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`;
-}
-
-/** ISO weekday (Mon=1..Sun=7) of a YYYY-MM-DD string via pure UTC date math
- * — the string represents an ET calendar date already, so no timezone
- * conversion is needed or wanted here (unlike etDateStr, which converts a
- * real instant). `new Date('YYYY-MM-DD')` parses as UTC midnight, so
- * getUTCDay is the correct, DST-independent way to read it. */
-function isoWeekdayOfDateStr(dateStr: string): number {
-  const dow = new Date(dateStr + 'T00:00:00Z').getUTCDay(); // 0=Sun..6=Sat
-  return dow === 0 ? 7 : dow;
-}
-
-function isValidRow(row: CalendarRow): row is { session_date: string; open_et: string; close_et: string } {
-  return (
-    typeof row.session_date === 'string' &&
-    DATE_RE.test(row.session_date) &&
-    typeof row.open_et === 'string' &&
-    TIME_RE.test(row.open_et) &&
-    typeof row.close_et === 'string' &&
-    TIME_RE.test(row.close_et)
-  );
-}
-
-function isValidCoverage(cov: Coverage): cov is { covered_from: string; covered_through: string } {
-  return (
-    typeof cov.covered_from === 'string' &&
-    DATE_RE.test(cov.covered_from) &&
-    typeof cov.covered_through === 'string' &&
-    DATE_RE.test(cov.covered_through)
-  );
+export interface MarketWindowRead {
+  row: WindowStatusRow | null;
+  readError: boolean;
 }
 
 /**
- * The decision. `sessions` should be every market_calendar row with
- * session_date >= today's ET date (ascending) — the caller does not need to
- * pre-filter beyond that lower bound; this function only ever looks at
- * today's row (if present) and the earliest later row. `coverage` is the
- * single market_calendar_coverage row, or null if there isn't one (never
- * refreshed).
- *
- * Every failure mode — missing coverage, today outside the covered window,
- * a malformed row, an Intl part set the runtime should never actually
- * produce — collapses to the same fail-closed result: open:false,
- * reason:'calendar_unavailable'. There is no ambiguity for the caller to
- * resolve; CLAUDE.md's "a stale key must never read as closed" lesson cuts
- * the other way here too — an UNAVAILABLE calendar must never read as a
- * plain 'market_closed' refusal either, since that would look like a
- * routine game-flow response instead of the operational problem it is.
+ * The ONE read: trading_window_status at this function's own clock, so the first
+ * gate and the fresh-clock re-check judge one interval by one clock. supabase-js
+ * .rpc() RESOLVES { data, error } on a Postgres error (CLAUDE.md, success
+ * signals #5), so `error` is destructured and checked FIRST, whatever `data`
+ * holds: a read error is its own calendar_unavailable, never folded into a
+ * routine answer, and never open.
  */
-export function decideMarketGate(now: Date, sessions: ReadonlyArray<CalendarRow>, coverage: Coverage | null): MarketGate {
-  try {
-    if (!coverage) {
-      return { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
-    }
-    if (!isValidCoverage(coverage)) {
-      console.error('decideMarketGate: malformed coverage row', JSON.stringify(coverage));
-      return { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
-    }
-
-    const todayEt = etDateStr(now);
-    if (todayEt < coverage.covered_from || todayEt > coverage.covered_through) {
-      return { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
-    }
-
-    // Every row is shape-validated regardless of date (a malformed row
-    // anywhere in the caller's result must refuse, not just one that
-    // happens to matter for today's decision). Downstream lookups
-    // (`today`, `next`) each filter by date themselves, so no separate
-    // "is this row in range" filter is needed here.
-    const validRows: { session_date: string; open_et: string; close_et: string }[] = [];
-    for (const row of sessions) {
-      if (!isValidRow(row)) {
-        console.error('decideMarketGate: malformed market_calendar row', JSON.stringify(row));
-        return { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
-      }
-      validRows.push(row);
-    }
-    validRows.sort((a, b) => (a.session_date < b.session_date ? -1 : a.session_date > b.session_date ? 1 : 0));
-
-    const today = validRows.find((r) => r.session_date === todayEt);
-
-    if (today) {
-      const openAt = etWallClockToUtc(today.session_date, today.open_et);
-      const closeAt = etWallClockToUtc(today.session_date, today.close_et);
-      if (now >= openAt && now < closeAt) {
-        return { open: true, sessionDate: today.session_date, openAt, closeAt };
-      }
-      if (now < openAt) {
-        return { open: false, reason: 'market_closed', marketReason: 'pre_market', nextOpenAt: openAt };
-      }
-      // now >= closeAt: after hours today. Fall through to find the next
-      // session (tomorrow or later) for nextOpenAt.
-    }
-
-    // No session today (or today's already closed): find the earliest
-    // later session within the covered window, bounded so we never report a
-    // "next open" the last refresh doesn't actually vouch for.
-    const next = validRows.find(
-      (r) => r.session_date > todayEt && r.session_date <= coverage.covered_through,
-    );
-    const nextOpenAt = next ? etWallClockToUtc(next.session_date, next.open_et) : null;
-
-    const marketReason: 'pre_market' | 'after_hours' | 'weekend' | 'holiday' =
-      isoWeekdayOfDateStr(todayEt) >= 6 ? 'weekend' : (today ? 'after_hours' : 'holiday');
-
-    return { open: false, reason: 'market_closed', marketReason, nextOpenAt };
-  } catch (e) {
-    console.error('decideMarketGate: refusing — Intl.DateTimeFormat returned an incomplete/unrecognized part set:', e);
-    return { open: false, reason: 'calendar_unavailable', nextOpenAt: null };
+export async function fetchMarketWindow(
+  admin: { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> },
+  now: Date,
+): Promise<MarketWindowRead> {
+  const { data, error } = await admin.rpc('trading_window_status', { p_now: now.toISOString() });
+  if (error) {
+    console.error('trading_window_status read error', error);
+    return { row: null, readError: true };
   }
+  return { row: windowRowFromRpc(data), readError: false };
+}
+
+/**
+ * The decision: a comparison of instants from one trading_window_status row.
+ * `row` is null when the rpc returned no usable row (see windowRowFromRpc).
+ */
+export function decideMarketGate(now: Date, row: WindowStatusRow | null): MarketGate {
+  if (!row) return UNAVAILABLE;
+
+  if (row.status === 'open') {
+    const openAt = instant(row.session_open_at);
+    const closeAt = instant(row.session_close_at);
+    const day = row.trading_day;
+    if (!openAt || !closeAt || !(openAt.getTime() < closeAt.getTime()) || typeof day !== 'string' || !DATE_RE.test(day)) {
+      console.error('decideMarketGate: malformed open row', JSON.stringify(row));
+      return UNAVAILABLE;
+    }
+    if (now.getTime() < openAt.getTime()) {
+      // Only on a clock behind the row's own instant: not open yet.
+      return { open: false, reason: 'market_closed', marketReason: 'pre_market', nextOpenAt: openAt };
+    }
+    if (now.getTime() >= closeAt.getTime()) {
+      // Past the interval's end (the fresh-clock re-check): refuse; the next window is unknown here.
+      return { open: false, reason: 'market_closed', marketReason: 'after_hours', nextOpenAt: null };
+    }
+    return { open: true, sessionDate: day, openAt, closeAt };
+  }
+
+  if (row.status === 'closed') {
+    const reason = row.reason;
+    if (typeof reason !== 'string' || !(CLOSED_REASONS as readonly string[]).includes(reason)) {
+      console.error('decideMarketGate: malformed closed row', JSON.stringify(row));
+      return UNAVAILABLE;
+    }
+    let nextOpenAt: Date | null = null;
+    if (row.next_open_at !== null && row.next_open_at !== undefined) {
+      nextOpenAt = instant(row.next_open_at);
+      if (!nextOpenAt) {
+        console.error('decideMarketGate: malformed next_open_at', JSON.stringify(row));
+        return UNAVAILABLE;
+      }
+    }
+    return { open: false, reason: 'market_closed', marketReason: reason as ClosedReason, nextOpenAt };
+  }
+
+  // 'unknown' (no coverage, no schedule in force) or anything unrecognised.
+  return UNAVAILABLE;
 }
 
 // ===========================================================================

@@ -1,275 +1,185 @@
 /**
- * Hermetic unit tests for ./market-hours.ts — the record-trade gate.
- * No DB, no Alpaca, no Deno runtime APIs beyond Intl/Date. Run from repo
- * root with
+ * Hermetic unit tests for ./market-hours.ts — the record-trade gate, a
+ * comparison of instants from one public.trading_window_status row (build spec
+ * 2d). No DB, no Alpaca. The calendar and the schedules are tested where the
+ * arithmetic now lives, in SQL, by supabase/tests/trading_schedule_switch.pglite.test.ts,
+ * which also proves this gate answers exactly as the old calendar-reading gate
+ * did over 13+ months of instants. Run from repo root with
  *   deno test supabase/functions/_shared/market-hours.test.ts
  */
 
 import { assertEquals } from 'jsr:@std/assert';
-import { decideMarketGate, marketLabel, tradeGateResponse, type CalendarRow, type Coverage, type MarketGate } from './market-hours.ts';
+import { decideMarketGate, fetchMarketWindow, marketLabel, type MarketGate, tradeGateResponse, type WindowStatusRow, windowRowFromRpc } from './market-hours.ts';
 
-function row(sessionDate: string, openEt: string, closeEt: string): CalendarRow {
-  return { session_date: sessionDate, open_et: openEt, close_et: closeEt };
+// A regular Tuesday, 2026-09-29: 09:30-16:00 ET is 13:30Z-20:00Z.
+const OPEN_ROW: WindowStatusRow = {
+  status: 'open',
+  reason: 'regular_session',
+  session_open_at: '2026-09-29T13:30:00+00:00',
+  session_close_at: '2026-09-29T20:00:00+00:00',
+  next_open_at: null,
+  trading_day: '2026-09-29',
+};
+const at = (iso: string) => new Date(iso);
+function closedRow(reason: unknown, next: unknown): WindowStatusRow {
+  return { status: 'closed', reason, session_open_at: null, session_close_at: null, next_open_at: next, trading_day: null };
+}
+function unavailable(g: MarketGate) {
+  assertEquals(g, { open: false, reason: 'calendar_unavailable', nextOpenAt: null });
 }
 
-function cov(from: string, through: string): Coverage {
-  return { covered_from: from, covered_through: through };
-}
-
-const WIDE = cov('2026-01-01', '2026-12-31');
-
 // ===========================================================================
-// Regular session — open, boundaries
+// An open row: start <= now < end
 // ===========================================================================
 
-Deno.test('open: mid-session on a regular day', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE); // 11:00 ET
-  assertEquals(g.open, true);
-  if (g.open) {
-    assertEquals(g.sessionDate, '2026-09-29');
-    assertEquals(g.openAt.toISOString(), '2026-09-29T13:30:00.000Z');
-    assertEquals(g.closeAt.toISOString(), '2026-09-29T20:00:00.000Z');
-  }
-});
-
-Deno.test('closed: 1ms before the open — pre_market', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T13:29:59.999Z'), sessions, WIDE);
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'market_closed');
-    assertEquals(g.marketReason, 'pre_market');
-    assertEquals(g.nextOpenAt?.toISOString(), '2026-09-29T13:30:00.000Z');
-  }
+Deno.test('open: inside the interval, sessionDate is the row trading_day', () => {
+  const g = decideMarketGate(at('2026-09-29T15:00:00Z'), OPEN_ROW);
+  assertEquals(g, { open: true, sessionDate: '2026-09-29', openAt: at('2026-09-29T13:30:00Z'), closeAt: at('2026-09-29T20:00:00Z') });
 });
 
 Deno.test('open: exactly at the open instant — inclusive lower bound', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T13:30:00.000Z'), sessions, WIDE);
-  assertEquals(g.open, true);
+  assertEquals(decideMarketGate(at('2026-09-29T13:30:00.000Z'), OPEN_ROW).open, true);
 });
 
-Deno.test('closed: exactly at the close instant — exclusive upper bound', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00'), row('2026-09-30', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T20:00:00.000Z'), sessions, WIDE);
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'market_closed');
-    assertEquals(g.marketReason, 'after_hours');
-    assertEquals(g.nextOpenAt?.toISOString(), '2026-09-30T13:30:00.000Z');
+Deno.test('open: 1 ms before the close', () => {
+  assertEquals(decideMarketGate(at('2026-09-29T19:59:59.999Z'), OPEN_ROW).open, true);
+});
+
+Deno.test('closed: exactly at the close instant — exclusive upper bound; never assumes the next window', () => {
+  const g = decideMarketGate(at('2026-09-29T20:00:00.000Z'), OPEN_ROW);
+  assertEquals(g, { open: false, reason: 'market_closed', marketReason: 'after_hours', nextOpenAt: null });
+});
+
+Deno.test('the fresh-clock re-check: the SAME open row read on a clock past its end refuses (after_hours, next_open_at null)', () => {
+  const first = decideMarketGate(at('2026-09-29T19:59:59.000Z'), OPEN_ROW);
+  assertEquals(first.open, true);
+  const recheck = decideMarketGate(at('2026-09-29T20:00:01.000Z'), OPEN_ROW);
+  assertEquals(recheck, { open: false, reason: 'market_closed', marketReason: 'after_hours', nextOpenAt: null });
+  assertEquals(tradeGateResponse(recheck as Extract<MarketGate, { open: false }>), {
+    status: 200, body: { ok: false, reason: 'market_closed', market_reason: 'after_hours', next_open_at: null },
+  });
+});
+
+Deno.test('closed: a clock BEFORE the open row start (clock behind the row) is pre_market toward that start', () => {
+  const g = decideMarketGate(at('2026-09-29T13:29:59.999Z'), OPEN_ROW);
+  assertEquals(g, { open: false, reason: 'market_closed', marketReason: 'pre_market', nextOpenAt: at('2026-09-29T13:30:00Z') });
+});
+
+Deno.test("open: accepts PostgREST's +00:00 and Z forms alike", () => {
+  const z = { ...OPEN_ROW, session_open_at: '2026-09-29T13:30:00Z', session_close_at: '2026-09-29T20:00:00.000Z' };
+  assertEquals(decideMarketGate(at('2026-09-29T15:00:00Z'), z).open, true);
+});
+
+// ===========================================================================
+// A closed row: market_closed with the row's reason and next opening
+// ===========================================================================
+
+Deno.test('closed: each of the four closed reasons passes through with next_open_at', () => {
+  for (const reason of ['pre_market', 'after_hours', 'weekend', 'holiday']) {
+    const g = decideMarketGate(at('2026-10-03T15:00:00Z'), closedRow(reason, '2026-10-05T13:30:00+00:00'));
+    assertEquals(g, { open: false, reason: 'market_closed', marketReason: reason, nextOpenAt: at('2026-10-05T13:30:00Z') } as MarketGate);
   }
 });
 
-Deno.test('closed: well after the close — after_hours', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00'), row('2026-09-30', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T23:00:00Z'), sessions, WIDE); // 7pm ET
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.marketReason, 'after_hours');
+Deno.test('closed: a null next_open_at stays null (no later window in coverage)', () => {
+  const g = decideMarketGate(at('2026-10-03T15:00:00Z'), closedRow('weekend', null));
+  assertEquals(g, { open: false, reason: 'market_closed', marketReason: 'weekend', nextOpenAt: null });
 });
 
 // ===========================================================================
-// Early close
+// Fail closed — calendar_unavailable, never open, never a plain market_closed
 // ===========================================================================
 
-Deno.test('open: mid-session on an early-close day (Black Friday, 1pm ET close)', () => {
-  const sessions = [row('2026-11-27', '09:30', '13:00')];
-  const g = decideMarketGate(new Date('2026-11-27T17:00:00Z'), sessions, WIDE); // 12:00 ET
-  assertEquals(g.open, true);
+Deno.test('calendar_unavailable: no row (null)', () => unavailable(decideMarketGate(at('2026-09-29T15:00:00Z'), null)));
+
+Deno.test("calendar_unavailable: an 'unknown' row (no coverage / no schedule in force)", () => {
+  unavailable(decideMarketGate(at('2026-09-29T15:00:00Z'), {
+    status: 'unknown', reason: 'no_coverage', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null,
+  }));
 });
 
-Deno.test('closed: after an early close, 1:30pm ET — the S5 exploit window', () => {
-  const sessions = [row('2026-11-27', '09:30', '13:00')];
-  const g = decideMarketGate(new Date('2026-11-27T18:30:00Z'), sessions, WIDE); // 13:30 ET
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'market_closed');
-    assertEquals(g.marketReason, 'after_hours');
+Deno.test('calendar_unavailable: an unrecognised status, even with open-looking bounds', () => {
+  unavailable(decideMarketGate(at('2026-09-29T15:00:00Z'), { ...OPEN_ROW, status: 'OPEN' }));
+});
+
+Deno.test('calendar_unavailable: a malformed open row (missing, unparsable or inverted bounds; bad trading_day)', () => {
+  const now = at('2026-09-29T15:00:00Z');
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, session_open_at: null }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, session_close_at: 'later' }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, session_open_at: 1759152600000 }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, session_close_at: OPEN_ROW.session_open_at }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, session_open_at: OPEN_ROW.session_close_at, session_close_at: OPEN_ROW.session_open_at }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, trading_day: null }));
+  unavailable(decideMarketGate(now, { ...OPEN_ROW, trading_day: '2026-9-29' }));
+});
+
+Deno.test('calendar_unavailable: a closed row with a reason outside the four (no_coverage, regular_session, a new value)', () => {
+  for (const reason of ['no_coverage', 'regular_session', 'overnight', null, undefined]) {
+    unavailable(decideMarketGate(at('2026-10-03T15:00:00Z'), closedRow(reason, '2026-10-05T13:30:00+00:00')));
   }
 });
 
-// ===========================================================================
-// Holiday / weekend
-// ===========================================================================
-
-Deno.test('closed: a holiday with no calendar row — holiday reason, next open skips it', () => {
-  // Wed 2026-11-25 (last session before Thanksgiving), no row for Thu 11-26
-  // (holiday), next session Fri 11-27 (early close).
-  const sessions = [row('2026-11-25', '09:30', '16:00'), row('2026-11-27', '09:30', '13:00')];
-  const g = decideMarketGate(new Date('2026-11-26T15:00:00Z'), sessions, WIDE); // Thu 10am ET
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'market_closed');
-    assertEquals(g.marketReason, 'holiday');
-    assertEquals(g.nextOpenAt?.toISOString(), '2026-11-27T14:30:00.000Z');
-  }
-});
-
-Deno.test('closed: a weekend day with no calendar row — weekend reason', () => {
-  // Fri 2026-10-02 last session, next Mon 2026-10-05.
-  const sessions = [row('2026-10-02', '09:30', '16:00'), row('2026-10-05', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-10-03T15:00:00Z'), sessions, WIDE); // Saturday
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'market_closed');
-    assertEquals(g.marketReason, 'weekend');
-    assertEquals(g.nextOpenAt?.toISOString(), '2026-10-05T13:30:00.000Z');
-  }
-});
-
-Deno.test('closed: Sunday — weekend reason, next open Monday', () => {
-  const sessions = [row('2026-10-02', '09:30', '16:00'), row('2026-10-05', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-10-04T15:00:00Z'), sessions, WIDE); // Sunday
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.marketReason, 'weekend');
+Deno.test('calendar_unavailable: a closed row with an unparsable next_open_at', () => {
+  unavailable(decideMarketGate(at('2026-10-03T15:00:00Z'), closedRow('weekend', 'monday')));
 });
 
 // ===========================================================================
-// DST — both directions (mirrors week-window.test.ts's etWallClockToUtc
-// coverage, exercised here through the gate)
+// windowRowFromRpc — exactly one row, or nothing
 // ===========================================================================
 
-Deno.test('DST spring-forward: the day after (2026-03-09, EDT) opens at 13:30Z', () => {
-  const sessions = [row('2026-03-09', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-03-09T13:30:00.000Z'), sessions, WIDE);
-  assertEquals(g.open, true);
-  if (g.open) assertEquals(g.openAt.toISOString(), '2026-03-09T13:30:00.000Z');
+Deno.test('windowRowFromRpc: one object row is the row', () => {
+  assertEquals(windowRowFromRpc([OPEN_ROW]), OPEN_ROW);
 });
 
-Deno.test('DST fall-back: the day after (2026-11-02, EST) opens at 14:30Z', () => {
-  const sessions = [row('2026-11-02', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-11-02T14:30:00.000Z'), sessions, WIDE);
-  assertEquals(g.open, true);
-  if (g.open) assertEquals(g.openAt.toISOString(), '2026-11-02T14:30:00.000Z');
-  // 13:30Z on the same day is still pre-market under EST (13:30Z = 8:30 ET).
-  const pre = decideMarketGate(new Date('2026-11-02T13:30:00.000Z'), sessions, WIDE);
-  assertEquals(pre.open, false);
-  if (!pre.open) assertEquals(pre.marketReason, 'pre_market');
-});
-
-// ===========================================================================
-// ET date != UTC date (late evening ET rolls to the next UTC calendar day)
-// ===========================================================================
-
-Deno.test("today's ET date is derived correctly when it differs from the UTC date", () => {
-  // 2026-09-29 23:30 ET = 2026-09-30 03:30Z. Must be evaluated as the
-  // 09-29 session (already closed, after_hours), not treated as 09-30.
-  const sessions = [row('2026-09-29', '09:30', '16:00'), row('2026-09-30', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-30T03:30:00.000Z'), sessions, WIDE);
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.marketReason, 'after_hours');
-    assertEquals(g.nextOpenAt?.toISOString(), '2026-09-30T13:30:00.000Z');
+Deno.test('windowRowFromRpc: null, empty, two rows or a non-object are no row (-> calendar_unavailable)', () => {
+  for (const data of [null, undefined, [], [OPEN_ROW, OPEN_ROW], [null], ['open'], OPEN_ROW, 'x']) {
+    assertEquals(windowRowFromRpc(data), null, JSON.stringify(data));
+    unavailable(decideMarketGate(at('2026-09-29T15:00:00Z'), windowRowFromRpc(data)));
   }
 });
 
 // ===========================================================================
-// Coverage failures — fail CLOSED as calendar_unavailable, never
-// market_closed (CLAUDE.md "success signals" #1: a missing/stale refresh
-// must never read as a routine game-flow refusal)
+// fetchMarketWindow — the ONE read; { error } is checked first, whatever data holds
 // ===========================================================================
 
-Deno.test('calendar_unavailable: no coverage row at all', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, null);
-  assertEquals(g.open, false);
-  if (!g.open) {
-    assertEquals(g.reason, 'calendar_unavailable');
-    assertEquals(g.nextOpenAt, null);
-  }
-});
-
-Deno.test('calendar_unavailable: today is before covered_from', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, cov('2026-10-01', '2026-12-31'));
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
-});
-
-Deno.test('calendar_unavailable: today is after covered_through (a lapsed refresh)', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, cov('2026-01-01', '2026-09-28'));
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
-});
-
-Deno.test('calendar_unavailable: a malformed calendar row (bad time format)', () => {
-  const sessions: CalendarRow[] = [{ session_date: '2026-09-29', open_et: 'nine-thirty', close_et: '16:00' }];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE);
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
-});
-
-Deno.test('calendar_unavailable: a malformed calendar row (non-string session_date)', () => {
-  const sessions: CalendarRow[] = [{ session_date: null, open_et: '09:30', close_et: '16:00' }];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE);
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
-});
-
-Deno.test('calendar_unavailable: malformed coverage row', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, { covered_from: null, covered_through: '2026-12-31' });
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
-});
-
-Deno.test("accepts PostgREST's HH:MM:SS time format, not just HH:MM", () => {
-  const sessions: CalendarRow[] = [{ session_date: '2026-09-29', open_et: '09:30:00', close_et: '16:00:00' }];
-  const g = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE);
-  assertEquals(g.open, true);
-});
-
-// ===========================================================================
-// next_open_at reaches past a run of malformed/irrelevant rows correctly and
-// ignores rows before today
-// ===========================================================================
-
-Deno.test('ignores sessions before today when picking next_open_at', () => {
-  const sessions = [
-    row('2026-09-01', '09:30', '16:00'), // stale, before today
-    row('2026-10-02', '09:30', '16:00'), // today, already closed
-    row('2026-10-05', '09:30', '16:00'), // the real next session
-  ];
-  const g = decideMarketGate(new Date('2026-10-02T23:00:00Z'), sessions, WIDE); // Fri 7pm ET
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.nextOpenAt?.toISOString(), '2026-10-05T13:30:00.000Z');
-});
-
-Deno.test('next_open_at is null when no later session falls within the covered window', () => {
-  const sessions = [row('2026-10-02', '09:30', '16:00')];
-  const g = decideMarketGate(new Date('2026-10-02T23:00:00Z'), sessions, cov('2026-01-01', '2026-10-02'));
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.nextOpenAt, null);
-});
-
-// ===========================================================================
-// Intl hardening — mirrors week-window.test.ts's approach: simulate
-// Intl.DateTimeFormat returning an incomplete part set and assert this
-// module refuses (calendar_unavailable) instead of silently defaulting.
-// ===========================================================================
-
-function withBrokenIntl<T>(fn: () => T): T {
-  const real = Intl.DateTimeFormat;
-  // deno-lint-ignore no-explicit-any
-  (Intl as any).DateTimeFormat = class {
-    formatToParts() {
-      return [{ type: 'year', value: '2026' }]; // missing month/day/etc.
-    }
+function stubClient(reply: { data: unknown; error: unknown }) {
+  const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+  return {
+    calls,
+    rpc(fn: string, args: Record<string, unknown>) {
+      calls.push({ fn, args });
+      return Promise.resolve(reply);
+    },
   };
+}
+
+async function quietly<T>(fn: () => Promise<T>): Promise<T> {
+  const e = console.error;
+  console.error = () => {};
   try {
-    return fn();
+    return await fn();
   } finally {
-    // deno-lint-ignore no-explicit-any
-    (Intl as any).DateTimeFormat = real;
+    console.error = e;
   }
 }
 
-Deno.test('calendar_unavailable: Intl.DateTimeFormat returns an incomplete part set', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const g = withBrokenIntl(() => decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE));
-  assertEquals(g.open, false);
-  if (!g.open) assertEquals(g.reason, 'calendar_unavailable');
+Deno.test('fetchMarketWindow: calls trading_window_status once with p_now = the given clock', async () => {
+  const c = stubClient({ data: [OPEN_ROW], error: null });
+  const r = await fetchMarketWindow(c, at('2026-09-29T15:00:00Z'));
+  assertEquals(c.calls, [{ fn: 'trading_window_status', args: { p_now: '2026-09-29T15:00:00.000Z' } }]);
+  assertEquals(r, { row: OPEN_ROW, readError: false });
+});
+
+Deno.test('fetchMarketWindow: a resolved { error } is a read error EVEN IF data carries an open row', async () => {
+  const c = stubClient({ data: [OPEN_ROW], error: { code: 'XX000', message: 'boom' } });
+  const r = await quietly(() => fetchMarketWindow(c, at('2026-09-29T15:00:00Z')));
+  assertEquals(r, { row: null, readError: true });
+});
+
+Deno.test('fetchMarketWindow: an empty result is no row (-> calendar_unavailable), not a read error', async () => {
+  const r = await fetchMarketWindow(stubClient({ data: [], error: null }), at('2026-09-29T15:00:00Z'));
+  assertEquals(r, { row: null, readError: false });
+  unavailable(decideMarketGate(at('2026-09-29T15:00:00Z'), r.row));
 });
 
 // ===========================================================================
@@ -305,24 +215,22 @@ Deno.test('tradeGateResponse: calendar_unavailable is a 503, with no market_reas
   assertEquals(r.body, { ok: false, reason: 'calendar_unavailable' });
 });
 
+
 // ===========================================================================
 // marketLabel — the additive, never-blocking preview field
 // ===========================================================================
 
 Deno.test('marketLabel: open gate -> {open:true, reason:null, next_open_at:null}', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const gate = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, WIDE);
+  const gate = decideMarketGate(new Date('2026-09-29T15:00:00Z'), OPEN_ROW);
   assertEquals(marketLabel(gate), { open: true, reason: null, next_open_at: null });
 });
 
 Deno.test('marketLabel: closed gate -> {open:false, reason, next_open_at}', () => {
-  const sessions = [row('2026-10-02', '09:30', '16:00'), row('2026-10-05', '09:30', '16:00')];
-  const gate = decideMarketGate(new Date('2026-10-03T15:00:00Z'), sessions, WIDE); // Saturday
+  const gate = decideMarketGate(new Date('2026-10-03T15:00:00Z'), closedRow('weekend', '2026-10-05T13:30:00+00:00')); // Saturday
   assertEquals(marketLabel(gate), { open: false, reason: 'weekend', next_open_at: '2026-10-05T13:30:00.000Z' });
 });
 
 Deno.test('marketLabel: calendar_unavailable -> null (fail-soft, never a guessed status)', () => {
-  const sessions = [row('2026-09-29', '09:30', '16:00')];
-  const gate = decideMarketGate(new Date('2026-09-29T15:00:00Z'), sessions, null);
+  const gate = decideMarketGate(new Date('2026-09-29T15:00:00Z'), null);
   assertEquals(marketLabel(gate), null);
 });
