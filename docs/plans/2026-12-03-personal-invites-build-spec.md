@@ -101,6 +101,10 @@ and write goes through the functions below. (Same shape as `takeover_guess_limit
 
 A member's code must never equal a league's code or a `league_invites` code, and the other
 way round. Each table keeps its own unique constraint; this adds the check **across** them.
+It works in two ways, by who chose the code.
+
+**A code the server made** (a member's code, a takeover code, a renewed league's code, any
+write by a definer function or the service role, and every update):
 
 - A trigger on each of the three tables, `before insert or update of` its code column. It
   takes `pg_advisory_xact_lock(hashtextextended('join-code:' || <the code>, 0))`, then
@@ -120,9 +124,36 @@ way round. Each table keeps its own unique constraint; this adds the check **acr
   re-created with a third `not exists` (member codes), and it makes member codes too. Its
   three existing callers get the wider check for free.
 
-*For the reviewers:* the refusal tells whoever is creating a league that a code is in use.
-That is already true of league codes today, and with 50 bits it is not a way to find codes.
-It is stated here so it is a decision and not a surprise.
+**A code a client chose** (decided 2026-12-03, after the security reviewer rated the first
+draft of this section a MEDIUM blocker). Two paths let a signed-in user send a code of
+their own choosing: a direct insert into `leagues`, and a direct insert into
+`league_invites` of kind `invite`. On those two paths **the server never keeps the code it
+was sent. It always stores one from the generator.**
+
+- Why: refusing a clash would tell any signed-in user that the code they sent is live,
+  whatever kind it is, a takeover code included. Each try would be free and uncounted, so
+  it would go round the takeover limiter, whose whole point is to bound the tries.
+- Why **always**, and not only on a clash (the Planner's amendment to the Orchestrator's
+  "fix A"): every client reads the stored code back, so replacing only on a clash tells
+  the sender exactly what the error told them, "the code you sent is in use", by the code
+  coming back different. Replaced every time, the answer is the same whatever was sent.
+- "A direct client write" is `current_user in ('anon', 'authenticated')`, tested in a
+  `security invoker` trigger function, the way `enforce_leagues_server_columns` does it
+  (`20261205000100:146`). A definer function runs as its owner and keeps the code it made:
+  `run_it_back` returns its own `v_code`, so its code must not be swapped under it.
+- The generator is not executable by `authenticated`, and must stay that way. One shape
+  that needs no new grant: the invoker trigger sets the code to null on a direct client
+  insert, and a later definer trigger fills any null from the generator (`before` triggers
+  run before the `not null` check). The worker may choose another shape; the two
+  constraints are this bullet's first sentence and the one above.
+- What a client sees: creating a league can no longer fail on a clash, and the code is the
+  server's. Every client already shows the stored code, checked on `main` and on build 17
+  (`6bc490db`): `apps/mobile/app/create-league.tsx:257`, and on the web
+  `apps/web/src/hooks/useLeagues.js:143` (league) and `:222` (invite row).
+- No client can change a code afterwards: `invite_code` is a server column on update
+  (`20261205000100:173`), and `league_invites` has no update policy.
+- This also closes a hole that was there before this work: a commissioner could test
+  takeover codes by inserting `league_invites` rows of kind `invite`.
 
 ## 3. A member's code: `my_league_invite(p_league_id uuid) returns jsonb`
 
@@ -337,8 +368,14 @@ asserts that **nothing was written**.
 - A member in two leagues has two different codes.
 
 **One code, one meaning**
-- All six directions: each of the three tables refuses a code that exists in each of the
-  other two, on insert and on update.
+- Server-made codes, all six directions: each of the three tables refuses a code that
+  exists in each of the other two, on insert as a definer or the service role, and on
+  update.
+- Client-chosen codes: as `authenticated`, insert a league, and an invite row, sending in
+  turn a live member's code, a live takeover code, another league's code, and a code
+  nobody uses. All eight inserts succeed, and in all eight the stored code is not the one
+  sent. No error and no other difference tells the four cases apart.
+- A definer function's own code is kept: `run_it_back` returns the code that is stored.
 
 **The join**
 - Through a member's code: membership and credit together. Force the credit insert to fail
@@ -382,6 +419,7 @@ asserts that **nothing was written**.
 **Mutations that a test must catch**
 - Removing the owner-is-a-live-member check.
 - Removing either direction of the cross-table check.
+- Replacing a client's code only when it clashes (the unused-code case above must fail).
 - Taking the takeover credit's inviter from the league's current commissioner.
 - Removing `kind = 'invite'` from the resolver.
 
@@ -442,8 +480,9 @@ back to the Orchestrator with:
 - The diff of each re-created function against the definition it replaced:
   `join_league_by_code`, `take_over_team`, `invite_preview_lookup`, `crest_award_sweep`,
   `_renewal_invite_code`.
-- The reviewers' answers on the three points marked *for the reviewers* (sections 2d, 4c
-  and 7).
+- The reviewers' answers on the points marked *for the reviewers*. Section 2d is decided
+  (above). The Orchestrator relayed the security reviewer's answers on the other two,
+  2026-12-03: the takeover's credit stays unwrapped (4c), and no new limiter (7).
 - Confirmation, by reading, that `join-league` and `invite-preview` need no change.
 - The test command and its result, and the mutation results.
 - Anything in this spec that the code contradicts. Ask the Planner; do not work around it.
