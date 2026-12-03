@@ -3198,6 +3198,16 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       manager is was not picked. This narrows point 4 of "The shape of crests" ("the next
       time the app is opened after it is earned"): the next time the manager is on one
       of those three screens with nothing open over it.
+    - **What VoiceOver says on the crest screens** (2026-12-03; the Planner's ruling, not
+      Giorgio's: no new words are shown on any screen, and it is listed for his next copy
+      summary, where he can change it).
+      - A crest tile's label is the crest's approved name, nothing added.
+      - The worn crest is marked with the system "selected" trait, so VoiceOver says
+        "selected" in the phone's own words; the app adds no word of its own.
+      - A locked tile carries the value "Locked". This is the one new word, and it is
+        heard, never seen.
+      - The dimmed area behind the reveal uses "Close", the label the app already uses to
+        close a sheet.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
