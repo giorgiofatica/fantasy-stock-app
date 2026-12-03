@@ -1542,6 +1542,22 @@ building anything, and don't reopen a rule without him.
       how close together the two quotes must be, and how fresh, to count as a live price
       (the Planner's to propose in the price spec); the day of the switch; any supplier, any
       payment, any contact with a supplier.
+  - **The app's part of the hours change goes in build 18 (A)** (2026-12-03; typed in the
+    Planner's chat, asked "A · build 18 or B · the build after 18": "A"; he had first
+    asked "what do you mean app side of the hour change?" and was answered before he
+    picked). No drawing: it is only about which build. What he was told the app's part
+    is: the screens that have today's hours written into the app itself and so need a
+    new version on phones, namely a claim's fill time, when Cancel shows on a claim,
+    Home refreshing when trading opens or closes, and the "+$ today" line and the
+    week's days. Told with the options: the longer hours cannot be turned on until a
+    build with these fixes is on phones; with A they can be turned on sooner, and
+    build 18 gets bigger and waits on the hours boards he still has to see. B (the
+    build after 18) was not picked. The Planner recommended A, because he put the
+    hours work first. So build 18 is the claims screens, the four first-visit
+    walkthroughs, the crest screens, each member's own code on Share, and the app's
+    part of the hours change.
+    - **Not decided by this pick:** the words and pictures for the added hours (the
+      Design Lead's boards, still to be shown to him); the day of the switch.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
