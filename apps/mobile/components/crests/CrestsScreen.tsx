@@ -7,7 +7,7 @@ import { CrestMark } from '@/components/crests/CrestMark';
 import { CrestSheet } from '@/components/crests/CrestSheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import type { CrestId } from '@/lib/crests/catalog';
+import { LOCKED_A11Y_VALUE, type CrestId } from '@/lib/crests/catalog';
 import { collectionGroups, wornTile, type CrestTile, type MyCrests } from '@/lib/crests/holdings';
 
 // Crests: the collection, on its own screen (his pick, 2026-12-03: a "Crests" row on Profile that opens it; the worn crest large
@@ -67,6 +67,7 @@ export function CrestsScreen({ mine, showRecruiter = false, onWear }: CrestsScre
                 accessibilityRole="button"
                 accessibilityLabel={t.def.name}
                 accessibilityState={{ selected: t.worn }}
+                accessibilityValue={t.held ? undefined : { text: LOCKED_A11Y_VALUE }}
                 testID={`crest-tile-${t.def.id}`}
                 style={[
                   styles.tile,

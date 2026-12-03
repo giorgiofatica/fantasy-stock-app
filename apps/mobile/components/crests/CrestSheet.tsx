@@ -10,7 +10,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Sheet, SheetBody } from '@/components/sp/Sheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
+import { KIND_HEADING, TODO_WEAR_REFUSED_LINE, crestLine } from '@/lib/crests/catalog';
 import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/holdings';
 
 // Crests: the info for one crest, a sheet from the bottom over the dimmed Crests screen (his pick "A", 2026-12-03; board
@@ -18,8 +18,9 @@ import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/hold
 // grey, when locked) and when, then the button: "Wear" on a held crest that is not worn, "Wearing" in place of the button
 // on the worn one, nothing on a locked one. It closes with the x, a swipe down or a tap above it, at once.
 //
-// Wearing is a step inside the sheet: Wear asks the server and the sheet then says "Wearing". A refused Wear leaves the sheet as
-// it was (the words for a failure are not approved, so none is drawn).
+// Wearing is a step inside the sheet: Wear asks the server and the sheet then says "Wearing". NOTHING flips before the server
+// answers (the worn crest changes only after set_worn_crest resolves with no error). A refused Wear leaves the sheet as it was and
+// says so in one line, TODO_WEAR_REFUSED_LINE (the words are not approved; Giorgio's wording is coming).
 
 /** The sheet's own text caps. The crest's name is the standout; the rest wraps rather than grows past it. */
 const NAME_MAX_SCALE = 1.6;
@@ -42,12 +43,15 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [wearing, setWearing] = useState(false);
+  const [refused, setRefused] = useState(false);
 
   const wear = async () => {
     if (!tile || wearing) return;
     setWearing(true);
+    setRefused(false);
     try {
-      await onWear(tile);
+      const ok = await onWear(tile);
+      if (!ok) setRefused(true);
     } finally {
       setWearing(false);
     }
@@ -58,6 +62,9 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
   // "Earned Nov 9, 2026" on a held crest; a locked crest has no date.
   const when = tile ? earnedLine(tile, timeZone) : null;
 
+  // A refusal belongs to one opening of one crest: a closed sheet, another crest, or a crest now worn shows none.
+  const showRefused = refused && visible && !!tile && !tile.worn;
+
   let footer = null;
   if (tile?.held) {
     footer = tile.worn ? (
@@ -67,7 +74,14 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
         </Text>
       </View>
     ) : (
-      <Button label="Wear" status={wearing ? 'loading' : 'idle'} onPress={wear} fullWidth testID="crest-wear" />
+      <View style={styles.wearBox}>
+        {showRefused ? (
+          <Text variant="callout" tone="secondary" numberOfLines={0} lineBreakStrategyIOS="push-out" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred} testID="crest-wear-refused">
+            {TODO_WEAR_REFUSED_LINE}
+          </Text>
+        ) : null}
+        <Button label="Wear" status={wearing ? 'loading' : 'idle'} onPress={wear} fullWidth testID="crest-wear" />
+      </View>
     );
   }
 
@@ -141,6 +155,9 @@ const styles = StyleSheet.create({
   },
   centred: {
     textAlign: 'center',
+  },
+  wearBox: {
+    gap: space[2],
   },
   wearingBox: {
     minHeight: 50,

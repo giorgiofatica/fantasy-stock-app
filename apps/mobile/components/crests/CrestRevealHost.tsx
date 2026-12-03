@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { usePathname } from 'expo-router';
 import { AppState, Modal, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
@@ -15,6 +16,7 @@ import { fetchUnrevealedCrests, markCrestsRevealed } from '@/lib/crests/crestApi
 import { crestsToRevealNow } from '@/lib/crests/holdings';
 import { markRevealedLocally, myCrestsSnapshot, useMyCrests } from '@/lib/crests/myCrestsStore';
 import { inlineRevealActive, subscribeInlineReveal } from '@/lib/crests/revealGate';
+import { crestRevealAllowed, revealHeld, subscribeRevealHolds } from '@/lib/crests/revealPlacement';
 
 // Crests: the reveal for a crest earned AFTER the first league (a week won, a draft finished, a title). Mounted once in the tabs
 // layout, so it is on screen in every state a signed-in manager in the full app can be in. On launch, and each time the app comes
@@ -39,6 +41,11 @@ export function CrestRevealHost() {
   const { colors } = useTheme();
   const userId = user?.id ?? null;
   const inLeague = leagues.length > 0;
+  // Where a reveal may play: not in the draft room, not over a sheet, popup or modal. The crest is HELD (the queue stays) and
+  // plays when the manager is next on a screen where it is allowed.
+  const pathname = usePathname();
+  const held = useSyncExternalStore(subscribeRevealHolds, revealHeld);
+  const allowed = crestRevealAllowed(pathname, held);
 
   const [queue, setQueue] = useState<CrestId[]>([]);
   const [ended, setEnded] = useState(false);
@@ -48,7 +55,7 @@ export function CrestRevealHost() {
   queueRef.current = queue;
 
   const check = useCallback(async () => {
-    if (!userId || loading || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;
+    if (!userId || loading || !allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;
     checking.current = true;
     try {
       const unrevealed = await fetchUnrevealedCrests();
@@ -66,7 +73,7 @@ export function CrestRevealHost() {
     } finally {
       checking.current = false;
     }
-  }, [userId, loading, inLeague, refresh]);
+  }, [userId, loading, inLeague, allowed, refresh]);
 
   // On launch, when the person or their leagues change, and when an inline reveal lets go.
   useEffect(() => {
@@ -97,7 +104,7 @@ export function CrestRevealHost() {
     else void close();
   };
 
-  if (!current) return null;
+  if (!current || !allowed) return null;
   const def = crestDef(current);
   const line = crestLine(current, true);
 

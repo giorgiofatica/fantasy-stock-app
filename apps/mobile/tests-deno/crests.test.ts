@@ -5,12 +5,14 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  CREST_IDS, CRESTS, KIND_HEADING, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
+  CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, TODO_WEAR_REFUSED_LINE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
 import {
-  canWear, collectionGroups, collectionTotal, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
+  canWear, collectionGroups, collectionTotal, TODO_CREST_COUNT_TEXT, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
 } from '../lib/crests/holdings.ts';
 import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../lib/crests/memberLabel.ts';
+import { MODAL_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routeSuppressesReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
+import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelayMs, segmentDoneAtStart, segmentDurationMs } from '../lib/crests/revealTimeline.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
 import { CREST_FIXTURES, createCrestFixtureState, crestFixtureRpc, fixtureCrestOf, parseCrestFixture, withFixtureCrests } from '../lib/crests/crestFixture.ts';
 import { KIND_FIELD, STANDARD_BARS, chevronPath, star7Path, toGrey } from '../lib/crests/crestArt.ts';
@@ -369,7 +371,120 @@ Deno.test('Recruiter: the answer is read once per load, fails towards hidden, an
 
 Deno.test('line breaks: the sheet\'s line and its earned date push a lone word out of the last line', () => {
   const sheet = code('components/crests/CrestSheet.tsx');
-  assertEquals((sheet.match(/lineBreakStrategyIOS="push-out"/g) ?? []).length, 2);
+  assertEquals((sheet.match(/lineBreakStrategyIOS="push-out"/g) ?? []).length, 3, 'the line, the date, and the refused-Wear line');
   assert(sheet.includes('earnedLineDisplay(when)') && sheet.includes('accessibilityLabel={when}'), 'VoiceOver reads the plain line');
   assert(code('components/crests/CrestRevealHost.tsx').includes('lineBreakStrategyIOS="push-out"'));
+});
+
+// ── The Planner's items: "Locked", the count, a refused Wear ────────────────────────
+
+Deno.test('VoiceOver: a LOCKED tile reads "Locked" after its name; a held tile adds nothing; the worn one is "selected"', () => {
+  assertEquals(LOCKED_A11Y_VALUE, 'Locked');
+  const screen = code('components/crests/CrestsScreen.tsx');
+  assert(screen.includes('accessibilityLabel={t.def.name}'), 'the name stays the label');
+  assert(screen.includes('accessibilityValue={t.held ? undefined : { text: LOCKED_A11Y_VALUE }}'), 'only a locked tile has a value');
+  assert(screen.includes('accessibilityState={{ selected: t.worn }}'), 'worn = the system selected trait');
+  assert(code('components/crests/CrestRevealHost.tsx').includes('accessibilityLabel="Close"'), 'the scrim says Close');
+});
+
+Deno.test('count: the words sit behind one TODO function, and the total is the screen\'s own (20, or 21 with Recruiter), never a literal', () => {
+  assertEquals(TODO_CREST_COUNT_TEXT(3, 20), '3 of 20');
+  const mine = { held: [{ id: 'standard' as const, earnedAt: '', revealedAt: null }, { id: 'first_draft' as const, earnedAt: '', revealedAt: null }, { id: 'friend_joined' as const, earnedAt: '', revealedAt: null }], worn: null };
+  assertEquals(crestCountLabel(mine, false), '2 of 20', 'a held Recruiter does not count while it is hidden');
+  assertEquals(crestCountLabel(mine, true), '3 of 21');
+  assertEquals(crestCountLabel(NO_CRESTS, false), '0 of 20');
+  assertEquals(crestCountLabel(NO_CRESTS, true), '0 of 21');
+  const h = code('lib/crests/holdings.ts');
+  assert(SOURCES['lib/crests/holdings.ts'].includes('TODO(copy, Giorgio)') && h.includes('TODO_CREST_COUNT_TEXT(heldCount(mine, showRecruiter), collectionTotal(showRecruiter))'));
+  assert(!/of 2[01]['"`]/.test(h.replace(/\/\*[\s\S]*?\*\//g, '')), 'no literal total in code');
+});
+
+Deno.test('Wear: nothing flips before the server answers; a refusal is one line (a TODO), shown only for that opening', () => {
+  const store = code('lib/crests/myCrestsStore.ts');
+  const fn = store.slice(store.indexOf('const wear = useCallback('), store.indexOf('// A store for another user'));
+  const call = fn.indexOf('await wearCrest(id)');
+  const flip = fn.indexOf('worn: id');
+  assert(call > 0 && flip > call, 'the worn crest is set only AFTER the awaited answer');
+  assert(fn.includes('if (ok && state.userId === userId)'), 'and only on success');
+  assertEquals((fn.match(/worn:/g) ?? []).length, 1, 'the only place worn changes');
+  assert(TODO_WEAR_REFUSED_LINE.length > 0);
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(sheet.includes('TODO_WEAR_REFUSED_LINE') && sheet.includes('const ok = await onWear(tile);') && sheet.includes('if (!ok) setRefused(true);'));
+  assert(sheet.includes('refused && visible && !!tile && !tile.worn'), 'closed, another crest or now-worn shows none');
+  const api = code('lib/crests/crestApi.ts');
+  const wearFn = api.slice(api.indexOf('export async function wearCrest'));
+  assert(wearFn.includes('if (error)') && wearFn.includes('return false;'), 'an error resolves false');
+});
+
+// ── Where the reveal may play ───────────────────────────────────────────────────
+
+Deno.test('placement: a hold (draft room, sheet, popup) suppresses; releasing plays; a modal route suppresses', () => {
+  assertEquals(revealHeld(), false);
+  assert(crestRevealAllowed('/(tabs)/league', false));
+  let woke = 0;
+  const off = subscribeRevealHolds(() => { woke += 1; });
+  const release = holdRevealSuppression();
+  assert(revealHeld());
+  assertEquals(crestRevealAllowed('/(tabs)', revealHeld()), false);
+  const release2 = holdRevealSuppression();
+  release();
+  release(); // twice is safe
+  assert(revealHeld(), 'the second hold still stands');
+  release2();
+  assertEquals(revealHeld(), false);
+  assertEquals(woke, 4, 'two takes and two releases');
+  off();
+  for (const r of MODAL_ROUTES) {
+    assert(routeSuppressesReveal(r) && routeSuppressesReveal(`${r}/`) && routeSuppressesReveal(`${r}/x`), r);
+    assertEquals(crestRevealAllowed(r, false), false);
+  }
+  assertEquals(routeSuppressesReveal('/(tabs)/league'), false);
+  assertEquals(routeSuppressesReveal('/league-settings-x'), false, 'a prefix is not a match');
+  assertEquals(routeSuppressesReveal(null), false);
+});
+
+Deno.test('placement: the draft room, every sp/Sheet and every InfoPopup take a hold; the host honours it and keeps its queue', () => {
+  assert(code('components/game/DraftRoom.tsx').includes('useRevealSuppression(true);'), 'the draft room');
+  assert(code('components/sp/Sheet.tsx').includes('useRevealSuppression(mounted || visible);'), 'sheets');
+  assert(code('components/game/InfoPopup.tsx').includes('useRevealSuppression(visible);'), 'info popups');
+  const host = code('components/crests/CrestRevealHost.tsx');
+  assert(host.includes('crestRevealAllowed(pathname, held)'));
+  assert(host.includes('if (!current || !allowed) return null;'), 'a held crest is not drawn');
+  assert(host.includes('if (!userId || loading || !allowed ||'), 'no new check while held');
+  assert(host.includes('[userId, loading, inLeague, allowed, refresh]'), 'the check runs again when the hold lifts');
+  assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
+  for (const r of ['league-settings', 'player-portfolio', 'trade-history', 'takeover', 'create-league', 'join-league', 'notifications-ask']) assert(MODAL_ROUTES.includes(`/${r}`), r);
+});
+
+// ── The reveal's feel (Design Lead, 2026-12-04) ─────────────────────────────────
+
+Deno.test('reveal: one curve on every segment, the dim, no ring for the standard crest', () => {
+  assertEquals([...REVEAL_BEZIER], [0.2, 0.8, 0.2, 1]);
+  assertEquals(REVEAL_DIM, 0.45);
+  assertEquals(REVEAL_SEGMENTS.turnOut, [0.35, 0.6]);
+  assertEquals(REVEAL_SEGMENTS.turnIn, [0.601, 0.9]);
+  assertEquals(REVEAL_SEGMENTS.ring, [0.9, 1.4]);
+  assertEquals(revealHasRing('standard'), false);
+  assertEquals(revealHasRing('first'), true);
+  // Started from the tick already on screen: the tick's own pop is done, the turn starts at once.
+  assert(segmentDoneAtStart('tickIn', 0.35) && !segmentDoneAtStart('turnOut', 0.35));
+  assertEquals(segmentDelayMs('turnOut', 0.35), 0);
+  assertEquals(Math.round(segmentDurationMs('turnOut', 0.35)), 250);
+  assertEquals(Math.round(segmentDelayMs('ring', 0)), 900);
+  const src = code('components/crests/CrestReveal.tsx');
+  assert(src.includes('Easing.bezier(REVEAL_BEZIER[0], REVEAL_BEZIER[1], REVEAL_BEZIER[2], REVEAL_BEZIER[3])'));
+  assert(!src.includes('Easing.linear') && !src.includes('interpolate('), 'no linear segment');
+  assertEquals((src.match(/easing: EASE/g) ?? []).length, 1, 'one withTiming per segment, in the loop');
+  assert(src.includes('{ring ? ('), 'the ring is drawn only for an earned crest');
+  assert(src.includes('REVEAL_DIM * turnOut.value') && src.includes('REVEAL_DIM * (1 - turnIn.value)'), 'the dim rises as the face turns edge-on and falls as the crest turns in');
+  assert(src.includes('<Path d={SHIELD_PATH} fill="#000" />'), 'the crest is dimmed by its own shield shape');
+});
+
+Deno.test('reveal: Reduce Motion shows the crest simply, with no dim, and KEEPS the tap', () => {
+  const src = code('components/crests/CrestReveal.tsx');
+  const reducedBranch = src.slice(src.indexOf('if (reduced) {'), src.indexOf('return undefined;'));
+  assert(reducedBranch.includes('tap();') && reducedBranch.includes('finish();'));
+  const render = src.slice(src.indexOf('{reduced ? ('), src.indexOf('<CrestMark id={id} size={size} />\n      ) : ('));
+  assert(!render.includes('crest-reveal-dim'), 'no dim without the turn');
+  assert(src.includes('ImpactFeedbackStyle.Medium'));
 });

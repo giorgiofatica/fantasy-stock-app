@@ -2,19 +2,15 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "115ff1821c44e3531a3178cf200d26ee07543170",
-    "commitShort": "115ff182",
+    "commit": "de03db0511c19c563ea264137f5aa445bdc7cd53",
+    "commitShort": "de03db05",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/crests.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/profile.tsx"
+        "path": "apps/mobile/components/crests/CrestReveal.tsx"
       },
       {
         "code": "M",
@@ -30,38 +26,54 @@
       },
       {
         "code": "M",
+        "path": "apps/mobile/components/game/DraftRoom.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/InfoPopup.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/Sheet.tsx"
+      },
+      {
+        "code": "M",
         "path": "apps/mobile/lib/crests/catalog.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/crestApi.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/crestFixture.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/lib/crests/holdings.ts"
       },
       {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
+        "code": "??",
+        "path": "apps/mobile/lib/crests/revealPlacement.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/crests/revealTimeline.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/crests/useRevealSuppression.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/crests.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       }
     ],
-    "timestamp": "2026-12-03T07:41:10Z",
-    "sourceHash": "sha256:ed57027f64aba2788fe760b125589ad6fc970c481056d16eb825307b1a795a4f",
+    "timestamp": "2026-12-03T07:50:02Z",
+    "sourceHash": "sha256:0bc85ffbb3c149148a2938eec7526a7d935c59048495944efb66d45ef2fc2bdd",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 49.2,
+    "ageHours": 49.4,
     "ageDays": 2.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -26513,9 +26525,9 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('validate-and-record-pick')",
       "callSites": [
-        "apps/mobile/components/game/DraftRoom.tsx:239",
-        "apps/mobile/components/game/DraftRoom.tsx:267",
-        "apps/mobile/components/game/DraftRoom.tsx:313"
+        "apps/mobile/components/game/DraftRoom.tsx:242",
+        "apps/mobile/components/game/DraftRoom.tsx:270",
+        "apps/mobile/components/game/DraftRoom.tsx:316"
       ],
       "via": [
         "seamInvoke"
@@ -31531,9 +31543,9 @@
       "apps/mobile/app/join-league.tsx:87 -> preview-league",
       "apps/mobile/app/join-league.tsx:96 -> join-league",
       "apps/mobile/app/league-settings.tsx:300 -> draft-control (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:239 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:267 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:313 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",

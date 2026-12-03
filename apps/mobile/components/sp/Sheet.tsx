@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { Children, Fragment, ReactNode, isValidElement, useCallback, useEffect, useRef, useState } from 'react';
+import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { Dimensions, Modal, PanResponder, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -183,6 +184,8 @@ export function SheetBody({ children, footer, contentContainerStyle, footerStyle
 export function Sheet({ visible, onClose, children, dismissible = true, overlay, onSheetLayout, onClosed }: SheetProps) {
   const { colors, elevation } = useTheme();
   const [mounted, setMounted] = useState(visible);
+  // A crest reveal never plays over an open sheet (lib/crests/revealPlacement.ts).
+  useRevealSuppression(mounted || visible);
   const screenHeight = Dimensions.get('window').height;
   const translateY = useSharedValue(screenHeight);
   const backdropOpacity = useSharedValue(0);

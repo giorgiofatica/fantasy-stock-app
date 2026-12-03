@@ -113,9 +113,18 @@ export function collectionTotal(showRecruiter = false): number {
   return crestTotal(showRecruiter);
 }
 
-/** The count beside the collection's name: "3 of 20" (the board's "3 of 8" form; the words are NOT approved, see the hand-off). */
+/**
+ * TODO(copy, Giorgio): the count beside the collection's name, "3 of 20" (the board's "3 of 8" form). The words are NOT approved
+ * and go to Giorgio; this one function is the only place they are written. The TOTAL is never a literal: it is
+ * `collectionTotal`, the same list the Crests screen draws (20, or 21 when `crests_awardable` lists friend_joined).
+ */
+export function TODO_CREST_COUNT_TEXT(held: number, total: number): string {
+  return `${held} of ${total}`;
+}
+
+/** The count beside the collection's name: the held count over the screen's own total. */
 export function crestCountLabel(mine: MyCrests, showRecruiter = false): string {
-  return `${heldCount(mine, showRecruiter)} of ${collectionTotal(showRecruiter)}`;
+  return TODO_CREST_COUNT_TEXT(heldCount(mine, showRecruiter), collectionTotal(showRecruiter));
 }
 
 /** The worn crest as a tile, for the big one at the top of the Crests screen. Null: wearing none. */
