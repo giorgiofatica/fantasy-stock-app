@@ -26,13 +26,13 @@ export interface AllMatchupsResult extends AllMatchupsState {
 export function useAllMatchups(
   leagueId: string | null,
   week: number | null,
-  names: { user_id: string; display_name: string; is_bot: boolean }[],
+  names: { user_id: string; display_name: string; is_bot: boolean; crest_id?: string | null }[],
   enabled: boolean,
 ): AllMatchupsResult {
   const { user } = useAuth();
   const [state, setState] = useState<AllMatchupsState>({ status: 'idle', rows: [] });
   const [attempt, setAttempt] = useState(0);
-  const namesKey = names.map((n) => `${n.user_id}:${n.display_name}:${n.is_bot}`).join('|');
+  const namesKey = names.map((n) => `${n.user_id}:${n.display_name}:${n.is_bot}:${n.crest_id ?? ''}`).join('|');
 
   useEffect(() => {
     if (!enabled || !leagueId || week === null || !user?.id) return;

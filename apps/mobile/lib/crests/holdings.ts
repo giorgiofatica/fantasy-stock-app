@@ -1,0 +1,148 @@
+/**
+ * Crests (workstream 4): reading what the server returns about the CALLER'S OWN crests, and deciding what the collection
+ * and the reveal do with it. Pure, for tests-deno. The calls themselves live in crestApi.ts.
+ *
+ * The server's reads (migration 20261216000005): `get_my_crests()` returns every crest the caller holds (locked ones are
+ * not returned; the app knows the set), with `is_worn` and `revealed_at`; `get_unrevealed_crests()` returns the held
+ * crests not yet shown, oldest first; `mark_crests_revealed(ids)` marks them; `set_worn_crest(id)` wears one.
+ */
+import { crestGroups, crestTotal, drawableCrest, isHiddenCrest, visibleCrests, type CrestDef, type CrestGroup, type CrestId } from './catalog';
+
+export interface HeldCrest {
+  id: CrestId;
+  /** ISO timestamp the crest was earned. */
+  earnedAt: string;
+  /** Null until the reveal has shown it. */
+  revealedAt: string | null;
+}
+
+export interface MyCrests {
+  held: readonly HeldCrest[];
+  /** The crest the caller wears, or null (wearing none, or one this build cannot draw). */
+  worn: CrestId | null;
+}
+
+export const NO_CRESTS: MyCrests = { held: [], worn: null };
+
+function asRows(data: unknown): Record<string, unknown>[] {
+  return Array.isArray(data) ? data.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null) : [];
+}
+
+/** `get_my_crests` rows as the caller's collection. A row whose slug this build does not know is left out (a newer server). */
+export function parseMyCrests(data: unknown): MyCrests {
+  const held: HeldCrest[] = [];
+  let worn: CrestId | null = null;
+  for (const row of asRows(data)) {
+    const id = drawableCrest(row.crest_id);
+    if (!id) continue;
+    held.push({
+      id,
+      earnedAt: typeof row.earned_at === 'string' ? row.earned_at : '',
+      revealedAt: typeof row.revealed_at === 'string' ? row.revealed_at : null,
+    });
+    if (row.is_worn === true) worn = id;
+  }
+  return { held, worn };
+}
+
+export interface UnrevealedCrest {
+  id: CrestId;
+  earnedAt: string;
+}
+
+/** `get_unrevealed_crests` rows, oldest first (the server's order is kept). Unknown slugs are left out here and, because
+ * they are never passed to `mark_crests_revealed`, stay unshown for a build that knows them. */
+export function parseUnrevealed(data: unknown): UnrevealedCrest[] {
+  const out: UnrevealedCrest[] = [];
+  for (const row of asRows(data)) {
+    const id = drawableCrest(row.crest_id);
+    if (id) out.push({ id, earnedAt: typeof row.earned_at === 'string' ? row.earned_at : '' });
+  }
+  return out;
+}
+
+/**
+ * Which unshown crests the reveal plays NOW, in order (two earned together are shown one after the other).
+ *
+ *  - A crest this build hides (Recruiter, until personal invites) is never revealed here.
+ *  - The standard crest is revealed on "You're in {league}" (or "{name} is ready"), the manager's first league, so it is
+ *    held back while the manager is in no league; an account that already has one gets it on its next open (the plan,
+ *    "Settled during the build" 6: one reveal, not a queue).
+ */
+export function crestsToRevealNow(unrevealed: readonly UnrevealedCrest[], inLeague: boolean): CrestId[] {
+  return unrevealed.filter((c) => !isHiddenCrest(c.id) && (inLeague || c.id !== 'standard')).map((c) => c.id);
+}
+
+/** The standard crest, if the join/created screen should reveal it in place of the tick: true only while it is unshown. */
+export function standardRevealPending(unrevealed: readonly UnrevealedCrest[]): boolean {
+  return unrevealed.some((c) => c.id === 'standard');
+}
+
+export interface CrestTile {
+  def: CrestDef;
+  held: boolean;
+  worn: boolean;
+  /** ISO earned date for a held crest, else null. */
+  earnedAt: string | null;
+}
+
+export interface CrestTileGroup extends Omit<CrestGroup, 'crests'> {
+  tiles: readonly CrestTile[];
+}
+
+/** The Crests screen: the visible crests by kind, each held (colour) or locked (grey), the worn one marked. */
+export function collectionGroups(mine: MyCrests): CrestTileGroup[] {
+  const byId = new Map(mine.held.map((h) => [h.id, h]));
+  return crestGroups().map(({ crests, ...group }) => ({
+    ...group,
+    tiles: crests.map((def) => {
+      const h = byId.get(def.id);
+      return { def, held: h !== undefined, worn: mine.worn === def.id && h !== undefined, earnedAt: h ? h.earnedAt || null : null };
+    }),
+  }));
+}
+
+/** How many of the collection's crests the manager holds (a held crest the app hides does not count toward the total). */
+export function heldCount(mine: MyCrests): number {
+  const shown = new Set(visibleCrests().map((c) => c.id));
+  return mine.held.filter((h) => shown.has(h.id)).length;
+}
+
+/** The collection's total: 20 until personal invites ship. */
+export function collectionTotal(): number {
+  return crestTotal();
+}
+
+/** The count beside the collection's name: "3 of 20" (the board's "3 of 8" form; the words are NOT approved, see the hand-off). */
+export function crestCountLabel(mine: MyCrests): string {
+  return `${heldCount(mine)} of ${collectionTotal()}`;
+}
+
+/** The worn crest as a tile, for the big one at the top of the Crests screen. Null: wearing none. */
+export function wornTile(mine: MyCrests): CrestTile | null {
+  for (const g of collectionGroups(mine)) {
+    const t = g.tiles.find((x) => x.worn);
+    if (t) return t;
+  }
+  return null;
+}
+
+/** True when `id` is a crest the caller holds and does not already wear, i.e. the sheet shows "Wear". */
+export function canWear(mine: MyCrests, id: CrestId): boolean {
+  return mine.held.some((h) => h.id === id) && mine.worn !== id;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The earned date under the line, "Nov 23" as the board draws it, in the device's own time zone. Built by hand, not with
+ * Intl: Hermes's formatToParts tags parts as literals (docs, "Hermes formatToParts gap"). The year is added only when it
+ * is not the current one, so a crest from a year ago does not read as this year's. Null for a date that cannot be read.
+ */
+export function earnedDateLabel(iso: string | null | undefined, now: Date = new Date()): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return d.getFullYear() === now.getFullYear() ? label : `${label}, ${d.getFullYear()}`;
+}

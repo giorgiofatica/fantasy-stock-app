@@ -17,6 +17,8 @@ import type { StakeMode } from '../home/teamValue';
 
 export interface PlayerPortfolio {
   displayName: string;
+  /** Worn crest, from the same ledger member row as the name. */
+  crestId?: string | null;
   isBot: boolean;
   view: PortfolioView;
 }
@@ -57,5 +59,5 @@ export function playerPortfolio(i: {
   });
   // A finished season with a holding that has no season-end close has no value: no portfolio (the screen's load failure).
   if (!team) return null;
-  return { displayName: member.display_name, isBot: member.is_bot, view: team.view };
+  return { displayName: member.display_name, crestId: member.crest_id ?? null, isBot: member.is_bot, view: team.view };
 }

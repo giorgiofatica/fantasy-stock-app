@@ -45,6 +45,8 @@ export interface StandingRow {
   ties: number;
   pointsFor: number;
   displayName: string;
+  /** The worn crest beside the name (null: none, a bot, a deleted manager). */
+  crestId?: string | null;
   isBot: boolean;
   isYou: boolean;
 }
@@ -125,6 +127,7 @@ export function StandingsCard({ rows, throughWeek, skipEntrance = false }: Stand
                 excerpt
                 rank={r.rank}
                 name={r.displayName}
+                crestId={r.crestId}
                 isYou={r.isYou}
                 record={record(r)}
                 seasonGain={r.pointsFor}

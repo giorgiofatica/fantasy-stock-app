@@ -32,13 +32,15 @@ export interface AllMatchupsInput {
   /** Every manager's trades in the week's window (user_id added to each). */
   trades: (HomeLedgerRow & { user_id: string })[];
   quote: (symbol: string) => number | null;
-  names: { user_id: string; display_name: string; is_bot: boolean }[];
+  names: { user_id: string; display_name: string; is_bot: boolean; crest_id?: string | null }[];
 }
 
 export interface AllMatchupSide {
   userId: string;
   name: string;
   isBot: boolean;
+  /** The worn crest, from the same names read. */
+  crestId?: string | null;
   /** Live: the sum of the stocks that have a live price (lineupLedger.pricedTotal, as Matchup's
    * Scoreboard); posted: the server's gain. */
   gain: number;
@@ -61,16 +63,16 @@ export interface AllMatchupRow {
 
 function nameOf(names: AllMatchupsInput['names'], userId: string) {
   const n = names.find((x) => x.user_id === userId);
-  return { name: n?.display_name ?? '', isBot: n?.is_bot ?? false };
+  return { name: n?.display_name ?? '', isBot: n?.is_bot ?? false, crestId: n?.crest_id ?? null };
 }
 
 function sideLive(input: AllMatchupsInput, userId: string): AllMatchupSide {
   const snaps = input.snapshots.filter((s) => s.user_id === userId);
   const trades = input.trades.filter((t) => t.user_id === userId);
   const live = liveWeekScore(toLiveSnapshots(snaps), toLiveTrades(trades), input.quote);
-  const { name, isBot } = nameOf(input.names, userId);
+  const { name, isBot, crestId } = nameOf(input.names, userId);
   // The same total as Matchup's Scoreboard: the stocks with a live price, never a dash.
-  return { userId, name, isBot, gain: pricedTotal(lineupRows(live.bySymbol, live.gain), live.unpriced), pct: live.pct };
+  return { userId, name, isBot, crestId, gain: pricedTotal(lineupRows(live.bySymbol, live.gain), live.unpriced), pct: live.pct };
 }
 
 export function buildAllMatchups(input: AllMatchupsInput): AllMatchupRow[] {

@@ -20,6 +20,8 @@ export function canFindNewManager(a: {
 export interface MemberRowModel {
   userId: string;
   name: string;
+  /** The worn crest beside the name; null for none or a deleted seat. */
+  crestId: string | null;
   isYou: boolean;
   isCommissioner: boolean;
   deleted: boolean;
@@ -27,7 +29,7 @@ export interface MemberRowModel {
 
 /** League › Members after the draft: you first, then the others A–Z, deleted seats last. Only CURRENT members (memberIds). */
 export function membersRows(
-  names: ReadonlyArray<{ user_id: string; display_name: string | null }>,
+  names: ReadonlyArray<{ user_id: string; display_name: string | null; crest_id?: string | null }>,
   memberIds: readonly string[],
   commissionerId: string | null | undefined,
   meId: string,
@@ -39,7 +41,7 @@ export function membersRows(
     .map((n) => {
       const name = (n.display_name ?? '').trim();
       const deleted = isDeletedSeatName(name, label);
-      return { userId: String(n.user_id), name: name || label, isYou: String(n.user_id) === meId, isCommissioner: String(n.user_id) === commissionerId, deleted };
+      return { userId: String(n.user_id), name: name || label, crestId: deleted ? null : n.crest_id ?? null, isYou: String(n.user_id) === meId, isCommissioner: String(n.user_id) === commissionerId, deleted };
     });
   const rank = (r: MemberRowModel) => (r.isYou ? 0 : r.deleted ? 2 : 1);
   return rows.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) || (a.userId < b.userId ? -1 : 1));
