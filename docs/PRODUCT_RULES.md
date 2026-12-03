@@ -3133,6 +3133,19 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       invites are built and reviewed. Until then the server lists Recruiter and never
       gives it, the app does not show it, and the collection counts 20. The invite work
       is not put off until the crests are out: it runs at the same time.
+    - **The crest screens go in build 18** (2026-12-03; typed in the Orchestrator's chat,
+      relayed to the Planner by the Orchestrator and checked by the Planner against that
+      chat's transcript; his words: "crests should be in build 18"). The Orchestrator had
+      recommended after build 18; he chose inside it. Build 18 is now the claims screens,
+      the four first-visit walkthroughs and the crest screens.
+      - What that build shows: the 20 crests that can be earned. It knows Recruiter
+        (name, icon, both lines) and hides it, as the rule just above says.
+      - The Planner's design, not his words: Recruiter appears, locked, and the
+        collection counts 21, from the day the server can give it, with no new app
+        build. The app asks the server which crests can be given and hides Recruiter
+        when it cannot get an answer
+        ([`plans/2026-12-03-personal-invites-build-spec.md`](plans/2026-12-03-personal-invites-build-spec.md),
+        section 5).
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
