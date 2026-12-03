@@ -3146,6 +3146,12 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         when it cannot get an answer
         ([`plans/2026-12-03-personal-invites-build-spec.md`](plans/2026-12-03-personal-invites-build-spec.md),
         section 5).
+    - **The standard crest's row is headed "Standard" (A)** (2026-12-03; typed in the
+      Planner's chat on one drawing of three phones that differed only in that heading:
+      "A"). A: "Standard", as the Design Lead's board drew it, and his own word for this
+      crest. B ("Starter") and C (no heading, the crest alone above "Firsts") were not
+      picked. The Planner recommended A. With the four he approved, the Crests screen's
+      headings are: "Standard", "Firsts", "In season", "End of season", "Across seasons".
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
