@@ -398,6 +398,7 @@
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
     ['call-hours-claims', 'The day a Sunday-evening claim is listed under', () => window.KSHoursClaims],
+    ['call-hours-week', 'The two lines that name Monday’s open', () => window.KSHoursWeek],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
@@ -630,6 +631,7 @@
           {window.KSCrestStandard ? <window.KSCrestStandard /> : null}
           {window.KSCrestEarned ? <window.KSCrestEarned /> : null}
           {window.KSHoursClaims ? <window.KSHoursClaims /> : null}
+          {window.KSHoursWeek ? <window.KSHoursWeek /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
