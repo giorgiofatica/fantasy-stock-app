@@ -3168,6 +3168,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       Planner recommended A. The total is the number of crests that can be earned: 20
       now, 21 from the day Recruiter can be. This settles "the count", one of the words
       of the 11-25 collection board that were asked again and not answered then.
+    - **When "Wear" does not save, the sheet says so (A): "Couldn't wear this crest. Try
+      again."** (2026-12-03; typed in the Planner's chat on one drawing of two phones,
+      the same failed tap with and without the line: "A"). The line appears after a tap
+      on "Wear" that the server did not save; the button stays, to tap again; the worn
+      crest does not change. B (nothing shown) was not picked. The words were the
+      Planner's proposal in the pattern of "Couldn't delete your account. Try again.",
+      and he approved them by picking A. Where the line sits in the sheet is the Design
+      Lead's.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
