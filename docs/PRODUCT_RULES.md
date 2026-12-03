@@ -3047,8 +3047,15 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     - Told to him with the options: A is new server and app work about the size of all the
       other crest work together, and it needs a security review, because an invite lets
       its holder into a league. The other 20 crests do not depend on it.
-    - **Not asked, and not decided by this pick:** whether the other 20 crests wait for it
-      (he ruled "all 21 go in the first version"; asked next); what a personal invite
+    - **The other 20 go now, and the invite system is worked on alongside** (the same
+      day, the same chat; asked whether the 20 go first or all 21 wait and go together,
+      his words: "other 20 now and we work on the invite system in conjuction"). This
+      changes "all 21 go in the first version" (2026-11-25) in one respect: the first
+      version of crests has the 20 that can be earned, and Recruiter joins when personal
+      invites are built and reviewed. Until then the server lists Recruiter and never
+      gives it, the app does not show it, and the collection counts 20. The invite work
+      is not put off until the crests are out: it runs at the same time.
+    - **Not asked, and not decided by this pick:** what a personal invite
       looks like to share; what happens to the league's one link and code; whether a
       takeover link counts. These are for the plan, the Planner's to write and his to
       approve. Nothing is built by this pick.
