@@ -248,7 +248,7 @@ export function formatUsd(n: number): string {
     .format(n);
 }
 
-/** The Eastern calendar date of an instant, "YYYY-MM-DD" (the claims run's run_date is an Eastern session date). */
+/** The Eastern calendar date of an instant, "YYYY-MM-DD" (a claim's run_date is its trading day, an Eastern date). */
 export function easternDate(d: Date): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: PUSH_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
     .formatToParts(d);
@@ -292,8 +292,13 @@ export function decideClaimWon(f: ClaimWonFacts): ClaimWonDecision {
   const price = Number(t.price);
   if (!Number.isFinite(price) || price <= 0) return { send: false, outcome: 'superseded' };
   if (!f.isMember) return { send: false, outcome: 'not_in_order' };
-  // "The next morning": the run's own Eastern day, never later.
-  if (easternDate(f.now) !== c.run_date) return { send: false, outcome: 'superseded' };
+  // "The next morning": the run's own day, never later. Dropped only when the Eastern date of now is
+  // LATER than run_date (20261219000000: run_date is the claim's TRADING DAY). Under `regular` a won
+  // claim cannot exist before its own run, which is on its run date, so this is the old "equals" at
+  // every instant; under `extended` Monday's run is at Sunday 21:00, and its pushes go that evening.
+  // ISO dates compare as strings, so a run_date that is not one is refused (fail closed, as "equals" was).
+  if (typeof c.run_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(c.run_date)) return { send: false, outcome: 'superseded' };
+  if (easternDate(f.now) > c.run_date) return { send: false, outcome: 'superseded' };
   // The two shapes claims_funding_shape allows. Anything else is bad data: choosing words for it
   // would tell the manager something about their sale that the row cannot back up.
   const paidBySale = c.funded_by === 'sale' && !!c.sell_symbol;
