@@ -12,7 +12,7 @@ import {
 } from '../lib/crests/holdings.ts';
 import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../lib/crests/memberLabel.ts';
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '../lib/crests/wearRefusal.ts';
-import { MODAL_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routeSuppressesReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
+import { PLAY_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routePlaysReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
 import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelayMs, segmentDoneAtStart, segmentDurationMs } from '../lib/crests/revealTimeline.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
 import { CREST_FIXTURES, createCrestFixtureState, crestFixtureRpc, fixtureCrestOf, parseCrestFixture, withFixtureCrests } from '../lib/crests/crestFixture.ts';
@@ -462,36 +462,47 @@ Deno.test('refused Wear: shown on a returned error, a refused status and a throw
 
 // ── Where the reveal may play ───────────────────────────────────────────────────
 
-Deno.test('placement: a hold (draft room, sheet, popup) suppresses; releasing plays; a modal route suppresses', () => {
+Deno.test('placement (ruled): plays ONLY on Home, League and Profile; holds on every other screen', () => {
+  assertEquals([...PLAY_ROUTES], ['/', '/league', '/profile']);
+  for (const r of ['/', '/league', '/profile', '/league/', '/profile/']) assert(crestRevealAllowed(r, false), 'plays on ' + r);
+  // Matchup, Portfolio and Stocks keep holding, and so does everything else (a new screen holds by default).
+  for (const r of ['/matchup', '/portfolio', '/stocks', '/crests', '/draft', '/matchup-week', '/league-settings', '/player-portfolio', '/trade-history',
+    '/takeover', '/create-league', '/join-league', '/notifications-ask', '/appearance', '/username', '/change-password', '/delete-account', '/login', '/onboarding', '/invite', '/leagues', '/league-settings/x', '/profile-x', '/league-x']) {
+    assertEquals(crestRevealAllowed(r, false), false, 'holds on ' + r);
+  }
+  assertEquals(routePlaysReveal(null), false, 'an unknown screen holds');
+  assertEquals(routePlaysReveal(undefined), false);
+  assertEquals(routePlaysReveal(''), true, 'an empty path is the root, Home');
+});
+
+Deno.test('placement (ruled): a hold (draft room, sheet, popup, flow) over Home, League or Profile suppresses; releasing plays', () => {
   assertEquals(revealHeld(), false);
-  assert(crestRevealAllowed('/(tabs)/league', false));
+  assert(crestRevealAllowed('/', revealHeld()));
   let woke = 0;
   const off = subscribeRevealHolds(() => { woke += 1; });
   const release = holdRevealSuppression();
   assert(revealHeld());
-  assertEquals(crestRevealAllowed('/(tabs)', revealHeld()), false);
+  for (const r of PLAY_ROUTES) assertEquals(crestRevealAllowed(r, revealHeld()), false, 'a sheet open over ' + r + ' holds');
   const release2 = holdRevealSuppression();
   release();
   release(); // twice is safe
   assert(revealHeld(), 'the second hold still stands');
+  assertEquals(crestRevealAllowed('/league', revealHeld()), false);
   release2();
   assertEquals(revealHeld(), false);
+  for (const r of PLAY_ROUTES) assert(crestRevealAllowed(r, revealHeld()), 'plays again on ' + r);
   assertEquals(woke, 4, 'two takes and two releases');
   off();
-  for (const r of MODAL_ROUTES) {
-    assert(routeSuppressesReveal(r) && routeSuppressesReveal(`${r}/`) && routeSuppressesReveal(`${r}/x`), r);
-    assertEquals(crestRevealAllowed(r, false), false);
-  }
-  assertEquals(routeSuppressesReveal('/(tabs)/league'), false);
-  assertEquals(routeSuppressesReveal('/league-settings-x'), false, 'a prefix is not a match');
-  assertEquals(routeSuppressesReveal(null), false);
 });
 
-Deno.test('placement: the draft room, every sp/Sheet and every InfoPopup take a hold; the host honours it and keeps its queue', () => {
+Deno.test('placement: the draft room, every sp/Sheet, every InfoPopup and the shell league sheet take a hold; the host honours it and keeps its queue', () => {
   assert(code('components/game/DraftRoom.tsx').includes('useRevealSuppression(true);'), 'the draft room');
-  assert(code('components/sp/Sheet.tsx').includes('useRevealSuppression(holdsReveal && (mounted || visible));'), 'sheets');
+  assert(code('components/sp/Sheet.tsx').includes('useRevealSuppression(holdsReveal && (mounted || visible));'), 'sheets (the stock sheet and its buy/sell review, the player card, the crest sheet)');
   assert(code('components/sp/Sheet.tsx').includes('holdsReveal = true'), 'every sheet holds by default');
   assert(code('components/game/InfoPopup.tsx').includes('useRevealSuppression(visible);'), 'info popups');
+  assert(code('components/shell/ShellOverlay.tsx').includes('useRevealSuppression(sheetOpen);'), 'the league sheet, drawn in the shell overlay');
+  // The trade review lives inside the stock sheet (an sp/Sheet), so it is held with it.
+  assert(code('components/money/MoneyHost.tsx').includes('<Sheet'), 'the buy/sell review is in a sheet');
   const host = code('components/crests/CrestRevealHost.tsx');
   assert(host.includes('crestRevealAllowed(pathname, held)'));
   assert(host.includes('visible={allowed && !dismissed}'), 'a held crest is not drawn');
@@ -499,7 +510,17 @@ Deno.test('placement: the draft room, every sp/Sheet and every InfoPopup take a 
   assert(host.includes('[userId, loading, inLeague, allowed, refresh]'), 'the check runs again when the hold lifts');
   assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
   assert(host.includes('if (!dismissedRef.current) return;'), 'a sheet that left because a hold began keeps its crest');
-  for (const r of ['league-settings', 'player-portfolio', 'trade-history', 'takeover', 'create-league', 'join-league', 'notifications-ask']) assert(MODAL_ROUTES.includes(`/${r}`), r);
+});
+
+Deno.test('placement (ruled): a crest is marked shown only after it has been shown, never while held, and once', () => {
+  const host = code('components/crests/CrestRevealHost.tsx');
+  assertEquals((host.match(/markCrestsRevealed\(/g) ?? []).length, 1, 'one call site');
+  const closeFn = host.slice(host.indexOf('const close = useCallback('), host.indexOf('const afterClosed'));
+  assert(closeFn.includes('markCrestsRevealed([cur.id])'), 'it is marked in close(), after the sheet was shown');
+  assert(closeFn.indexOf('setDismissed(true)') < closeFn.indexOf('markCrestsRevealed('));
+  const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
+  assert(!checkFn.includes('markCrestsRevealed') && !checkFn.includes('markRevealedLocally'), 'checking (and holding) marks nothing');
+  assert(host.includes('queueRef.current.length > 0'), 'one queue: a crest is never asked for twice while it waits');
 });
 
 // ── The reveal's feel (Design Lead, 2026-12-04) ─────────────────────────────────
@@ -582,8 +603,9 @@ Deno.test('earned later: the words, the date and Wear wait for the turn; a tap s
   assert(!/Earned |Couldn't|You won/.test(code('components/crests/CrestRevealHost.tsx')));
 });
 
-Deno.test('earned later: the interim suppression stands (draft room, any sheet or modal); nothing about WHEN is hard-coded beyond it', () => {
+Deno.test('earned later: the host holds no timer and no cooldown; where it plays is lib/crests/revealPlacement.ts alone', () => {
   const host = code('components/crests/CrestRevealHost.tsx');
   assert(host.includes('crestRevealAllowed(pathname, held)'));
-  assert(!/setTimeout|delay|cooldown|Home|league-tab/i.test(host.replace(/\/\/.*$/gm, '')), 'no timing or screen list in the host');
+  assert(!/setTimeout|delay|cooldown/i.test(host.replace(/\/\/.*$/gm, '')), 'no timing in the host');
+  assert(!host.includes("'/league'") && !host.includes("'/profile'"), 'the screen list lives in one place');
 });
