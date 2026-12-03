@@ -698,6 +698,28 @@
         },
         {
             "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "league_invite_credits",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "league_invite_credits_not_self",
+                    "definition": "CHECK ((inviter_id <> joiner_id))"
+                },
+                {
+                    "name": "league_invite_credits_source_check",
+                    "definition": "CHECK ((source = ANY (ARRAY['member_code'::text, 'takeover'::text])))"
+                }
+            ]
+        },
+        {
+            "acl": [
                 "postgres=arwdDxtm/postgres",
                 "anon=arwd/postgres",
                 "authenticated=arwd/postgres",
@@ -742,6 +764,24 @@
                 {
                     "name": "league_invites_takeover_seat",
                     "definition": "CHECK (((kind = 'takeover'::text) = (seat_user_id IS NOT NULL)))"
+                }
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres"
+            ],
+            "name": "league_member_invites",
+            "policies": [
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "league_member_invites_code_check",
+                    "definition": "CHECK ((code ~ '^[A-HJ-NP-Z2-9]{10}$'::text))"
                 }
             ]
         },
@@ -1468,6 +1508,70 @@
         {
             "acl": [
                 "postgres=arwdDxtm/postgres",
+                "service_role=arwdDxtm/postgres",
+                "authenticated=r/postgres"
+            ],
+            "name": "trading_schedule_in_force",
+            "policies": [
+                {
+                    "name": "trading_schedule_in_force_select_authenticated",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "true",
+                    "command": "SELECT",
+                    "withCheck": null,
+                    "permissive": true
+                }
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "trading_schedule_in_force_id_check",
+                    "definition": "CHECK (id)"
+                },
+                {
+                    "name": "trading_schedule_in_force_price_ready_check",
+                    "definition": "CHECK (price_ready)"
+                }
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres",
+                "service_role=arwdDxtm/postgres",
+                "authenticated=r/postgres"
+            ],
+            "name": "trading_schedules",
+            "policies": [
+                {
+                    "name": "trading_schedules_select_authenticated",
+                    "roles": [
+                        "authenticated"
+                    ],
+                    "using": "true",
+                    "command": "SELECT",
+                    "withCheck": null,
+                    "permissive": true
+                }
+            ],
+            "rlsForced": false,
+            "columnAcls": {
+            },
+            "rlsEnabled": true,
+            "checkConstraints": [
+                {
+                    "name": "trading_schedules_times_iff_own_hours",
+                    "definition": "CHECK (((follows_scored_day AND (open_prev_day_et IS NULL) AND (close_et IS NULL) AND (early_close_et IS NULL)) OR ((NOT follows_scored_day) AND (open_prev_day_et IS NOT NULL) AND (close_et IS NOT NULL) AND (early_close_et IS NOT NULL))))"
+                }
+            ]
+        },
+        {
+            "acl": [
+                "postgres=arwdDxtm/postgres",
                 "authenticated=arwd/postgres",
                 "service_role=arwdDxtm/postgres"
             ],
@@ -1728,6 +1832,15 @@
             "username": "postgres"
         },
         {
+            "jobid": 63,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/process-week-results',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "process-weekly-matchups-window",
+            "database": "postgres",
+            "schedule": "25 0,1 * * 6",
+            "username": "postgres"
+        },
+        {
             "jobid": 33,
             "active": true,
             "command": " delete from cron.job_run_details d\n      where coalesce(d.end_time, d.start_time) < now() - interval '7 days'\n         or (d.jobid in (select j.jobid from cron.job j where j.jobname = 'draft_autopick_sweep' and j.username = current_user)\n             and coalesce(d.end_time, d.start_time) < now() - interval '1 hour') ",
@@ -1791,12 +1904,30 @@
             "username": "postgres"
         },
         {
+            "jobid": 62,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-end',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "snapshot-week-end-window",
+            "database": "postgres",
+            "schedule": "5 0,1 * * 6",
+            "username": "postgres"
+        },
+        {
             "jobid": 35,
             "active": true,
             "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-start',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
             "jobname": "snapshot-week-start",
             "database": "postgres",
             "schedule": "35 14 * * 1,2",
+            "username": "postgres"
+        },
+        {
+            "jobid": 61,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-start',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "snapshot-week-start-window",
+            "database": "postgres",
+            "schedule": "5 1,2 * * 1,2",
             "username": "postgres"
         }
     ],
@@ -2123,6 +2254,48 @@
             ],
             "searchPath": "public, pg_temp",
             "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "_join_code_client_reset",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "p_code text",
+            "name": "_join_code_resolve",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "_join_code_unique_across",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
             "securityDefiner": true
         },
         {
@@ -2683,6 +2856,21 @@
             ],
             "searchPath": "public, pg_temp",
             "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
+            "args": "",
+            "name": "crests_awardable",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
             "securityDefiner": true
         },
         {
@@ -3843,6 +4031,36 @@
                 "postgres=X/postgres",
                 "service_role=X/postgres"
             ],
+            "args": "p_code text",
+            "name": "member_invite_resolve",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres"
+            ],
+            "args": "p_league_id uuid",
+            "name": "my_league_invite",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": true
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "service_role=X/postgres"
+            ],
             "args": "p_league_id uuid, p_pick_number integer, p_picker_id text",
             "name": "note_draft_bounded",
             "owner": "postgres",
@@ -4396,6 +4614,67 @@
                 "postgres=X/postgres",
                 "service_role=X/postgres"
             ],
+            "args": "",
+            "name": "trading_calendar_windows",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres"
+            ],
+            "args": "",
+            "name": "trading_schedule_in_force_touch",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "volatile",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres",
+                "service_role=X/postgres"
+            ],
+            "args": "p_day date",
+            "name": "trading_window_bounds",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "authenticated=X/postgres",
+                "service_role=X/postgres"
+            ],
+            "args": "p_now timestamp with time zone",
+            "name": "trading_window_status",
+            "owner": "postgres",
+            "proconfig": [
+                "search_path=public, pg_temp"
+            ],
+            "searchPath": "public, pg_temp",
+            "volatility": "stable",
+            "securityDefiner": false
+        },
+        {
+            "acl": [
+                "postgres=X/postgres",
+                "service_role=X/postgres"
+            ],
             "args": "p_league_id uuid, p_user_id text, p_new_commissioner text",
             "name": "transfer_commissioner",
             "owner": "postgres",
@@ -4538,7 +4817,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-12-01T06:26:38Z",
+    "capturedAt": "2026-12-03T20:32:04Z",
     "publications": [
         {
             "table": "drafts",

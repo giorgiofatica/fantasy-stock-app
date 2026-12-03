@@ -2,36 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "54556bd8fab3a22a7463efc56a6e9b7cb22e3994",
-    "commitShort": "54556bd8",
+    "commit": "1bce57ac6973b05c6612c3c20bd689b440198b8f",
+    "commitShort": "1bce57ac",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/crests-app",
+    "branch": "chore/db-snapshot-2026-12-03b",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/preview-league/index.ts"
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-03T20:30:05Z",
-    "sourceHash": "sha256:266f2e11eb8ccc7dd0f453aeb50c484af5537b54f787b965c80d4d90b938f1f5",
+    "timestamp": "2026-12-03T22:44:08Z",
+    "sourceHash": "sha256:7fcdefee0d92adc156947d374e8a9e1b5f3016db11473aa0483267c699f3a8b6",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 62.1,
-    "ageDays": 2.6,
+    "capturedAt": "2026-12-03T20:32:04Z",
+    "ageHours": 2.2,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
+    "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 186,
-      "tables": 52,
-      "cronJobs": 17
+      "functions": 196,
+      "tables": 56,
+      "cronJobs": 20
     }
   },
   "layers": [
@@ -330,6 +330,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "25 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "process-week-results",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "25 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.process-weekly-matchups-window",
+      "label": "process-weekly-matchups-window",
+      "sublabel": "25 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 108
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "8,18,28,38,48,58 * * * *",
         "active": true,
         "username": "postgres",
@@ -532,6 +560,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "5 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-end",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-end-window",
+      "label": "snapshot-week-end-window",
+      "sublabel": "5 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 92
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "35 14 * * 1,2",
         "active": true,
         "username": "postgres",
@@ -558,6 +614,34 @@
       "source": {
         "path": "supabase/migrations/20261108000000_cron_explicit_timeouts.sql",
         "line": 114
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "5 1,2 * * 1,2",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-start",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 1,2 * * 1,2",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-start-window",
+      "label": "snapshot-week-start-window",
+      "sublabel": "5 1,2 * * 1,2",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 76
       }
     },
     {
@@ -3294,7 +3378,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:221"
@@ -3302,20 +3404,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_client_reset",
       "label": "_join_code_client_reset()",
-      "sublabel": "not in snapshot",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -3325,7 +3419,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:328"
@@ -3333,20 +3445,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
-      "sublabel": "not in snapshot",
+      "label": "_join_code_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -3356,7 +3460,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:125"
@@ -3364,20 +3486,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._join_code_unique_across",
       "label": "_join_code_unique_across()",
-      "sublabel": "not in snapshot",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -5164,7 +5278,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:1035"
@@ -5172,20 +5311,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.crests_awardable",
       "label": "crests_awardable()",
-      "sublabel": "not in snapshot",
+      "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -8850,7 +8981,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:857"
@@ -8858,20 +9014,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.member_invite_resolve",
-      "label": "member_invite_resolve()",
-      "sublabel": "not in snapshot",
+      "label": "member_invite_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -8881,7 +9029,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261221000000_personal_invites.sql:361"
@@ -8889,20 +9062,12 @@
         "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.my_league_invite",
-      "label": "my_league_invite()",
-      "sublabel": "not in snapshot",
+      "label": "my_league_invite(p_league_id uuid)",
+      "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -10684,7 +10849,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261220000000_trading_calendar_windows.sql:47"
@@ -10692,20 +10882,12 @@
         "latestDefinition": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_calendar_windows",
       "label": "trading_calendar_windows()",
-      "sublabel": "not in snapshot",
+      "sublabel": "service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
@@ -10715,7 +10897,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:124"
@@ -10723,20 +10923,12 @@
         "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_schedule_in_force_touch",
       "label": "trading_schedule_in_force_touch()",
-      "sublabel": "not in snapshot",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -10746,7 +10938,39 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:164"
@@ -10756,18 +10980,18 @@
       },
       "drift": [
         {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
         }
       ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
-      "sublabel": "not in snapshot",
+      "label": "trading_window_bounds(p_day date)",
+      "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -10777,7 +11001,39 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql:203"
@@ -10787,18 +11043,18 @@
       },
       "drift": [
         {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
         }
       ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.trading_window_status",
-      "label": "trading_window_status()",
-      "sublabel": "not in snapshot",
+      "label": "trading_window_status(p_now timestamp with time zone)",
+      "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -12298,19 +12554,31 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261221000000_personal_invites.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.league_invite_credits",
       "label": "league_invite_credits",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 0 policies",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -12369,19 +12637,31 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261221000000_personal_invites.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.league_member_invites",
       "label": "league_member_invites",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 0 policies",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261221000000_personal_invites.sql",
@@ -13318,19 +13598,43 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
+            "name": "trading_schedule_in_force_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.trading_schedule_in_force",
       "label": "trading_schedule_in_force",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 1 policy",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -13340,19 +13644,43 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
+            "name": "trading_schedules_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261218000000_trading_schedule_switch.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.trading_schedules",
       "label": "trading_schedules",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 1 policy",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
@@ -15246,6 +15574,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.process-weekly-matchups-window->fn.process-week-results",
+      "from": "cron.process-weekly-matchups-window",
+      "to": "fn.process-week-results",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.rank_top_movers->fn.rank-top-movers",
       "from": "cron.rank_top_movers",
       "to": "fn.rank-top-movers",
@@ -15306,6 +15646,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.snapshot-week-end-window->fn.snapshot-week-end",
+      "from": "cron.snapshot-week-end-window",
+      "to": "fn.snapshot-week-end",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.snapshot-week-start->fn.snapshot-week-start",
       "from": "cron.snapshot-week-start",
       "to": "fn.snapshot-week-start",
@@ -15313,6 +15665,18 @@
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
         "supabase/migrations/20261108000000_cron_explicit_timeouts.sql:114"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.snapshot-week-start-window->fn.snapshot-week-start",
+      "from": "cron.snapshot-week-start-window",
+      "to": "fn.snapshot-week-start",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
       ]
     },
     {
@@ -30434,106 +30798,6 @@
   ],
   "drift": [
     {
-      "node": "pg._join_code_client_reset",
-      "label": "_join_code_client_reset()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._join_code_unique_across",
-      "label": "_join_code_unique_across()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.crests_awardable",
-      "label": "crests_awardable()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.member_invite_resolve",
-      "label": "member_invite_resolve()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.my_league_invite",
-      "label": "my_league_invite()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_calendar_windows",
-      "label": "trading_calendar_windows()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_schedule_in_force_touch",
-      "label": "trading_schedule_in_force_touch()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.trading_window_status",
-      "label": "trading_window_status()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -30594,6 +30858,26 @@
       "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
     },
     {
+      "node": "tbl.trading_schedule_in_force",
+      "label": "trading_schedule_in_force",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
+      "node": "tbl.trading_schedules",
+      "label": "trading_schedules",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
       "node": "pg._league_standings_rank_core",
       "label": "_league_standings_rank_core(p_rows jsonb, p_games jsonb)",
       "groupKey": "grants",
@@ -30646,6 +30930,26 @@
     {
       "node": "pg.market_session_status",
       "label": "market_session_status(p_now timestamp with time zone)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds(p_day date)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status(p_now timestamp with time zone)",
       "groupKey": "grants",
       "field": "grants",
       "declared": "n/a",
@@ -30826,6 +31130,26 @@
     {
       "node": "tbl.invite_preview_limits",
       "label": "invite_preview_limits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_invite_credits",
+      "label": "league_invite_credits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_member_invites",
+      "label": "league_member_invites",
       "groupKey": "policies",
       "field": "policies",
       "declared": "n/a",
@@ -31216,7 +31540,7 @@
     },
     {
       "node": "pg._join_code_resolve",
-      "label": "_join_code_resolve()",
+      "label": "_join_code_resolve(p_code text)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261221000000_personal_invites.sql:328",
       "outbound": [
@@ -31687,7 +32011,7 @@
     },
     {
       "node": "pg.my_league_invite",
-      "label": "my_league_invite()",
+      "label": "my_league_invite(p_league_id uuid)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261221000000_personal_invites.sql:361",
       "outbound": [
@@ -31895,7 +32219,7 @@
     },
     {
       "node": "pg.trading_window_bounds",
-      "label": "trading_window_bounds()",
+      "label": "trading_window_bounds(p_day date)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:164",
       "outbound": [
@@ -31908,7 +32232,7 @@
     },
     {
       "node": "pg.trading_window_status",
-      "label": "trading_window_status()",
+      "label": "trading_window_status(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:203",
       "outbound": [
@@ -32141,66 +32465,6 @@
   },
   "unverified": [
     {
-      "scope": "pg.trading_schedule_in_force_touch",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_window_bounds",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_window_status",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.trading_calendar_windows",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_unique_across",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_client_reset",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._join_code_resolve",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.my_league_invite",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.member_invite_resolve",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.crests_awardable",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -32208,30 +32472,6 @@
     },
     {
       "scope": "tbl.notification_log",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.trading_schedules",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.trading_schedule_in_force",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.league_member_invites",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.league_invite_credits",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
       "resolve": "Re-capture the snapshot."
@@ -32329,13 +32569,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 434,
-    "edges": 1040,
+    "nodes": 437,
+    "edges": 1043,
     "flows": 7,
-    "drift": 53,
-    "driftHigh": 10,
+    "drift": 49,
+    "driftHigh": 0,
     "deadCode": 93,
-    "unverified": 31
+    "unverified": 17
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -33073,6 +33313,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164"
+    "dbSnapshot": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6"
   }
 }
