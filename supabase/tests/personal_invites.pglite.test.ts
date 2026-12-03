@@ -461,10 +461,66 @@ Deno.test({
       assertEquals(Number((await one(`select count(*) n from leagues`)).n), leaguesBefore + 4);
       // A client's kind 'takeover' row: refused by the policy (42501) whatever code it carries (the code is
       // replaced before row-level security looks, so no 23505 can come first).
+      const takeoverRow = async () => {
+        for (const sent of [memberLive, unused]) {
+          assertEquals(await as('authenticated', A, () => sqlstate(`insert into league_invites
+            (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id, expires_at)
+            values ($1, $2, 'x', $3, 'pending', 'takeover', $4, now() + interval '1 day')`, [L1, A, sent, C])), '42501', sent);
+        }
+      };
+      await takeoverRow();
+      // The reset alone (the across-tables trigger re-created WITHOUT its WHEN): still the same, because the
+      // reset drops the code of EVERY kind of client row, not only kind 'invite'.
+      const def = (await one(`select pg_get_triggerdef(oid) d from pg_trigger
+                               where tgname = 'trg_league_invites_join_code_unique_across'`)).d as string;
+      await q(`drop trigger trg_league_invites_join_code_unique_across on league_invites`);
+      await q(def.replace(/ WHEN \(.*\) EXECUTE /, ' EXECUTE '));
+      try {
+        await takeoverRow();
+      } finally {
+        await q(`drop trigger trg_league_invites_join_code_unique_across on league_invites`);
+        await q(def);
+      }
+      assertEquals((await one(`select pg_get_triggerdef(oid) d from pg_trigger
+                                where tgname = 'trg_league_invites_join_code_unique_across'`)).d, def, 'restored');
+      // UPDATE: a commissioner changing their own league's code hears the same refusal whatever the code
+      // (it used to be 23505 for a live one: the across-tables trigger sorted before the server-columns one).
+      // Each layer alone keeps it closed: the reset's refusal, and the WHEN that keeps a client's own code
+      // away from the across-tables check (then enforce_leagues_server_columns refuses).
+      const keep = (await one(`select invite_code from leagues where id = $1`, [L1])).invite_code;
+      const probe = async () => {
+        const out: string[] = [];
+        for (const sent of [memberLive, takeoverLive, otherLeague, unused]) {
+          out.push(await as('authenticated', A, async () => {
+            try {
+              await q(`update leagues set invite_code = $2 where id = $1`, [L1, sent]);
+              return 'updated';
+            } catch (e) {
+              const err = e as { code?: string; message?: string };
+              return `${err.code} ${err.message}`;
+            }
+          }));
+        }
+        assertEquals((await one(`select invite_code from leagues where id = $1`, [L1])).invite_code, keep, 'the code is unchanged');
+        return out;
+      };
+      const both = await probe();
+      assertEquals(new Set(both).size, 1, JSON.stringify(both));
+      assertMatch(both[0], /^42501 /);
+      await q(`alter table leagues disable trigger trg_leagues_server_columns`);
+      const resetOnly = await probe();
+      await q(`alter table leagues enable trigger trg_leagues_server_columns`);
+      assertEquals(new Set(resetOnly).size, 1, `the reset alone: ${JSON.stringify(resetOnly)}`);
+      assertMatch(resetOnly[0], /^42501 /);
+      await q(`alter table leagues disable trigger trg_leagues_join_code_client_reset`);
+      const whenOnly = await probe();
+      await q(`alter table leagues enable trigger trg_leagues_join_code_client_reset`);
+      assertEquals(new Set(whenOnly).size, 1, `the WHEN alone: ${JSON.stringify(whenOnly)}`);
+      assertMatch(whenOnly[0], /^42501 /);
+      // league_invites: no client update policy, so a client's update touches no row, whatever the code.
       for (const sent of [memberLive, unused]) {
-        assertEquals(await as('authenticated', A, () => sqlstate(`insert into league_invites
-          (league_id, inviter_id, invited_identifier, code, status, kind, seat_user_id, expires_at)
-          values ($1, $2, 'x', $3, 'pending', 'takeover', $4, now() + interval '1 day')`, [L1, A, sent, C])), '42501', sent);
+        assertEquals(await as('authenticated', A, () => q(`update league_invites set code = $2 where code = $1 returning code`,
+          ['OLDINVITE2', sent])), [], sent);
       }
       // Neither trigger function says anything on the way (no notice to time or read).
       for (const fn of ['_join_code_client_reset', '_join_code_unique_across']) {
@@ -515,8 +571,9 @@ Deno.test({
         const rows = await q(`select tgname, pg_get_triggerdef(oid) def from pg_trigger
                                where tgrelid = ('public.' || $1)::regclass and tgname like 'trg_%join_code%' order by tgname`, [tbl]);
         assertEquals(rows.map((x: Row) => x.tgname), [`trg_${tbl}_join_code_client_reset`, `trg_${tbl}_join_code_unique_across`]);
-        assertMatch(rows[0].def, /BEFORE INSERT ON .* FOR EACH ROW EXECUTE FUNCTION _join_code_client_reset\(\)/);
-        assertMatch(rows[1].def, /BEFORE INSERT OR UPDATE OF (invite_code|code) ON .* FOR EACH ROW/);
+        assertMatch(rows[0].def, /BEFORE INSERT OR UPDATE OF (invite_code|code) ON .* FOR EACH ROW EXECUTE FUNCTION _join_code_client_reset\(\)$/);
+        // A client's statement reaches the across-tables check only with a null code (the fill).
+        assertMatch(rows[1].def, /BEFORE INSERT OR UPDATE OF (invite_code|code) ON .* FOR EACH ROW WHEN \(\(\(CURRENT_USER <> ALL \(ARRAY\['anon'::name, 'authenticated'::name\]\)\) OR \(new\.(invite_code|code) IS NULL\)\)\) EXECUTE FUNCTION _join_code_unique_across\(\)$/);
       }
       assertEquals(Number((await one(`select count(*) n from pg_trigger where tgrelid = 'public.league_member_invites'::regclass
                                        and tgname like '%client_reset%'`)).n), 0, 'a member code is always the server\'s');

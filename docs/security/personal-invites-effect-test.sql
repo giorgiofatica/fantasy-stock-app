@@ -88,10 +88,13 @@ UNION ALL
 SELECT 'league_invite_credits_id_seq', r.role, 'USAGE' FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS r(role)
  WHERE has_sequence_privilege(r.role, 'public.league_invite_credits_id_seq', 'USAGE');
 
--- D. The five code triggers, all enabled (O). EXPECT five rows, every tgenabled O:
---      the three across-tables ones, BEFORE INSERT OR UPDATE OF the code column;
---      the two client resets (leagues, league_invites), BEFORE INSERT, whose names sort BEFORE their table's
---      across-tables one (before-row triggers fire in name order: the reset must run first).
+-- D. The five code triggers, all enabled (O). EXPECT five rows, every tgenabled O, each BEFORE INSERT OR UPDATE OF
+--    its table's code column:
+--      the three across-tables ones; those on leagues and league_invites carry
+--        WHEN (((CURRENT_USER <> ALL (ARRAY['anon'::name, 'authenticated'::name])) OR (new.<code> IS NULL)))
+--        (a client's statement reaches them only with a null code, the fill);
+--      the two client resets (leagues, league_invites), whose names sort BEFORE their table's across-tables one
+--      (before-row triggers fire in name order: the reset nulls a client's code before the fill).
 SELECT c.relname, t.tgname, t.tgenabled, pg_get_triggerdef(t.oid) AS def FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
  WHERE t.tgname IN ('trg_leagues_join_code_unique_across', 'trg_league_invites_join_code_unique_across',
                     'trg_league_member_invites_join_code_unique_across',
@@ -140,8 +143,9 @@ SELECT coalesce(r -> 'recruiter', to_jsonb(r ->> 'status')) AS recruiter FROM (S
 --      H7  R's seat is deleted: R's code is invalid_code to the join, not_found to the page, null to the resolver,
 --          and nothing is written
 --      H8  P, signed in, creates a league and an invite row sending Q's live code, then an unused one: all four
---          succeed and NONE keeps the code sent (the server's own code, every time); the owner (a definer's
---          write) still cannot store Q's code in a league (23505)
+--          succeed and NONE keeps the code sent (the server's own code, every time); P changing the league's
+--          code to either is refused the same way (42501); the owner (a definer's write) still cannot store Q's
+--          code in a league (23505)
 --      H9  no API role may execute the internals; anon/service_role may not call my_league_invite;
 --          anon/authenticated may not call member_invite_resolve or the join; crests_awardable is authenticated only
 --    The verdict is the error text: 'PERSONAL INVITES EFFECT TEST: PASS (9/9 lines PASS) ...' or '... FAIL ...'.
@@ -251,6 +255,10 @@ begin
       values (l, p_uid::text, 'x', sent) returning code into stored;
       got := got || case when stored <> sent and stored ~ '^[A-HJ-NP-Z2-9]{10}$' then 'I ' else 'I-kept ' end;
     exception when others then got := got || 'I-' || sqlstate || ' '; end;
+    begin
+      update public.leagues set invite_code = sent where id = l;
+      got := got || 'U-kept ';
+    exception when others then got := got || 'U-' || sqlstate || ' '; end;
   end loop;
   reset role;
   perform set_config('request.jwt.claims', '', true);
@@ -260,7 +268,7 @@ begin
     got := got || 'owner-kept';
   exception when others then got := got || 'owner-' || sqlstate; end;
   out := out || format(E'H8  client sends Q''s code / an unused one, then the owner Q''s: %s  %s\n', got,
-    case when got = 'L I L I owner-23505' then 'PASS' else 'FAIL' end);
+    case when got = 'L I U-42501 L I U-42501 owner-23505' then 'PASS' else 'FAIL' end);
 
   got := concat_ws(' ',
     case when has_function_privilege('anon', 'public.my_league_invite(uuid)', 'execute') then 'anon:my' end,

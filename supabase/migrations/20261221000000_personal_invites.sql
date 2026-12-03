@@ -35,7 +35,9 @@
 --      b. A code a CLIENT chose (a direct insert by anon/authenticated into leagues or league_invites):
 --         the server NEVER keeps it. A security-invoker trigger (current_user is the client only there)
 --         nulls it, and the definer trigger above fills every null from _renewal_invite_code, under the
---         same lock, checked against all three tables. So no answer depends on the code sent: a refusal
+--         same lock, checked against all three tables. A client's change of a code on UPDATE is refused
+--         (42501) by that same invoker trigger, and the across-tables triggers carry a WHEN that a client's
+--         statement passes only with a null code. So no answer depends on the code sent: a refusal
 --         would tell a signed-in user "that code is live" (a takeover code included) for free, round
 --         the takeover limiter, and so would a code swapped only on a clash (security-reviewer MEDIUM,
 --         2026-12-03; the Planner's amendment). Every client reads the stored code back. A definer
@@ -199,15 +201,23 @@ comment on function public._join_code_unique_across() is
 
 revoke all on function public._join_code_unique_across() from public, anon, authenticated, service_role;
 
--- 4b. A client's code is never kept. SECURITY INVOKER on purpose: current_user is the client only here
--- (inside a definer trigger it is the owner), the way enforce_leagues_server_columns tells them apart
--- (20261205000100). It touches no table and calls nothing, so it needs no privilege of its own.
--- league_invites: EVERY direct client insert, whatever its kind. The policy lets a client insert kind
--- 'invite' only, but row-level security is checked AFTER the before-row triggers, so a kind 'takeover'
--- row with a guessed code would reach the definer trigger's 23505 before the policy's 42501; nulled,
--- it gets a fresh code and then the policy's refusal, the same whatever was sent.
--- It must fire BEFORE trg_*_join_code_unique_across: before-row triggers fire in name order, and
--- 'trg_*_join_code_client_reset' sorts first (c < u; a test asserts the order).
+-- 4b. A client's code is never kept, and a client never hears "in use". SECURITY INVOKER on purpose:
+-- current_user is the client only here (inside a definer trigger it is the owner), the way
+-- enforce_leagues_server_columns tells them apart (20261205000100). It touches no table and calls
+-- nothing, so it needs no privilege of its own.
+--   INSERT: it nulls the code; _join_code_unique_across fills it. league_invites: EVERY direct client
+--     insert, whatever its kind. The policy lets a client insert kind 'invite' only, but row-level
+--     security is checked AFTER the before-row triggers, so a kind 'takeover' row with a guessed code
+--     would otherwise reach a 23505 before the policy's 42501.
+--   UPDATE of the code: refused, 42501, whatever the new value. A commissioner may update their own
+--     league, and the code is already a server column on update (enforce_leagues_server_columns), but
+--     the across-tables check sorted first and answered 23505 for a live code (42501 for a free one):
+--     security re-review, 2026-12-03. This refusal does not lean on that other trigger.
+-- The across-tables triggers on these two tables carry a WHEN: a client's statement reaches them only
+-- with a null code (the fill), never with a code of its own. A trigger's WHEN is evaluated as the
+-- statement's role, so it needs no definer. So no answer depends on trigger ORDER: were this reset to
+-- fire after the fill, a client insert would fail NOT NULL for every code (closed, and the tests fail)
+-- rather than reopen the oracle. The order is still asserted (trg_*_client_reset sorts first, c < u).
 create or replace function public._join_code_client_reset()
 returns trigger
 language plpgsql
@@ -215,46 +225,62 @@ security invoker
 set search_path = public, pg_temp
 as $$
 begin
-  if tg_op <> 'INSERT' or current_user not in ('anon', 'authenticated') then
+  if current_user not in ('anon', 'authenticated') then
     return new;
   end if;
   -- IF on tg_table_name, never one expression over NEW (leagues has no "code", league_invites no
   -- "invite_code").
   if tg_table_name = 'leagues' then
-    new.invite_code := null;
+    if tg_op = 'INSERT' then
+      new.invite_code := null;
+    elsif new.invite_code is distinct from old.invite_code then
+      raise exception 'league_column_server_only: only the server writes these league columns (invite_code)'
+        using errcode = '42501';
+    end if;
   elsif tg_table_name = 'league_invites' then
-    new.code := null;
+    if tg_op = 'INSERT' then
+      new.code := null;
+    elsif new.code is distinct from old.code then
+      raise exception 'league_invites_code_server_only: only the server writes an invite code'
+        using errcode = '42501';
+    end if;
   end if;
   return new;
 end;
 $$;
 
 comment on function public._join_code_client_reset() is
-  'Personal invites (2026-12-03): on a direct client insert (anon/authenticated) into leagues or league_invites, '
-  'drops the code the client sent; _join_code_unique_across fills it from the generator. Trigger only.';
+  'Personal invites (2026-12-03): on a direct client (anon/authenticated) insert into leagues or league_invites, '
+  'drops the code sent (_join_code_unique_across fills it); refuses a client''s change of the code on update. '
+  'Trigger only.';
 
 revoke all on function public._join_code_client_reset() from public, anon, authenticated, service_role;
 
 drop trigger if exists trg_leagues_join_code_client_reset on public.leagues;
 create trigger trg_leagues_join_code_client_reset
-  before insert on public.leagues
+  before insert or update of invite_code on public.leagues
   for each row execute function public._join_code_client_reset();
 
 drop trigger if exists trg_league_invites_join_code_client_reset on public.league_invites;
 create trigger trg_league_invites_join_code_client_reset
-  before insert on public.league_invites
+  before insert or update of code on public.league_invites
   for each row execute function public._join_code_client_reset();
 
 drop trigger if exists trg_leagues_join_code_unique_across on public.leagues;
 create trigger trg_leagues_join_code_unique_across
   before insert or update of invite_code on public.leagues
-  for each row execute function public._join_code_unique_across();
+  for each row
+  when (current_user not in ('anon', 'authenticated') or new.invite_code is null)
+  execute function public._join_code_unique_across();
 
 drop trigger if exists trg_league_invites_join_code_unique_across on public.league_invites;
 create trigger trg_league_invites_join_code_unique_across
   before insert or update of code on public.league_invites
-  for each row execute function public._join_code_unique_across();
+  for each row
+  when (current_user not in ('anon', 'authenticated') or new.code is null)
+  execute function public._join_code_unique_across();
 
+-- No client can write league_member_invites at all (revoked above; my_league_invite is a definer).
 drop trigger if exists trg_league_member_invites_join_code_unique_across on public.league_member_invites;
 create trigger trg_league_member_invites_join_code_unique_across
   before insert or update of code on public.league_member_invites

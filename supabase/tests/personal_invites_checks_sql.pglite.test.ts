@@ -45,8 +45,9 @@ Deno.test({
       'trg_league_member_invites_join_code_unique_across', 'trg_leagues_join_code_client_reset', 'trg_leagues_join_code_unique_across'],
       'per table, the reset sorts first');
     for (const r of d as Row[]) {
-      assertMatch(r.def, r.tgname.endsWith('_client_reset') ? /BEFORE INSERT ON .* EXECUTE FUNCTION _join_code_client_reset\(\)$/
-        : /BEFORE INSERT OR UPDATE OF (invite_code|code) ON/, r.tgname);
+      assertMatch(r.def, /BEFORE INSERT OR UPDATE OF (invite_code|code) ON /, r.tgname);
+      if (r.tgname.endsWith('_client_reset')) assertMatch(r.def, /EXECUTE FUNCTION _join_code_client_reset\(\)$/, r.tgname);
+      else if (r.relname !== 'league_member_invites') assertMatch(r.def, / WHEN \(.*CURRENT_USER.*IS NULL\)\)\) EXECUTE/, r.tgname);
     }
     assertEquals(e, [{
       join_resolves_and_credits: true, takeover_credits_the_maker: true, page_names_no_commissioner: true,
