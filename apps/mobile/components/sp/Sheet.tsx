@@ -37,6 +37,8 @@ export interface SheetProps {
    * second Modal while one is still dismissing, so a sheet that hands off to another sheet
    * (the player card's Sell → the stock sheet) opens the next one from here. */
   onClosed?: () => void;
+  /** A crest reveal waits while this sheet is open (the default). Only the reveal's own sheet sets false, or it would hold itself back. */
+  holdsReveal?: boolean;
 }
 
 const DISMISS_DISTANCE = 120;
@@ -181,11 +183,11 @@ export function SheetBody({ children, footer, contentContainerStyle, footerStyle
   );
 }
 
-export function Sheet({ visible, onClose, children, dismissible = true, overlay, onSheetLayout, onClosed }: SheetProps) {
+export function Sheet({ visible, onClose, children, dismissible = true, overlay, onSheetLayout, onClosed, holdsReveal = true }: SheetProps) {
   const { colors, elevation } = useTheme();
   const [mounted, setMounted] = useState(visible);
   // A crest reveal never plays over an open sheet (lib/crests/revealPlacement.ts).
-  useRevealSuppression(mounted || visible);
+  useRevealSuppression(holdsReveal && (mounted || visible));
   const screenHeight = Dimensions.get('window').height;
   const translateY = useSharedValue(screenHeight);
   const backdropOpacity = useSharedValue(0);

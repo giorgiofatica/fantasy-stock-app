@@ -4,9 +4,9 @@
 
 Every tappable element in `apps/mobile/app` and `apps/mobile/components` (the dev-only `design-gallery.tsx` excluded), with its handler and, where the code says, its destination. PRODUCT_RULES, "Nothing tappable does nothing": every control either does its job, or is not shown / disabled with its reason.
 
-- **286** tappables in **106** files.
+- **286** tappables in **105** files.
 - **127** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
-- **55** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
+- **56** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
 - Static no-op check (`apps/mobile/tests-deno/no-op-handlers.test.ts`): **0** findings.
 
 Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state setter that opens a sheet or modal), `state` (a state setter in place), `share sheet`, `alert`, `url`, `fn` (a function, named), `prop` (forwarded to the caller).
@@ -75,9 +75,9 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SlotBuilder.tsx:197` | ChoiceRow | onPress | `inline: () => pick(c.id)` | fn pick |  |
 | `components/SymbolSearchField.tsx:203` | TouchableOpacity | onPress | `inline: () => handleSelect(item)` | fn handleSelect | `!item.selectable` |
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
-| `components/crests/CrestRevealHost.tsx:114` | Pressable | onPress | `tap` | fn tap |  |
-| `components/crests/CrestSheet.tsx:97` | Button | onPress | `wear` | fn wear |  |
-| `components/crests/CrestSheet.tsx:109` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/crests/CrestSheet.tsx:125` | Button | onPress | `wear` | fn wear |  |
+| `components/crests/CrestSheet.tsx:141` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/crests/CrestSheet.tsx:148` | Pressable | onPress | `inline: () => setSkipFor(def.id)` | state setSkipFor | `!reveal \|\| ended` |
 | `components/crests/CrestsScreen.tsx:66` | Pressable | onPress | `inline: () => show(t.def.id)` | fn show |  |
 | `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |

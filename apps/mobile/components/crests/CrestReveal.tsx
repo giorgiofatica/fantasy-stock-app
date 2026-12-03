@@ -44,6 +44,9 @@ export interface CrestRevealProps {
   id: CrestId;
   /** The crest's size; the stage is 8pt larger each way. 88 where today's 72pt tick sits. */
   size?: number;
+  /** What turns over: today's tick (a first crest: the default), or the crest's own grey locked face (a crest earned later, which
+   * has no tick: Giorgio's "B", 2026-12-03). Same turn, curve and dim either way; the locked face has no ring. */
+  face?: 'tick' | 'locked';
   /** The tick is ALREADY on screen (the join screen's own pop): start from the tick fully shown, about to turn. */
   fromTick?: boolean;
   /** Goes true on a tap: jump to the end at once. */
@@ -52,13 +55,13 @@ export interface CrestRevealProps {
   onDone?: () => void;
 }
 
-export function CrestReveal({ id, size = 88, fromTick = false, skip = false, onDone }: CrestRevealProps) {
+export function CrestReveal({ id, size = 88, face = 'tick', fromTick = false, skip = false, onDone }: CrestRevealProps) {
   const { colors } = useTheme();
   const { reduced } = useMotion();
   const def = crestDef(id);
   const stage = size + 8;
   const from = fromTick ? REVEAL_FROM_TICK : 0;
-  const ring = revealHasRing(def.kind);
+  const ring = face === 'tick' && revealHasRing(def.kind);
   // One progress value (0 to 1) per segment, each eased on its own with the one curve.
   const tickIn = useSharedValue(reduced || segmentDoneAtStart('tickIn', from) ? 1 : 0);
   const turnOut = useSharedValue(reduced ? 1 : 0);
@@ -159,12 +162,26 @@ export function CrestReveal({ id, size = 88, fromTick = false, skip = false, onD
             />
           ) : null}
           <Animated.View pointerEvents="none" style={[styles.layer, frontStyle]}>
-            {/* Today's tick, as the join screen draws it: the `you` disc with the check. */}
-            <View style={[styles.tick, { backgroundColor: colors.you }]}>
-              <Icon name="check" size="title" tone="onYou" />
-            </View>
-            {/* The dim: a black disc the tick's own shape, over the tick. */}
-            <Animated.View pointerEvents="none" testID="crest-reveal-dim-front" style={[styles.tick, styles.dimDisc, frontDimStyle]} />
+            {face === 'locked' ? (
+              <>
+                {/* A crest earned later: its own grey locked face turns over, dimmed by its own shield shape. */}
+                <CrestMark id={id} size={size} locked />
+                <Animated.View pointerEvents="none" testID="crest-reveal-dim-front" style={[styles.dimShield, frontDimStyle]}>
+                  <Svg width={size} height={size} viewBox="0 0 24 24">
+                    <Path d={SHIELD_PATH} fill="#000" />
+                  </Svg>
+                </Animated.View>
+              </>
+            ) : (
+              <>
+                {/* Today's tick, as the join screen draws it: the `you` disc with the check. */}
+                <View style={[styles.tick, { backgroundColor: colors.you }]}>
+                  <Icon name="check" size="title" tone="onYou" />
+                </View>
+                {/* The dim: a black disc the tick's own shape, over the tick. */}
+                <Animated.View pointerEvents="none" testID="crest-reveal-dim-front" style={[styles.tick, styles.dimDisc, frontDimStyle]} />
+              </>
+            )}
           </Animated.View>
           <Animated.View pointerEvents="none" style={[styles.layer, backStyle]}>
             <CrestMark id={id} size={size} />

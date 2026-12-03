@@ -2,38 +2,34 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d9e9226218b7e07ecb36faba055177224c8a40fa",
-    "commitShort": "d9e92262",
+    "commit": "1dc30bf0c07c986afd138ac61d10a6b7ac9a2bb7",
+    "commitShort": "1dc30bf0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "apps/mobile/components/crests/CrestReveal.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
+      },
+      {
+        "code": "M",
         "path": "apps/mobile/components/crests/CrestSheet.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/crests/catalog.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/holdings.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/crests/wearRefusal.ts"
+        "path": "apps/mobile/components/sp/Sheet.tsx"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/crests.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       }
     ],
-    "timestamp": "2026-12-03T07:54:33Z",
+    "timestamp": "2026-12-03T07:59:36Z",
     "sourceHash": "sha256:0bc85ffbb3c149148a2938eec7526a7d935c59048495944efb66d45ef2fc2bdd",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1

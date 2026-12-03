@@ -374,7 +374,6 @@ Deno.test('line breaks: the sheet\'s line and its earned date push a lone word o
   const sheet = code('components/crests/CrestSheet.tsx');
   assertEquals((sheet.match(/lineBreakStrategyIOS="push-out"/g) ?? []).length, 3, 'the line, the date, and the refused-Wear line');
   assert(sheet.includes('earnedLineDisplay(when)') && sheet.includes('accessibilityLabel={when}'), 'VoiceOver reads the plain line');
-  assert(code('components/crests/CrestRevealHost.tsx').includes('lineBreakStrategyIOS="push-out"'));
 });
 
 // ── The Planner's items: "Locked", the count, a refused Wear ────────────────────────
@@ -385,7 +384,7 @@ Deno.test('VoiceOver: a LOCKED tile reads "Locked" after its name; a held tile a
   assert(screen.includes('accessibilityLabel={t.def.name}'), 'the name stays the label');
   assert(screen.includes('accessibilityValue={t.held ? undefined : { text: LOCKED_A11Y_VALUE }}'), 'only a locked tile has a value');
   assert(screen.includes('accessibilityState={{ selected: t.worn }}'), 'worn = the system selected trait');
-  assert(code('components/crests/CrestRevealHost.tsx').includes('accessibilityLabel="Close"'), 'the scrim says Close');
+  assert(code('components/crests/CrestSheet.tsx').includes('accessibilityLabel="Close"'), 'the sheet\'s x says Close (the earned-later reveal is this sheet)');
 });
 
 Deno.test('count: "N of M" (his "A"), M is the screen\'s own total (20, or 21 with Recruiter), and it never breaks across lines', () => {
@@ -490,14 +489,16 @@ Deno.test('placement: a hold (draft room, sheet, popup) suppresses; releasing pl
 
 Deno.test('placement: the draft room, every sp/Sheet and every InfoPopup take a hold; the host honours it and keeps its queue', () => {
   assert(code('components/game/DraftRoom.tsx').includes('useRevealSuppression(true);'), 'the draft room');
-  assert(code('components/sp/Sheet.tsx').includes('useRevealSuppression(mounted || visible);'), 'sheets');
+  assert(code('components/sp/Sheet.tsx').includes('useRevealSuppression(holdsReveal && (mounted || visible));'), 'sheets');
+  assert(code('components/sp/Sheet.tsx').includes('holdsReveal = true'), 'every sheet holds by default');
   assert(code('components/game/InfoPopup.tsx').includes('useRevealSuppression(visible);'), 'info popups');
   const host = code('components/crests/CrestRevealHost.tsx');
   assert(host.includes('crestRevealAllowed(pathname, held)'));
-  assert(host.includes('if (!current || !allowed) return null;'), 'a held crest is not drawn');
+  assert(host.includes('visible={allowed && !dismissed}'), 'a held crest is not drawn');
   assert(host.includes('if (!userId || loading || !allowed ||'), 'no new check while held');
   assert(host.includes('[userId, loading, inLeague, allowed, refresh]'), 'the check runs again when the hold lifts');
   assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
+  assert(host.includes('if (!dismissedRef.current) return;'), 'a sheet that left because a hold began keeps its crest');
   for (const r of ['league-settings', 'player-portfolio', 'trade-history', 'takeover', 'create-league', 'join-league', 'notifications-ask']) assert(MODAL_ROUTES.includes(`/${r}`), r);
 });
 
@@ -532,4 +533,57 @@ Deno.test('reveal: Reduce Motion shows the crest simply, with no dim, and KEEPS 
   const render = src.slice(src.indexOf('{reduced ? ('), src.indexOf('<CrestMark id={id} size={size} />\n      ) : ('));
   assert(!render.includes('crest-reveal-dim'), 'no dim without the turn');
   assert(src.includes('ImpactFeedbackStyle.Medium'));
+});
+
+// ── A crest earned later: the crest sheet opens by itself (his "B", 2026-12-03) ────────
+
+Deno.test('earned later: the SAME crest sheet opens by itself, in reveal mode; no new full-screen moment, no Modal of its own', () => {
+  const host = code('components/crests/CrestRevealHost.tsx');
+  assert(host.includes('<CrestSheet') && host.includes('reveal\n') && host.includes('onWear={(t) => wear(t.def.id)}'));
+  assert(!host.includes('<Modal') && !host.includes('Pressable') && !host.includes('StyleSheet'), 'no scrim of its own, no new frame');
+  assert(!host.includes('FadeIn') && !host.includes('<Text'), 'no words of its own: the sheet draws them');
+  // Several crests play one after another: the next opens only after this sheet has finished leaving.
+  assert(host.includes('onClosed={afterClosed}') && host.includes('setQueue((q) => q.slice(1));'));
+  // Closing marks it shown at once (an error from the mark only means it may play again).
+  assert(host.includes('markCrestsRevealed([cur.id])'));
+  // The reveal's own sheet must not hold the reveal back from itself.
+  assert(host.includes('holdsReveal={false}'));
+  assert(code('components/sp/Sheet.tsx').includes('holdsReveal && (mounted || visible)'));
+});
+
+Deno.test('earned later: the crest turns from its grey LOCKED face to the earned face, in the crest slot, with the same curve and dim', () => {
+  const reveal = code('components/crests/CrestReveal.tsx');
+  assert(reveal.includes("face = 'tick'") && reveal.includes("face === 'locked'"));
+  assert(reveal.includes('<CrestMark id={id} size={size} locked />'), 'the front face is the crest, locked (grey)');
+  assert(reveal.includes("const ring = face === 'tick' && revealHasRing(def.kind);"), 'the locked face has no ring (the board draws none)');
+  // The dim over the locked face is its own shield shape, driven by the same turn as the tick's disc.
+  const front = reveal.slice(reveal.indexOf("{face === 'locked' ? ("), reveal.indexOf('</Animated.View>', reveal.indexOf("{face === 'locked' ? (")));
+  assert(front.includes('crest-reveal-dim-front') && front.includes('SHIELD_PATH') && front.includes('frontDimStyle'));
+  assert(reveal.includes('REVEAL_DIM * turnOut.value'), 'one dim for both faces');
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(sheet.includes('<CrestReveal key={def.id} id={def.id} size={CREST_SIZE - 8} face="locked"'), 'in the crest slot, the same size as a tapped crest');
+});
+
+Deno.test('earned later: the words, the date and Wear wait for the turn; a tap skips it; a sheet that is not a reveal has no wait', () => {
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(sheet.includes('const ended = !reveal || (crestId !== null && endedFor === crestId);'), 'a tapped crest has no turn');
+  assert(sheet.includes('onPress={() => setSkipFor(def.id)} disabled={!reveal || ended}'), 'a tap skips the turn');
+  assert(sheet.includes('skip={skipFor === def.id}') && sheet.includes('onDone={() => setEndedFor(def.id)}'));
+  // Words and the footer (Wear) fade in after the turn, and cannot be tapped or read before it.
+  assert(sheet.includes("pointerEvents={ended ? 'auto' : 'none'}"));
+  assert((sheet.match(/accessibilityElementsHidden=\{!ended\}/g) ?? []).length, 'hidden from VoiceOver until the turn ends');
+  assert(sheet.includes('footer={reveal && footer ? ('));
+  // The state belongs to one crest and one opening: the next crest starts from nothing.
+  assert(sheet.includes('setEndedFor(null);') && sheet.includes('setSkipFor(null);') && sheet.includes('onClosed={closed}'));
+  // Reduce Motion: simply there (CrestReveal finishes at once and keeps one haptic; the words need no fade).
+  assert(sheet.includes('reduced || !reveal ? to :'));
+  assert(code('components/crests/CrestReveal.tsx').includes('tap();\n      finish();'));
+  // The same words as a tapped crest: nothing new is written for the reveal.
+  assert(!/Earned |Couldn't|You won/.test(code('components/crests/CrestRevealHost.tsx')));
+});
+
+Deno.test('earned later: the interim suppression stands (draft room, any sheet or modal); nothing about WHEN is hard-coded beyond it', () => {
+  const host = code('components/crests/CrestRevealHost.tsx');
+  assert(host.includes('crestRevealAllowed(pathname, held)'));
+  assert(!/setTimeout|delay|cooldown|Home|league-tab/i.test(host.replace(/\/\/.*$/gm, '')), 'no timing or screen list in the host');
 });

@@ -1,10 +1,13 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { space } from '@/constants/tokens';
 import { CrestMark } from '@/components/crests/CrestMark';
+import { CrestReveal } from '@/components/crests/CrestReveal';
+import { useMotion } from '@/components/sp/motion';
 import { Button } from '@/components/sp/Button';
 import { Icon } from '@/components/sp/Icon';
 import { Sheet, SheetBody } from '@/components/sp/Sheet';
@@ -12,6 +15,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
 import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/holdings';
+import { REVEAL_BEZIER, REVEAL_SEGMENTS } from '@/lib/crests/revealTimeline';
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '@/lib/crests/wearRefusal';
 
 // Crests: the info for one crest, a sheet from the bottom over the dimmed Crests screen (his pick "A", 2026-12-03; board
@@ -39,10 +43,16 @@ export interface CrestSheetProps {
   onWear: (tile: CrestTile) => Promise<boolean>;
   /** A test seam for the earned date's time zone; the device's own zone when omitted. */
   timeZone?: string;
+  /** A crest earned later (Giorgio's "B", 2026-12-03): the sheet opened by itself, and the crest turns over in its slot, from its
+   * grey locked face to the earned one; the words and Wear appear after the turn; a tap skips it. */
+  reveal?: boolean;
+  /** False only for the reveal's own sheet, so it does not hold the reveal back from itself (components/sp/Sheet.tsx). */
+  holdsReveal?: boolean;
 }
 
-export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone }: CrestSheetProps) {
+export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone, reveal = false, holdsReveal = true }: CrestSheetProps) {
   const { colors } = useTheme();
+  const { reduced } = useMotion();
   const insets = useSafeAreaInsets();
   const [wearing, setWearing] = useState(false);
   const [wearLine, dispatchLine] = useReducer(wearLineReduce, WEAR_LINE_INITIAL);
@@ -59,6 +69,24 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
     epoch.current += 1;
     dispatchLine(visible ? 'crest-changed' : 'closed');
   }, [visible, crestId]);
+
+  // The reveal's turn: `endedFor` / `skipFor` name the crest they belong to, so another crest starts from nothing. Words and Wear
+  // wait for the turn to end (a tap skips it); a sheet that is not a reveal has no turn.
+  const [endedFor, setEndedFor] = useState<string | null>(null);
+  const [skipFor, setSkipFor] = useState<string | null>(null);
+  const ended = !reveal || (crestId !== null && endedFor === crestId);
+  const wordsIn = useSharedValue(reveal && !ended ? 0 : 1);
+  useEffect(() => {
+    const to = ended ? 1 : 0;
+    wordsIn.value = reduced || !reveal ? to : withTiming(to, { duration: 350, easing: Easing.bezier(REVEAL_BEZIER[0], REVEAL_BEZIER[1], REVEAL_BEZIER[2], REVEAL_BEZIER[3]) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended]);
+  const wordsStyle = useAnimatedStyle(() => ({ opacity: wordsIn.value, transform: [{ translateY: 6 * (1 - wordsIn.value) }] }));
+  const closed = () => {
+    setEndedFor(null);
+    setSkipFor(null);
+    onClosed?.();
+  };
 
   const wear = async () => {
     if (!tile || wearing) return;
@@ -99,9 +127,13 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} onClosed={onClosed}>
+    <Sheet visible={visible} onClose={onClose} onClosed={closed} holdsReveal={holdsReveal}>
       <SheetBody
-        footer={footer}
+        footer={reveal && footer ? (
+          <Animated.View style={wordsStyle} pointerEvents={ended ? 'auto' : 'none'} accessibilityElementsHidden={!ended} importantForAccessibility={ended ? 'auto' : 'no-hide-descendants'}>
+            {footer}
+          </Animated.View>
+        ) : footer}
         footerStyle={styles.footer}
         contentContainerStyle={[styles.body, { paddingBottom: footer ? space[3] : Math.max(insets.bottom, space[5]) + space[3] }]}
       >
@@ -113,8 +145,13 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
           </Pressable>
         </View>
         {tile && def ? (
-          <View style={styles.centre}>
-            <CrestMark id={def.id} size={CREST_SIZE} locked={!tile.held} />
+          <Pressable onPress={() => setSkipFor(def.id)} disabled={!reveal || ended} accessible={false} style={styles.centre} testID="crest-sheet-body">
+            {reveal ? (
+              <CrestReveal key={def.id} id={def.id} size={CREST_SIZE - 8} face="locked" skip={skipFor === def.id} onDone={() => setEndedFor(def.id)} />
+            ) : (
+              <CrestMark id={def.id} size={CREST_SIZE} locked={!tile.held} />
+            )}
+            <Animated.View style={[styles.words, wordsStyle]} accessibilityElementsHidden={!ended} importantForAccessibility={ended ? 'auto' : 'no-hide-descendants'}>
             <Text variant="tag" tone="secondary" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
               {KIND_HEADING[def.kind]}
             </Text>
@@ -136,7 +173,8 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
                 {wearRefusedDisplay(WEAR_REFUSED_LINE)}
               </Text>
             ) : null}
-          </View>
+            </Animated.View>
+          </Pressable>
         ) : null}
       </SheetBody>
     </Sheet>
@@ -168,6 +206,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   centre: {
+    alignItems: 'center',
+    gap: space[3],
+  },
+  words: {
     alignItems: 'center',
     gap: space[3],
   },
