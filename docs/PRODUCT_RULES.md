@@ -3013,8 +3013,11 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
         darken it a touch. He was shown A as drawn, so a darker green is shown to him
         before it stands.
-    - Still his to decide: whether "a friend joined" stays as it is. (The names are
-      below.)
+    - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
+      2026-12-03**, by three rulings below: it stays, earned through a personal invite
+      ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
+      ("approved, yes to both lines"). It joins the other 20 when personal invites are
+      built ("other 20 now and we work on the invite system in conjuction").
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
@@ -3199,8 +3202,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **All 21 are in the first version** (the same chat; asked whether he meant all of
     them or the 13 the Planner suggested, the standard one, the firsts and the end of
     season: "all 21 go in the first version").
-  - **Still his to decide:** a name for each; the icons he has not picked, on the Design
-    Lead's board.
+  - ~~**Still his to decide:** a name for each; the icons he has not picked, on the Design
+    Lead's board.~~ **Both settled 2026-12-03**, above: the 21 names ("yes to all") and
+    the icons ("approve the rest").
   - The Planner's readings, told to him: the standard crest is the same for everybody
     (the idea of one design in several colours was the Planner's and he did not take it
     up); the worst week and last place are crests like any other, held and worn or not as
