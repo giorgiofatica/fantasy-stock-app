@@ -122,6 +122,10 @@ function install(fake: Fake): () => void {
       if (name === 'reset_due_waiver_orders') {
         return new Response(JSON.stringify({ reset: 0, failed: [] }), { status: 200, headers: JSON_HEADERS });
       }
+      // The weekly jobs' trading calendar (20261220000000): an empty calendar, like an empty table.
+      if (name === 'trading_calendar_windows') {
+        return new Response('[]', { status: 200, headers: JSON_HEADERS });
+      }
       return new Response('null', { status: 200, headers: JSON_HEADERS });
     }
     // Any other table reads as empty.
@@ -463,7 +467,7 @@ for (const fn of ['snapshot-week-start', 'snapshot-week-end']) {
   Deno.test(`${fn}: a throw on attempt 1 schedules a retry and ends 'retrying' (not stranded)`, async () => {
     const h = await load(fn);
     const fake = new Fake();
-    fake.route = (r) => r.url.pathname === '/rest/v1/market_calendar'
+    fake.route = (r) => r.url.pathname === '/rest/v1/rpc/trading_calendar_windows'
       ? new Response(JSON.stringify({ message: 'calendar down' }), { status: 500, headers: JSON_HEADERS })
       : undefined;
     const res = await run(fake, () => call(h));
@@ -476,7 +480,7 @@ for (const fn of ['snapshot-week-start', 'snapshot-week-end']) {
     const h = await load(fn);
     const fake = new Fake();
     fake.route = (r) => {
-      if (r.url.pathname === '/rest/v1/market_calendar') {
+      if (r.url.pathname === '/rest/v1/rpc/trading_calendar_windows') {
         return new Response(JSON.stringify({ message: 'calendar down' }), { status: 500, headers: JSON_HEADERS });
       }
       if (r.url.pathname === '/rest/v1/rpc/schedule_snapshot_retry') {
@@ -492,7 +496,7 @@ for (const fn of ['snapshot-week-start', 'snapshot-week-end']) {
   Deno.test(`${fn}: a throw on the last attempt ends 'failed' without scheduling`, async () => {
     const h = await load(fn);
     const fake = new Fake();
-    fake.route = (r) => r.url.pathname === '/rest/v1/market_calendar'
+    fake.route = (r) => r.url.pathname === '/rest/v1/rpc/trading_calendar_windows'
       ? new Response(JSON.stringify({ message: 'calendar down' }), { status: 500, headers: JSON_HEADERS })
       : undefined;
     const res = await run(fake, () => call(h, { 'X-Retry-Attempt': '3' }));

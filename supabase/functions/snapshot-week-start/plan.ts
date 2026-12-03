@@ -182,14 +182,15 @@ export function buildPricedRows(
 // this league-week has NO week_snapshots rows yet — see planWeekWindow's doc).
 // ---------------------------------------------------------------------------
 
-import { weekCut, type CalendarSession, type Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import { weekCut, type Coverage as MarketCalendarCoverage, type TradingWindow, type WeekCutRefusal } from '../_shared/week-window.ts';
+import { storedWindowMatches } from '../_shared/week-select.ts';
 import {
   CLOCK_SKEW_MS, liveWindowFor, prevCloseAllowed, prevCloseRange, type WeekPriceRequest,
 } from '../_shared/week-price.ts';
 
 export type WeekWindowPlan =
   | { action: 'not_due' }
-  | { action: 'refuse'; reason: 'no_coverage' | 'no_sessions_in_week' | 'floor_beyond_week' | 'invalid_calendar_data' }
+  | { action: 'refuse'; reason: WeekCutRefusal }
   | {
     action: 'proceed';
     open: Date;
@@ -220,19 +221,22 @@ export type WeekWindowPlan =
  * value or an already-reconciled cut.open — weekCut is a fixpoint on its own
  * output, so either produces the identical result). `floor` is normally the
  * EARLIEST created_at across this league-week's matchup rows (the
- * draft-completion instant — see week-window.ts's FLOOR doc).
+ * draft-completion instant — see week-window.ts's FLOOR doc). `windows` are the
+ * trading days' windows under the schedule in force (../_shared/trading-calendar.ts),
+ * so "due" is decided from the cut alone: the start of the week's first trading
+ * window, whatever the schedule, never a cron's own idea of Monday 9:30.
  */
 export function planWeekWindow(
   now: Date,
   anchor: Date,
   floor: Date | null,
-  sessions: ReadonlyArray<CalendarSession>,
+  windows: ReadonlyArray<TradingWindow>,
   coverage: MarketCalendarCoverage | null,
   storedWeekStartIso: string,
   storedWeekEndIso: string,
   existingSnapshotCount: number,
 ): WeekWindowPlan {
-  const cut = weekCut(anchor, floor, sessions, coverage);
+  const cut = weekCut(anchor, floor, windows, coverage);
   if (!cut.ok) return { action: 'refuse', reason: cut.reason };
 
   // Not yet due: this week's real open hasn't happened. Not an error — the
@@ -244,8 +248,7 @@ export function planWeekWindow(
   // Compare INSTANTS, not strings: PostgREST returns timestamptz as '+00:00' while
   // toISOString() emits 'Z', so a string compare is never equal and a scored week
   // would be re-windowed on every run (S4).
-  const matchesStored =
-    Date.parse(storedWeekStartIso) === cut.open.getTime() && Date.parse(storedWeekEndIso) === cut.close.getTime();
+  const matchesStored = storedWindowMatches(storedWeekStartIso, storedWeekEndIso, cut.open, cut.close);
 
   return {
     action: 'proceed',

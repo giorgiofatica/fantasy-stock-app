@@ -28,6 +28,7 @@
  *   deno test --allow-read --allow-env supabase/tests/matchup_outcome_reason_handler.test.ts
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
 const FAKE_ENV: Record<string, string> = {
@@ -61,8 +62,29 @@ interface Scenario {
 type Json = any;
 interface Req { method: string; url: URL; body: Json; accept: string }
 
+/** How far back the scored week ends (see matchupRow). One test sets 0 to reach the week-closed guard. */
+let weekAgoMs = 14 * 24 * HOUR;
+/** null: the fake answers the trading-calendar rpc with null (a failed read). Else the rows it serves. */
+let calendarRows: Json[] | null = null;
+
+/** A readable `regular` calendar around now: every weekday, 09:30..16:00 New York time. */
+function regularCalendarRows(): { rows: Json[]; from: string; through: string } {
+  const rows: Json[] = [];
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  const from = day(Date.now() - 40 * 24 * HOUR), through = day(Date.now() + 20 * 24 * HOUR);
+  for (let d = from; d <= through; d = day(Date.parse(`${d}T12:00:00Z`) + 24 * HOUR)) {
+    const dow = new Date(`${d}T12:00:00Z`).getUTCDay();
+    if (dow === 0 || dow === 6) continue;
+    rows.push({
+      session_date: d, open_et: '09:30:00', close_et: '16:00:00', schedule: 'regular',
+      opens_at: etWallClockToUtc(d, '09:30').toISOString(), closes_at: etWallClockToUtc(d, '16:00').toISOString(),
+    });
+  }
+  return { rows, from, through };
+}
+
 function matchupRow(s: Scenario): Json {
-  const now = Date.now();
+  const now = Date.now() - weekAgoMs;
   return {
     id: MATCHUP,
     league_id: LEAGUE,
@@ -72,6 +94,9 @@ function matchupRow(s: Scenario): Json {
     team1_gain: null,
     team1_seed: s.seeds?.[0] ?? null,
     team2_seed: s.seeds?.[1] ?? null,
+    // Two weeks back: this fake serves no trading calendar, and since the scored week follows the
+    // window (process-week-results/week-closed.ts) a week whose close cannot be read is scored only
+    // once it is certainly over (its Saturday has begun in New York).
     week_start: new Date(now - 96 * HOUR).toISOString(),
     week_end: new Date(now - 2 * HOUR).toISOString(),
     is_playoff: s.isPlayoff === true,
@@ -99,8 +124,10 @@ const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
 /** Run the handler once against a fake PostgREST; return every matchups PATCH. */
-async function score(s: Scenario): Promise<{ patches: Req[]; status: number; body: Json }> {
+async function score(s: Scenario): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[] }> {
   const patches: Req[] = [];
+  const statusWrites: Json[] = [];
+  const cal = calendarRows ? regularCalendarRows() : null;
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const req = input instanceof Request ? input : null;
@@ -124,7 +151,18 @@ async function score(s: Scenario): Promise<{ patches: Req[]; status: number; bod
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) {
       return ok({ current_week: 99, season_status: 'active' });
     }
-    if (p === '/rest/v1/cron_job_status' && method === 'POST') return new Response(null, { status: 201 });
+    if (p === '/rest/v1/cron_job_status' && (method === 'POST' || method === 'PATCH')) {
+      statusWrites.push(Array.isArray(body) ? body[0] : body);
+      return method === 'POST' ? new Response(null, { status: 201 }) : ok([body]);
+    }
+    if (p === '/rest/v1/rpc/trading_calendar_windows' && cal) {
+      return new Response(JSON.stringify(cal.rows), { status: 200, headers: { ...JSON_HEADERS, 'content-range': `0-${cal.rows.length - 1}/${cal.rows.length}` } });
+    }
+    if (p === '/rest/v1/market_calendar_coverage' && cal && accept.includes('vnd.pgrst.object')) {
+      return ok({ covered_from: cal.from, covered_through: cal.through });
+    }
+    // The waiver order's weekly reset answers its real shape: nothing due.
+    if (p === '/rest/v1/rpc/reset_due_waiver_orders') return ok({ reset: 0, failed: [] });
     if (p.startsWith('/rest/v1/rpc/')) return ok(null);
     if (method === 'POST') return new Response(null, { status: 201 });
     return ok([]);
@@ -139,7 +177,7 @@ async function score(s: Scenario): Promise<{ patches: Req[]; status: number; bod
       headers: { apikey: CRON_KEY, 'content-type': 'application/json' },
       body: '{}',
     }));
-    return { patches, status: res.status, body: await res.json() };
+    return { patches, status: res.status, body: await res.json(), statusWrites };
   } finally {
     Object.assign(console, o);
     globalThis.fetch = original;
@@ -288,6 +326,50 @@ Deno.test('playoff_no_opponent is not reachable here: a half-filled playoff row 
   const { patches, body } = await score({ team2: null, isPlayoff: true, seeds: [1, null], a: UP_10, b: null });
   assertEquals(patches.length, 0);
   assertEquals(body.processed, 0);
+});
+
+Deno.test('the real handler never scores a week whose close it cannot read and that is not certainly over', async () => {
+  // week_start three days AHEAD (so its Saturday is ahead too, whatever day the test runs); this fake
+  // serves no trading calendar (the rpc answers null), so the cut cannot be read.
+  weekAgoMs = -7 * 24 * HOUR;
+  try {
+    const { patches, status, body } = await score({ team2: B, a: UP_10, b: UP_HALF });
+    assertEquals(status, 200, JSON.stringify(body));
+    assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 0, 'scored before the close');
+    assertEquals(body.processed, 0);
+    assertEquals((body.skipped ?? []).map((x: Json) => [x.league_id, x.week_number, x.reason]), [[LEAGUE, 2, 'week_window_unknown']]);
+  } finally {
+    weekAgoMs = 14 * 24 * HOUR;
+  }
+});
+
+Deno.test('a FAILED trading-calendar read fails the run even when every week was scored as certainly over (review of #681)', async () => {
+  // The default fake: the calendar rpc answers null (a failed read); the week ended two weeks ago.
+  const { patches, status, body, statusWrites } = await score({ team2: B, a: UP_10, b: UP_HALF });
+  assertEquals(status, 200, JSON.stringify(body));
+  assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 1, 'the certainly-over week IS scored');
+  assertEquals(body.processed, 1);
+  const last = statusWrites.at(-1);
+  assertEquals(last?.status, 'failed', JSON.stringify(statusWrites));
+  assert(String(last?.error_message).includes('trading calendar read FAILED'), String(last?.error_message));
+  assert(String(last?.error_message).includes('processed 1 matchups'), String(last?.error_message));
+  assert(!String(last?.error_message).includes('waiver order reset FAILED'), 'failed for the calendar, not the waiver reset');
+  assertEquals(body.trading_calendar, 'failed', 'the response body names the calendar failure');
+});
+
+Deno.test('the same run with a readable calendar ends success (the failure above is the calendar, nothing else)', async () => {
+  calendarRows = [];
+  try {
+    const { patches, body, statusWrites } = await score({ team2: B, a: UP_10, b: UP_HALF });
+    assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 1);
+    assertEquals(body.processed, 1);
+    const last = statusWrites.at(-1);
+    assertEquals(last?.status, 'success', JSON.stringify(statusWrites));
+    assert(!String(last?.error_message).includes('calendar'), String(last?.error_message));
+    assertEquals(body.trading_calendar, undefined);
+  } finally {
+    calendarRows = null;
+  }
 });
 
 Deno.test('restore env', () => {
