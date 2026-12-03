@@ -74,7 +74,9 @@
  * no runtime dependencies, so it is trivially and hermetically testable.
  */
 
-import { etWallClockToUtc, weekCut, type CalendarSession, type Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import {
+  etWallClockToUtc, weekCut, type CalendarSession, type Coverage as MarketCalendarCoverage, type TradingWindow, type WeekCutRefusal,
+} from '../_shared/week-window.ts';
 import { liveWindowFor, prevCloseAllowed, prevCloseRange, type WeekPriceRequest } from '../_shared/week-price.ts';
 
 /** A holding derived from drafts + trades for one participant. */
@@ -325,13 +327,15 @@ export function buildCloseWork(
 
 export type CloseWindowPlan =
   | { action: 'not_due' }
-  | { action: 'refuse'; reason: 'no_coverage' | 'no_sessions_in_week' | 'floor_beyond_week' | 'invalid_calendar_data' }
+  | { action: 'refuse'; reason: WeekCutRefusal }
   | {
     action: 'proceed';
     /** This week's real open — needed only to bound midWeekEntryPrice (buildCloseWork's windowOpenIso). */
     open: Date;
     /** This week's real close — the ledger cut and the price date for this run. */
     close: Date;
+    /** The trading day of the open's window: step 5 never reaches before it (weekEndPriceRequest). */
+    openSessionDate: string;
     closeSessionDate: string;
   };
 
@@ -346,10 +350,10 @@ export function planCloseWindow(
   now: Date,
   anchor: Date,
   floor: Date | null,
-  sessions: ReadonlyArray<CalendarSession>,
+  windows: ReadonlyArray<TradingWindow>,
   coverage: MarketCalendarCoverage | null,
 ): CloseWindowPlan {
-  const cut = weekCut(anchor, floor, sessions, coverage);
+  const cut = weekCut(anchor, floor, windows, coverage);
   if (!cut.ok) return { action: 'refuse', reason: cut.reason };
 
   // Not yet due: this week hasn't closed yet. The OLD code had NO "due"
@@ -366,7 +370,10 @@ export function planCloseWindow(
   // entirely, regardless of how current_week came to point at this week.
   if (now.getTime() < cut.close.getTime()) return { action: 'not_due' };
 
-  return { action: 'proceed', open: cut.open, close: cut.close, closeSessionDate: cut.closeSessionDate };
+  return {
+    action: 'proceed', open: cut.open, close: cut.close,
+    openSessionDate: cut.openSessionDate, closeSessionDate: cut.closeSessionDate,
+  };
 }
 
 /**
@@ -389,8 +396,11 @@ export const WEEK_END_MAX_ATTEMPTS = 3;
 // session, step 5: the most recent real close from THIS week's sessions before
 // the close session. NEVER a close from before the week's open session: that
 // is last week's price, and a week-end priced from it would score a held stock
-// as flat for the week it did not trade. The open is an ET daytime instant, so
-// its UTC date is its session date.
+// as flat for the week it did not trade. "The week's open session" is the
+// cut's openSessionDate (the trading day of the week's first window). It used to
+// be the UTC date of the open instant, which equals it under `regular` (a 09:30
+// ET open is the same UTC day) but is not a trading day under a schedule whose
+// week opens the evening before.
 // ---------------------------------------------------------------------------
 
 /** The close session's own open instant (the live window's lower bound), or null. PURE. */
@@ -403,7 +413,7 @@ export function sessionOpenMs(sessions: ReadonlyArray<CalendarSession>, sessionD
 
 export function weekEndPriceRequest(input: {
   symbols: Iterable<string>;
-  window: { open: Date; close: Date; closeSessionDate: string };
+  window: { open: Date; close: Date; openSessionDate: string; closeSessionDate: string };
   sessions: ReadonlyArray<CalendarSession>;
   attempt: number;
   maxAttempts: number;
@@ -417,7 +427,7 @@ export function weekEndPriceRequest(input: {
     bar: { sessionDate: window.closeSessionDate, field: 'c' },
     live,
     prevClose: prevCloseAllowed(input.attempt, input.maxAttempts, live)
-      ? prevCloseRange(input.sessions, window.closeSessionDate, { notBeforeDate: window.open.toISOString().slice(0, 10) })
+      ? prevCloseRange(input.sessions, window.closeSessionDate, { notBeforeDate: window.openSessionDate })
       : null,
   };
 }

@@ -228,7 +228,7 @@ Deno.test('week start, the Tuesday cron healing a Monday open: attempt 1 already
 Deno.test('week end, Friday close: 21:05 / 21:10 / 21:15Z; only the 21:15Z attempt 3 reaches step 5, over this week', async () => {
   const cron = await job('snapshot-week-end');
   const sessions = weekdays('2026-11-09', '2026-11-20');
-  const window = { open: new Date('2026-11-16T14:30:00Z'), close: new Date('2026-11-20T21:00:00Z'), closeSessionDate: '2026-11-20' };
+  const window = { open: new Date('2026-11-16T14:30:00Z'), close: new Date('2026-11-20T21:00:00Z'), openSessionDate: '2026-11-16', closeSessionDate: '2026-11-20' };
   const runs = chain(firesAt(cron.schedule, '2026-11-20'), retryHeader(cron.command), WEEK_END_MAX_ATTEMPTS);
   assertEquals(runs.map((r) => r.at.toISOString().slice(11, 16)), ['21:05', '21:10', '21:15']);
   const build = (attempt: number, now: Date) =>
@@ -240,7 +240,7 @@ Deno.test('week end, Friday close: 21:05 / 21:10 / 21:15Z; only the 21:15Z attem
 Deno.test('week end, Good Friday (close Thursday): the Friday cron is a past session, so attempt 1 already reaches step 5', async () => {
   const cron = await job('snapshot-week-end');
   const sessions = weekdays('2027-03-15', '2027-03-25'); // 2027-03-26 is Good Friday
-  const window = { open: new Date('2027-03-22T13:30:00Z'), close: new Date('2027-03-25T20:00:00Z'), closeSessionDate: '2027-03-25' };
+  const window = { open: new Date('2027-03-22T13:30:00Z'), close: new Date('2027-03-25T20:00:00Z'), openSessionDate: '2027-03-22', closeSessionDate: '2027-03-25' };
   for (const r of chain(firesAt(cron.schedule, '2027-03-26'), retryHeader(cron.command), WEEK_END_MAX_ATTEMPTS)) {
     const req = weekEndPriceRequest({ symbols: SYMBOLS, window, sessions, attempt: r.attempt, maxAttempts: WEEK_END_MAX_ATTEMPTS, now: r.at });
     assertEquals(req.prevClose, { fromDate: '2027-03-22', toDate: '2027-03-24' }, `attempt ${r.attempt}`);
@@ -250,7 +250,7 @@ Deno.test('week end, Good Friday (close Thursday): the Friday cron is a past ses
 Deno.test('week end heal, Monday and Tuesday 15:30Z: its header makes it the LAST attempt, and the session is past; step 5 either way', async () => {
   const heal = await job('snapshot-week-end-heal');
   const sessions = weekdays('2026-11-09', '2026-11-24');
-  const window = { open: new Date('2026-11-16T14:30:00Z'), close: new Date('2026-11-20T21:00:00Z'), closeSessionDate: '2026-11-20' };
+  const window = { open: new Date('2026-11-16T14:30:00Z'), close: new Date('2026-11-20T21:00:00Z'), openSessionDate: '2026-11-16', closeSessionDate: '2026-11-20' };
   const attempt = retryAttemptFrom(retryHeader(heal.command));
   assert(attempt >= WEEK_END_MAX_ATTEMPTS, `the heal runs as attempt ${attempt}, below the last attempt ${WEEK_END_MAX_ATTEMPTS}`);
   for (const day of ['2026-11-23', '2026-11-24']) {

@@ -28,6 +28,7 @@
 
 import { assertEquals } from 'jsr:@std/assert';
 import { weekCut, type CalendarSession, type Coverage } from './week-window.ts';
+import { regularWindows } from './week-window.testkit.ts';
 import { snapshotHoldings } from './snapshot-holdings.ts';
 import { classifyCoverage, selectMissingHoldings, buildPricedRows, planWeekWindow } from '../snapshot-week-start/plan.ts';
 import { classifyCloseCoverage, buildCloseWork, planCloseWindow } from '../snapshot-week-end/close.ts';
@@ -79,7 +80,7 @@ function runWeek(
   // ---- snapshot-week-start: plan the window, then the baseline ----------
   const startPlan = planWeekWindow(
     new Date('2099-01-01'), // "now" far in the future so 'not_due' never fires in this replay
-    nominalAnchor, floor, sessions, WIDE,
+    nominalAnchor, floor, regularWindows(sessions), WIDE,
     nominalAnchor.toISOString(), nominalAnchor.toISOString(), // stored = nominal (first run)
     0, // existingSnapshotCount
   );
@@ -98,7 +99,7 @@ function runWeek(
   // ---- FIXPOINT check: re-deriving from the now-reconciled anchor must ---
   // ---- yield the identical window (the rewrite's own safety property). --
   const reconciledPlan = planWeekWindow(
-    new Date('2099-01-01'), startPlan.open, floor, sessions, WIDE,
+    new Date('2099-01-01'), startPlan.open, floor, regularWindows(sessions), WIDE,
     startPlan.open.toISOString(), startPlan.close.toISOString(), rows.length,
   );
   if (reconciledPlan.action !== 'proceed') throw new Error(`${label}: fixpoint check failed`);
@@ -107,7 +108,7 @@ function runWeek(
   assertEquals(reconciledPlan.rewrite, false, `${label}: a second run must never re-rewrite`);
 
   // ---- snapshot-week-end: plan the close, then close/insert -------------
-  const closePlan = planCloseWindow(new Date('2099-01-01'), startPlan.open, floor, sessions, WIDE);
+  const closePlan = planCloseWindow(new Date('2099-01-01'), startPlan.open, floor, regularWindows(sessions), WIDE);
   if (closePlan.action !== 'proceed') throw new Error(`${label}: expected close proceed, got ${closePlan.action}`);
   assertEquals(closePlan.close.getTime(), startPlan.close.getTime(), `${label}: week-start and week-end must compute the SAME close`);
 
