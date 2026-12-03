@@ -3152,6 +3152,12 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       crest. B ("Starter") and C (no heading, the crest alone above "Firsts") were not
       picked. The Planner recommended A. With the four he approved, the Crests screen's
       headings are: "Standard", "Firsts", "In season", "End of season", "Across seasons".
+    - **The date under a held crest's line reads "Earned Nov 9, 2026" (C)** (2026-12-03;
+      typed in the Planner's chat on one drawing of three sheets that differed only in
+      that date: "C"). C: the word "Earned", then the month, the day and the year, the
+      year always there. A ("Nov 9", as the board drew it) and B ("Nov 9, 2026") were not
+      picked. The Planner recommended B; he chose C. This settles what was "left as
+      drawn" under the lines above. A locked crest has no date.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
