@@ -392,6 +392,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-crest-standard', 'The standard crest in the logo’s colours', () => window.KSCrestStandard],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -624,6 +625,7 @@
           {window.KSCrestBear ? <window.KSCrestBear /> : null}
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
+          {window.KSCrestStandard ? <window.KSCrestStandard /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
