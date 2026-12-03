@@ -182,7 +182,7 @@ Deno.test('Share (any surface): before the draft only; hidden from T−1h, mid-s
 
 Deno.test('Home\'s pre-draft invite row shows Share under inviteShareShownFor, with the one Share message (source)', () => {
   const s = src('components/home/PreDraftCard.tsx');
-  assert(s.includes('{shareShown ? ('));
+  assert(s.includes('shareShown && inviteCode ? ('));
   assert(s.includes('<Button label="Share" onPress={onShare} variant="secondary" size="sm" />'));
   assert(s.includes('const shareShown = inviteShareShownFor('));
   assert(s.includes('message: inviteShareMessage(inviteCode)'));

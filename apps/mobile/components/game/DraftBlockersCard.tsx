@@ -45,7 +45,11 @@ export interface DraftBlockersCardProps {
   playoffTeams: number | null;
   onSetPlayoffTeams: (teams: number) => void;
   onReconfirm: (choice: 'move_forward' | 'invite') => void;
+  /** The member's own code (personal invites); null while it loads or if it could not be read. */
   inviteCode: string | null;
+  /** The code could not be read: the row shows the usual Try again where the code would be (never the league's code). */
+  inviteFailed?: boolean;
+  onRetryInvite?: () => void;
   /** Null while Share is hidden (inviteShareShown: from the hour before the draft); the code still shows. */
   onShareInvite: (() => void) | null;
   onPickNewTime: () => void;
@@ -83,7 +87,7 @@ function TextAction({ label, onPress, disabled, status }: { label: string; onPre
 
 export function DraftBlockersCard({
   phase, deadlineLabel, blockers, memberCount, playoffTeams, onSetPlayoffTeams, onReconfirm,
-  inviteCode, onShareInvite, onPickNewTime, busy = false, error, errorOwner,
+  inviteCode, inviteFailed = false, onRetryInvite, onShareInvite, onPickNewTime, busy = false, error, errorOwner,
 }: DraftBlockersCardProps) {
   const { colors } = useTheme();
   const copy = blockersCardCopy(phase, deadlineLabel);
@@ -111,6 +115,11 @@ export function DraftBlockersCard({
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
         <InviteCodeText variant="headline" selectable code={inviteCode} />
         {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" onPress={onShareInvite} /> : null}
+      </View>
+    ) : inviteFailed && onRetryInvite ? (
+      <View style={styles.invite}>
+        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
+        <Button label="Try again" variant="secondary" size="sm" onPress={onRetryInvite} />
       </View>
     ) : null;
 

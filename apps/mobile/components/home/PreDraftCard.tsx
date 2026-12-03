@@ -69,7 +69,6 @@ import { preDraftBlocks, type PreDraftBlock } from '@/lib/home/calmHome';
 
 export interface PreDraftCardProps {
   leagueId: string;
-  inviteCode: string;
   /** league.draft_date, straight from the caller (the SAME value
    * get_draft_order itself reads) -- never re-fetched here. */
   draftDate: string | null;
@@ -86,13 +85,16 @@ export interface PreDraftCardProps {
   pullKey?: number;
 }
 
-export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants, repliesPending = false, pullKey = 0 }: PreDraftCardProps) {
+export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPending = false, pullKey = 0 }: PreDraftCardProps) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const { user } = useAuth();
   const { activeLeague } = useLeagueContext();
   const auto = useDraftAutoStart(leagueId, { kick: false });
   const { ds, phase, serverNow, reread } = auto;
+  // The code shown and shared is the member's OWN (personal invites): never the league row's, no fallback (lib/game/myInvite.ts).
+  const invite = auto.fixes.invite;
+  const inviteCode = invite.code;
   // The order re-reads with the status (T-1h, T, the poll from T, a pull): set at T-1h, never stale "waiting".
   const { waiting, members, loading, memberCount, minMembers, orderRevealed } = usePreDraftData(leagueId, auto.statusKey);
   // Home's pull re-reads the status (the first value is the mount's own read).
@@ -103,6 +105,7 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
   const commissionerName = members.find((m) => m.userId === activeLeague?.commissioner_id)?.displayName || COMMISSIONER_FALLBACK;
 
   async function onShare() {
+    if (!inviteCode) return;
     try {
       await Share.share({ message: inviteShareMessage(inviteCode) });
     } catch {
@@ -224,7 +227,6 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
           auto={auto}
           phase={view.blockers}
           playoffTeams={activeLeague?.playoff_teams ?? null}
-          inviteCode={inviteCode}
         />
       ) : null}
 
@@ -273,9 +275,13 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
               {INVITE_CODE_LABEL}
             </Text>
             {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-            <InviteCodeText variant="callout" style={styles.code} code={inviteCode} />
+            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : null}
           </View>
-          {shareShown ? (
+          {invite.status === 'failed' ? (
+            <View style={styles.codeShare}>
+              <Button label="Try again" onPress={invite.retry} variant="secondary" size="sm" />
+            </View>
+          ) : shareShown && inviteCode ? (
             <View style={styles.codeShare}>
               <Button label="Share" onPress={onShare} variant="secondary" size="sm" />
             </View>
