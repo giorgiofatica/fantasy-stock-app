@@ -19,7 +19,7 @@
  * NOT covered (PGlite is one connection): two transactions writing one code into two tables at once. The
  * advisory lock in _join_code_unique_across is the guard; its header says so.
  */
-import { assert, assertEquals, assertMatch, assertNotEquals } from 'jsr:@std/assert';
+import { assert, assertEquals, assertFalse, assertMatch, assertNotEquals } from 'jsr:@std/assert';
 import { crestsDb, lid, type Row, uid } from './crests_harness.ts';
 
 const SALT = 'test-salt-0123456789abcdef-not-a-real-one';
@@ -103,6 +103,7 @@ Deno.test({
         'take_over_team(text,uuid)': '{postgres=X/postgres,service_role=X/postgres}',
         'invite_preview_lookup(text,text)': '{postgres=X/postgres,service_role=X/postgres}',
         'crest_award_sweep(integer,interval)': '{postgres=X/postgres}',
+        'crests_awardable()': '{postgres=X/postgres,authenticated=X/postgres}',
       };
       for (const [sig, acl] of Object.entries(want)) {
         const r = await one(`select proacl::text acl, prosecdef, proconfig::text cfg
@@ -142,7 +143,10 @@ Deno.test({
     await t.step('grants: who may call what (anon / authenticated / service_role)', async () => {
       const denied = async (role: string, sql: string, p: unknown[] = []) =>
         assertEquals(await as(role, role === 'authenticated' ? A : null, () => sqlstate(sql, p)), '42501', `${role}: ${sql}`);
-      for (const role of ['anon', 'service_role']) await denied(role, `select public.my_league_invite($1)`, [L1]);
+      for (const role of ['anon', 'service_role']) {
+        await denied(role, `select public.my_league_invite($1)`, [L1]);
+        await denied(role, `select public.crests_awardable()`);
+      }
       for (const role of ['anon', 'authenticated']) {
         await denied(role, `select public.member_invite_resolve('X')`);
         await denied(role, `select public.join_league_by_code('X', 'y')`);
@@ -247,6 +251,16 @@ Deno.test({
       // An update that keeps the code, and any other column change, is never refused.
       assertEquals(await sqlstate(`update leagues set invite_code = invite_code, name = name where id = $1`, [L1]), null);
       assertEquals(await sqlstate(`update league_invites set code = code where code = 'OLDINVITE2'`), null);
+    });
+
+    await t.step('the across-tables trigger takes the per-code advisory lock BEFORE it looks (static: the race is untestable here)', async () => {
+      const src = (await one(`select prosrc from pg_proc where proname = '_join_code_unique_across'`)).prosrc as string;
+      const lock = src.indexOf(`perform pg_advisory_xact_lock(hashtextextended('join-code:' || v_code, 0));`);
+      assert(lock > 0, 'the lock is taken');
+      assert(lock < src.indexOf('exists (select 1 from public.leagues'), 'before the first look');
+      assertEquals((src.match(/pg_advisory_xact_lock/g) ?? []).length, 1);
+      // A blocking lock (it waits), not a try-lock: a writer must never skip the check.
+      assertEquals(/pg_try_advisory/.test(src), false);
     });
 
     await t.step('the generator skips a code held by a member (its third NOT EXISTS)', async () => {
@@ -427,6 +441,28 @@ Deno.test({
       assertEquals(r.status, 'ok');
       assertEquals(r.recruiter, { given: 0 });
       assertEquals(await recruiters(), []);
+    });
+
+    await t.step('crests_awardable: leaves out friend_joined before the switch and contains it after; anon cannot call it', async () => {
+      const awardable = async () =>
+        (await as('authenticated', A, () => one(`select public.crests_awardable() r`))).r as string[];
+      const before = await awardable();
+      assertFalse(before.includes('friend_joined'), 'before the switch');
+      assertEquals(before.length, 20, 'the other twenty');
+      assertEquals(before, (await q(`select id from crests where awardable order by sort, id`)).map((x: Row) => x.id),
+        'ids only, in catalogue order');
+      // Identical for every caller: the catalogue is not per-user.
+      assertEquals((await as('authenticated', B, () => one(`select public.crests_awardable() r`))).r, before);
+      assertEquals(await as('anon', null, () => sqlstate(`select public.crests_awardable()`)), '42501', 'anon');
+      assertEquals(await as('service_role', null, () => sqlstate(`select public.crests_awardable()`)), '42501', 'service_role');
+      // The held switch itself, run as written.
+      const sw = await Deno.readTextFile(new URL('../migrations/deferred/20261222000000_recruiter_switch_on.sql', import.meta.url));
+      await h.db.exec(sw);
+      const after = await awardable();
+      assert(after.includes('friend_joined'), 'after the switch');
+      assertEquals(after.length, 21);
+      await q(`update crests set awardable = false where id = 'friend_joined'`);
+      assertEquals(await awardable(), before, 'and back');
     });
 
     await t.step('Recruiter: awardable -> the next sweep gives it once to every live inviter; the one after gives nothing', async () => {

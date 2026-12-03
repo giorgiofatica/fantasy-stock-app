@@ -48,6 +48,8 @@
 --  12. crest_award_sweep: re-created with one step of its own (2b) that gives friend_joined from the
 --      credits WHEN the crest is awardable. crests.friend_joined stays awardable = false here; the switch
 --      is supabase/migrations/deferred/20261222000000_recruiter_switch_on.sql. Owner only, unchanged.
+--  13. crests_awardable(): the ids of the crests the server gives. The app shows Recruiter only when the
+--      answer contains friend_joined, so the held switch needs no app build. AUTHENTICATED only.
 -- Every re-created body is its newest source with only the lines marked "20261221000000" changed;
 -- CREATE OR REPLACE keeps each ACL, and the grants are re-asserted verbatim from the source files.
 --
@@ -919,3 +921,27 @@ comment on function public.crest_award_sweep(int, interval) is
   'Owner only: pg_cron runs it (scheduled by 20261216000008).';
 
 revoke all on function public.crest_award_sweep(int, interval) from public, anon, authenticated, service_role;
+
+-- ---- 13. crests_awardable: how the app learns Recruiter can be given ------------------------------
+-- The app shows Recruiter (locked or held) and counts 21 ONLY when this answer contains friend_joined;
+-- an error, or this function not existing yet, means hidden and 20 (spec section 5, 2026-12-03). So the
+-- held switch (deferred/20261222000000) flips one flag and the server starts giving AND the crest appears,
+-- with no app build. Ids only, the same for every caller: the catalogue is not per-user.
+create or replace function public.crests_awardable()
+returns text[]
+language sql
+stable
+security definer
+set search_path = public, pg_temp
+as $$
+  select coalesce(array_agg(c.id order by c.sort, c.id), '{}'::text[])
+    from public.crests c
+   where c.awardable;
+$$;
+
+comment on function public.crests_awardable() is
+  'Personal invites (2026-12-03): the ids of the crests the server gives (crests.awardable = true). The app shows '
+  'Recruiter only when the answer contains friend_joined. Authenticated only.';
+
+revoke all on function public.crests_awardable() from public, anon, service_role;
+grant execute on function public.crests_awardable() to authenticated;

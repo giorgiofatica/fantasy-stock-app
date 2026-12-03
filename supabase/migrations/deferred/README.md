@@ -60,10 +60,13 @@ One statement: `update public.crests set awardable = true where id = 'friend_joi
 `20261221000000_personal_invites.sql`; this flag is the only thing that turns it on. Spec:
 `docs/plans/2026-12-03-personal-invites-build-spec.md` section 5.
 
-**Precondition:** the first app build that reads crests is in TestFlight and knows Recruiter: its
-name, its icon, and both lines ("A friend joined from your invite." when held, "Have a friend join
-from your invite." when locked; approved 2026-12-03). Prove it by the build: the build number in
-TestFlight, and its commit containing the Recruiter entry in the app's crest list.
+**Precondition:** an app build that knows Recruiter (name, icon, both lines), reads
+`crests_awardable`, and shares each member's own code is out. The lines are "A friend joined from
+your invite." when held and "Have a friend join from your invite." when locked (approved 2026-12-03).
+Without the last part the crest would show locked while only a takeover link could earn it. Prove it
+by the build: its build number, and its commit containing (1) the Recruiter entry in the app's crest
+list, (2) the `supabase.rpc('crests_awardable')` read that shows Recruiter only when the answer contains
+`friend_joined`, and (3) Share sending `my_league_invite`'s code in all four places.
 Also: `20261221000000` is applied
 (`SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261221000000';`).
 

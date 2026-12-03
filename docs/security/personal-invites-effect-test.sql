@@ -36,7 +36,7 @@ SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261
 --      join_league_by_code, take_over_team, invite_preview_lookup   owner + service_role
 --      crest_award_sweep, _renewal_invite_code                      owner only
 --    and the new ones:
---      my_league_invite                                             owner + authenticated
+--      my_league_invite, crests_awardable                           owner + authenticated
 --      member_invite_resolve                                        owner + service_role
 --      _join_code_resolve, _join_code_unique_across                 owner only
 SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
@@ -50,7 +50,8 @@ SELECT e.sig, e.want, p.proacl::text AS got, p.prosecdef, p.proconfig
     ('take_over_team(text,uuid)', '{postgres=X/postgres,service_role=X/postgres}', '{"search_path=public, pg_temp"}'),
     ('invite_preview_lookup(text,text)', '{postgres=X/postgres,service_role=X/postgres}',
        '{"search_path=public, pg_temp",lock_timeout=1s}'),
-    ('crest_award_sweep(integer,interval)', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}')
+    ('crest_award_sweep(integer,interval)', '{postgres=X/postgres}', '{"search_path=public, pg_temp"}'),
+    ('crests_awardable()', '{postgres=X/postgres,authenticated=X/postgres}', '{"search_path=public, pg_temp"}')
   ) AS e(sig, want, cfg)
   LEFT JOIN pg_proc p ON p.oid = to_regprocedure('public.' || e.sig)
  WHERE p.oid IS NULL
@@ -62,7 +63,8 @@ UNION ALL
 SELECT proname, 'one overload', count(*)::text, null, null FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
    AND proname IN ('_join_code_unique_across', '_join_code_resolve', '_renewal_invite_code', 'my_league_invite',
-                   'member_invite_resolve', 'join_league_by_code', 'take_over_team', 'invite_preview_lookup', 'crest_award_sweep')
+                   'member_invite_resolve', 'join_league_by_code', 'take_over_team', 'invite_preview_lookup', 'crest_award_sweep',
+                   'crests_awardable')
  GROUP BY proname HAVING count(*) <> 1;
 
 -- C. The two tables: no API role (anon, authenticated, service_role) holds any privilege on either table or the
@@ -103,11 +105,15 @@ SELECT
   (SELECT position('league_member_invites' IN prosrc) > 0
      FROM pg_proc WHERE oid = 'public._renewal_invite_code()'::regprocedure) AS generator_checks_member_codes;
 
--- F. By data, right after the push. EXPECT one row: member_codes 0 | credits 0 | recruiter_awardable f.
---    (Nothing calls my_league_invite until the app build; Recruiter waits on the held switch.)
+-- F. By data, right after the push. EXPECT one row:
+--    member_codes 0 | credits 0 | recruiter_awardable f | recruiter_listed f | awardable_count 20.
+--    (Nothing calls my_league_invite until the app build; Recruiter waits on the held switch, and the app shows it
+--    only when crests_awardable() lists friend_joined.)
 SELECT (SELECT count(*) FROM public.league_member_invites) AS member_codes,
        (SELECT count(*) FROM public.league_invite_credits) AS credits,
-       (SELECT awardable FROM public.crests WHERE id = 'friend_joined') AS recruiter_awardable;
+       (SELECT awardable FROM public.crests WHERE id = 'friend_joined') AS recruiter_awardable,
+       'friend_joined' = ANY (public.crests_awardable()) AS recruiter_listed,
+       cardinality(public.crests_awardable()) AS awardable_count;
 
 -- G. The sweep's Recruiter step. pg_cron keeps only "SELECT 1" for a run (cron.job_run_details), not the sweep's
 --    report, so this asks for one sweep by hand: THIS STATEMENT WRITES, exactly as the cron does every ten minutes
@@ -129,7 +135,7 @@ SELECT coalesce(r -> 'recruiter', to_jsonb(r ->> 'status')) AS recruiter FROM (S
 --          and nothing is written
 --      H8  a league cannot be created with Q's code (23505), nor an invite row
 --      H9  no API role may execute the internals; anon/service_role may not call my_league_invite;
---          anon/authenticated may not call member_invite_resolve or the join
+--          anon/authenticated may not call member_invite_resolve or the join; crests_awardable is authenticated only
 --    The verdict is the error text: 'PERSONAL INVITES EFFECT TEST: PASS (9/9 lines PASS) ...' or '... FAIL ...'.
 do $$
 declare
@@ -237,6 +243,9 @@ begin
     case when has_function_privilege('anon', 'public.my_league_invite(uuid)', 'execute') then 'anon:my' end,
     case when has_function_privilege('service_role', 'public.my_league_invite(uuid)', 'execute') then 'svc:my' end,
     case when not has_function_privilege('authenticated', 'public.my_league_invite(uuid)', 'execute') then 'auth:no-my' end,
+    case when has_function_privilege('anon', 'public.crests_awardable()', 'execute') then 'anon:awardable' end,
+    case when has_function_privilege('service_role', 'public.crests_awardable()', 'execute') then 'svc:awardable' end,
+    case when not has_function_privilege('authenticated', 'public.crests_awardable()', 'execute') then 'auth:no-awardable' end,
     case when has_function_privilege('anon', 'public.member_invite_resolve(text)', 'execute') then 'anon:resolve' end,
     case when has_function_privilege('authenticated', 'public.member_invite_resolve(text)', 'execute') then 'auth:resolve' end,
     case when has_function_privilege('authenticated', 'public.join_league_by_code(text,text)', 'execute') then 'auth:join' end,

@@ -46,8 +46,9 @@ Deno.test({
       join_resolves_and_credits: true, takeover_credits_the_maker: true, page_names_no_commissioner: true,
       sweep_has_recruiter_step: true, generator_checks_member_codes: true,
     }], 'E');
-    assertEquals(f.map((r: Row) => ({ ...r, member_codes: Number(r.member_codes), credits: Number(r.credits) })),
-      [{ member_codes: 0, credits: 0, recruiter_awardable: false }], 'F');
+    assertEquals(f.map((r: Row) => ({ ...r, member_codes: Number(r.member_codes), credits: Number(r.credits),
+      awardable_count: Number(r.awardable_count) })),
+      [{ member_codes: 0, credits: 0, recruiter_awardable: false, recruiter_listed: false, awardable_count: 20 }], 'F');
     assertEquals(g, [{ recruiter: { given: 0 } }], 'G');
 
     const users = async () => Number((await one(`select count(*) n from auth.users`)).n);
