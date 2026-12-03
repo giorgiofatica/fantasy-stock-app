@@ -3,7 +3,8 @@
 // the locked (grey) crest turns over into the earned one, the same motion. What frames it is the call:
 //   A · its own moment: the screen dims, the crest turns in the middle, then its name and line; Wear below.
 //   B · the crest sheet (#call-crest-info A, approved) opens by itself and the crest turns in its crest slot.
-// Approved words only: the kind heading, the name, the held line, Wear (all 2026-12-03). The date stays as drawn (‹ ›).
+// Approved words only: the kind heading, the name, the held line, Wear, and the date "Earned Nov 9, 2026" (C), all 2026-12-03.
+// Framing agreed with the Planner 2026-12-03 (A own moment / B the sheet); the timing strip is a separate later question.
 // Under it: the screen you were on (a plain stand-in). The phones loop every 4 s; tap one to skip to the end.
 (function () {
   const { useState } = React;
@@ -68,12 +69,12 @@
         <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>FIRSTS</span>
         <b style={{ ...fs(22, x), color: 'var(--c-text)' }}>{window.KSCrestNames[ID]}</b>
         <span style={{ ...fs(15, x), color: 'var(--c-text)', textWrap: 'pretty' }}>{held}</span>
-        <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>‹Dec 4›</span>
+        <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>Earned Nov 9, 2026</span>
         <div style={{ marginTop: 6 }}><Btn x={x}>Wear</Btn></div>
       </div>
     );
   }
-  function Phone({ t = 'light', x = 1, v, end, label, grey, live }) {
+  function Phone({ t = 'light', x = 1, v, end, label, grey, live, busy }) {
     const [n, setN] = useState(0);
     const [skip, setSkip] = useState(false);
     const isEnd = end || skip;
@@ -82,7 +83,16 @@
         <div key={n} className="ks-device" role="img" aria-label={label} onClick={live ? () => setSkip(true) : undefined} style={{ cursor: live ? 'pointer' : 'default', filter: grey ? 'grayscale(1)' : 'none', ...endVars(isEnd) }}>
           <OS />
           <Under />
-          {v === 'a' ? (
+          {busy ? (
+            <>
+              <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)' }} />
+              <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 430, borderRadius: '22px 22px 0 0', background: 'var(--c-bg)', padding: '10px 20px', display: 'grid', alignContent: 'start', gap: 14 }}>
+                <span style={{ justifySelf: 'center', width: 38, height: 5, borderRadius: 3, background: 'var(--c-border-strong)' }} />
+                {[60, 44, 44, 50].map((h, i) => <span key={i} style={{ height: h, borderRadius: 12, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)' }} />)}
+              </div>
+            </>
+          ) : null}
+          {!v ? null : v === 'a' ? (
             <>
               <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.62)', ...anim('cel-scrim', 'linear') }} />
               <div style={{ position: 'absolute', inset: 0, background: 'var(--c-bg)', opacity: 0.94, ...anim('cel-scrim', 'linear') }} />
@@ -113,6 +123,8 @@
   );
   const Grid3 = ({ children }) => <div className="b-concepts b-concepts--three">{children}</div>;
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+  const NOTE_A = 'While it turns, a tap anywhere skips to the end. Then Wear wears it; × or a tap anywhere else closes it, at once.';
+  const NOTE_B = 'While it turns, a tap anywhere skips to the end. Then Wear wears it; ×, a swipe down or a tap above the sheet closes it, at once, like every sheet.';
 
   function CallCrestEarned({ archived = false, decidedNote }) {
     return (
@@ -126,28 +138,47 @@
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>A · its own moment:</b> the screen dims almost to the background, the crest turns in the middle, then its kind, name and line, and Wear. Close with × or a swipe down. <b>B · the crest sheet opens by itself:</b> the sheet you picked for a tapped crest slides up, and the crest turns in its place, then the same words and Wear. It closes like every sheet.</li>
-          <li><b>Both:</b> a tap anywhere skips to the end; with Reduce Motion on the crest is simply there; one tap on the phone as it lands. Two crests at once come one after the other. It never opens over the draft room, a sheet, or a trade or claim in progress (the Planner is asking you when it should wait).</li>
-          <li><b>Recommended: B.</b> It is the same sheet you already know from a tap, with Wear where your thumb is, so a new crest and an old one look the same. A is bigger for the moment but is one more screen to learn.</li>
-          <li><b>No new words:</b> the kind, the name, the line and Wear are all approved; the date stays as drawn.</li>
+          <li><b>What turns.</b> The animation you picked (“the tick turns over”) was drawn for your first crest, where a tick is there to turn. A crest earned later has no tick, so in both options <b>the crest’s own grey, locked face turns over into its colours</b>, the same turn, speed and shading. <b>In A</b> it turns in the middle of the dimmed screen. <b>In B</b> it turns in the crest’s place at the top of the crest sheet.</li>
+          <li><b>A · its own moment:</b> the screen dims almost to the background; the crest turns in the middle, then its kind, name, line, the date it was earned and Wear. <b>B · the crest sheet opens by itself:</b> the sheet you picked for a tapped crest slides up, the crest turns in it, then the same words and Wear.</li>
+          <li><b>Both:</b> with Reduce Motion on the crest is simply there; one tap on the phone as it lands; two crests at once come one after the other. What a tap does and how it closes is under each phone.</li>
+          <li><b>The Design Lead recommends B.</b> It is the same sheet as a tapped crest, with Wear where your thumb is, so a new crest and an old one look and close the same; A is bigger for the moment but is one more screen to learn.</li>
+          <li><b>No new words:</b> the kind, the name, the line, Wear and “Earned Nov 9, 2026” are all approved.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>
         <Sub>A beside B (moving: tap a phone to skip, Replay to run it again)</Sub>
         <div className="b-concepts">{[
-          fig('a', 'A · its own moment', <Phone v="a" live label="A: the screen dims and First Win turns in the middle, then its name, line and Wear" />),
-          fig('b', 'B · the crest sheet opens by itself', <Phone v="b" live label="B: the crest sheet slides up and First Win turns in its place, then its name, line and Wear" />),
+          fig('a', 'A · its own moment', <Phone v="a" live label="A: the screen dims and First Win turns over in the middle, then its name, line, date and Wear" />, NOTE_A),
+          fig('b', 'B · the crest sheet opens by itself', <Phone v="b" live label="B: the crest sheet slides up and First Win turns over in its place, then its name, line, date and Wear" />, NOTE_B),
         ]}</div>
-        <Sub>A · where it ends</Sub>
+        <Sub>Light, where it ends</Sub>
+        <div className="b-concepts">{[
+          fig('a-l', 'A · Light', <Phone v="a" end label="A, Light, the end" />, NOTE_A),
+          fig('b-l', 'B · Light', <Phone v="b" end label="B, Light, the end" />, NOTE_B),
+        ]}</div>
+        <Sub>Dark</Sub>
+        <div className="b-concepts">{[
+          fig('a-d', 'A · Dark', <Phone t="dark" v="a" end label="A, Dark, the end" />, NOTE_A),
+          fig('b-d', 'B · Dark', <Phone t="dark" v="b" end label="B, Dark, the end" />, NOTE_B),
+        ]}</div>
+        <Sub>Your text size</Sub>
+        <div className="b-concepts">{[
+          fig('a-x', 'A · your text size', <Phone x={AX5} v="a" end label="A, largest text size, the end" />, NOTE_A),
+          fig('b-x', 'B · your text size', <Phone x={AX5} v="b" end label="B, largest text size, the end" />, NOTE_B),
+        ]}</div>
+        <Sub>The whole screen grey</Sub>
+        <div className="b-concepts">{[
+          fig('a-g', 'A · grey', <Phone v="a" end grey label="A, greyscale, the end" />),
+          fig('b-g', 'B · grey', <Phone v="b" end grey label="B, greyscale, the end" />),
+        ]}</div>
+
+        <Sub>When it plays (a separate question, after A or B)</Sub>
+        <ul className="b-inv__notes">
+          <li>Never over the draft room, an open sheet, or a trade or claim in progress. A crest earned there waits until you are next on Home, League or Profile, then plays once. Shown here with B; A waits the same way.</li>
+        </ul>
         <Grid3>{[
-          fig('a-d', 'A · Dark', <Phone t="dark" v="a" end label="A, Dark, the end" />),
-          fig('a-x', 'A · your text size', <Phone x={AX5} v="a" end label="A, largest text size, the end" />),
-          fig('a-g', 'A · the whole screen grey', <Phone v="a" end grey label="A, greyscale, the end" />),
-        ]}</Grid3>
-        <Sub>B · where it ends</Sub>
-        <Grid3>{[
-          fig('b-d', 'B · Dark', <Phone t="dark" v="b" end label="B, Dark, the end" />),
-          fig('b-x', 'B · your text size', <Phone x={AX5} v="b" end label="B, largest text size, the end" />),
-          fig('b-g', 'B · the whole screen grey', <Phone v="b" end grey label="B, greyscale, the end" />, 'In grey, held and locked still differ: the locked crest is faded.'),
+          fig('t1', 'Held: in the draft room', <Phone label="The draft room: nothing plays" />, 'Nothing plays here; the crest waits.'),
+          fig('t2', 'Held: a sheet is open', <Phone busy label="A sheet is open: nothing plays" />, 'Nothing plays over a sheet, a trade or a claim.'),
+          fig('t3', 'Plays: back on Home', <Phone v="b" end label="Home: the crest sheet plays once" />, 'Next time you are on Home, League or Profile, it plays once.'),
         ]}</Grid3>
       </section>
     );
