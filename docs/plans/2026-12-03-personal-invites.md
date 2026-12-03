@@ -1,8 +1,11 @@
 # Personal invites
 
 **Status:** Approved by Giorgio, 2026-12-03 (typed in the Planner's chat: "approved, yes to
-both lines"). Written by the Planner the same day. Nothing here is built yet. The next
-step is the server's build spec (workstream 1).
+both lines"). Written by the Planner the same day. Nothing here is built yet. The server's
+build spec (workstream 1) is written:
+[`2026-12-03-personal-invites-build-spec.md`](2026-12-03-personal-invites-build-spec.md).
+Three sentences below were corrected when it was written (marked "Corrected"); none changes
+anything a manager sees.
 
 **What it is for:** the app cannot tell whose invite a new manager used. A league has one
 invite code, every member can share it, and a join does not record who shared it. Two
@@ -45,11 +48,15 @@ references are to `main` on 2026-12-03.
   (`20261125000008_takeover_codes_not_join_codes.sql`) returns the commissioner's username
   as "inviter" for any code of the league. The app already has words for a link with no
   known sender: "You're invited to {league}" (`apps/mobile/lib/invite/arrivalView.ts:11`).
-- **`league_invites` is not a safe home for personal codes.** Its policies are from July
-  (`20260712000003_rls_b1_03_league_invites.sql`): the commissioner can read every row of
-  the league; the commissioner can insert rows; and **any member of the league can update
-  any invite row of that league to `accepted`**. A member's personal code kept there could
-  be read by the commissioner and switched off by any other member.
+- **`league_invites` is not the home for personal codes.** It has two client policies
+  today, both for the commissioner: read every row of the league, and insert rows of kind
+  `invite`. A member's personal code kept there could be read by the commissioner. No
+  client can update or delete a row there; accepts go through `join_league_by_code`. The
+  new table goes one step further: no client policy at all. *Corrected 2026-12-03:* an
+  earlier draft said any member could mark an invite row accepted. That policy
+  (`league_invites_update_accept`, July) was dropped by
+  `20260717000000_drop_i7_league_invites_accept.sql`, and the live snapshot of 2026-12-01
+  shows it gone. The Orchestrator checked it; the Planner confirmed it by reading both.
 - **Takeover codes** are `league_invites` rows of kind `takeover`, made by the commissioner
   (`20261125000006_take_over_team.sql`). The join and the preview both refuse them as
   ordinary invite codes, on purpose.
@@ -76,10 +83,12 @@ references are to `main` on 2026-12-03.
   code is refused too). A length or a prefix that sets them apart is not enough by
   itself: the screen is to look as it does today.
 - A member's code works for as long as they are a member of that league. It is checked
-  **at the moment of the join**, against the member list, not only against a status on the
-  code's row: a code whose owner has left, been removed or deleted their account lets
-  nobody in. The row is also retired when its owner leaves, so the two checks agree, but
-  the join does not rely on that clean-up having run.
+  **at the moment of the join**, against the member list: a code whose owner has left,
+  been removed or deleted their account lets nobody in. *Corrected 2026-12-03 (build
+  spec):* the code's row carries no status of its own. An earlier draft retired the row
+  when its owner left; that would have been a second answer to the same question, and the
+  two could disagree. A member who leaves and comes back before the draft has the same
+  code again.
 - A code is reusable. It is not used up by the first friend.
 
 ### 2b. A join through a member's code
@@ -101,14 +110,19 @@ references are to `main` on 2026-12-03.
 
 - Recruiter is given to the inviter when a credit exists where the inviter is a human
   other than the new manager, and the new manager is not a bot.
-- It is given by the crests' own award function, which reads the credits. That function
-  already "can be run again at any time and writes nothing twice", so a crest that failed
-  to be given at the moment of the join is given on the next run. The join itself never
-  fails because of a crest.
+- It is given by the crests' sweep, in a step of its own that reads the credits. It can be
+  run again at any time and gives nothing twice, so a crest that failed to be given at the
+  moment of the join is given on the next run (every ten minutes). The join itself never
+  fails because of a crest. *Corrected 2026-12-03 (build spec):* an earlier draft named
+  the per-league award function, which skips a league whose draft is not completed, and
+  every invite join happens before the draft.
 - It is given at the join and never taken back: a friend who leaves before the draft does
   not undo it.
-- The same migration that lets it be given sets `awardable` to true, so the crest appears
-  in the app, locked, from the day it can be earned, and the collection counts 21.
+- One held migration sets `awardable` to true, and from then the server gives it.
+  *Corrected 2026-12-03 (build spec):* the app could not read that flag. The build spec
+  adds one small read so it can: the app knows Recruiter from build 18, hides it, and
+  shows it locked with the count at 21 from the day the flag is set, with no new app
+  build.
 - Nothing is given for the past. No earlier join can be attributed.
 
 ### 2d. The invite page
@@ -151,9 +165,7 @@ to both reviewers before it is handed back.
   function grants).
 - A takeover code never joins as an invite code, and a member's code never takes over a
   seat. Every place that reads a code is listed and checked on purpose.
-- The existing `league_invites` policies are not widened. Whether the July policy that
-  lets any member mark an invite accepted should be tightened is a separate finding; it is
-  noted for the reviewers and is not part of this plan.
+- The existing `league_invites` policies are not widened, and not touched.
 - More codes per league means more valid codes to guess. A member's code is never
   shorter or drawn from fewer letters than a league's code is today (ten characters from
   32 letters). The limits on wrong tries at the invite page cover member codes. The build
