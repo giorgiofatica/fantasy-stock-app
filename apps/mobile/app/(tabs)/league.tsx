@@ -463,7 +463,6 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
             auto={auto}
             phase={view.blockers}
             playoffTeams={activeLeague?.playoff_teams ?? null}
-            inviteCode={activeLeague?.invite_code ?? null}
           />
         ) : null}
 

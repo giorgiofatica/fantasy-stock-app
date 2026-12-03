@@ -150,7 +150,6 @@ function HomeBody({
     if (!league) return null;
     const preDraft: ComponentProps<typeof PreDraftCard> = {
       leagueId: leagueId!,
-      inviteCode: league.invite_code,
       draftDate: league.draft_date,
       numParticipants: league.num_participants,
       pullKey,

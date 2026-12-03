@@ -6,7 +6,7 @@
  */
 import { supabase } from '../supabase';
 import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
-import { fixtureFor, invokeFixtureFor } from './seamFixtures';
+import { SEAM_NEW_LEAGUE_ID, fixtureFor, invokeFixtureFor } from './seamFixtures';
 import { parseRecapFixture, seamTableRows, seamWeekClosed, type SeamTableName } from './seamTables';
 import { markFixtureRenewed } from '../shell/devFixture';
 import { markFixtureAnswer } from './renewalFixture';
@@ -152,9 +152,6 @@ export async function seamTable<T>(
   if (rows) return { data: seatify(rows, DELETED_SEAT) as T[], error: null, count: rows.length };
   return real();
 }
-
-/** Stand-in id for the league a fixture create returns. The seam never writes it anywhere. */
-const SEAM_NEW_LEAGUE_ID = 'fixture-new-league';
 
 /** The create-league insert. With the seam on it returns a fixture league and writes nothing. */
 export async function seamInsertLeague(row: Record<string, unknown>) {

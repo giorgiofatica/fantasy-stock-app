@@ -125,7 +125,7 @@ Deno.test('the invite row is shared: one label over one code, Share only when it
 
 Deno.test('every button in the card does something: each onPress is a real handler and each fix button reports saving', () => {
   const buttons = [...CARD.matchAll(/<Button\b[\s\S]*?\/>/g)];
-  assertEquals(buttons.length, 4, 'Share, Move forward, Invite someone new, Pick a new draft time');
+  assertEquals(buttons.length, 5, 'Share, Try again (a code that could not be read), Move forward, Invite someone new, Pick a new draft time');
   for (const m of buttons) assert(/onPress=\{/.test(m[0]), `a Button with no onPress: ${m[0]}`);
   // The text action is the fifth control: a Pressable with a real handler, and it too reports saving.
   assert(/<TextAction label=\{view\.moveForward\} onPress=\{\(\) => choose\('move_forward'\)\} disabled=\{busy\} status=\{statusOf\('move_forward'\)\} \/>/.test(CARD));

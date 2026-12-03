@@ -23,6 +23,8 @@ import {
   validateSlotConfig,
 } from '@/lib/categoryData';
 import { seamInsertLeague, seamInsertMember, seamSaveLeagueSlots } from '@/lib/game/seamCalls';
+import { SEAM_NEW_LEAGUE_ID } from '@/lib/game/seamFixtures';
+import { useMyInvite } from '@/lib/game/useMyInvite';
 import {
   DRAFT_ORDER_OPTIONS,
   type DraftOrderMode,
@@ -133,11 +135,15 @@ export default function CreateLeagueWizard() {
   useEffect(() => () => { open.current = false; }, []);
   const [showDatePicker, setShowDatePicker] = useState(false);
   // The done screen (Design Lead ruling), in place of the old "League Created!" Alert.
-  const [created, setCreated] = useState<{ name: string; inviteCode: string; noDate: boolean } | null>(
+  const [created, setCreated] = useState<{ name: string; leagueId: string; noDate: boolean } | null>(
     CAPTURE.create === 'done' || CAPTURE.create === 'done_no_date'
-      ? { name: 'Serie A Traders', inviteCode: 'SERIEA7', noDate: CAPTURE.create === 'done_no_date' }
+      ? { name: 'Serie A Traders', leagueId: SEAM_NEW_LEAGUE_ID, noDate: CAPTURE.create === 'done_no_date' }
       : null,
   );
+  // The code the done screen shows and Share sends is the creator's OWN (personal invites, lib/game/myInvite.ts), read from the
+  // server once the league exists: never the one just inserted into the league row, no fallback.
+  const invite = useMyInvite(created?.leagueId ?? null);
+  const inviteCode = invite.code;
   // Inline, under the Draft date row: a chosen date with no value (draftDateForSave).
   const [dateError, setDateError] = useState<string | null>(null);
   // Inline, under the name field (Design Lead ruling), never an Alert.
@@ -254,7 +260,7 @@ export default function CreateLeagueWizard() {
 
       setCreated({
         name: state.name,
-        inviteCode: league.invite_code,
+        leagueId: league.id,
         noDate: createdWithoutDate(state.draftDateTBD, state.draftDate),
       });
     } catch (error: any) {
@@ -599,8 +605,9 @@ export default function CreateLeagueWizard() {
 
   if (created) {
     const share = async () => {
+      if (!inviteCode) return;
       try {
-        await Share.share({ message: inviteShareMessage(created.inviteCode) });
+        await Share.share({ message: inviteShareMessage(inviteCode) });
       } catch {
         // A dismissed share sheet is not an error.
       }
@@ -614,9 +621,13 @@ export default function CreateLeagueWizard() {
         <SetupCard style={styles.codeCard}>
           <View style={styles.grow}>
             <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('title')}>{INVITE_CODE_LABEL}</Text>
-            <InviteCodeText variant="title" style={styles.code} selectable code={created.inviteCode} />
+            {inviteCode ? <InviteCodeText variant="title" style={styles.code} selectable code={inviteCode} /> : null}
           </View>
-          <Button label="Share" variant="secondary" size="sm" onPress={() => void share()} />
+          {invite.status === 'failed' ? (
+            <Button label="Try again" variant="secondary" size="sm" onPress={invite.retry} />
+          ) : inviteCode ? (
+            <Button label="Share" variant="secondary" size="sm" onPress={() => void share()} />
+          ) : null}
         </SetupCard>
         {created.noDate ? (
           <Text variant="body" tone="secondary">{CREATED_NO_DATE}</Text>
