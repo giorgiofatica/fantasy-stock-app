@@ -10,10 +10,11 @@
  * same for everyone (his words: "i dont want examples, it should be the same for everyone"). The board that drew them is
  * docs/design/screens/crest-set-1125.jsx (window.KSCrestNames / KSCrestLines / KSCrestHidden).
  *
- * RECRUITER (the Planner's personal-invites spec, section 10): the first build that reads crests must already KNOW it, its
- * name, icon and both approved lines, but must NOT SHOW it. The server lists it (`awardable = false`) and never gives it
- * until personal invites ship, so a crest nobody can earn stays out of the collection and out of its count (the plan, "A
- * friend joined while it waits for his ruling"). SHOW_RECRUITER is the ONE switch: flipping it to true is the whole change.
+ * RECRUITER (the Planner's personal-invites build spec, section 10): the app KNOWS it (name, icon, both approved lines) but
+ * shows it, locked or held, and counts 21, ONLY when the server says it can be earned: `crests_awardable()` answers an array
+ * containing 'friend_joined' (`parseAwardable`). On any error (the function does not exist until the invites migration ships,
+ * so in build 18 it usually will not), or any other answer, Recruiter stays hidden and the collection counts 20: fail towards
+ * hidden. The answer is carried as a `showRecruiter` argument, so every list and count that depends on it is pure and testable.
  */
 
 /** The server's `crests.kind` values. */
@@ -39,8 +40,17 @@ export interface CrestDef {
   locked: string | null;
 }
 
-/** THE switch for Recruiter (see the header). False until personal invites ship. */
-export const SHOW_RECRUITER = false;
+/** The crest whose visibility the server decides (see the header). */
+export const RECRUITER_ID: CrestId = 'friend_joined';
+
+/**
+ * `crests_awardable()`'s answer as "show Recruiter": true ONLY when the call had no error and `data` is an array containing
+ * 'friend_joined'. A missing function, any error, null, a non-array or an array without it: false (hidden, count 20).
+ */
+export function parseAwardable(data: unknown, error: unknown): boolean {
+  if (error) return false;
+  return Array.isArray(data) && data.includes(RECRUITER_ID);
+}
 
 /** The server's slugs, in the server's own order (`crests.sort`): the order the collection draws them in. */
 export const CREST_IDS = [
@@ -84,9 +94,9 @@ export const CRESTS: readonly CrestDef[] = [
 
 const BY_ID: ReadonlyMap<string, CrestDef> = new Map(CRESTS.map((c) => [c.id, c]));
 
-/** The crest hidden from every list and count in this build (see SHOW_RECRUITER). */
-export function isHiddenCrest(id: CrestId): boolean {
-  return id === 'friend_joined' && !SHOW_RECRUITER;
+/** The crest hidden from every list and count: Recruiter, unless the server said it is awardable (`showRecruiter`). */
+export function isHiddenCrest(id: CrestId, showRecruiter = false): boolean {
+  return id === RECRUITER_ID && !showRecruiter;
 }
 
 /** True for a slug this build knows. A crest a NEWER build adds is unknown here and must be left alone (not drawn,
@@ -99,18 +109,18 @@ export function crestDef(id: CrestId): CrestDef {
   return BY_ID.get(id) as CrestDef;
 }
 
-/** The crests a person can see in the collection, in the server's order. Recruiter is not among them yet. */
-export function visibleCrests(): readonly CrestDef[] {
-  return CRESTS.filter((c) => !isHiddenCrest(c.id));
+/** The crests a person can see in the collection, in the server's order. Recruiter only when `showRecruiter`. */
+export function visibleCrests(showRecruiter = false): readonly CrestDef[] {
+  return CRESTS.filter((c) => !isHiddenCrest(c.id, showRecruiter));
 }
 
-/** How many crests the collection counts. 20 until personal invites ship. */
-export function crestTotal(): number {
-  return visibleCrests().length;
+/** How many crests the collection counts: 20, or 21 when the server says Recruiter can be earned. */
+export function crestTotal(showRecruiter = false): number {
+  return visibleCrests(showRecruiter).length;
 }
 
-/** The kind's word on the Crests screen. The four headings are approved ("Yes to both", 2026-12-03); "Standard" is how the
- * board draws the standard crest's own row and was NOT asked, so it is not approved yet (PRODUCT_RULES, "Not asked"). */
+/** The kind's word on the Crests screen. All five are approved: the four ("Yes to both", 2026-12-03) and "Standard", the
+ * standard crest's own row ("A", 2026-12-03, PRODUCT_RULES on planner/crests-in-build-18). */
 export const KIND_HEADING: Record<CrestKind, string> = {
   standard: 'Standard',
   first: 'Firsts',
@@ -126,10 +136,10 @@ export interface CrestGroup {
 }
 
 /** The collection's rows: the visible crests grouped by kind, in order. A kind with nothing to show is left out. */
-export function crestGroups(): readonly CrestGroup[] {
+export function crestGroups(showRecruiter = false): readonly CrestGroup[] {
   const order: CrestKind[] = [];
   const byKind = new Map<CrestKind, CrestDef[]>();
-  for (const crest of visibleCrests()) {
+  for (const crest of visibleCrests(showRecruiter)) {
     let list = byKind.get(crest.kind);
     if (!list) {
       list = [];

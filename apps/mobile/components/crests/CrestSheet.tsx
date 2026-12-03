@@ -11,7 +11,7 @@ import { Sheet, SheetBody } from '@/components/sp/Sheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
-import { earnedDateLabel, type CrestTile } from '@/lib/crests/holdings';
+import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/holdings';
 
 // Crests: the info for one crest, a sheet from the bottom over the dimmed Crests screen (his pick "A", 2026-12-03; board
 // docs/design/screens/crest-info-1130.jsx). The crest large, its kind, its name, why the manager has it (or what earns it,
@@ -34,11 +34,11 @@ export interface CrestSheetProps {
   onClosed?: () => void;
   /** Wears the crest; resolves true only if the server accepted it. */
   onWear: (tile: CrestTile) => Promise<boolean>;
-  /** The date's "now", for the year rule; the device's clock by default. */
-  now?: Date;
+  /** A test seam for the earned date's time zone; the device's own zone when omitted. */
+  timeZone?: string;
 }
 
-export function CrestSheet({ tile, visible, onClose, onClosed, onWear, now }: CrestSheetProps) {
+export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone }: CrestSheetProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [wearing, setWearing] = useState(false);
@@ -55,7 +55,8 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, now }: Cr
 
   const def = tile?.def;
   const line = tile && def ? crestLine(def.id, tile.held) : null;
-  const when = tile?.held ? earnedDateLabel(tile.earnedAt, now) : null;
+  // "Earned Nov 9, 2026" on a held crest; a locked crest has no date.
+  const when = tile ? earnedLine(tile, timeZone) : null;
 
   let footer = null;
   if (tile?.held) {
@@ -94,13 +95,13 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, now }: Cr
               {def.name}
             </Text>
             {line ? (
-              <Text variant="body" numberOfLines={0} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
+              <Text variant="body" numberOfLines={0} lineBreakStrategyIOS="push-out" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
                 {line}
               </Text>
             ) : null}
             {when ? (
-              <Text variant="callout" tone="secondary" numberOfLines={0} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
-                {when}
+              <Text variant="callout" tone="secondary" numberOfLines={0} lineBreakStrategyIOS="push-out" accessibilityLabel={when} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
+                {earnedLineDisplay(when)}
               </Text>
             ) : null}
           </View>

@@ -13,7 +13,7 @@ import { collectionGroups, wornTile, type CrestTile, type MyCrests } from '@/lib
 // Crests: the collection, on its own screen (his pick, 2026-12-03: a "Crests" row on Profile that opens it; the worn crest large
 // at the top). Crests only, grouped by kind under the four approved headings, held in colour and locked in grey, the worn one
 // ringed; a crest's name and line are one tap away, in the sheet (crest-info-1130.jsx). Every crest is visible from the first
-// day; Recruiter is not drawn until personal invites ship (lib/crests/catalog.ts, SHOW_RECRUITER).
+// day; Recruiter is drawn only when the server says it can be earned (lib/crests/catalog.ts, parseAwardable).
 
 /** The tile is a fixed picture box (a crest is never text, so Dynamic Type cannot grow it); 50pt clears the 44pt tap target. */
 const CELL = 50;
@@ -23,14 +23,16 @@ const HEADING_MAX_SCALE = 2;
 
 export interface CrestsScreenProps {
   mine: MyCrests;
+  /** The server said Recruiter can be earned: draw it too (otherwise it is not in the collection). */
+  showRecruiter?: boolean;
   /** Wears a held crest; true only if the server accepted it. */
   onWear: (id: CrestId) => Promise<boolean>;
 }
 
-export function CrestsScreen({ mine, onWear }: CrestsScreenProps) {
+export function CrestsScreen({ mine, showRecruiter = false, onWear }: CrestsScreenProps) {
   const { colors } = useTheme();
-  const groups = collectionGroups(mine);
-  const worn = wornTile(mine);
+  const groups = collectionGroups(mine, showRecruiter);
+  const worn = wornTile(mine, showRecruiter);
   const [selected, setSelected] = useState<CrestId | null>(null);
   const [open, setOpen] = useState(false);
 

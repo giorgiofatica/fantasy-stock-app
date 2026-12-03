@@ -9,13 +9,16 @@
  *   earned  as `held`, plus Bull Run earned and NOT yet shown (the host reveals it on the tabs).
  *   all     every crest the collection counts, held; Champion worn.
  *   none    nothing held, nothing worn (the empty read).
+ *   recruiter  as `held`, and `crests_awardable` answers ['friend_joined'] (Recruiter drawn, the collection counts 21).
+ *
+ * Every other variant answers `crests_awardable` with the error a missing function gives, as build 18 will see it: Recruiter hidden.
  *
  * `withFixtureCrests` gives every fixture manager a crest in the name reads (the way the real reads carry `crest_id` beside the
  * name), so the marks beside names can be captured too. The viewer wears what the collection says they wear.
  */
 import { visibleCrests, type CrestId } from './catalog';
 
-export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none'] as const;
+export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none', 'recruiter'] as const;
 export type CrestFixture = (typeof CREST_FIXTURES)[number];
 
 export function parseCrestFixture(raw: string | null | undefined): CrestFixture | null {
@@ -31,6 +34,8 @@ interface FixtureRow {
 export interface CrestFixtureState {
   held: FixtureRow[];
   worn: string | null;
+  /** `crests_awardable` lists Recruiter (otherwise the call errors, as a function that does not exist yet does). */
+  awardable: boolean;
 }
 
 const SHOWN = '2026-11-30T09:00:00Z';
@@ -44,16 +49,18 @@ const HELD_ROWS: FixtureRow[] = [
 export function createCrestFixtureState(variant: CrestFixture): CrestFixtureState {
   switch (variant) {
     case 'new':
-      return { held: [{ crest_id: 'standard', earned_at: '2026-12-03T10:00:00Z', revealed_at: null }], worn: 'standard' };
+      return { held: [{ crest_id: 'standard', earned_at: '2026-12-03T10:00:00Z', revealed_at: null }], worn: 'standard', awardable: false };
     case 'earned':
-      return { held: [...HELD_ROWS, { crest_id: 'best_week', earned_at: '2026-11-30T21:15:00Z', revealed_at: null }], worn: 'beat_first_place' };
+      return { held: [...HELD_ROWS, { crest_id: 'best_week', earned_at: '2026-11-30T21:15:00Z', revealed_at: null }], worn: 'beat_first_place', awardable: false };
     case 'all':
-      return { held: visibleCrests().map((c) => ({ crest_id: c.id, earned_at: '2026-11-23T21:15:00Z', revealed_at: SHOWN })), worn: 'champion' };
+      return { held: visibleCrests().map((c) => ({ crest_id: c.id, earned_at: '2026-11-23T21:15:00Z', revealed_at: SHOWN })), worn: 'champion', awardable: false };
     case 'none':
-      return { held: [], worn: null };
+      return { held: [], worn: null, awardable: false };
+    case 'recruiter':
+      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'beat_first_place', awardable: true };
     case 'held':
     default:
-      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'beat_first_place' };
+      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'beat_first_place', awardable: false };
   }
 }
 
@@ -62,6 +69,10 @@ export function crestFixtureRpc(state: CrestFixtureState, name: string, args: Re
   switch (name) {
     case 'get_my_crests':
       return { data: state.held.map((r) => ({ ...r, is_worn: r.crest_id === state.worn })), error: null };
+    case 'crests_awardable':
+      return state.awardable
+        ? { data: ['friend_joined'], error: null }
+        : { data: null, error: { message: 'function public.crests_awardable() does not exist', code: '42883' } };
     case 'get_unrevealed_crests':
       return { data: state.held.filter((r) => r.revealed_at === null).sort((a, b) => a.earned_at.localeCompare(b.earned_at)).map((r) => ({ crest_id: r.crest_id, earned_at: r.earned_at })), error: null };
     case 'mark_crests_revealed': {

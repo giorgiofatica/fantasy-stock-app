@@ -64,13 +64,13 @@ export function parseUnrevealed(data: unknown): UnrevealedCrest[] {
 /**
  * Which unshown crests the reveal plays NOW, in order (two earned together are shown one after the other).
  *
- *  - A crest this build hides (Recruiter, until personal invites) is never revealed here.
+ *  - A crest that is hidden (Recruiter, unless the server says it is awardable) is never revealed here.
  *  - The standard crest is revealed on "You're in {league}" (or "{name} is ready"), the manager's first league, so it is
  *    held back while the manager is in no league; an account that already has one gets it on its next open (the plan,
  *    "Settled during the build" 6: one reveal, not a queue).
  */
-export function crestsToRevealNow(unrevealed: readonly UnrevealedCrest[], inLeague: boolean): CrestId[] {
-  return unrevealed.filter((c) => !isHiddenCrest(c.id) && (inLeague || c.id !== 'standard')).map((c) => c.id);
+export function crestsToRevealNow(unrevealed: readonly UnrevealedCrest[], inLeague: boolean, showRecruiter = false): CrestId[] {
+  return unrevealed.filter((c) => !isHiddenCrest(c.id, showRecruiter) && (inLeague || c.id !== 'standard')).map((c) => c.id);
 }
 
 /** The standard crest, if the join/created screen should reveal it in place of the tick: true only while it is unshown. */
@@ -91,9 +91,9 @@ export interface CrestTileGroup extends Omit<CrestGroup, 'crests'> {
 }
 
 /** The Crests screen: the visible crests by kind, each held (colour) or locked (grey), the worn one marked. */
-export function collectionGroups(mine: MyCrests): CrestTileGroup[] {
+export function collectionGroups(mine: MyCrests, showRecruiter = false): CrestTileGroup[] {
   const byId = new Map(mine.held.map((h) => [h.id, h]));
-  return crestGroups().map(({ crests, ...group }) => ({
+  return crestGroups(showRecruiter).map(({ crests, ...group }) => ({
     ...group,
     tiles: crests.map((def) => {
       const h = byId.get(def.id);
@@ -103,24 +103,24 @@ export function collectionGroups(mine: MyCrests): CrestTileGroup[] {
 }
 
 /** How many of the collection's crests the manager holds (a held crest the app hides does not count toward the total). */
-export function heldCount(mine: MyCrests): number {
-  const shown = new Set(visibleCrests().map((c) => c.id));
+export function heldCount(mine: MyCrests, showRecruiter = false): number {
+  const shown = new Set(visibleCrests(showRecruiter).map((c) => c.id));
   return mine.held.filter((h) => shown.has(h.id)).length;
 }
 
-/** The collection's total: 20 until personal invites ship. */
-export function collectionTotal(): number {
-  return crestTotal();
+/** The collection's total: 20, or 21 when the server says Recruiter can be earned. */
+export function collectionTotal(showRecruiter = false): number {
+  return crestTotal(showRecruiter);
 }
 
 /** The count beside the collection's name: "3 of 20" (the board's "3 of 8" form; the words are NOT approved, see the hand-off). */
-export function crestCountLabel(mine: MyCrests): string {
-  return `${heldCount(mine)} of ${collectionTotal()}`;
+export function crestCountLabel(mine: MyCrests, showRecruiter = false): string {
+  return `${heldCount(mine, showRecruiter)} of ${collectionTotal(showRecruiter)}`;
 }
 
 /** The worn crest as a tile, for the big one at the top of the Crests screen. Null: wearing none. */
-export function wornTile(mine: MyCrests): CrestTile | null {
-  for (const g of collectionGroups(mine)) {
+export function wornTile(mine: MyCrests, showRecruiter = false): CrestTile | null {
+  for (const g of collectionGroups(mine, showRecruiter)) {
     const t = g.tiles.find((x) => x.worn);
     if (t) return t;
   }
@@ -133,16 +133,40 @@ export function canWear(mine: MyCrests, id: CrestId): boolean {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const NBSP = '\u00a0';
+const DATE_SHAPE = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
 
 /**
- * The earned date under the line, "Nov 23" as the board draws it, in the device's own time zone. Built by hand, not with
- * Intl: Hermes's formatToParts tags parts as literals (docs, "Hermes formatToParts gap"). The year is added only when it
- * is not the current one, so a crest from a year ago does not read as this year's. Null for a date that cannot be read.
+ * The date part of the earned line: "Nov 9, 2026", short month, day, comma, four-digit year. The year is ALWAYS shown, this
+ * year included (Giorgio, 2026-12-03, "C"). In the manager's OWN time zone: `timeZone` is a test seam and is the device's
+ * zone when omitted, so an `earned_at` near midnight UTC reads as the manager's local day. Explicit Intl options and `format`
+ * (never formatToParts: Hermes mis-tags parts without explicit options, docs "Hermes formatToParts gap"); if an engine ever
+ * answers in another shape, it is built by hand from the device's own date. Null for a date that cannot be read.
  */
-export function earnedDateLabel(iso: string | null | undefined, now: Date = new Date()): string | null {
+export function earnedDateText(iso: string | null | undefined, timeZone?: string): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  const label = `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-  return d.getFullYear() === now.getFullYear() ? label : `${label}, ${d.getFullYear()}`;
+  try {
+    const text = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone }).format(d);
+    if (DATE_SHAPE.test(text)) return text;
+  } catch {
+    // An engine without this option set: build it by hand below.
+  }
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+}
+
+/** "Earned Nov 9, 2026" for a HELD crest; a LOCKED crest has NO date (null). One string, plain spaces (for VoiceOver and tests). */
+export function earnedLine(tile: Pick<CrestTile, 'held' | 'earnedAt'>, timeZone?: string): string | null {
+  if (!tile.held) return null;
+  const date = earnedDateText(tile.earnedAt, timeZone);
+  return date === null ? null : `Earned ${date}`;
+}
+
+/**
+ * The same line for the screen: every space is a no-break space, so "Earned" never sits alone on a line and the date never
+ * splits between "Nov 9," and "2026" at XXXL/AX5. (The line is short, about 18 characters, and the sheet is wider.)
+ */
+export function earnedLineDisplay(line: string): string {
+  return line.replace(/ /g, NBSP);
 }

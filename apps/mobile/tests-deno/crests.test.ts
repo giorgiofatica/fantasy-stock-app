@@ -5,10 +5,10 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  CREST_IDS, CRESTS, KIND_HEADING, SHOW_RECRUITER, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, visibleCrests,
+  CREST_IDS, CRESTS, KIND_HEADING, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
 import {
-  canWear, collectionGroups, collectionTotal, crestCountLabel, crestsToRevealNow, earnedDateLabel, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
+  canWear, collectionGroups, collectionTotal, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
 } from '../lib/crests/holdings.ts';
 import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../lib/crests/memberLabel.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
@@ -27,17 +27,52 @@ Deno.test('catalogue: the app knows 21 crests, one drawing each, and the collect
   assertEquals(visibleCrests().length, 20);
 });
 
-Deno.test('catalogue: Recruiter is KNOWN (name, icon, both lines) but hidden behind the one flag', () => {
-  assertEquals(SHOW_RECRUITER, false);
+Deno.test('catalogue: Recruiter is KNOWN (name, icon, both lines) but hidden unless the server says it is awardable', () => {
   const r = crestDef('friend_joined');
+  assertEquals(RECRUITER_ID, 'friend_joined');
   assertEquals(r.name, 'Recruiter');
   assertEquals(r.icon, 'rings');
   assertEquals(r.held, 'A friend joined from your invite.');
   assertEquals(r.locked, 'Have a friend join from your invite.');
   assert(isHiddenCrest('friend_joined'));
+  assert(isHiddenCrest('friend_joined', false));
+  assert(!isHiddenCrest('friend_joined', true));
   assert(!visibleCrests().some((c) => c.id === 'friend_joined'));
   assert(!crestGroups().some((g) => g.crests.some((c) => c.id === 'friend_joined')));
   assertEquals(CRESTS.filter((c) => isHiddenCrest(c.id)).length, 1, 'only Recruiter is hidden');
+});
+
+Deno.test('Recruiter shown: the collection draws it (Firsts has five) and counts 21', () => {
+  assertEquals(crestTotal(true), 21);
+  assertEquals(visibleCrests(true).length, 21);
+  assertEquals(crestGroups(true).map((g) => g.crests.length), [1, 5, 4, 7, 4]);
+  assert(crestGroups(true)[1].crests.some((c) => c.id === 'friend_joined'));
+  assertEquals(collectionTotal(true), 21);
+  assertEquals(crestCountLabel(NO_CRESTS, true), '0 of 21');
+  const held = parseMyCrests([{ crest_id: 'friend_joined', earned_at: '', revealed_at: null, is_worn: false }]);
+  assertEquals(heldCount(held), 0);
+  assertEquals(heldCount(held, true), 1);
+  assertEquals(collectionGroups(held, true).flatMap((g) => g.tiles).length, 21);
+});
+
+Deno.test('crests_awardable: Recruiter shows ONLY on an array containing friend_joined; every other answer, error or missing function hides it', () => {
+  // contains
+  assertEquals(parseAwardable(['friend_joined'], null), true);
+  assertEquals(parseAwardable(['x', 'friend_joined'], null), true);
+  // absent
+  assertEquals(parseAwardable([], null), false);
+  assertEquals(parseAwardable(['x'], null), false);
+  // error / the function does not exist yet (Postgres 42883, PostgREST PGRST202)
+  assertEquals(parseAwardable(null, { message: 'function public.crests_awardable() does not exist', code: '42883' }), false);
+  assertEquals(parseAwardable(null, { code: 'PGRST202' }), false);
+  // an error wins even over data that would say yes
+  assertEquals(parseAwardable(['friend_joined'], { message: 'boom' }), false);
+  // not an array
+  assertEquals(parseAwardable(null, null), false);
+  assertEquals(parseAwardable(undefined, null), false);
+  assertEquals(parseAwardable('friend_joined', null), false);
+  assertEquals(parseAwardable({ friend_joined: true }, null), false);
+  assertEquals(parseAwardable(true, null), false);
 });
 
 Deno.test('catalogue: the approved names, in the server order', () => {
@@ -65,7 +100,7 @@ Deno.test('lines: a held crest says why you have it, a locked one says what earn
   for (const c of CRESTS) if (c.locked !== null) assert(c.held !== c.locked, c.id);
 });
 
-Deno.test('collection: the four approved headings, in order, plus the standard crest\'s own row', () => {
+Deno.test('collection: all five approved headings, in order ("Standard" is approved, 2026-12-03)', () => {
   assertEquals(crestGroups().map((g) => g.heading), ['Standard', 'Firsts', 'In season', 'End of season', 'Across seasons']);
   assertEquals(crestGroups().map((g) => g.crests.length), [1, 4, 4, 7, 4]);
   assertEquals(KIND_HEADING.first, 'Firsts');
@@ -132,13 +167,34 @@ Deno.test('collection: a held Recruiter does not count toward the 20 while it is
   assert(!collectionGroups(mine).flatMap((g) => g.tiles).some((t) => t.def.id === 'friend_joined'));
 });
 
-Deno.test('earnedDateLabel: "Nov 23" by hand, the year only when it is not this year, null when unreadable', () => {
-  const now = new Date(2026, 11, 3, 12, 0, 0);
-  assertEquals(earnedDateLabel(new Date(2026, 10, 23, 12).toISOString(), now), 'Nov 23');
-  assertEquals(earnedDateLabel(new Date(2025, 0, 5, 12).toISOString(), now), 'Jan 5, 2025');
-  assertEquals(earnedDateLabel('not a date', now), null);
-  assertEquals(earnedDateLabel('', now), null);
-  assertEquals(earnedDateLabel(null, now), null);
+Deno.test('earned date: "Earned Nov 9, 2026", the year ALWAYS shown (this year included); a locked crest has no date', () => {
+  assertEquals(earnedDateText('2026-11-09T15:00:00Z', 'America/New_York'), 'Nov 9, 2026');
+  assertEquals(earnedDateText('2025-01-05T15:00:00Z', 'America/New_York'), 'Jan 5, 2025');
+  const thisYear = new Date().getFullYear();
+  assertEquals(earnedDateText(`${thisYear}-06-15T15:00:00Z`, 'UTC'), `Jun 15, ${thisYear}`, 'a date this year still shows the year');
+  assertEquals(earnedLine({ held: true, earnedAt: '2026-11-09T15:00:00Z' }, 'America/New_York'), 'Earned Nov 9, 2026');
+  assertEquals(earnedLine({ held: false, earnedAt: '2026-11-09T15:00:00Z' }, 'America/New_York'), null, 'locked: no date');
+  assertEquals(earnedLine({ held: false, earnedAt: null }), null);
+  assertEquals(earnedLine({ held: true, earnedAt: null }), null, 'a held crest with no readable date shows no date line');
+  assertEquals(earnedDateText('not a date', 'UTC'), null);
+  assertEquals(earnedDateText('', 'UTC'), null);
+  assertEquals(earnedDateText(null, 'UTC'), null);
+});
+
+Deno.test('earned date: the manager\'s OWN day (an earned_at near midnight UTC reads as their local day)', () => {
+  const t = '2026-11-09T23:30:00Z';
+  assertEquals(earnedDateText(t, 'UTC'), 'Nov 9, 2026');
+  assertEquals(earnedDateText(t, 'America/Los_Angeles'), 'Nov 9, 2026'); // 15:30 on the 9th
+  assertEquals(earnedDateText(t, 'Pacific/Auckland'), 'Nov 10, 2026'); // 12:30 on the 10th
+  assertEquals(earnedDateText('2026-01-01T00:30:00Z', 'America/New_York'), 'Dec 31, 2025', 'across a year edge too');
+});
+
+Deno.test('earned date: one string that cannot break inside itself ("Earned" never alone, "Nov 9," never apart from "2026")', () => {
+  const line = earnedLine({ held: true, earnedAt: '2026-11-09T15:00:00Z' }, 'UTC')!;
+  const shown = earnedLineDisplay(line);
+  assertEquals(shown.replace(/\u00a0/g, ' '), line);
+  assert(!shown.includes(' '), 'no breakable space is left');
+  assertEquals(shown.split('\u00a0').length, 4);
 });
 
 // ── The reveal's choices ─────────────────────────────────────────────────────────
@@ -212,6 +268,10 @@ Deno.test('fixture: the knob parses, and the four reads answer from memory the w
   assertEquals(crestFixtureRpc(s, 'set_worn_crest', { p_crest_id: 'standard' })!.error, null);
   assertEquals(parseMyCrests(crestFixtureRpc(s, 'get_my_crests', {})!.data).worn, 'standard');
   assertEquals(crestFixtureRpc(s, 'get_league_standings', {}), null, 'any other call is not the crest fixture\'s');
+  // crests_awardable: the error a missing function gives (build 18), unless the recruiter variant lists it.
+  assertEquals(parseAwardable(crestFixtureRpc(s, 'crests_awardable', {})!.data, crestFixtureRpc(s, 'crests_awardable', {})!.error), false);
+  const r = crestFixtureRpc(createCrestFixtureState('recruiter'), 'crests_awardable', {})!;
+  assertEquals(parseAwardable(r.data, r.error), true);
   assertEquals(parseMyCrests(crestFixtureRpc(createCrestFixtureState('all'), 'get_my_crests', {})!.data).held.length, 20);
 });
 
@@ -243,7 +303,7 @@ Deno.test('mounted: Profile has the Crests row and opens the screen; the route i
   // Inside the signed-in, username-picked guard, beside Profile.
   const layout = code('app/_layout.tsx');
   assert(layout.indexOf('name="crests"') > layout.indexOf('guard={!needsUsername}'));
-  assert(code('app/crests.tsx').includes('<CrestsScreen mine={mine} onWear={wear} />'));
+  assert(code('app/crests.tsx').includes('<CrestsScreen mine={mine} showRecruiter={showRecruiter} onWear={wear} />'));
 });
 
 Deno.test('mounted: the reveal host is in the tabs layout; the join and created screens reveal inline', () => {
@@ -255,7 +315,7 @@ Deno.test('mounted: the reveal host is in the tabs layout; the join and created 
   // It stands down while an inline reveal holds, both before it asks and again after the read comes back.
   assert(host.includes('|| inlineRevealActive() || queueRef'), 'no check while an inline reveal holds');
   assert(host.includes('if (inlineRevealActive()) return;'), 'and none after a read that raced one');
-  assert(host.includes('subscribeInlineReveal') && host.includes("AppState.addEventListener('change'") && host.includes('crestsToRevealNow(unrevealed, inLeague)'));
+  assert(host.includes('subscribeInlineReveal') && host.includes("AppState.addEventListener('change'") && host.includes('crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter)'));
 });
 
 Deno.test('mounted: the mark draws the worn crest where a name is shown; the header and Profile wear their own', () => {
@@ -271,7 +331,10 @@ Deno.test('mounted: the mark draws the worn crest where a name is shown; the hea
 Deno.test('server calls: every crest call checks the resolved error (supabase-js resolves on a Postgres error, it does not throw)', () => {
   const api = code('lib/crests/crestApi.ts');
   // Built from two halves so the architecture scanner does not read this test as a call site itself.
-  const calls = api.split(`await seam${'Rpc'}('`).slice(1);
+  const all = api.split(`await seam${'Rpc'}('`).slice(1);
+  assertEquals(all.length, 5);
+  // crests_awardable has its own test below (it answers by parseAwardable, never throws, and fails towards hidden).
+  const calls = all.filter((c) => !c.startsWith('crests_awardable'));
   assertEquals(calls.length, 4);
   for (const c of calls) assert(/\{[^}]*\berror\b[^}]*\}\s*=\s*$/.test(api.slice(0, api.indexOf(c)).split('\n').slice(-1)[0] ?? '') || c.includes('if (error)'), c.slice(0, 40));
   assert((api.match(/if \(error\)/g) ?? []).length >= 4);
@@ -285,4 +348,28 @@ Deno.test('copy: the new surfaces say only approved words (names, lines and head
   const screen = code('components/crests/CrestsScreen.tsx');
   assert(screen.includes('Wearing'));
   assert(code('app/crests.tsx').includes('<ScreenTitle>Crests</ScreenTitle>'));
+});
+
+Deno.test('Recruiter: the answer is read once per load, fails towards hidden, and reaches every list and count', () => {
+  const api = code('lib/crests/crestApi.ts');
+  const fn = api.slice(api.indexOf('export async function fetchRecruiterAwardable'), api.indexOf('export async function fetchUnrevealedCrests'));
+  assert(fn.includes("seam" + "Rpc('crests_awardable', {})") && fn.includes('{ data, error }') && fn.includes('parseAwardable(data, error)'));
+  assert(fn.includes('catch {') && fn.includes('return false;'), 'a throw is hidden too');
+  const store = code('lib/crests/myCrestsStore.ts');
+  assert(store.includes('Promise.all([fetchMyCrests(), fetchRecruiterAwardable()])'));
+  assert(store.includes('recruiter: false'), 'a new user, and a cleared store, start hidden');
+  // The last answer is REPLACED, never kept: an error on a later read hides Recruiter again (fail towards hidden).
+  assert(store.includes('if (mine) set({ userId, mine, loaded: true, recruiter });'));
+  assert(store.includes('else if (state.recruiter !== recruiter) set({ ...state, recruiter });'));
+  assert(code('app/profile.tsx').includes('crestCountLabel(mine, showRecruiter)'));
+  assert(code('app/crests.tsx').includes('showRecruiter={showRecruiter}'));
+  assert(code('components/crests/CrestsScreen.tsx').includes('collectionGroups(mine, showRecruiter)'));
+  assert(code('components/crests/CrestRevealHost.tsx').includes('crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter)'));
+});
+
+Deno.test('line breaks: the sheet\'s line and its earned date push a lone word out of the last line', () => {
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assertEquals((sheet.match(/lineBreakStrategyIOS="push-out"/g) ?? []).length, 2);
+  assert(sheet.includes('earnedLineDisplay(when)') && sheet.includes('accessibilityLabel={when}'), 'VoiceOver reads the plain line');
+  assert(code('components/crests/CrestRevealHost.tsx').includes('lineBreakStrategyIOS="push-out"'));
 });

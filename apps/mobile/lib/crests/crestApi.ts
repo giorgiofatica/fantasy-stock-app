@@ -6,7 +6,7 @@
  */
 import { seamRpc } from '../game/seamCalls';
 import { parseMyCrests, parseUnrevealed, type MyCrests, type UnrevealedCrest } from './holdings';
-import type { CrestId } from './catalog';
+import { parseAwardable, type CrestId } from './catalog';
 
 /** The caller's collection and the crest they wear. Null when the read failed (the caller keeps what it has). */
 export async function fetchMyCrests(): Promise<MyCrests | null> {
@@ -20,6 +20,20 @@ export async function fetchMyCrests(): Promise<MyCrests | null> {
   } catch (e) {
     console.warn('[crests] get_my_crests threw', e instanceof Error ? e.message : String(e));
     return null;
+  }
+}
+
+/**
+ * Whether Recruiter is shown and counted (`crests_awardable()`): true ONLY when the call answered without an error with an array
+ * containing 'friend_joined'. Any error (the function does not exist until the personal-invites migration ships, so in build 18 it
+ * usually will not), a throw, or any other answer is false: fail towards hidden (the collection counts 20).
+ */
+export async function fetchRecruiterAwardable(): Promise<boolean> {
+  try {
+    const { data, error } = await seamRpc('crests_awardable', {});
+    return parseAwardable(data, error);
+  } catch {
+    return false;
   }
 }
 

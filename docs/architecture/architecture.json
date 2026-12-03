@@ -2,27 +2,59 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "43a7efc5329e8f31471a336452bc83e9d1f626d1",
-    "commitShort": "43a7efc5",
+    "commit": "115ff1821c44e3531a3178cf200d26ee07543170",
+    "commitShort": "115ff182",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.test.ts"
+        "path": "apps/mobile/app/crests.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.ts"
+        "path": "apps/mobile/app/profile.tsx"
       },
       {
-        "code": "A",
-        "path": "supabase/migrations/20261219000000_claims_on_instants.sql"
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestSheet.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestsScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/catalog.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/crestApi.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/crestFixture.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/holdings.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/crests.test.ts"
       }
     ],
-    "timestamp": "2026-12-03T07:36:43Z",
-    "sourceHash": "sha256:1860528616450ef579f4c53ef8812d97169c991d957e2e4adc78528b60d03736",
+    "timestamp": "2026-12-03T07:41:10Z",
+    "sourceHash": "sha256:ed57027f64aba2788fe760b125589ad6fc970c481056d16eb825307b1a795a4f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
@@ -30,7 +62,7 @@
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
     "ageHours": 49.2,
-    "ageDays": 2,
+    "ageDays": 2.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
@@ -26400,6 +26432,21 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.ui.crests.crestApi->pg.crests_awardable",
+      "from": "ui.crests.crestApi",
+      "to": "pg.crests_awardable",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('crests_awardable')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:33"
+      ],
+      "via": [
+        "seamRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.ui.crests.crestApi->pg.get_my_crests",
       "from": "ui.crests.crestApi",
       "to": "pg.get_my_crests",
@@ -26421,7 +26468,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_unrevealed_crests')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:29"
+        "apps/mobile/lib/crests/crestApi.ts:43"
       ],
       "via": [
         "seamRpc"
@@ -26436,7 +26483,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('mark_crests_revealed')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:45"
+        "apps/mobile/lib/crests/crestApi.ts:59"
       ],
       "via": [
         "seamRpc"
@@ -26451,7 +26498,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('set_worn_crest')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:59"
+        "apps/mobile/lib/crests/crestApi.ts:73"
       ],
       "via": [
         "seamRpc"
@@ -31446,7 +31493,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 424,
-    "edges": 1012,
+    "edges": 1013,
     "flows": 7,
     "drift": 46,
     "driftHigh": 3,
@@ -31544,9 +31591,10 @@
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
       "apps/mobile/lib/crests/crestApi.ts:14 -> get_my_crests (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:29 -> get_unrevealed_crests (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:45 -> mark_crests_revealed (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:59 -> set_worn_crest (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:33 -> crests_awardable (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:43 -> get_unrevealed_crests (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:59 -> mark_crests_revealed (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:73 -> set_worn_crest (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",

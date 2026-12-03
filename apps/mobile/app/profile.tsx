@@ -13,7 +13,7 @@ import { profileBackLabel } from '@/lib/shell/profileBack';
 export default function ProfileScreen() {
   const { user, username, signOut } = useSession();
   const [howItWorks, setHowItWorks] = useState(false);
-  const { mine, loaded } = useMyCrests();
+  const { mine, loaded, showRecruiter } = useMyCrests();
   const { from } = useLocalSearchParams<{ from?: string | string[] }>();
   return (
     <AuthScaffold back={{ label: profileBackLabel(from), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}>
@@ -26,7 +26,7 @@ export default function ProfileScreen() {
         onHowItWorks={() => setHowItWorks(true)}
         onSignOut={signOut}
         wornCrest={mine.worn}
-        crestCount={loaded ? crestCountLabel(mine) : null}
+        crestCount={loaded ? crestCountLabel(mine, showRecruiter) : null}
         onCrests={() => router.push('/crests')}
         onDeleteAccount={() => router.push('/delete-account')}
       />

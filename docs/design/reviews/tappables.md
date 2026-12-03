@@ -75,10 +75,10 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SlotBuilder.tsx:197` | ChoiceRow | onPress | `inline: () => pick(c.id)` | fn pick |  |
 | `components/SymbolSearchField.tsx:203` | TouchableOpacity | onPress | `inline: () => handleSelect(item)` | fn handleSelect | `!item.selectable` |
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
-| `components/crests/CrestRevealHost.tsx:106` | Pressable | onPress | `tap` | fn tap |  |
-| `components/crests/CrestSheet.tsx:69` | Button | onPress | `wear` | fn wear |  |
-| `components/crests/CrestSheet.tsx:81` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/crests/CrestsScreen.tsx:64` | Pressable | onPress | `inline: () => show(t.def.id)` | fn show |  |
+| `components/crests/CrestRevealHost.tsx:107` | Pressable | onPress | `tap` | fn tap |  |
+| `components/crests/CrestSheet.tsx:70` | Button | onPress | `wear` | fn wear |  |
+| `components/crests/CrestSheet.tsx:82` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/crests/CrestsScreen.tsx:66` | Pressable | onPress | `inline: () => show(t.def.id)` | fn show |  |
 | `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
 | `components/game/DraftBlockersCard.tsx:134` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |

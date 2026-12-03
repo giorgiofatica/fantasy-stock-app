@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { useSession } from '../SessionProvider';
-import { fetchMyCrests, wearCrest } from './crestApi';
+import { fetchMyCrests, fetchRecruiterAwardable, wearCrest } from './crestApi';
 import { NO_CRESTS, type MyCrests } from './holdings';
 import type { CrestId } from './catalog';
 
@@ -18,9 +18,11 @@ interface State {
   mine: MyCrests;
   /** True once a read for this user has answered. */
   loaded: boolean;
+  /** The server said Recruiter can be earned (`crests_awardable`): show it and count 21. False unless it said so. */
+  recruiter: boolean;
 }
 
-let state: State = { userId: null, mine: NO_CRESTS, loaded: false };
+let state: State = { userId: null, mine: NO_CRESTS, loaded: false, recruiter: false };
 let inflight: { userId: string; promise: Promise<void> } | null = null;
 const listeners = new Set<() => void>();
 
@@ -38,12 +40,15 @@ function subscribe(l: () => void): () => void {
 
 /** Reads the collection for `userId`. Concurrent calls for the same user share one request. */
 export function loadMyCrests(userId: string): Promise<void> {
-  if (state.userId !== userId) set({ userId, mine: NO_CRESTS, loaded: false });
+  if (state.userId !== userId) set({ userId, mine: NO_CRESTS, loaded: false, recruiter: false });
   if (inflight && inflight.userId === userId) return inflight.promise;
   const promise = (async () => {
-    const mine = await fetchMyCrests();
+    const [mine, recruiter] = await Promise.all([fetchMyCrests(), fetchRecruiterAwardable()]);
     // The person may have changed while the read was out: never write one user's answer under another.
-    if (mine && state.userId === userId) set({ userId, mine, loaded: true });
+    if (state.userId !== userId) return;
+    // A failed collection read keeps the last good answer; Recruiter's answer always replaces the last (an error means hidden).
+    if (mine) set({ userId, mine, loaded: true, recruiter });
+    else if (state.recruiter !== recruiter) set({ ...state, recruiter });
   })().finally(() => {
     if (inflight && inflight.userId === userId) inflight = null;
   });
@@ -54,7 +59,12 @@ export function loadMyCrests(userId: string): Promise<void> {
 /** Forget everything (sign-out). */
 export function clearMyCrests(): void {
   inflight = null;
-  set({ userId: null, mine: NO_CRESTS, loaded: false });
+  set({ userId: null, mine: NO_CRESTS, loaded: false, recruiter: false });
+}
+
+/** The store as it is right now, for code that must read it after an await (the reveal host). */
+export function myCrestsSnapshot(): { mine: MyCrests; recruiter: boolean } {
+  return { mine: state.mine, recruiter: state.recruiter };
 }
 
 /** Marks these crests as shown in the held copy, after the server accepted it. */
@@ -69,6 +79,8 @@ export function markRevealedLocally(ids: readonly CrestId[]): void {
 export interface MyCrestsApi {
   mine: MyCrests;
   loaded: boolean;
+  /** Show Recruiter (locked or held) and count 21: only when the server said it can be earned. */
+  showRecruiter: boolean;
   /** Reads again (a reveal just ended, the app came back to the front). */
   refresh: () => Promise<void>;
   /** Wears a held crest; true only if the server accepted it. The worn crest changes here only then. */
@@ -102,5 +114,5 @@ export function useMyCrests(): MyCrestsApi {
 
   // A store for another user (the instant before the effect resets it) is never handed out.
   const own = snapshot.userId === userId;
-  return { mine: own ? snapshot.mine : NO_CRESTS, loaded: own && snapshot.loaded, refresh, wear };
+  return { mine: own ? snapshot.mine : NO_CRESTS, loaded: own && snapshot.loaded, showRecruiter: own && snapshot.recruiter, refresh, wear };
 }

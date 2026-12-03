@@ -13,7 +13,7 @@ import { useSession } from '@/lib/SessionProvider';
 import { crestDef, crestLine, type CrestId } from '@/lib/crests/catalog';
 import { fetchUnrevealedCrests, markCrestsRevealed } from '@/lib/crests/crestApi';
 import { crestsToRevealNow } from '@/lib/crests/holdings';
-import { markRevealedLocally, useMyCrests } from '@/lib/crests/myCrestsStore';
+import { markRevealedLocally, myCrestsSnapshot, useMyCrests } from '@/lib/crests/myCrestsStore';
 import { inlineRevealActive, subscribeInlineReveal } from '@/lib/crests/revealGate';
 
 // Crests: the reveal for a crest earned AFTER the first league (a week won, a draft finished, a title). Mounted once in the tabs
@@ -53,7 +53,8 @@ export function CrestRevealHost() {
     try {
       const unrevealed = await fetchUnrevealedCrests();
       if (!unrevealed) return;
-      const ids = crestsToRevealNow(unrevealed, inLeague);
+      // Recruiter is revealed only while the server says it can be earned (the store's `crests_awardable` answer).
+      const ids = crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter);
       if (ids.length === 0) return;
       // The header and Profile should wear what was just earned by the time the reveal is over.
       await refresh();
@@ -117,7 +118,7 @@ export function CrestRevealHost() {
                 {def.name}
               </Text>
               {line ? (
-                <Text variant="body" tone="secondary" numberOfLines={0} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.centred}>
+                <Text variant="body" tone="secondary" numberOfLines={0} lineBreakStrategyIOS="push-out" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.centred}>
                   {line}
                 </Text>
               ) : null}
