@@ -153,8 +153,19 @@ to both reviewers before it is handed back.
 - The existing `league_invites` policies are not widened. Whether the July policy that
   lets any member mark an invite accepted should be tightened is a separate finding; it is
   noted for the reviewers and is not part of this plan.
-- More codes per league means more valid codes to guess. With ten characters from 32
-  letters and the existing limits on wrong tries, that stays out of reach.
+- More codes per league means more valid codes to guess. A member's code is never
+  shorter or drawn from fewer letters than a league's code is today (ten characters from
+  32 letters). The limits on wrong tries at the invite page cover member codes. The build
+  spec states what limits the join itself has today, and they must cover member codes
+  too; if the join has none, that is said to the reviewers, not left unsaid.
+- **The inviter is never taken from the caller.** A credit's inviter is read on the server
+  from the row of the code that was used. No function takes an inviter's id as an
+  argument. (`join_league_by_code` once took a forgeable user id; CLAUDE.md, Postgres
+  function grants.)
+- **An old code has no owner.** A league's own code, and an old `league_invites` code of
+  kind `invite`, resolve to "no inviter": no credit, and no name on the invite page. They
+  never resolve to the commissioner. A credit to a commissioner comes only from that
+  commissioner's own member code or their takeover link.
 - A manager could make spare accounts to earn Recruiter. It is a crest with no money
   value; this plan does not try to prevent it.
 
