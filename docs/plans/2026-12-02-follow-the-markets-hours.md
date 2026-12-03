@@ -217,6 +217,13 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
 1. **The price source for the added hours**, once workstream 0 has measured what we have.
    This is a money decision and it is the same decision as the feed he picked the kind of
    on 2026-11-18.
+   **Decided 2026-12-03: A, start on what we have.** Overnight, a heavily traded stock
+   takes a live price from its buy and sell quotes; a rarely traded stock shows its last
+   real trade and waits; the week's edges are scored from real trades on every exchange,
+   read after the close. His pick and what he was told with it are in
+   `docs/PRODUCT_RULES.md`, Trading. Still to come before workstream 3 is specified: one
+   measuring run between 4:00 and 9:30 AM Eastern. The full-market feed of 2026-11-18 is
+   still needed before launch.
 2. ~~The scored week.~~ **Decided 2026-12-02: B.** The scored week is the trading hours
    (section 2a). The Planner had recommended otherwise.
 3. **The words and pictures**, as boards from the Design Lead: what the app says when the
