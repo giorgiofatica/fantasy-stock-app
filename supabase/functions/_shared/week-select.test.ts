@@ -11,6 +11,9 @@ import {
   instantAtOrBefore,
   instantBefore,
   selectTargetWeeks,
+  storedWindowIsNominal,
+  storedWindowMatches,
+  storedWindowStale,
   type WeekMatchupRow,
 } from './week-select.ts';
 import { shouldWriteJobStatus, successMessage, workFromMessage } from './job-status.ts';
@@ -153,3 +156,35 @@ Deno.test('B1: placeholder rows never make a week look unscored (scored real row
   assertEquals(selectTargetWeeks(rows, planThrough(1)), []);
 });
 
+
+Deno.test('storedWindowMatches: compares INSTANTS (PostgREST +00:00 vs toISOString Z), both ends, unparseable never matches', () => {
+  const open = new Date('2027-02-01T02:00:00Z'), close = new Date('2027-02-06T01:00:00Z');
+  assert(storedWindowMatches('2027-02-01T02:00:00+00:00', '2027-02-06T01:00:00+00:00', open, close));
+  assert(storedWindowMatches('2027-02-01T02:00:00.000Z', '2027-02-06T01:00:00.000Z', open, close));
+  assert(storedWindowMatches('2027-01-31T21:00:00-05:00', '2027-02-05T20:00:00-05:00', open, close));
+  // One end moved by a minute is a different window.
+  assert(!storedWindowMatches('2027-02-01T02:01:00+00:00', '2027-02-06T01:00:00+00:00', open, close));
+  assert(!storedWindowMatches('2027-02-01T02:00:00+00:00', '2027-02-06T00:59:00+00:00', open, close));
+  // The nominal window (Tue 14:30Z .. Fri 21:00Z) is not the extended cut.
+  assert(!storedWindowMatches('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', open, close));
+  assert(!storedWindowMatches('', '2027-02-06T01:00:00+00:00', open, close));
+  assert(!storedWindowMatches('2027-02-01T02:00:00+00:00', 'garbage', open, close));
+});
+
+Deno.test('storedWindowIsNominal: exactly the draft-completion window (Tuesday 14:30Z .. that Friday 21:00Z)', () => {
+  assert(storedWindowIsNominal('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00'));
+  assert(storedWindowIsNominal('2027-06-08T14:30:00.000Z', '2027-06-11T21:00:00.000Z'));
+  assert(!storedWindowIsNominal('2027-02-02T14:30:00+00:00', '2027-02-12T21:00:00+00:00'), 'end in another week');
+  assert(!storedWindowIsNominal('2027-02-01T14:30:00+00:00', '2027-02-05T21:00:00+00:00'), 'a Monday start');
+  assert(!storedWindowIsNominal('2027-02-02T14:31:00+00:00', '2027-02-05T21:00:00+00:00'));
+  assert(!storedWindowIsNominal('2027-02-01T14:30:00+00:00', '2027-02-05T21:00:00+00:00'));
+  assert(!storedWindowIsNominal('garbage', '2027-02-05T21:00:00+00:00'));
+});
+
+Deno.test('storedWindowStale: only a cut that has since MOVED (neither the cut nor the nominal window)', () => {
+  const open = new Date('2027-02-01T02:00:00Z'), close = new Date('2027-02-06T01:00:00Z'); // an extended cut
+  assert(!storedWindowStale('2027-02-01T02:00:00+00:00', '2027-02-06T01:00:00+00:00', open, close), 'the cut itself');
+  assert(!storedWindowStale('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', open, close), 'nominal: healed as main heals it');
+  assert(storedWindowStale('2027-02-01T14:30:00+00:00', '2027-02-05T21:00:00+00:00', open, close), 'the regular cut, under extended');
+  assert(storedWindowStale('garbage', '2027-02-05T21:00:00+00:00', open, close), 'unreadable fails closed');
+});

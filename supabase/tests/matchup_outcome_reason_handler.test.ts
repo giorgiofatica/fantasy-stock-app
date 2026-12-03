@@ -61,8 +61,11 @@ interface Scenario {
 type Json = any;
 interface Req { method: string; url: URL; body: Json; accept: string }
 
+/** How far back the scored week ends (see matchupRow). One test sets 0 to reach the week-closed guard. */
+let weekAgoMs = 14 * 24 * HOUR;
+
 function matchupRow(s: Scenario): Json {
-  const now = Date.now();
+  const now = Date.now() - weekAgoMs;
   return {
     id: MATCHUP,
     league_id: LEAGUE,
@@ -72,6 +75,9 @@ function matchupRow(s: Scenario): Json {
     team1_gain: null,
     team1_seed: s.seeds?.[0] ?? null,
     team2_seed: s.seeds?.[1] ?? null,
+    // Two weeks back: this fake serves no trading calendar, and since the scored week follows the
+    // window (process-week-results/week-closed.ts) a week whose close cannot be read is scored only
+    // once it is certainly over (its Saturday has begun in New York).
     week_start: new Date(now - 96 * HOUR).toISOString(),
     week_end: new Date(now - 2 * HOUR).toISOString(),
     is_playoff: s.isPlayoff === true,
@@ -288,6 +294,21 @@ Deno.test('playoff_no_opponent is not reachable here: a half-filled playoff row 
   const { patches, body } = await score({ team2: null, isPlayoff: true, seeds: [1, null], a: UP_10, b: null });
   assertEquals(patches.length, 0);
   assertEquals(body.processed, 0);
+});
+
+Deno.test('the real handler never scores a week whose close it cannot read and that is not certainly over', async () => {
+  // week_start three days AHEAD (so its Saturday is ahead too, whatever day the test runs); this fake
+  // serves no trading calendar (the rpc answers null), so the cut cannot be read.
+  weekAgoMs = -7 * 24 * HOUR;
+  try {
+    const { patches, status, body } = await score({ team2: B, a: UP_10, b: UP_HALF });
+    assertEquals(status, 200, JSON.stringify(body));
+    assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 0, 'scored before the close');
+    assertEquals(body.processed, 0);
+    assertEquals((body.skipped ?? []).map((x: Json) => [x.league_id, x.week_number, x.reason]), [[LEAGUE, 2, 'week_window_unknown']]);
+  } finally {
+    weekAgoMs = 14 * 24 * HOUR;
+  }
 });
 
 Deno.test('restore env', () => {

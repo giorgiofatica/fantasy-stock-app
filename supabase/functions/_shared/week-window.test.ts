@@ -7,7 +7,8 @@
  */
 
 import { assertEquals, assertThrows } from 'jsr:@std/assert';
-import { etWallClockToUtc, weekCut, type CalendarSession, type Coverage } from './week-window.ts';
+import { etWallClockToUtc, weekCut, weekMondayOf, weekSurelyOverAt, type CalendarSession, type Coverage } from './week-window.ts';
+import { regularWindows } from './week-window.testkit.ts';
 
 // ===========================================================================
 // etWallClockToUtc — ET wall-clock -> UTC instant, across DST
@@ -91,26 +92,31 @@ Deno.test('etWallClockToUtc: THROWS (not a silent 0) when Intl.DateTimeFormat om
 Deno.test('weekCut: REFUSES with invalid_calendar_data (not a silent Monday-1) when Intl.DateTimeFormat omits the weekday part', () => {
   const sessions = normalWeek('2026-09-28');
   withMissingIntlPart('weekday', () => {
-    const r = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, sessions, WIDE_COVERAGE);
+    const r = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, regularWindows(sessions), WIDE_COVERAGE);
     assertEquals(r, { ok: false, reason: 'invalid_calendar_data' });
   });
 });
 
-Deno.test('weekCut: REFUSES with invalid_calendar_data when Intl.DateTimeFormat omits the hour part (breaks etWallClockToUtc mid-computation)', () => {
-  const sessions = normalWeek('2026-09-28');
+Deno.test('weekCut: does no wall-clock arithmetic of its own — an Intl part set missing the hour cannot touch the cut (its windows come from trading_window_bounds)', () => {
+  // Before the trading-hours switch (pull request 3), weekCut converted open_et/close_et
+  // itself, so a missing 'hour' part broke it mid-computation and it refused. It now
+  // takes each day's window already computed by SQL; only the anchor's ET date and
+  // weekday are read here, so the 'hour' part is never asked for.
+  const windows = regularWindows(normalWeek('2026-09-28')); // built OUTSIDE the stub
+  const expected = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, windows, WIDE_COVERAGE);
   withMissingIntlPart('hour', () => {
-    const r = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, sessions, WIDE_COVERAGE);
-    assertEquals(r, { ok: false, reason: 'invalid_calendar_data' });
+    assertEquals(weekCut(new Date('2026-09-29T14:30:00.000Z'), null, windows, WIDE_COVERAGE), expected);
   });
+  if (!expected.ok) throw new Error('expected ok');
 });
 
 Deno.test('weekCut: fully recovers once Intl.DateTimeFormat is back to normal (the mock doesn\'t leak)', () => {
   const sessions = normalWeek('2026-09-28');
   const anchor = new Date('2026-09-29T14:30:00.000Z');
   withMissingIntlPart('weekday', () => {
-    assertEquals(weekCut(anchor, null, sessions, WIDE_COVERAGE), { ok: false, reason: 'invalid_calendar_data' });
+    assertEquals(weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE), { ok: false, reason: 'invalid_calendar_data' });
   });
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error('expected ok after the mock was restored');
   assertEquals(r.openSessionDate, '2026-09-28');
 });
@@ -144,7 +150,7 @@ Deno.test('weekCut EDT: nominal Tue 2026-09-29 14:30Z anchor (old scheme) -> rea
   // that week resolves to the same cut (see the FIXPOINT test below).
   const sessions = normalWeek('2026-09-28');
   const anchor = new Date('2026-09-29T14:30:00.000Z'); // the OLD nominal fixed-UTC value
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.open.toISOString(), '2026-09-28T13:30:00.000Z', '9:30 AM EDT Monday = 13:30Z');
   assertEquals(r.close.toISOString(), '2026-10-02T20:00:00.000Z', '4:00 PM EDT Friday = 20:00Z');
@@ -155,7 +161,7 @@ Deno.test('weekCut EDT: nominal Tue 2026-09-29 14:30Z anchor (old scheme) -> rea
 Deno.test('weekCut EST: nominal Tue 2026-11-10 14:30Z anchor (old scheme) -> real cut is MONDAY 11-09\'s open, which happens to equal the old nominal clock reading in EST', () => {
   const sessions = normalWeek('2026-11-09');
   const anchor = new Date('2026-11-10T14:30:00.000Z');
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.open.toISOString(), '2026-11-09T14:30:00.000Z', '9:30 AM EST Monday = 14:30Z (same digits as the old Tuesday nominal, different day)');
   assertEquals(r.close.toISOString(), '2026-11-13T21:00:00.000Z');
@@ -164,12 +170,12 @@ Deno.test('weekCut EST: nominal Tue 2026-11-10 14:30Z anchor (old scheme) -> rea
 Deno.test('weekCut FIXPOINT: re-deriving from an already-reconciled cut.open yields the identical cut', () => {
   const sessions = normalWeek('2026-09-28');
   const nominal = new Date('2026-09-29T14:30:00.000Z');
-  const first = weekCut(nominal, null, sessions, WIDE_COVERAGE);
+  const first = weekCut(nominal, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!first.ok) throw new Error('expected ok');
   // Feed the RECONCILED open back in as the new anchor (what a second run, or
   // the Tuesday heal, would read from a matchups row snapshot-week-start
   // already rewrote).
-  const second = weekCut(first.open, null, sessions, WIDE_COVERAGE);
+  const second = weekCut(first.open, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!second.ok) throw new Error('expected ok');
   assertEquals(second.open.getTime(), first.open.getTime());
   assertEquals(second.close.getTime(), first.close.getTime());
@@ -186,7 +192,7 @@ Deno.test('weekCut HOLIDAY MONDAY: MLK 2027-01-18 has no session -> the week cut
     { sessionDate: '2027-01-22', openEt: '09:30', closeEt: '16:00' },
   ];
   const anchor = new Date('2027-01-19T14:30:00.000Z'); // nominal Tue (unchanged by the holiday)
-  const r = weekCut(anchor, null, sessions, { from: '2027-01-01', through: '2027-12-31' });
+  const r = weekCut(anchor, null, regularWindows(sessions), { from: '2027-01-01', through: '2027-12-31' });
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.openSessionDate, '2027-01-19', 'Tuesday is the first session that week');
   assertEquals(r.open.toISOString(), '2027-01-19T14:30:00.000Z');
@@ -202,7 +208,7 @@ Deno.test('weekCut HOLIDAY FRIDAY: Christmas 2026-12-25 has no session -> the we
     // 2026-12-25 (Friday) deliberately absent — Christmas.
   ];
   const anchor = new Date('2026-12-22T14:30:00.000Z'); // nominal Tue that week
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.closeSessionDate, '2026-12-24', 'the week closes on Thursday, the last real session');
   assertEquals(r.close.toISOString(), '2026-12-24T18:00:00.000Z', '1:00 PM ET early close on Christmas Eve');
@@ -217,7 +223,7 @@ Deno.test('weekCut EARLY CLOSE FRIDAY: 2026-11-27 (Black Friday) closes at 1:00 
     { sessionDate: '2026-11-27', openEt: '09:30', closeEt: '13:00' }, // Fri, early close
   ];
   const anchor = new Date('2026-11-24T14:30:00.000Z');
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.closeSessionDate, '2026-11-27');
   assertEquals(r.close.toISOString(), '2026-11-27T18:00:00.000Z', '1:00 PM EST = 18:00Z');
@@ -227,7 +233,7 @@ Deno.test('weekCut FLOOR: league drafted Monday 11:00 AM ET -> week starts Tuesd
   const sessions = normalWeek('2026-09-28'); // Monday 2026-09-28
   const nominalTuesday = new Date('2026-09-29T14:30:00.000Z'); // planSeason always anchors to Tuesday
   const draftInstant = new Date('2026-09-28T15:00:00.000Z'); // Monday 11:00 AM EDT — AFTER Monday's 13:30Z open
-  const r = weekCut(nominalTuesday, draftInstant, sessions, WIDE_COVERAGE);
+  const r = weekCut(nominalTuesday, draftInstant, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.openSessionDate, '2026-09-29', 'Monday\'s own open (13:30Z) is before the floor, so Tuesday\'s is used');
   assertEquals(r.open.toISOString(), '2026-09-29T13:30:00.000Z');
@@ -237,7 +243,7 @@ Deno.test('weekCut FLOOR: league drafted Monday 6:00 AM ET (before open) -> week
   const sessions = normalWeek('2026-09-28');
   const nominalTuesday = new Date('2026-09-29T14:30:00.000Z');
   const draftInstant = new Date('2026-09-28T10:00:00.000Z'); // Monday 6:00 AM EDT — before Monday's open
-  const r = weekCut(nominalTuesday, draftInstant, sessions, WIDE_COVERAGE);
+  const r = weekCut(nominalTuesday, draftInstant, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.openSessionDate, '2026-09-28');
   assertEquals(r.open.toISOString(), '2026-09-28T13:30:00.000Z', 'Monday\'s own open, since the draft was before it');
@@ -247,7 +253,7 @@ Deno.test('weekCut FLOOR: a Tuesday+ draft never binds the floor (weeks 2+ are a
   const sessions = normalWeek('2026-10-05'); // week 2, a week later
   const anchor = new Date('2026-10-06T14:30:00.000Z'); // week 2's nominal Tuesday
   const weekOneDraftInstant = new Date('2026-09-23T15:00:00.000Z'); // long past
-  const r = weekCut(anchor, weekOneDraftInstant, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, weekOneDraftInstant, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error(`expected ok, got ${r.reason}`);
   assertEquals(r.openSessionDate, '2026-10-05', 'the floor never bumps a week that starts well after it — Monday\'s own open is used');
 });
@@ -256,19 +262,19 @@ Deno.test('weekCut NO COVERAGE: refuses rather than guessing (never reads as "no
   const sessions = normalWeek('2026-09-28');
   const anchor = new Date('2026-09-29T14:30:00.000Z');
   const staleCoverage: Coverage = { from: '2026-01-01', through: '2026-09-25' }; // ends before the week
-  const r = weekCut(anchor, null, sessions, staleCoverage);
+  const r = weekCut(anchor, null, regularWindows(sessions), staleCoverage);
   assertEquals(r, { ok: false, reason: 'no_coverage' });
 });
 
 Deno.test('weekCut NO COVERAGE: null coverage (calendar never refreshed) also refuses', () => {
   const sessions = normalWeek('2026-09-28');
   const anchor = new Date('2026-09-29T14:30:00.000Z');
-  const r = weekCut(anchor, null, sessions, null);
+  const r = weekCut(anchor, null, regularWindows(sessions), null);
   assertEquals(r, { ok: false, reason: 'no_coverage' });
 });
 
 Deno.test('weekCut NO SESSIONS IN WEEK: covered range but zero sessions that week -> refuses (defensive, not assumed reachable)', () => {
-  const r = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, [], WIDE_COVERAGE);
+  const r = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, regularWindows([]), WIDE_COVERAGE);
   assertEquals(r, { ok: false, reason: 'no_sessions_in_week' });
 });
 
@@ -276,15 +282,15 @@ Deno.test('weekCut FLOOR BEYOND WEEK: every session\'s open precedes the floor -
   const sessions = normalWeek('2026-09-28');
   const anchor = new Date('2026-09-29T14:30:00.000Z');
   const impossibleFloor = new Date('2026-10-05T00:00:00.000Z'); // after the whole week
-  const r = weekCut(anchor, impossibleFloor, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, impossibleFloor, regularWindows(sessions), WIDE_COVERAGE);
   assertEquals(r, { ok: false, reason: 'floor_beyond_week' });
 });
 
 Deno.test('weekCut: the anchor can be ANY instant within the week (Tuesday, Wednesday, or the reconciled Monday open) and still resolves the same week', () => {
   const sessions = normalWeek('2026-09-28');
-  const viaTuesday = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, sessions, WIDE_COVERAGE);
-  const viaWednesday = weekCut(new Date('2026-09-30T18:00:00.000Z'), null, sessions, WIDE_COVERAGE);
-  const viaFriday = weekCut(new Date('2026-10-02T15:00:00.000Z'), null, sessions, WIDE_COVERAGE);
+  const viaTuesday = weekCut(new Date('2026-09-29T14:30:00.000Z'), null, regularWindows(sessions), WIDE_COVERAGE);
+  const viaWednesday = weekCut(new Date('2026-09-30T18:00:00.000Z'), null, regularWindows(sessions), WIDE_COVERAGE);
+  const viaFriday = weekCut(new Date('2026-10-02T15:00:00.000Z'), null, regularWindows(sessions), WIDE_COVERAGE);
   if (!viaTuesday.ok || !viaWednesday.ok || !viaFriday.ok) throw new Error('expected all ok');
   assertEquals(viaTuesday.open.getTime(), viaWednesday.open.getTime());
   assertEquals(viaTuesday.open.getTime(), viaFriday.open.getTime());
@@ -298,8 +304,37 @@ Deno.test('weekCut: sessions outside the week are ignored even if present in the
     ...normalWeek('2026-10-05'), // the NEXT week — must not leak in
   ];
   const anchor = new Date('2026-09-29T14:30:00.000Z');
-  const r = weekCut(anchor, null, sessions, WIDE_COVERAGE);
+  const r = weekCut(anchor, null, regularWindows(sessions), WIDE_COVERAGE);
   if (!r.ok) throw new Error('expected ok');
   assertEquals(r.openSessionDate, '2026-09-28', 'Monday\'s open — not leaked from the prior or next week\'s sessions');
   assertEquals(r.closeSessionDate, '2026-10-02');
+});
+
+// ---------------------------------------------------------------------------
+// Which calendar week an instant belongs to (trading-hours switch, PR 3)
+// ---------------------------------------------------------------------------
+
+Deno.test('weekMondayOf: Monday..Saturday map to that week\'s Monday; a SUNDAY maps to the NEXT Monday (ET dates)', () => {
+  // Week of Mon 2027-02-01 (EST).
+  for (const d of ['2027-02-01', '2027-02-02', '2027-02-03', '2027-02-04', '2027-02-05', '2027-02-06']) {
+    for (const t of ['00:00', '12:00', '23:59']) assertEquals(weekMondayOf(etWallClockToUtc(d, t)), '2027-02-01', `${d} ${t}`);
+  }
+  // Sunday is the eve of the week a longer window opens on, never the tail of the week before.
+  assertEquals(weekMondayOf(etWallClockToUtc('2027-01-31', '00:00')), '2027-02-01');
+  assertEquals(weekMondayOf(etWallClockToUtc('2027-01-31', '21:00')), '2027-02-01');
+  assertEquals(weekMondayOf(etWallClockToUtc('2027-02-07', '20:59')), '2027-02-08');
+  // Judged in New York, not UTC: Sun 2027-02-07 23:30 ET is already Monday in UTC; Sat 2027-02-06
+  // 21:00 ET is Sunday in UTC. Both by their ET date.
+  assertEquals(weekMondayOf(new Date('2027-02-08T04:30:00Z')), '2027-02-08');
+  assertEquals(weekMondayOf(new Date('2027-02-07T02:00:00Z')), '2027-02-01');
+  // Across both clock changes.
+  assertEquals(weekMondayOf(etWallClockToUtc('2027-03-14', '21:00')), '2027-03-15');
+  assertEquals(weekMondayOf(etWallClockToUtc('2027-11-07', '21:00')), '2027-11-08');
+});
+
+Deno.test('weekSurelyOverAt: Saturday 00:00 in New York after the week\'s Friday, whatever the anchor in the week', () => {
+  assertEquals(weekSurelyOverAt(new Date('2027-02-02T14:30:00Z')).toISOString(), '2027-02-06T05:00:00.000Z'); // EST
+  assertEquals(weekSurelyOverAt(new Date('2027-06-08T13:30:00Z')).toISOString(), '2027-06-12T04:00:00.000Z'); // EDT
+  // A Sunday anchor belongs to the week after.
+  assertEquals(weekSurelyOverAt(etWallClockToUtc('2027-01-31', '21:00')).toISOString(), '2027-02-06T05:00:00.000Z');
 });

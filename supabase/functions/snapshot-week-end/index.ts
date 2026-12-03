@@ -5,10 +5,13 @@ import {
 } from './close.ts';
 import { retryAttemptFrom } from '../_shared/retry-attempt.ts';
 import { checkSnapshotReads, matchupParticipants, snapshotHoldings } from '../_shared/snapshot-holdings.ts';
-import type { CalendarSession, Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import { fetchTradingCalendar } from '../_shared/trading-calendar.ts';
+import { countNotDue, newWeekRunTally, weekRunSummary } from '../_shared/week-run-summary.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import { IN_SEASON_STATUSES, SNAPSHOT_DRAFT_STATUS, isInSeasonLeague } from '../_shared/snapshot-league-scope.ts';
-import { instantAtOrBefore, instantBefore, instantMs, isScoredWeek, selectTargetWeeks, type WeekMatchupRow } from '../_shared/week-select.ts';
+import {
+  instantAtOrBefore, instantBefore, instantMs, isScoredWeek, selectTargetWeeks, storedWindowStale, type WeekMatchupRow,
+} from '../_shared/week-select.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { weekEndBaselineGate } from '../_shared/baseline.ts';
@@ -84,35 +87,11 @@ function isAuthorized(req: Request): boolean {
   return constantTimeEqual(providedKey, expectedKey);
 }
 
-// Fetch every market_calendar row plus the single market_calendar_coverage
-// row, ONCE per invocation (not per league). Same shape and rationale as
-// snapshot-week-start's own copy — kept local rather than shared, matching
-// this codebase's existing convention for small per-function IO helpers
-// (the price fetch, by contrast, IS shared: ../_shared/week-price.ts).
-async function fetchMarketCalendar(
-  supabase: any,
-): Promise<{ sessions: CalendarSession[]; coverage: MarketCalendarCoverage | null; error: unknown }> {
-  const [sessionsRes, coverageRes] = await Promise.all([
-    supabase.from('market_calendar').select('session_date, open_et, close_et', { count: 'exact' }),
-    supabase.from('market_calendar_coverage').select('covered_from, covered_through').maybeSingle(),
-  ]);
-  if (sessionsRes.error || coverageRes.error) {
-    return { sessions: [], coverage: null, error: sessionsRes.error ?? coverageRes.error };
-  }
-  // A truncated calendar would silently mis-cut the open (PostgREST max-rows): refuse.
-  if (typeof sessionsRes.count === 'number' && (sessionsRes.data ?? []).length < sessionsRes.count) {
-    return { sessions: [], coverage: null, error: new Error(`market_calendar read truncated: ${(sessionsRes.data ?? []).length} of ${sessionsRes.count}`) };
-  }
-  const sessions: CalendarSession[] = (sessionsRes.data ?? []).map((r: any) => ({
-    sessionDate: r.session_date,
-    openEt: String(r.open_et).slice(0, 5),
-    closeEt: String(r.close_et).slice(0, 5),
-  }));
-  const coverage: MarketCalendarCoverage | null = coverageRes.data
-    ? { from: coverageRes.data.covered_from, through: coverageRes.data.covered_through }
-    : null;
-  return { sessions, coverage, error: null };
-}
+// The calendar (every trading day, its regular session and its trading window
+// under the schedule in force) and coverage are read ONCE per invocation through
+// ../_shared/trading-calendar.ts (fetchTradingCalendar): one statement over
+// public.trading_calendar_windows(), so the week's cut follows the same window
+// the trade gate reads (trading-hours switch, pull request 3).
 
 // Schedule a retry via the database function
 // Returns true only if the retry was actually scheduled.
@@ -301,11 +280,11 @@ Deno.serve(async (req) => {
     body: async (): Promise<JobRun<Response>> => {
     // 0. Read the market calendar ONCE for this whole run — see
     //    snapshot-week-start's identical step for the full rationale.
-    const { sessions: marketCalendarSessions, coverage: marketCalendarCoverage, error: calendarErr } =
-      await fetchMarketCalendar(supabase);
+    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, error: calendarErr } =
+      await fetchTradingCalendar(supabase);
     if (calendarErr) {
-      console.error('Failed to read market_calendar:', calendarErr);
-      throw new Error(`Failed to read market_calendar: ${(calendarErr as any).message ?? calendarErr}`);
+      console.error('Failed to read the trading calendar:', calendarErr);
+      throw new Error(`Failed to read the trading calendar: ${(calendarErr as any).message ?? calendarErr}`);
     }
 
     // 1. Find all active matchup leagues and their current week
@@ -349,6 +328,9 @@ Deno.serve(async (req) => {
     // S8: target weeks come from each league's matchups and their CLOSE windows,
     // NOT from leagues.current_week. Read PER LEAGUE (S2, see readLeagueMatchupRows).
     const planNow = new Date();
+    // What this firing found, for its status message: "not yet due" (from the cut
+    // alone) is a different answer from "already complete" (the per-participant gate).
+    const tally = newWeekRunTally();
     const targets: Array<{ leagueId: string; week: number }> = [];
     for (const league of leagues) {
       let rows: WeekMatchupRow[];
@@ -362,7 +344,7 @@ Deno.serve(async (req) => {
         continue;
       }
       for (const week of selectTargetWeeks(rows, (anchor, floor) =>
-        planCloseWindow(planNow, anchor, floor, marketCalendarSessions, marketCalendarCoverage))) {
+        countNotDue(tally, planCloseWindow(planNow, anchor, floor, marketCalendarWindows, marketCalendarCoverage)))) {
         targets.push({ leagueId: league.id, week });
       }
     }
@@ -402,15 +384,17 @@ Deno.serve(async (req) => {
       // Floor over REAL matchups only: a placeholder playoff row must not move the floor.
       const floorMs = Math.min(...matchups.filter((m: any) => m.team1_user_id).map((m: any) => instantMs(m.created_at)));
       const windowFloor = Number.isFinite(floorMs) ? new Date(floorMs) : null;
-      const windowPlan = planCloseWindow(new Date(), windowAnchor, windowFloor, marketCalendarSessions, marketCalendarCoverage);
+      const windowPlan = planCloseWindow(new Date(), windowAnchor, windowFloor, marketCalendarWindows, marketCalendarCoverage);
       if (windowPlan.action === 'not_due') {
         console.log(`League ${leagueId} week ${currentWeek}: not due yet (this week hasn't really closed), skipping`);
+        tally.notDue++;
         continue;
       }
       if (windowPlan.action === 'refuse') {
         // B1c: a refused window on a fully SCORED week is history, not a gap. Skip it.
         if (isScoredWeek(matchups)) {
           console.log(`League ${leagueId} week ${currentWeek}: scored past week, window refused (${windowPlan.reason}) — skipping`);
+          tally.scoredPast++;
           results.push({ leagueId, week: currentWeek, updated: 0, newSnapshots: 0, skipped: 'scored_past_window' });
           continue;
         }
@@ -529,15 +513,36 @@ Deno.serve(async (req) => {
 
       if (coverage === 'complete') {
         console.log(`League ${leagueId} week ${currentWeek}: already fully closed, skipping`);
+        tally.complete++;
         continue;
       }
 
       if (coverage === 'none_expected') {
         console.log(`League ${leagueId} week ${currentWeek}: nothing held and no rows — nothing to close`);
+        tally.nothingExpected++;
         continue;
       }
       // 'incomplete' falls through — INCLUDING the partial state the old guard
       // misread as done. Healing writes only what is missing.
+
+      // S12 (audit): never close a league-week against a cut that is not its stored
+      // window. snapshot-week-start rewrites the stored window to the cut before the
+      // week's first snapshot, so they differ only if the cut moved afterwards (the
+      // schedule in force changed under this week, or the calendar was corrected).
+      // Closing at THIS cut while process-week-results scores the stored window would
+      // measure one week two ways. Refused loudly (retry, then 'failed'), never silent.
+      // A NOMINAL stored window (never a cut, so it cannot have moved) is healed as main
+      // heals it (../_shared/week-select.ts storedWindowStale).
+      if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close)) {
+        anyIncomplete = true;
+        console.error(
+          `ABORT league ${leagueId} week ${currentWeek}: stored window ${matchups[0].week_start} .. ${matchups[0].week_end} ` +
+          `is not the cut ${windowPlan.open.toISOString()} .. ${windowPlan.close.toISOString()} — refusing to close ` +
+          `against a stale window; a person must decide (the schedule or calendar changed under this week).`,
+        );
+        results.push({ leagueId, week: currentWeek, updated: 0, newSnapshots: 0, incomplete: true, windowRefused: 'stored_window_stale' });
+        continue;
+      }
 
       // 6. Fetch official closing prices for all symbols
       let prices = new Map<string, number>();
@@ -663,7 +668,7 @@ Deno.serve(async (req) => {
         };
       }
     } else {
-      outcome = { status: 'success', attempt: retryAttempt, work: totalUpdates + totalNewSnapshots };
+      outcome = { status: 'success', attempt: retryAttempt, work: totalUpdates + totalNewSnapshots, message: weekRunSummary('close', tally) };
     }
 
     return {

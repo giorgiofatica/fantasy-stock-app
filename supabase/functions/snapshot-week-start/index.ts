@@ -11,10 +11,13 @@ import {
 } from './plan.ts';
 import { retryAttemptFrom } from '../_shared/retry-attempt.ts';
 import { checkSnapshotReads, matchupParticipants, snapshotHoldings } from '../_shared/snapshot-holdings.ts';
-import type { CalendarSession, Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import { fetchTradingCalendar } from '../_shared/trading-calendar.ts';
+import { countNotDue, newWeekRunTally, weekRunSummary } from '../_shared/week-run-summary.ts';
 import { IN_SEASON_STATUSES, SNAPSHOT_DRAFT_STATUS, isInSeasonLeague } from '../_shared/snapshot-league-scope.ts';
 import { classifyCloseCoverage } from '../snapshot-week-end/close.ts';
-import { instantAtOrBefore, instantBefore, instantMs, isScoredWeek, selectTargetWeeks, type WeekMatchupRow } from '../_shared/week-select.ts';
+import {
+  instantAtOrBefore, instantBefore, instantMs, isScoredWeek, selectTargetWeeks, storedWindowStale, type WeekMatchupRow,
+} from '../_shared/week-select.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
@@ -113,34 +116,11 @@ function isAuthorized(req: Request): boolean {
 // fetched once below as marketCalendarSessions/marketCalendarCoverage)
 // replaces it for every league.
 
-// Fetch every market_calendar row plus the single market_calendar_coverage
-// row, ONCE per invocation (not per league — the calendar isn't
-// league-specific). ~97 days of sessions per refresh-market-calendar's own
-// LOOKBACK/LOOKAHEAD window, so this is a small, cheap read.
-async function fetchMarketCalendar(
-  supabase: any,
-): Promise<{ sessions: CalendarSession[]; coverage: MarketCalendarCoverage | null; error: unknown }> {
-  const [sessionsRes, coverageRes] = await Promise.all([
-    supabase.from('market_calendar').select('session_date, open_et, close_et', { count: 'exact' }),
-    supabase.from('market_calendar_coverage').select('covered_from, covered_through').maybeSingle(),
-  ]);
-  if (sessionsRes.error || coverageRes.error) {
-    return { sessions: [], coverage: null, error: sessionsRes.error ?? coverageRes.error };
-  }
-  // A truncated calendar would silently mis-cut the open (PostgREST max-rows): refuse.
-  if (typeof sessionsRes.count === 'number' && (sessionsRes.data ?? []).length < sessionsRes.count) {
-    return { sessions: [], coverage: null, error: new Error(`market_calendar read truncated: ${(sessionsRes.data ?? []).length} of ${sessionsRes.count}`) };
-  }
-  const sessions: CalendarSession[] = (sessionsRes.data ?? []).map((r: any) => ({
-    sessionDate: r.session_date,
-    openEt: String(r.open_et).slice(0, 5), // Postgres TIME -> 'HH:MM:SS'; weekCut wants 'HH:MM'
-    closeEt: String(r.close_et).slice(0, 5),
-  }));
-  const coverage: MarketCalendarCoverage | null = coverageRes.data
-    ? { from: coverageRes.data.covered_from, through: coverageRes.data.covered_through }
-    : null;
-  return { sessions, coverage, error: null };
-}
+// The calendar (every trading day, its regular session and its trading window
+// under the schedule in force) and coverage are read ONCE per invocation through
+// ../_shared/trading-calendar.ts (fetchTradingCalendar): one statement over
+// public.trading_calendar_windows(), so the week's cut follows the same window
+// the trade gate reads (trading-hours switch, pull request 3).
 
 // Schedule a retry via the database function
 // Returns true only if the retry was actually scheduled.
@@ -265,7 +245,7 @@ async function handleReprice(
   alpacaSecret: string,
 ): Promise<Response> {
   if (!alpacaKey || !alpacaSecret) return json({ error: 'Alpaca credentials not configured' }, 500);
-  const { sessions, coverage, error: calendarErr } = await fetchMarketCalendar(supabase);
+  const { windows, coverage, error: calendarErr } = await fetchTradingCalendar(supabase);
   if (calendarErr) return json({ error: 'market_calendar read failed' }, 500);
 
   let leaguesQuery = supabase
@@ -293,14 +273,14 @@ async function handleReprice(
       continue;
     }
     const weeks = selectTargetWeeks(rows, (anchor, floor, storedStart, storedEnd) =>
-      planWeekWindow(now, anchor, floor, sessions, coverage, storedStart, storedEnd, 0));
+      planWeekWindow(now, anchor, floor, windows, coverage, storedStart, storedEnd, 0));
     for (const week of weeks) {
       const weekRows = rows.filter((r) => r.week_number === week && r.team1_user_id);
       if (weekRows.length === 0) continue;
       const floorMs = Math.min(...weekRows.map((r) => instantMs(r.created_at)));
       const plan = planWeekWindow(
         now, new Date(instantMs(weekRows[0].week_start)), Number.isFinite(floorMs) ? new Date(floorMs) : null,
-        sessions, coverage, weekRows[0].week_start, weekRows[0].week_end, 1,
+        windows, coverage, weekRows[0].week_start, weekRows[0].week_end, 1,
       );
       if (plan.action !== 'proceed') {
         leagueWeeks.push({ league_id: league.id, name: league.name, week, status: `window_${plan.action}` });
@@ -314,6 +294,11 @@ async function handleReprice(
       }
       if (now.getTime() >= plan.close.getTime()) {
         leagueWeeks.push({ league_id: league.id, name: league.name, week, status: 'week_closed' });
+        continue;
+      }
+      // S12, as in the run: never re-price a week whose stored window is no longer the cut.
+      if (storedWindowStale(weekRows[0].week_start, weekRows[0].week_end, plan.open, plan.close)) {
+        leagueWeeks.push({ league_id: league.id, name: league.name, week, status: 'stored_window_stale' });
         continue;
       }
       const { data: snapRows, error: snapErr, count } = await supabase
@@ -477,11 +462,11 @@ Deno.serve(async (req) => {
     //    needs the calendar aborts this run and retries — never silently
     //    default to "no trading days" (CLAUDE.md "success signals" #1), which
     //    is exactly what the OLD Alpaca-/v2/calendar check risked on a 401.
-    const { sessions: marketCalendarSessions, coverage: marketCalendarCoverage, error: calendarErr } =
-      await fetchMarketCalendar(supabase);
+    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, error: calendarErr } =
+      await fetchTradingCalendar(supabase);
     if (calendarErr) {
-      console.error('Failed to read market_calendar:', calendarErr);
-      throw new Error(`Failed to read market_calendar: ${(calendarErr as any).message ?? calendarErr}`);
+      console.error('Failed to read the trading calendar:', calendarErr);
+      throw new Error(`Failed to read the trading calendar: ${(calendarErr as any).message ?? calendarErr}`);
     }
 
     // 1. Find all active matchup leagues and their current week
@@ -547,6 +532,9 @@ Deno.serve(async (req) => {
     // S8: the target weeks come from each league's matchups and their windows,
     // NOT from leagues.current_week. Read PER LEAGUE (S2, see readLeagueMatchupRows).
     const planNow = new Date();
+    // What this firing found, for its status message: "not yet due" (from the cut
+    // alone) is a different answer from "already complete" (the per-participant gate).
+    const tally = newWeekRunTally();
     const targets: Array<{ leagueId: string; week: number }> = [];
     for (const league of leagues) {
       let rows: WeekMatchupRow[];
@@ -560,7 +548,7 @@ Deno.serve(async (req) => {
         continue;
       }
       for (const week of selectTargetWeeks(rows, (anchor, floor, storedStart, storedEnd) =>
-        planWeekWindow(planNow, anchor, floor, marketCalendarSessions, marketCalendarCoverage, storedStart, storedEnd, 0))) {
+        countNotDue(tally, planWeekWindow(planNow, anchor, floor, marketCalendarWindows, marketCalendarCoverage, storedStart, storedEnd, 0)))) {
         targets.push({ leagueId: league.id, week });
       }
     }
@@ -617,11 +605,12 @@ Deno.serve(async (req) => {
       // reads, mirroring the existing "no Alpaca call for a complete league"
       // discipline one step earlier.
       const earlyWindowPlan = planWeekWindow(
-        new Date(), windowAnchor, windowFloor, marketCalendarSessions, marketCalendarCoverage,
+        new Date(), windowAnchor, windowFloor, marketCalendarWindows, marketCalendarCoverage,
         storedWeekStartIso, storedWeekEndIso, 0,
       );
       if (earlyWindowPlan.action === 'not_due') {
         console.log(`League ${leagueId} week ${currentWeek}: not due yet (this week's real open hasn't happened), skipping`);
+        tally.notDue++;
         results.push({ leagueId, week: currentWeek, skipped: 'not_due' });
         continue;
       }
@@ -629,6 +618,7 @@ Deno.serve(async (req) => {
         // B1c: a refused window on a fully SCORED week is history, not a gap. Skip it.
         if (isScoredWeek(matchups)) {
           console.log(`League ${leagueId} week ${currentWeek}: scored past week, window refused (${earlyWindowPlan.reason}) — skipping`);
+          tally.scoredPast++;
           results.push({ leagueId, week: currentWeek, skipped: 'scored_past_window' });
           continue;
         }
@@ -686,7 +676,7 @@ Deno.serve(async (req) => {
       // action away from 'proceed' — 'not_due' only ever gets LESS true as
       // time passes — but handled defensively rather than assumed.
       const windowPlan = planWeekWindow(
-        new Date(), windowAnchor, windowFloor, marketCalendarSessions, marketCalendarCoverage,
+        new Date(), windowAnchor, windowFloor, marketCalendarWindows, marketCalendarCoverage,
         storedWeekStartIso, storedWeekEndIso, existingSnapshots.length,
       );
       if (windowPlan.action !== 'proceed') {
@@ -761,6 +751,7 @@ Deno.serve(async (req) => {
       if (existingSnapshots.some((r: any) => r.week_end_price != null)) {
         if (classifyCloseCoverage(userHoldings, existingSnapshots) === 'complete') {
           console.log(`League ${leagueId} week ${currentWeek}: already fully closed, skipping week-start snapshot`);
+          tally.complete++;
           results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: coveredUserIds.size, skipped: 'already_end_priced' });
           continue;
         }
@@ -775,12 +766,33 @@ Deno.serve(async (req) => {
       // marker says so (S9: zero rows alone cannot tell this apart from "never ran").
       if (coverage === 'none_expected') {
         console.log(`No holdings to snapshot for league ${leagueId} week ${currentWeek}, skipping`);
+        tally.nothingExpected++;
         results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: 0, skipped: 'no_holdings' });
         continue;
       }
       if (coverage === 'complete') {
         console.log(`Snapshots already COMPLETE for league ${leagueId} week ${currentWeek} (${coveredUserIds.size} participants), skipping`);
+        tally.complete++;
         results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: coveredUserIds.size, skipped: 'already_complete' });
+        continue;
+      }
+
+      // S12 (audit): never heal into a league-week whose stored window is not the
+      // cut. Rows already exist (so the window was not rewritten this run) and the
+      // cut has moved since they were written: the schedule in force changed under
+      // this week, or the calendar was corrected. Writing the missing participants
+      // at THIS cut's open would pair them with a different week than the stored one
+      // every other reader uses. Refused loudly (retry, then 'failed'), never silent.
+      // A NOMINAL stored window (never a cut, so it cannot have moved) is healed as main
+      // heals it (../_shared/week-select.ts storedWindowStale).
+      if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close)) {
+        anyIncomplete = true;
+        console.error(
+          `ABORT league ${leagueId} week ${currentWeek}: stored window ${storedWeekStartIso} .. ${storedWeekEndIso} ` +
+          `is not the cut ${windowPlan.open.toISOString()} .. ${windowPlan.close.toISOString()} and rows already exist — ` +
+          `refusing to heal against a stale window; a person must decide (the schedule or calendar changed under this week).`,
+        );
+        results.push({ leagueId, week: currentWeek, incomplete: true, windowRefused: 'stored_window_stale' });
         continue;
       }
 
@@ -917,7 +929,7 @@ Deno.serve(async (req) => {
     // Terminal success. work = snapshots written; a run that wrote none is a no-op
     // the same-day rule will not let overwrite an earlier run's evidence.
     return {
-      outcome: { status: 'success', attempt: retryAttempt, work: totalSnapshots },
+      outcome: { status: 'success', attempt: retryAttempt, work: totalSnapshots, message: weekRunSummary('open', tally) },
       response: json({
         message: 'Snapshot complete',
         totalSnapshots,

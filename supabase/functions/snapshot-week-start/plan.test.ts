@@ -32,6 +32,7 @@ import {
 } from './plan.ts';
 import { matchupParticipants, snapshotHoldings } from '../_shared/snapshot-holdings.ts';
 import type { CalendarSession, Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import { regularWindows } from '../_shared/week-window.testkit.ts';
 
 // Small builders to keep the intent of each case legible.
 const holdings = (...pairs: [string, number][]): Holding[] =>
@@ -376,13 +377,13 @@ const NOMINAL_ANCHOR = new Date('2026-09-29T14:30:00.000Z'); // old fixed-UTC Tu
 
 Deno.test('planWeekWindow: now before this week\'s real open -> not_due (replaces the old holiday/day-of-week branch)', () => {
   const beforeOpen = new Date('2026-09-28T12:00:00.000Z'); // before Monday's 13:30Z open
-  const r = planWeekWindow(beforeOpen, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE, '', '', 0);
+  const r = planWeekWindow(beforeOpen, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE, '', '', 0);
   assertEquals(r, { action: 'not_due' });
 });
 
 Deno.test('planWeekWindow: now at/after the real open -> proceed, with the real (not nominal) open/close', () => {
   const afterOpen = new Date('2026-09-28T13:30:00.000Z'); // exactly Monday's open
-  const r = planWeekWindow(afterOpen, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE, '', '', 0);
+  const r = planWeekWindow(afterOpen, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE, '', '', 0);
   if (r.action !== 'proceed') throw new Error(`expected proceed, got ${r.action}`);
   assertEquals(r.open.toISOString(), '2026-09-28T13:30:00.000Z');
   assertEquals(r.close.toISOString(), '2026-10-02T20:00:00.000Z');
@@ -392,14 +393,14 @@ Deno.test('planWeekWindow: now at/after the real open -> proceed, with the real 
 Deno.test('planWeekWindow: cut failure (no calendar coverage) -> refuse, not not_due — an operational gap, not "nothing to do"', () => {
   const now = new Date('2026-09-29T15:00:00.000Z');
   const staleCoverage: MarketCalendarCoverage = { from: '2026-01-01', through: '2026-09-20' };
-  const r = planWeekWindow(now, NOMINAL_ANCHOR, null, NORMAL_WEEK, staleCoverage, '', '', 0);
+  const r = planWeekWindow(now, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), staleCoverage, '', '', 0);
   assertEquals(r, { action: 'refuse', reason: 'no_coverage' });
 });
 
 Deno.test('planWeekWindow: REWRITE — zero existing snapshots, stored window differs from the cut -> rewrite: true', () => {
   const now = new Date('2026-09-28T14:00:00.000Z');
   const r = planWeekWindow(
-    now, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE,
+    now, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     /* storedWeekStartIso */ '2026-09-29T14:30:00.000Z', // the OLD nominal value
     /* storedWeekEndIso   */ '2026-10-02T21:00:00.000Z',
     /* existingSnapshotCount */ 0,
@@ -414,7 +415,7 @@ Deno.test('planWeekWindow: PROTECTED WEEK — existingSnapshotCount > 0 -> rewri
   // NEVER be re-windowed, no matter how many times this runs again.
   const now = new Date('2026-09-28T14:00:00.000Z');
   const r = planWeekWindow(
-    now, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE,
+    now, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     '2026-09-29T14:30:00.000Z', '2026-10-02T21:00:00.000Z',
     /* existingSnapshotCount */ 1,
   );
@@ -429,7 +430,7 @@ Deno.test('planWeekWindow: PROTECTED WEEK — existingSnapshotCount > 0 -> rewri
 Deno.test('planWeekWindow: already matches the stored window -> rewrite: false (idempotent no-op, not just protected)', () => {
   const now = new Date('2026-09-28T14:00:00.000Z');
   const r = planWeekWindow(
-    now, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE,
+    now, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     '2026-09-28T13:30:00.000Z', '2026-10-02T20:00:00.000Z', // already the real cut
     0,
   );
@@ -440,7 +441,7 @@ Deno.test('planWeekWindow: already matches the stored window -> rewrite: false (
 Deno.test('planWeekWindow FIXPOINT: a second run anchored on the already-rewritten values never re-triggers a rewrite', () => {
   const now = new Date('2026-09-29T15:00:00.000Z'); // Tuesday heal run
   const firstRun = planWeekWindow(
-    new Date('2026-09-28T14:00:00.000Z'), NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE,
+    new Date('2026-09-28T14:00:00.000Z'), NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     '2026-09-29T14:30:00.000Z', '2026-10-02T21:00:00.000Z', 0,
   );
   if (firstRun.action !== 'proceed' || !firstRun.rewrite) throw new Error('expected a rewrite on the first run');
@@ -448,7 +449,7 @@ Deno.test('planWeekWindow FIXPOINT: a second run anchored on the already-rewritt
   // Simulate index.ts having applied the rewrite: the stored columns AND the
   // anchor for the next run are now firstRun's own open/close.
   const secondRun = planWeekWindow(
-    now, firstRun.open, null, NORMAL_WEEK, WIDE_COVERAGE,
+    now, firstRun.open, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     firstRun.open.toISOString(), firstRun.close.toISOString(),
     /* existingSnapshotCount */ 1, // Monday's run wrote at least one row
   );
@@ -461,11 +462,11 @@ Deno.test('planWeekWindow FIXPOINT: a second run anchored on the already-rewritt
 Deno.test('planWeekWindow FLOOR: a league drafted Monday 11 AM ET (after Monday\'s open) starts Tuesday, and is due only from Tuesday\'s open', () => {
   const draftInstant = new Date('2026-09-28T15:00:00.000Z'); // Monday 11 AM EDT
   const beforeTuesdayOpen = new Date('2026-09-29T13:00:00.000Z'); // Tue 9:00 AM EDT
-  const r1 = planWeekWindow(beforeTuesdayOpen, NOMINAL_ANCHOR, draftInstant, NORMAL_WEEK, WIDE_COVERAGE, '', '', 0);
+  const r1 = planWeekWindow(beforeTuesdayOpen, NOMINAL_ANCHOR, draftInstant, regularWindows(NORMAL_WEEK), WIDE_COVERAGE, '', '', 0);
   assertEquals(r1, { action: 'not_due' });
 
   const atTuesdayOpen = new Date('2026-09-29T13:30:00.000Z');
-  const r2 = planWeekWindow(atTuesdayOpen, NOMINAL_ANCHOR, draftInstant, NORMAL_WEEK, WIDE_COVERAGE, '', '', 0);
+  const r2 = planWeekWindow(atTuesdayOpen, NOMINAL_ANCHOR, draftInstant, regularWindows(NORMAL_WEEK), WIDE_COVERAGE, '', '', 0);
   if (r2.action !== 'proceed') throw new Error(`expected proceed, got ${r2.action}`);
   assertEquals(r2.openSessionDate, '2026-09-29');
 });
@@ -473,7 +474,7 @@ Deno.test('planWeekWindow FLOOR: a league drafted Monday 11 AM ET (after Monday\
 Deno.test('planWeekWindow S4: a stored window in PostgREST +00:00 form that equals the cut does NOT rewrite (no re-window every run)', () => {
   const now = new Date('2026-10-01T00:00:00.000Z');
   const r = planWeekWindow(
-    now, NOMINAL_ANCHOR, null, NORMAL_WEEK, WIDE_COVERAGE,
+    now, NOMINAL_ANCHOR, null, regularWindows(NORMAL_WEEK), WIDE_COVERAGE,
     '2026-09-28T13:30:00+00:00', '2026-10-02T20:00:00+00:00', 5,
   );
   assert(r.action === 'proceed');

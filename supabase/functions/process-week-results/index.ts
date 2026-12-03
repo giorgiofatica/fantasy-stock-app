@@ -49,6 +49,8 @@ import {
   type RpcResult,
   type TransitionLeague,
 } from './season-transition.ts';
+import { fetchTradingCalendar } from '../_shared/trading-calendar.ts';
+import { decideWeekClosed } from './week-closed.ts';
 
 /**
  * Process Weekly Matchup Results
@@ -577,10 +579,44 @@ Deno.serve(async (req) => {
     const results: any[] = [];
     const skipped: any[] = [...transitionRefusals];
 
+    // The trading calendar, once per run, for the "week not closed" guard below
+    // (./week-closed.ts; trading-hours switch, pull request 3). A failed read is
+    // logged and NOT read as "no trading days": decideWeekClosed then scores only
+    // weeks that are certainly over and refuses the rest, the run ends 'failed', and
+    // the next firing retries.
+    const tradingCalendar = await fetchTradingCalendar(supabase);
+    if (tradingCalendar.error) {
+      console.error('Trading calendar read failed; only weeks certainly over can be scored this run:', tradingCalendar.error);
+    }
+    let weeksNotClosed = 0; // the cut says the close has not come
+    let weeksCloseUnknown = 0; // the close could not be read (and the week is not certainly over)
+
     // Process each (league, week) batch. weekStart / weekEnd come off the batch,
     // not leagueMatchups[0] — every matchup in the batch shares the same window.
     for (const { leagueId, weekNumber, weekStart, weekEnd, matchups: leagueMatchups } of orderedBatches) {
       console.log(`Processing league ${leagueId} week ${weekNumber} with ${leagueMatchups.length} matchups`);
+
+      // Never score a week before its close under the schedule in force, whatever
+      // the stored week_end says (./week-closed.ts). Refused, not skipped silently:
+      // nothing is written, the matchups stay pending, the next firing retries.
+      // week_end anchors the same week when week_start is missing (a nullable column).
+      const weekClosed = decideWeekClosed(now, weekStart ?? weekEnd, tradingCalendar.error ? null : tradingCalendar);
+      if (!weekClosed.closed) {
+        if (weekClosed.reason === 'week_not_closed') weeksNotClosed++;
+        else weeksCloseUnknown++;
+        console.log(
+          `SKIP league ${leagueId} week ${weekNumber}: ${weekClosed.reason} ` +
+          `(${weekClosed.reason === 'week_not_closed' ? `closes ${weekClosed.closeAt}` : weekClosed.detail}) — not scored, left pending.`,
+        );
+        skipped.push({
+          league_id: leagueId,
+          week_number: weekNumber,
+          matchups: leagueMatchups.length,
+          reason: weekClosed.reason,
+          ...(weekClosed.reason === 'week_not_closed' ? { closes_at: weekClosed.closeAt } : { detail: weekClosed.detail }),
+        });
+        continue;
+      }
 
       // Get all user IDs for this batch (skip null for bye weeks)
       const userIds = new Set<string>();
@@ -1234,7 +1270,7 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused, transitionsRefused)}${waiver.note}`,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
           work: processedCount,
         },
         response: json({
@@ -1248,6 +1284,25 @@ Deno.serve(async (req) => {
       };
     }
 
+    // A week whose close could not be read was left pending: not "nothing due". The
+    // run is 'failed' (the scored count kept in the message); the next firing retries.
+    if (weeksCloseUnknown > 0) {
+      return {
+        outcome: {
+          status: 'failed', attempt: 1,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
+          work: processedCount,
+        },
+        response: json({
+          message: 'Processing complete',
+          processed: processedCount,
+          results,
+          skipped,
+          skipped_count: skipped.length,
+        }),
+      };
+    }
+
     // Terminal success. Always with a summary — never NULL — so the message
     // column is never a scored-vs-nothing-to-do discriminator. work is the number
     // of matchups scored: a run that scored some always overwrites the same-day
@@ -1255,7 +1310,7 @@ Deno.serve(async (req) => {
     return {
       outcome: {
         status: 'success', attempt: 1,
-        message: `${scoredMessage(processedCount, skipped.length - transitionsRefused, transitionsRefused)}${waiver.note}`,
+        message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
         work: processedCount,
       },
       response: json({

@@ -195,3 +195,21 @@ Deno.test('refused season transitions are appended; a clean run\'s text is uncha
   assert(msg.includes('2 refused by eligibility guards'));
   assert(msg.includes('3 season transitions refused'));
 });
+
+Deno.test('weeks not yet closed are appended and counted apart from the eligibility refusals; none leaves the text unchanged', () => {
+  assertEquals(scoredMessage(4, 2, 0, 0), scoredMessage(4, 2));
+  const msg = scoredMessage(0, 0, 0, 3);
+  assert(msg.includes('0 refused by eligibility guards'));
+  assert(msg.includes('3 league-weeks not scored: the week has not closed'));
+  assert(msg.endsWith('retried next run'));
+  const both = scoredMessage(1, 2, 1, 1);
+  assert(both.includes('1 season transitions refused') && both.includes('1 league-weeks not scored'));
+});
+
+Deno.test('a close that could not be read is said apart from a week not yet closed, naming a calendar read failure', () => {
+  assertEquals(scoredMessage(4, 2, 0, 0, 0, false), scoredMessage(4, 2));
+  const msg = scoredMessage(1, 0, 0, 2, 3, true);
+  assert(msg.includes('2 league-weeks not scored: the week has not closed, retried next run'));
+  assert(msg.includes("3 league-weeks not scored: the week's close could not be read (trading calendar read failed), retried next run"));
+  assert(!scoredMessage(1, 0, 0, 0, 3, false).includes('trading calendar read failed'));
+});
