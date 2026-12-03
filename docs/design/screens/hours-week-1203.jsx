@@ -12,12 +12,12 @@
   const k = (x, cap) => Math.min(x, cap || x);
   const fs = (px, x, cap, lh = 1.28) => ({ fontSize: Math.round(px * k(x, cap)), lineHeight: `${Math.round(px * lh * k(x, cap))}px` });
   const AX5 = 3.1;
-  // keepTime's rule in the app: a time stays whole with its AM/PM; the day and ET may wrap.
+  // keepTime's rule in the app: a time stays whole with its AM/PM; the day and the zone may wrap. Times in Pacific: his phone's zone (PRODUCT_RULES 2026-11-10).
   const NW = ({ children }) => <span style={{ whiteSpace: 'nowrap' }}>{children}</span>;
   const INFO = 'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18z M12 11v6 M12 7.6v.4';
 
   const WORDS = {
-    a: { tip: <>Your week runs Sun <NW>9:00 PM</NW> to Fri <NW>8:00 PM</NW> ET. Best performance wins.</>, card: <>Scoring starts Sun <NW>9:00 PM</NW> ET.</> },
+    a: { tip: <>Your week runs Sun <NW>6:00 PM</NW> to Fri <NW>5:00 PM</NW> PT. Best performance wins.</>, card: <>Scoring starts Sun <NW>6:00 PM</NW> PT.</> },
     b: { tip: <>Your week runs from the market’s open to Friday’s close. Best performance wins.</>, card: <>Scoring starts when the market opens.</> },
   };
 
@@ -61,7 +61,7 @@
         <Card>
           <span style={{ ...fs(12, x, 1.3), fontWeight: 800, letterSpacing: 1, color: 'var(--c-accent)' }}>DRAFT</span>
           <div className="dr-num" style={{ ...fs(34, x, 1.3, 1.15), fontWeight: 800, color: 'var(--c-text)', margin: '4px 0' }}>2d 06h 40m</div>
-          <b style={{ ...fs(14, x, 1.3), color: 'var(--c-text)' }}>Sat, Dec 5 · 6:13 PM ET</b>
+          <b style={{ ...fs(14, x, 1.3), color: 'var(--c-text)' }}>Sat, Dec 5 · 3:13 PM PT</b>
           <div style={{ display: 'grid', placeItems: 'center', minHeight: 50, borderRadius: 25, background: 'var(--c-accent)', color: 'var(--c-on-accent)', ...fs(17, x, 1.3), fontWeight: 800, marginTop: 14 }}>Build your queue</div>
         </Card>
       </Phone>
@@ -81,7 +81,7 @@
         <div style={{ display: 'grid', gap: 2 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', ...fs(12, x, 1.3), color: 'var(--c-text-2)' }}><span>Your team</span><span>Week 1 of 14 · 0–0</span></div>
           <b className="dr-num" style={{ ...fs(40, x, 1.3, 1.1), color: 'var(--c-text)' }}>$10,000.00</b>
-          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}><b style={{ color: 'var(--c-text-2)' }}>+$0.00</b> · Season starts Sun <NW>9:00 PM</NW> ET</span>
+          <span style={{ ...fs(15, x), color: 'var(--c-text-2)' }}><b style={{ color: 'var(--c-text-2)' }}>+$0.00</b> · Season starts Sun <NW>6:00 PM</NW> PT</span>
         </div>
         <Card pad={12}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -99,8 +99,8 @@
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
-  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 9:30 AM” and “Fri 4:00 PM ET”.';
-  const NOTE_B = 'The same words on today’s hours and the longer ones; “the market’s open” means Sunday 9:00 PM on the longer hours.';
+  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 6:30 AM” and “Fri 1:00 PM PT”. Shown in Pacific, as your phone will show them once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
+  const NOTE_B = 'The same words on today’s hours and the longer ones; “the market’s open” means Sunday 6:00 PM (your time) on the longer hours.';
 
   function CallHoursWeek({ archived = false, decidedNote }) {
     return (
@@ -109,13 +109,13 @@
           <span className="b-sec__n b-sec__n--code">Hours</span>
           <div>
             <h2 id="call-hours-week-h">{archived ? 'Decided: the two lines that name Monday’s open' : 'Your call: the two lines that name Monday’s open'}</h2>
-            <p className="b-job">On the longer hours the week starts Sunday at 9:00 PM, so two lines that say “Monday’s open” would be wrong. What they say instead.</p>
+            <p className="b-job">On the longer hours the week starts Sunday at 6:00 PM your time, so two lines that say “Monday’s open” would be wrong. What they say instead.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>The two lines:</b> the tip on your first pre-draft Home (“Your week runs Monday’s open to Friday’s close. Best performance wins.”) and the line under the This week card before the season (“Scoring starts at Monday’s open.”). Lines that name only Friday’s close stay as they are: Friday 8:00 PM is still Friday’s close.</li>
-          <li><b>A · say the times:</b> the line gives the day and time, as “Season starts Sun 9:00 PM ET” already does above it. <b>B · no day or time:</b> the line says “the market’s open”, the same on any hours, as the walkthroughs do.</li>
-          <li><b>The Design Lead recommends A.</b> Most people read “the market’s open” as Monday 9:30 AM, and on the longer hours that is exactly the wrong time; A can’t be misread, and it matches the line above it.</li>
+          <li><b>The two lines:</b> the tip on your first pre-draft Home (“Your week runs Monday’s open to Friday’s close. Best performance wins.”) and the line under the This week card before the season (“Scoring starts at Monday’s open.”). Lines that name only Friday’s close stay as they are: the close at 5:00 PM Friday, your time, is still Friday’s close.</li>
+          <li><b>A · say the times:</b> the line gives the day and time, as “Season starts Sun 6:00 PM PT” already does above it. <b>B · no day or time:</b> the line says “the market’s open”, the same on any hours, as the walkthroughs do.</li>
+          <li><b>The Design Lead recommends A.</b> Most people read “the market’s open” as Monday morning (6:30 AM for you), and on the longer hours that is exactly the wrong time; A can’t be misread, and it matches the line above it.</li>
           <li><b>New words, for your yes:</b> both lines in A and both lines in B.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>

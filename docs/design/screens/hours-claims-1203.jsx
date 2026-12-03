@@ -15,7 +15,7 @@
   const AX5 = 3.1;
   const NW = ({ children }) => <span style={{ whiteSpace: 'nowrap' }}>{children}</span>;
   const STORE = 'M4.5 4h15l1.5 5H3z M3 9c0 1.5 1.1 2.5 2.5 2.5S8 10.5 8 9c0 1.5 1.1 2.5 2.5 2.5S13 10.5 13 9c0 1.5 1.1 2.5 2.5 2.5S18 10.5 18 9c0 1.5 1.1 2.5 2.5 2.5 M5 11.5V20h14v-8.5 M10 20v-5h4v5';
-  const FILLS = 'fills Sun 9:00 PM ET';
+  const FILLS = 'fills Sun 6:00 PM PT'; // his phone is on Pacific: times show in the phone's zone (PRODUCT_RULES 2026-11-10)
 
   function OS() {
     return <div className="ks-os"><span>9:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
@@ -114,7 +114,7 @@
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
   const NOTE_A = 'Listed under the day it happened. Activity lists the same buys under Sun, Dec 6 too. A week’s reports: Sun, Mon, Tue, Wed, Thu.';
   const NOTE_B = 'Listed under the trading day: the exchanges count Sunday evening’s trades as Monday’s. Activity still lists the same buys under Sun, Dec 6. A week’s reports: Mon to Fri.';
-  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 9:30 AM ET”. Cancel and the drag stay until Sun 9:00 PM, then the claim locks.';
+  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 6:30 AM PT”. Cancel and the drag stay until Sun 6:00 PM, then the claim locks. Shown in Pacific, as your phone will show it once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
 
   function CallHoursClaims({ archived = false, decidedNote }) {
     return (
@@ -123,20 +123,20 @@
           <span className="b-sec__n b-sec__n--code">Hours</span>
           <div>
             <h2 id="call-hours-claims-h">{archived ? 'Decided: the day a Sunday-evening claim is listed under' : 'Your call: the day a Sunday-evening claim is listed under'}</h2>
-            <p className="b-job">On the longer hours, claims made over the weekend fill on Sunday at 9:00 PM. Which day the Claims report lists them under.</p>
+            <p className="b-job">On the longer hours, claims made over the weekend fill on Sunday at 6:00 PM your time. Which day the Claims report lists them under.</p>
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>When this applies:</b> only once the longer hours are switched on (the market trades from Sunday 9:00 PM to Friday 8:00 PM ET, closed 8:00 to 9:00 PM each evening). Until then everything reads as today.</li>
-          <li><b>Not a choice, the same in A and B:</b> a claim’s line takes its time from the server, so a weekend claim reads “Selling DIS · fills Sun 9:00 PM ET”, and Cancel stays until 9:00 PM Sunday.</li>
+          <li><b>When this applies:</b> only once the longer hours are switched on (for you, the market trades from Sunday 6:00 PM to Friday 5:00 PM, closed 5:00 to 6:00 PM each evening; Eastern: 9:00 PM to 8:00 PM). Until then everything reads as today.</li>
+          <li><b>Not a choice, the same in A and B:</b> a claim’s line takes its time from the server, so a weekend claim reads “Selling DIS · fills Sun 6:00 PM PT”, and Cancel stays until then.</li>
           <li><b>A · the day it happened:</b> the report for Sunday evening’s claims is “Sun, Dec 6”, the day on your phone when they filled, and the day Activity lists the same buys. <b>B · the trading day:</b> it is “Mon, Dec 7”, because the exchanges count Sunday evening’s trades as Monday’s.</li>
-          <li><b>The Design Lead recommends A.</b> The claim said “fills Sun 9:00 PM”, and Activity shows the buys on Sunday, so the report should say Sunday too. In B you look for Sunday’s claims under Monday.</li>
+          <li><b>The Design Lead recommends A.</b> The claim said “fills Sun 6:00 PM”, and Activity shows the buys on Sunday, so the report should say Sunday too. In B you look for Sunday’s claims under Monday.</li>
           <li><b>No new words:</b> day names, dates and lines you approved.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>
         <Sub>Light</Sub>
         <div className="b-concepts b-concepts--three">{[
-          fig('p-l', 'The same in both · Saturday, the claims pending', <Pending label="Stocks, Claims: two pending claims that fill Sunday 9:00 PM ET" />, NOTE_P),
+          fig('p-l', 'The same in both · Saturday, the claims pending', <Pending label="Stocks, Claims: two pending claims that fill Sunday 6:00 PM PT" />, NOTE_P),
           fig('a-l', 'A · the day it happened', <Report v="a" label="A: the Claims report for Sun, Dec 6" />, NOTE_A),
           fig('b-l', 'B · the trading day', <Report v="b" label="B: the Claims report for Mon, Dec 7" />, NOTE_B),
         ]}</div>
