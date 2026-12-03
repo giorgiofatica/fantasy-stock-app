@@ -2948,7 +2948,27 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       record has it, such as the league and the week or season it was earned in. So the
       server keeps that with each crest a manager holds.
     - **Not answered:** whether the icons themselves are approved. The board named three
-      weaker ones (the seven-point star, the globe, the dog's face).
+      weaker ones (the seven-point star, the globe, the dog's face). Answered on
+      2026-12-03, below.
+  - **The icons are approved, and the standard crest takes the logo's colours**
+    (2026-12-03; typed in the Planner's chat on three stills of the set coloured by kind:
+    all 21, the across-seasons row enlarged, and all 21 at the smallest size a phone draws
+    them: "the standard crest should be in our logo colors, our brand logo. approve the
+    rest").
+    - **Approved as drawn:** the icons of the 20 earned crests. That includes the
+      seven-point star (every Mag 7 stock) and the globe (a title in two leagues), which
+      the Planner had recommended redrawing; he did not take that up.
+    - **The standard crest is in the colours of the brand logo,** in place of the neutral
+      grey shield the board drew. The Planner's reading: its icon stays the app's three
+      bars, which is the logo, and it is the colours that change. The Design Lead draws it
+      and he confirms it by looking.
+    - A fact for that drawing, not a ruling: the logo exists in two colourings today. The
+      app icon is three green-to-teal bars on white (`apps/mobile/assets/images/icon.png`);
+      the mark drawn inside the app is two grey bars with the tallest in the accent colour
+      (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
+      Which of the two he means is for him to say on the drawing.
+    - Still his to decide: a name for each of the 21; how tapping a crest opens
+      (`#call-crest-info`); whether "a friend joined" stays as it is.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
