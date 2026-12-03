@@ -141,6 +141,14 @@
       </Th>
     );
   }
+  // The 21 names, approved 2026-12-03 ("yes to all"), mapped per PRODUCT_RULES (planner/crest-icons-approved @ 2c2c447d).
+  window.KSCrestNames = {
+    mark: 'Rookie',
+    gavel: 'Draft Day', flag: 'First Win', hook: 'Off the Wire', whistle: 'Founder', rings: 'Recruiter',
+    bull: 'Bull Run', bolt: 'Blowout', dog: 'Underdog', bearFace: 'Bear Week',
+    cup: 'Champion', medal: 'Runner-Up', ladder: 'Playoff Bound', seed: 'Top Seed', summit: 'Top Scorer', diamond: 'Unbeaten', spoon: 'Wooden Spoon',
+    repeat: 'Back to Back', chevrons: 'Veteran', globe: 'Globetrotter', star7: 'Mag 7',
+  };
   window.KSCrest21 = Crest;
   window.KSCrestKinds = KINDS;
 
@@ -201,6 +209,9 @@
     );
   }
 
-  window.KSCrestSet = () => <CallCrestSet />;
-  window.KSCrestSetArchived = () => null;
+  // Decided 2026-12-03: the 20 earned icons as drawn; the standard crest in the logo's colours (A on #call-crest-standard).
+  window.KSCrestSet = () => null;
+  window.KSCrestSetArchived = () => (
+    <CallCrestSet archived decidedNote={<><b>Decided:</b> “the standard crest should be in our logo colors, our brand logo. approve the rest”. The 20 earned icons approved as drawn, coloured by kind, gold rim (the seven-point star and the globe included; no redraw). The standard crest keeps its three bars in the logo’s colours, no rim: “A” on #call-crest-standard, the app icon’s green-to-teal bars on a white shield. The grey standard shield drawn here is the one he replaced.</>} />
+  );
 })();

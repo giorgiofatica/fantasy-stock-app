@@ -23,9 +23,9 @@
   const HELD = ['mark', 'gavel', 'flag', 'dog'];
   const WORN = 'dog';
   const INFO = {
-    dog: { kind: 'In season', name: '‹name›', why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
-    flag: { kind: 'Firsts', name: '‹name›', why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
-    cup: { kind: 'End of season', name: '‹name›', earn: '‹Win a league.›' },
+    dog: { kind: 'In season', get name() { return window.KSCrestNames['dog']; }, why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
+    flag: { kind: 'Firsts', get name() { return window.KSCrestNames['flag']; }, why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
+    cup: { kind: 'End of season', get name() { return window.KSCrestNames['cup']; }, earn: '‹Win a league.›' },
   };
 
   function OS() {
@@ -153,7 +153,7 @@
           <li><b>A · a sheet from the bottom</b> over the dimmed screen; close with × at the top left, a swipe down, or a tap above it (as every sheet in the app closes, at once). <b>B · the crest opens in place:</b> its tile grows into a card in the middle; close with × or a tap outside.</li>
           <li><b>Recommended: A.</b> It is how every other detail opens in the app (a stock, League settings), the thumb is already there for Wear, and at your text size it has the whole width and height to grow into. B looks lovely for a moment but has less room at your size.</li>
           <li><b>The grid can be quieter:</b> with the name and the reason one tap away, the screen no longer needs a name and a line under every crest. It shows the crests only, by kind, held ones in colour and locked ones in grey, and the one you wear outlined and large on top.</li>
-          <li><b>Words, all proposals or placeholders:</b> names and lines in ‹ › are placeholders (the Planner is proposing the 21 names); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
+          <li><b>Words, all proposals or placeholders:</b> the names are the 21 approved on 2026-12-03 (“yes to all”); the lines in ‹ › are still placeholders (the Planner is proposing them); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B, quieter grid yes or no, and yes to Wear and the headings.</>}</li>
         </ul>
 
@@ -187,6 +187,9 @@
     );
   }
 
-  window.KSCrestInfo = () => <CallCrestInfo />;
-  window.KSCrestInfoArchived = () => null;
+  // Decided 2026-12-03: "A" and "should say wear", then "Yes to both" (quieter screen, four headings).
+  window.KSCrestInfo = () => null;
+  window.KSCrestInfoArchived = () => (
+    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. <b>Not asked:</b> a heading for the standard crest’s own row (drawn here as “Standard”), so it is not approved; still open.</>} />
+  );
 })();

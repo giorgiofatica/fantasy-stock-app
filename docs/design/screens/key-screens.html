@@ -19083,6 +19083,14 @@ window.KS_REFS = {
       </Th>
     );
   }
+  // The 21 names, approved 2026-12-03 ("yes to all"), mapped per PRODUCT_RULES (planner/crest-icons-approved @ 2c2c447d).
+  window.KSCrestNames = {
+    mark: 'Rookie',
+    gavel: 'Draft Day', flag: 'First Win', hook: 'Off the Wire', whistle: 'Founder', rings: 'Recruiter',
+    bull: 'Bull Run', bolt: 'Blowout', dog: 'Underdog', bearFace: 'Bear Week',
+    cup: 'Champion', medal: 'Runner-Up', ladder: 'Playoff Bound', seed: 'Top Seed', summit: 'Top Scorer', diamond: 'Unbeaten', spoon: 'Wooden Spoon',
+    repeat: 'Back to Back', chevrons: 'Veteran', globe: 'Globetrotter', star7: 'Mag 7',
+  };
   window.KSCrest21 = Crest;
   window.KSCrestKinds = KINDS;
 
@@ -19143,8 +19151,11 @@ window.KS_REFS = {
     );
   }
 
-  window.KSCrestSet = () => <CallCrestSet />;
-  window.KSCrestSetArchived = () => null;
+  // Decided 2026-12-03: the 20 earned icons as drawn; the standard crest in the logo's colours (A on #call-crest-standard).
+  window.KSCrestSet = () => null;
+  window.KSCrestSetArchived = () => (
+    <CallCrestSet archived decidedNote={<><b>Decided:</b> “the standard crest should be in our logo colors, our brand logo. approve the rest”. The 20 earned icons approved as drawn, coloured by kind, gold rim (the seven-point star and the globe included; no redraw). The standard crest keeps its three bars in the logo’s colours, no rim: “A” on #call-crest-standard, the app icon’s green-to-teal bars on a white shield. The grey standard shield drawn here is the one he replaced.</>} />
+  );
 })();
 
 </script>
@@ -19174,9 +19185,9 @@ window.KS_REFS = {
   const HELD = ['mark', 'gavel', 'flag', 'dog'];
   const WORN = 'dog';
   const INFO = {
-    dog: { kind: 'In season', name: '‹name›', why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
-    flag: { kind: 'Firsts', name: '‹name›', why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
-    cup: { kind: 'End of season', name: '‹name›', earn: '‹Win a league.›' },
+    dog: { kind: 'In season', get name() { return window.KSCrestNames['dog']; }, why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
+    flag: { kind: 'Firsts', get name() { return window.KSCrestNames['flag']; }, why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
+    cup: { kind: 'End of season', get name() { return window.KSCrestNames['cup']; }, earn: '‹Win a league.›' },
   };
 
   function OS() {
@@ -19304,7 +19315,7 @@ window.KS_REFS = {
           <li><b>A · a sheet from the bottom</b> over the dimmed screen; close with × at the top left, a swipe down, or a tap above it (as every sheet in the app closes, at once). <b>B · the crest opens in place:</b> its tile grows into a card in the middle; close with × or a tap outside.</li>
           <li><b>Recommended: A.</b> It is how every other detail opens in the app (a stock, League settings), the thumb is already there for Wear, and at your text size it has the whole width and height to grow into. B looks lovely for a moment but has less room at your size.</li>
           <li><b>The grid can be quieter:</b> with the name and the reason one tap away, the screen no longer needs a name and a line under every crest. It shows the crests only, by kind, held ones in colour and locked ones in grey, and the one you wear outlined and large on top.</li>
-          <li><b>Words, all proposals or placeholders:</b> names and lines in ‹ › are placeholders (the Planner is proposing the 21 names); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
+          <li><b>Words, all proposals or placeholders:</b> the names are the 21 approved on 2026-12-03 (“yes to all”); the lines in ‹ › are still placeholders (the Planner is proposing them); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B, quieter grid yes or no, and yes to Wear and the headings.</>}</li>
         </ul>
 
@@ -19338,8 +19349,111 @@ window.KS_REFS = {
     );
   }
 
-  window.KSCrestInfo = () => <CallCrestInfo />;
-  window.KSCrestInfoArchived = () => null;
+  // Decided 2026-12-03: "A" and "should say wear", then "Yes to both" (quieter screen, four headings).
+  window.KSCrestInfo = () => null;
+  window.KSCrestInfoArchived = () => (
+    <CallCrestInfo archived decidedNote={<><b>Decided:</b> “A” and “should say wear”, then “Yes to both”. A: a tapped crest opens as a sheet from the bottom; B (opens in place) not picked. <b>Wear</b> approved as drawn; <b>Wearing</b> stands. The quieter Crests screen approved: crests only, by kind, no name or line under each. The four headings <b>Firsts, In season, End of season, Across seasons</b> approved. <b>Not asked:</b> a heading for the standard crest’s own row (drawn here as “Standard”), so it is not approved; still open.</>} />
+  );
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — "Your call: the standard crest in the logo's colours" (2026-12-02).
+// Giorgio, on #call-crest-set: "the standard crest should be in our logo colors, our brand logo. approve the rest". The 20
+// earned crests are approved as drawn (coloured by kind). Only the standard crest changes: its icon stays the three bars
+// (the logo); only its colours change, and it still has no gold rim. He didn't say which logo colouring, so:
+//   A · the app icon: three green-to-teal bars on white (apps/mobile/assets/images/icon.png, sampled #10b881 → #0ea288)
+//   B · the in-app mark: two grey bars, the tallest in the accent (components/sp/BrandMark.tsx: text2 + accent)
+// Checked on the board: the icon's green against the Firsts teal, and the rule that no crest uses the "you" blue.
+(function () {
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const BARS = [[3.5, 12, 8], [10, 8, 12], [16.5, 4, 16]]; // x, y, height on a 24 grid (the BrandBars geometry)
+  const ICON_GREEN = ['#10b881', '#0faf84', '#0ea288']; // the app icon, short to tall
+  function Standard({ v, size }) {
+    const SH = window.KSShieldOutline;
+    const field = v === 'a' ? '#FFFFFF' : 'var(--c-surface)';
+    const bar = (i) => (v === 'a' ? ICON_GREEN[i] : i === 2 ? 'var(--c-accent)' : 'var(--c-text-2)');
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px` }}>
+        <path d={SH} fill={field} />
+        <g transform="translate(12 12.3) scale(0.56) translate(-12 -12)">
+          {BARS.map(([x, y, h], i) => <rect key={i} x={x} y={y} width="4" height={h} rx="1.5" fill={bar(i)} />)}
+        </g>
+        <path d={SH} fill="none" stroke={v === 'a' ? 'rgba(0,0,0,.28)' : 'var(--c-border-strong)'} strokeWidth="0.9" />
+      </svg>
+    );
+  }
+  const KINDS = ['flag', 'dog', 'cup', 'repeat']; // one of each earned kind: Firsts, In season, End of season, Across seasons
+  function Panel({ t, v, grey, label }) {
+    return (
+      <Th t={t}>
+        <div role="img" aria-label={label} style={{ background: 'var(--c-bg)', padding: 18, borderRadius: 16, display: 'grid', gap: 14, filter: grey ? 'grayscale(1)' : 'none', width: 'max-content' }}>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'end' }}>
+            <Standard v={v} size={96} />
+            {KINDS.map((k) => <span key={k}>{window.KSCrest21({ k, size: 64 })}</span>)}
+          </div>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', width: 58 }}>20pt</span>
+            <Standard v={v} size={20} />{KINDS.map((k) => <span key={k}>{window.KSCrest21({ k, size: 20 })}</span>)}
+          </div>
+          <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--c-text-2)', width: 58 }}>20pt, 3×</span>
+            <Standard v={v} size={60} />{KINDS.map((k) => <span key={k}>{window.KSCrest21({ k, size: 60 })}</span>)}
+          </div>
+        </div>
+      </Th>
+    );
+  }
+  const figPlain = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, alignContent: 'start', maxWidth: 'none' }}>{node}<figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Row = ({ children }) => <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, margin: '6px 0 28px' }}>{children}</div>;
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+
+  function CallCrestStandard({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-crest-standard" aria-labelledby="call-crest-standard-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Crests</span>
+          <div>
+            <h2 id="call-crest-standard-h">{archived ? 'Decided: the standard crest in the logo’s colours' : 'Your call: the standard crest in the logo’s colours'}</h2>
+            <p className="b-job">The crest everybody gets, in your logo’s colours. The other 20 are approved as drawn; the three bars stay, only the colours change, and it still has no gold rim.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>A · the app icon’s colours:</b> three green-to-teal bars on a white shield, as on your home-screen icon. <b>B · the in-app mark’s colours:</b> two grey bars and the tallest in the app’s accent, as at the top of the sign-in screens; it follows Light and Dark.</li>
+          <li><b>Against the Firsts teal:</b> the icon’s green is close in hue to the Firsts shield (160–169° against 178°), but A’s shield is white and the Firsts shield is dark teal: 5.9 to 1 apart, so they don’t mix, in colour or in grey.</li>
+          <li><b>Against your blue:</b> no crest uses it. But B’s tallest bar is the accent, and in Light the accent (#00708E) has the very same lightness as your blue (#0064DC, 1.04 to 1) and is only 20° from it in hue: in grey the two can’t be told apart, and in colour they’re close. In Dark they’re clearly apart (3.7 to 1). A has no such problem.</li>
+          <li><b>One thing about A:</b> on white, the shortest (greenest) bar is 2.6 to 1, under the 3 to 1 a shape should have; the tallest (teal) is 3.2 to 1. The bars still read together as the logo, but if you want each bar to stand on its own, the green would need to be a touch darker than the icon’s.</li>
+          <li><b>Recommended: A.</b> It’s the logo people see on their phone, it can’t be mistaken for any kind’s colour or for you, and a white shield marks the one crest everybody has.</li>
+          <li><b>No new words.</b> {archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
+        </ul>
+
+        <Sub>A beside B</Sub>
+        <Row>{[
+          figPlain('a-l', 'A · the app icon · Light', <Panel t="light" v="a" label="Standard crest A beside the four kinds, Light" />),
+          figPlain('b-l', 'B · the in-app mark · Light', <Panel t="light" v="b" label="Standard crest B beside the four kinds, Light" />),
+        ]}</Row>
+        <Sub>Dark</Sub>
+        <Row>{[
+          figPlain('a-d', 'A · Dark', <Panel t="dark" v="a" label="Standard crest A, Dark" />),
+          figPlain('b-d', 'B · Dark', <Panel t="dark" v="b" label="Standard crest B, Dark" />),
+        ]}</Row>
+        <Sub>The whole screen grey</Sub>
+        <Row>{[
+          figPlain('a-g', 'A · grey', <Panel t="light" v="a" grey label="Standard crest A, greyscale" />, 'A white shield: nothing else is white.'),
+          figPlain('b-g', 'B · grey', <Panel t="light" v="b" grey label="Standard crest B, greyscale" />, 'The tallest bar keeps its place; its colour says nothing here.'),
+        ]}</Row>
+      </section>
+    );
+  }
+
+  // Decided 2026-12-03: "A". The app icon's colours, as drawn (bars not darkened; see the note).
+  window.KSStandardCrest = ({ size }) => <Standard v="a" size={size} />;
+  window.KSCrestStandard = () => null;
+  window.KSCrestStandardArchived = () => (
+    <CallCrestStandard archived decidedNote={<><b>Decided:</b> “A”. The standard crest is the app icon’s colours: three green-to-teal bars on a white shield, no gold rim. B (the in-app mark) not picked. The bars stand <b>as drawn</b>, the icon’s own green, not darkened: he was shown A as drawn, and the bars read together as the logo.</>} />
+  );
 })();
 
 </script>
@@ -20795,14 +20909,15 @@ window.KS_REFS = {
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
-    ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
-    ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-crest-standard', title: 'The standard crest in the logo\u2019s colours', decision: '"A": the app icon\u2019s colours, three green-to-teal bars on a white shield, no gold rim. B (the in-app mark, tallest bar in the accent) not picked. The bars stand as drawn (the icon\u2019s own green, not darkened).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestStandardArchived },
+    { id: 'call-crest-set', title: 'The 21 crest icons', decision: '"the standard crest should be in our logo colors, our brand logo. approve the rest". The 20 earned icons approved as drawn (coloured by kind, gold rim; no redraw). The standard crest: the logo\u2019s colours, settled as A on #call-crest-standard. Names approved separately ("yes to all"); the lines under them still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestSetArchived },
+    { id: 'call-crest-info', title: 'Tap a crest to see what it means', decision: '"A" and "should say wear", then "Yes to both". A: a tapped crest opens as a bottom sheet (B, opens in place, not picked). "Wear" approved as drawn. The quieter Crests screen (crests only, by kind) and the four headings "Firsts", "In season", "End of season", "Across seasons" approved. Not asked: a heading for the standard crest\u2019s own row ("Standard" as drawn is not approved).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInfoArchived },
     { id: 'call-equal-open', title: 'Equal stakes at a glance', decision: 'Yes: each phone reads alone \u2014 the stock, the slot that pays as a ticked row ("TSLA slot" and its cash; the oldest when there are several in build 18), Claim; a full roster shows the drops.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSEqualOpenArchived },
     { id: 'call-claims-app', title: 'The claim composer and the report\u2019s days', decision: 'Composer: "yes, C." (a drop only when needed, no "From your budget", case 3\u2019s line above the drops). Day picker: "A" (opens in place; C not picked). Words settled on #call-claims-short, #call-budget-noun, #call-tier-line, #call-equal-open.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsAppArchived },
     { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },
@@ -21022,6 +21137,7 @@ window.KS_REFS = {
           {window.KSCrestBear ? <window.KSCrestBear /> : null}
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
+          {window.KSCrestStandard ? <window.KSCrestStandard /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
