@@ -37,7 +37,8 @@ SELECT proname, position('trading_window_' IN prosrc) > 0 AS reads_window, posit
 --         trading_day = the Eastern date of session_open_at (claims_run_day / claims_hold_active's day).
 --    The verdict is the error text: 'CLAIMS ON INSTANTS EFFECT TEST: PASS ...' or '... FAIL ...' with
 --    the counts. The pending-claim count is for the record (a claim whose run date has no window keeps
---    the midnight fallback, as before).
+--    the midnight fallback, as before). With pending=0 comparison 2 compares nothing: 1 and 3 still
+--    run, and the count says so. Run it before any switch: under `extended` it FAILs by design.
 do $$
 declare
   v_sched    text;

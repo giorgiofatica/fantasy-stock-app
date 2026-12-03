@@ -40,7 +40,9 @@
 -- SAME ANSWERS UNDER `regular`: the test keeps today's bodies (read from 20261211000000 and
 --   20261212300000) as a reference and compares every reply of the five functions at 13+ months of
 --   instants (every open and close +-1 s, midnight, noon and 20:30 of every day, holidays, half days,
---   both clock changes, the coverage edges). Equal everywhere.
+--   both clock changes, the coverage edges). Equal everywhere. "Today" is main after 20261218000000:
+--   the reference bodies read the PR 1 wrapper, so PR 1's one intended difference (closed, not open,
+--   at the exact close instant; that migration's header) is in both sides and not re-proven here.
 --
 -- WHEN TO SWITCH (spec section 3): with run_date as the trading day, pending claims do not stand in
 --   the way of a switch. A switch made inside an open window could leave a league whose claims already

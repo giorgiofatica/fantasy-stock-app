@@ -561,6 +561,33 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     await reset();
   });
 
+  await xstep('the null-date guards: a status without its trading day refuses, never a guessed or null date', async () => {
+    // PR 1's status function always sets the dates with the status (its own test proves it), so the
+    // guards are belt and braces. They are proven here against a FAKE status, swapped in inside a
+    // transaction that is rolled back.
+    const cols = `status text, reason text, session_open_at timestamptz, session_close_at timestamptz, next_open_at timestamptz,
+                  next_open_et text, coverage_through date, as_of timestamptz, schedule text, trading_day date, next_trading_day date`;
+    const fake = (row: string) => `create or replace function public.trading_window_status(p_now timestamptz default now())
+      returns table (${cols}) language sql stable security invoker set search_path = public, pg_temp as $f$ select ${row} $f$`;
+    await at('2027-02-06 12:00:00');
+    await q(`insert into claims (league_id, user_id, symbol, funded_by, run_date) values ($1, $2, 'XE', 'cash', '2027-02-08')`, [L, B]);
+    await q(`begin`);
+    try {
+      // Closed with a next opening but no next trading day: place_claim refuses, inserts nothing.
+      await q(fake(`'closed', 'weekend', null::timestamptz, null::timestamptz, p_now + interval '1 hour', 'x', date '2027-12-10', p_now, 'regular', null::date, null::date`));
+      await clearPacing();
+      assertEquals(await as('authenticated', B, async () => (await one(`select public.place_claim($1, 'S1', null) r`, [L])).r), { ok: false, reason: 'calendar_unavailable' });
+      // Open with a window but no trading day: no run, no hold (a claim dated on or before ANY day is pending).
+      await q(fake(`'open', 'regular_session', p_now - interval '1 minute', p_now + interval '1 hour', null::timestamptz, null::text, date '2027-12-10', p_now, 'regular', null::date, null::date`));
+      assertEquals(await as('service_role', null, () => one(`select public.claims_run_day() r`)), { r: { open: false, session_date: null, session_open_at: null, due: [] } });
+      assertEquals(await hold(), false);
+    } finally {
+      await q(`rollback`);
+    }
+    assertEquals((await one(`select count(*)::int n from claims where league_id = $1`, [L])).n, 1);
+    assertEquals((await one(`select status from public.trading_window_status()`)).status, 'closed', 'the real status function is back');
+  });
+
   await xstep('the post-push checks read as documented and the effect block says PASS', async () => {
     await at('2027-02-03 12:00:00');
     // A pending claim for the effect block to compare locks on.
