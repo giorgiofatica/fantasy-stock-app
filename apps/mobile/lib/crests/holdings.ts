@@ -24,6 +24,20 @@ export interface MyCrests {
 
 export const NO_CRESTS: MyCrests = { held: [], worn: null };
 
+/**
+ * The store's state with these crests stamped as shown, FOR `userId` (the person the mark was sent for). Pure, so the guard is
+ * tested as a function. A mark that resolves after a sign-out or a switch to someone else returns `state` itself, unchanged
+ * (same object: the caller can tell nothing happened), so it never stamps the next person's crests. A crest already stamped keeps
+ * its first date.
+ */
+export function stampRevealed<S extends { userId: string | null; mine: MyCrests }>(state: S, ids: readonly CrestId[], userId: string, stamp: string): S {
+  if (state.userId !== userId) return state;
+  return {
+    ...state,
+    mine: { ...state.mine, held: state.mine.held.map((h) => (ids.includes(h.id) && h.revealedAt === null ? { ...h, revealedAt: stamp } : h)) },
+  };
+}
+
 function asRows(data: unknown): Record<string, unknown>[] {
   return Array.isArray(data) ? data.filter((r): r is Record<string, unknown> => typeof r === 'object' && r !== null) : [];
 }

@@ -10,7 +10,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { useSession } from '../SessionProvider';
 import { fetchMyCrests, fetchRecruiterAwardable, wearCrest } from './crestApi';
-import { NO_CRESTS, type MyCrests } from './holdings';
+import { NO_CRESTS, stampRevealed, type MyCrests } from './holdings';
 import type { CrestId } from './catalog';
 
 interface State {
@@ -73,12 +73,8 @@ export function myCrestsSnapshot(): { mine: MyCrests; recruiter: boolean } {
  * person's crests (wear does the same).
  */
 export function markRevealedLocally(ids: readonly CrestId[], userId: string): void {
-  if (state.userId !== userId) return;
-  const stamp = new Date().toISOString();
-  set({
-    ...state,
-    mine: { ...state.mine, held: state.mine.held.map((h) => (ids.includes(h.id) && h.revealedAt === null ? { ...h, revealedAt: stamp } : h)) },
-  });
+  const next = stampRevealed(state, ids, userId, new Date().toISOString());
+  if (next !== state) set(next);
 }
 
 export interface MyCrestsApi {

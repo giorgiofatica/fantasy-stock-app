@@ -9,7 +9,7 @@ import {
   CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
 import {
-  canWear, collectionGroups, collectionTotal, crestCountText, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
+  canWear, collectionGroups, collectionTotal, crestCountText, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, stampRevealed, wornTile, NO_CRESTS,
 } from '../lib/crests/holdings.ts';
 import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../lib/crests/memberLabel.ts';
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '../lib/crests/wearRefusal.ts';
@@ -683,11 +683,30 @@ Deno.test('person switch: the host drops work that started for another person af
   assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
 });
 
+Deno.test('person switch: stampRevealed (the store\'s own guard) stamps for the person the mark was sent for and for no one else', () => {
+  const held = (id: CrestId, revealedAt: string | null) => ({ id, earnedAt: '2026-12-01T00:00:00Z', revealedAt });
+  const stateOf = (userId: string | null) => ({ userId, loaded: true, mine: { held: [held('best_week', null), held('mag7', null), held('standard', '2026-11-01T00:00:00Z')], worn: null as CrestId | null } });
+  const stamp = '2026-12-03T12:00:00Z';
+  // The positive case: the person it was sent for.
+  const a = stateOf('A');
+  const stamped = stampRevealed(a, ['best_week'], 'A', stamp);
+  assertEquals(stamped.mine.held.map((h) => h.revealedAt), [stamp, null, '2026-11-01T00:00:00Z'], 'only the asked crest, only if unshown, keeping an earlier date');
+  assertEquals(a.mine.held[0].revealedAt, null, 'the input is not mutated');
+  // A mark that resolves after a switch to B (or a sign-out) changes nothing, and says so by returning the same object.
+  for (const now of ['B', null]) {
+    const s = stateOf(now);
+    assert(stampRevealed(s, ['best_week', 'mag7'], 'A', stamp) === s, `signed in as ${String(now)}: untouched, same object`);
+    assertEquals(s.mine.held.map((h) => h.revealedAt), [null, null, '2026-11-01T00:00:00Z']);
+  }
+  // Re-stamping a stamped crest keeps its first date.
+  assertEquals(stampRevealed(stamped, ['best_week'], 'A', '2027-01-01T00:00:00Z').mine.held[0].revealedAt, stamp);
+});
+
 Deno.test('person switch: markRevealedLocally ignores a mark that resolves for someone no longer signed in; every caller passes its person', () => {
   const store = code('lib/crests/myCrestsStore.ts');
   const fn = store.slice(store.indexOf('export function markRevealedLocally'), store.indexOf('export interface MyCrestsApi'));
-  assert(fn.includes('(ids: readonly CrestId[], userId: string): void') && fn.includes('if (state.userId !== userId) return;'));
-  assert(fn.indexOf('if (state.userId !== userId) return;') < fn.indexOf('set('), 'the check comes before any write');
+  assert(fn.includes('(ids: readonly CrestId[], userId: string): void') && fn.includes('stampRevealed(state, ids, userId, new Date().toISOString())'), 'the store stamps through the tested helper, for the person given');
+  assert(fn.includes('if (next !== state) set(next);'), 'an ignored mark makes no write and wakes no listener');
   const inline = code('lib/crests/useInlineReveal.ts');
   assert(inline.includes('const uid = userIdRef.current;') && inline.includes("if (ok && uid) markRevealedLocally(['standard'], uid);"), 'the inline reveal passes the person it marked for');
   assert(inline.indexOf('const uid = userIdRef.current;') < inline.indexOf("await markCrestsRevealed(['standard'])"), 'read BEFORE the await, not after');
