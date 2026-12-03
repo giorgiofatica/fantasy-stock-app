@@ -171,7 +171,7 @@
           fig('b-g', 'B · grey', <Phone v="b" end grey label="B, greyscale, the end" />),
         ]}</div>
 
-        <Sub>When it plays (a separate question, after A or B)</Sub>
+        <Sub>{archived ? 'When it plays (decided: yes)' : 'When it plays (a separate question, after A or B)'}</Sub>
         <ul className="b-inv__notes">
           <li>Never over the draft room, an open sheet, or a trade or claim in progress. A crest earned there waits until you are next on Home, League or Profile, then plays once. Shown here with B; A waits the same way.</li>
         </ul>
@@ -183,9 +183,9 @@
       </section>
     );
   }
-  // Decided 2026-12-03: "B" (the crest sheet opens by itself). Timing is a separate question, still open.
+  // Decided 2026-12-03: "B" (the crest sheet opens by itself); timing "yes" (waits, then opens once on Home/League/Profile).
   window.KSCrestEarned = () => null;
   window.KSCrestEarnedArchived = () => (
-    <CallCrestEarned archived decidedNote={<><b>Decided:</b> “B”. A crest earned later is shown by the crest sheet opening by itself, the crest turning over in its place from the locked grey crest to the earned one; it closes like every sheet. A (its own moment) not picked. The words, the earned date and Wear are the same as a tapped crest; a tap skips the turn. <b>Still open:</b> when it may play (the strip below), the Planner’s next question.</>} />
+    <CallCrestEarned archived decidedNote={<><b>Decided:</b> “B”. A crest earned later is shown by the crest sheet opening by itself, the crest turning over in its place from the locked grey crest to the earned one; it closes like every sheet. A (its own moment) not picked. The words, the earned date and Wear are the same as a tapped crest; a tap skips the turn. <b>When it opens</b> (“yes”, the same day): never by itself over the draft room, an open sheet, or a trade or claim in progress; it waits until you are next on Home, League or Profile, then opens once. Opening right away was not picked.</>} />
   );
 })();
