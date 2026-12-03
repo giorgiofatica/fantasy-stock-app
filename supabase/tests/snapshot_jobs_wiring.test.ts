@@ -187,7 +187,7 @@ for (const file of FILES) {
     const src = await Deno.readTextFile(file);
     const marker = name === 'snapshot-week-start'
       ? 'if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close, scheduleInForce)) {'
-      : 'if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce)) {';
+      : '} else if (windowStale) {';
     const at = src.indexOf(marker);
     assert(at > 0, `${name}: the stale-window guard is missing`);
     const firstWrite = src.indexOf(".from('week_snapshots')\n", at) >= 0
@@ -200,6 +200,24 @@ for (const file of FILES) {
     assert(src.includes('schedule: scheduleInForce, error: calendarErr } ='), `${name}: the schedule is not taken from the same calendar read`);
   });
 }
+
+Deno.test('snapshot-week-end: with NO snapshot row a stale window is rewritten to the cut (review of #681), only the matchups window, before any snapshot write', async () => {
+  const src = await Deno.readTextFile(new URL('../functions/snapshot-week-end/index.ts', import.meta.url));
+  const decide = src.indexOf('const windowStale = storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce);');
+  assert(src.includes("const anyMatchupScored = matchups.some((m: any) => m.team1_user_id && m.team1_gain != null);"), 'a partly scored week is not detected');
+  const branch = src.indexOf('if (windowStale && existingSnapshots.length === 0 && !anyMatchupScored) {', decide);
+  const refuse = src.indexOf('} else if (windowStale) {', branch);
+  assert(decide > 0 && branch > decide && refuse > branch, 'the no-row rewrite is not the branch before the stale refusal');
+  const rewrite = src.slice(branch, refuse);
+  assert(rewrite.includes(".from('matchups')") && rewrite.includes('.update({ week_start: windowPlan.open.toISOString(), week_end: windowPlan.close.toISOString() })'),
+    'the rewrite does not set the matchups window to the cut');
+  assert(rewrite.includes(".eq('league_id', leagueId)") && rewrite.includes(".eq('week_number', currentWeek);"), 'the rewrite is not scoped to this league-week');
+  assertFalse(rewrite.includes('week_snapshots'), 'the rewrite branch writes snapshots');
+  const onError = rewrite.slice(rewrite.indexOf('if (rewriteErr) {'));
+  assert(onError.includes('anyIncomplete = true') && onError.indexOf('continue;') > 0, 'a failed rewrite is not refused loudly');
+  const firstSnapshotWrite = Math.min(...['.upsert(', '.update({ week_end_price'].map((w) => src.indexOf(w, decide)).filter((i) => i > 0));
+  assert(firstSnapshotWrite > refuse, 'a snapshot write comes before the window decision');
+});
 
 Deno.test('process-week-results: every pending week is checked against its close before scoring, and refusals are counted', async () => {
   const src = await Deno.readTextFile(new URL('../functions/process-week-results/index.ts', import.meta.url));

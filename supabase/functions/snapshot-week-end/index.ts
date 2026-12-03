@@ -27,11 +27,13 @@ import { weekEndBaselineGate } from '../_shared/baseline.ts';
  * REAL close instant from market_calendar and checks whether `now` has
  * reached it yet ('not_due' if not — this REPLACES having no due check at
  * all, which meant a week could in principle be closed before its real
- * window ended; see planCloseWindow's doc). This function never rewrites
- * matchups.week_start/week_end — that side effect belongs to
- * snapshot-week-start, which runs earlier in the week and guarantees the
- * stored window is already canonical by the time a league-week has anything
- * for this function to close.
+ * window ended; see planCloseWindow's doc). Rewriting
+ * matchups.week_start/week_end is snapshot-week-start's job, done before the
+ * week's first snapshot. The one exception (review of #681): a league-week with
+ * NO snapshot row whose stored window is not the cut. No week-start run got past
+ * the open, or the cut moved after an all-cash week was rewritten, and nothing has
+ * been written against the stored window, so this function rewrites it to the cut
+ * by the same rule before closing (S12 below).
  *
  * For each active matchup league:
  * 1. Compute this week's real cut; skip leagues not yet due, retry leagues
@@ -379,7 +381,7 @@ Deno.serve(async (req) => {
       // The target week came from ../_shared/week-select.ts (its CLOSE window
       // has passed), not from leagues.current_week. planCloseWindow still
       // decides the cut; the not_due check below stays as a defence.
-      // No rewrite here: snapshot-week-start owns that side effect.
+      // The rewrite is snapshot-week-start's, except the no-row case at S12 below.
       const windowAnchor = new Date(matchups[0].week_start);
       // Floor over REAL matchups only: a placeholder playoff row must not move the floor.
       const floorMs = Math.min(...matchups.filter((m: any) => m.team1_user_id).map((m: any) => instantMs(m.created_at)));
@@ -534,7 +536,41 @@ Deno.serve(async (req) => {
       // Under `regular` a stored window with the nominal instants is healed as main heals
       // it; under any other schedule it is refused too (../_shared/week-select.ts
       // storedWindowStale has why the schedule, not the instants, decides).
-      if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce)) {
+      //
+      // EXCEPT while this league-week has NO snapshot row (review of #681): then nothing has ever
+      // been written against the stored window, so it is not "moved under written rows" but simply
+      // never canonicalized. That happens when no week-start run got past the open while the week
+      // was live (a Monday and Tuesday closure: every week-start firing finds the week not yet due),
+      // or when a calendar correction moved the cut after week-start rewrote an all-cash week.
+      // Refusing it would strand every mid-week buy of the week for good (no later run could ever
+      // write a row), so week-end canonicalizes the window first, by the SAME rule week-start uses
+      // (planWeekWindow: rewrite only while no week_snapshots row exists), then closes against it.
+      // Under `regular` the nominal window is not stale, so this never fires there (main's behaviour).
+      // Not once any matchup of the week is scored: process-week-results scores matchup by matchup
+      // and reads the STORED window (an all-cash pair needs no snapshot row), so a partly scored week
+      // has already been measured on it. Moving it then would measure one week two ways; that stays
+      // the loud refusal below.
+      const windowStale = storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce);
+      const anyMatchupScored = matchups.some((m: any) => m.team1_user_id && m.team1_gain != null);
+      if (windowStale && existingSnapshots.length === 0 && !anyMatchupScored) {
+        const { error: rewriteErr } = await supabase
+          .from('matchups')
+          .update({ week_start: windowPlan.open.toISOString(), week_end: windowPlan.close.toISOString() })
+          .eq('league_id', leagueId)
+          .eq('week_number', currentWeek);
+        if (rewriteErr) {
+          // Never close against a window the stored columns do not yet carry: this run's own rows
+          // would then make every later run see "rows exist" and refuse the week as stale for good.
+          anyIncomplete = true;
+          console.error(`ABORT league ${leagueId} week ${currentWeek}: failed to rewrite matchups window:`, rewriteErr);
+          results.push({ leagueId, week: currentWeek, updated: 0, newSnapshots: 0, incomplete: true, windowRewriteFailed: true });
+          continue;
+        }
+        console.log(
+          `League ${leagueId} week ${currentWeek}: no snapshot row yet, rewrote matchups window ` +
+          `${matchups[0].week_start} .. ${matchups[0].week_end} -> ${windowPlan.open.toISOString()} .. ${windowPlan.close.toISOString()}`,
+        );
+      } else if (windowStale) {
         anyIncomplete = true;
         console.error(
           `ABORT league ${leagueId} week ${currentWeek}: stored window ${matchups[0].week_start} .. ${matchups[0].week_end} ` +
