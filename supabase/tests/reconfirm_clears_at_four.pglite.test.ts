@@ -84,15 +84,17 @@ Deno.test(`${MIG}: re-created bodies differ from their source ONLY by the marked
 
 Deno.test(`${MIG}: each re-created function supersedes exactly its latest source`, async () => {
   const files = await migrationFiles();
-  const definers = async (re: RegExp) => {
+  const definers = async (re: RegExp, n = 2) => {
     const out: string[] = [];
     for (const f of files) if (re.test(await readMigration(f))) out.push(f);
-    return out.slice(-2);
+    return out.slice(-n);
   };
   assertEquals(await definers(/create or replace function public\._leave_league_before_draft\(/),
     ['20261125000004_leave_before_draft_shared.sql', MIG]);
-  assertEquals(await definers(/create or replace function (public\.)?join_league_by_code\(/),
-    ['20261125000008_takeover_codes_not_join_codes.sql', MIG]);
+  // 20261221000000 (personal invites) re-creates join_league_by_code on top of this file;
+  // personal_invites_bodies.test.ts diffs that pair.
+  assertEquals(await definers(/create or replace function (public\.)?join_league_by_code\(/, 3),
+    ['20261125000008_takeover_codes_not_join_codes.sql', MIG, '20261221000000_personal_invites.sql']);
 });
 
 const C = 'c0c0c0c0-0000-4000-8000-0000000000c0';   // commissioner

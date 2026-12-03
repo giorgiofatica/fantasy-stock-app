@@ -1,0 +1,28 @@
+-- ============================================================================
+-- Personal invites, workstream 4: switch Recruiter (friend_joined) ON.
+-- ============================================================================
+-- HELD in supabase/migrations/deferred/: `supabase db push` ignores this directory. A header comment
+-- holds nothing; the directory does. Precondition (supabase/migrations/deferred/README.md): the first
+-- app build that reads crests is in TestFlight and knows Recruiter (its name, its icon, and both lines:
+-- "A friend joined from your invite." held, "Have a friend join from your invite." locked).
+--
+-- Spec: docs/plans/2026-12-03-personal-invites-build-spec.md, section 5. Plan:
+-- docs/plans/2026-12-03-personal-invites.md, sections 2c and 5 (workstream 4).
+--
+-- WHAT IT DOES: one flag. crest_award_sweep's Recruiter step (20261221000000, step 2b) reads
+-- crests.awardable; so does award_crests' write. The app does not read it. When this is applied, the
+-- NEXT sweep (every ten minutes) gives Recruiter to every live inviter of at least one credit, i.e.
+-- everyone a friend joined since 20261221000000 went live. Nothing is given for joins before that: no
+-- earlier join can be attributed.
+--
+-- PROMOTE: `git mv` this file to supabase/migrations/ under a timestamp newer than the newest applied
+-- version (db push refuses an older one), apply as a HUMAN ACTION, then verify BY DATA:
+--   SELECT awardable FROM public.crests WHERE id = 'friend_joined';            -- t
+--   SELECT public.crest_award_sweep() -> 'recruiter';                          -- {"given": n}, never {"error": ...}
+--   SELECT count(*) FROM (SELECT DISTINCT inviter_id FROM public.league_invite_credits c
+--                          WHERE NOT EXISTS (SELECT 1 FROM public.account_deletions d WHERE d.user_id = c.inviter_id)) x;
+--   SELECT count(*) FROM public.crest_holdings WHERE crest_id = 'friend_joined';   -- equal to the line above
+-- (The sweep call above runs a whole sweep; it is safe to run by hand, it gives nothing twice.)
+-- ============================================================================
+
+update public.crests set awardable = true where id = 'friend_joined';
