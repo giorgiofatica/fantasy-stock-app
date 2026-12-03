@@ -4,6 +4,7 @@
  * entry point is mounted. Pure modules only, plus the source manifest. Run: `cd apps/mobile/tests-deno && deno test .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import type { CrestId } from '../lib/crests/catalog.ts';
 import {
   CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
@@ -14,6 +15,7 @@ import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../li
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '../lib/crests/wearRefusal.ts';
 import { PLAY_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routePlaysReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
 import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelayMs, segmentDoneAtStart, segmentDurationMs } from '../lib/crests/revealTimeline.ts';
+import { beginMark, createRevealMarks, endMark, markShown, retryUnmarked, withoutUnmarked } from '../lib/crests/revealMarks.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
 import { CREST_FIXTURES, createCrestFixtureState, crestFixtureRpc, fixtureCrestOf, parseCrestFixture, withFixtureCrests } from '../lib/crests/crestFixture.ts';
 import { KIND_FIELD, STANDARD_BARS, chevronPath, star7Path, toGrey } from '../lib/crests/crestArt.ts';
@@ -511,7 +513,7 @@ Deno.test('placement: the draft room, every sp/Sheet, every InfoPopup and the sh
   const host = code('components/crests/CrestRevealHost.tsx');
   assert(host.includes('crestRevealAllowed(pathname, held)'));
   assert(host.includes('visible={allowed && !dismissed}'), 'a held crest is not drawn');
-  assert(host.includes('if (!userId || loading || !allowed ||'), 'no new check while held');
+  assert(host.includes('if (!allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;'), 'no new check while held');
   assert(host.includes('[userId, loading, inLeague, allowed, refresh]'), 'the check runs again when the hold lifts');
   assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
   assert(host.includes('if (!dismissedRef.current) return;'), 'a sheet that left because a hold began keeps its crest');
@@ -519,13 +521,128 @@ Deno.test('placement: the draft room, every sp/Sheet, every InfoPopup and the sh
 
 Deno.test('placement (ruled): a crest is marked shown only after it has been shown, never while held, and once', () => {
   const host = code('components/crests/CrestRevealHost.tsx');
-  assertEquals((host.match(/markCrestsRevealed\(/g) ?? []).length, 1, 'one call site');
+  assertEquals((host.match(/markShown\(/g) ?? []).length, 1, 'one place marks a crest it has just shown');
   const closeFn = host.slice(host.indexOf('const close = useCallback('), host.indexOf('const afterClosed'));
-  assert(closeFn.includes('markCrestsRevealed([cur.id])'), 'it is marked in close(), after the sheet was shown');
-  assert(closeFn.indexOf('setDismissed(true)') < closeFn.indexOf('markCrestsRevealed('));
+  assert(closeFn.includes('markShown(marksRef.current, cur.id, markCrestsRevealed)'), 'it is marked in close(), after the sheet was shown');
+  assert(closeFn.indexOf('setDismissed(true)') < closeFn.indexOf('markShown('));
   const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
-  assert(!checkFn.includes('markCrestsRevealed') && !checkFn.includes('markRevealedLocally'), 'checking (and holding) marks nothing');
+  assert(!checkFn.includes('markShown'), 'checking (and holding) marks no crest as shown');
+  assert(checkFn.includes('retryUnmarked(marksRef.current, markCrestsRevealed)'), 'it only re-sends marks for crests already shown');
   assert(host.includes('queueRef.current.length > 0'), 'one queue: a crest is never asked for twice while it waits');
+});
+
+// ── A failed mark never loses the reveal (Copilot review of #686) ──────────────────────
+
+/** A mark that answers from a script: each call takes the next answer; `throw` throws. */
+function scriptedMark(answers: unknown[]) {
+  const calls: CrestId[][] = [];
+  const mark = (ids: readonly CrestId[]) => {
+    calls.push([...ids]);
+    const a = answers.shift();
+    if (a === 'throw') return Promise.reject(new Error('network'));
+    return Promise.resolve(a as boolean); // not always a boolean: a bad answer must still count as failure
+  };
+  return { calls, mark };
+}
+
+Deno.test('failed mark: false, a throw, or any non-true answer is a FAILURE and keeps the crest on the book', async () => {
+  for (const bad of [false, 'throw', undefined, null, 1, 'ok', {}] as const) {
+    const m = createRevealMarks();
+    const { mark } = scriptedMark([bad]);
+    assertEquals(await markShown(m, 'best_week', mark), false, `${String(bad)} is not success`);
+    assertEquals([...m.unmarked], ['best_week'], `${String(bad)}: kept for a retry`);
+    assertEquals(m.inFlight.size, 0, 'nothing is left in flight');
+  }
+  const m = createRevealMarks();
+  assertEquals(await markShown(m, 'best_week', scriptedMark([true]).mark), true);
+  assertEquals(m.unmarked.size, 0, 'only a clean true takes it off the book');
+  // The retry holds the same line: a truthy non-true answer is not an acceptance.
+  const r = createRevealMarks();
+  const { mark: odd } = scriptedMark([false, 1, true]);
+  await markShown(r, 'mag7', odd);
+  assertEquals(await retryUnmarked(r, odd), [], 'a retry answered 1 is not accepted');
+  assertEquals([...r.unmarked], ['mag7']);
+  assertEquals(await retryUnmarked(r, odd), ['mag7']);
+});
+
+Deno.test('failed mark: it fails, then a later check re-sends it and it is marked ONCE (no further calls after success)', async () => {
+  const m = createRevealMarks();
+  const { calls, mark } = scriptedMark([false, true]);
+  await markShown(m, 'best_week', mark);
+  assertEquals(await retryUnmarked(m, mark), ['best_week'], 'the retry reports what the server accepted');
+  assertEquals(calls, [['best_week'], ['best_week']], 'one failed write, one retry');
+  assertEquals(m.unmarked.size, 0);
+  assertEquals(await retryUnmarked(m, mark), [], 'nothing left to send');
+  assertEquals(calls.length, 2, 'marked once: no third call');
+});
+
+Deno.test('failed mark: a retry that fails too keeps the crest for the next check; a retry throw does not strand the lock', async () => {
+  const m = createRevealMarks();
+  const { calls, mark } = scriptedMark([false, 'throw', false, true]);
+  await markShown(m, 'mag7', mark);
+  assertEquals(await retryUnmarked(m, mark), [], 'throw: nothing accepted');
+  assertEquals(m.retrying, false, 'the retry lock is released even when the call threw');
+  assertEquals(await retryUnmarked(m, mark), [], 'false: nothing accepted');
+  assertEquals([...m.unmarked], ['mag7']);
+  assertEquals(await retryUnmarked(m, mark), ['mag7']);
+  assertEquals(calls.length, 4);
+});
+
+Deno.test('failed mark: no replay loop. The crest the person just saw is filtered out of every later read, in flight or failed', async () => {
+  const m = createRevealMarks();
+  let during: CrestId[] = [];
+  const mark = (_ids: readonly CrestId[]) => {
+    // A check that runs while the write is out (the unrevealed read still lists the crest).
+    during = withoutUnmarked<CrestId>(m, ['best_week', 'mag7']);
+    return Promise.resolve(false);
+  };
+  await markShown(m, 'best_week', mark);
+  assertEquals(during, ['mag7'], 'in flight: not offered again');
+  assertEquals(withoutUnmarked(m, ['best_week', 'mag7']), ['mag7'], 'after the failure: still not offered again');
+  assertEquals(withoutUnmarked(m, [{ id: 'best_week' as CrestId }, { id: 'mag7' as CrestId }]), [{ id: 'mag7' }], 'works on rows with an id too');
+  endMark(m, 'best_week', true);
+  assertEquals(withoutUnmarked<CrestId>(m, ['best_week']), ['best_week'], 'accepted: the server no longer lists it, the book lets go');
+});
+
+Deno.test('failed mark: the NEXT queued crest still plays; only the failed crest\'s mark is retried, as one call', async () => {
+  const m = createRevealMarks();
+  const { calls, mark } = scriptedMark([false, true, true]);
+  const queue: CrestId[] = ['best_week', 'mag7'];
+  await markShown(m, queue[0], mark); // first crest: its mark fails
+  const next = withoutUnmarked(m, queue.slice(1));
+  assertEquals(next, ['mag7'], 'the second crest is still queued to play');
+  await markShown(m, 'mag7', mark); // second crest plays and is marked
+  assertEquals([...m.unmarked], ['best_week'], 'only the first is still owed');
+  assertEquals(await retryUnmarked(m, mark), ['best_week']);
+  assertEquals(calls, [['best_week'], ['mag7'], ['best_week']]);
+});
+
+Deno.test('failed mark: a write in flight is never re-sent, and two retries never overlap', async () => {
+  const m = createRevealMarks();
+  beginMark(m, 'best_week');
+  const { calls, mark } = scriptedMark([true]);
+  assertEquals(await retryUnmarked(m, mark), [], 'its own write is out: leave it');
+  assertEquals(calls.length, 0);
+  endMark(m, 'best_week', false);
+  let release: (v: boolean) => void = () => {};
+  const slow = (ids: readonly CrestId[]) => { calls.push([...ids]); return new Promise<boolean>((r) => { release = r; }); };
+  const first = retryUnmarked(m, slow);
+  assertEquals(await retryUnmarked(m, slow), [], 'a second check while the retry is out sends nothing');
+  release(true);
+  assertEquals(await first, ['best_week']);
+  assertEquals(calls.length, 1, 'one call for one crest');
+});
+
+Deno.test('failed mark: the host keeps the queue moving, retries marks BEFORE its screen gate, filters the read, and resets per person', () => {
+  const host = code('components/crests/CrestRevealHost.tsx');
+  const afterFn = host.slice(host.indexOf('const afterClosed'), host.indexOf('if (!current) return null;'));
+  assert(afterFn.includes('setQueue((q) => q.slice(1));') && !afterFn.includes('markShown') && !afterFn.includes('ok'), 'advancing never waits on the mark');
+  const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
+  assert(checkFn.indexOf('retryUnmarked(') > -1 && checkFn.indexOf('retryUnmarked(') < checkFn.indexOf('!allowed'), 'a retry needs no screen: it is sent before the placement gate');
+  assert(checkFn.includes('markRevealedLocally(accepted)'), 'an accepted retry updates the store');
+  assert(checkFn.includes('withoutUnmarked(marksRef.current, crestsToRevealNow('), 'the unrevealed read never brings back a crest just shown');
+  assert(host.includes('marksRef.current = createRevealMarks();') && host.includes('}, [userId]);'), 'another person never inherits unsent marks');
+  assert(code('lib/crests/crestApi.ts').includes('markCrestsRevealed'), 'the one writer is unchanged');
 });
 
 // ── The reveal's feel (Design Lead, 2026-12-04) ─────────────────────────────────
@@ -570,8 +687,8 @@ Deno.test('earned later: the SAME crest sheet opens by itself, in reveal mode; n
   assert(!host.includes('FadeIn') && !host.includes('<Text'), 'no words of its own: the sheet draws them');
   // Several crests play one after another: the next opens only after this sheet has finished leaving.
   assert(host.includes('onClosed={afterClosed}') && host.includes('setQueue((q) => q.slice(1));'));
-  // Closing marks it shown at once (an error from the mark only means it may play again).
-  assert(host.includes('markCrestsRevealed([cur.id])'));
+  // Closing marks it shown at once (a failed mark is kept and retried, never replayed: revealMarks.ts).
+  assert(host.includes('markShown(marksRef.current, cur.id, markCrestsRevealed)'));
   // The reveal's own sheet must not hold the reveal back from itself.
   assert(host.includes('holdsReveal={false}'));
   assert(code('components/sp/Sheet.tsx').includes('holdsReveal && (mounted || visible)'));

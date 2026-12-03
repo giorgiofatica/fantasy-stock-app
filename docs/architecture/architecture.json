@@ -2,38 +2,30 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c2dcae06966c446579f98813d99bf5b667b30451",
-    "commitShort": "c2dcae06",
+    "commit": "ef4f1446b402a1c3306230e35bbfabe6e03126fa",
+    "commitShort": "ef4f1446",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "",
+    "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/preview-league/index.ts"
+        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/crests/revealMarks.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/preview-league/inviter.ts"
+        "path": "apps/mobile/tests-deno/crests.test.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/preview-league/shape.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261221000000_personal_invites.sql"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/deferred/20261222000000_recruiter_switch_on.sql"
-      },
-      {
-        "code": "M",
-        "path": "supabase/migrations/deferred/README.md"
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       }
     ],
-    "timestamp": "2026-12-03T19:59:46Z",
+    "timestamp": "2026-12-03T20:04:48Z",
     "sourceHash": "sha256:3589a1d64788b92c02a7d216b26831164b99f3884679329b534372851b21074b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1

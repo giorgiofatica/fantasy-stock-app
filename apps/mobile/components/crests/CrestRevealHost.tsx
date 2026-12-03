@@ -10,6 +10,7 @@ import { fetchUnrevealedCrests, markCrestsRevealed } from '@/lib/crests/crestApi
 import { collectionGroups, crestsToRevealNow, type CrestTile } from '@/lib/crests/holdings';
 import { markRevealedLocally, myCrestsSnapshot, useMyCrests } from '@/lib/crests/myCrestsStore';
 import { inlineRevealActive, subscribeInlineReveal } from '@/lib/crests/revealGate';
+import { createRevealMarks, markShown, retryUnmarked, withoutUnmarked } from '@/lib/crests/revealMarks';
 import { crestRevealAllowed, revealHeld, subscribeRevealHolds } from '@/lib/crests/revealPlacement';
 
 // Crests: the reveal for a crest earned AFTER the first league (a week won, a draft finished, a title). Mounted once in the tabs
@@ -27,8 +28,14 @@ import { crestRevealAllowed, revealHeld, subscribeRevealHolds } from '@/lib/cres
 // NOT hold the reveal back itself (`holdsReveal={false}`), or it would suppress its own appearance.
 //
 // The standard crest is held back while the manager is in no league (it is revealed on "You're in {league}", inline), and a crest
-// this build hides (Recruiter) is never revealed (crestsToRevealNow). A crest is marked shown when its sheet is closed; a failed
-// mark only means it may play again on the next open.
+// this build hides (Recruiter) is never revealed (crestsToRevealNow). A crest is marked shown when its sheet is closed.
+//
+// A FAILED mark (an error, a throw, anything but a clean true) must not lose the reveal, and must not replay the sheet. The crest
+// goes on a book of "shown, mark not accepted yet" (lib/crests/revealMarks.ts) the moment it is dismissed; the queue still moves
+// on (the person saw it, so the next crest plays), and the check re-sends only the MARK, at the next moment it runs (a screen
+// change, the app coming back to the front) until the server accepts it. While a crest is on the book the unrevealed read cannot
+// bring it back, so the same screen never plays it twice. Dismissing is not proof the write landed (the dismissal used to dequeue
+// on its own, and a transient failure left the server row unrevealed with nothing to try again).
 
 interface Pending {
   id: CrestId;
@@ -50,19 +57,29 @@ export function CrestRevealHost() {
   const [queue, setQueue] = useState<Pending[]>([]);
   const [dismissed, setDismissed] = useState(false);
   const checking = useRef(false);
+  const marksRef = useRef(createRevealMarks());
+  // Another person signing in on this device must never inherit the last person's unsent marks.
+  useEffect(() => {
+    marksRef.current = createRevealMarks();
+  }, [userId]);
   const queueRef = useRef(queue);
   queueRef.current = queue;
   const dismissedRef = useRef(dismissed);
   dismissedRef.current = dismissed;
 
   const check = useCallback(async () => {
-    if (!userId || loading || !allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;
+    if (!userId || loading) return;
+    // Re-send the marks the server has not accepted (no screen needed: it draws nothing). One call, never two at once.
+    const accepted = await retryUnmarked(marksRef.current, markCrestsRevealed);
+    if (accepted.length > 0) markRevealedLocally(accepted);
+    if (!allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;
     checking.current = true;
     try {
       const unrevealed = await fetchUnrevealedCrests();
       if (!unrevealed) return;
       // Recruiter is revealed only while the server says it can be earned (the store's `crests_awardable` answer).
-      const ids = crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter);
+      // A crest the person has just seen (mark failed or still going out) is not shown again.
+      const ids = withoutUnmarked(marksRef.current, crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter));
       if (ids.length === 0) return;
       // The header and Profile should wear what was just earned by the time the sheet is closed.
       await refresh();
@@ -95,7 +112,7 @@ export function CrestRevealHost() {
     const cur = queueRef.current[0];
     if (!cur || dismissedRef.current) return;
     setDismissed(true);
-    const ok = await markCrestsRevealed([cur.id]);
+    const ok = await markShown(marksRef.current, cur.id, markCrestsRevealed);
     if (ok) markRevealedLocally([cur.id]);
   }, []);
 
