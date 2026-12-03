@@ -42,6 +42,7 @@ SELECT jobname, schedule, active, command
 --      E  no covered day has a null window; one row per market_calendar day
 --      F  the three window firings: live, active, on schedule, timeout, vault apikey, no key literal
 --      G  today's six weekly jobs are untouched (same schedules, still active)
+--      H  every row names the schedule in force (`regular`), read in the same statement
 do $effect$
 declare
   orig    text := current_user;
@@ -133,6 +134,13 @@ begin
    where j.schedule = e.schedule and j.active;
   pass := n = 6;
   out := out || E'\n  G  today''s six weekly jobs untouched: ' || case when pass then 'PASS' else 'FAIL (' || n || ' of 6)' end;
+  ok_all := ok_all and pass;
+
+  -- H. The schedule's name comes with the windows (the snapshot jobs key the stale-window rule on it).
+  select count(*) into n from public.trading_calendar_windows() w
+   where w.schedule is distinct from (select schedule from public.trading_schedule_in_force);
+  pass := n = 0 and exists (select 1 from public.trading_calendar_windows() w where w.schedule = 'regular');
+  out := out || E'\n  H  every row names the schedule in force: ' || case when pass then 'PASS' else 'FAIL (' || n || ' rows differ)' end;
   ok_all := ok_all and pass;
 
   raise exception 'SCORED WEEK EFFECT TEST: %', (case when ok_all then 'PASS' else 'FAIL' end) || out;

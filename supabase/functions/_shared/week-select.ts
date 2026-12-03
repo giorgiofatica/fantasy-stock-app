@@ -97,13 +97,31 @@ export function storedWindowIsNominal(storedStartIso: string, storedEndIso: stri
 
 /**
  * S12: a snapshot job must not write into this league-week. True when the stored
- * window is neither the cut (storedWindowMatches) nor the nominal window
- * (storedWindowIsNominal): it is a cut that has since moved. Under `regular` a
- * stored window is always one of those two (or a cut moved by a calendar
- * correction), so the refusal changes nothing main does there.
+ * window is not the cut (storedWindowMatches), unless the schedule in force is
+ * `regular` AND the stored window has the nominal instants (storedWindowIsNominal).
+ *
+ * WHY THE SCHEDULE, NOT THE TIMESTAMPS ALONE (review of #681): the nominal instants
+ * can also be a REAL cut. A league drafted on a winter Monday after the open has the
+ * regular cut Tuesday 09:30 EST .. Friday 16:00 EST = Tuesday 14:30Z .. Friday
+ * 21:00Z, exactly the nominal window. So "nominal" cannot be read off the stored
+ * instants. What can be known is the schedule in force (read in the same statement
+ * as the windows, trading-calendar.ts). Under `regular`, a stored window with the
+ * nominal instants is either the regular cut itself (then it matches) or a window
+ * never rewritten, which main heals at the regular cut; while the regular cut is the
+ * one the week was snapshotted under, both readings lead to the same action, so the
+ * exemption reproduces main exactly. (One case it does not cover, unchanged from main:
+ * under `regular`, a calendar correction that moves the cut of a week whose stored
+ * real cut equals the nominal instants is healed at the new cut, not refused.) Under any other schedule
+ * there is no exemption: every stored window that is not the cut is refused, so a
+ * schedule change under a live week refuses loudly rather than splitting the week
+ * (the snapshot jobs closing at the new cut while scoring reads the stored one).
+ * `scheduleInForce` null (unreadable) gets no exemption either.
  */
-export function storedWindowStale(storedStartIso: string, storedEndIso: string, open: Date, close: Date): boolean {
-  return !storedWindowMatches(storedStartIso, storedEndIso, open, close) && !storedWindowIsNominal(storedStartIso, storedEndIso);
+export function storedWindowStale(
+  storedStartIso: string, storedEndIso: string, open: Date, close: Date, scheduleInForce: string | null,
+): boolean {
+  if (storedWindowMatches(storedStartIso, storedEndIso, open, close)) return false;
+  return !(scheduleInForce === 'regular' && storedWindowIsNominal(storedStartIso, storedEndIso));
 }
 
 /** created_at is strictly before the cut instant (epoch ms). */

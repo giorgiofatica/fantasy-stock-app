@@ -24,6 +24,8 @@ export interface TradingCalendar {
   sessions: CalendarSession[];
   windows: TradingWindow[];
   coverage: Coverage | null;
+  /** The schedule in force when the windows were drawn (same statement); null when none could be read. */
+  schedule: string | null;
 }
 
 /** One row of public.trading_calendar_windows(), as PostgREST returns it. */
@@ -33,6 +35,7 @@ export interface TradingCalendarRow {
   close_et: string;
   opens_at: string | null;
   closes_at: string | null;
+  schedule: string | null;
 }
 
 function parseInstant(v: string | null, what: string): Date | null {
@@ -49,10 +52,19 @@ function parseInstant(v: string | null, what: string): Date | null {
 export function parseTradingCalendarRows(rows: ReadonlyArray<TradingCalendarRow>): {
   sessions: CalendarSession[];
   windows: TradingWindow[];
+  schedule: string | null;
 } {
   const sessions: CalendarSession[] = [];
   const windows: TradingWindow[] = [];
+  const schedule = rows.length > 0 ? rows[0].schedule ?? null : null;
   for (const r of rows) {
+    // One statement reads one in-force row, so every row names the same schedule.
+    if ((r.schedule ?? null) !== schedule) {
+      throw new Error(`trading_calendar_windows: rows name different schedules (${JSON.stringify(schedule)}, ${JSON.stringify(r.schedule)})`);
+    }
+    if (schedule !== null && typeof schedule !== 'string') {
+      throw new Error(`trading_calendar_windows: bad schedule ${JSON.stringify(schedule)}`);
+    }
     if (typeof r.session_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.session_date)) {
       throw new Error(`trading_calendar_windows: bad session_date ${JSON.stringify(r.session_date)}`);
     }
@@ -70,7 +82,7 @@ export function parseTradingCalendarRows(rows: ReadonlyArray<TradingCalendarRow>
       closesAt: parseInstant(r.closes_at, `closes_at on ${r.session_date}`),
     });
   }
-  return { sessions, windows };
+  return { sessions, windows, schedule };
 }
 
 // deno-lint-ignore no-explicit-any
@@ -83,7 +95,7 @@ type Client = any;
 export async function fetchTradingCalendar(
   supabase: Client,
 ): Promise<TradingCalendar & { error: unknown }> {
-  const empty = { sessions: [], windows: [], coverage: null };
+  const empty = { sessions: [], windows: [], coverage: null, schedule: null };
   try {
     const [rowsRes, coverageRes] = await Promise.all([
       supabase.rpc('trading_calendar_windows', {}, { count: 'exact' }),
@@ -99,11 +111,11 @@ export async function fetchTradingCalendar(
     if (typeof rowsRes.count === 'number' && rowsRes.data.length < rowsRes.count) {
       return { ...empty, error: new Error(`trading_calendar_windows read truncated: ${rowsRes.data.length} of ${rowsRes.count}`) };
     }
-    const { sessions, windows } = parseTradingCalendarRows(rowsRes.data as TradingCalendarRow[]);
+    const { sessions, windows, schedule } = parseTradingCalendarRows(rowsRes.data as TradingCalendarRow[]);
     const coverage: Coverage | null = coverageRes.data
       ? { from: coverageRes.data.covered_from, through: coverageRes.data.covered_through }
       : null;
-    return { sessions, windows, coverage, error: null };
+    return { sessions, windows, coverage, schedule, error: null };
   } catch (e) {
     return { ...empty, error: e };
   }

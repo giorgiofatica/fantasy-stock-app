@@ -186,8 +186,8 @@ for (const file of FILES) {
   Deno.test(`${name}: S12 the stale-window refusal comes before any snapshot write and writes nothing`, async () => {
     const src = await Deno.readTextFile(file);
     const marker = name === 'snapshot-week-start'
-      ? 'if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close)) {'
-      : 'if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close)) {';
+      ? 'if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close, scheduleInForce)) {'
+      : 'if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce)) {';
     const at = src.indexOf(marker);
     assert(at > 0, `${name}: the stale-window guard is missing`);
     const firstWrite = src.indexOf(".from('week_snapshots')\n", at) >= 0
@@ -197,6 +197,7 @@ for (const file of FILES) {
     const body = src.slice(at, src.indexOf('continue;', at));
     assertFalse(/\.(upsert|insert|update|delete)\(/.test(body), `${name}: the stale-window refusal writes before it continues`);
     assert(body.includes('anyIncomplete = true'), `${name}: the stale-window refusal is silent (must leave the run incomplete)`);
+    assert(src.includes('schedule: scheduleInForce, error: calendarErr } ='), `${name}: the schedule is not taken from the same calendar read`);
   });
 }
 
@@ -212,7 +213,8 @@ Deno.test('process-week-results: every pending week is checked against its close
   assertFalse(/\.(upsert|insert|update|delete)\(/.test(body), 'the week-closed refusal writes before it continues');
   assert(body.includes('weeksNotClosed++') && body.includes('weeksCloseUnknown++') && body.includes('skipped.push('), 'the refusal is not counted');
   // A close that could not be read ends the run 'failed', never 'success'.
-  const unknown = src.indexOf('if (weeksCloseUnknown > 0) {');
+  // ... and so does a calendar that could not be read, even when every week was certainly over.
+  const unknown = src.indexOf('if (weeksCloseUnknown > 0 || tradingCalendar.error) {');
   const success = src.indexOf("status: 'success', attempt: 1,", guard);
   assert(unknown > guard && success > unknown && src.slice(unknown, success).includes("status: 'failed'"), 'an unreadable close does not fail the run before the success write');
   assertFalse(/\.from\(['"]market_calendar['"]\)/.test(src), 'process-week-results reads market_calendar itself');

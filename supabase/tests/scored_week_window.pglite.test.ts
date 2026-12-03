@@ -161,10 +161,10 @@ Deno.test({
       await q(`update trading_schedule_in_force set schedule = $1`, [name]);
     }
     /** The calendar exactly as the three edge functions read it (service role, PostgREST-shaped JSON). */
-    async function readCalendar(): Promise<{ sessions: CalendarSession[]; windows: TradingWindow[] }> {
+    async function readCalendar(): Promise<{ sessions: CalendarSession[]; windows: TradingWindow[]; schedule: string | null }> {
       const rows = await as('service_role', () =>
         q(`select session_date::text as session_date, open_et::text as open_et, close_et::text as close_et,
-                  to_json(opens_at) #>> '{}' as opens_at, to_json(closes_at) #>> '{}' as closes_at
+                  to_json(opens_at) #>> '{}' as opens_at, to_json(closes_at) #>> '{}' as closes_at, schedule
              from public.trading_calendar_windows()`));
       return parseTradingCalendarRows(rows as TradingCalendarRow[]);
     }
@@ -179,10 +179,12 @@ Deno.test({
       return rows;
     }
 
-    const calendars = new Map<Sched, { sessions: CalendarSession[]; windows: TradingWindow[] }>();
+    const calendars = new Map<Sched, { sessions: CalendarSession[]; windows: TradingWindow[]; schedule: string | null }>();
     for (const s of SCHEDULES) {
       await setSchedule(s);
       calendars.set(s, await readCalendar());
+      // The schedule's name comes back in the same statement as the windows it drew.
+      assertEquals(calendars.get(s)!.schedule, s);
     }
     await setSchedule('regular');
     const { sessions } = calendars.get('regular')!;
@@ -590,16 +592,34 @@ Deno.test({
       assert(again.action === 'proceed' && !again.rewrite);
       assertNotEquals(iso(again.open), iso(r.open));
       assertEquals(storedWindowMatches('garbage', r.close.toISOString(), r.open, r.close), false, 'unparseable is not a match');
-      // The refusal: the regular cut under extended is stale; the nominal window never is (main heals it).
-      assertEquals(storedWindowStale(r.open.toISOString(), r.close.toISOString(), e.open, e.close), true);
-      assertEquals(storedWindowStale(nominal[0], nominal[1], e.open, e.close), false);
+      // The refusal, keyed on the schedule SQL read with the windows: under extended every stored window
+      // that is not the cut is stale, the nominal instants included.
+      const extName = calendars.get('extended')!.schedule, regName = calendars.get('regular')!.schedule;
+      assertEquals(storedWindowStale(r.open.toISOString(), r.close.toISOString(), e.open, e.close, extName), true);
+      assertEquals(storedWindowStale(nominal[0], nominal[1], e.open, e.close, extName), true);
+
+      // THE #681 REVIEW CASE, on the real windows. A league drafted on Monday 2027-02-01 after the open
+      // (11:00 EST): its regular cut opens at Tuesday's open and is EXACTLY the nominal instants.
+      const floor = new Date('2027-02-01T16:00:00Z');
+      const rf = planWeekWindow(new Date('2027-02-02T14:35:00Z'), anchor, floor, reg, coverage, nominal[0], nominal[1], 0);
+      assert(rf.action === 'proceed');
+      assertEquals([iso(rf.open), iso(rf.close)], nominal, 'the real regular cut has the nominal instants');
+      assert(!rf.rewrite, 'so it is left stored as is');
+      // The schedule then changes to extended under the live week: the week end's cut is Monday 21:00 EST ..
+      // Friday 20:00 EST, and writing at it while scoring reads the stored window would split the week.
+      const ef = planCloseWindow(new Date('2027-02-06T01:05:00Z'), anchor, floor, ext, coverage);
+      assert(ef.action === 'proceed');
+      assertEquals([iso(ef.open), iso(ef.close)], ['2027-02-02T02:00:00.000Z', '2027-02-06T01:00:00.000Z']);
+      assertEquals(storedWindowStale(nominal[0], nominal[1], ef.open, ef.close, extName), true, 'refused, not split');
+      // Under regular the same stored window is the cut: nothing refused.
+      assertEquals(storedWindowStale(nominal[0], nominal[1], rf.open, rf.close, regName), false);
       // Under regular the refusal can never fire on a stored window main writes: for every week,
       // with the nominal window or the cut stored, it is not stale.
       for (const mon of mondays()) {
         const n = nominalWeekWindow(new Date(`${addDays(mon, -1)}T12:00:00Z`), 1);
         const c = cuts.get('regular')!.get(mon)! as Extract<WeekCutResult, { ok: true }>;
         for (const [s0, e0] of [[n.start.toISOString(), n.end.toISOString()], [c.open.toISOString(), c.close.toISOString()]]) {
-          assertEquals(storedWindowStale(s0, e0, c.open, c.close), false, `regular ${mon} ${s0}`);
+          assertEquals(storedWindowStale(s0, e0, c.open, c.close, regName), false, `regular ${mon} ${s0}`);
         }
       }
     });
@@ -607,8 +627,9 @@ Deno.test({
     await t.step('no window, no cut: no schedule in force refuses every week (never a guessed time)', async () => {
       await q(`delete from trading_schedule_in_force`);
       try {
-        const { windows } = await readCalendar();
+        const { windows, schedule } = await readCalendar();
         assert(windows.every((w) => w.opensAt === null && w.closesAt === null));
+        assertEquals(schedule, null, 'no schedule in force reads as null, never a default');
         assertEquals(cutJson(weekCut(new Date('2027-02-02T14:30:00Z'), null, windows, coverage)), { ok: false, reason: 'no_window' });
         assertEquals(planCloseWindow(new Date('2027-02-06T01:05:00Z'), new Date('2027-02-02T14:30:00Z'), null, windows, coverage),
           { action: 'refuse', reason: 'no_window' });

@@ -280,7 +280,7 @@ Deno.serve(async (req) => {
     body: async (): Promise<JobRun<Response>> => {
     // 0. Read the market calendar ONCE for this whole run — see
     //    snapshot-week-start's identical step for the full rationale.
-    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, error: calendarErr } =
+    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, schedule: scheduleInForce, error: calendarErr } =
       await fetchTradingCalendar(supabase);
     if (calendarErr) {
       console.error('Failed to read the trading calendar:', calendarErr);
@@ -531,9 +531,10 @@ Deno.serve(async (req) => {
       // schedule in force changed under this week, or the calendar was corrected).
       // Closing at THIS cut while process-week-results scores the stored window would
       // measure one week two ways. Refused loudly (retry, then 'failed'), never silent.
-      // A NOMINAL stored window (never a cut, so it cannot have moved) is healed as main
-      // heals it (../_shared/week-select.ts storedWindowStale).
-      if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close)) {
+      // Under `regular` a stored window with the nominal instants is healed as main heals
+      // it; under any other schedule it is refused too (../_shared/week-select.ts
+      // storedWindowStale has why the schedule, not the instants, decides).
+      if (storedWindowStale(matchups[0].week_start, matchups[0].week_end, windowPlan.open, windowPlan.close, scheduleInForce)) {
         anyIncomplete = true;
         console.error(
           `ABORT league ${leagueId} week ${currentWeek}: stored window ${matchups[0].week_start} .. ${matchups[0].week_end} ` +

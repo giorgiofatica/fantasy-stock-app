@@ -181,10 +181,30 @@ Deno.test('storedWindowIsNominal: exactly the draft-completion window (Tuesday 1
   assert(!storedWindowIsNominal('garbage', '2027-02-05T21:00:00+00:00'));
 });
 
-Deno.test('storedWindowStale: only a cut that has since MOVED (neither the cut nor the nominal window)', () => {
-  const open = new Date('2027-02-01T02:00:00Z'), close = new Date('2027-02-06T01:00:00Z'); // an extended cut
-  assert(!storedWindowStale('2027-02-01T02:00:00+00:00', '2027-02-06T01:00:00+00:00', open, close), 'the cut itself');
-  assert(!storedWindowStale('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', open, close), 'nominal: healed as main heals it');
-  assert(storedWindowStale('2027-02-01T14:30:00+00:00', '2027-02-05T21:00:00+00:00', open, close), 'the regular cut, under extended');
-  assert(storedWindowStale('garbage', '2027-02-05T21:00:00+00:00', open, close), 'unreadable fails closed');
+Deno.test('storedWindowStale: any stored window that is not the cut, except the nominal instants under `regular`', () => {
+  // Under extended (cut Sunday 21:00 EST .. Friday 20:00 EST): no exemption at all.
+  const eo = new Date('2027-02-01T02:00:00Z'), ec = new Date('2027-02-06T01:00:00Z');
+  assert(!storedWindowStale('2027-02-01T02:00:00+00:00', '2027-02-06T01:00:00+00:00', eo, ec, 'extended'), 'the cut itself');
+  assert(storedWindowStale('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', eo, ec, 'extended'), 'nominal instants, under extended');
+  assert(storedWindowStale('2027-02-01T14:30:00+00:00', '2027-02-05T21:00:00+00:00', eo, ec, 'extended'), 'the regular cut, under extended');
+  assert(storedWindowStale('garbage', '2027-02-05T21:00:00+00:00', eo, ec, 'extended'), 'unreadable fails closed');
+  // Under regular (cut Monday 09:30 EST .. Friday 16:00 EST): the nominal instants are healed as main heals them.
+  const ro = new Date('2027-02-01T14:30:00Z'), rc = new Date('2027-02-05T21:00:00Z');
+  assert(!storedWindowStale('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', ro, rc, 'regular'), 'nominal under regular');
+  assert(storedWindowStale('2027-02-01T02:00:00+00:00', '2027-02-06T01:00:00+00:00', ro, rc, 'regular'), 'an extended cut, back under regular');
+  // No readable schedule: no exemption.
+  assert(storedWindowStale('2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00', ro, rc, null));
+});
+
+Deno.test('storedWindowStale, the #681 review case: a REAL regular cut with the nominal instants, then a switch to extended, is refused', () => {
+  // A league drafted Monday 2027-02-01 after the open (floor 11:00 EST): its regular cut opens at
+  // Tuesday's open, 09:30 EST = 14:30Z, and closes Friday 16:00 EST = 21:00Z. That is the cut
+  // snapshot-week-start stored, and it has exactly the nominal instants.
+  const stored = ['2027-02-02T14:30:00+00:00', '2027-02-05T21:00:00+00:00'] as const;
+  assert(storedWindowIsNominal(stored[0], stored[1]), 'the coincidence the review found');
+  // The schedule changes to extended mid-week: with the same floor the cut is Monday 21:00 EST .. Friday 20:00 EST.
+  const open = new Date('2027-02-02T02:00:00Z'), close = new Date('2027-02-06T01:00:00Z');
+  assert(storedWindowStale(stored[0], stored[1], open, close, 'extended'), 'must refuse, never close the week at the new cut');
+  // Under regular nothing changes: the stored window IS the cut.
+  assert(!storedWindowStale(stored[0], stored[1], new Date('2027-02-02T14:30:00Z'), new Date('2027-02-05T21:00:00Z'), 'regular'));
 });

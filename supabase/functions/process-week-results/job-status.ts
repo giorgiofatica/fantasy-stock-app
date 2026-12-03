@@ -48,11 +48,12 @@ function transitionsSuffix(transitionsRefused: number): string {
  * there were none, so a run's message is unchanged.
  */
 function notClosedSuffix(weeksNotClosed: number, weeksCloseUnknown: number, calendarReadFailed: boolean): string {
-  return (weeksNotClosed > 0
+  return (calendarReadFailed
+    ? '; trading calendar read FAILED: only weeks certainly over could be scored, retried next run'
+    : '') + (weeksNotClosed > 0
     ? `; ${weeksNotClosed} league-weeks not scored: the week has not closed, retried next run`
     : '') + (weeksCloseUnknown > 0
-    ? `; ${weeksCloseUnknown} league-weeks not scored: the week's close could not be read` +
-      `${calendarReadFailed ? ' (trading calendar read failed)' : ''}, retried next run`
+    ? `; ${weeksCloseUnknown} league-weeks not scored: the week's close could not be read, retried next run`
     : '');
 }
 

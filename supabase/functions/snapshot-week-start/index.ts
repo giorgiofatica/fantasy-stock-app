@@ -245,7 +245,7 @@ async function handleReprice(
   alpacaSecret: string,
 ): Promise<Response> {
   if (!alpacaKey || !alpacaSecret) return json({ error: 'Alpaca credentials not configured' }, 500);
-  const { windows, coverage, error: calendarErr } = await fetchTradingCalendar(supabase);
+  const { windows, coverage, schedule: scheduleInForce, error: calendarErr } = await fetchTradingCalendar(supabase);
   if (calendarErr) return json({ error: 'market_calendar read failed' }, 500);
 
   let leaguesQuery = supabase
@@ -297,7 +297,7 @@ async function handleReprice(
         continue;
       }
       // S12, as in the run: never re-price a week whose stored window is no longer the cut.
-      if (storedWindowStale(weekRows[0].week_start, weekRows[0].week_end, plan.open, plan.close)) {
+      if (storedWindowStale(weekRows[0].week_start, weekRows[0].week_end, plan.open, plan.close, scheduleInForce)) {
         leagueWeeks.push({ league_id: league.id, name: league.name, week, status: 'stored_window_stale' });
         continue;
       }
@@ -462,7 +462,7 @@ Deno.serve(async (req) => {
     //    needs the calendar aborts this run and retries — never silently
     //    default to "no trading days" (CLAUDE.md "success signals" #1), which
     //    is exactly what the OLD Alpaca-/v2/calendar check risked on a 401.
-    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, error: calendarErr } =
+    const { sessions: marketCalendarSessions, windows: marketCalendarWindows, coverage: marketCalendarCoverage, schedule: scheduleInForce, error: calendarErr } =
       await fetchTradingCalendar(supabase);
     if (calendarErr) {
       console.error('Failed to read the trading calendar:', calendarErr);
@@ -783,9 +783,10 @@ Deno.serve(async (req) => {
       // this week, or the calendar was corrected. Writing the missing participants
       // at THIS cut's open would pair them with a different week than the stored one
       // every other reader uses. Refused loudly (retry, then 'failed'), never silent.
-      // A NOMINAL stored window (never a cut, so it cannot have moved) is healed as main
-      // heals it (../_shared/week-select.ts storedWindowStale).
-      if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close)) {
+      // Under `regular` a stored window with the nominal instants is healed as main heals
+      // it; under any other schedule it is refused too (../_shared/week-select.ts
+      // storedWindowStale has why the schedule, not the instants, decides).
+      if (existingSnapshots.length > 0 && storedWindowStale(storedWeekStartIso, storedWeekEndIso, windowPlan.open, windowPlan.close, scheduleInForce)) {
         anyIncomplete = true;
         console.error(
           `ABORT league ${leagueId} week ${currentWeek}: stored window ${storedWeekStartIso} .. ${storedWeekEndIso} ` +

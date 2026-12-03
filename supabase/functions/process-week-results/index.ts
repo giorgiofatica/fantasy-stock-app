@@ -1280,13 +1280,17 @@ Deno.serve(async (req) => {
           skipped,
           skipped_count: skipped.length,
           waiver_reset: 'failed',
+          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
         }),
       };
     }
 
-    // A week whose close could not be read was left pending: not "nothing due". The
-    // run is 'failed' (the scored count kept in the message); the next firing retries.
-    if (weeksCloseUnknown > 0) {
+    // A trading calendar that could not be read, or a week whose close could not be read
+    // (left pending), is not "nothing due": the run is 'failed' (the scored count kept in
+    // the message) and the next firing retries. Even when every pending week was scored
+    // because it was certainly over, a failed calendar read still fails the run, so the
+    // calendar problem is visible rather than hidden behind a clean success (review of #681).
+    if (weeksCloseUnknown > 0 || tradingCalendar.error) {
       return {
         outcome: {
           status: 'failed', attempt: 1,
@@ -1299,6 +1303,7 @@ Deno.serve(async (req) => {
           results,
           skipped,
           skipped_count: skipped.length,
+          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
         }),
       };
     }

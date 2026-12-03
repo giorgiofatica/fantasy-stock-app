@@ -2,27 +2,19 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c4c9597e6f88d9ce7cadc42e5ac2994b64ca7854",
-    "commitShort": "c4c9597e",
+    "commit": "29b2b5b0eae273b07f66f00ea0a20a5670794483",
+    "commitShort": "29b2b5b0",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/hours-switch-pr3",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "??",
+        "code": "M",
         "path": "supabase/functions/_shared/trading-calendar.test.ts"
       },
       {
-        "code": "??",
+        "code": "M",
         "path": "supabase/functions/_shared/trading-calendar.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/_shared/week-run-summary.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/_shared/week-run-summary.ts"
       },
       {
         "code": "M",
@@ -31,22 +23,6 @@
       {
         "code": "M",
         "path": "supabase/functions/_shared/week-select.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-window-replay.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-window.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/_shared/week-window.testkit.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-window.ts"
       },
       {
         "code": "M",
@@ -61,22 +37,6 @@
         "path": "supabase/functions/process-week-results/job-status.ts"
       },
       {
-        "code": "??",
-        "path": "supabase/functions/process-week-results/week-closed.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/process-week-results/week-closed.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/close.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/close.ts"
-      },
-      {
         "code": "M",
         "path": "supabase/functions/snapshot-week-end/index.ts"
       },
@@ -86,30 +46,18 @@
       },
       {
         "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.ts"
-      },
-      {
-        "code": "??",
         "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql"
-      },
-      {
-        "code": "??",
-        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql"
       }
     ],
-    "timestamp": "2026-12-03T07:01:46Z",
-    "sourceHash": "sha256:01180c93e8b5318c10b001a569c3949fdfaa3b807144d1ef33e19c324fc43ff0",
+    "timestamp": "2026-12-03T07:34:13Z",
+    "sourceHash": "sha256:d9a426660b52a0fa64b55a8db20c510b61f59bcf8e16a69e551f820a49cc8938",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 48.6,
+    "ageHours": 49.1,
     "ageDays": 2,
     "staleAfterDays": 14,
     "stale": false,
@@ -1165,7 +1113,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1328
+        "lines": 1331
       },
       "db": null,
       "declared": null,
@@ -1390,7 +1338,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 688
+        "lines": 689
       },
       "db": null,
       "declared": null,
@@ -1428,7 +1376,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 943
+        "lines": 944
       },
       "db": null,
       "declared": null,
@@ -10579,7 +10527,7 @@
       "db": null,
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261220000000_trading_calendar_windows.sql:42"
+          "supabase/migrations/20261220000000_trading_calendar_windows.sql:47"
         ],
         "latestDefinition": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
         "redefinitions": 1
@@ -10601,7 +10549,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
-        "line": 42
+        "line": 47
       }
     },
     {
@@ -17175,7 +17123,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:614"
+        "supabase/functions/snapshot-week-end/index.ts:615"
       ]
     },
     {
@@ -17188,7 +17136,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:629"
+        "supabase/functions/snapshot-week-end/index.ts:630"
       ]
     },
     {
@@ -17385,7 +17333,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:870"
+        "supabase/functions/snapshot-week-start/index.ts:871"
       ]
     },
     {
@@ -25062,7 +25010,20 @@
       "payload": "SELECT market_calendar (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261220000000_trading_calendar_windows.sql:45"
+        "supabase/migrations/20261220000000_trading_calendar_windows.sql:50"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_calendar_windows->tbl.trading_schedule_in_force",
+      "from": "pg.trading_calendar_windows",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261220000000_trading_calendar_windows.sql:52"
       ]
     },
     {
@@ -29439,7 +29400,7 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#update",
           "detail": "Writes week_end_price onto existing Monday rows.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:615"
+            "supabase/functions/snapshot-week-end/index.ts:616"
           ]
         },
         {
@@ -29449,7 +29410,7 @@
           "files": [
             "supabase/functions/snapshot-week-end/close.ts:107",
             "supabase/functions/snapshot-week-end/close.ts:165",
-            "supabase/functions/snapshot-week-end/index.ts:630"
+            "supabase/functions/snapshot-week-end/index.ts:631"
           ]
         },
         {
@@ -31124,9 +31085,10 @@
       "node": "pg.trading_calendar_windows",
       "label": "trading_calendar_windows()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261220000000_trading_calendar_windows.sql:42",
+      "source": "supabase/migrations/20261220000000_trading_calendar_windows.sql:47",
       "outbound": [
-        "tbl.market_calendar"
+        "tbl.market_calendar",
+        "tbl.trading_schedule_in_force"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -31511,7 +31473,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 425,
-    "edges": 1006,
+    "edges": 1007,
     "flows": 7,
     "drift": 47,
     "driftHigh": 4,
@@ -31665,7 +31627,7 @@
       "supabase/functions/_shared/draft-write.ts:895 -> record_live_prices",
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
       "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
-      "supabase/functions/_shared/trading-calendar.ts:89 -> trading_calendar_windows",
+      "supabase/functions/_shared/trading-calendar.ts:101 -> trading_calendar_windows",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
       "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
       "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
@@ -31890,7 +31852,7 @@
       "supabase/functions/_shared/push.ts:51 -> user_profiles.select",
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
-      "supabase/functions/_shared/trading-calendar.ts:90 -> market_calendar_coverage.select",
+      "supabase/functions/_shared/trading-calendar.ts:102 -> market_calendar_coverage.select",
       "supabase/functions/_shared/turn-lease.ts:78 -> draft_turn_leases.delete",
       "supabase/functions/claims-run/deps.ts:108 -> trades.select",
       "supabase/functions/claims-run/deps.ts:119 -> league_draft_slots.select",
@@ -31967,8 +31929,8 @@
       "supabase/functions/snapshot-week-end/index.ts:358 -> matchups.select",
       "supabase/functions/snapshot-week-end/index.ts:426 -> week_snapshots.select",
       "supabase/functions/snapshot-week-end/index.ts:431 -> drafts.select",
-      "supabase/functions/snapshot-week-end/index.ts:614 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-end/index.ts:629 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-end/index.ts:615 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-end/index.ts:630 -> week_snapshots.upsert",
       "supabase/functions/snapshot-week-start/index.ts:192 -> trades.select",
       "supabase/functions/snapshot-week-start/index.ts:219 -> matchups.select",
       "supabase/functions/snapshot-week-start/index.ts:252 -> leagues.select",
@@ -31979,7 +31941,7 @@
       "supabase/functions/snapshot-week-start/index.ts:651 -> drafts.select",
       "supabase/functions/snapshot-week-start/index.ts:661 -> week_snapshots.select",
       "supabase/functions/snapshot-week-start/index.ts:697 -> matchups.update",
-      "supabase/functions/snapshot-week-start/index.ts:870 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-start/index.ts:871 -> week_snapshots.upsert",
       "supabase/functions/symbol-name/index.ts:68 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:160 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:169 -> symbols.select",
