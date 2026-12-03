@@ -2,46 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7c145632940f2df4e52fb31fe343d7f5a072f2b2",
-    "commitShort": "7c145632",
+    "commit": "54556bd8fab3a22a7463efc56a6e9b7cb22e3994",
+    "commitShort": "54556bd8",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/crestApi.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/revealMarks.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/crests/useInlineReveal.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/crests.test.ts"
+        "path": "supabase/functions/preview-league/index.ts"
       }
     ],
-    "timestamp": "2026-12-03T20:26:15Z",
-    "sourceHash": "sha256:4b4a6776e115db240d5294bababe3a20870d2dad51cb1cede4a3b538b96f6507",
+    "timestamp": "2026-12-03T20:30:05Z",
+    "sourceHash": "sha256:266f2e11eb8ccc7dd0f453aeb50c484af5537b54f787b965c80d4d90b938f1f5",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 62,
+    "ageHours": 62.1,
     "ageDays": 2.6,
     "staleAfterDays": 14,
     "stale": false,
@@ -1042,7 +1022,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 153
+        "lines": 163
       },
       "db": null,
       "declared": null,
@@ -16261,7 +16241,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('member_invite_resolve')",
       "callSites": [
-        "supabase/functions/preview-league/index.ts:100"
+        "supabase/functions/preview-league/index.ts:108"
       ]
     },
     {
@@ -16276,7 +16256,7 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:86"
+        "supabase/functions/preview-league/index.ts:92"
       ]
     },
     {
@@ -16292,8 +16272,8 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:122",
-        "supabase/functions/preview-league/index.ts:126"
+        "supabase/functions/preview-league/index.ts:130",
+        "supabase/functions/preview-league/index.ts:135"
       ]
     },
     {
@@ -16308,9 +16288,9 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:106",
-        "supabase/functions/preview-league/index.ts:79",
-        "supabase/functions/preview-league/index.ts:89"
+        "supabase/functions/preview-league/index.ts:114",
+        "supabase/functions/preview-league/index.ts:83",
+        "supabase/functions/preview-league/index.ts:96"
       ]
     },
     {
@@ -32538,7 +32518,7 @@
       "supabase/functions/leave-league/index.ts:173 -> leave_league",
       "supabase/functions/leave-league/index.ts:65 -> check_and_bump_rate_limit",
       "supabase/functions/leave-league/index.ts:68 -> check_and_bump_rate_limit",
-      "supabase/functions/preview-league/index.ts:100 -> member_invite_resolve",
+      "supabase/functions/preview-league/index.ts:108 -> member_invite_resolve",
       "supabase/functions/preview-league/index.ts:34 -> check_and_bump_rate_limit",
       "supabase/functions/preview-league/index.ts:37 -> check_and_bump_rate_limit",
       "supabase/functions/process-week-results/index.ts:148 -> league_standings_ranked",
@@ -32764,12 +32744,12 @@
       "supabase/functions/enrich-symbols/batch.ts:315 -> symbols.update",
       "supabase/functions/leave-league/index.ts:118 -> league_notifications.update",
       "supabase/functions/leave-league/index.ts:94 -> league_notifications.update",
-      "supabase/functions/preview-league/index.ts:106 -> leagues.select",
-      "supabase/functions/preview-league/index.ts:122 -> league_members.select",
-      "supabase/functions/preview-league/index.ts:126 -> league_members.select",
-      "supabase/functions/preview-league/index.ts:79 -> leagues.select",
-      "supabase/functions/preview-league/index.ts:86 -> league_invites.select",
-      "supabase/functions/preview-league/index.ts:89 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:114 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:130 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:135 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:83 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:92 -> league_invites.select",
+      "supabase/functions/preview-league/index.ts:96 -> leagues.select",
       "supabase/functions/preview-league/inviter.ts:38 -> user_profiles.select",
       "supabase/functions/process-week-results/index.ts:1092 -> matchups.update",
       "supabase/functions/process-week-results/index.ts:1148 -> league_standings.select",

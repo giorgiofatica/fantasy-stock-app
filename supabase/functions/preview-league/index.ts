@@ -76,17 +76,25 @@ Deno.serve(async (req: Request) => {
     if (!code) return json({ error: 'bad_request', message: 'code required' }, 400);
 
     // Resolve code: leagues.invite_code FIRST, else league_invites.code.
-    let { data: league } = await admin.from('leagues').select('*').eq('invite_code', code).maybeSingle();
+    // Every read below checks its { error }: supabase-js resolves a PostgREST error and does not throw
+    // (CLAUDE.md, success signals #5), so an unchecked read turns an outage into a normal-looking answer
+    // ("invalid code", "0 members, joinable", "not a member"). A failed read is this function's generic 500;
+    // only a read that SUCCEEDS and finds no row keeps today's answer.
+    const { data: byCode, error: byCodeErr } = await admin.from('leagues').select('*').eq('invite_code', code).maybeSingle();
+    if (byCodeErr) throw new Error('league by invite_code read failed');
+    let league = byCode;
     let invite: any = null;
     if (!league) {
       // kind = 'invite' ONLY: league_invites also holds takeover codes (a bearer capability for a
       // deleted manager's seat), and a takeover code pasted into the join preview must read exactly like
       // an unknown code, not reveal that league's name and member count. W2 adds the same filter to
       // join_league_by_code and invite_preview_lookup in SQL.
-      const { data: inv } = await admin.from('league_invites').select('*').eq('code', code).eq('kind', 'invite').maybeSingle();
+      const { data: inv, error: invErr } = await admin.from('league_invites').select('*').eq('code', code).eq('kind', 'invite').maybeSingle();
+      if (invErr) throw new Error('league_invites read failed');
       if (inv) {
         invite = inv;
-        const { data: lg } = await admin.from('leagues').select('*').eq('id', inv.league_id).maybeSingle();
+        const { data: lg, error: lgErr } = await admin.from('leagues').select('*').eq('id', inv.league_id).maybeSingle();
+        if (lgErr) throw new Error('invite league read failed');
         league = lg;
       }
     }
@@ -118,12 +126,14 @@ Deno.serve(async (req: Request) => {
     // (supabase/tests/preview_league_names_nobody.test.ts).
 
     // Current member count.
-    const { count: memberCount } = await admin
+    const { count: memberCount, error: countErr } = await admin
       .from('league_members').select('*', { count: 'exact', head: true }).eq('league_id', league.id);
+    if (countErr) throw new Error('member count read failed');
 
     // Already a member?
-    const { data: existing } = await admin
+    const { data: existing, error: existingErr } = await admin
       .from('league_members').select('user_id').eq('league_id', league.id).eq('user_id', user.id).maybeSingle();
+    if (existingErr) throw new Error('existing member read failed');
 
     // joinable + reason. draft_started is now a HARD block (matches
     // join_league_by_code's refusal in 20260930000000) — a user should never
