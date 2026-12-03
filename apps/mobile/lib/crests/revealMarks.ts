@@ -28,6 +28,28 @@ export function createRevealMarks(): RevealMarks {
   return { unmarked: new Set(), inFlight: new Set(), retrying: false };
 }
 
+/** The book of whoever is signed in. One holder per host; `marksForUser` swaps in a fresh book when the person changes. */
+export interface MarksHolder {
+  userId: string | null;
+  marks: RevealMarks;
+}
+
+export function createMarksHolder(userId: string | null): MarksHolder {
+  return { userId, marks: createRevealMarks() };
+}
+
+/**
+ * The book for `userId`. A different person (sign out, sign in as someone else) starts from an empty book, so one person's unsent
+ * marks are never sent, or filtered, for the next. Read at the moment of use (not in an effect), so there is no render in between.
+ */
+export function marksForUser(holder: MarksHolder, userId: string | null): RevealMarks {
+  if (holder.userId !== userId) {
+    holder.userId = userId;
+    holder.marks = createRevealMarks();
+  }
+  return holder.marks;
+}
+
 /** The crest was just shown and its write is about to go out. */
 export function beginMark(m: RevealMarks, id: CrestId): void {
   m.unmarked.add(id);

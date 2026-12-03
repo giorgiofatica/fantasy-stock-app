@@ -10,7 +10,7 @@ import { fetchUnrevealedCrests, markCrestsRevealed } from '@/lib/crests/crestApi
 import { collectionGroups, crestsToRevealNow, type CrestTile } from '@/lib/crests/holdings';
 import { markRevealedLocally, myCrestsSnapshot, useMyCrests } from '@/lib/crests/myCrestsStore';
 import { inlineRevealActive, subscribeInlineReveal } from '@/lib/crests/revealGate';
-import { createRevealMarks, markShown, retryUnmarked, withoutUnmarked } from '@/lib/crests/revealMarks';
+import { createMarksHolder, markShown, marksForUser, retryUnmarked, withoutUnmarked } from '@/lib/crests/revealMarks';
 import { crestRevealAllowed, revealHeld, subscribeRevealHolds } from '@/lib/crests/revealPlacement';
 
 // Crests: the reveal for a crest earned AFTER the first league (a week won, a draft finished, a title). Mounted once in the tabs
@@ -40,6 +40,8 @@ import { crestRevealAllowed, revealHeld, subscribeRevealHolds } from '@/lib/cres
 interface Pending {
   id: CrestId;
   earnedAt: string;
+  /** Whose crest this is: another person signing in never sees it, and never plays or marks it. */
+  userId: string;
 }
 
 export function CrestRevealHost() {
@@ -56,11 +58,16 @@ export function CrestRevealHost() {
 
   const [queue, setQueue] = useState<Pending[]>([]);
   const [dismissed, setDismissed] = useState(false);
-  const checking = useRef(false);
-  const marksRef = useRef(createRevealMarks());
-  // Another person signing in on this device must never inherit the last person's unsent marks.
+  // The user a check is running for, or null. Per person: person A's pending check must not block person B's.
+  const checking = useRef<string | null>(null);
+  const marksHolder = useRef(createMarksHolder(userId));
+  // Whoever is signed in right now, read after every await: work that started for one person is dropped when another is signed in.
+  const userIdRef = useRef(userId);
+  userIdRef.current = userId;
+  // Another person signing in on this device inherits nothing: not the last person's queue, nor the sheet's dismissed state.
   useEffect(() => {
-    marksRef.current = createRevealMarks();
+    setQueue((q) => (q.length > 0 ? [] : q));
+    setDismissed(false);
   }, [userId]);
   const queueRef = useRef(queue);
   queueRef.current = queue;
@@ -70,25 +77,29 @@ export function CrestRevealHost() {
   const check = useCallback(async () => {
     if (!userId || loading) return;
     // Re-send the marks the server has not accepted (no screen needed: it draws nothing). One call, never two at once.
-    const accepted = await retryUnmarked(marksRef.current, markCrestsRevealed);
-    if (accepted.length > 0) markRevealedLocally(accepted);
-    if (!allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;
-    checking.current = true;
+    const accepted = await retryUnmarked(marksForUser(marksHolder.current, userId), markCrestsRevealed);
+    if (accepted.length > 0) markRevealedLocally(accepted, userId);
+    if (userIdRef.current !== userId) return;
+    if (!allowed || checking.current === userId || inlineRevealActive() || queueRef.current.some((p) => p.userId === userId)) return;
+    checking.current = userId;
     try {
       const unrevealed = await fetchUnrevealedCrests();
+      if (userIdRef.current !== userId) return;
       if (!unrevealed) return;
       // Recruiter is revealed only while the server says it can be earned (the store's `crests_awardable` answer).
       // A crest the person has just seen (mark failed or still going out) is not shown again.
-      const ids = withoutUnmarked(marksRef.current, crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter));
+      const ids = withoutUnmarked(marksForUser(marksHolder.current, userId), crestsToRevealNow(unrevealed, inLeague, myCrestsSnapshot().recruiter));
       if (ids.length === 0) return;
       // The header and Profile should wear what was just earned by the time the sheet is closed.
       await refresh();
+      // The person may have changed while the read was out: their crests are not the next person's.
+      if (userIdRef.current !== userId) return;
       // An inline reveal may have started while the read was out: leave it the crest.
       if (inlineRevealActive()) return;
       setDismissed(false);
-      setQueue(ids.map((id) => ({ id, earnedAt: unrevealed.find((u) => u.id === id)?.earnedAt ?? '' })));
+      setQueue(ids.map((id) => ({ id, earnedAt: unrevealed.find((u) => u.id === id)?.earnedAt ?? '', userId })));
     } finally {
-      checking.current = false;
+      if (checking.current === userId) checking.current = null;
     }
   }, [userId, loading, inLeague, allowed, refresh]);
 
@@ -104,16 +115,19 @@ export function CrestRevealHost() {
     return () => sub.remove();
   }, [check]);
 
-  const current = queue[0] ?? null;
+  // Only the signed-in person's crest is ever drawn, even for the one render before the effect above clears another person's queue.
+  const current = queue[0] && queue[0].userId === userId ? queue[0] : null;
 
   // Closing marks the crest shown at once; the NEXT crest opens only after this sheet has finished leaving (iOS cannot present a
   // second modal while one is still dismissing), which is what the sheet's own `onClosed` tells us.
   const close = useCallback(async () => {
     const cur = queueRef.current[0];
-    if (!cur || dismissedRef.current) return;
+    const uid = userIdRef.current;
+    if (!cur || !uid || cur.userId !== uid || dismissedRef.current) return;
     setDismissed(true);
-    const ok = await markShown(marksRef.current, cur.id, markCrestsRevealed);
-    if (ok) markRevealedLocally([cur.id]);
+    const ok = await markShown(marksForUser(marksHolder.current, uid), cur.id, markCrestsRevealed);
+    // Stamped locally only for the person the mark was sent for (the store ignores it if someone else is signed in now).
+    if (ok) markRevealedLocally([cur.id], uid);
   }, []);
 
   const afterClosed = useCallback(() => {

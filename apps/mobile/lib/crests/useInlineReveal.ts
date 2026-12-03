@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { useSession } from '../SessionProvider';
 import { fetchUnrevealedCrests, markCrestsRevealed } from './crestApi';
 import { standardRevealPending } from './holdings';
 import { markRevealedLocally } from './myCrestsStore';
@@ -31,12 +32,17 @@ export function useInlineStandardReveal(): InlineReveal {
   const releaseRef = useRef<(() => void) | null>(null);
   const markedRef = useRef(false);
   const revealRef = useRef(false);
+  // Whoever is signed in right now; the mark is stamped locally only for the person it was sent for.
+  const { user } = useSession();
+  const userIdRef = useRef(user?.id ?? null);
+  userIdRef.current = user?.id ?? null;
 
   const settle = useCallback(async () => {
     if (markedRef.current || !revealRef.current) return;
     markedRef.current = true;
+    const uid = userIdRef.current;
     const ok = await markCrestsRevealed(['standard']);
-    if (ok) markRevealedLocally(['standard']);
+    if (ok && uid) markRevealedLocally(['standard'], uid);
   }, []);
 
   useEffect(() => {

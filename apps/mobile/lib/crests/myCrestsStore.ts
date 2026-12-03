@@ -67,8 +67,13 @@ export function myCrestsSnapshot(): { mine: MyCrests; recruiter: boolean } {
   return { mine: state.mine, recruiter: state.recruiter };
 }
 
-/** Marks these crests as shown in the held copy, after the server accepted it. */
-export function markRevealedLocally(ids: readonly CrestId[]): void {
+/**
+ * Marks these crests as shown in the held copy, after the server accepted it FOR `userId` (the person who was signed in when the
+ * mark was sent). A mark that resolves after a sign-out or a switch to someone else is ignored, so it never stamps the next
+ * person's crests (wear does the same).
+ */
+export function markRevealedLocally(ids: readonly CrestId[], userId: string): void {
+  if (state.userId !== userId) return;
   const stamp = new Date().toISOString();
   set({
     ...state,

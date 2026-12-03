@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ef4f1446b402a1c3306230e35bbfabe6e03126fa",
-    "commitShort": "ef4f1446",
+    "commit": "7c145632940f2df4e52fb31fe343d7f5a072f2b2",
+    "commitShort": "7c145632",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
@@ -13,27 +13,35 @@
         "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
       },
       {
-        "code": "??",
+        "code": "M",
+        "path": "apps/mobile/lib/crests/crestApi.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
+      },
+      {
+        "code": "M",
         "path": "apps/mobile/lib/crests/revealMarks.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/crests.test.ts"
+        "path": "apps/mobile/lib/crests/useInlineReveal.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+        "path": "apps/mobile/tests-deno/crests.test.ts"
       }
     ],
-    "timestamp": "2026-12-03T20:04:48Z",
-    "sourceHash": "sha256:3589a1d64788b92c02a7d216b26831164b99f3884679329b534372851b21074b",
+    "timestamp": "2026-12-03T20:26:15Z",
+    "sourceHash": "sha256:4b4a6776e115db240d5294bababe3a20870d2dad51cb1cede4a3b538b96f6507",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 61.6,
+    "ageHours": 62,
     "ageDays": 2.6,
     "staleAfterDays": 14,
     "stale": false,
@@ -27113,10 +27121,10 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('crests_awardable')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:33"
+        "apps/mobile/lib/crests/crestApi.ts:53"
       ],
       "via": [
-        "seamRpc"
+        "crestRpc"
       ]
     },
     {
@@ -27128,10 +27136,10 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_my_crests')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:14"
+        "apps/mobile/lib/crests/crestApi.ts:34"
       ],
       "via": [
-        "seamRpc"
+        "crestRpc"
       ]
     },
     {
@@ -27143,10 +27151,10 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_unrevealed_crests')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:43"
+        "apps/mobile/lib/crests/crestApi.ts:63"
       ],
       "via": [
-        "seamRpc"
+        "crestRpc"
       ]
     },
     {
@@ -27158,10 +27166,10 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('mark_crests_revealed')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:59"
+        "apps/mobile/lib/crests/crestApi.ts:79"
       ],
       "via": [
-        "seamRpc"
+        "crestRpc"
       ]
     },
     {
@@ -27173,10 +27181,10 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('set_worn_crest')",
       "callSites": [
-        "apps/mobile/lib/crests/crestApi.ts:73"
+        "apps/mobile/lib/crests/crestApi.ts:93"
       ],
       "via": [
-        "seamRpc"
+        "crestRpc"
       ]
     },
     {
@@ -32060,6 +32068,14 @@
       },
       {
         "surface": "client",
+        "name": "crestRpc",
+        "file": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 28,
+        "kind": "forwarder:rpc",
+        "detail": "argument 0 is the RPC name"
+      },
+      {
+        "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
         "line": 44,
@@ -32431,11 +32447,11 @@
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
-      "apps/mobile/lib/crests/crestApi.ts:14 -> get_my_crests (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:33 -> crests_awardable (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:43 -> get_unrevealed_crests (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:59 -> mark_crests_revealed (via seamRpc)",
-      "apps/mobile/lib/crests/crestApi.ts:73 -> set_worn_crest (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:34 -> get_my_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:53 -> crests_awardable (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:63 -> get_unrevealed_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:79 -> mark_crests_revealed (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:93 -> set_worn_crest (via crestRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",
@@ -32823,6 +32839,7 @@
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
+      "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
       "seamInsertLeague seam-stub apps/mobile/lib/game/seamCalls.ts",
       "seamInsertMember seam-stub apps/mobile/lib/game/seamCalls.ts",

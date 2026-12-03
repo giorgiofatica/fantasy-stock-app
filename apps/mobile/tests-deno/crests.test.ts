@@ -15,7 +15,7 @@ import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../li
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '../lib/crests/wearRefusal.ts';
 import { PLAY_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routePlaysReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
 import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelayMs, segmentDoneAtStart, segmentDurationMs } from '../lib/crests/revealTimeline.ts';
-import { beginMark, createRevealMarks, endMark, markShown, retryUnmarked, withoutUnmarked } from '../lib/crests/revealMarks.ts';
+import { beginMark, createMarksHolder, createRevealMarks, marksForUser, endMark, markShown, retryUnmarked, withoutUnmarked } from '../lib/crests/revealMarks.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
 import { CREST_FIXTURES, createCrestFixtureState, crestFixtureRpc, fixtureCrestOf, parseCrestFixture, withFixtureCrests } from '../lib/crests/crestFixture.ts';
 import { KIND_FIELD, STANDARD_BARS, chevronPath, star7Path, toGrey } from '../lib/crests/crestArt.ts';
@@ -336,7 +336,7 @@ Deno.test('mounted: the mark draws the worn crest where a name is shown; the hea
 Deno.test('server calls: every crest call checks the resolved error (supabase-js resolves on a Postgres error, it does not throw)', () => {
   const api = code('lib/crests/crestApi.ts');
   // Built from two halves so the architecture scanner does not read this test as a call site itself.
-  const all = api.split(`await seam${'Rpc'}('`).slice(1);
+  const all = api.split(`await crest${'Rpc'}('`).slice(1);
   assertEquals(all.length, 5);
   // crests_awardable has its own test below (it answers by parseAwardable, never throws, and fails towards hidden).
   const calls = all.filter((c) => !c.startsWith('crests_awardable'));
@@ -358,7 +358,7 @@ Deno.test('copy: the new surfaces say only approved words (names, lines and head
 Deno.test('Recruiter: the answer is read once per load, fails towards hidden, and reaches every list and count', () => {
   const api = code('lib/crests/crestApi.ts');
   const fn = api.slice(api.indexOf('export async function fetchRecruiterAwardable'), api.indexOf('export async function fetchUnrevealedCrests'));
-  assert(fn.includes("seam" + "Rpc('crests_awardable', {})") && fn.includes('{ data, error }') && fn.includes('parseAwardable(data, error)'));
+  assert(fn.includes("crest" + "Rpc('crests_awardable', {})") && fn.includes('{ data, error }') && fn.includes('parseAwardable(data, error)'));
   assert(fn.includes('catch {') && fn.includes('return false;'), 'a throw is hidden too');
   const store = code('lib/crests/myCrestsStore.ts');
   assert(store.includes('Promise.all([fetchMyCrests(), fetchRecruiterAwardable()])'));
@@ -513,7 +513,7 @@ Deno.test('placement: the draft room, every sp/Sheet, every InfoPopup and the sh
   const host = code('components/crests/CrestRevealHost.tsx');
   assert(host.includes('crestRevealAllowed(pathname, held)'));
   assert(host.includes('visible={allowed && !dismissed}'), 'a held crest is not drawn');
-  assert(host.includes('if (!allowed || checking.current || inlineRevealActive() || queueRef.current.length > 0) return;'), 'no new check while held');
+  assert(host.includes('if (!allowed || checking.current === userId || inlineRevealActive() || queueRef.current.some((p) => p.userId === userId)) return;'), 'no new check while held');
   assert(host.includes('[userId, loading, inLeague, allowed, refresh]'), 'the check runs again when the hold lifts');
   assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
   assert(host.includes('if (!dismissedRef.current) return;'), 'a sheet that left because a hold began keeps its crest');
@@ -523,12 +523,12 @@ Deno.test('placement (ruled): a crest is marked shown only after it has been sho
   const host = code('components/crests/CrestRevealHost.tsx');
   assertEquals((host.match(/markShown\(/g) ?? []).length, 1, 'one place marks a crest it has just shown');
   const closeFn = host.slice(host.indexOf('const close = useCallback('), host.indexOf('const afterClosed'));
-  assert(closeFn.includes('markShown(marksRef.current, cur.id, markCrestsRevealed)'), 'it is marked in close(), after the sheet was shown');
+  assert(closeFn.includes('markShown(marksForUser(marksHolder.current, uid), cur.id, markCrestsRevealed)'), 'it is marked in close(), after the sheet was shown');
   assert(closeFn.indexOf('setDismissed(true)') < closeFn.indexOf('markShown('));
   const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
   assert(!checkFn.includes('markShown'), 'checking (and holding) marks no crest as shown');
-  assert(checkFn.includes('retryUnmarked(marksRef.current, markCrestsRevealed)'), 'it only re-sends marks for crests already shown');
-  assert(host.includes('queueRef.current.length > 0'), 'one queue: a crest is never asked for twice while it waits');
+  assert(checkFn.includes('retryUnmarked(marksForUser(marksHolder.current, userId), markCrestsRevealed)'), 'it only re-sends marks for crests already shown');
+  assert(host.includes('queueRef.current.some((p) => p.userId === userId)'), 'one queue: a crest is never asked for twice while it waits');
 });
 
 // ── A failed mark never loses the reveal (Copilot review of #686) ──────────────────────
@@ -639,10 +639,66 @@ Deno.test('failed mark: the host keeps the queue moving, retries marks BEFORE it
   assert(afterFn.includes('setQueue((q) => q.slice(1));') && !afterFn.includes('markShown') && !afterFn.includes('ok'), 'advancing never waits on the mark');
   const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
   assert(checkFn.indexOf('retryUnmarked(') > -1 && checkFn.indexOf('retryUnmarked(') < checkFn.indexOf('!allowed'), 'a retry needs no screen: it is sent before the placement gate');
-  assert(checkFn.includes('markRevealedLocally(accepted)'), 'an accepted retry updates the store');
-  assert(checkFn.includes('withoutUnmarked(marksRef.current, crestsToRevealNow('), 'the unrevealed read never brings back a crest just shown');
-  assert(host.includes('marksRef.current = createRevealMarks();') && host.includes('}, [userId]);'), 'another person never inherits unsent marks');
+  assert(checkFn.includes('markRevealedLocally(accepted, userId)'), 'an accepted retry updates the store, for the person it was sent for');
+  assert(checkFn.includes('withoutUnmarked(marksForUser(marksHolder.current, userId), crestsToRevealNow('), 'the unrevealed read never brings back a crest just shown');
+  assert(host.includes('marksForUser(marksHolder.current, userId)') && !host.includes('marksRef'), 'another person never inherits unsent marks');
   assert(code('lib/crests/crestApi.ts').includes('markCrestsRevealed'), 'the one writer is unchanged');
+});
+
+// ── One person's crests never reach the next (Copilot review 2 of #686) ──────────────────
+
+Deno.test('person switch: each person has their own book of unsent marks, and signing back in does not resurrect the old one', () => {
+  const h = createMarksHolder('a');
+  const a = marksForUser(h, 'a');
+  beginMark(a, 'best_week');
+  assertEquals(marksForUser(h, 'a'), a, 'the same person keeps the same book');
+  const b = marksForUser(h, 'b');
+  assert(b !== a && b.unmarked.size === 0, "B starts empty: A's unsent mark is neither sent nor filtered for B");
+  assertEquals(withoutUnmarked(b, ['best_week'] as CrestId[]), ['best_week'], "A's crest is still B's to see if B earns it");
+  assertEquals(marksForUser(h, 'a').unmarked.size, 0, 'back to A: a fresh book too (the host forgets, the server still holds the row)');
+  assertEquals(marksForUser(createMarksHolder(null), null).unmarked.size, 0);
+});
+
+Deno.test('person switch: the host drops work that started for another person after EACH await, tags the queue, and clears it on a switch', () => {
+  const host = code('components/crests/CrestRevealHost.tsx');
+  assert(host.includes('userIdRef.current = userId;'), 'the current person is read from a ref kept in step during render');
+  const checkFn = host.slice(host.indexOf('const check = useCallback('), host.indexOf('useEffect(() => {\n    void check();'));
+  const guard = 'if (userIdRef.current !== userId) return;';
+  // One guard after each of the three awaits, before anything is queued or stamped.
+  for (const awaited of ['await retryUnmarked(', 'await fetchUnrevealedCrests()', 'await refresh()']) {
+    const at = checkFn.indexOf(awaited);
+    assert(at > -1, awaited);
+    const rest = checkFn.slice(at + awaited.length);
+    const nextAwait = rest.indexOf('await ');
+    const segment = nextAwait === -1 ? rest : rest.slice(0, nextAwait);
+    assert(segment.includes(guard), `a guard follows ${awaited}`);
+  }
+  assert(checkFn.includes('setQueue(ids.map((id) => ({ id, earnedAt: unrevealed.find((u) => u.id === id)?.earnedAt ?? \'\', userId })));'), 'each queued crest carries its owner');
+  assert(checkFn.includes('checking.current === userId') && checkFn.includes('if (checking.current === userId) checking.current = null;'), "A's pending check never blocks B's");
+  assert(host.includes('setQueue((q) => (q.length > 0 ? [] : q));') && host.includes('setDismissed(false);\n  }, [userId]);'), 'the queue and the dismissed state are dropped when the person changes');
+  assert(host.includes('queue[0] && queue[0].userId === userId ? queue[0] : null'), "another person's crest is never drawn, even for the render before the clear");
+  const closeFn = host.slice(host.indexOf('const close = useCallback('), host.indexOf('const afterClosed'));
+  assert(closeFn.includes('cur.userId !== uid'), "close() never marks a crest for someone it does not belong to");
+  assert(closeFn.includes('markRevealedLocally([cur.id], uid)'), 'a mark is stamped for the person it was sent for');
+  assert(!host.includes('setQueue([])'), 'the queue is never dropped for a hold');
+});
+
+Deno.test('person switch: markRevealedLocally ignores a mark that resolves for someone no longer signed in; every caller passes its person', () => {
+  const store = code('lib/crests/myCrestsStore.ts');
+  const fn = store.slice(store.indexOf('export function markRevealedLocally'), store.indexOf('export interface MyCrestsApi'));
+  assert(fn.includes('(ids: readonly CrestId[], userId: string): void') && fn.includes('if (state.userId !== userId) return;'));
+  assert(fn.indexOf('if (state.userId !== userId) return;') < fn.indexOf('set('), 'the check comes before any write');
+  const inline = code('lib/crests/useInlineReveal.ts');
+  assert(inline.includes('const uid = userIdRef.current;') && inline.includes("if (ok && uid) markRevealedLocally(['standard'], uid);"), 'the inline reveal passes the person it marked for');
+  assert(inline.indexOf('const uid = userIdRef.current;') < inline.indexOf("await markCrestsRevealed(['standard'])"), 'read BEFORE the await, not after');
+  assert(!/markRevealedLocally\(\[[^\]]*\]\)/.test(code('components/crests/CrestRevealHost.tsx') + inline), 'no caller leaves the person out');
+});
+
+Deno.test('import chain: crestApi stays off the general capture seam (join-league reaches it before sign-in; the seam reads symbols)', () => {
+  const api = code('lib/crests/crestApi.ts');
+  assert(!api.includes('seamCalls') && !api.includes('seamFixtures'), 'no import of the general seam');
+  assert(api.includes("import { supabase } from '../supabase';") && api.includes('return supabase.' + 'rpc(name, args);'), 'the real call is direct');
+  assert(api.includes('crestFixtureRpc(crestState, name, args)') && api.includes('if (SEAM_ON) {'), 'the crest capture fixture still answers, seam only');
 });
 
 // ── The reveal's feel (Design Lead, 2026-12-04) ─────────────────────────────────
@@ -688,7 +744,7 @@ Deno.test('earned later: the SAME crest sheet opens by itself, in reveal mode; n
   // Several crests play one after another: the next opens only after this sheet has finished leaving.
   assert(host.includes('onClosed={afterClosed}') && host.includes('setQueue((q) => q.slice(1));'));
   // Closing marks it shown at once (a failed mark is kept and retried, never replayed: revealMarks.ts).
-  assert(host.includes('markShown(marksRef.current, cur.id, markCrestsRevealed)'));
+  assert(host.includes('markShown(marksForUser(marksHolder.current, uid), cur.id, markCrestsRevealed)'));
   // The reveal's own sheet must not hold the reveal back from itself.
   assert(host.includes('holdsReveal={false}'));
   assert(code('components/sp/Sheet.tsx').includes('holdsReveal && (mounted || visible)'));
