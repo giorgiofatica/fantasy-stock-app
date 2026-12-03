@@ -459,7 +459,11 @@ credits nobody, so nothing breaks before the app build is out.
 - Recruiter's visibility: `supabase.rpc('crests_awardable')`, `{ data, error }` checked.
   Shown and counted only when `data` contains `friend_joined`; hidden on an error or a
   missing function (section 5). This part belongs to the crest screens, which are in
-  build 18; the Share change above is workstream 3 and may be in a later build.
+  build 18.
+- **The Share change above is in build 18 too** (Giorgio, 2026-12-03: "build 18").
+  Because there is no fallback to the league's code, sections 2 to 6 must be live in
+  production and checked by data before build 18 is submitted. If they run late, build 18
+  waits.
 
 ## 11. Not to be done here
 
