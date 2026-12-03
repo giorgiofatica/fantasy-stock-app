@@ -235,14 +235,31 @@ inviter's earliest credit when its league still exists, else null.
 - "Given at the join" therefore means within one sweep, as for every crest the sweep gives.
 
 **`awardable` is read in exactly one other place,** the award's write
-(`20261216000003:841`). The app does not read it: the set of crests, their words and art
-live in the app. So the flag controls giving and nothing else.
+(`20261216000003:841`). The app cannot read it today: `crests` has no client grant and no
+function returns it. The set of crests, their words and art live in the app.
+
+**How the app learns Recruiter can be given (added 2026-12-03).** Giorgio ruled the same
+day that the crest screens go in build 18 ("crests should be in build 18"), which will be
+out before the switch. His standing rule for the time before it: "the app does not show
+it, and the collection counts 20". So build 18 knows Recruiter and hides it, and it needs
+a way to stop hiding it that is not another app build.
+
+- Add `crests_awardable() returns text[]`: the ids in `crests` with `awardable = true`.
+  `security definer`, `stable`, `search_path` pinned. `revoke all ... from public, anon,
+  service_role`; `grant execute ... to authenticated`. It returns ids only, the same for
+  every caller.
+- The app shows Recruiter, locked or held, and counts 21, **only when** the answer
+  contains `friend_joined`. An error, or the function not existing yet (build 18 may be
+  out before this migration is applied), means hidden and 20. It fails towards hidden.
+- So the switch needs no app build: the held migration flips the flag, the server starts
+  giving, and the same flag makes the crest appear.
 
 **The switch (workstream 4), written now and parked.** One migration:
 `update public.crests set awardable = true where id = 'friend_joined';`. It goes in
-`supabase/migrations/deferred/`, with its precondition in that directory's README: *the
-first app build that reads crests is in TestFlight and knows Recruiter (name, icon, both
-lines).* A header comment holds nothing (`db push` applies every file in
+`supabase/migrations/deferred/`, with its precondition in that directory's README: *an app
+build that knows Recruiter (name, icon, both lines), reads `crests_awardable`, and shares
+each member's own code is out.* Without the last part the crest would show locked while
+only a takeover link could earn it. A header comment holds nothing (`db push` applies every file in
 `supabase/migrations/`); the directory does. When it is applied, the next sweep gives
 Recruiter to everyone with a credit since this build went live.
 
@@ -346,6 +363,8 @@ asserts that **nothing was written**.
 - Not given to an inviter in `account_deletions`.
 - The step raises (a test-only break): the sweep reports the error and the leagues' awards
   still run.
+- `crests_awardable()` leaves out `friend_joined` before the switch and contains it after;
+  `anon` cannot call it.
 
 **The invite page**
 - A member's code names that member, in both previews. A league's code and an old invite
@@ -399,6 +418,10 @@ credits nobody, so nothing breaks before the app build is out.
 - The four Share call sites: `app/create-league.tsx:603`, `app/league-settings.tsx:671`,
   `components/home/PreDraftCard.tsx:105`, `lib/game/useDraftAutoStart.ts:184`.
 - The link's shape does not change.
+- Recruiter's visibility: `supabase.rpc('crests_awardable')`, `{ data, error }` checked.
+  Shown and counted only when `data` contains `friend_joined`; hidden on an error or a
+  missing function (section 5). This part belongs to the crest screens, which are in
+  build 18; the Share change above is workstream 3 and may be in a later build.
 
 ## 11. Not to be done here
 

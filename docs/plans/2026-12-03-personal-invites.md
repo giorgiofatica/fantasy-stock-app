@@ -119,9 +119,10 @@ references are to `main` on 2026-12-03.
 - It is given at the join and never taken back: a friend who leaves before the draft does
   not undo it.
 - One held migration sets `awardable` to true, and from then the server gives it.
-  *Corrected 2026-12-03 (build spec):* that flag controls giving only. Whether the app
-  shows Recruiter locked, and the count of 21, come from the app's own list of crests, so
-  they arrive with the app build that knows Recruiter.
+  *Corrected 2026-12-03 (build spec):* the app could not read that flag. The build spec
+  adds one small read so it can: the app knows Recruiter from build 18, hides it, and
+  shows it locked with the count at 21 from the day the flag is set, with no new app
+  build.
 - Nothing is given for the past. No earlier join can be attributed.
 
 ### 2d. The invite page
