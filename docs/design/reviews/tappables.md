@@ -76,8 +76,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SymbolSearchField.tsx:203` | TouchableOpacity | onPress | `inline: () => handleSelect(item)` | fn handleSelect | `!item.selectable` |
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
 | `components/crests/CrestRevealHost.tsx:114` | Pressable | onPress | `tap` | fn tap |  |
-| `components/crests/CrestSheet.tsx:83` | Button | onPress | `wear` | fn wear |  |
-| `components/crests/CrestSheet.tsx:96` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/crests/CrestSheet.tsx:97` | Button | onPress | `wear` | fn wear |  |
+| `components/crests/CrestSheet.tsx:109` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/crests/CrestsScreen.tsx:66` | Pressable | onPress | `inline: () => show(t.def.id)` | fn show |  |
 | `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
 | `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |

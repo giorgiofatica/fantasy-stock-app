@@ -113,18 +113,21 @@ export function collectionTotal(showRecruiter = false): number {
   return crestTotal(showRecruiter);
 }
 
+const NBSP = '\u00a0';
+
 /**
- * TODO(copy, Giorgio): the count beside the collection's name, "3 of 20" (the board's "3 of 8" form). The words are NOT approved
- * and go to Giorgio; this one function is the only place they are written. The TOTAL is never a literal: it is
- * `collectionTotal`, the same list the Crests screen draws (20, or 21 when `crests_awardable` lists friend_joined).
+ * The count beside the collection's name, "3 of 20" (his "A", 2026-12-03, planner/crests-in-build-18): the number held, "of",
+ * then the total that can be earned. The spaces are no-break spaces, so "N of M" never splits across lines at AX5. The TOTAL is
+ * never a literal: it is `collectionTotal`, the same list the Crests screen draws (20, or 21 when `crests_awardable` lists
+ * friend_joined).
  */
-export function TODO_CREST_COUNT_TEXT(held: number, total: number): string {
-  return `${held} of ${total}`;
+export function crestCountText(held: number, total: number): string {
+  return held + NBSP + 'of' + NBSP + total;
 }
 
 /** The count beside the collection's name: the held count over the screen's own total. */
 export function crestCountLabel(mine: MyCrests, showRecruiter = false): string {
-  return TODO_CREST_COUNT_TEXT(heldCount(mine, showRecruiter), collectionTotal(showRecruiter));
+  return crestCountText(heldCount(mine, showRecruiter), collectionTotal(showRecruiter));
 }
 
 /** The worn crest as a tile, for the big one at the top of the Crests screen. Null: wearing none. */
@@ -142,7 +145,6 @@ export function canWear(mine: MyCrests, id: CrestId): boolean {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const NBSP = '\u00a0';
 const DATE_SHAPE = /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/;
 
 /**

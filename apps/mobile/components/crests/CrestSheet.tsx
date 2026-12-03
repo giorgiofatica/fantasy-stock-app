@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { space } from '@/constants/tokens';
@@ -10,8 +10,9 @@ import { Icon } from '@/components/sp/Icon';
 import { Sheet, SheetBody } from '@/components/sp/Sheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { KIND_HEADING, TODO_WEAR_REFUSED_LINE, crestLine } from '@/lib/crests/catalog';
+import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
 import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/holdings';
+import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '@/lib/crests/wearRefusal';
 
 // Crests: the info for one crest, a sheet from the bottom over the dimmed Crests screen (his pick "A", 2026-12-03; board
 // docs/design/screens/crest-info-1130.jsx). The crest large, its kind, its name, why the manager has it (or what earns it,
@@ -19,8 +20,9 @@ import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/hold
 // on the worn one, nothing on a locked one. It closes with the x, a swipe down or a tap above it, at once.
 //
 // Wearing is a step inside the sheet: Wear asks the server and the sheet then says "Wearing". NOTHING flips before the server
-// answers (the worn crest changes only after set_worn_crest resolves with no error). A refused Wear leaves the sheet as it was and
-// says so in one line, TODO_WEAR_REFUSED_LINE (the words are not approved; Giorgio's wording is coming).
+// answers (the worn crest changes only after set_worn_crest resolves with no error). A Wear that does not save (an error, a refused
+// status or a throw) leaves the sheet as it was, the Wear button in place, and says so in one line (his "A", 2026-12-03:
+// WEAR_REFUSED_LINE) between the date and the button, announced to VoiceOver; it clears on the next tap and when the sheet closes.
 
 /** The sheet's own text caps. The crest's name is the standout; the rest wraps rather than grows past it. */
 const NAME_MAX_SCALE = 1.6;
@@ -43,15 +45,29 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [wearing, setWearing] = useState(false);
-  const [refused, setRefused] = useState(false);
+  const [wearLine, dispatchLine] = useReducer(wearLineReduce, WEAR_LINE_INITIAL);
+  const refused = wearLine.refused;
+  // One opening of one crest: closing the sheet or showing another crest ends it, and an answer that arrives after that is dropped.
+  const epoch = useRef(0);
+  const crestId = tile?.def.id ?? null;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    epoch.current += 1;
+    dispatchLine(visible ? 'crest-changed' : 'closed');
+  }, [visible, crestId]);
 
   const wear = async () => {
     if (!tile || wearing) return;
+    const mine = epoch.current;
     setWearing(true);
-    setRefused(false);
+    dispatchLine('tap');
     try {
-      const ok = await onWear(tile);
-      if (!ok) setRefused(true);
+      const ok = await runWear(() => onWear(tile));
+      if (epoch.current === mine) dispatchLine(ok ? 'succeeded' : 'failed');
     } finally {
       setWearing(false);
     }
@@ -64,6 +80,10 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
 
   // A refusal belongs to one opening of one crest: a closed sheet, another crest, or a crest now worn shows none.
   const showRefused = refused && visible && !!tile && !tile.worn;
+  // VoiceOver hears it when it appears (a live region alone is Android's).
+  useEffect(() => {
+    if (showRefused) AccessibilityInfo.announceForAccessibility(wearRefusedDisplay(WEAR_REFUSED_LINE).replace(/\u00a0/g, ' '));
+  }, [showRefused]);
 
   let footer = null;
   if (tile?.held) {
@@ -74,14 +94,7 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
         </Text>
       </View>
     ) : (
-      <View style={styles.wearBox}>
-        {showRefused ? (
-          <Text variant="callout" tone="secondary" numberOfLines={0} lineBreakStrategyIOS="push-out" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred} testID="crest-wear-refused">
-            {TODO_WEAR_REFUSED_LINE}
-          </Text>
-        ) : null}
-        <Button label="Wear" status={wearing ? 'loading' : 'idle'} onPress={wear} fullWidth testID="crest-wear" />
-      </View>
+      <Button label="Wear" status={wearing ? 'loading' : 'idle'} onPress={wear} fullWidth testID="crest-wear" />
     );
   }
 
@@ -116,6 +129,11 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone 
             {when ? (
               <Text variant="callout" tone="secondary" numberOfLines={0} lineBreakStrategyIOS="push-out" accessibilityLabel={when} maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
                 {earnedLineDisplay(when)}
+              </Text>
+            ) : null}
+            {showRefused ? (
+              <Text variant="callout" color={colors.danger} numberOfLines={0} lineBreakStrategyIOS="push-out" accessibilityLiveRegion="polite" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred} testID="crest-wear-refused">
+                {wearRefusedDisplay(WEAR_REFUSED_LINE)}
               </Text>
             ) : null}
           </View>
@@ -155,9 +173,6 @@ const styles = StyleSheet.create({
   },
   centred: {
     textAlign: 'center',
-  },
-  wearBox: {
-    gap: space[2],
   },
   wearingBox: {
     minHeight: 50,

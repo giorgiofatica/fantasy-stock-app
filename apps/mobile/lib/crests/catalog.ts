@@ -56,10 +56,6 @@ export function parseAwardable(data: unknown, error: unknown): boolean {
  * tile has no value of its own; the worn one is announced by the system's "selected" trait. */
 export const LOCKED_A11Y_VALUE = 'Locked';
 
-/** TODO(copy, Giorgio): the line under the sheet's Wear button when the server REFUSES a Wear. The words are not approved; his
- * wording is coming. Until then this placeholder stands, and the hand-off lists it. */
-export const TODO_WEAR_REFUSED_LINE = "Couldn't wear this crest. Try again.";
-
 /** The server's slugs, in the server's own order (`crests.sort`): the order the collection draws them in. */
 export const CREST_IDS = [
   'standard',

@@ -5,12 +5,13 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, TODO_WEAR_REFUSED_LINE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
+  CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
 import {
-  canWear, collectionGroups, collectionTotal, TODO_CREST_COUNT_TEXT, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
+  canWear, collectionGroups, collectionTotal, crestCountText, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, wornTile, NO_CRESTS,
 } from '../lib/crests/holdings.ts';
 import { memberFirstName, memberLabelWidth, MEMBER_LABEL_MAX_SCALE } from '../lib/crests/memberLabel.ts';
+import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '../lib/crests/wearRefusal.ts';
 import { MODAL_ROUTES, crestRevealAllowed, holdRevealSuppression, revealHeld, routeSuppressesReveal, subscribeRevealHolds } from '../lib/crests/revealPlacement.ts';
 import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelayMs, segmentDoneAtStart, segmentDurationMs } from '../lib/crests/revealTimeline.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
@@ -50,7 +51,7 @@ Deno.test('Recruiter shown: the collection draws it (Firsts has five) and counts
   assertEquals(crestGroups(true).map((g) => g.crests.length), [1, 5, 4, 7, 4]);
   assert(crestGroups(true)[1].crests.some((c) => c.id === 'friend_joined'));
   assertEquals(collectionTotal(true), 21);
-  assertEquals(crestCountLabel(NO_CRESTS, true), '0 of 21');
+  assertEquals(crestCountLabel(NO_CRESTS, true), '0\u00a0of\u00a021');
   const held = parseMyCrests([{ crest_id: 'friend_joined', earned_at: '', revealed_at: null, is_worn: false }]);
   assertEquals(heldCount(held), 0);
   assertEquals(heldCount(held, true), 1);
@@ -159,8 +160,8 @@ Deno.test('collection: held in colour, locked in grey, the count is of the 20', 
   assertEquals(tiles.find((t) => t.def.id === 'standard')?.earnedAt, '2026-10-20T12:00:00Z');
   assertEquals(tiles.find((t) => t.def.id === 'champion')?.earnedAt, null);
   assertEquals(heldCount(mine), 2);
-  assertEquals(crestCountLabel(mine), '2 of 20');
-  assertEquals(crestCountLabel(NO_CRESTS), '0 of 20');
+  assertEquals(crestCountLabel(mine), '2\u00a0of\u00a020');
+  assertEquals(crestCountLabel(NO_CRESTS), '0\u00a0of\u00a020');
 });
 
 Deno.test('collection: a held Recruiter does not count toward the 20 while it is hidden', () => {
@@ -387,19 +388,24 @@ Deno.test('VoiceOver: a LOCKED tile reads "Locked" after its name; a held tile a
   assert(code('components/crests/CrestRevealHost.tsx').includes('accessibilityLabel="Close"'), 'the scrim says Close');
 });
 
-Deno.test('count: the words sit behind one TODO function, and the total is the screen\'s own (20, or 21 with Recruiter), never a literal', () => {
-  assertEquals(TODO_CREST_COUNT_TEXT(3, 20), '3 of 20');
+Deno.test('count: "N of M" (his "A"), M is the screen\'s own total (20, or 21 with Recruiter), and it never breaks across lines', () => {
+  const NB = ' ';
+  assertEquals(crestCountText(3, 20), '3' + NB + 'of' + NB + '20');
+  assertEquals(crestCountText(3, 20).replace(/ /g, ' '), '3 of 20');
+  assert(!/ /.test(crestCountText(12, 21)), 'no breakable space anywhere in the count');
   const mine = { held: [{ id: 'standard' as const, earnedAt: '', revealedAt: null }, { id: 'first_draft' as const, earnedAt: '', revealedAt: null }, { id: 'friend_joined' as const, earnedAt: '', revealedAt: null }], worn: null };
-  assertEquals(crestCountLabel(mine, false), '2 of 20', 'a held Recruiter does not count while it is hidden');
-  assertEquals(crestCountLabel(mine, true), '3 of 21');
-  assertEquals(crestCountLabel(NO_CRESTS, false), '0 of 20');
-  assertEquals(crestCountLabel(NO_CRESTS, true), '0 of 21');
+  assertEquals(crestCountLabel(mine, false), '2' + NB + 'of' + NB + '20', 'a held Recruiter does not count while it is hidden');
+  assertEquals(crestCountLabel(mine, true), '3' + NB + 'of' + NB + '21');
+  assertEquals(crestCountLabel(NO_CRESTS, false), '0' + NB + 'of' + NB + '20');
+  assertEquals(crestCountLabel(NO_CRESTS, true), '0' + NB + 'of' + NB + '21');
   const h = code('lib/crests/holdings.ts');
-  assert(SOURCES['lib/crests/holdings.ts'].includes('TODO(copy, Giorgio)') && h.includes('TODO_CREST_COUNT_TEXT(heldCount(mine, showRecruiter), collectionTotal(showRecruiter))'));
-  assert(!/of 2[01]['"`]/.test(h.replace(/\/\*[\s\S]*?\*\//g, '')), 'no literal total in code');
+  assert(h.includes('crestCountText(heldCount(mine, showRecruiter), collectionTotal(showRecruiter))'));
+  assert(h.includes("return held + NBSP + 'of' + NBSP + total;"), 'the spaces are no-break spaces');
+  assert(!SOURCES['lib/crests/holdings.ts'].includes('TODO(copy, Giorgio)'), 'final copy: no TODO left');
+  assert(!/of 2[01]['"`]/.test(h), 'no literal total in code');
 });
 
-Deno.test('Wear: nothing flips before the server answers; a refusal is one line (a TODO), shown only for that opening', () => {
+Deno.test('Wear: nothing flips before the server answers', () => {
   const store = code('lib/crests/myCrestsStore.ts');
   const fn = store.slice(store.indexOf('const wear = useCallback('), store.indexOf('// A store for another user'));
   const call = fn.indexOf('await wearCrest(id)');
@@ -407,13 +413,52 @@ Deno.test('Wear: nothing flips before the server answers; a refusal is one line 
   assert(call > 0 && flip > call, 'the worn crest is set only AFTER the awaited answer');
   assert(fn.includes('if (ok && state.userId === userId)'), 'and only on success');
   assertEquals((fn.match(/worn:/g) ?? []).length, 1, 'the only place worn changes');
-  assert(TODO_WEAR_REFUSED_LINE.length > 0);
-  const sheet = code('components/crests/CrestSheet.tsx');
-  assert(sheet.includes('TODO_WEAR_REFUSED_LINE') && sheet.includes('const ok = await onWear(tile);') && sheet.includes('if (!ok) setRefused(true);'));
-  assert(sheet.includes('refused && visible && !!tile && !tile.worn'), 'closed, another crest or now-worn shows none');
   const api = code('lib/crests/crestApi.ts');
   const wearFn = api.slice(api.indexOf('export async function wearCrest'));
   assert(wearFn.includes('if (error)') && wearFn.includes('return false;'), 'an error resolves false');
+  assert(wearFn.includes('catch {') && wearFn.includes('return false;'), 'a throw resolves false');
+});
+
+Deno.test('refused Wear: the line is his "A" word for word, "Try again." cannot sit alone, announced to VoiceOver', () => {
+  assertEquals(WEAR_REFUSED_LINE, "Couldn't wear this crest. Try again.");
+  assertEquals(wearRefusedDisplay(), "Couldn't wear this crest. Try again.");
+  assertEquals(wearRefusedDisplay().replace(/ /g, ' '), WEAR_REFUSED_LINE);
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(!SOURCES['lib/crests/wearRefusal.ts'].includes('TODO'), 'final copy: no TODO left');
+  assert(sheet.includes('{wearRefusedDisplay(WEAR_REFUSED_LINE)}'));
+  assert(sheet.includes('if (showRefused) AccessibilityInfo.announceForAccessibility(') && sheet.includes('}, [showRefused]);') && sheet.includes('accessibilityLiveRegion="polite"'));
+  const refusedText = sheet.slice(sheet.indexOf('{showRefused ? (\n              <Text'), sheet.indexOf('{wearRefusedDisplay(WEAR_REFUSED_LINE)}'));
+  assert(refusedText.includes('lineBreakStrategyIOS="push-out"'));
+  // Between the date and the button: in the body after the date; the button stays in the footer.
+  assert(sheet.indexOf('{earnedLineDisplay(when)}') < sheet.indexOf('{wearRefusedDisplay(WEAR_REFUSED_LINE)}'));
+  assert(sheet.includes('<Button label="Wear"') && sheet.indexOf('<Button label="Wear"') < sheet.indexOf('{earnedLineDisplay(when)}'), 'the button is still drawn (in the footer), never replaced');
+  assert(sheet.includes('refused && visible && !!tile && !tile.worn'), 'closed or now-worn shows none');
+});
+
+Deno.test('refused Wear: shown on a returned error, a refused status and a throw; cleared on the next tap and on close; worn unchanged', async () => {
+  // runWear: true only for a clean true; everything else (a false from an error or refused status, a throw) is a failure.
+  assertEquals(await runWear(() => Promise.resolve(true)), true);
+  assertEquals(await runWear(() => Promise.resolve(false)), false, 'a returned error / refused status (wearCrest resolves false)');
+  assertEquals(await runWear(() => Promise.reject(new Error('network'))), false, 'a throw');
+  assertEquals(await runWear(() => { throw new Error('sync'); }), false, 'a synchronous throw');
+  // The line over time.
+  let st = WEAR_LINE_INITIAL;
+  assertEquals(st.refused, false);
+  st = wearLineReduce(st, 'tap');
+  st = wearLineReduce(st, 'failed');
+  assertEquals(st.refused, true, 'shown after a failure');
+  assertEquals(wearLineReduce(st, 'tap').refused, false, 'cleared on the next tap');
+  assertEquals(wearLineReduce(st, 'closed').refused, false, 'cleared when the sheet closes');
+  assertEquals(wearLineReduce(st, 'crest-changed').refused, false, 'and when another crest shows');
+  assertEquals(wearLineReduce(st, 'succeeded').refused, false, 'a success clears it');
+  assertEquals(wearLineReduce(WEAR_LINE_INITIAL, 'succeeded'), WEAR_LINE_INITIAL);
+  // The sheet wires it: failures and successes both go through runWear; close and crest change are dispatched; a late answer is dropped.
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(sheet.includes("dispatchLine('tap');") && sheet.includes("const ok = await runWear(() => onWear(tile));"));
+  assert(sheet.includes("dispatchLine(ok ? 'succeeded' : 'failed')") && sheet.includes('if (epoch.current === mine)'));
+  assert(sheet.includes("dispatchLine(visible ? 'crest-changed' : 'closed');"));
+  // Worn unchanged: the sheet never touches worn itself; only the store, after a clean answer (see "Wear: nothing flips").
+  assert(!sheet.includes('worn:') && !sheet.includes('setWorn'));
 });
 
 // ── Where the reveal may play ───────────────────────────────────────────────────

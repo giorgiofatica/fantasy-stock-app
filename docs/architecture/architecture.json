@@ -2,39 +2,15 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "de03db0511c19c563ea264137f5aa445bdc7cd53",
-    "commitShort": "de03db05",
+    "commit": "d9e9226218b7e07ecb36faba055177224c8a40fa",
+    "commitShort": "d9e92262",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/crests/CrestReveal.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/components/crests/CrestSheet.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/crests/CrestsScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/DraftRoom.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/InfoPopup.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/Sheet.tsx"
       },
       {
         "code": "M",
@@ -46,15 +22,7 @@
       },
       {
         "code": "??",
-        "path": "apps/mobile/lib/crests/revealPlacement.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/crests/revealTimeline.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/crests/useRevealSuppression.ts"
+        "path": "apps/mobile/lib/crests/wearRefusal.ts"
       },
       {
         "code": "M",
@@ -65,7 +33,7 @@
         "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       }
     ],
-    "timestamp": "2026-12-03T07:50:02Z",
+    "timestamp": "2026-12-03T07:54:33Z",
     "sourceHash": "sha256:0bc85ffbb3c149148a2938eec7526a7d935c59048495944efb66d45ef2fc2bdd",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -73,7 +41,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 49.4,
+    "ageHours": 49.5,
     "ageDays": 2.1,
     "staleAfterDays": 14,
     "stale": false,
