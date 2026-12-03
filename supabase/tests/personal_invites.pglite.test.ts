@@ -315,6 +315,25 @@ Deno.test({
       await q(`delete from league_invite_credits where joiner_id = $1`, [G]);
     });
 
+    await t.step('a bot joins through a member\'s code and writes NO credit; a real user through the same code, one', async () => {
+      // join_league_by_code keeps its text user-id contract, and bots ('bot-...') are not uuids. Copilot on #685:
+      // the credit cast the joiner unconditionally, so a bot's join failed joiner_id NOT NULL (23502) and rolled back.
+      const LB = lid(192), BOT = 'bot-recruit-1', REAL = uid(193);
+      await preLeague(LB, A, [A, B], 'BTLEAGUEX2');
+      await h.user(REAL, 'rex');
+      const code = await codeOf(B, LB);
+      const before = await state();
+      assertEquals(await join(code, BOT), { ok: true, league: { id: LB, name: 'P-' + LB.slice(0, 8) } });
+      assert(await isMember(LB, BOT), 'the bot is a member');
+      assertEquals(await credits(LB), [], 'and earns nobody a credit');
+      const mid = await state();
+      assertEquals([mid.members - before.members, mid.credits - before.credits], [1, 0]);
+      assertEquals(await join(code, REAL), { ok: true, league: { id: LB, name: 'P-' + LB.slice(0, 8) } });
+      assertEquals(await credits(LB), [{ league_id: LB, joiner_id: REAL, inviter_id: B, source: 'member_code' }]);
+      const after = await state();
+      assertEquals([after.members - mid.members, after.credits - mid.credits], [1, 1]);
+    });
+
     await t.step('a forced credit failure rolls the membership back (together or neither)', async () => {
       await q(`create function test_break_credit() returns trigger language plpgsql as $$
                begin raise exception 'test: credit refused' using errcode = 'P0001'; end $$`);

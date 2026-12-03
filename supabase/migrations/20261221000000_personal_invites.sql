@@ -523,7 +523,9 @@ begin
   -- (together or neither). It cannot raise unique_violation (its only unique key is an identity), so
   -- the handler at the end never reports a credit failure as 'already_member'. The joiner's text id
   -- goes through the test-then-cast helper; the CHECK inviter_id <> joiner_id backs up already_member.
-  if v_from_member then
+  -- Only a real user earns a credit: a bot ('bot-...', not uuid-shaped, so _crest_uuid gives null) joins
+  -- through a member's code and writes none, instead of failing joiner_id NOT NULL and rolling back.
+  if v_from_member and public._crest_uuid(p_user_id) is not null then
     insert into public.league_invite_credits (league_id, joiner_id, inviter_id, source)
     values (v_league.id, public._crest_uuid(p_user_id), v_owner, 'member_code');
   end if;
