@@ -209,6 +209,9 @@
     );
   }
 
-  window.KSCrestSet = () => <CallCrestSet />;
-  window.KSCrestSetArchived = () => null;
+  // Decided 2026-12-03: the 20 earned icons as drawn; the standard crest in the logo's colours (A on #call-crest-standard).
+  window.KSCrestSet = () => null;
+  window.KSCrestSetArchived = () => (
+    <CallCrestSet archived decidedNote={<><b>Decided:</b> “the standard crest should be in our logo colors, our brand logo. approve the rest”. The 20 earned icons approved as drawn, coloured by kind, gold rim (the seven-point star and the globe included; no redraw). The standard crest keeps its three bars in the logo’s colours, no rim: “A” on #call-crest-standard, the app icon’s green-to-teal bars on a white shield. The grey standard shield drawn here is the one he replaced.</>} />
+  );
 })();

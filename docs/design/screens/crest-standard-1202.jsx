@@ -88,6 +88,10 @@
     );
   }
 
-  window.KSCrestStandard = () => <CallCrestStandard />;
-  window.KSCrestStandardArchived = () => null;
+  // Decided 2026-12-03: "A". The app icon's colours, as drawn (bars not darkened; see the note).
+  window.KSStandardCrest = ({ size }) => <Standard v="a" size={size} />;
+  window.KSCrestStandard = () => null;
+  window.KSCrestStandardArchived = () => (
+    <CallCrestStandard archived decidedNote={<><b>Decided:</b> “A”. The standard crest is the app icon’s colours: three green-to-teal bars on a white shield, no gold rim. B (the in-app mark) not picked. The bars stand <b>as drawn</b>, the icon’s own green, not darkened: he was shown A as drawn, and the bars read together as the logo.</>} />
+  );
 })();
