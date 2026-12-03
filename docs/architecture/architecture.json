@@ -2,351 +2,39 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4259e09fac3c91e1fd4084e1d0cd2cc10e4275bd",
-    "commitShort": "4259e09f",
+    "commit": "0f4fedd4f4dc601b2dc1ea5cd3a8693787665c5d",
+    "commitShort": "0f4fedd4",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/share-personal-code",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/_layout.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/(tabs)/_layout.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/(tabs)/index.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/(tabs)/league.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/app/(tabs)/matchup.tsx"
-      },
-      {
-        "code": "UU",
         "path": "apps/mobile/app/create-league.tsx"
       },
       {
-        "code": "A",
-        "path": "apps/mobile/app/crests.tsx"
+        "code": "M",
+        "path": "apps/mobile/app/league-settings.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/app/join-league.tsx"
+        "path": "apps/mobile/components/game/AutoStartBlockers.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/app/matchup-week.tsx"
+        "path": "apps/mobile/components/game/DraftBlockersCard.tsx"
       },
       {
-        "code": "M",
-        "path": "apps/mobile/app/profile.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/crests/CrestMark.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/crests/CrestReveal.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/crests/CrestSheet.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/crests/CrestsScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/ByeGame.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/DraftBoard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/DraftLobby.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/DraftRoom.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/FinishedWeek.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/HistoryList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/InfoPopup.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/MatchupRoster.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/ScheduleList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/SeasonRecap.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/StandingsTable.tsx"
+        "code": "??",
+        "path": "apps/mobile/components/game/InviteCodeSkeleton.tsx"
       },
       {
         "code": "M",
         "path": "apps/mobile/components/home/PreDraftCard.tsx"
       },
       {
-        "code": "M",
-        "path": "apps/mobile/components/home/StandingsCard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/home/ThisWeekCard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/home/YourSeason.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/league/MembersSection.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/money/PlayerPortfolioScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/ProfileView.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/ShellHeader.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/ShellOverlay.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/Avatar.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/gn/ManagerRow.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/gn/PlayerCard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/gn/Scoreboard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/gameNight.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/Sheet.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/account/findManager.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/catalog.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/crestApi.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/crestArt.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/crestFixture.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/devCrestFixture.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/holdings.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/memberLabel.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/revealGate.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/revealMarks.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/revealPlacement.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/revealTimeline.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/useInlineReveal.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/useRevealSuppression.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/crests/wearRefusal.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/allMatchups.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/buildMatchupViewModel.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/history.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/schedule.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/seamCalls.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/seasonRecap.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/standings.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/useAllMatchups.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/useDraftRoom.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/useLeaveLeague.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/useMatchup.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/useSeasonRecap.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/buildHomeViewModel.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/preDraftRead.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/useHomeLeague.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/yourSeason.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/playerPortfolio.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/portfolioLedger.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/create-league-done.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/crests.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/game-night-primitives.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/game-schedule.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/gn-w4-draft.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/home-game-night.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/manager-row.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-league-key.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-no-race.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-unpriced.test.ts"
+        "code": "??",
+        "path": "apps/mobile/lib/game/inviteCodeSkeleton.ts"
       },
       {
         "code": "M",
@@ -354,34 +42,18 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/onboarding-game-night.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/player-card-model.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/season-recap.test.ts"
-      },
-      {
-        "code": "UU",
         "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-03T23:05:15Z",
-    "sourceHash": "sha256:23168491ae173fe6fa23ca6178e2e3f72b61e8cddd54c990dcad5e19a4abbb44",
+    "timestamp": "2026-12-03T23:39:32Z",
+    "sourceHash": "sha256:ed3281e0fc37e43f196a942c88b6c9dd9e71083c7fcd921117dd846c353191f4",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 2.6,
+    "ageHours": 3.1,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -27779,7 +27451,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:298"
+        "apps/mobile/app/create-league.tsx:300"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27795,7 +27467,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:298"
+        "apps/mobile/app/create-league.tsx:300"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27811,7 +27483,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:288"
+        "apps/mobile/app/create-league.tsx:290"
       ],
       "via": [
         "seamInsertMember"
@@ -27827,7 +27499,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:261"
+        "apps/mobile/app/create-league.tsx:263"
       ],
       "via": [
         "seamInsertLeague"
@@ -28802,7 +28474,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('draft-control')",
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:301"
+        "apps/mobile/app/league-settings.tsx:302"
       ],
       "via": [
         "seamInvoke"
@@ -28818,7 +28490,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:353"
+        "apps/mobile/app/league-settings.tsx:354"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -28834,7 +28506,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:353"
+        "apps/mobile/app/league-settings.tsx:354"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -28850,7 +28522,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:331"
+        "apps/mobile/app/league-settings.tsx:332"
       ],
       "via": [
         "seamUpdateLeague"
@@ -32985,7 +32657,7 @@
     "invokes": [
       "apps/mobile/app/join-league.tsx:87 -> preview-league",
       "apps/mobile/app/join-league.tsx:96 -> join-league",
-      "apps/mobile/app/league-settings.tsx:301 -> draft-control (via seamInvoke)",
+      "apps/mobile/app/league-settings.tsx:302 -> draft-control (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
@@ -33162,13 +32834,13 @@
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> drafts.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> trades.select (via useRosterData)",
-      "apps/mobile/app/create-league.tsx:261 -> leagues.insert (via seamInsertLeague)",
-      "apps/mobile/app/create-league.tsx:288 -> league_members.insert (via seamInsertMember)",
-      "apps/mobile/app/create-league.tsx:298 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/create-league.tsx:298 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/league-settings.tsx:331 -> leagues.update (via seamUpdateLeague)",
-      "apps/mobile/app/league-settings.tsx:353 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/league-settings.tsx:353 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:263 -> leagues.insert (via seamInsertLeague)",
+      "apps/mobile/app/create-league.tsx:290 -> league_members.insert (via seamInsertMember)",
+      "apps/mobile/app/create-league.tsx:300 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:300 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/league-settings.tsx:332 -> leagues.update (via seamUpdateLeague)",
+      "apps/mobile/app/league-settings.tsx:354 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/league-settings.tsx:354 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
       "apps/mobile/app/matchup-week.tsx:73 -> categories.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",

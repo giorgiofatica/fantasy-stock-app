@@ -35,6 +35,7 @@ import { AutoStartBlockers } from '@/components/game/AutoStartBlockers';
 import { FirstTimeTip } from '@/components/shell/FirstTimeTip';
 import { DraftDateSheet } from '@/components/game/DraftDateSheet';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { SET_DRAFT_TIME, homeNoDateBlock, homeSetsDraftTime } from '@/lib/game/draftTimeSheet';
 import {
   BUILD_YOUR_QUEUE, GO_TO_DRAFT_ROOM, PRE_DRAFT_TAG,
@@ -275,7 +276,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
               {INVITE_CODE_LABEL}
             </Text>
             {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : null}
+            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} /> : null}
           </View>
           {invite.status === 'failed' ? (
             <View style={styles.codeShare}>

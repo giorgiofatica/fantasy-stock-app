@@ -38,6 +38,7 @@ import { useLeaveLeague } from '@/lib/game/useLeaveLeague';
 import { COMMISSIONER_FALLBACK } from '@/lib/game/autoStart';
 import { LeaveLeagueRow, LeaveLeagueSheet, TransferCommissionerSheet } from '@/components/game/LeaveLeagueSheets';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { useMyInvite } from '@/lib/game/useMyInvite';
 import { DEFAULT_PICK_SECONDS, PICK_SECONDS_OPTIONS, pickClockLocked } from '@/lib/game/createLeagueSetup';
 import { leagueNameError, stepWithin } from '@/lib/game/createLeagueSteps';
@@ -668,7 +669,7 @@ function InviteRow({ leagueId, window }: { leagueId: string; window: LeaveWindow
       <View style={styles.inviteTexts}>
         <Text variant="callout" style={styles.key}>Invite code</Text>
         {/* §9C: the accent means live / your turn / selected; the code is plain text. One token, one line. */}
-        {code ? <InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} /> : null}
+        {code ? <InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" /> : null}
       </View>
       {invite.status === 'failed' ? (
         <View style={styles.inviteShare}>

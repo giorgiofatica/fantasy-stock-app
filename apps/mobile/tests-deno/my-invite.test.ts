@@ -17,6 +17,9 @@ import {
   MY_INVITE_LOADING, fetchMyInvite, heldAfterRetry, heldFor, inviteViewFor, myInviteState, readMyInvite, type RpcResult,
 } from '../lib/game/myInvite.ts';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor } from '../lib/game/seamFixtures.ts';
+import { CODE_GLYPH_EM, CODE_SKELETON_RADIUS, INVITE_CODE_LENGTH, codeSkeletonSize, drawnScale } from '../lib/game/inviteCodeSkeleton.ts';
+import { radius } from '../constants/tokens/radius.ts';
+import { type } from '../constants/tokens/type.ts';
 import { inviteShareMessage } from '../lib/invite/inviteLink.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -219,7 +222,10 @@ Deno.test('a code that cannot be read shows the usual Try again where the code a
 Deno.test('Share is offered only once there is a code to send, on every surface', () => {
   assert(code('components/home/PreDraftCard.tsx').includes('shareShown && inviteCode ? ('));
   assert(code('app/league-settings.tsx').includes('code && inviteShareShown(window) ? ('));
-  assert(code('app/create-league.tsx').includes('inviteCode ? (\n            <Button label="Share"'));
+  // Create league's done screen: Share is its main action, so it keeps its place and is DISABLED until there is a code (DL, #691).
+  const done = code('app/create-league.tsx');
+  assert(done.includes('<Button label="Share" variant="secondary" size="sm" disabled={!inviteCode} onPress={() => void share()} />'));
+  assert(done.includes('const share = async () => {\n    if (!inviteCode) return;'), 'a press with no code sends nothing');
 });
 
 Deno.test('the hook asks for the caller\'s code in one league, through the capture seam, with the league id and no user id', () => {
@@ -242,4 +248,59 @@ Deno.test('the hook is imported only by post-sign-in screens', () => {
       `${path} uses the member's-code hook: confirm it is a post-sign-in screen (the seam may not reach pre-sign-in ones)`,
     );
   }
+});
+
+// ── loading: a skeleton in the code's slot (Design Lead, #691) ──────────────────────────────────────
+
+const AX5 = 53 / 17;
+const XXXL = 23 / 17;
+
+Deno.test('the code skeleton is the code\'s line height at the current font scale, capped where the code is', () => {
+  // callout (League settings, Home): uncapped, so the height follows the scale all the way.
+  assertEquals(codeSkeletonSize('callout', 1).height, type.callout.lineHeight);
+  assertEquals(codeSkeletonSize('callout', AX5).height, Math.round(type.callout.lineHeight * AX5));
+  // title (Create league) and headline (blockers card) stop at their own cap (1.6), exactly where the code stops.
+  assertEquals(drawnScale('title', AX5), type.title.maxScale);
+  assertEquals(codeSkeletonSize('title', AX5).height, Math.round(type.title.lineHeight * (type.title.maxScale ?? 1)));
+  assertEquals(codeSkeletonSize('headline', AX5).height, Math.round(type.headline.lineHeight * (type.headline.maxScale ?? 1)));
+  assertEquals(codeSkeletonSize('title', 1).height, type.title.lineHeight);
+  assertEquals(codeSkeletonSize('headline', XXXL).height, Math.round(type.headline.lineHeight * XXXL));
+});
+
+Deno.test('the code skeleton is about one code wide: ten glyphs plus the letter spacing, and grows with the drawn scale', () => {
+  const w = (v: 'callout' | 'title' | 'headline', s: number, ls = 0) => codeSkeletonSize(v, s, ls).width;
+  assertEquals(w('callout', 1), Math.round(INVITE_CODE_LENGTH * CODE_GLYPH_EM * type.callout.fontSize));
+  // Home and Create league track their code at 2pt: every glyph gap adds.
+  assertEquals(w('callout', 1, 2), w('callout', 1) + INVITE_CODE_LENGTH * 2);
+  assert(w('callout', AX5) > w('callout', 1));
+  // A capped code stops growing where its cap stops it.
+  assertEquals(w('title', AX5), w('title', 3));
+  assert(w('callout', 1) > 60 && w('callout', 1) < 140, 'a believable code width at Large');
+});
+
+Deno.test('the code skeleton\'s radius is the small-bar radius the other skeletons use', () => {
+  assertEquals(CODE_SKELETON_RADIUS, radius.sm);
+  assertEquals(codeSkeletonSize('callout', 1).borderRadius, radius.sm);
+});
+
+Deno.test('every surface draws the skeleton in the code\'s slot while loading, with the code\'s own variant', () => {
+  assert(code('components/home/PreDraftCard.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} />`));
+  assert(code('app/league-settings.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" />`));
+  assert(code('app/create-league.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="title" letterSpacing={2} />`));
+  const card = code('components/game/DraftBlockersCard.tsx');
+  assert(card.includes(': inviteLoading ? ('));
+  assert(card.includes('<InviteCodeSkeleton variant="headline" />'));
+  assert(code('components/game/AutoStartBlockers.tsx').includes("inviteLoading={f.invite.status === 'loading'}"));
+  // The component itself uses the shared Skeleton (Dark and Reduce Motion handled there), sized by the pure function.
+  const comp = code('components/game/InviteCodeSkeleton.tsx');
+  assert(comp.includes("import { Skeleton } from '@/components/Skeleton';"));
+  assert(comp.includes('codeSkeletonSize(variant, fontScale, letterSpacing)'));
+});
+
+Deno.test('the blockers card keeps its row while loading: label plus skeleton, not an absent row', () => {
+  const card = code('components/game/DraftBlockersCard.tsx');
+  const loading = card.slice(card.indexOf(': inviteLoading ? ('));
+  const row = loading.slice(0, loading.indexOf(') : null;'));
+  assert(row.includes('>Invite code</Text>'), 'the label stays');
+  assert(row.includes('<InviteCodeSkeleton'), 'the skeleton stands where the code goes');
 });

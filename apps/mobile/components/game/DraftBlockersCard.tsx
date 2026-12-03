@@ -10,6 +10,7 @@ import { keepTime } from '@/lib/game/keepDots';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Stepper } from '@/components/game/Stepper';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { codeLabelMaxScale } from '@/lib/game/codeLabel';
 import {
   INVITE_SOMEONE_NEW,
@@ -49,6 +50,8 @@ export interface DraftBlockersCardProps {
   inviteCode: string | null;
   /** The code could not be read: the row shows the usual Try again where the code would be (never the league's code). */
   inviteFailed?: boolean;
+  /** The code is being read: the row keeps its place with a skeleton where the code will be (it never pops in and pushes the card down). */
+  inviteLoading?: boolean;
   onRetryInvite?: () => void;
   /** Null while Share is hidden (inviteShareShown: from the hour before the draft); the code still shows. */
   onShareInvite: (() => void) | null;
@@ -87,7 +90,7 @@ function TextAction({ label, onPress, disabled, status }: { label: string; onPre
 
 export function DraftBlockersCard({
   phase, deadlineLabel, blockers, memberCount, playoffTeams, onSetPlayoffTeams, onReconfirm,
-  inviteCode, inviteFailed = false, onRetryInvite, onShareInvite, onPickNewTime, busy = false, error, errorOwner,
+  inviteCode, inviteFailed = false, inviteLoading = false, onRetryInvite, onShareInvite, onPickNewTime, busy = false, error, errorOwner,
 }: DraftBlockersCardProps) {
   const { colors } = useTheme();
   const copy = blockersCardCopy(phase, deadlineLabel);
@@ -120,6 +123,11 @@ export function DraftBlockersCard({
       <View style={styles.invite}>
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
         <Button label="Try again" variant="secondary" size="sm" onPress={onRetryInvite} />
+      </View>
+    ) : inviteLoading ? (
+      <View style={styles.invite}>
+        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
+        <InviteCodeSkeleton variant="headline" />
       </View>
     ) : null;
 
