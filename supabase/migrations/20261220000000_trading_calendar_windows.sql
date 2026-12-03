@@ -7,8 +7,13 @@
 -- WHAT IT ADDS
 --   public.trading_calendar_windows()   every market_calendar row (a trading day, its regular session)
 --                                       joined row by row to public.trading_window_bounds(day): the
---                                       day's trading window under the schedule in force. ONE read, so
---                                       a day and its window are one snapshot.
+--                                       day's trading window under the schedule in force, and that
+--                                       schedule's name. ONE read, so a day, its window and the name
+--                                       of the schedule that drew it are one snapshot. The name is what
+--                                       the snapshot jobs key the S12 stale-window rule on
+--                                       (_shared/week-select.ts storedWindowStale): a stored window is
+--                                       never classified as "nominal" from its timestamps alone, since a
+--                                       real cut can carry the same instants (review of #681).
 --
 -- WHY. Giorgio: "never be a case where our scoring does not take in the totality of the market hours".
 --   So scoring has no setting of its own: the scored week opens at the START of its first trading
@@ -45,22 +50,25 @@ returns table (
   open_et      time,          -- its REGULAR session, as market_calendar has it (prices read these)
   close_et     time,
   opens_at     timestamptz,   -- its trading WINDOW under the schedule in force (trading_window_bounds)
-  closes_at    timestamptz    -- exclusive for the trade gate; null when it cannot be judged
+  closes_at    timestamptz,   -- exclusive for the trade gate; null when it cannot be judged
+  schedule     text           -- the schedule in force (the same on every row; null when none can be read)
 )
 language sql
 stable
 security invoker
 set search_path = public, pg_temp
 as $$
-  select mc.session_date, mc.open_et, mc.close_et, b.opens_at, b.closes_at
+  select mc.session_date, mc.open_et, mc.close_et, b.opens_at, b.closes_at, f.schedule
     from public.market_calendar mc
     cross join lateral public.trading_window_bounds(mc.session_date) b
+    left join public.trading_schedule_in_force f on true
    order by mc.session_date
 $$;
 
 comment on function public.trading_calendar_windows() is
-  'Every trading day with its regular session and its trading window under the schedule in force '
-  '(trading_window_bounds; null when it cannot be judged). The weekly jobs cut the scored week from it.';
+  'Every trading day with its regular session, its trading window under the schedule in force '
+  '(trading_window_bounds; null when it cannot be judged) and that schedule''s name. The weekly jobs '
+  'cut the scored week from it.';
 
 revoke all on function public.trading_calendar_windows() from public, anon, authenticated;
 grant execute on function public.trading_calendar_windows() to service_role;

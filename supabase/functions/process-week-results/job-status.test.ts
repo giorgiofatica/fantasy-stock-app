@@ -210,6 +210,9 @@ Deno.test('a close that could not be read is said apart from a week not yet clos
   assertEquals(scoredMessage(4, 2, 0, 0, 0, false), scoredMessage(4, 2));
   const msg = scoredMessage(1, 0, 0, 2, 3, true);
   assert(msg.includes('2 league-weeks not scored: the week has not closed, retried next run'));
-  assert(msg.includes("3 league-weeks not scored: the week's close could not be read (trading calendar read failed), retried next run"));
-  assert(!scoredMessage(1, 0, 0, 0, 3, false).includes('trading calendar read failed'));
+  assert(msg.includes("3 league-weeks not scored: the week's close could not be read, retried next run"));
+  assert(msg.includes('trading calendar read FAILED: only weeks certainly over could be scored'));
+  assert(!scoredMessage(1, 0, 0, 0, 3, false).includes('calendar'));
+  // A failed read is said even when nothing was refused (every week certainly over).
+  assert(scoredMessage(2, 0, 0, 0, 0, true).includes('trading calendar read FAILED'));
 });

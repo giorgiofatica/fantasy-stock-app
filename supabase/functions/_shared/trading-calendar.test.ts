@@ -8,12 +8,13 @@ import { assert, assertEquals, assertThrows } from 'jsr:@std/assert';
 import { fetchTradingCalendar, parseTradingCalendarRows, type TradingCalendarRow } from './trading-calendar.ts';
 
 const ROWS: TradingCalendarRow[] = [
-  { session_date: '2027-02-01', open_et: '09:30:00', close_et: '16:00:00', opens_at: '2027-02-01T02:00:00+00:00', closes_at: '2027-02-02T01:00:00+00:00' },
-  { session_date: '2027-02-02', open_et: '09:30:00', close_et: '13:00:00', opens_at: null, closes_at: null },
+  { session_date: '2027-02-01', open_et: '09:30:00', close_et: '16:00:00', opens_at: '2027-02-01T02:00:00+00:00', closes_at: '2027-02-02T01:00:00+00:00', schedule: 'extended' },
+  { session_date: '2027-02-02', open_et: '09:30:00', close_et: '13:00:00', opens_at: null, closes_at: null, schedule: 'extended' },
 ];
 
 Deno.test('parse: sessions keep the REGULAR session (HH:MM); windows keep SQL\'s instants; null stays null', () => {
-  const { sessions, windows } = parseTradingCalendarRows(ROWS);
+  const { sessions, windows, schedule } = parseTradingCalendarRows(ROWS);
+  assertEquals(schedule, 'extended');
   assertEquals(sessions, [
     { sessionDate: '2027-02-01', openEt: '09:30', closeEt: '16:00' },
     { sessionDate: '2027-02-02', openEt: '09:30', closeEt: '13:00' },
@@ -28,6 +29,12 @@ Deno.test('parse: a malformed row throws (never a missing day)', () => {
   assertThrows(() => parseTradingCalendarRows([{ ...ROWS[0], session_date: '2027-2-1' }]));
   assertThrows(() => parseTradingCalendarRows([{ ...ROWS[0], opens_at: 'not a time' }]));
   assertThrows(() => parseTradingCalendarRows([{ ...ROWS[0], close_et: null as unknown as string }]));
+  // One statement reads one in-force row: rows naming different schedules are not one snapshot.
+  assertThrows(() => parseTradingCalendarRows([ROWS[0], { ...ROWS[1], schedule: 'regular' }]));
+  assertThrows(() => parseTradingCalendarRows([ROWS[0], { ...ROWS[1], schedule: null }]));
+  // No schedule in force: null on every row is read as null (and every window is null too, in SQL).
+  assertEquals(parseTradingCalendarRows(ROWS.map((r) => ({ ...r, schedule: null }))).schedule, null);
+  assertEquals(parseTradingCalendarRows([]).schedule, null);
 });
 
 // deno-lint-ignore no-explicit-any
@@ -55,6 +62,7 @@ Deno.test('fetch: one rpc (count exact) + the coverage row', async () => {
   assertEquals(r.error, null);
   assertEquals(r.windows.length, 2);
   assertEquals(r.coverage, { from: '2026-10-26', through: '2027-12-10' });
+  assertEquals(r.schedule, 'extended');
   assertEquals(calls, ['rpc:trading_calendar_windows:{}:{"count":"exact"}', 'from:market_calendar_coverage:covered_from, covered_through']);
 });
 
@@ -72,7 +80,7 @@ Deno.test('fetch: every failure is an error with an empty calendar, never "no tr
   for (const [what, c] of bad) {
     const r = await fetchTradingCalendar(c);
     assert(r.error, `${what}: no error`);
-    assertEquals([r.sessions, r.windows, r.coverage], [[], [], null], what);
+    assertEquals([r.sessions, r.windows, r.coverage, r.schedule], [[], [], null, null], what);
   }
 });
 
