@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { Image, StyleSheet, View } from 'react-native';
 
+import { CrestMark } from '@/components/crests/CrestMark';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Ionicons } from '@expo/vector-icons';
 import { ICON_GLYPHS } from '@/components/sp/logic/icon';
 import { discInitials, initialFontSize } from '@/components/sp/logic/avatar';
+import { drawableCrest } from '@/lib/crests/catalog';
 import { isDeletedSeatName } from '@/lib/account/deletedSeat';
 import { useDeletedManagerLabel } from '@/lib/account/deletedLabelStore';
 import type { ThemeColors } from '@/constants/tokens';
@@ -25,6 +27,10 @@ export interface AvatarProps {
   /** Game Night (§9C): whose fill the initials sit on. `you` (the default, today's look)
    * is `you` + `onYou`; `opp` is the slate `opp` + `onOpp`; `neutral` is `inset` + `text`. */
   tone?: 'you' | 'opp' | 'neutral';
+  /** The manager's worn crest (a `crest_id` from the same server read as `name`). When it is a crest this build can
+   * draw, the crest is drawn in place of the disc and the name still sits beside it, never replaced. A manager with no
+   * crest, a bot and a deleted manager keep today's mark (PRODUCT_RULES, crests). */
+  crest?: string | null;
   /** §9C: your avatar's 2pt `you` ring across a 2pt `bg` gap (adds 4pt on each side). */
   ring?: boolean;
 }
@@ -55,7 +61,7 @@ export function Avatar({ ring = false, ...props }: AvatarProps) {
   );
 }
 
-function AvatarFace({ uri, name, size = DEFAULT_SIZE, tone = 'you' }: Omit<AvatarProps, 'ring'>) {
+function AvatarFace({ uri, name, size = DEFAULT_SIZE, tone = 'you', crest }: Omit<AvatarProps, 'ring'>) {
   const { colors } = useTheme();
   const dimension = { width: size, height: size, borderRadius: size / 2 };
   // Account deletion (W4, Giorgio's board pick): a deleted manager's seat gets the DEFAULT avatar (a person glyph on
@@ -70,6 +76,10 @@ function AvatarFace({ uri, name, size = DEFAULT_SIZE, tone = 'you' }: Omit<Avata
       </View>
     );
   }
+  // A worn crest replaces the disc (never the name beside it). The deleted seat is handled above: its crest is scrubbed on the server and
+  // would never arrive, and this order keeps it that way even if one did.
+  const crestId = drawableCrest(crest);
+  if (crestId) return <CrestMark id={crestId} size={size} accessibilityLabel={name} />;
   // Two initials (Design Lead ruling, Phase 3b-1): "Roberto B." → "RB",
   // "roberto_b" → "RB", one word → one letter, nothing → "?". Under 24pt, one (§9C).
   const initial = discInitials(name, size);

@@ -50,6 +50,9 @@ export interface ThisWeekCardProps {
   you: { gain: number; pct: number; unpriced?: string[] };
   opponent: { gain: number; pct: number; unpriced?: string[] };
   opponentName: string;
+  /** The worn crests, from the same standings read as the names. */
+  opponentCrestId?: string | null;
+  youCrestId?: string | null;
   /** "Ends Fri 4:00 PM ET" / "Resumes Thu 9:30 AM ET" / etc. */
   rightLabel: string;
   /** "at Thursday's close" -- the tail of the lead line, set only while the
@@ -85,7 +88,7 @@ export interface ThisWeekCardProps {
 }
 
 export function ThisWeekCard({
-  week, isLive, you, opponent, opponentName, rightLabel, leadSuffix, liveChipLabel, tag, scoring = false, preSeason = false, scoringMessage, resultLine, youName = YOU_LABEL,
+  week, isLive, you, opponent, opponentName, opponentCrestId, youCrestId, rightLabel, leadSuffix, liveChipLabel, tag, scoring = false, preSeason = false, scoringMessage, resultLine, youName = YOU_LABEL,
 }: ThisWeekCardProps) {
   const { colors } = useTheme();
   const { reduced, duration, easing, withTiming } = useMotion();
@@ -178,7 +181,7 @@ export function ThisWeekCard({
       <View style={styles.halves} onLayout={(e) => setHalvesWidth(e.nativeEvent.layout.width)}>
         <View testID="this-week-you" style={[styles.half, styles.halfYou, { backgroundColor: colors.youTint }]}>
           <View style={styles.who}>
-            <Avatar name={youName} size={AVATAR} tone="you" ring />
+            <Avatar name={youName} crest={youCrestId} size={AVATAR} tone="you" ring />
             <Text variant="callout" numberOfLines={1} style={styles.youName}>
               {YOU_LABEL}
             </Text>
@@ -192,7 +195,7 @@ export function ThisWeekCard({
               your half; the avatar keeps the ringed avatar's footprint so the scores align. */}
           <View testID={oppStacked ? 'this-week-opp-stacked' : undefined} style={[styles.who, oppStacked ? styles.whoStackedMirror : styles.whoMirror]}>
             <View style={styles.ringFootprint}>
-              <Avatar name={opponentName} size={AVATAR} tone="opp" />
+              <Avatar name={opponentName} crest={opponentCrestId} size={AVATAR} tone="opp" />
             </View>
             {oppStacked ? (
               <Text variant="callout" tone="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={NAME_MIN_SCALE} maxFontSizeMultiplier={oppNameCap} style={styles.oppName}>

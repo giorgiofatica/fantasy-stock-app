@@ -55,6 +55,8 @@ export interface GetHomeLeagueResult {
   standings: {
     user_id: string; rank: number; wins: number; losses: number; ties: number;
     points_for: number; display_name: string; is_bot: boolean;
+    /** The worn crest, from the same helper as display_name (20261216000007). Absent on an older server. */
+    crest_id?: string | null;
   }[];
 }
 
@@ -419,6 +421,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   const seasonTiles = buildSeasonTiles({
     myUserId: meta.myUserId, phase, currentWeek: meta.currentWeek, matchups: data.matchups, weeklyResults,
     nameOf: (id) => data.standings.find((x) => x.user_id === id)?.display_name || 'Opponent',
+    crestOf: (id) => data.standings.find((x) => x.user_id === id)?.crest_id ?? null,
   });
 
   const stake = teamValue({

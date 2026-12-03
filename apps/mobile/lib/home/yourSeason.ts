@@ -49,7 +49,7 @@ export type SeasonTile =
   | { kind: 'unscored'; week: number }
   | { kind: 'bye'; week: number }
   | { kind: 'this'; week: number; middle: ThisWeekMiddle; result: SeasonResult | null; reason: 'live' | 'closed' | 'scoring' | 'pending' | 'scored' | 'bye'; showLive: boolean }
-  | { kind: 'upcoming'; week: number; opponent: string };
+  | { kind: 'upcoming'; week: number; opponent: string; opponentCrestId?: string | null };
 
 /** The week the This week card is about, or null when Home has no this-week tile. A playoff
  * bye's own `week` names the LATER round (homePhase's laterPlayoffWeek), so the week you sit
@@ -106,8 +106,10 @@ export function buildSeasonTiles(args: {
   matchups: SeasonMatchupRow[];
   weeklyResults: SeasonWeeklyResult[];
   nameOf: (userId: string) => string;
+  /** The opponent's worn crest, from the same standings row as the name. */
+  crestOf?: (userId: string) => string | null;
 }): SeasonTile[] {
-  const { myUserId, phase, currentWeek, matchups, weeklyResults, nameOf } = args;
+  const { myUserId, phase, currentWeek, matchups, weeklyResults, nameOf, crestOf } = args;
   const thisWeek = thisWeekNumber(phase, currentWeek);
   const resultOf = new Map(weeklyResults.map((r) => [r.week, r]));
 
@@ -135,7 +137,7 @@ export function buildSeasonTiles(args: {
     }
     if (thisWeek !== null && week > thisWeek) {
       if (bye) tiles.push({ kind: 'bye', week });
-      else if (!noOpponent) tiles.push({ kind: 'upcoming', week, opponent: nameOf(opponentId) });
+      else if (!noOpponent) tiles.push({ kind: 'upcoming', week, opponent: nameOf(opponentId), opponentCrestId: crestOf ? crestOf(opponentId) : null });
       continue;
     }
     // A past week.

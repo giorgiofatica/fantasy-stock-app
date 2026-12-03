@@ -2,10 +2,10 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4f97ae5450023669a525a701556392b79830a87c",
-    "commitShort": "4f97ae54",
+    "commit": "54556bd8fab3a22a7463efc56a6e9b7cb22e3994",
+    "commitShort": "54556bd8",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/preview-league-read-errors",
+    "branch": "feat/crests-app",
     "dirty": true,
     "dirtyPaths": [
       {
@@ -13,15 +13,15 @@
         "path": "supabase/functions/preview-league/index.ts"
       }
     ],
-    "timestamp": "2026-12-03T20:01:00Z",
-    "sourceHash": "sha256:d01c075029d19ca5ae4e7439b5a546f9d9664c7620ebe163c486aa1f1e4b019a",
+    "timestamp": "2026-12-03T20:30:05Z",
+    "sourceHash": "sha256:266f2e11eb8ccc7dd0f453aeb50c484af5537b54f787b965c80d4d90b938f1f5",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 61.6,
+    "ageHours": 62.1,
     "ageDays": 2.6,
     "staleAfterDays": 14,
     "stale": false,
@@ -13691,6 +13691,23 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.crests.crestApi",
+      "label": "crestApi.ts",
+      "sublabel": "mobile/lib/crests/crestApi.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.game.DraftRoom",
       "label": "DraftRoom.tsx",
       "sublabel": "mobile/components/game/DraftRoom.tsx",
@@ -27021,7 +27038,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:287"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27037,7 +27054,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:287"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27053,7 +27070,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:235"
+        "apps/mobile/app/create-league.tsx:277"
       ],
       "via": [
         "seamInsertMember"
@@ -27069,10 +27086,85 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:208"
+        "apps/mobile/app/create-league.tsx:250"
       ],
       "via": [
         "seamInsertLeague"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.crests_awardable",
+      "from": "ui.crests.crestApi",
+      "to": "pg.crests_awardable",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('crests_awardable')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:53"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_my_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_my_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_my_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:34"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_unrevealed_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_unrevealed_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_unrevealed_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:63"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.mark_crests_revealed",
+      "from": "ui.crests.crestApi",
+      "to": "pg.mark_crests_revealed",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('mark_crests_revealed')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:79"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.set_worn_crest",
+      "from": "ui.crests.crestApi",
+      "to": "pg.set_worn_crest",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('set_worn_crest')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:93"
+      ],
+      "via": [
+        "crestRpc"
       ]
     },
     {
@@ -27084,9 +27176,9 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('validate-and-record-pick')",
       "callSites": [
-        "apps/mobile/components/game/DraftRoom.tsx:239",
-        "apps/mobile/components/game/DraftRoom.tsx:267",
-        "apps/mobile/components/game/DraftRoom.tsx:313"
+        "apps/mobile/components/game/DraftRoom.tsx:242",
+        "apps/mobile/components/game/DraftRoom.tsx:270",
+        "apps/mobile/components/game/DraftRoom.tsx:316"
       ],
       "via": [
         "seamInvoke"
@@ -27177,7 +27269,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:170"
+        "apps/mobile/lib/game/seamCalls.ts:179"
       ]
     },
     {
@@ -27190,7 +27282,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:164"
+        "apps/mobile/lib/game/seamCalls.ts:173"
       ]
     },
     {
@@ -27203,7 +27295,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:127"
+        "apps/mobile/lib/game/seamCalls.ts:136"
       ]
     },
     {
@@ -27531,7 +27623,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('leave-league')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:47"
+        "apps/mobile/lib/game/useLeaveLeague.ts:49"
       ],
       "via": [
         "seamInvoke"
@@ -27546,7 +27638,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_display_names')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:29"
+        "apps/mobile/lib/game/useLeaveLeague.ts:31"
       ],
       "via": [
         "seamRpc"
@@ -27565,8 +27657,8 @@
         "user_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:33",
-        "apps/mobile/lib/game/useLeaveLeague.ts:60"
+        "apps/mobile/lib/game/useLeaveLeague.ts:35",
+        "apps/mobile/lib/game/useLeaveLeague.ts:62"
       ]
     },
     {
@@ -27824,7 +27916,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:711"
+        "apps/mobile/lib/home/useHomeLeague.ts:714"
       ]
     },
     {
@@ -27836,7 +27928,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:694"
+        "apps/mobile/lib/home/useHomeLeague.ts:697"
       ]
     },
     {
@@ -27848,7 +27940,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:667"
+        "apps/mobile/lib/home/useHomeLeague.ts:670"
       ]
     },
     {
@@ -27915,7 +28007,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:94"
+        "apps/mobile/app/join-league.tsx:96"
       ]
     },
     {
@@ -27927,7 +28019,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:85"
+        "apps/mobile/app/join-league.tsx:87"
       ]
     },
     {
@@ -28177,7 +28269,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28195,7 +28287,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28213,7 +28305,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -28231,7 +28323,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -29732,7 +29824,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:85"
+            "apps/mobile/app/join-league.tsx:87"
           ]
         },
         {
@@ -29748,7 +29840,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:94"
+            "apps/mobile/app/join-league.tsx:96"
           ]
         },
         {
@@ -30266,7 +30358,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:694",
+            "apps/mobile/lib/home/useHomeLeague.ts:697",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -30330,7 +30422,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:711",
+            "apps/mobile/lib/home/useHomeLeague.ts:714",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -31412,16 +31504,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.crests_awardable",
-      "label": "crests_awardable()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261221000000_personal_invites.sql:1035",
-      "outbound": [
-        "tbl.crests"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.draft_auto_start_work_due",
       "label": "draft_auto_start_work_due()",
       "kind": "pg-function",
@@ -31526,29 +31608,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.get_my_crests",
-      "label": "get_my_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:26",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests",
-        "tbl.user_profiles"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_unrevealed_crests",
-      "label": "get_unrevealed_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:54",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.heal_account_deletions",
       "label": "heal_account_deletions(p_min_age interval, p_limit integer)",
       "kind": "pg-function",
@@ -31624,14 +31683,6 @@
         "tbl.league_members",
         "tbl.user_profiles"
       ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.mark_crests_revealed",
-      "label": "mark_crests_revealed(p_crest_ids text[])",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:78",
-      "outbound": [],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -31795,17 +31846,6 @@
         "tbl.league_members",
         "tbl.league_renewal_responses",
         "tbl.leagues"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.set_worn_crest",
-      "label": "set_worn_crest(p_crest_id text)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:106",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.user_profiles"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -32008,6 +32048,14 @@
       },
       {
         "surface": "client",
+        "name": "crestRpc",
+        "file": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 28,
+        "kind": "forwarder:rpc",
+        "detail": "argument 0 is the RPC name"
+      },
+      {
+        "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
         "line": 44,
@@ -32018,7 +32066,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 159,
+        "line": 168,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -32026,7 +32074,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 167,
+        "line": 176,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -32034,7 +32082,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 118,
+        "line": 127,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -32042,7 +32090,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 88,
+        "line": 97,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -32050,7 +32098,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 173,
+        "line": 182,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -32066,7 +32114,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 124,
+        "line": 133,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -32281,12 +32329,12 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 433,
-    "edges": 1035,
+    "nodes": 434,
+    "edges": 1040,
     "flows": 7,
     "drift": 53,
     "driftHigh": 10,
-    "deadCode": 98,
+    "deadCode": 93,
     "unverified": 31
   },
   "sourceIndex": {
@@ -32317,22 +32365,22 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:85 -> preview-league",
-      "apps/mobile/app/join-league.tsx:94 -> join-league",
+      "apps/mobile/app/join-league.tsx:87 -> preview-league",
+      "apps/mobile/app/join-league.tsx:96 -> join-league",
       "apps/mobile/app/league-settings.tsx:300 -> draft-control (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:239 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:267 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:313 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
       "apps/mobile/lib/game/useDraftAutoStart.ts:158 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useDraftAutoStart.ts:89 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:47 -> leave-league (via seamInvoke)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:694 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:711 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:697 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:714 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -32379,6 +32427,11 @@
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
       "apps/mobile/lib/categoryData.ts:77 -> symbols_enrichment_progress",
       "apps/mobile/lib/categoryData.ts:93 -> count_slot_matches",
+      "apps/mobile/lib/crests/crestApi.ts:34 -> get_my_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:53 -> crests_awardable (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:63 -> get_unrevealed_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:79 -> mark_crests_revealed (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:93 -> set_worn_crest (via crestRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",
@@ -32386,13 +32439,13 @@
       "apps/mobile/lib/game/useLeagueHistory.ts:26 -> get_league_history (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:49 -> get_home_league (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:64 -> league_standings_ranked (via seamRpc)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:29 -> get_league_display_names (via seamRpc)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:31 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/game/useRenewalRoster.ts:56 -> get_renewal_roster (via seamRpc)",
       "apps/mobile/lib/game/useSeasonPlayoffs.ts:30 -> get_season_matchups (via seamRpc)",
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:667 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:670 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
@@ -32490,17 +32543,17 @@
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> drafts.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> trades.select (via useRosterData)",
-      "apps/mobile/app/create-league.tsx:208 -> leagues.insert (via seamInsertLeague)",
-      "apps/mobile/app/create-league.tsx:235 -> league_members.insert (via seamInsertMember)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:250 -> leagues.insert (via seamInsertLeague)",
+      "apps/mobile/app/create-league.tsx:277 -> league_members.insert (via seamInsertMember)",
+      "apps/mobile/app/create-league.tsx:287 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:287 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
       "apps/mobile/app/league-settings.tsx:330 -> leagues.update (via seamUpdateLeague)",
       "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
       "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/matchup-week.tsx:72 -> categories.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> trades.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> categories.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> categories.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> drafts.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> league_draft_slots.select (via useRosterData)",
@@ -32522,9 +32575,9 @@
       "apps/mobile/lib/categoryData.ts:138 -> league_draft_slots.insert",
       "apps/mobile/lib/categoryData.ts:145 -> league_draft_slots.select",
       "apps/mobile/lib/categoryData.ts:65 -> categories.select",
-      "apps/mobile/lib/game/seamCalls.ts:127 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:164 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:170 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:136 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:173 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:179 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
@@ -32537,8 +32590,8 @@
       "apps/mobile/lib/game/useFinalLineups.ts:53 -> week_snapshots.select",
       "apps/mobile/lib/game/useFinalLineups.ts:63 -> trades.select",
       "apps/mobile/lib/game/useFinalOutcome.ts:39 -> matchups.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:33 -> league_members.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:60 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:35 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:62 -> league_members.select",
       "apps/mobile/lib/game/useMemberSnapshots.ts:38 -> week_snapshots.select",
       "apps/mobile/lib/game/useQueueQuotes.ts:78 -> symbols.select",
       "apps/mobile/lib/game/useRosterData.ts:54 -> league_draft_slots.select",
@@ -32766,6 +32819,7 @@
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
+      "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
       "seamInsertLeague seam-stub apps/mobile/lib/game/seamCalls.ts",
       "seamInsertMember seam-stub apps/mobile/lib/game/seamCalls.ts",

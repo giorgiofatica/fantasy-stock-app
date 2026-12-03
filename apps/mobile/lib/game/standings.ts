@@ -18,12 +18,16 @@ export interface StandingInput {
   points_for: number;
   display_name: string;
   is_bot: boolean;
+  /** The worn crest, from the same server read (and rule) as `display_name`. Absent on an older server. */
+  crest_id?: string | null;
 }
 
 export interface StandingsRow {
   userId: string;
   rank: number;
   name: string;
+  /** The worn crest beside the name; null for none, a bot or a deleted manager. */
+  crestId?: string | null;
   isBot: boolean;
   isYou: boolean;
   /** Positive: moved up that many places. Negative: down. 0: held. Null: unknown. */
@@ -48,6 +52,7 @@ export function buildStandingsRows(
       userId: st.user_id,
       rank: st.rank,
       name: st.display_name,
+      crestId: st.crest_id ?? null,
       isBot: st.is_bot,
       isYou: st.user_id === myUserId,
       move,

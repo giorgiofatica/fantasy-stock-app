@@ -226,6 +226,7 @@ function HomeBody({
     ties: s.ties,
     pointsFor: s.points_for,
     displayName: s.display_name,
+    crestId: s.crest_id ?? null,
     isBot: s.is_bot,
     isYou: s.user_id === myUserId,
   }));
@@ -241,6 +242,8 @@ function HomeBody({
   // matchup.
   // Your avatar's initials on the This week card (it says "You").
   const youName = myRow?.displayName || undefined;
+  const youCrestId = myRow?.crestId ?? null;
+  const opponentCrestId = thisWeek?.opponentUserId ? standings.find((s) => s.user_id === thisWeek.opponentUserId)?.crest_id ?? null : null;
   const opponentName = thisWeek?.opponentUserId
     ? standings.find((s) => s.user_id === thisWeek.opponentUserId)?.display_name ?? 'Opponent'
     : 'Opponent';
@@ -267,7 +270,7 @@ function HomeBody({
         you={{ gain: thisWeek?.you.gain ?? 0, pct: 0 }}
         opponent={{ gain: thisWeek?.opponent.gain ?? 0, pct: 0 }}
         opponentName={opponentName}
-        youName={youName}
+        youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
         rightLabel=""
         tag={PRE_SEASON_TAG}
         liveChipLabel={PRE_SEASON_CHIP}
@@ -298,7 +301,7 @@ function HomeBody({
         you={{ gain: 0, pct: 0 }}
         opponent={{ gain: 0, pct: 0 }}
         opponentName={opponentName}
-        youName={youName}
+        youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
         rightLabel=""
         tag={phase.round ?? THIS_WEEK_TAG}
         scoring
@@ -308,7 +311,7 @@ function HomeBody({
   } else if (thisWeek) {
     if (phase.kind === 'scoring') {
       middleCard = (
-        <ThisWeekCard week={week} isLive={false} you={thisWeek.you} opponent={thisWeek.opponent} opponentName={opponentName} youName={youName} rightLabel="" liveChipLabel={chrome.liveChipLabel} tag={chrome.tag} scoring />
+        <ThisWeekCard week={week} isLive={false} you={thisWeek.you} opponent={thisWeek.opponent} opponentName={opponentName} youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId} rightLabel="" liveChipLabel={chrome.liveChipLabel} tag={chrome.tag} scoring />
       );
     } else if (phase.kind === 'scored') {
       // `thisWeek.result` — W / L / T from the one decider (lib/game/weekResult), never
@@ -322,7 +325,7 @@ function HomeBody({
           you={thisWeek.you}
           opponent={thisWeek.opponent}
           opponentName={opponentName}
-          youName={youName}
+          youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
           rightLabel={'nextStart' in phase ? nextWeekStartsLabel(week + 1, phase.nextStart) : ''}
           liveChipLabel={chrome.liveChipLabel}
           tag={chrome.tag}
@@ -337,7 +340,7 @@ function HomeBody({
           you={thisWeek.you}
           opponent={thisWeek.opponent}
           opponentName={opponentName}
-          youName={youName}
+          youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
           rightLabel={chrome.rightLabel}
           leadSuffix={chrome.leadSuffix}
           liveChipLabel={chrome.liveChipLabel}

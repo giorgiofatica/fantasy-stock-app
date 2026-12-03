@@ -47,6 +47,7 @@ function SeasonBlock({ season: s, table, myUserId }: { season: HistorySeason; ta
             rank={place}
             showMove={false}
             name={st.display_name}
+            crestId={st.crest_id}
             isYou={st.user_id === myUserId}
             record={`${st.wins}–${st.losses}`}
             seasonGain={st.points_for}

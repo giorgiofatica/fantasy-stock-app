@@ -17,6 +17,8 @@ export interface FinalStanding {
   points_for: number;
   points_against: number;
   display_name: string;
+  /** The worn crest at that time (the leaver's frozen one), from the same read as the name. */
+  crest_id?: string | null;
 }
 
 export interface HistoryRow {

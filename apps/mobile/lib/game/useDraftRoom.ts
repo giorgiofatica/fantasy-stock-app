@@ -25,7 +25,7 @@ export interface RoomState {
    * ask fires on it: the server reading's clock kind only changes on a re-read. */
   autoPickDueAt: number | null;
   pickSeconds: number;
-  names: Record<string, { name: string; isBot: boolean }>;
+  names: Record<string, { name: string; isBot: boolean; crestId?: string | null }>;
   /** My queue, read on its own: a failed queue read never fails the room, and
    * never becomes an empty list for QueueEditor to save over the real one. */
   queue: QueueRead;
@@ -63,9 +63,9 @@ export function useDraftRoom(leagueId: string | null): RoomState {
         const order = ((orderRes.data as { order?: { position: number; user_id: string }[] } | null)?.order ?? [])
           .slice().sort((a, b) => a.position - b.position).map((o) => String(o.user_id));
         const picks = indexPicks((picksRes.data ?? []) as DraftPickRow[]);
-        const names: Record<string, { name: string; isBot: boolean }> = {};
-        for (const n of (namesRes.data ?? []) as { user_id: string; display_name: string; is_bot: boolean }[]) {
-          names[String(n.user_id)] = { name: n.display_name, isBot: n.is_bot };
+        const names: Record<string, { name: string; isBot: boolean; crestId?: string | null }> = {};
+        for (const n of (namesRes.data ?? []) as { user_id: string; display_name: string; is_bot: boolean; crest_id?: string | null }[]) {
+          names[String(n.user_id)] = { name: n.display_name, isBot: n.is_bot, crestId: n.crest_id ?? null };
         }
         const pickSeconds = clockRow ? Number(clockRow.pick_seconds) : 60;
         const clock = clockRow

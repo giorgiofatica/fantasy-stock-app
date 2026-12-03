@@ -77,6 +77,7 @@ export function StandingsRowView({ r, seasonComplete, showMove = true, layout, n
       delta={showMove ? r.move : null}
       showMove={showMove}
       name={r.name}
+      crestId={r.crestId}
       isYou={r.isYou}
       record={r.record}
       seasonGain={r.seasonGain}

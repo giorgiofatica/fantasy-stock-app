@@ -70,7 +70,7 @@ export function useMatchup(leagueId: string | null) {
     derived,
     phase: home.viewModel?.phase ?? null,
     quote: home.raw?.quote ?? (() => null),
-    names: (home.raw?.data.standings ?? []).map((st) => ({ user_id: st.user_id, display_name: st.display_name, is_bot: st.is_bot })),
+    names: (home.raw?.data.standings ?? []).map((st) => ({ user_id: st.user_id, display_name: st.display_name, is_bot: st.is_bot, crest_id: st.crest_id ?? null })),
     bars: home.raw?.bars ?? {},
     todayIso: todayEt(new Date()),
     /** Home's raw inputs (ledgers, quotes, bars, calendar, the fetch's `now`): the W4 roster

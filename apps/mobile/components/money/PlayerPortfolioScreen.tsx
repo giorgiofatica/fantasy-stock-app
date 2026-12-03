@@ -263,7 +263,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
 
   const gate = decideTradeGate(new Date(), market);
   // Theirs: no Save (the app has no watchlist yet) and never Sell; the card only informs.
-  const ownership: PlayerCardOwnership | null = card && knownName ? { owner: { name: knownName }, save: null } : null;
+  const ownership: PlayerCardOwnership | null = card && knownName ? { owner: { name: knownName, crestId: data.portfolio?.crestId ?? null }, save: null } : null;
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.moneyBg }]}>
