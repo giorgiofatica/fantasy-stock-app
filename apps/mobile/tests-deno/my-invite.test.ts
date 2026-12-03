@@ -14,7 +14,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  MY_INVITE_LOADING, fetchMyInvite, myInviteState, readMyInvite, type RpcResult,
+  MY_INVITE_LOADING, fetchMyInvite, heldAfterRetry, heldFor, inviteViewFor, myInviteState, readMyInvite, type RpcResult,
 } from '../lib/game/myInvite.ts';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor } from '../lib/game/seamFixtures.ts';
 import { inviteShareMessage } from '../lib/invite/inviteLink.ts';
@@ -79,6 +79,40 @@ Deno.test('what a screen holds: loading has no code, ready has it, failed has no
   assertEquals(MY_INVITE_LOADING, { status: 'loading', code: null });
   assertEquals(myInviteState({ ok: true, code: CODE }), { status: 'ready', code: CODE });
   assertEquals(myInviteState({ ok: false }), { status: 'failed', code: null });
+});
+
+// ── what the hook holds: the answer is for ONE league ────────────────────────────────────────────────
+
+Deno.test('a read that comes back is kept under the league it was asked for', () => {
+  assertEquals(heldFor('league-1', { ok: true, code: CODE }), { leagueId: 'league-1', state: { status: 'ready', code: CODE } });
+  assertEquals(heldFor('league-1', { ok: false }), { leagueId: 'league-1', state: { status: 'failed', code: null } });
+});
+
+Deno.test('the held answer shows for its own league', () => {
+  const held = heldFor('league-1', { ok: true, code: CODE });
+  assertEquals(inviteViewFor(held, 'league-1'), { status: 'ready', code: CODE });
+  assertEquals(inviteViewFor(heldFor('league-1', { ok: false }), 'league-1'), { status: 'failed', code: null });
+});
+
+Deno.test('after a league switch the OTHER league\'s code never shows (nor goes out through Share): it is loading until the new read lands', () => {
+  const held = heldFor('league-1', { ok: true, code: CODE });
+  assertEquals(inviteViewFor(held, 'league-2'), MY_INVITE_LOADING);
+  assertEquals(inviteViewFor(held, 'league-2').code, null);
+  // A failure belongs to its league too: it does not follow the person into the next one.
+  assertEquals(inviteViewFor(heldFor('league-1', { ok: false }), 'league-2'), MY_INVITE_LOADING);
+});
+
+Deno.test('no answer yet, or no league, is loading (even with a held answer)', () => {
+  assertEquals(inviteViewFor(null, 'league-1'), MY_INVITE_LOADING);
+  const held = heldFor('league-1', { ok: true, code: CODE });
+  assertEquals(inviteViewFor(held, null), MY_INVITE_LOADING);
+  assertEquals(inviteViewFor(held, undefined), MY_INVITE_LOADING);
+  assertEquals(inviteViewFor(held, ''), MY_INVITE_LOADING);
+});
+
+Deno.test('Try again drops the held answer, so the screen goes back to loading while it asks again', () => {
+  assertEquals(heldAfterRetry(), null);
+  assertEquals(inviteViewFor(heldAfterRetry(), 'league-1'), MY_INVITE_LOADING);
 });
 
 Deno.test('the link Share sends is unchanged in shape: the sentence, then /join/{code}', () => {
@@ -192,6 +226,11 @@ Deno.test('the hook asks for the caller\'s code in one league, through the captu
   const hook = code('lib/game/useMyInvite.ts');
   assert(hook.includes("from './seamCalls'"));
   assert(hook.includes("fetchMyInvite(() => seamRpc('my_league_invite', { p_league_id: leagueId }))"));
+  // The hook's own decisions are the pure ones tested above (a league switch, a retry): nothing re-decides them inline.
+  assert(hook.includes('setHeld(heldFor(leagueId, result))'));
+  assert(hook.includes('setHeld(heldAfterRetry())'));
+  assert(hook.includes('inviteViewFor(held, leagueId)'));
+  assert(!hook.includes('held.leagueId') && !hook.includes('setHeld(null)'), 'no inline copy of the league / retry decisions');
   assert(!/p_user_id|user_id/.test(hook), 'the server takes the caller from the session (spec section 3)');
 });
 

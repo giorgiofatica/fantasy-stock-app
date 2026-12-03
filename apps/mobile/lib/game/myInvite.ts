@@ -59,3 +59,25 @@ export const MY_INVITE_LOADING: MyInviteState = { status: 'loading', code: null 
 export function myInviteState(result: MyInvite): MyInviteState {
   return result.ok ? { status: 'ready', code: result.code } : { status: 'failed', code: null };
 }
+
+/**
+ * What the hook keeps: the answer together with the league it was asked for. Keeping the league beside the answer is what stops
+ * a league switch from showing (and Share from sending) the PREVIOUS league's code while the new read is on its way.
+ * The two decisions that guard it are here, pure, so they are tested without a phone.
+ */
+export type HeldInvite = { leagueId: string; state: MyInviteState };
+
+/** A read for `leagueId` has come back: keep its answer under that league. */
+export function heldFor(leagueId: string, result: MyInvite): HeldInvite {
+  return { leagueId, state: myInviteState(result) };
+}
+
+/** What the screen shows: the held answer only when it is for THIS league; another league's answer, none, or no league is "loading". */
+export function inviteViewFor(held: HeldInvite | null, leagueId: string | null | undefined): MyInviteState {
+  return leagueId && held && held.leagueId === leagueId ? held.state : MY_INVITE_LOADING;
+}
+
+/** Try again: the held answer is dropped, so the screen goes back to "loading" while it asks again (it is seen to do something). */
+export function heldAfterRetry(): HeldInvite | null {
+  return null;
+}
