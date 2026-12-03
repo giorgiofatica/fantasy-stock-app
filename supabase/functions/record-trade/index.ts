@@ -135,9 +135,9 @@ import {
   decideMarketGate,
   marketLabel,
   tradeGateResponse,
-  type CalendarRow,
-  type Coverage,
+  fetchMarketWindow,
   type MarketGate,
+  type MarketWindowRead,
 } from '../_shared/market-hours.ts';
 
 function isAllowedOrigin(origin: string): boolean {
@@ -165,42 +165,8 @@ function jsonFor(origin: string) {
     });
 }
 
-// ---- Market hours gate (2026-09-30, docs/audits/2026-09-30-week-window-
-// audit.md S5/U2) --------------------------------------------------------
-// Reads market_calendar + market_calendar_coverage once per request. A
-// READ ERROR is deliberately NOT folded into decideMarketGate's own
-// "coverage: null" fail-closed path — that path means "never refreshed" or
-// "refresh lapsed", both legitimate calendar states decideMarketGate must
-// reason about (e.g. distinguishing a holiday from no-coverage). A
-// *read* error is a third, distinct thing (a transient DB problem) and
-// must surface as its own calendar_unavailable, never silently degrade
-// into "no sessions today" — that would let a read error be misreported as
-// e.g. a holiday (CLAUDE.md "success signals" #1: a failure must never
-// read as a routine, legitimate outcome).
-interface MarketCalendarReads {
-  sessions: CalendarRow[];
-  coverage: Coverage | null;
-  readError: boolean;
-}
-
-// deno-lint-ignore no-explicit-any
-async function fetchMarketCalendar(admin: any): Promise<MarketCalendarReads> {
-  const [covRes, sessRes] = await Promise.all([
-    admin.from('market_calendar_coverage').select('covered_from, covered_through').maybeSingle(),
-    admin.from('market_calendar').select('session_date, open_et, close_et').order('session_date', { ascending: true }),
-  ]);
-  if (covRes.error || sessRes.error) {
-    console.error('market_calendar read error', covRes.error, sessRes.error);
-    return { sessions: [], coverage: null, readError: true };
-  }
-  return {
-    sessions: (sessRes.data ?? []) as CalendarRow[],
-    coverage: covRes.data
-      ? { covered_from: covRes.data.covered_from, covered_through: covRes.data.covered_through }
-      : null,
-    readError: false,
-  };
-}
+// ---- Market hours gate: fetchMarketWindow + decideMarketGate (_shared/market-hours.ts) read ONE
+// row of public.trading_window_status(p_now) per request (20261218000000; build spec 2d).
 
 // Fail-open rate limit (join-league pattern).
 // deno-lint-ignore no-explicit-any
@@ -377,17 +343,18 @@ Deno.serve(async (req: Request) => {
     // `gate` is also reused for the preview's fail-soft market label below,
     // and `marketReads` is reused again right before the insert (no second
     // DB read) to close the window between this check and the write.
-    let marketReads: MarketCalendarReads | null = null;
+    let marketReads: MarketWindowRead | null = null;
     let gate: MarketGate | null = null;
     if (action === 'buy' || action === 'sell' || action === 'preview') {
-      marketReads = await fetchMarketCalendar(admin);
+      const gateNow = new Date();
+      marketReads = await fetchMarketWindow(admin, gateNow);
       if (marketReads.readError) {
         if (action === 'buy' || action === 'sell') {
           return json({ ok: false, reason: 'calendar_unavailable' }, 503);
         }
         // preview: fall through with gate left null -> fail-soft market:null
       } else {
-        gate = decideMarketGate(new Date(), marketReads.sessions, marketReads.coverage);
+        gate = decideMarketGate(gateNow, marketReads.row);
         if ((action === 'buy' || action === 'sell') && !gate.open) {
           const resp = tradeGateResponse(gate);
           return json(resp.body, resp.status);
@@ -654,7 +621,8 @@ Deno.serve(async (req: Request) => {
     // the write: league/membership/position reads, the slot/category lookups,
     // and the Alpaca fill-price round trip can together take long enough to
     // cross a close (or an early close). Re-decides on a FRESH `now` but the
-    // SAME already-fetched calendar rows — no second DB read. marketReads is
+    // SAME already-read window row — no second DB read; past that interval's
+    // end it refuses and never assumes the next window. marketReads is
     // guaranteed non-null and readError:false here: action is buy or sell
     // (preview already returned above), which always fetches it, and a read
     // error would already have returned 503 at the gate above.
@@ -667,7 +635,7 @@ Deno.serve(async (req: Request) => {
       readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
       decide: (state) => decideTrade(request, state),
       marketRecheck: () => {
-        const recheckGate = decideMarketGate(new Date(), marketReads!.sessions, marketReads!.coverage);
+        const recheckGate = decideMarketGate(new Date(), marketReads!.row);
         if (recheckGate.open) return null;
         const resp = tradeGateResponse(recheckGate);
         return { status: resp.status, body: resp.body as Record<string, unknown> };

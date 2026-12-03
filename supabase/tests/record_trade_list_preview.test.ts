@@ -87,6 +87,9 @@ interface World {
   limiterError?: string[];
   /** today is a full-day trading session (buys and sells pass the market gate) */
   marketOpen?: boolean;
+  /** trading_window_status answers this instead of the marketOpen/unknown row: a Postgres error,
+   * no rows, or a closed weekend row */
+  window?: 'error' | 'empty' | 'closed';
   /** the caller is not a member of the league (league_members finds no row) */
   notMember?: boolean;
   /** the limiter answers an error for this bucket's `hit`-th bump (and after), not before */
@@ -226,6 +229,24 @@ function install(world: World, seen: Seen[]): () => void {
           .filter((w) => w.user_id === USER_ID && w.league_id === args.p_league_id && !hidden.has(w.symbol))
           .map((w) => ({ symbol: w.symbol, name: `${w.symbol} Inc.`, category_ids: [], is_draftable: true, saved_at: '2026-11-23T00:00:00Z' })));
       }
+      if (table === 'rpc/trading_window_status') {
+        // The one window read (20261218000000). Never refreshed -> one 'unknown' row -> market: null
+        // (deterministic), unless the world opens it: a window around the caller's p_now.
+        const at = Date.parse(String(args.p_now));
+        if (world.window === 'error') return json({ code: 'XX000', message: 'boom' }, 500);
+        if (world.window === 'empty') return json([]);
+        if (world.window === 'closed') {
+          return json([{ status: 'closed', reason: 'weekend', session_open_at: null, session_close_at: null, next_open_at: '2026-12-21T14:30:00+00:00', trading_day: null }]);
+        }
+        if (!world.marketOpen) {
+          return json([{ status: 'unknown', reason: 'no_coverage', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null }]);
+        }
+        return json([{
+          status: 'open', reason: 'regular_session',
+          session_open_at: new Date(at - 3_600_000).toISOString(), session_close_at: new Date(at + 3_600_000).toISOString(),
+          next_open_at: null, trading_day: etToday(),
+        }]);
+      }
       if (table === 'rpc/record_trade_atomic') {
         return json({ ok: true, trade: { id: 'new-trade', symbol: args.p_symbol, action: args.p_action, price: args.p_price } });
       }
@@ -234,11 +255,6 @@ function install(world: World, seen: Seen[]): () => void {
     const single = (req.headers.get('accept') ?? '').includes('vnd.pgrst.object');
     const q = url.searchParams;
     switch (table) {
-      // Never refreshed -> market: null (deterministic), unless the world opens it.
-      case 'market_calendar_coverage':
-        return json(world.marketOpen ? { covered_from: etToday(), covered_through: etToday() } : null);
-      case 'market_calendar':
-        return rowsResponse(world.marketOpen ? [{ session_date: etToday(), open_et: '00:00:00', close_et: '23:59:59' }] : []);
       case 'leagues': return json(single ? world.league : [world.league]);
       case 'league_members':
         if (world.notMember) return json(single ? null : []);
@@ -1210,4 +1226,46 @@ Deno.test({ name: 'strict price: the plain preview (no flags) reads price as bef
   assertEquals(asString.status, 200);
   assertEquals(asString.text, asNumber.text);
   assertEquals((asString.body.would_fill as { slot_id: string }).slot_id, 's-lo');
+}});
+
+// ---------------------------------------------------------------------------
+// The market gate reads ONE row of trading_window_status (20261218000000; build spec 2d)
+// ---------------------------------------------------------------------------
+
+Deno.test({ name: 'market gate: one trading_window_status rpc with this clock, and no calendar table read', ...opts, async fn() {
+  const before = Date.now();
+  const r = await call(tierWorld({ marketOpen: true }), { action: 'buy', league_id: LEAGUE_ID, symbol: 'AAPL' });
+  const reads = r.seen.filter((s) => s.table === 'rpc/trading_window_status');
+  assertEquals(reads.length, 1, 'exactly one window read');
+  const at = Date.parse(String(reads[0].rpcBody?.p_now));
+  assert(at >= before - 1 && at <= Date.now() + 1, `p_now is this function's clock: ${reads[0].rpcBody?.p_now}`);
+  assertEquals(r.seen.filter((s) => s.table === 'market_calendar' || s.table === 'market_calendar_coverage'), []);
+}});
+
+Deno.test({ name: 'market gate: an rpc ERROR (resolved, not thrown) refuses a buy and a sell with calendar_unavailable (503); a preview is fail-soft', ...opts, async fn() {
+  for (const action of ['buy', 'sell']) {
+    const r = await call(tierWorld({ marketOpen: true, window: 'error' }), { action, league_id: LEAGUE_ID, symbol: 'NVDA' });
+    assertEquals([r.status, r.body], [503, { ok: false, reason: 'calendar_unavailable' }], action);
+  }
+  const p = await call(tierWorld({ window: 'error' }), { action: 'preview', league_id: LEAGUE_ID });
+  assertEquals([p.status, p.body.ok, p.body.market], [200, true, null]);
+}});
+
+Deno.test({ name: 'market gate: an EMPTY result refuses with calendar_unavailable (503); preview market is null', ...opts, async fn() {
+  const r = await call(tierWorld({ window: 'empty' }), { action: 'buy', league_id: LEAGUE_ID, symbol: 'AAPL' });
+  assertEquals([r.status, r.body], [503, { ok: false, reason: 'calendar_unavailable' }]);
+  const p = await call(tierWorld({ window: 'empty' }), { action: 'preview', league_id: LEAGUE_ID });
+  assertEquals([p.status, p.body.market], [200, null]);
+}});
+
+Deno.test({ name: "market gate: an 'unknown' row refuses with calendar_unavailable (503), never open", ...opts, async fn() {
+  const r = await call(tierWorld(), { action: 'buy', league_id: LEAGUE_ID, symbol: 'AAPL' });
+  assertEquals([r.status, r.body], [503, { ok: false, reason: 'calendar_unavailable' }]);
+}});
+
+Deno.test({ name: 'market gate: a closed row is the market_closed refusal, same shape as before', ...opts, async fn() {
+  const r = await call(tierWorld({ window: 'closed' }), { action: 'buy', league_id: LEAGUE_ID, symbol: 'AAPL' });
+  assertEquals([r.status, r.body], [200, { ok: false, reason: 'market_closed', market_reason: 'weekend', next_open_at: '2026-12-21T14:30:00.000Z' }]);
+  const p = await call(tierWorld({ window: 'closed' }), { action: 'preview', league_id: LEAGUE_ID });
+  assertEquals(p.body.market, { open: false, reason: 'weekend', next_open_at: '2026-12-21T14:30:00.000Z' });
 }});
