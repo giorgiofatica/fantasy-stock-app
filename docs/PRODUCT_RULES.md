@@ -3113,10 +3113,20 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         counts, so someone joining through a commissioner's takeover link is a friend
         joining from that commissioner's invite. Both are the Planner's readings, not his
         words.
-    - **Not asked, and not decided yet:** what the invite page says when a friend
-      arrives through a league's old code, whose sender is not known; whether a member
-      can replace their own code. These are for the plan, the Planner's to write and his
-      to approve. Nothing is built by these picks.
+    - **The personal invites plan is approved, and so are Recruiter's two lines** (the
+      same day, the same chat; asked "Do you approve the personal invites plan, and yes
+      or no to Recruiter's two lines?", his words: "approved, yes to both lines"). The
+      plan: [`plans/2026-12-03-personal-invites.md`](plans/2026-12-03-personal-invites.md).
+      - Recruiter's lines, fixed words: "A friend joined from your invite." when held;
+        "Have a friend join from your invite." when locked.
+      - Told to him before he approved, as three things to know: a league's old link
+        stops naming the commissioner and says "You're invited to {league}" (words the app
+        already has), because its sender is not known; any member's username can appear,
+        to someone who is not signed in, on the page that member's own link opens (today
+        only a commissioner's can); a member's code stops working when that member
+        leaves the league, is removed, or deletes their account.
+      - Not in the plan, and so not approved by it: showing who invited whom; letting a
+        member replace their own code; retiring a league's own code.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
