@@ -2967,8 +2967,8 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the mark drawn inside the app is two grey bars with the tallest in the accent colour
       (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
       Which of the two he means is for him to say on the drawing.
-    - Still his to decide: a name for each of the 21; whether "a friend joined" stays as
-      it is.
+    - Still his to decide: whether "a friend joined" stays as it is. (The names are
+      below.)
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
@@ -2992,6 +2992,33 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       that screen. Not asked: a heading for the standard crest's row, which the board
       draws as "Standard".
     - The names and lines in the picture were placeholders in ‹ ›; none is approved.
+  - **The 21 names** (2026-12-03; typed in the Planner's chat on a table of the Planner's
+    proposals, one pick and one other idea for each crest: "yes to all"). The names, as
+    written:
+    - Standard: **Rookie** (making an account).
+    - Firsts: **Draft Day** (a first draft finished); **First Win** (a first week won);
+      **Off the Wire** (a first claim won); **Founder** (starting your own league);
+      **Recruiter** (a friend joining from your invite).
+    - In season: **Bull Run** (the best week in the league); **Blowout** (the biggest
+      margin of the week); **Underdog** (beating the manager in first place); **Bear
+      Week** (the worst week in the league).
+    - End of season: **Champion** (winning the league); **Runner-Up** (losing the final);
+      **Playoff Bound** (making the playoffs); **Top Seed** (the best regular-season
+      record); **Top Scorer** (the biggest total gain of the season); **Unbeaten** (no
+      loss in the regular season); **Wooden Spoon** (finishing last).
+    - Across seasons: **Back to Back** (winning the same league twice running);
+      **Veteran** (finishing three seasons); **Globetrotter** (a title in two different
+      leagues); **Mag 7** (holding every Mag 7 stock).
+    - Told to him with the table: "Founder" and not "Commissioner", because the
+      commissioner's role can be handed on; "Unbeaten" and not "Perfect Season", because
+      the rule is no loss and a tie is not a loss; Underdog, Bull Run, Bear Week, Wooden
+      Spoon and Globetrotter each match the approved icon.
+    - Not picked (the other idea beside each): Member, First Pick, On the Board, First
+      Claim, Commissioner, Plus One, Week's Best, Landslide, Giant Killer, Rough Week,
+      Title, Finalist, Clinched, First Seed, Peak, Perfect Season, Last Place, Repeat,
+      Three Seasons, Double Crown, Magnificent Seven.
+    - **Not written yet, and his to approve:** the line under each name (why a manager got
+      it, and for a locked crest what earns it).
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
