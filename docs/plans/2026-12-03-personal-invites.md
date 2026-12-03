@@ -48,11 +48,15 @@ references are to `main` on 2026-12-03.
   (`20261125000008_takeover_codes_not_join_codes.sql`) returns the commissioner's username
   as "inviter" for any code of the league. The app already has words for a link with no
   known sender: "You're invited to {league}" (`apps/mobile/lib/invite/arrivalView.ts:11`).
-- **`league_invites` is not a safe home for personal codes.** Its policies are from July
-  (`20260712000003_rls_b1_03_league_invites.sql`): the commissioner can read every row of
-  the league; the commissioner can insert rows; and **any member of the league can update
-  any invite row of that league to `accepted`**. A member's personal code kept there could
-  be read by the commissioner and switched off by any other member.
+- **`league_invites` is not the home for personal codes.** It has two client policies
+  today, both for the commissioner: read every row of the league, and insert rows of kind
+  `invite`. A member's personal code kept there could be read by the commissioner. No
+  client can update or delete a row there; accepts go through `join_league_by_code`. The
+  new table goes one step further: no client policy at all. *Corrected 2026-12-03:* an
+  earlier draft said any member could mark an invite row accepted. That policy
+  (`league_invites_update_accept`, July) was dropped by
+  `20260717000000_drop_i7_league_invites_accept.sql`, and the live snapshot of 2026-12-01
+  shows it gone. The Orchestrator checked it; the Planner confirmed it by reading both.
 - **Takeover codes** are `league_invites` rows of kind `takeover`, made by the commissioner
   (`20261125000006_take_over_team.sql`). The join and the preview both refuse them as
   ordinary invite codes, on purpose.
@@ -160,9 +164,7 @@ to both reviewers before it is handed back.
   function grants).
 - A takeover code never joins as an invite code, and a member's code never takes over a
   seat. Every place that reads a code is listed and checked on purpose.
-- The existing `league_invites` policies are not widened. Whether the July policy that
-  lets any member mark an invite accepted should be tightened is a separate finding; it is
-  noted for the reviewers and is not part of this plan.
+- The existing `league_invites` policies are not widened, and not touched.
 - More codes per league means more valid codes to guess. A member's code is never
   shorter or drawn from fewer letters than a league's code is today (ten characters from
   32 letters). The limits on wrong tries at the invite page cover member codes. The build

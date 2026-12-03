@@ -402,9 +402,8 @@ credits nobody, so nothing breaks before the app build is out.
 
 ## 11. Not to be done here
 
-- The `league_invites` policies. The July policy that lets any member mark any invite row
-  of their league accepted (`20260712000003_rls_b1_03_league_invites.sql`) is a separate
-  finding, already with the Orchestrator.
+- The `league_invites` policies. There are two today, both the commissioner's (read, and
+  insert of kind `invite`); no client can update or delete a row. They are not touched.
 - `scrub_deleted_manager`, the leave functions, `join-league`, `invite-preview`, the web
   app.
 - Any new limiter (section 7).
