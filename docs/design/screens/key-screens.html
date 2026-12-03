@@ -19091,6 +19091,32 @@ window.KS_REFS = {
     cup: 'Champion', medal: 'Runner-Up', ladder: 'Playoff Bound', seed: 'Top Seed', summit: 'Top Scorer', diamond: 'Unbeaten', spoon: 'Wooden Spoon',
     repeat: 'Back to Back', chevrons: 'Veteran', globe: 'Globetrotter', star7: 'Mag 7',
   };
+  // The fixed lines, approved 2026-12-03 ("yes to all"), verbatim from PRODUCT_RULES (planner/crest-icons-approved
+  // @ ab92b132): [held, locked]. The same words for every manager; nothing is filled in. Rookie is never locked.
+  // Recruiter (rings) has no lines yet: it comes with personal invites and is not shown until then.
+  window.KSCrestLines = {
+    mark: ['You made your account.', null],
+    gavel: ['You finished your first draft.', 'Finish a draft.'],
+    flag: ['You won your first week.', 'Win a week.'],
+    hook: ['You won your first claim.', 'Win a claim.'],
+    whistle: ['You started a league.', 'Start a league.'],
+    bull: ['You had the best week in your league.', 'Have the best week in your league.'],
+    bolt: ['You won by the biggest margin of the week.', 'Win by the biggest margin of the week.'],
+    dog: ['You beat the manager in first place.', 'Beat the manager in first place.'],
+    bearFace: ['You had the worst week in your league.', 'Have the worst week in your league.'],
+    cup: ['You won a league.', 'Win a league.'],
+    medal: ['You finished second in a league.', 'Finish second in a league.'],
+    ladder: ['You made the playoffs.', 'Make the playoffs.'],
+    seed: ['You had the best regular-season record.', 'Finish the regular season with the best record.'],
+    summit: ['You had the biggest total gain of a season.', 'Have the biggest total gain of a season.'],
+    diamond: ['You went a regular season without a loss.', 'Go a regular season without a loss.'],
+    spoon: ['You finished last in a league.', 'Finish last in a league.'],
+    repeat: ['You won the same league two seasons running.', 'Win the same league two seasons running.'],
+    chevrons: ['You finished three seasons.', 'Finish three seasons.'],
+    globe: ['You won a title in two different leagues.', 'Win a title in two different leagues.'],
+    star7: ["You've held every Mag 7 stock.", 'Hold all seven: Apple, Microsoft, Alphabet, Amazon, Nvidia, Meta, Tesla.'],
+  };
+  window.KSCrestHidden = ['rings']; // ruling 7: the first version has the 20 that can be earned; Recruiter isn't shown
   window.KSCrest21 = Crest;
   window.KSCrestKinds = KINDS;
 
@@ -19178,16 +19204,19 @@ window.KS_REFS = {
   const fs = (px, x, cap = 1.3, lh = 1.28) => ({ fontSize: Math.round(px * k(x, cap)), lineHeight: `${Math.round(px * lh * k(x, cap))}px` });
   const AX5 = 3.1;
   const Crest = ({ id, size, locked }) => (
-    <span style={{ display: 'grid', filter: locked ? 'grayscale(1)' : 'none', opacity: locked ? 0.4 : 1 }}>{window.KSCrest21({ k: id, size })}</span>
+    <span style={{ display: 'grid', filter: locked ? 'grayscale(1)' : 'none', opacity: locked ? 0.4 : 1 }}>{id === 'mark' && window.KSStandardCrest ? window.KSStandardCrest({ size }) : window.KSCrest21({ k: id, size })}</span>
   );
 
   // roberto_b holds the standard crest, first draft, first week won and beat first place (worn).
   const HELD = ['mark', 'gavel', 'flag', 'dog'];
   const WORN = 'dog';
+  // Lines: the approved fixed words (window.KSCrestLines), the same for every manager. The earned date stays as drawn.
+  const KIND_NAME = (id) => (window.KSCrestKinds.find(([, list]) => list.some(([k]) => k === id)) || [''])[0];
+  const info = (id, when) => ({ kind: KIND_NAME(id), name: window.KSCrestNames[id], why: window.KSCrestLines[id][0], earn: window.KSCrestLines[id][1], when });
   const INFO = {
-    dog: { kind: 'In season', get name() { return window.KSCrestNames['dog']; }, why: '‹You beat Paolo M., first in Tier Cup, in week 5.›', when: '‹Nov 23›' },
-    flag: { kind: 'Firsts', get name() { return window.KSCrestNames['flag']; }, why: '‹Your first win: week 2 of Tier Cup.›', when: '‹Nov 9›' },
-    cup: { kind: 'End of season', get name() { return window.KSCrestNames['cup']; }, earn: '‹Win a league.›' },
+    get dog() { return info('dog', '‹Nov 23›'); },
+    get flag() { return info('flag', '‹Nov 9›'); },
+    get cup() { return info('cup'); },
   };
 
   function OS() {
@@ -19214,7 +19243,7 @@ window.KS_REFS = {
           <div key={kind} style={{ display: 'grid', gap: 6 }}>
             <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>{kind.toUpperCase()}</span>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-              {list.map(([id]) => (
+              {list.filter(([id]) => !(window.KSCrestHidden || []).includes(id)).map(([id]) => (
                 <span key={id} style={{ width: cell, height: cell, borderRadius: 12, display: 'grid', placeItems: 'center', background: 'var(--c-surface)', boxShadow: id === WORN ? 'inset 0 0 0 2px var(--c-accent)' : 'inset 0 0 0 1px var(--c-rim)' }}>
                   <Crest id={id} size={cell - 16} locked={!HELD.includes(id)} />
                 </span>
@@ -19236,7 +19265,7 @@ window.KS_REFS = {
         <span style={{ justifySelf: 'center' }}><Crest id={id} size={104} locked={!held} /></span>
         <span style={{ ...fs(11, x), fontWeight: 800, letterSpacing: 0.8, color: 'var(--c-text-2)' }}>{i.kind.toUpperCase()}</span>
         <b style={{ ...fs(22, x), color: 'var(--c-text)' }}>{i.name}</b>
-        <span style={{ ...fs(15, x), color: 'var(--c-text)' }}>{held ? i.why : i.earn}</span>
+        <span style={{ ...fs(15, x), color: 'var(--c-text)', textWrap: 'pretty' }}>{held ? i.why : i.earn}</span>
         {held && i.when ? <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{i.when}</span> : null}
         <div style={{ marginTop: 6, justifySelf: 'stretch' }}>
           {worn ? <span style={{ display: 'grid', placeItems: 'center', height: 50, ...fs(15, x), fontWeight: 800, color: 'var(--c-accent)' }}>Wearing</span>
@@ -19293,6 +19322,39 @@ window.KS_REFS = {
     );
   }
 
+  /** Every approved line as the sheet (A) sets it: the sheet's own text column (phone width less its 20pt sides), the
+   *  same type and caps as Body. Board check, not a screen: "held" / "locked" sit outside the column. */
+  const XXXL = 1.35;
+  function LineCheck({ t = 'light', x = 1 }) {
+    const shown = window.KSCrestKinds.flatMap(([, list]) => list.map(([k]) => k)).filter((k) => !(window.KSCrestHidden || []).includes(k));
+    const tag = { fontSize: 10, fontWeight: 800, letterSpacing: 0.6, color: 'var(--c-text-2)', width: 44, paddingTop: 3, flex: '0 0 44px', textAlign: 'right' };
+    const row = (label, text) => (
+      <div style={{ display: 'flex', gap: 8, alignItems: 'start' }}>
+        <span style={tag}>{label}</span>
+        <span data-linecheck="" style={{ width: 362, flex: "0 0 362px", textAlign: 'center', ...fs(15, x), color: 'var(--c-text)', overflow: 'hidden', textWrap: 'pretty' }}>{text}</span>
+      </div>
+    );
+    return (
+      <Th t={t}>
+        <div role="img" aria-label={`Every crest line at text size ${x}`} style={{ background: 'var(--c-bg)', padding: '16px 18px 16px 6px', borderRadius: 16, display: 'grid', gap: 14, width: 'max-content' }}>
+          {shown.map((k) => {
+            const [held, locked] = window.KSCrestLines[k];
+            return (
+              <div key={k} style={{ display: 'grid', gap: 4 }}>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span style={{ ...tag, paddingTop: 0 }}><span style={{ display: 'inline-block' }}>{window.KSCrest21({ k, size: 30 })}</span></span>
+                  <b style={{ width: 362, textAlign: 'center', ...fs(22, x), color: 'var(--c-text)' }}>{window.KSCrestNames[k]}</b>
+                </div>
+                {row('HELD', held)}
+                {locked ? row('LOCKED', locked) : row('LOCKED', <span style={{ color: 'var(--c-text-2)' }}>never locked</span>)}
+              </div>
+            );
+          })}
+        </div>
+      </Th>
+    );
+  }
+
   const fig = (key, cap, node, note) => (
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
@@ -19315,7 +19377,7 @@ window.KS_REFS = {
           <li><b>A · a sheet from the bottom</b> over the dimmed screen; close with × at the top left, a swipe down, or a tap above it (as every sheet in the app closes, at once). <b>B · the crest opens in place:</b> its tile grows into a card in the middle; close with × or a tap outside.</li>
           <li><b>Recommended: A.</b> It is how every other detail opens in the app (a stock, League settings), the thumb is already there for Wear, and at your text size it has the whole width and height to grow into. B looks lovely for a moment but has less room at your size.</li>
           <li><b>The grid can be quieter:</b> with the name and the reason one tap away, the screen no longer needs a name and a line under every crest. It shows the crests only, by kind, held ones in colour and locked ones in grey, and the one you wear outlined and large on top.</li>
-          <li><b>Words, all proposals or placeholders:</b> the names are the 21 approved on 2026-12-03 (“yes to all”); the lines in ‹ › are still placeholders (the Planner is proposing them); new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
+          <li><b>Words, all proposals or placeholders:</b> the names and the fixed lines are the ones approved on 2026-12-03 (“yes to all”), the same words for every manager; the earned date (in ‹ ›) stays as drawn; Recruiter is not shown until personal invites; new for your yes: <b>Wear</b>, and the four kind headings <b>Firsts, In season, End of season, Across seasons</b>. <b>Wearing</b> stands. VoiceOver reads the close button as “Close”.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B, quieter grid yes or no, and yes to Wear and the headings.</>}</li>
         </ul>
 
@@ -19335,6 +19397,15 @@ window.KS_REFS = {
           fig('a5', 'A · your text size', <SheetView x={AX5} id="flag" label="Sheet, a held crest, largest text size" />),
           fig('a6', 'A · the whole screen grey', <SheetView id="dog" grey label="Sheet, the worn crest, greyscale" />),
         ]}</Grid3>
+
+        <Sub>Every line, as the sheet sets it</Sub>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 28, margin: '6px 0 28px', alignItems: 'start' }}>{[
+          ['ln-1', 'Default text size', 1, 'The sheet’s text column: phone width less its sides. No line ends on one word alone: build note, lineBreakStrategyIOS="push-out" on the line.'],
+          ['ln-x', 'XXXL', XXXL, 'The sheet caps its words at 1.3×, so XXXL and AX5 set the same.'],
+          ['ln-a', 'AX5, your text size', AX5, null],
+        ].map(([key, cap, x, note]) => (
+          <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0, maxWidth: 'none' }}><LineCheck x={x} /><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+        ))}</div>
 
         <Sub>B · the crest opens in place</Sub>
         <Grid3>{[
