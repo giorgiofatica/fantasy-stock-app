@@ -2,19 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "458e66044e6ca7ea67f9e70843d99e9158ecd9a4",
-    "commitShort": "458e6604",
+    "commit": "d16dbdbce669d415b713c48cb58d59e52a0a4c0b",
+    "commitShort": "d16dbdbc",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/personal-invites-server",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/migrations/20261221000000_personal_invites.sql"
+        "path": "supabase/functions/draft-order-notify/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/plan.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql"
       }
     ],
-    "timestamp": "2026-12-03T07:43:24Z",
-    "sourceHash": "sha256:e3231633540ab00158254b4c663682dc8b57064d63ad90c570bc1f3d958d42f3",
+    "timestamp": "2026-12-03T07:46:06Z",
+    "sourceHash": "sha256:641ebde3d444a87c313c79ff6c3b5ff25ded48eab20553aa770c14bb7a649bda",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
@@ -4316,10 +4324,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:497",
-          "supabase/migrations/20261212300000_claims_order.sql:357"
+          "supabase/migrations/20261212300000_claims_order.sql:357",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:208"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -4329,8 +4338,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 357
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 208
       }
     },
     {
@@ -4736,10 +4745,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:606"
+          "supabase/migrations/20261211000000_claims.sql:606",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:376"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -4749,8 +4759,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 606
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 376
       }
     },
     {
@@ -4784,10 +4794,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:550"
+          "supabase/migrations/20261211000000_claims.sql:550",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:349"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -4797,8 +4808,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 550
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 349
       }
     },
     {
@@ -9150,10 +9161,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:331",
-          "supabase/migrations/20261212300000_claims_order.sql:212"
+          "supabase/migrations/20261212300000_claims_order.sql:212",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:62"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -9163,8 +9175,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 212
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 62
       }
     },
     {
@@ -9920,10 +9932,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261212300000_claims_order.sql:431"
+          "supabase/migrations/20261212300000_claims_order.sql:431",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:273"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -9933,8 +9946,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 431
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 273
       }
     },
     {
@@ -19288,7 +19301,10 @@
         "supabase/migrations/20261211000000_claims.sql:534",
         "supabase/migrations/20261212300000_claims_order.sql:388",
         "supabase/migrations/20261212300000_claims_order.sql:394",
-        "supabase/migrations/20261212300000_claims_order.sql:408"
+        "supabase/migrations/20261212300000_claims_order.sql:408",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:239",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:245",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:262"
       ]
     },
     {
@@ -19302,7 +19318,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:514",
-        "supabase/migrations/20261212300000_claims_order.sql:382"
+        "supabase/migrations/20261212300000_claims_order.sql:382",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:233"
       ]
     },
     {
@@ -19438,7 +19455,8 @@
       "payload": "SELECT claims (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:623"
+        "supabase/migrations/20261211000000_claims.sql:623",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:395"
       ]
     },
     {
@@ -19451,7 +19469,8 @@
       "payload": "SELECT claims_runs (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:620"
+        "supabase/migrations/20261211000000_claims.sql:620",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:392"
       ]
     },
     {
@@ -19464,7 +19483,8 @@
       "payload": "SELECT claims (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:563"
+        "supabase/migrations/20261211000000_claims.sql:563",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:364"
       ]
     },
     {
@@ -19477,7 +19497,8 @@
       "payload": "SELECT claims_runs (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:565"
+        "supabase/migrations/20261211000000_claims.sql:565",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:366"
       ]
     },
     {
@@ -23157,7 +23178,10 @@
         "supabase/migrations/20261211000000_claims.sql:464",
         "supabase/migrations/20261212300000_claims_order.sql:296",
         "supabase/migrations/20261212300000_claims_order.sql:300",
-        "supabase/migrations/20261212300000_claims_order.sql:336"
+        "supabase/migrations/20261212300000_claims_order.sql:336",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:148",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:152",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:188"
       ]
     },
     {
@@ -23171,7 +23195,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:439",
-        "supabase/migrations/20261212300000_claims_order.sql:314"
+        "supabase/migrations/20261212300000_claims_order.sql:314",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:166"
       ]
     },
     {
@@ -23185,7 +23210,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:363",
-        "supabase/migrations/20261212300000_claims_order.sql:244"
+        "supabase/migrations/20261212300000_claims_order.sql:244",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:94"
       ]
     },
     {
@@ -23199,7 +23225,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:384",
-        "supabase/migrations/20261212300000_claims_order.sql:265"
+        "supabase/migrations/20261212300000_claims_order.sql:265",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:117"
       ]
     },
     {
@@ -23213,7 +23240,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:399",
-        "supabase/migrations/20261212300000_claims_order.sql:280"
+        "supabase/migrations/20261212300000_claims_order.sql:280",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:132"
       ]
     },
     {
@@ -24414,7 +24442,9 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261212300000_claims_order.sql:471",
-        "supabase/migrations/20261212300000_claims_order.sql:494"
+        "supabase/migrations/20261212300000_claims_order.sql:494",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:313",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:339"
       ]
     },
     {
@@ -24427,7 +24457,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261212300000_claims_order.sql:453"
+        "supabase/migrations/20261212300000_claims_order.sql:453",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:295"
       ]
     },
     {
@@ -31277,7 +31308,7 @@
       "node": "pg.cancel_claim",
       "label": "cancel_claim(p_league_id uuid, p_symbol text)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:357",
+      "source": "supabase/migrations/20261219000000_claims_on_instants.sql:208",
       "outbound": [
         "tbl.claims",
         "tbl.league_members",
@@ -31596,7 +31627,7 @@
       "node": "pg.place_claim",
       "label": "place_claim(p_league_id uuid, p_symbol text, p_sell_symbol text)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:212",
+      "source": "supabase/migrations/20261219000000_claims_on_instants.sql:62",
       "outbound": [
         "tbl.claims",
         "tbl.claims",
@@ -31697,7 +31728,7 @@
       "node": "pg.set_claim_order",
       "label": "set_claim_order(p_league_id uuid, p_symbols text[])",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261212300000_claims_order.sql:431",
+      "source": "supabase/migrations/20261219000000_claims_on_instants.sql:273",
       "outbound": [
         "tbl.claims",
         "tbl.league_members",
@@ -32896,6 +32927,7 @@
       "20261216000007_crests_more_name_reads.sql",
       "20261216000008_crests_backfill_and_schedule.sql",
       "20261218000000_trading_schedule_switch.sql",
+      "20261219000000_claims_on_instants.sql",
       "20261221000000_personal_invites.sql"
     ],
     "config": [
