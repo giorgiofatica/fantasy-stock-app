@@ -24,7 +24,7 @@ export interface SeasonRecapState {
 export function useSeasonRecap(
   leagueId: string | null,
   league: { numWeeks: number | null; playoffTeams: number | null },
-  names: { user_id: string; display_name: string }[],
+  names: { user_id: string; display_name: string; crest_id?: string | null }[],
   enabled: boolean,
 ): SeasonRecapState {
   const { user } = useAuth();
@@ -64,7 +64,7 @@ export function useSeasonRecap(
   }, [key, leagueId]);
 
   const rows = useMemo(() => resolveRecapRows({ enabled, key, state }), [enabled, key, state]);
-  const namesKey = names.map((n) => `${n.user_id}:${n.display_name}`).join('|');
+  const namesKey = names.map((n) => `${n.user_id}:${n.display_name}:${n.crest_id ?? ''}`).join('|');
   const recap = useMemo(
     () => (rows.status === 'ready' && user?.id
       ? buildRecap({ matchups: rows.matchups, myUserId: user.id, names, numWeeks: league.numWeeks, playoffTeams: league.playoffTeams })

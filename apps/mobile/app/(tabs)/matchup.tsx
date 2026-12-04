@@ -172,7 +172,7 @@ function AllMatchupsList({ state, myUserId }: { state: { status: string; rows: A
       {state.rows.map((r, i) => (!r.b ? (
         // A bye has no opponent and no result: the team and the app's bye line, never a
         // nameless opponent or a "leads by" (b: null — allMatchups' bye row).
-        <ByeGame key={`${r.a.userId}-${i}`} name={r.a.name} mine={r.a.userId === myUserId} />
+        <ByeGame key={`${r.a.userId}-${i}`} name={r.a.name} crestId={r.a.crestId} mine={r.a.userId === myUserId} />
       ) : (
         // Your game shades your half (you're side a, allMatchups puts you first); every
         // other game is two plain halves — there's no "you" to shade.
@@ -183,8 +183,8 @@ function AllMatchupsList({ state, myUserId }: { state: { status: string; rows: A
           final={r.final}
           verdict={r.verdict}
           outcome={r.outcome}
-          you={{ name: r.a.name, gain: r.a.gain }}
-          opponent={{ name: r.b.name, gain: r.b.gain }}
+          you={{ name: r.a.name, crestId: r.a.crestId, gain: r.a.gain }}
+          opponent={{ name: r.b.name, crestId: r.b.crestId, gain: r.b.gain }}
         />
       )))}
     </View>
@@ -244,8 +244,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
     return (
       <View style={styles.stack}>
         <Scoreboard
-          you={{ name: youName, gain: 0 }}
-          opponent={{ name: live.opp?.name ?? '', gain: 0 }}
+          you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
+          opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: 0 }}
           showLine={false}
           openYou={openTeam(user.id, youName, true)}
           openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
@@ -261,11 +261,11 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
     return (
       <View style={styles.stack}>
         {notice ? <PriceNotice text={notice} symbols={missing} /> : null}
-        <Scoreboard you={{ name: youName, gain: live.me.total }} opponent={null} bye={{ label: BYE_HALF, line: COPY.byeNoResult }} openYou={openTeam(user.id, youName, true)} />
+        <Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }} opponent={null} bye={{ label: BYE_HALF, line: COPY.byeNoResult }} openYou={openTeam(user.id, youName, true)} />
         {/* A held-but-unpriced stock is on the roster too (with "–"), even if it is all you hold. */}
         {raw && ledgers && (live.me.lineup.length || live.me.unpriced.length) ? (
           <MatchupRoster
-            left={{ userId: user.id, name: youName, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
+            left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
             right={null}
             final={false}
             weekEnd={derived.weekEnd}
@@ -306,7 +306,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
           {reveal.decided ? (
             <FinalBanner play={reveal.play} model={buildFinalBanner({ week, result: final.result, youName, oppName: live.opp?.name ?? '', record: derived.myRecord, isPlayoff: phase?.kind === 'scored' ? phase.isPlayoff : false })} />
           ) : null}
-          <Scoreboard you={{ name: youName, gain: final.me }} opponent={{ name: live.opp?.name ?? '', gain: final.opp }} final verdict={final.verdict} outcome={outcome} openYou={openTeam(user.id, youName, true)} />
+          <Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: final.me }} opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: final.opp }} final verdict={final.verdict} outcome={outcome} openYou={openTeam(user.id, youName, true)} />
         </View>
       );
     }
@@ -318,8 +318,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
         verdict={final.verdict}
         outcome={outcome}
         mine
-        left={{ userId: user.id, name: youName, gain: final.me, ledger: ledgers.me, open: openTeam(user.id, youName, true) }}
-        right={{ userId: live.opp.userId, name: live.opp.name, gain: final.opp, ledger: ledgers.opp, open: openTeam(live.opp.userId, live.opp.name, false) }}
+        left={{ userId: user.id, name: youName, crestId: live.me.crestId, gain: final.me, ledger: ledgers.me, open: openTeam(user.id, youName, true) }}
+        right={{ userId: live.opp.userId, name: live.opp.name, crestId: live.opp.crestId, gain: final.opp, ledger: ledgers.opp, open: openTeam(live.opp.userId, live.opp.name, false) }}
         record={derived.myRecord}
         reveal={reveal}
         finalLines={finalLines}
@@ -340,15 +340,15 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
     <View style={styles.stack}>
       {notice ? <PriceNotice text={notice} symbols={missing} /> : null}
       <Scoreboard
-        you={{ name: youName, gain: live.me.total }}
-        opponent={{ name: live.opp?.name ?? '', gain: live.opp?.total ?? 0 }}
+        you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }}
+        opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: live.opp?.total ?? 0 }}
         openYou={openTeam(user.id, youName, true)}
         openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
       />
       {live.opp && raw && ledgers?.opp ? (
         <MatchupRoster
-          left={{ userId: user.id, name: youName, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
-          right={{ userId: live.opp.userId, name: live.opp.name, isYou: false, rows: live.opp.lineup, ledger: ledgers.opp, unpriced: live.opp.unpriced }}
+          left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
+          right={{ userId: live.opp.userId, name: live.opp.name, crestId: live.opp.crestId, isYou: false, rows: live.opp.lineup, ledger: ledgers.opp, unpriced: live.opp.unpriced }}
           final={false}
           weekEnd={derived.weekEnd}
           env={raw}

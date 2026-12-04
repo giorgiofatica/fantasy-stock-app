@@ -257,7 +257,7 @@ export default function LeagueScreen() {
               )
             ) : (
               <ScheduleList
-                rows={buildSchedule({ myUserId: user?.id ?? '', currentWeek: st.week ?? 1, numWeeks: activeLeague?.num_weeks ?? 0, names: st.standings.map((x) => ({ user_id: x.user_id, display_name: x.display_name })), matchups: st.data?.matchups ?? [] })}
+                rows={buildSchedule({ myUserId: user?.id ?? '', currentWeek: st.week ?? 1, numWeeks: activeLeague?.num_weeks ?? 0, names: st.standings.map((x) => ({ user_id: x.user_id, display_name: x.display_name, crest_id: x.crest_id })), matchups: st.data?.matchups ?? [] })}
                 playoffLine={playoffLine(activeLeague?.playoff_teams)}
               />
             )}
@@ -474,7 +474,6 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
             auto={auto}
             phase={view.blockers}
             playoffTeams={activeLeague?.playoff_teams ?? null}
-            inviteCode={activeLeague?.invite_code ?? null}
           />
         ) : null}
 

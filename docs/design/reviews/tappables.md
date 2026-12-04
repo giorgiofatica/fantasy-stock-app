@@ -4,9 +4,9 @@
 
 Every tappable element in `apps/mobile/app` and `apps/mobile/components` (the dev-only `design-gallery.tsx` excluded), with its handler and, where the code says, its destination. PRODUCT_RULES, "Nothing tappable does nothing": every control either does its job, or is not shown / disabled with its reason.
 
-- **281** tappables in **102** files.
-- **126** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
-- **55** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
+- **290** tappables in **104** files.
+- **132** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
+- **56** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
 - Static no-op check (`apps/mobile/tests-deno/no-op-handlers.test.ts`): **0** findings.
 
 Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state setter that opens a sheet or modal), `state` (a state setter in place), `share sheet`, `alert`, `url`, `fn` (a function, named), `prop` (forwarded to the caller).
@@ -15,53 +15,55 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 
 | Where | Element | Prop | Handler | Destination | Disabled when |
 |---|---|---|---|---|---|
-| `app/(tabs)/index.tsx:284` | PhaseMessageCard | onAction | `inline: () => router.push(BRACKET_HREF)` | route push(BRACKET_HREF) |  |
+| `app/(tabs)/index.tsx:286` | PhaseMessageCard | onAction | `inline: () => router.push(BRACKET_HREF)` | route push(BRACKET_HREF) |  |
 | `app/(tabs)/league.tsx:198` | Button | onPress | `inline: () => void runItBack()` | fn runItBack |  |
 | `app/(tabs)/league.tsx:216` | SegmentTabs | onChange | `inline: (v) => setSegment(v)` | state setSegment |  |
 | `app/(tabs)/league.tsx:221` | LoadFailed | onRetry | `retry` | fn retry |  |
 | `app/(tabs)/league.tsx:231` | LoadFailed | onRetry | `retry` | fn retry |  |
 | `app/(tabs)/league.tsx:273` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
 | `app/(tabs)/league.tsx:468` | Button | onPress | `auto.reread` | prop auto.reread |  |
-| `app/(tabs)/league.tsx:536` | Button | onPress | `queue.refresh` | prop queue.refresh |  |
-| `app/(tabs)/league.tsx:547` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
+| `app/(tabs)/league.tsx:535` | Button | onPress | `queue.refresh` | prop queue.refresh |  |
+| `app/(tabs)/league.tsx:546` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
 | `app/(tabs)/matchup.tsx:146` | SegmentedControl | onChange | `inline: (v) => setSegment(v === 'all' ? 'all' : 'mine')` | state setSegment |  |
 | `app/(tabs)/matchup.tsx:168` | LoadFailure | onRetry | `state.retry` | prop state.retry |  |
 | `app/create-account.tsx:133` | Button | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
 | `app/create-account.tsx:135` | Button | onPress | `handleCreate` | fn handleCreate |  |
 | `app/create-account.tsx:140` | Pressable | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
-| `app/create-league.tsx:348` | ChoiceRow | onPress | `inline: () => patch({ type: t.value })` | fn patch |  |
-| `app/create-league.tsx:428` | SegmentedControl | onChange | `inline: (v) => patch({ pickSeconds: Number(v) })` | fn patch |  |
-| `app/create-league.tsx:437` | SettingRow | onPress | `inline: () => { setDateError(null); setShowDatePicker(true); }` | sheet setShowDatePicker(true) |  |
-| `app/create-league.tsx:449` | SegmentedControl | onChange | `inline: (v) => patch({ draftOrder: v as DraftOrderMode })` | fn patch |  |
-| `app/create-league.tsx:494` | ChoiceRow | onPress | `inline: () => patch({ stakeMode: opt.value })` | fn patch |  |
-| `app/create-league.tsx:527` | Chip | onPress | `inline: () => patch({ budgetCap: amount })` | fn patch |  |
-| `app/create-league.tsx:539` | SwitchRow | onValueChange | `inline: (value) => patch({ allowUndraftable: value })` | fn patch |  |
-| `app/create-league.tsx:553` | SlotBuilder | onChange | `inline: (slots) => patch({ slots })` | fn patch |  |
-| `app/create-league.tsx:611` | Button | onPress | `inline: () => void pushAskRouteFor('/(tabs)/league').then((to) => ro` | route replace(to as never) |  |
-| `app/create-league.tsx:619` | Button | onPress | `inline: () => void share()` | fn share |  |
-| `app/create-league.tsx:643` | Button | onPress | `goNext` | fn goNext | `blocked` |
+| `app/create-league.tsx:144` | Button | onPress | `inline: () => void pushAskRouteFor('/(tabs)/league').then((to) => ro` | route replace(to as never) |  |
+| `app/create-league.tsx:159` | Button | onPress | `invite.retry` | prop invite.retry |  |
+| `app/create-league.tsx:161` | Button | onPress | `inline: () => void share()` | fn share |  |
+| `app/create-league.tsx:401` | ChoiceRow | onPress | `inline: () => patch({ type: t.value })` | fn patch |  |
+| `app/create-league.tsx:481` | SegmentedControl | onChange | `inline: (v) => patch({ pickSeconds: Number(v) })` | fn patch |  |
+| `app/create-league.tsx:490` | SettingRow | onPress | `inline: () => { setDateError(null); setShowDatePicker(true); }` | sheet setShowDatePicker(true) |  |
+| `app/create-league.tsx:502` | SegmentedControl | onChange | `inline: (v) => patch({ draftOrder: v as DraftOrderMode })` | fn patch |  |
+| `app/create-league.tsx:547` | ChoiceRow | onPress | `inline: () => patch({ stakeMode: opt.value })` | fn patch |  |
+| `app/create-league.tsx:580` | Chip | onPress | `inline: () => patch({ budgetCap: amount })` | fn patch |  |
+| `app/create-league.tsx:592` | SwitchRow | onValueChange | `inline: (value) => patch({ allowUndraftable: value })` | fn patch |  |
+| `app/create-league.tsx:606` | SlotBuilder | onChange | `inline: (slots) => patch({ slots })` | fn patch |  |
+| `app/create-league.tsx:670` | Button | onPress | `goNext` | fn goNext | `blocked` |
 | `app/forgot-password.tsx:138` | EmptyState | onAction | `backToSignIn` | route replace('/login') |  |
 | `app/forgot-password.tsx:140` | EmptyState | onSecondaryAction | `inline: () => { setSent(false); handleResetPassword(); }` | state setSent |  |
 | `app/forgot-password.tsx:171` | Button | onPress | `handleResetPassword` | fn handleResetPassword |  |
-| `app/join-league.tsx:496` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
-| `app/join-league.tsx:505` | Button | onPress | `find` | fn find | `!trimmed` |
-| `app/join-league.tsx:571` | Button | onPress | `onContinue` | prop onContinue (the caller's) |  |
-| `app/league-settings.tsx:234` | LeaveLeagueRow | onPress | `inline: () => { setLeaveError(null); setLeaveOpen(true); }` | sheet setLeaveOpen(true) |  |
+| `app/join-league.tsx:498` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
+| `app/join-league.tsx:507` | Button | onPress | `find` | fn find | `!trimmed` |
+| `app/join-league.tsx:584` | Button | onPress | `onContinue` | prop onContinue (the caller's) |  |
+| `app/league-settings.tsx:235` | LeaveLeagueRow | onPress | `inline: () => { setLeaveError(null); setLeaveOpen(true); }` | sheet setLeaveOpen(true) |  |
 | `app/league-settings.tsx:450` | SegmentedControl | onChange | `inline: (v) => setPickSeconds(Number(v))` | state setPickSeconds |  |
 | `app/league-settings.tsx:462` | SettingRow | onPress | `inline: isLocked \|\| dateLocked ? undefined : () => { setDateError(nu` | sheet setShowDatePicker(true) | `isLocked \|\| dateLocked` |
 | `app/league-settings.tsx:514` | ChoiceRow | onPress | `inline: () => { if (isLocked) return; setStakeMode(opt.value); setSl` | state setStakeMode | `isLocked` |
 | `app/league-settings.tsx:553` | SwitchRow | onValueChange | `setAllowUndraftable` | state setAllowUndraftable | `isLocked` |
 | `app/league-settings.tsx:569` | SlotBuilder | onChange | `inline: (next) => { setSlots(next); setSlotsError(null); }` | state setSlots | `isLocked` |
 | `app/league-settings.tsx:608` | SettingRow | onPress | `inline: commissionerRow.pressable ? () => { setLeaveError(null); set` | sheet setTransferOpen(true) |  |
-| `app/league-settings.tsx:671` | Button | onPress | `inline: () => void Share.share({ message: inviteShareMessage(code) }` | share sheet |  |
+| `app/league-settings.tsx:675` | Button | onPress | `invite.retry` | prop invite.retry |  |
+| `app/league-settings.tsx:679` | Button | onPress | `inline: () => void Share.share({ message: inviteShareMessage(code) }` | share sheet |  |
 | `app/login.tsx:175` | Pressable | onPress | `handleResend` | fn handleResend |  |
 | `app/login.tsx:182` | Pressable | onPress | `inline: () => router.push('/forgot-password')` | route push('/forgot-password') |  |
 | `app/login.tsx:191` | Button | onPress | `handleSignIn` | sheet setConfirmFailedNotice(false) |  |
 | `app/login.tsx:192` | Pressable | onPress | `inline: () => router.push('/create-account')` | route push('/create-account') |  |
 | `app/matchup-week.tsx:49` | BackControl | onPress | `back` | route replace('/(tabs)/matchup'); route back |  |
 | `app/matchup-week.tsx:52` | LoadFailure | onRetry | `back` | route replace('/(tabs)/matchup'); route back |  |
-| `app/matchup-week.tsx:93` | LoadFailure | onRetry | `inline: () => { recapState.retry(); void m.refresh(); }` | fn recapState.retry |  |
-| `app/matchup-week.tsx:98` | LoadFailure | onRetry | `recapState.retry` | prop recapState.retry |  |
+| `app/matchup-week.tsx:94` | LoadFailure | onRetry | `inline: () => { recapState.retry(); void m.refresh(); }` | fn recapState.retry |  |
+| `app/matchup-week.tsx:99` | LoadFailure | onRetry | `recapState.retry` | prop recapState.retry |  |
 | `app/pick-username.tsx:15` | UsernamePickerExit | onPress | `signOut` | fn signOut (from a hook or import) |  |
 | `app/reset-password.tsx:127` | EmptyState | onAction | `inline: () => router.replace('/')` | route replace('/') |  |
 | `app/reset-password.tsx:141` | Pressable | onPress | `handleCancel` | route replace('/') |  |
@@ -75,12 +77,17 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/SlotBuilder.tsx:197` | ChoiceRow | onPress | `inline: () => pick(c.id)` | fn pick |  |
 | `components/SymbolSearchField.tsx:203` | TouchableOpacity | onPress | `inline: () => handleSelect(item)` | fn handleSelect | `!item.selectable` |
 | `components/SymbolSearchField.tsx:257` | TouchableOpacity | onPress | `retry` | fn retry (from a hook or import) |  |
-| `components/game/DraftBlockersCard.tsx:72` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
-| `components/game/DraftBlockersCard.tsx:113` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
-| `components/game/DraftBlockersCard.tsx:134` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:142` | Button | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:144` | Button | onPress | `inline: () => choose('invite')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:202` | Button | onPress | `onPickNewTime` | prop onPickNewTime (the caller's) | `busy` |
+| `components/crests/CrestSheet.tsx:125` | Button | onPress | `wear` | fn wear |  |
+| `components/crests/CrestSheet.tsx:141` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/crests/CrestSheet.tsx:148` | Pressable | onPress | `inline: () => setSkipFor(def.id)` | state setSkipFor | `!reveal \|\| ended` |
+| `components/crests/CrestsScreen.tsx:66` | Pressable | onPress | `inline: () => show(t.def.id)` | fn show |  |
+| `components/game/DraftBlockersCard.tsx:76` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
+| `components/game/DraftBlockersCard.tsx:117` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
+| `components/game/DraftBlockersCard.tsx:122` | Button | onPress | `onRetryInvite` | prop onRetryInvite (the caller's) |  |
+| `components/game/DraftBlockersCard.tsx:143` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:151` | Button | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:153` | Button | onPress | `inline: () => choose('invite')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:211` | Button | onPress | `onPickNewTime` | prop onPickNewTime (the caller's) | `busy` |
 | `components/game/DraftClockChip.tsx:57` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/game/DraftComplete.tsx:53` | Button | onPress | `onRetryFinish` | prop onRetryFinish (the caller's) | `finishing` |
 | `components/game/DraftComplete.tsx:84` | Button | onPress | `onSeeMatchup` | prop onSeeMatchup (the caller's) |  |
@@ -89,16 +96,16 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/DraftDateSheet.tsx:95` | Pressable | onPress | `inline: () => run({ type: 'set_later' })` | fn run |  |
 | `components/game/DraftDateSheet.tsx:109` | Pressable | onPress | `inline: () => run({ type: 'dismiss' })` | fn run |  |
 | `components/game/DraftDateSheet.tsx:115` | Pressable | onPress | `inline: () => setAndroidPicking(true)` | state setAndroidPicking |  |
-| `components/game/DraftRoom.tsx:387` | DraftClockChip | onPress | `showTheClock` | fn showTheClock |  |
-| `components/game/DraftRoom.tsx:397` | Button | onPress | `room.refresh` | prop room.refresh |  |
-| `components/game/DraftRoom.tsx:508` | SymbolSearchField | onSelect | `onSelect` | fn onSelect |  |
-| `components/game/DraftRoom.tsx:518` | Button | onPress | `draft` | fn draft | `pending` |
-| `components/game/DraftRoom.tsx:574` | Button | onPress | `room.refresh` | prop room.refresh |  |
-| `components/game/FinishedWeek.tsx:79` | LoadFailure | onRetry | `finalLines.retry` | prop finalLines.retry |  |
-| `components/game/InfoPopup.tsx:57` | Pressable | onPress | `inline: () => onOpen(info)` | fn onOpen |  |
-| `components/game/InfoPopup.tsx:117` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/game/InfoPopup.tsx:240` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/game/InfoPopup.tsx:287` | Pressable | onPress | `inline: () => onTurn(n)` | fn onTurn |  |
+| `components/game/DraftRoom.tsx:390` | DraftClockChip | onPress | `showTheClock` | fn showTheClock |  |
+| `components/game/DraftRoom.tsx:400` | Button | onPress | `room.refresh` | prop room.refresh |  |
+| `components/game/DraftRoom.tsx:511` | SymbolSearchField | onSelect | `onSelect` | fn onSelect |  |
+| `components/game/DraftRoom.tsx:521` | Button | onPress | `draft` | fn draft | `pending` |
+| `components/game/DraftRoom.tsx:577` | Button | onPress | `room.refresh` | prop room.refresh |  |
+| `components/game/FinishedWeek.tsx:81` | LoadFailure | onRetry | `finalLines.retry` | prop finalLines.retry |  |
+| `components/game/InfoPopup.tsx:58` | Pressable | onPress | `inline: () => onOpen(info)` | fn onOpen |  |
+| `components/game/InfoPopup.tsx:120` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/game/InfoPopup.tsx:243` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/game/InfoPopup.tsx:290` | Pressable | onPress | `inline: () => onTurn(n)` | fn onTurn |  |
 | `components/game/LeagueRenewal.tsx:47` | Button | onPress | `inline: () => setRetry((n) => n + 1)` | state setRetry |  |
 | `components/game/LeaveLeagueSheets.tsx:29` | Pressable | onPress | `inline: view.enabled ? onPress : undefined` | fn onPress (conditional) | `!view.enabled` |
 | `components/game/LeaveLeagueSheets.tsx:67` | Button | onPress | `onLeave` | prop onLeave (the caller's) | `busy` |
@@ -106,8 +113,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/LeaveLeagueSheets.tsx:124` | Button | onPress | `inline: () => (picked ? onTransfer(picked) : undefined)` | fn onTransfer | `!picked \|\| busy` |
 | `components/game/LeaveLeagueSheets.tsx:130` | Button | onPress | `onClose` | prop onClose (the caller's) | `busy` |
 | `components/game/LeaveLeagueSheets.tsx:143` | ChoiceRow | onPress | `inline: () => setPicked(c.userId)` | state setPicked | `busy` |
-| `components/game/MatchupRoster.tsx:186` | LoadFailure | onRetry | `roster.retry` | prop roster.retry |  |
-| `components/game/MatchupRoster.tsx:278` | LoadFailure | onRetry | `roster.retry` | prop roster.retry |  |
+| `components/game/MatchupRoster.tsx:188` | LoadFailure | onRetry | `roster.retry` | prop roster.retry |  |
+| `components/game/MatchupRoster.tsx:280` | LoadFailure | onRetry | `roster.retry` | prop roster.retry |  |
 | `components/game/QueueEditor.tsx:130` | QueueSearchRow | onPress | `inline: () => setSearchOpen(true)` | sheet setSearchOpen(true) |  |
 | `components/game/QueueEditor.tsx:135` | SymbolSearchField | onSelect | `onSelect` | sheet setSearchOpen(false) |  |
 | `components/game/QueueEditor.tsx:151` | Button | onPress | `inline: () => machine.retry()` | fn machine.retry | `view.status === 'saving'` |
@@ -144,16 +151,17 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/Stepper.tsx:93` | Pressable | onPress | `inline: () => up && onStep(1)` | fn onStep | `!up` |
 | `components/home/DraftingCard.tsx:85` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
 | `components/home/PhaseMessageCard.tsx:33` | Button | onPress | `onAction` | prop onAction (the caller's) |  |
-| `components/home/PreDraftCard.tsx:201` | Button | onPress | `inline: () => setPicking(true)` | state setPicking |  |
-| `components/home/PreDraftCard.tsx:202` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
-| `components/home/PreDraftCard.tsx:209` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
-| `components/home/PreDraftCard.tsx:269` | Button | onPress | `onShare` | share sheet |  |
+| `components/home/PreDraftCard.tsx:206` | Button | onPress | `inline: () => setPicking(true)` | state setPicking |  |
+| `components/home/PreDraftCard.tsx:207` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
+| `components/home/PreDraftCard.tsx:214` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
+| `components/home/PreDraftCard.tsx:279` | Button | onPress | `invite.retry` | prop invite.retry |  |
+| `components/home/PreDraftCard.tsx:283` | Button | onPress | `onShare` | share sheet |  |
 | `components/home/RenewalCountsCard.tsx:22` | Button | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
 | `components/home/RunItBackCard.tsx:38` | Button | onPress | `inline: () => void runItBack()` | fn runItBack | `busy` |
 | `components/home/SeasonCompleteCard.tsx:248` | ListRow | onPress | `inline: () => router.push('/(tabs)/league')` | route push('/(tabs)/league') |  |
-| `components/home/StandingsCard.tsx:90` | PressableScale | onPress | `inline: () => router.push(STANDINGS_HREF)` | route push(STANDINGS_HREF) |  |
-| `components/home/StandingsCard.tsx:131` | ManagerRow | onPress | `inline: href ? () => router.push(href) : undefined` | route push(href) |  |
-| `components/home/ThisWeekCard.tsx:152` | PressableScale | onPress | `inline: () => router.push(THIS_WEEK_HREF)` | route push(THIS_WEEK_HREF) |  |
+| `components/home/StandingsCard.tsx:92` | PressableScale | onPress | `inline: () => router.push(STANDINGS_HREF)` | route push(STANDINGS_HREF) |  |
+| `components/home/StandingsCard.tsx:134` | ManagerRow | onPress | `inline: href ? () => router.push(href) : undefined` | route push(href) |  |
+| `components/home/ThisWeekCard.tsx:155` | PressableScale | onPress | `inline: () => router.push(THIS_WEEK_HREF)` | route push(THIS_WEEK_HREF) |  |
 | `components/home/YourSeason.tsx:62` | PressableScale | onPress | `inline: () => router.push(SCHEDULE_HREF)` | route push(SCHEDULE_HREF) |  |
 | `components/home/YourSeason.tsx:165` | PressableScale | onPress | `inline: () => router.push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF ` | route push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF : SCHEDU) |  |
 | `components/league/LeagueStates.tsx:44` | Button | onPress | `onRetry` | prop onRetry (the caller's) |  |
@@ -223,13 +231,14 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/PasswordReveal.tsx:25` | Pressable | onPress | `reveal.toggle` | prop reveal.toggle |  |
 | `components/shell/PhasePlaceholder.tsx:55` | EmptyState | onAction | `onAction` | prop onAction (the caller's) |  |
 | `components/shell/PhasePlaceholder.tsx:57` | EmptyState | onSecondaryAction | `onSecondaryAction` | prop onSecondaryAction (the caller's) |  |
-| `components/shell/ProfileView.tsx:63` | Row | onPress | `onUsername` | prop onUsername (the caller's) |  |
-| `components/shell/ProfileView.tsx:67` | Row | onPress | `onChangePassword` | prop onChangePassword (the caller's) |  |
-| `components/shell/ProfileView.tsx:69` | Row | onPress | `onAppearance` | prop onAppearance (the caller's) |  |
-| `components/shell/ProfileView.tsx:71` | Row | onPress | `onHowItWorks` | prop onHowItWorks (the caller's) |  |
-| `components/shell/ProfileView.tsx:75` | Row | onPress | `onSignOut` | prop onSignOut (the caller's) |  |
-| `components/shell/ProfileView.tsx:77` | Row | onPress | `onDeleteAccount` | prop onDeleteAccount (the caller's) |  |
-| `components/shell/ProfileView.tsx:125` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
+| `components/shell/ProfileView.tsx:73` | Row | onPress | `onCrests` | prop onCrests (the caller's) |  |
+| `components/shell/ProfileView.tsx:77` | Row | onPress | `onUsername` | prop onUsername (the caller's) |  |
+| `components/shell/ProfileView.tsx:81` | Row | onPress | `onChangePassword` | prop onChangePassword (the caller's) |  |
+| `components/shell/ProfileView.tsx:83` | Row | onPress | `onAppearance` | prop onAppearance (the caller's) |  |
+| `components/shell/ProfileView.tsx:85` | Row | onPress | `onHowItWorks` | prop onHowItWorks (the caller's) |  |
+| `components/shell/ProfileView.tsx:89` | Row | onPress | `onSignOut` | prop onSignOut (the caller's) |  |
+| `components/shell/ProfileView.tsx:91` | Row | onPress | `onDeleteAccount` | prop onDeleteAccount (the caller's) |  |
+| `components/shell/ProfileView.tsx:149` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/shell/PushPrePrompt.tsx:38` | Button | onPress | `onContinue` | prop onContinue (the caller's) |  |
 | `components/shell/PushPrePrompt.tsx:40` | Pressable | onPress | `onNotNow` | prop onNotNow (the caller's) | `status !== 'idle'` |
 | `components/shell/RefusalScreen.tsx:49` | Button | onPress | `primary.onPress` | prop primary.onPress |  |
@@ -237,8 +246,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/SheetBar.tsx:87` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/shell/SheetBar.tsx:128` | Pressable | onPress | `rename.onBegin` | prop rename.onBegin |  |
 | `components/shell/SheetBar.tsx:183` | Pressable | onPress | `inline: inert ? undefined : save.onPress` | — |  |
-| `components/shell/ShellHeader.tsx:68` | Pressable | onPress | `info.onOpen` | prop info.onOpen |  |
-| `components/shell/ShellHeader.tsx:79` | Pressable | onPress | `inline: () => router.push(profileHref(profileFromPathname(pathname))` | route push(profileHref(profileFromPathname(pathname))) |  |
+| `components/shell/ShellHeader.tsx:71` | Pressable | onPress | `info.onOpen` | prop info.onOpen |  |
+| `components/shell/ShellHeader.tsx:82` | Pressable | onPress | `inline: () => router.push(profileHref(profileFromPathname(pathname))` | route push(profileHref(profileFromPathname(pathname))) |  |
 | `components/shell/ShellTabBar.tsx:110` | TabItem | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/shell/ShellTabBar.tsx:111` | TabItem | onLongPress | `onLongPress` | prop onLongPress (the caller's) |  |
 | `components/shell/ShellTabBar.tsx:153` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
@@ -261,7 +270,7 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/sp/EmptyState.tsx:81` | Button | onPress | `onSecondaryAction` | prop onSecondaryAction (the caller's) |  |
 | `components/sp/ListRow.tsx:59` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/sp/SegmentedControl.tsx:95` | Pressable | onPress | `inline: () => choose(option.value)` | fn choose |  |
-| `components/sp/gn/ManagerRow.tsx:171` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
+| `components/sp/gn/ManagerRow.tsx:173` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/sp/gn/PlayerCard.tsx:129` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/sp/gn/PlayerCard.tsx:184` | PressableScale | onPress | `action.onPress` | prop action.onPress | `action.disabled` |
 | `components/sp/gn/RangePills.tsx:55` | Pressable | onPress | `inline: () => { if (selected \|\| dead) return; Haptics.selectionAsync` | fn onChange | `dead` |

@@ -1,0 +1,65 @@
+/**
+ * Crests: the numbers behind the drawing (colours, the shield outline, the paths that are computed). Pure, for tests-deno;
+ * components/crests/CrestMark.tsx draws them. Every value is read off the board that drew the set:
+ * docs/design/screens/crest-set-1125.jsx (the 21 icons, colour by kind) and crest-standard-1202.jsx (the standard crest in
+ * the app icon's colours, his "A" of 2026-12-03). The drawings are approved as drawn; nothing here is a redraw.
+ */
+import type { CrestKind } from './catalog';
+
+/** One shield outline for everyone, on a 24 grid. */
+export const SHIELD_PATH = 'M12 1.2 L21.6 4.4 V11 C21.6 16.8 17.4 20.9 12 23 C6.6 20.9 2.4 16.8 2.4 11 V4.4 Z';
+
+/** The shield's field by kind (his ruling 2026-11-30: "color by kind"). The standard crest is white (the app icon's). None
+ * is the "you" blue. The colour only says the KIND: the icon tells one crest from another, so nothing depends on it. */
+export const KIND_FIELD: Record<CrestKind, string> = {
+  standard: '#FFFFFF',
+  first: '#13706D',
+  in_season: '#A0402C',
+  end_of_season: '#5E3B8E',
+  across_seasons: '#2E5E3A',
+};
+
+/** The icon's ink, and the earned crest's gold inner rim (the standard crest has no rim). */
+export const CREST_INK = '#F3E6C8';
+export const CREST_GOLD = '#F0C44C';
+export const CREST_OUTLINE = 'rgba(0,0,0,.35)';
+export const STANDARD_OUTLINE = 'rgba(0,0,0,.28)';
+
+/** The standard crest's three bars: x, y, height on the 24 grid (BrandBars' geometry), and the app icon's greens, short to tall
+ * (apps/mobile/assets/images/icon.png, sampled). Not darkened: he was shown it as drawn. */
+export const STANDARD_BARS: readonly (readonly [number, number, number])[] = [[3.5, 12, 8], [10, 8, 12], [16.5, 4, 16]];
+export const STANDARD_BAR_COLOURS: readonly string[] = ['#10b881', '#0faf84', '#0ea288'];
+
+/** The icon sits in the shield at 0.56 scale, centred a little low; the rim is the shield at 0.88. */
+export const ICON_TRANSFORM = 'translate(12 12.3) scale(0.56) translate(-12 -12)';
+export const RIM_TRANSFORM = 'translate(12 12.1) scale(0.88) translate(-12 -12.1)';
+
+/** The seven-point star (every Mag 7 stock), computed on the 24 grid. */
+export function star7Path(): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 14; i++) {
+    const r = i % 2 ? 4.1 : 9.6;
+    const a = -Math.PI / 2 + (i * Math.PI) / 7;
+    pts.push(`${(12 + r * Math.cos(a)).toFixed(2)} ${(12.6 + r * Math.sin(a)).toFixed(2)}`);
+  }
+  return `M${pts.join(' L')} Z`;
+}
+
+/** One chevron of the three (Veteran), `dy` down. */
+export function chevronPath(dy: number): string {
+  return `M4 ${8.8 + dy} L12 ${3 + dy} L20 ${8.8 + dy} V${12 + dy} L12 ${6.2 + dy} L4 ${12 + dy} Z`;
+}
+
+/** A hex colour (#RRGGBB) as its grey, by luminance: a locked crest is drawn in grey, in the board's own way
+ * (grayscale(1) at about 0.4 opacity), so it never competes with a held one and reads without colour. */
+export function toGrey(hex: string): string {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return hex;
+  const [r, g, b] = [m[1], m[2], m[3]].map((h) => parseInt(h, 16));
+  const y = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+  const h = y.toString(16).padStart(2, '0');
+  return `#${h}${h}${h}`;
+}
+
+/** The opacity of a locked crest. */
+export const LOCKED_OPACITY = 0.42;

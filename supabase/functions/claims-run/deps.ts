@@ -7,16 +7,19 @@
 // decision drawn from a subset, and could never match record_trade_atomic's compare-and-swap.
 //
 // PRICES (the plan: "processed at the next open 9:30 ET at the opening price"; "never a lone bid or
-// ask"): the shared week-price rule (_shared/week-price.ts fetchWeekPrices) with the SESSION's
-// 1Day bar OPEN first, then a trade or a sane two-sided midpoint inside THIS session (open .. now),
-// and no previous close. So a claim fills at today's opening print, never at yesterday's last trade
-// labelled as the open, and a stock that has not traded yet has no price (the league waits; plan.ts).
+// ask"): open-price.ts. The OPEN of the session's first 1Min bar at or after 9:30 ET (never the
+// 1Day bar, which may count pre-market and overnight prints); only when that read answered with no
+// bar, a trade or a sane two-sided midpoint inside THIS session (open .. now); no previous close. A
+// failed read is never "no bar": the symbol is fetchFailed and the league waits (plan.ts). So a
+// claim fills at today's first regular-session print, and a stock that has not traded yet has no
+// price.
 import { fetchEligibleCategoryIdsBatch } from '../_shared/category-eligibility.ts';
 import { unattributedHeldSymbols, type TradeRow } from '../_shared/draft-validation.ts';
-import { CLOCK_SKEW_MS, fetchWeekPrices, isFetchFailure } from '../_shared/week-price.ts';
+import type { FetchFn } from '../_shared/week-price.ts';
 import { type DraftRow, type LeagueRow, readAllPages, type SlotRow, slotsFromRows } from '../record-trade/commit.ts';
 import { seasonEndFromMatchups, type SeasonMatchupRow } from '../record-trade/gate.ts';
 import { fetchDraftableAmong } from '../record-trade/preview-gate.ts';
+import { fetchSessionOpenPrices } from './open-price.ts';
 import type { ClaimRow, CommitPlan, OrderRow } from './plan.ts';
 import type { CommitReply, Ledger, LeagueState, Prices, R, RunDay, RunDeps } from './run.ts';
 
@@ -49,6 +52,7 @@ export function makeRunDeps(
   alpacaKey: string,
   alpacaSecret: string,
   now: () => Date = () => new Date(),
+  fetchFn: FetchFn = fetch,
 ): RunDeps {
   return {
     now,
@@ -153,17 +157,13 @@ export function makeRunDeps(
       };
     },
 
-    async prices(symbols, sessionDate, sessionOpenMs): Promise<R<Prices>> {
-      const p = await fetchWeekPrices({
-        symbols,
-        bar: { sessionDate, field: 'o' },
-        live: { fromMs: sessionOpenMs, toMs: now().getTime() + CLOCK_SKEW_MS },
-        prevClose: null,
-      }, alpacaKey, alpacaSecret);
-      const fetchFailed = new Set<string>();
-      for (const [s, reason] of p.unpriced) if (isFetchFailure(reason)) fetchFailed.add(s);
+    // sessionDate is not needed: the session open instant fixes the bar window (open-price.ts).
+    async prices(symbols, _sessionDate, sessionOpenMs): Promise<R<Prices>> {
+      const p = await fetchSessionOpenPrices({ symbols, sessionOpenMs, nowMs: now().getTime() }, alpacaKey, alpacaSecret, fetchFn);
       if (p.errors.length > 0) console.warn('claims-run: price errors', JSON.stringify(p.errors.slice(0, 5)));
-      return { ok: true, value: { prices: p.prices, fetchFailed } };
+      const late = [...p.sources].filter(([, src]) => src !== 'session_open_bar').map(([s, src]) => `${s}:${src}`);
+      if (late.length > 0) console.warn('claims-run: priced without an opening minute bar', JSON.stringify(late.slice(0, 20)));
+      return { ok: true, value: { prices: p.prices, fetchFailed: p.fetchFailed } };
     },
 
     async commit(leagueId, runDate, plan: CommitPlan): Promise<R<CommitReply>> {

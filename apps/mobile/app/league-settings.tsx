@@ -38,6 +38,7 @@ import { useLeaveLeague } from '@/lib/game/useLeaveLeague';
 import { COMMISSIONER_FALLBACK } from '@/lib/game/autoStart';
 import { LeaveLeagueRow, LeaveLeagueSheet, TransferCommissionerSheet } from '@/components/game/LeaveLeagueSheets';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { useMyInvite } from '@/lib/game/useMyInvite';
 import { DEFAULT_PICK_SECONDS, PICK_SECONDS_OPTIONS, pickClockLocked } from '@/lib/game/createLeagueSetup';
 import { leagueNameError, stepWithin } from '@/lib/game/createLeagueSteps';
 import { settingsDirty, type SettingsForm } from '@/lib/game/settingsDirty';
@@ -375,11 +376,10 @@ export default function LeagueSettingsScreen() {
   // Commissioner's name (read-only) and Leave league. No commissioner controls, not
   // even disabled ones.
   if (league && !isCommissioner && leaveOn) {
-    const code = league.invite_code;
     return (
       <SetupScaffold sheet={{ title: league.name, onClose: handleClose }}>
         <SetupCard>
-          <InviteRow code={code} window={membershipWindow} />
+          <InviteRow leagueId={league.id} window={membershipWindow} />
           <RowDivider />
           <SettingRow label={COMMISSIONER_ROW} value={commissionerName} />
         </SetupCard>
@@ -595,7 +595,7 @@ export default function LeagueSettingsScreen() {
           ) : null}
           <RowDivider />
           {/* The member's row and Share pill, under the one show condition (inviteShareShown). */}
-          <InviteRow code={league.invite_code} window={membershipWindow} />
+          <InviteRow leagueId={league.id} window={membershipWindow} />
           {leaveOn ? (
             <>
               <RowDivider />
@@ -658,15 +658,23 @@ function formFromLeague(league: NonNullable<ReturnType<typeof useLeagueContext>[
 /** The invite code and its Share pill: ONE row for the commissioner and the member alike (W4
  * DL gate). Whether Share shows is decided in one place (inviteShareShown), so a ruling on
  * hiding it while the league is locked changes both views at once. */
-function InviteRow({ code, window }: { code: string; window: LeaveWindow }) {
+function InviteRow({ leagueId, window }: { leagueId: string; window: LeaveWindow }) {
+  // The code shown and shared is the member's OWN (personal invites, lib/game/myInvite.ts), never the league row's: no fallback,
+  // so while it loads there is no code, and if it cannot be read the row offers Try again where Share would be.
+  const invite = useMyInvite(leagueId);
+  const code = invite.code;
   return (
     <View style={styles.inviteRow}>
       <View style={styles.inviteTexts}>
         <Text variant="callout" style={styles.key}>Invite code</Text>
         {/* §9C: the accent means live / your turn / selected; the code is plain text. One token, one line. */}
-        <InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} />
+        {code ? <InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} /> : null}
       </View>
-      {inviteShareShown(window) ? (
+      {invite.status === 'failed' ? (
+        <View style={styles.inviteShare}>
+          <Button label="Try again" variant="secondary" size="sm" onPress={invite.retry} />
+        </View>
+      ) : code && inviteShareShown(window) ? (
         <View style={styles.inviteShare}>
           <Button label="Share" variant="secondary" size="sm" onPress={() => void Share.share({ message: inviteShareMessage(code) })} />
         </View>

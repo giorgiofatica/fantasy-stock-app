@@ -4,6 +4,7 @@ import { router, usePathname } from 'expo-router';
 
 import { Avatar } from '@/components/sp/Avatar';
 import { Icon } from '@/components/sp/Icon';
+import { useMyCrests } from '@/lib/crests/myCrestsStore';
 import { LeaguePill } from '@/components/shell/LeaguePill';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
 import { useScreenTopInset } from '@/components/shell/ScreenPresentation';
@@ -47,6 +48,8 @@ export function ShellHeader({ title, showAvatar = false, info }: ShellHeaderProp
   const { activeLeague, leagues, loading } = useLeagueContext();
   const { username, user } = useSession();
   const displayName = username ?? user?.email ?? '';
+  // The crest this manager wears stands in for the initials on every tab (the plan: the mark draws the worn crest).
+  const { mine } = useMyCrests();
   // Profile's back link names the tab it came from (W8 F3): the pathname at the moment of the tap.
   const pathname = usePathname();
 
@@ -81,7 +84,7 @@ export function ShellHeader({ title, showAvatar = false, info }: ShellHeaderProp
             accessibilityLabel="Profile"
             hitSlop={4}
           >
-            <Avatar name={displayName} size={MARK_SIZE} />
+            <Avatar name={displayName} crest={mine.worn} size={MARK_SIZE} />
           </Pressable>
         </View>
       ) : null}

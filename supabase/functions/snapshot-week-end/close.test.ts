@@ -41,6 +41,7 @@ import {
 import { matchupParticipants, snapshotHoldings } from '../_shared/snapshot-holdings.ts';
 import { fetchWeekPrices, prevCloseRange, type FetchFn } from '../_shared/week-price.ts';
 import type { CalendarSession, Coverage as MarketCalendarCoverage } from '../_shared/week-window.ts';
+import { regularWindows } from '../_shared/week-window.testkit.ts';
 
 // Small builders to keep the intent of each case legible (mirrors plan.test.ts).
 const holdings = (...pairs: [string, number][]): Holding[] =>
@@ -670,13 +671,13 @@ const CLOSE_NOMINAL_ANCHOR = new Date('2026-09-29T14:30:00.000Z'); // old fixed-
 
 Deno.test('planCloseWindow: now before this week\'s real close -> not_due (a new defensive guard — the OLD code had no due check at all)', () => {
   const beforeClose = new Date('2026-10-02T19:00:00.000Z'); // Friday, before the 20:00Z real close (EDT)
-  const r = planCloseWindow(beforeClose, CLOSE_NOMINAL_ANCHOR, null, CLOSE_NORMAL_WEEK, CLOSE_WIDE_COVERAGE);
+  const r = planCloseWindow(beforeClose, CLOSE_NOMINAL_ANCHOR, null, regularWindows(CLOSE_NORMAL_WEEK), CLOSE_WIDE_COVERAGE);
   assertEquals(r, { action: 'not_due' });
 });
 
 Deno.test('planCloseWindow: now at/after the real close -> proceed, with the real (not nominal) close', () => {
   const atClose = new Date('2026-10-02T20:00:00.000Z'); // EDT real close, not the nominal 21:00Z
-  const r = planCloseWindow(atClose, CLOSE_NOMINAL_ANCHOR, null, CLOSE_NORMAL_WEEK, CLOSE_WIDE_COVERAGE);
+  const r = planCloseWindow(atClose, CLOSE_NOMINAL_ANCHOR, null, regularWindows(CLOSE_NORMAL_WEEK), CLOSE_WIDE_COVERAGE);
   if (r.action !== 'proceed') throw new Error(`expected proceed, got ${r.action}`);
   assertEquals(r.close.toISOString(), '2026-10-02T20:00:00.000Z');
   assertEquals(r.closeSessionDate, '2026-10-02');
@@ -686,7 +687,7 @@ Deno.test('planCloseWindow: now at/after the real close -> proceed, with the rea
 Deno.test('planCloseWindow: cut failure (no calendar coverage) -> refuse, not not_due', () => {
   const now = new Date('2026-10-02T21:00:00.000Z');
   const staleCoverage: MarketCalendarCoverage = { from: '2026-01-01', through: '2026-09-20' };
-  const r = planCloseWindow(now, CLOSE_NOMINAL_ANCHOR, null, CLOSE_NORMAL_WEEK, staleCoverage);
+  const r = planCloseWindow(now, CLOSE_NOMINAL_ANCHOR, null, regularWindows(CLOSE_NORMAL_WEEK), staleCoverage);
   assertEquals(r, { action: 'refuse', reason: 'no_coverage' });
 });
 
@@ -699,7 +700,7 @@ Deno.test('planCloseWindow EARLY CLOSE: Black Friday 2026-11-27 closes at 1:00 P
   ];
   const anchor = new Date('2026-11-24T14:30:00.000Z');
   const beforeEarlyClose = new Date('2026-11-27T18:00:00.000Z'); // exactly the early close instant
-  const r = planCloseWindow(beforeEarlyClose, anchor, null, sessions, CLOSE_WIDE_COVERAGE);
+  const r = planCloseWindow(beforeEarlyClose, anchor, null, regularWindows(sessions), CLOSE_WIDE_COVERAGE);
   if (r.action !== 'proceed') throw new Error(`expected proceed, got ${r.action}`);
   assertEquals(r.closeSessionDate, '2026-11-27');
   assertEquals(r.close.toISOString(), '2026-11-27T18:00:00.000Z');
@@ -707,7 +708,7 @@ Deno.test('planCloseWindow EARLY CLOSE: Black Friday 2026-11-27 closes at 1:00 P
   // The OLD nominal close (4 PM = 21:00Z) would have made this week look
   // not-yet-due 3 hours after it actually closed.
   const stillBeforeNominal = new Date('2026-11-27T19:00:00.000Z'); // after the REAL close, before the old nominal one
-  const r2 = planCloseWindow(stillBeforeNominal, anchor, null, sessions, CLOSE_WIDE_COVERAGE);
+  const r2 = planCloseWindow(stillBeforeNominal, anchor, null, regularWindows(sessions), CLOSE_WIDE_COVERAGE);
   assertEquals(r2.action, 'proceed', 'the real early close has already passed, so this must be due');
 });
 
@@ -721,16 +722,16 @@ Deno.test('planCloseWindow HOLIDAY FRIDAY: Christmas week closes Thursday, not F
   ];
   const anchor = new Date('2026-12-22T14:30:00.000Z');
   const now = new Date('2026-12-24T19:00:00.000Z'); // after Thursday's real close
-  const r = planCloseWindow(now, anchor, null, sessions, CLOSE_WIDE_COVERAGE);
+  const r = planCloseWindow(now, anchor, null, regularWindows(sessions), CLOSE_WIDE_COVERAGE);
   if (r.action !== 'proceed') throw new Error(`expected proceed, got ${r.action}`);
   assertEquals(r.closeSessionDate, '2026-12-24');
   assertEquals(r.close.toISOString(), '2026-12-24T18:00:00.000Z');
 });
 
 Deno.test('planCloseWindow FIXPOINT: re-deriving from an already-canonical anchor (week-start already reconciled it) yields the same cut', () => {
-  const real = planCloseWindow(new Date('2026-10-02T20:00:00.000Z'), CLOSE_NOMINAL_ANCHOR, null, CLOSE_NORMAL_WEEK, CLOSE_WIDE_COVERAGE);
+  const real = planCloseWindow(new Date('2026-10-02T20:00:00.000Z'), CLOSE_NOMINAL_ANCHOR, null, regularWindows(CLOSE_NORMAL_WEEK), CLOSE_WIDE_COVERAGE);
   if (real.action !== 'proceed') throw new Error('expected proceed');
-  const again = planCloseWindow(new Date('2026-10-02T20:00:00.000Z'), real.open, null, CLOSE_NORMAL_WEEK, CLOSE_WIDE_COVERAGE);
+  const again = planCloseWindow(new Date('2026-10-02T20:00:00.000Z'), real.open, null, regularWindows(CLOSE_NORMAL_WEEK), CLOSE_WIDE_COVERAGE);
   if (again.action !== 'proceed') throw new Error('expected proceed');
   assertEquals(again.close.getTime(), real.close.getTime());
   assertEquals(again.open.getTime(), real.open.getTime());
@@ -827,7 +828,7 @@ const TWO_WEEKS: CalendarSession[] = [
 
 const WE_OPEN = new Date('2026-09-28T13:30:00Z');
 const WE_CLOSE = new Date('2026-10-02T20:00:00Z');
-const WE_WINDOW = { open: WE_OPEN, close: WE_CLOSE, closeSessionDate: '2026-10-02' };
+const WE_WINDOW = { open: WE_OPEN, close: WE_CLOSE, openSessionDate: '2026-09-28', closeSessionDate: '2026-10-02' };
 const weReq = (attempt: number, now: string, window = WE_WINDOW, sessions = TWO_WEEKS) => weekEndPriceRequest({
   symbols: new Set(['AAPL', 'TM']), window, sessions, attempt, maxAttempts: 3, now: new Date(now),
 });
@@ -861,14 +862,14 @@ Deno.test('weekEndPriceRequest: a Monday heal of Friday -> no live window, step 
 });
 
 Deno.test('weekEndPriceRequest: a one-session week (open and close the same day) -> step 5 OFF, not last week\'s close (kills M4)', () => {
-  const oneDay = { open: new Date('2026-10-02T13:30:00Z'), close: WE_CLOSE, closeSessionDate: '2026-10-02' };
+  const oneDay = { open: new Date('2026-10-02T13:30:00Z'), close: WE_CLOSE, openSessionDate: '2026-10-02', closeSessionDate: '2026-10-02' };
   const r = weReq(3, '2026-10-02T21:15:00Z', oneDay);
   assertEquals(r.prevClose, null, 'the only earlier sessions are before the week opened');
 });
 
 Deno.test('weekEndPriceRequest: a holiday-shortened week opening Tuesday -> step 5 starts Tuesday, not the prior Friday', () => {
   const noMonday = TWO_WEEKS.filter((s) => s.sessionDate !== '2026-09-28');
-  const tue = { open: new Date('2026-09-29T13:30:00Z'), close: WE_CLOSE, closeSessionDate: '2026-10-02' };
+  const tue = { open: new Date('2026-09-29T13:30:00Z'), close: WE_CLOSE, openSessionDate: '2026-09-29', closeSessionDate: '2026-10-02' };
   assertEquals(weReq(3, '2026-10-02T21:15:00Z', tue, noMonday).prevClose, { fromDate: '2026-09-29', toDate: '2026-10-01' });
 });
 

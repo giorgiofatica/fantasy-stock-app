@@ -352,7 +352,7 @@ Deno.test('Matchup: Sell hands off to the stock sheet only once the card has lef
   const src = SOURCES['components/game/MatchupRoster.tsx'];
   assert(src.includes('if (sell) stockSheet.open(sell.symbol, { name: sell.name });'));
   assert(src.indexOf('stockSheet.open(') > src.indexOf('onClosed={() => {'));
-  assert(src.includes("ownership = { owner: { name: owner.name }, save: null };"), 'no watchlist exists yet: Save hidden, never dead');
+  assert(src.includes("ownership = { owner: { name: owner.name, crestId: owner.crestId ?? null }, save: null };"), 'no watchlist exists yet: Save hidden, never dead');
   // Whoever isn't you owns the card's stock: on the tab the right side, in another pair's game either side.
   assert(src.includes('if (owner && !owner.isYou) {'));
   assert(SOURCES['components/sp/Sheet.tsx'].includes('onClosedRef.current?.();'));

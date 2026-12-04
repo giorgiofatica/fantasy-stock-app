@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { AppState, Keyboard, View, StyleSheet, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
@@ -75,6 +76,8 @@ export interface DraftRoomProps {
  * record. */
 export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budgetAmount = null, notionalPerSlot = null, marketCalendar = [], onEnding, onSeeMatchup, onWalkthroughGates }: DraftRoomProps) {
   const { colors } = useTheme();
+  // The live draft room: a crest reveal never plays here (Design Lead, until Giorgio rules; lib/crests/revealPlacement.ts).
+  useRevealSuppression(true);
   const room = useDraftRoom(leagueId);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);

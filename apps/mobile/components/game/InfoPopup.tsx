@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -109,6 +110,8 @@ interface InfoPopupProps {
 
 export function InfoPopup({ visible, shown, onClose }: InfoPopupProps) {
   const { colors } = useTheme();
+  // A crest reveal never plays over an open popup (lib/crests/revealPlacement.ts).
+  useRevealSuppression(visible);
   const { fontScale } = useWindowDimensions();
   return (
     <Modal transparent visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>

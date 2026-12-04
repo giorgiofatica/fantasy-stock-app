@@ -51,6 +51,8 @@ export interface RosterEnv {
 export interface RosterSide {
   userId: string;
   name: string;
+  /** The manager's worn crest (same read as the name). */
+  crestId?: string | null;
   /** True when this side is the signed-in manager (the card offers Sell, never an owner name). */
   isYou: boolean;
   rows: LineupRow[];
@@ -204,7 +206,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
     const owner = shown.side === 'me' ? left : right;
     if (owner && !owner.isYou) {
       // No watchlist exists in the app yet, so there's nothing to save to: Save is not drawn.
-      ownership = { owner: { name: owner.name }, save: null };
+      ownership = { owner: { name: owner.name, crestId: owner.crestId ?? null }, save: null };
     } else if (card.data.held > 0 && !isSeasonOver(activeLeague, new Date(), marketCalendar)) {
       // A season that is over is closed to trading: the card has no Sell (the server refuses it too).
       ownership = {

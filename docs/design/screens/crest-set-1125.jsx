@@ -141,6 +141,40 @@
       </Th>
     );
   }
+  // The 21 names, approved 2026-12-03 ("yes to all"), mapped per PRODUCT_RULES (planner/crest-icons-approved @ 2c2c447d).
+  window.KSCrestNames = {
+    mark: 'Rookie',
+    gavel: 'Draft Day', flag: 'First Win', hook: 'Off the Wire', whistle: 'Founder', rings: 'Recruiter',
+    bull: 'Bull Run', bolt: 'Blowout', dog: 'Underdog', bearFace: 'Bear Week',
+    cup: 'Champion', medal: 'Runner-Up', ladder: 'Playoff Bound', seed: 'Top Seed', summit: 'Top Scorer', diamond: 'Unbeaten', spoon: 'Wooden Spoon',
+    repeat: 'Back to Back', chevrons: 'Veteran', globe: 'Globetrotter', star7: 'Mag 7',
+  };
+  // The fixed lines, approved 2026-12-03 ("yes to all"), verbatim from PRODUCT_RULES (planner/crest-icons-approved
+  // @ ab92b132): [held, locked]. The same words for every manager; nothing is filled in. Rookie is never locked.
+  // Recruiter (rings) has no lines yet: it comes with personal invites and is not shown until then.
+  window.KSCrestLines = {
+    mark: ['You made your account.', null],
+    gavel: ['You finished your first draft.', 'Finish a draft.'],
+    flag: ['You won your first week.', 'Win a week.'],
+    hook: ['You won your first claim.', 'Win a claim.'],
+    whistle: ['You started a league.', 'Start a league.'],
+    bull: ['You had the best week in your league.', 'Have the best week in your league.'],
+    bolt: ['You won by the biggest margin of the week.', 'Win by the biggest margin of the week.'],
+    dog: ['You beat the manager in first place.', 'Beat the manager in first place.'],
+    bearFace: ['You had the worst week in your league.', 'Have the worst week in your league.'],
+    cup: ['You won a league.', 'Win a league.'],
+    medal: ['You finished second in a league.', 'Finish second in a league.'],
+    ladder: ['You made the playoffs.', 'Make the playoffs.'],
+    seed: ['You had the best regular-season record.', 'Finish the regular season with the best record.'],
+    summit: ['You had the biggest total gain of a season.', 'Have the biggest total gain of a season.'],
+    diamond: ['You went a regular season without a loss.', 'Go a regular season without a loss.'],
+    spoon: ['You finished last in a league.', 'Finish last in a league.'],
+    repeat: ['You won the same league two seasons running.', 'Win the same league two seasons running.'],
+    chevrons: ['You finished three seasons.', 'Finish three seasons.'],
+    globe: ['You won a title in two different leagues.', 'Win a title in two different leagues.'],
+    star7: ["You've held every Mag 7 stock.", 'Hold all seven: Apple, Microsoft, Alphabet, Amazon, Nvidia, Meta, Tesla.'],
+  };
+  window.KSCrestHidden = ['rings']; // ruling 7: the first version has the 20 that can be earned; Recruiter isn't shown
   window.KSCrest21 = Crest;
   window.KSCrestKinds = KINDS;
 
@@ -201,6 +235,9 @@
     );
   }
 
-  window.KSCrestSet = () => <CallCrestSet />;
-  window.KSCrestSetArchived = () => null;
+  // Decided 2026-12-03: the 20 earned icons as drawn; the standard crest in the logo's colours (A on #call-crest-standard).
+  window.KSCrestSet = () => null;
+  window.KSCrestSetArchived = () => (
+    <CallCrestSet archived decidedNote={<><b>Decided:</b> “the standard crest should be in our logo colors, our brand logo. approve the rest”. The 20 earned icons approved as drawn, coloured by kind, gold rim (the seven-point star and the globe included; no redraw). The standard crest keeps its three bars in the logo’s colours, no rim: “A” on #call-crest-standard, the app icon’s green-to-teal bars on a white shield. The grey standard shield drawn here is the one he replaced.</>} />
+  );
 })();
