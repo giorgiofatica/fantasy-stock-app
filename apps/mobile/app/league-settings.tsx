@@ -40,6 +40,7 @@ import { LeaveLeagueRow, LeaveLeagueSheet, TransferCommissionerSheet } from '@/c
 import { InviteCodeText } from '@/components/game/InviteCodeText';
 import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { useMyInvite } from '@/lib/game/useMyInvite';
+import { shareSlot } from '@/lib/game/myInvite';
 import { DEFAULT_PICK_SECONDS, PICK_SECONDS_OPTIONS, pickClockLocked } from '@/lib/game/createLeagueSetup';
 import { leagueNameError, stepWithin } from '@/lib/game/createLeagueSteps';
 import { settingsDirty, type SettingsForm } from '@/lib/game/settingsDirty';
@@ -664,6 +665,8 @@ function InviteRow({ leagueId, window }: { leagueId: string; window: LeaveWindow
   // so while it loads there is no code, and if it cannot be read the row offers Try again where Share would be.
   const invite = useMyInvite(leagueId);
   const code = invite.code;
+  // Share's space is kept while the code loads, under the SAME condition that shows Share when it is ready.
+  const slot = shareSlot(invite.status, inviteShareShown(window));
   return (
     <View style={styles.inviteRow}>
       <View style={styles.inviteTexts}>
@@ -671,13 +674,13 @@ function InviteRow({ leagueId, window }: { leagueId: string; window: LeaveWindow
         {/* §9C: the accent means live / your turn / selected; the code is plain text. One token, one line. */}
         {code ? <InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" /> : null}
       </View>
-      {invite.status === 'failed' ? (
+      {slot === 'try_again' ? (
         <View style={styles.inviteShare}>
           <Button label="Try again" variant="secondary" size="sm" onPress={invite.retry} />
         </View>
-      ) : code && inviteShareShown(window) ? (
+      ) : slot === 'share' || slot === 'share_disabled' ? (
         <View style={styles.inviteShare}>
-          <Button label="Share" variant="secondary" size="sm" onPress={() => void Share.share({ message: inviteShareMessage(code) })} />
+          <Button label="Share" variant="secondary" size="sm" disabled={!code} onPress={() => { if (code) void Share.share({ message: inviteShareMessage(code) }); }} />
         </View>
       ) : null}
     </View>

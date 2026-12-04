@@ -128,6 +128,8 @@ export function DraftBlockersCard({
       <View style={styles.invite}>
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
         <InviteCodeSkeleton variant="headline" />
+        {/* Share's space stays while the code loads, but only where the ready row shows Share (onShareInvite is null while hidden). */}
+        {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" disabled onPress={onShareInvite} /> : null}
       </View>
     ) : null;
 

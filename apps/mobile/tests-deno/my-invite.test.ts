@@ -14,7 +14,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  MY_INVITE_LOADING, fetchMyInvite, heldAfterRetry, heldFor, inviteViewFor, myInviteState, readMyInvite, type RpcResult,
+  MY_INVITE_LOADING, fetchMyInvite, heldAfterRetry, heldFor, inviteViewFor, myInviteState, readMyInvite, shareSlot, type RpcResult,
 } from '../lib/game/myInvite.ts';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor } from '../lib/game/seamFixtures.ts';
 import { INVITE_SLOW_MS, parseInviteCapture } from '../lib/game/devSeamGate.ts';
@@ -221,8 +221,8 @@ Deno.test('a code that cannot be read shows the usual Try again where the code a
 });
 
 Deno.test('Share is offered only once there is a code to send, on every surface', () => {
-  assert(code('components/home/PreDraftCard.tsx').includes('shareShown && inviteCode ? ('));
-  assert(code('app/league-settings.tsx').includes('code && inviteShareShown(window) ? ('));
+  assert(code('components/home/PreDraftCard.tsx').includes('<Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />'));
+  assert(code('app/league-settings.tsx').includes('disabled={!code} onPress={() => { if (code) void Share.share('));
   // Create league's done screen: Share is its main action, so it keeps its place and is DISABLED until there is a code (DL, #691).
   const done = code('app/create-league.tsx');
   assert(done.includes('<Button label="Share" variant="secondary" size="sm" disabled={!inviteCode} onPress={() => void share()} />'));
@@ -326,4 +326,30 @@ Deno.test('the knob acts only in the seam, only on my_league_invite, and never o
   // Both sit inside `if (SEAM_ON) {`, before the real call.
   assert(seam.indexOf('if (SEAM_ON) {') >= 0 && seam.indexOf('CAPTURE_INVITE') > seam.indexOf('if (SEAM_ON) {'));
   assert(!code('lib/game/useMyInvite.ts').includes('CAPTURE_INVITE') && !code('lib/game/myInvite.ts').includes('CAPTURE_INVITE'), 'no production file reads the knob');
+});
+
+// ── Share keeps its space while the code loads, under each surface's OWN show condition (DL ruling, 2026-12-03) ─────────
+
+Deno.test('shareSlot: loading reserves Share (disabled) only where the ready row would show Share; failed is always Try again', () => {
+  assertEquals(shareSlot('loading', true), 'share_disabled');
+  assertEquals(shareSlot('loading', false), 'none', 'Share hidden when ready: nothing is reserved while loading either');
+  assertEquals(shareSlot('ready', true), 'share');
+  assertEquals(shareSlot('ready', false), 'none');
+  assertEquals(shareSlot('failed', true), 'try_again');
+  assertEquals(shareSlot('failed', false), 'try_again');
+});
+
+Deno.test('the three surfaces tie the disabled Share to the SAME condition that shows the real one', () => {
+  // League settings: inviteShareShown(window); Home's card: its shareShown; the blockers card: onShareInvite (null in the hour before the draft).
+  assert(code('app/league-settings.tsx').includes('const slot = shareSlot(invite.status, inviteShareShown(window));'));
+  assert(code('components/home/PreDraftCard.tsx').includes('const slot = shareSlot(invite.status, shareShown);'));
+  const card = code('components/game/DraftBlockersCard.tsx');
+  const loading = card.slice(card.indexOf('<InviteCodeSkeleton variant="headline" />'));
+  assert(loading.includes('{onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" disabled onPress={onShareInvite} /> : null}'));
+  const ready = card.slice(card.indexOf('<InviteCodeText variant="headline"'), card.indexOf('<InviteCodeSkeleton variant="headline" />'));
+  assert(ready.includes('{onShareInvite ? <Button label="Share invite code"'), 'the ready row uses the very same condition');
+  assert(code('components/game/AutoStartBlockers.tsx').includes('onShareInvite={f.shareShown ? f.shareInvite : null}'));
+  // A press with no code sends nothing, on every surface.
+  assert(code('lib/game/useDraftAutoStart.ts').includes('if (code) void Share.share('));
+  assert(code('components/home/PreDraftCard.tsx').includes('if (!inviteCode) return;'));
 });
