@@ -92,7 +92,8 @@ Deno.test('ShellHeader is built the way the sum assumes: the pill shrinks, the c
   for (const name of ['BAR_GAP', 'BAR_SIDE_PADDING', 'INFO_HIT_SLOP', 'INFO_SIZE', 'MARK_SIZE', 'TRAILING_GAP']) assert(src.includes(name), name);
   // The trailing cluster never shrinks; the avatar's size is the mark's, with or without the "i".
   assert(/trailing:\s*\{[^}]*flexShrink:\s*0/.test(src), 'the cluster does not shrink');
-  assert(src.includes('<Avatar name={displayName} size={MARK_SIZE} />'), 'the mark is always the same size');
+  // The mark wears the manager's crest (crest app, #686); its size is still the mark's.
+  assert(src.includes('<Avatar name={displayName} crest={mine.worn} size={MARK_SIZE} />'), 'the mark is always the same size, crest and all');
   // The mark is the cluster's LAST child, after the "i".
   const cluster = src.slice(src.indexOf('<View style={styles.trailing}>'));
   assert(cluster.indexOf('testID="header-info"') > -1 && cluster.indexOf('testID="header-info"') < cluster.indexOf('accessibilityLabel="Profile"'), 'the "i" comes before the mark');
