@@ -33,6 +33,19 @@ export function parseFailOnce(seamOn: boolean, raw: string | undefined): Readonl
   return out;
 }
 
+/**
+ * DEV capture only (EXPO_PUBLIC_CAPTURE_INVITE): how the seam answers `my_league_invite`, the member's own invite code, so its
+ * LOADING look can be shot. `pending`: the read never answers (the skeleton stays up). `slow`: it answers after INVITE_SLOW_MS
+ * (so Try again can be seen to go back to loading, then to the code). Anything else, or the seam off (a production build, or no
+ * GAME_SEAM flag): null, the fixture answers at once.
+ */
+export type InviteCapture = 'pending' | 'slow';
+export const INVITE_SLOW_MS = 1500;
+export function parseInviteCapture(seamOn: boolean, raw: string | undefined): InviteCapture | null {
+  if (seamOn !== true) return null;
+  return raw === 'pending' || raw === 'slow' ? raw : null;
+}
+
 /** A counter per key: true for the first n calls of a named read (n = 1 unless `key*n`), false after (and for every other read). */
 export function createFailOnce(seamOn: boolean, raw: string | undefined): (key: string) => boolean {
   const left = new Map(parseFailOnce(seamOn, raw));

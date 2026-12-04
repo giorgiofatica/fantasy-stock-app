@@ -17,6 +17,7 @@ import {
   MY_INVITE_LOADING, fetchMyInvite, heldAfterRetry, heldFor, inviteViewFor, myInviteState, readMyInvite, type RpcResult,
 } from '../lib/game/myInvite.ts';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor } from '../lib/game/seamFixtures.ts';
+import { INVITE_SLOW_MS, parseInviteCapture } from '../lib/game/devSeamGate.ts';
 import { CODE_GLYPH_EM, CODE_SKELETON_RADIUS, INVITE_CODE_LENGTH, codeSkeletonSize, drawnScale } from '../lib/game/inviteCodeSkeleton.ts';
 import { radius } from '../constants/tokens/radius.ts';
 import { type } from '../constants/tokens/type.ts';
@@ -303,4 +304,26 @@ Deno.test('the blockers card keeps its row while loading: label plus skeleton, n
   const row = loading.slice(0, loading.indexOf(') : null;'));
   assert(row.includes('>Invite code</Text>'), 'the label stays');
   assert(row.includes('<InviteCodeSkeleton'), 'the skeleton stands where the code goes');
+});
+
+// ── DEV capture knob for the loading look (seam only) ───────────────────────────────────────────────
+
+Deno.test('EXPO_PUBLIC_CAPTURE_INVITE: pending / slow with the seam on, nothing otherwise, nothing at all in production', () => {
+  assertEquals(parseInviteCapture(true, 'pending'), 'pending');
+  assertEquals(parseInviteCapture(true, 'slow'), 'slow');
+  assertEquals(parseInviteCapture(true, undefined), null);
+  assertEquals(parseInviteCapture(true, 'ready'), null);
+  assertEquals(parseInviteCapture(false, 'pending'), null);
+  assertEquals(parseInviteCapture(false, 'slow'), null);
+  assert(INVITE_SLOW_MS >= 1000, 'long enough to be shot, and to prove Try again visibly responds');
+});
+
+Deno.test('the knob acts only in the seam, only on my_league_invite, and never on a production path', () => {
+  const calls = code('lib/game/seamCalls.ts');
+  const seam = calls.slice(calls.indexOf('export async function seamRpc'), calls.indexOf('return supabase.rpc'));
+  assert(seam.includes("name === 'my_league_invite' && CAPTURE_INVITE === 'pending'"));
+  assert(seam.includes("name === 'my_league_invite' && CAPTURE_INVITE === 'slow'"));
+  // Both sit inside `if (SEAM_ON) {`, before the real call.
+  assert(seam.indexOf('if (SEAM_ON) {') >= 0 && seam.indexOf('CAPTURE_INVITE') > seam.indexOf('if (SEAM_ON) {'));
+  assert(!code('lib/game/useMyInvite.ts').includes('CAPTURE_INVITE') && !code('lib/game/myInvite.ts').includes('CAPTURE_INVITE'), 'no production file reads the knob');
 });
