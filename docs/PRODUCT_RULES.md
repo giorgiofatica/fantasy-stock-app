@@ -1575,7 +1575,21 @@ building anything, and don't reopen a rule without him.
     - Told to him and still owed by the Planner, in the price spec: what happens to a
       claim on a rarely traded stock that has no live price yet at the Sunday opening.
     - **Not decided by this ruling:** which day the Claims report lists those claims
-      under (the board's A, Sunday, or B, Monday); it is still to be asked.
+      under (the board's A, Sunday, or B, Monday). Asked next; see the rule below.
+  - **The Claims report lists a claim under the day it happened: Sunday (A)**
+    (2026-12-05; typed in the Planner's chat on the Design Lead's board
+    `#call-hours-claims`, two whole phones side by side and a second picture of the list
+    of days opened: "A"). A: claims that fill Sunday evening are listed under Sunday
+    ("Sun, Dec 6"), the day they filled, and a week of reports runs Sunday to Thursday.
+    B (the trading day: "Mon, Dec 7", Monday to Friday) was not picked. The Design Lead
+    and the Planner recommended A: the claim line says it fills Sunday, and Activity
+    lists those buys on Sunday. No new words. On today's hours nothing changes: reports
+    run Monday to Friday.
+    - The same in both options, and not part of the choice: the claim line shows the
+      fill time the server gives, and Cancel stays until that time.
+    - For the build: the server still stores a claim under its trading day (Monday).
+      The report's day is the date of the moment that day's trading window opens, which
+      the app already reads from the server.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
