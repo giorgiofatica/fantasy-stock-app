@@ -2,64 +2,608 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "cd8b7f881366da08156a281cb1e69a2e59cf3cf5",
-    "commitShort": "cd8b7f88",
+    "commit": "b9140876aaad643400a51ee0043f3505842d7915",
+    "commitShort": "b9140876",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/claims-app",
+    "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/claims-run/deps.ts"
+        "path": "apps/mobile/app/_layout.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/_layout.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/index.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/league.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/create-league.tsx"
       },
       {
         "code": "A",
-        "path": "supabase/functions/claims-run/open-price.test.ts"
+        "path": "apps/mobile/app/crests.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/join-league.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/league-settings.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/matchup-week.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/profile.tsx"
       },
       {
         "code": "A",
-        "path": "supabase/functions/claims-run/open-price.ts"
+        "path": "apps/mobile/components/crests/CrestMark.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/components/crests/CrestReveal.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/components/crests/CrestRevealHost.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/components/crests/CrestSheet.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/components/crests/CrestsScreen.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/index.ts"
+        "path": "apps/mobile/components/game/AutoStartBlockers.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/plan.test.ts"
+        "path": "apps/mobile/components/game/ByeGame.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/plan.ts"
+        "path": "apps/mobile/components/game/DraftBlockersCard.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/run.test.ts"
+        "path": "apps/mobile/components/game/DraftBoard.tsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/refresh-market-calendar/run.ts"
+        "path": "apps/mobile/components/game/DraftLobby.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/DraftRoom.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/FinishedWeek.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/HistoryList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/InfoPopup.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/components/game/InviteCodeSkeleton.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/MatchupRoster.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/ScheduleList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/SeasonRecap.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/StandingsTable.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/home/PreDraftCard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/home/StandingsCard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/home/ThisWeekCard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/home/YourSeason.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/league/MembersSection.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/PlayerPortfolioScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/ProfileView.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/ShellHeader.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/ShellOverlay.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/Avatar.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/gn/ManagerRow.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/gn/PlayerCard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/gn/Scoreboard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/gameNight.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/Sheet.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/account/findManager.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/catalog.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/crestApi.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/crestArt.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/crestFixture.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/devCrestFixture.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/holdings.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/memberLabel.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/myCrestsStore.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/revealGate.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/revealMarks.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/revealPlacement.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/revealTimeline.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/useInlineReveal.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/useRevealSuppression.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/crests/wearRefusal.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/allMatchups.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/buildMatchupViewModel.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/devSeam.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/devSeamGate.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/history.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/game/inviteCodeSkeleton.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/game/myInvite.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/schedule.ts"
+      },
+      {
+        "code": "UU",
+        "path": "apps/mobile/lib/game/seamCalls.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/seamFixtures.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/seasonRecap.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/standings.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useAllMatchups.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useDraftAutoStart.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useDraftRoom.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useLeaveLeague.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useMatchup.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/game/useMyInvite.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useSeasonRecap.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/buildHomeViewModel.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/preDraftRead.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/useHomeLeague.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/yourSeason.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/playerPortfolio.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/portfolioLedger.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/code-label-and-intro-cards.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/create-league-done.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/tests-deno/crests.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/dev-env-gate.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-leave-league.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-night-primitives.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-schedule.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/gn-w4-draft.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/home-game-night.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/league-game-night.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/league-settings-commissioner-and-codes.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/manager-row.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/matchup-league-key.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/matchup-no-race.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/matchup-unpriced.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/tests-deno/my-invite.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/onboarding-game-night.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/player-card-model.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/reconfirm-invite-state.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/season-recap.test.ts"
+      },
+      {
+        "code": "UU",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "M",
+        "path": "docs/architecture/db-snapshot.json"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/market-hours.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/market-hours.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/trading-calendar.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/trading-calendar.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/week-run-summary.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/week-run-summary.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-select.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-select.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-window-replay.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-window.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/week-window.testkit.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-window.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/draft-order-notify/plan.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/preview-league/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/preview-league/inviter.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/preview-league/shape.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/process-week-results/week-closed.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/process-week-results/week-closed.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-end/close.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-end/close.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-end/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/plan.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261221000000_personal_invites.sql"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/deferred/20261222000000_recruiter_switch_on.sql"
+      },
+      {
+        "code": "M",
+        "path": "supabase/migrations/deferred/README.md"
       }
     ],
-    "timestamp": "2026-12-02T20:32:27Z",
-    "sourceHash": "sha256:7526cb08b7d17a07c343430ce27646b12dd73b0dd9b66871432e3152ef3e8b0f",
+    "timestamp": "2026-12-05T13:05:36Z",
+    "sourceHash": "sha256:6ad676b76b727577fd7a46921678430819976f3a243586f2a130d39b3b740caf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-01T06:26:38Z",
-    "ageHours": 38.1,
-    "ageDays": 1.6,
+    "capturedAt": "2026-12-03T20:32:04Z",
+    "ageHours": 40.6,
+    "ageDays": 1.7,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164",
+    "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 186,
-      "tables": 52,
-      "cronJobs": 17
+      "functions": 196,
+      "tables": 56,
+      "cronJobs": 20
     }
   },
   "layers": [
@@ -358,6 +902,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "25 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "process-week-results",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "25 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.process-weekly-matchups-window",
+      "label": "process-weekly-matchups-window",
+      "sublabel": "25 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 108
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "8,18,28,38,48,58 * * * *",
         "active": true,
         "username": "postgres",
@@ -560,6 +1132,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "5 0,1 * * 6",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-end",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 0,1 * * 6",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-end-window",
+      "label": "snapshot-week-end-window",
+      "sublabel": "5 0,1 * * 6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 92
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "35 14 * * 1,2",
         "active": true,
         "username": "postgres",
@@ -586,6 +1186,34 @@
       "source": {
         "path": "supabase/migrations/20261108000000_cron_explicit_timeouts.sql",
         "line": 114
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "5 1,2 * * 1,2",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-start",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 1,2 * * 1,2",
+        "definedIn": [
+          "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-start-window",
+      "label": "snapshot-week-start-window",
+      "sublabel": "5 1,2 * * 1,2",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261220000001_weekly_cron_window_firings.sql",
+        "line": 76
       }
     },
     {
@@ -1050,7 +1678,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 136
+        "lines": 163
       },
       "db": null,
       "declared": null,
@@ -1083,7 +1711,8 @@
           "season-transition.ts",
           "user-score.ts",
           "waiver-reset.ts",
-          "week-advance.ts"
+          "week-advance.ts",
+          "week-closed.ts"
         ],
         "tests": [
           "grouping.test.ts",
@@ -1094,7 +1723,8 @@
           "season-completion.test.ts",
           "season-transition.test.ts",
           "user-score.test.ts",
-          "week-advance.test.ts"
+          "week-advance.test.ts",
+          "week-closed.test.ts"
         ],
         "envVars": [
           "ALPACA_API_KEY",
@@ -1103,7 +1733,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1273
+        "lines": 1333
       },
       "db": null,
       "declared": null,
@@ -1116,7 +1746,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/process-week-results/index.ts",
-        "line": 396
+        "line": 398
       }
     },
     {
@@ -1224,7 +1854,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 702
+        "lines": 670
       },
       "db": null,
       "declared": null,
@@ -1237,7 +1867,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/record-trade/index.ts",
-        "line": 337
+        "line": 303
       }
     },
     {
@@ -1328,7 +1958,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 683
+        "lines": 725
       },
       "db": null,
       "declared": null,
@@ -1341,7 +1971,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/snapshot-week-end/index.ts",
-        "line": 237
+        "line": 218
       }
     },
     {
@@ -1366,7 +1996,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 931
+        "lines": 944
       },
       "db": null,
       "declared": null,
@@ -1379,7 +2009,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/snapshot-week-start/index.ts",
-        "line": 403
+        "line": 388
       }
     },
     {
@@ -2039,6 +2669,25 @@
       "kind": "edge-module",
       "source": {
         "path": "supabase/functions/process-week-results/week-advance.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "module",
+      "facts": {
+        "hasTests": true
+      },
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "mod.process-week-results/week-closed",
+      "label": "week-closed.ts",
+      "sublabel": "process-week-results",
+      "kind": "edge-module",
+      "source": {
+        "path": "supabase/functions/process-week-results/week-closed.ts",
         "line": 1
       }
     },
@@ -3302,6 +3951,129 @@
       "layer": "db",
       "facts": {},
       "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:221"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._join_code_client_reset",
+      "label": "_join_code_client_reset()",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 221
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:328"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._join_code_resolve",
+      "label": "_join_code_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 328
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:125"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._join_code_unique_across",
+      "label": "_join_code_unique_across()",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 125
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
         "grants": [
@@ -3509,10 +4281,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261115000003_run_it_back_rpcs.sql:35"
+          "supabase/migrations/20261115000003_run_it_back_rpcs.sql:35",
+          "supabase/migrations/20261221000000_personal_invites.sql:290"
         ],
-        "latestDefinition": "supabase/migrations/20261115000003_run_it_back_rpcs.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -3522,8 +4295,8 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261115000003_run_it_back_rpcs.sql",
-        "line": 35
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 290
       }
     },
     {
@@ -4250,10 +5023,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:497",
-          "supabase/migrations/20261212300000_claims_order.sql:357"
+          "supabase/migrations/20261212300000_claims_order.sql:357",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:208"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -4263,8 +5037,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 357
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 208
       }
     },
     {
@@ -4670,10 +5444,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:606"
+          "supabase/migrations/20261211000000_claims.sql:606",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:376"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -4683,8 +5458,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 606
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 376
       }
     },
     {
@@ -4718,10 +5493,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:550"
+          "supabase/migrations/20261211000000_claims.sql:550",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:349"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -4731,8 +5507,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 550
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 349
       }
     },
     {
@@ -5053,10 +5829,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113"
+          "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113",
+          "supabase/migrations/20261221000000_personal_invites.sql:891"
         ],
-        "latestDefinition": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -5066,8 +5843,56 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql",
-        "line": 113
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 891
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:1035"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.crests_awardable",
+      "label": "crests_awardable()",
+      "sublabel": "SECURITY DEFINER · authenticated",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 1035
       }
     },
     {
@@ -7985,10 +8810,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261124000000_invite_preview.sql:112",
-          "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:149"
+          "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:149",
+          "supabase/migrations/20261221000000_personal_invites.sql:722"
         ],
-        "latestDefinition": "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -7998,8 +8824,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql",
-        "line": 149
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 722
       }
     },
     {
@@ -8189,10 +9015,11 @@
           "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:31",
           "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:68",
           "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:38",
-          "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:275"
+          "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:275",
+          "supabase/migrations/20261221000000_personal_invites.sql:432"
         ],
-        "latestDefinition": "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql",
-        "redefinitions": 6
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 7
       },
       "drift": [],
       "annotation": "EXECUTE is service_role only, which is the correct shape: the client never calls it, the join-league edge function does, and that function passes the JWT-verified user id rather than anything from the request body. An earlier version was authenticated-callable with a forgeable p_user_id.",
@@ -8202,8 +9029,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql",
-        "line": 275
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 432
       }
     },
     {
@@ -8697,10 +9524,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261005000002_market_calendar.sql:160"
+          "supabase/migrations/20261005000002_market_calendar.sql:160",
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:343"
         ],
-        "latestDefinition": "supabase/migrations/20261005000002_market_calendar.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 2
       },
       "drift": [
         {
@@ -8718,8 +9546,104 @@
       "sublabel": "authenticated, service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261005000002_market_calendar.sql",
-        "line": 160
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 343
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:857"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.member_invite_resolve",
+      "label": "member_invite_resolve(p_code text)",
+      "sublabel": "SECURITY DEFINER · service_role",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 857
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261221000000_personal_invites.sql:361"
+        ],
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.my_league_invite",
+      "label": "my_league_invite(p_league_id uuid)",
+      "sublabel": "SECURITY DEFINER · authenticated",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 361
       }
     },
     {
@@ -8987,10 +9911,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:331",
-          "supabase/migrations/20261212300000_claims_order.sql:212"
+          "supabase/migrations/20261212300000_claims_order.sql:212",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:62"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -9000,8 +9925,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 212
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 62
       }
     },
     {
@@ -9757,10 +10682,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261212300000_claims_order.sql:431"
+          "supabase/migrations/20261212300000_claims_order.sql:431",
+          "supabase/migrations/20261219000000_claims_on_instants.sql:273"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -9770,8 +10696,8 @@
       "sublabel": "SECURITY DEFINER · authenticated",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 431
+        "path": "supabase/migrations/20261219000000_claims_on_instants.sql",
+        "line": 273
       }
     },
     {
@@ -10385,10 +11311,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261125000006_take_over_team.sql:458"
+          "supabase/migrations/20261125000006_take_over_team.sql:458",
+          "supabase/migrations/20261221000000_personal_invites.sql:603"
         ],
-        "latestDefinition": "supabase/migrations/20261125000006_take_over_team.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261221000000_personal_invites.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -10398,8 +11325,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261125000006_take_over_team.sql",
-        "line": 458
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 603
       }
     },
     {
@@ -10489,6 +11416,221 @@
       "source": {
         "path": "supabase/migrations/20261125000006_take_over_team.sql",
         "line": 424
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261220000000_trading_calendar_windows.sql:47"
+        ],
+        "latestDefinition": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.trading_calendar_windows",
+      "label": "trading_calendar_windows()",
+      "sublabel": "service_role",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
+        "line": 47
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:124"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.trading_schedule_in_force_touch",
+      "label": "trading_schedule_in_force_touch()",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 124
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:164"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.trading_window_bounds",
+      "label": "trading_window_bounds(p_day date)",
+      "sublabel": "authenticated, service_role",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 164
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "authenticated=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": true,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql:203"
+        ],
+        "latestDefinition": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "redefinitions": 1
+      },
+      "drift": [
+        {
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.trading_window_status",
+      "label": "trading_window_status(p_now timestamp with time zone)",
+      "sublabel": "authenticated, service_role",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 203
       }
     },
     {
@@ -11987,6 +13129,40 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
+        "policies": []
+      },
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261221000000_personal_invites.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "tbl.league_invite_credits",
+      "label": "league_invite_credits",
+      "sublabel": "RLS · 0 policies",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 96
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
         "policies": [
           {
             "name": "league_invites_insert_commissioner",
@@ -12028,6 +13204,40 @@
       "source": {
         "path": "supabase/migrations/20250818225829_create_leagues.sql",
         "line": 25
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261221000000_personal_invites.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "tbl.league_member_invites",
+      "label": "league_member_invites",
+      "sublabel": "RLS · 0 policies",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261221000000_personal_invites.sql",
+        "line": 79
       }
     },
     {
@@ -12965,6 +14175,98 @@
         "rlsForced": false,
         "policies": [
           {
+            "name": "trading_schedule_in_force_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "tbl.trading_schedule_in_force",
+      "label": "trading_schedule_in_force",
+      "sublabel": "RLS · 1 policy",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 106
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
+            "name": "trading_schedules_select_authenticated",
+            "roles": [
+              "authenticated"
+            ],
+            "using": "true",
+            "command": "SELECT",
+            "withCheck": null,
+            "permissive": true
+          }
+        ]
+      },
+      "declared": {
+        "touchedBy": [
+          "supabase/migrations/20261218000000_trading_schedule_switch.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [
+        {
+          "field": "policy_roles",
+          "groupKey": "authenticated-role-policies-ungated",
+          "declared": "n/a",
+          "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+          "severity": "medium",
+          "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "tbl.trading_schedules",
+      "label": "trading_schedules",
+      "sublabel": "RLS · 1 policy",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261218000000_trading_schedule_switch.sql",
+        "line": 75
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": [
+          {
             "name": "Users can insert own profile",
             "roles": [
               "PUBLIC"
@@ -13340,6 +14642,23 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.crests.crestApi",
+      "label": "crestApi.ts",
+      "sublabel": "mobile/lib/crests/crestApi.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.game.DraftRoom",
       "label": "DraftRoom.tsx",
       "sublabel": "mobile/components/game/DraftRoom.tsx",
@@ -13635,6 +14954,23 @@
       "kind": "client-screen",
       "source": {
         "path": "apps/mobile/lib/game/useMemberSnapshots.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.game.useMyInvite",
+      "label": "useMyInvite.ts",
+      "sublabel": "mobile/lib/game/useMyInvite.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/game/useMyInvite.ts",
         "line": 1
       }
     },
@@ -14878,6 +16214,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.process-weekly-matchups-window->fn.process-week-results",
+      "from": "cron.process-weekly-matchups-window",
+      "to": "fn.process-week-results",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.rank_top_movers->fn.rank-top-movers",
       "from": "cron.rank_top_movers",
       "to": "fn.rank-top-movers",
@@ -14938,6 +16286,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.snapshot-week-end-window->fn.snapshot-week-end",
+      "from": "cron.snapshot-week-end-window",
+      "to": "fn.snapshot-week-end",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.snapshot-week-start->fn.snapshot-week-start",
       "from": "cron.snapshot-week-start",
       "to": "fn.snapshot-week-start",
@@ -14945,6 +16305,18 @@
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
         "supabase/migrations/20261108000000_cron_explicit_timeouts.sql:114"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.snapshot-week-start-window->fn.snapshot-week-start",
+      "from": "cron.snapshot-week-start-window",
+      "to": "fn.snapshot-week-start",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76"
       ]
     },
     {
@@ -15867,6 +17239,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.preview-league->pg.member_invite_resolve",
+      "from": "fn.preview-league",
+      "to": "pg.member_invite_resolve",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('member_invite_resolve')",
+      "callSites": [
+        "supabase/functions/preview-league/index.ts:108"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.preview-league->tbl.league_invites",
       "from": "fn.preview-league",
       "to": "tbl.league_invites",
@@ -15876,7 +17260,7 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:86"
+        "supabase/functions/preview-league/index.ts:92"
       ]
     },
     {
@@ -15892,8 +17276,8 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:102",
-        "supabase/functions/preview-league/index.ts:106"
+        "supabase/functions/preview-league/index.ts:130",
+        "supabase/functions/preview-league/index.ts:135"
       ]
     },
     {
@@ -15908,8 +17292,9 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/preview-league/index.ts:79",
-        "supabase/functions/preview-league/index.ts:89"
+        "supabase/functions/preview-league/index.ts:114",
+        "supabase/functions/preview-league/index.ts:83",
+        "supabase/functions/preview-league/index.ts:96"
       ]
     },
     {
@@ -15924,7 +17309,7 @@
         "username"
       ],
       "callSites": [
-        "supabase/functions/preview-league/inviter.ts:36"
+        "supabase/functions/preview-league/inviter.ts:38"
       ]
     },
     {
@@ -16050,6 +17435,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.process-week-results->mod.process-week-results/week-closed",
+      "from": "fn.process-week-results",
+      "to": "mod.process-week-results/week-closed",
+      "protocol": "esm-import",
+      "payload": "import from './week-closed.ts'",
+      "callSites": [
+        "supabase/functions/process-week-results/index.ts"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.process-week-results->pg.complete_league_season",
       "from": "fn.process-week-results",
       "to": "pg.complete_league_season",
@@ -16068,7 +17465,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('league_standings_ranked')",
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:146"
+        "supabase/functions/process-week-results/index.ts:148"
       ]
     },
     {
@@ -16092,7 +17489,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('start_league_playoffs')",
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:177"
+        "supabase/functions/process-week-results/index.ts:179"
       ]
     },
     {
@@ -16148,7 +17545,7 @@
         "user_id, symbol, entry_price, quantity"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:681"
+        "supabase/functions/process-week-results/index.ts:717"
       ]
     },
     {
@@ -16163,7 +17560,7 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1112"
+        "supabase/functions/process-week-results/index.ts:1148"
       ]
     },
     {
@@ -16176,7 +17573,7 @@
       "payload": ".from('league_standings').insert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1136"
+        "supabase/functions/process-week-results/index.ts:1172"
       ]
     },
     {
@@ -16189,7 +17586,7 @@
       "payload": ".from('league_standings').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1121"
+        "supabase/functions/process-week-results/index.ts:1157"
       ]
     },
     {
@@ -16207,8 +17604,8 @@
         "id, season_status, current_week, num_weeks, playoff_teams"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:270",
-        "supabase/functions/process-week-results/index.ts:351",
+        "supabase/functions/process-week-results/index.ts:272",
+        "supabase/functions/process-week-results/index.ts:353",
         "supabase/functions/process-week-results/season-completion.ts:173",
         "supabase/functions/process-week-results/week-advance.ts:140",
         "supabase/functions/process-week-results/week-advance.ts:410"
@@ -16244,11 +17641,11 @@
         "week_end"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:152",
-        "supabase/functions/process-week-results/index.ts:241",
-        "supabase/functions/process-week-results/index.ts:287",
-        "supabase/functions/process-week-results/index.ts:367",
-        "supabase/functions/process-week-results/index.ts:489",
+        "supabase/functions/process-week-results/index.ts:154",
+        "supabase/functions/process-week-results/index.ts:243",
+        "supabase/functions/process-week-results/index.ts:289",
+        "supabase/functions/process-week-results/index.ts:369",
+        "supabase/functions/process-week-results/index.ts:491",
         "supabase/functions/process-week-results/season-completion.ts:192",
         "supabase/functions/process-week-results/week-advance.ts:158"
       ]
@@ -16263,8 +17660,8 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1056",
-        "supabase/functions/process-week-results/index.ts:223"
+        "supabase/functions/process-week-results/index.ts:1092",
+        "supabase/functions/process-week-results/index.ts:225"
       ]
     },
     {
@@ -16279,8 +17676,8 @@
         "user_id, symbol, action, quantity, price, created_at"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:652",
-        "supabase/functions/process-week-results/index.ts:694"
+        "supabase/functions/process-week-results/index.ts:688",
+        "supabase/functions/process-week-results/index.ts:730"
       ]
     },
     {
@@ -16295,7 +17692,7 @@
         "user_id, symbol, quantity, week_start_price, week_end_price, entered_mid_week"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:594"
+        "supabase/functions/process-week-results/index.ts:630"
       ]
     },
     {
@@ -16531,8 +17928,8 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('check_and_bump_rate_limit')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:210",
-        "supabase/functions/record-trade/index.ts:213",
+        "supabase/functions/record-trade/index.ts:176",
+        "supabase/functions/record-trade/index.ts:179",
         "supabase/functions/record-trade/preview-gate.ts:72"
       ]
     },
@@ -16557,7 +17954,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_watchlist')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:555"
+        "supabase/functions/record-trade/index.ts:522"
       ]
     },
     {
@@ -16569,7 +17966,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:676"
+        "supabase/functions/record-trade/index.ts:644"
       ]
     },
     {
@@ -16584,7 +17981,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:285"
+        "supabase/functions/record-trade/index.ts:251"
       ]
     },
     {
@@ -16599,7 +17996,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:310"
+        "supabase/functions/record-trade/index.ts:276"
       ]
     },
     {
@@ -16614,7 +18011,7 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:477"
+        "supabase/functions/record-trade/index.ts:444"
       ]
     },
     {
@@ -16627,38 +18024,8 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:274",
-        "supabase/functions/record-trade/index.ts:461"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.record-trade->tbl.market_calendar",
-      "from": "fn.record-trade",
-      "to": "tbl.market_calendar",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar').select('session_date, open_et, close_et')",
-      "columns": [
-        "session_date, open_et, close_et"
-      ],
-      "callSites": [
-        "supabase/functions/record-trade/index.ts:190"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.record-trade->tbl.market_calendar_coverage",
-      "from": "fn.record-trade",
-      "to": "tbl.market_calendar_coverage",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
-      "columns": [
-        "covered_from, covered_through"
-      ],
-      "callSites": [
-        "supabase/functions/record-trade/index.ts:189"
+        "supabase/functions/record-trade/index.ts:240",
+        "supabase/functions/record-trade/index.ts:428"
       ]
     },
     {
@@ -16673,7 +18040,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:238"
+        "supabase/functions/record-trade/index.ts:204"
       ]
     },
     {
@@ -16689,7 +18056,7 @@
         "symbol, is_draftable"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:635",
+        "supabase/functions/record-trade/index.ts:602",
         "supabase/functions/record-trade/preview-gate.ts:102",
         "supabase/functions/record-trade/preview-gate.ts:122"
       ]
@@ -16706,7 +18073,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:294"
+        "supabase/functions/record-trade/index.ts:260"
       ]
     },
     {
@@ -16863,7 +18230,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('schedule_snapshot_retry')",
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:129"
+        "supabase/functions/snapshot-week-end/index.ts:110"
       ]
     },
     {
@@ -16919,7 +18286,7 @@
         "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:447"
+        "supabase/functions/snapshot-week-end/index.ts:433"
       ]
     },
     {
@@ -16934,37 +18301,7 @@
         "id, current_week, num_weeks, season_status, draft_status"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:316"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.snapshot-week-end->tbl.market_calendar",
-      "from": "fn.snapshot-week-end",
-      "to": "tbl.market_calendar",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar').select('session_date, open_et, close_et')",
-      "columns": [
-        "session_date, open_et, close_et"
-      ],
-      "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:96"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.snapshot-week-end->tbl.market_calendar_coverage",
-      "from": "fn.snapshot-week-end",
-      "to": "tbl.market_calendar_coverage",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
-      "columns": [
-        "covered_from, covered_through"
-      ],
-      "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:97"
+        "supabase/functions/snapshot-week-end/index.ts:297"
       ]
     },
     {
@@ -16980,8 +18317,21 @@
         "team1_user_id, team2_user_id, team1_gain, week_start, week_end, created_at"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:220",
-        "supabase/functions/snapshot-week-end/index.ts:376"
+        "supabase/functions/snapshot-week-end/index.ts:201",
+        "supabase/functions/snapshot-week-end/index.ts:360"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.snapshot-week-end->tbl.matchups#update",
+      "from": "fn.snapshot-week-end",
+      "to": "tbl.matchups",
+      "protocol": "postgrest-update",
+      "payload": ".from('matchups').update()",
+      "columns": [],
+      "callSites": [
+        "supabase/functions/snapshot-week-end/index.ts:557"
       ]
     },
     {
@@ -16996,7 +18346,7 @@
         "${cols}, id"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:193"
+        "supabase/functions/snapshot-week-end/index.ts:174"
       ]
     },
     {
@@ -17011,7 +18361,7 @@
         "id, user_id, symbol, quantity, week_start_price, week_end_price"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:442"
+        "supabase/functions/snapshot-week-end/index.ts:428"
       ]
     },
     {
@@ -17024,7 +18374,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:609"
+        "supabase/functions/snapshot-week-end/index.ts:651"
       ]
     },
     {
@@ -17037,7 +18387,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:624"
+        "supabase/functions/snapshot-week-end/index.ts:666"
       ]
     },
     {
@@ -17073,7 +18423,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('schedule_snapshot_retry')",
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:157"
+        "supabase/functions/snapshot-week-start/index.ts:137"
       ]
     },
     {
@@ -17129,7 +18479,7 @@
         "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:661"
+        "supabase/functions/snapshot-week-start/index.ts:651"
       ]
     },
     {
@@ -17145,38 +18495,8 @@
         "id, name, current_week, num_weeks, season_status, draft_status"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:272",
-        "supabase/functions/snapshot-week-start/index.ts:493"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.snapshot-week-start->tbl.market_calendar",
-      "from": "fn.snapshot-week-start",
-      "to": "tbl.market_calendar",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar').select('session_date, open_et, close_et')",
-      "columns": [
-        "session_date, open_et, close_et"
-      ],
-      "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:124"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.snapshot-week-start->tbl.market_calendar_coverage",
-      "from": "fn.snapshot-week-start",
-      "to": "tbl.market_calendar_coverage",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar_coverage').select('covered_from, covered_through')",
-      "columns": [
-        "covered_from, covered_through"
-      ],
-      "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:125"
+        "supabase/functions/snapshot-week-start/index.ts:252",
+        "supabase/functions/snapshot-week-start/index.ts:478"
       ]
     },
     {
@@ -17192,8 +18512,8 @@
         "team1_user_id, team2_user_id, team1_gain, week_start, week_end, created_at"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:239",
-        "supabase/functions/snapshot-week-start/index.ts:583"
+        "supabase/functions/snapshot-week-start/index.ts:219",
+        "supabase/functions/snapshot-week-start/index.ts:571"
       ]
     },
     {
@@ -17206,7 +18526,7 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:707"
+        "supabase/functions/snapshot-week-start/index.ts:697"
       ]
     },
     {
@@ -17221,7 +18541,7 @@
         "${cols}, id"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:212"
+        "supabase/functions/snapshot-week-start/index.ts:192"
       ]
     },
     {
@@ -17237,8 +18557,8 @@
         "user_id, symbol, week_end_price"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:320",
-        "supabase/functions/snapshot-week-start/index.ts:671"
+        "supabase/functions/snapshot-week-start/index.ts:305",
+        "supabase/functions/snapshot-week-start/index.ts:661"
       ]
     },
     {
@@ -17251,7 +18571,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:357"
+        "supabase/functions/snapshot-week-start/index.ts:342"
       ]
     },
     {
@@ -17264,7 +18584,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:858"
+        "supabase/functions/snapshot-week-start/index.ts:871"
       ]
     },
     {
@@ -18013,6 +19333,87 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg._join_code_resolve->tbl.league_invites",
+      "from": "pg._join_code_resolve",
+      "to": "tbl.league_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:340"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._join_code_resolve->tbl.league_member_invites",
+      "from": "pg._join_code_resolve",
+      "to": "tbl.league_member_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_member_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:345"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._join_code_resolve->tbl.leagues",
+      "from": "pg._join_code_resolve",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:335"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._join_code_unique_across->tbl.league_invites",
+      "from": "pg._join_code_unique_across",
+      "to": "tbl.league_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:160",
+        "supabase/migrations/20261221000000_personal_invites.sql:182"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._join_code_unique_across->tbl.league_member_invites",
+      "from": "pg._join_code_unique_across",
+      "to": "tbl.league_member_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_member_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:161",
+        "supabase/migrations/20261221000000_personal_invites.sql:186"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._join_code_unique_across->tbl.leagues",
+      "from": "pg._join_code_unique_across",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:159",
+        "supabase/migrations/20261221000000_personal_invites.sql:178"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg._league_membership_window->tbl.league_draft_order_meta",
       "from": "pg._league_membership_window",
       "to": "tbl.league_draft_order_meta",
@@ -18190,7 +19591,21 @@
       "payload": "SELECT league_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261115000003_run_it_back_rpcs.sql:49"
+        "supabase/migrations/20261115000003_run_it_back_rpcs.sql:49",
+        "supabase/migrations/20261221000000_personal_invites.sql:304"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._renewal_invite_code->tbl.league_member_invites",
+      "from": "pg._renewal_invite_code",
+      "to": "tbl.league_member_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_member_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:305"
       ]
     },
     {
@@ -18203,7 +19618,8 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261115000003_run_it_back_rpcs.sql:48"
+        "supabase/migrations/20261115000003_run_it_back_rpcs.sql:48",
+        "supabase/migrations/20261221000000_personal_invites.sql:303"
       ]
     },
     {
@@ -18915,7 +20331,10 @@
         "supabase/migrations/20261211000000_claims.sql:534",
         "supabase/migrations/20261212300000_claims_order.sql:388",
         "supabase/migrations/20261212300000_claims_order.sql:394",
-        "supabase/migrations/20261212300000_claims_order.sql:408"
+        "supabase/migrations/20261212300000_claims_order.sql:408",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:239",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:245",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:262"
       ]
     },
     {
@@ -18929,7 +20348,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:514",
-        "supabase/migrations/20261212300000_claims_order.sql:382"
+        "supabase/migrations/20261212300000_claims_order.sql:382",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:233"
       ]
     },
     {
@@ -19065,7 +20485,8 @@
       "payload": "SELECT claims (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:623"
+        "supabase/migrations/20261211000000_claims.sql:623",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:395"
       ]
     },
     {
@@ -19078,7 +20499,8 @@
       "payload": "SELECT claims_runs (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:620"
+        "supabase/migrations/20261211000000_claims.sql:620",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:392"
       ]
     },
     {
@@ -19091,7 +20513,8 @@
       "payload": "SELECT claims (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:563"
+        "supabase/migrations/20261211000000_claims.sql:563",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:364"
       ]
     },
     {
@@ -19104,7 +20527,8 @@
       "payload": "SELECT claims_runs (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:565"
+        "supabase/migrations/20261211000000_claims.sql:565",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:366"
       ]
     },
     {
@@ -19583,7 +21007,10 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:140",
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:146"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:146",
+        "supabase/migrations/20261221000000_personal_invites.sql:920",
+        "supabase/migrations/20261221000000_personal_invites.sql:926",
+        "supabase/migrations/20261221000000_personal_invites.sql:944"
       ]
     },
     {
@@ -19598,7 +21025,10 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:153",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:160",
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
+        "supabase/migrations/20261221000000_personal_invites.sql:958",
+        "supabase/migrations/20261221000000_personal_invites.sql:965",
+        "supabase/migrations/20261221000000_personal_invites.sql:982"
       ]
     },
     {
@@ -19611,7 +21041,8 @@
       "payload": "DELETE crest_award_requests (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:177",
+        "supabase/migrations/20261221000000_personal_invites.sql:982"
       ]
     },
     {
@@ -19624,7 +21055,8 @@
       "payload": "SELECT crest_backfill (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:128"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:128",
+        "supabase/migrations/20261221000000_personal_invites.sql:908"
       ]
     },
     {
@@ -19638,7 +21070,10 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:139",
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:145"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:145",
+        "supabase/migrations/20261221000000_personal_invites.sql:919",
+        "supabase/migrations/20261221000000_personal_invites.sql:925",
+        "supabase/migrations/20261221000000_personal_invites.sql:945"
       ]
     },
     {
@@ -19651,7 +21086,9 @@
       "payload": "INSERT crest_holdings (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:136"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:136",
+        "supabase/migrations/20261221000000_personal_invites.sql:916",
+        "supabase/migrations/20261221000000_personal_invites.sql:937"
       ]
     },
     {
@@ -19666,7 +21103,10 @@
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:157",
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:164",
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:204"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:204",
+        "supabase/migrations/20261221000000_personal_invites.sql:1009",
+        "supabase/migrations/20261221000000_personal_invites.sql:962",
+        "supabase/migrations/20261221000000_personal_invites.sql:969"
       ]
     },
     {
@@ -19680,7 +21120,35 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:184",
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:195"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:195",
+        "supabase/migrations/20261221000000_personal_invites.sql:1000",
+        "supabase/migrations/20261221000000_personal_invites.sql:989"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.crests",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.crests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:943"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crest_award_sweep->tbl.league_invite_credits",
+      "from": "pg.crest_award_sweep",
+      "to": "tbl.league_invite_credits",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_invite_credits (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:940"
       ]
     },
     {
@@ -19693,7 +21161,9 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:156"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:156",
+        "supabase/migrations/20261221000000_personal_invites.sql:942",
+        "supabase/migrations/20261221000000_personal_invites.sql:961"
       ]
     },
     {
@@ -19706,7 +21176,21 @@
       "payload": "SELECT user_profiles (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:138"
+        "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:138",
+        "supabase/migrations/20261221000000_personal_invites.sql:918"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.crests_awardable->tbl.crests",
+      "from": "pg.crests_awardable",
+      "to": "tbl.crests",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT crests (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:1038"
       ]
     },
     {
@@ -21799,7 +23283,10 @@
         "supabase/migrations/20261124000000_invite_preview.sql:151",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:182",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:186",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:188"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:188",
+        "supabase/migrations/20261221000000_personal_invites.sql:757",
+        "supabase/migrations/20261221000000_personal_invites.sql:761",
+        "supabase/migrations/20261221000000_personal_invites.sql:763"
       ]
     },
     {
@@ -21813,7 +23300,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:145",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:182"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:182",
+        "supabase/migrations/20261221000000_personal_invites.sql:757"
       ]
     },
     {
@@ -21831,7 +23319,10 @@
         "supabase/migrations/20261124000000_invite_preview.sql:188",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:193",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:201",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:226"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:226",
+        "supabase/migrations/20261221000000_personal_invites.sql:768",
+        "supabase/migrations/20261221000000_personal_invites.sql:776",
+        "supabase/migrations/20261221000000_personal_invites.sql:814"
       ]
     },
     {
@@ -21845,7 +23336,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:178",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:215"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:215",
+        "supabase/migrations/20261221000000_personal_invites.sql:794"
       ]
     },
     {
@@ -21859,7 +23351,9 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:208",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:246"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:246",
+        "supabase/migrations/20261221000000_personal_invites.sql:802",
+        "supabase/migrations/20261221000000_personal_invites.sql:835"
       ]
     },
     {
@@ -21875,7 +23369,10 @@
         "supabase/migrations/20261124000000_invite_preview.sql:175",
         "supabase/migrations/20261124000000_invite_preview.sql:181",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:212",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:219"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:219",
+        "supabase/migrations/20261221000000_personal_invites.sql:791",
+        "supabase/migrations/20261221000000_personal_invites.sql:798",
+        "supabase/migrations/20261221000000_personal_invites.sql:806"
       ]
     },
     {
@@ -21889,7 +23386,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261124000000_invite_preview.sql:198",
-        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:236"
+        "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:236",
+        "supabase/migrations/20261221000000_personal_invites.sql:825"
       ]
     },
     {
@@ -21921,6 +23419,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.join_league_by_code->tbl.league_invite_credits#insert",
+      "from": "pg.join_league_by_code",
+      "to": "tbl.league_invite_credits",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT league_invite_credits (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:525"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.join_league_by_code->tbl.league_invites",
       "from": "pg.join_league_by_code",
       "to": "tbl.league_invites",
@@ -21933,7 +23444,8 @@
         "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:42",
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:79",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:49",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:287"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:287",
+        "supabase/migrations/20261221000000_personal_invites.sql:451"
       ]
     },
     {
@@ -21951,7 +23463,8 @@
         "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:91",
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:132",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:103",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341",
+        "supabase/migrations/20261221000000_personal_invites.sql:530"
       ]
     },
     {
@@ -21975,7 +23488,10 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:75",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:94",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:313",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:332"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:332",
+        "supabase/migrations/20261221000000_personal_invites.sql:473",
+        "supabase/migrations/20261221000000_personal_invites.sql:490",
+        "supabase/migrations/20261221000000_personal_invites.sql:509"
       ]
     },
     {
@@ -21993,7 +23509,8 @@
         "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:87",
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:128",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:99",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337",
+        "supabase/migrations/20261221000000_personal_invites.sql:514"
       ]
     },
     {
@@ -22010,7 +23527,9 @@
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:136",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:107",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:350",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366",
+        "supabase/migrations/20261221000000_personal_invites.sql:539",
+        "supabase/migrations/20261221000000_personal_invites.sql:555"
       ]
     },
     {
@@ -22027,7 +23546,9 @@
         "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:136",
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:107",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:350",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:366",
+        "supabase/migrations/20261221000000_personal_invites.sql:539",
+        "supabase/migrations/20261221000000_personal_invites.sql:555"
       ]
     },
     {
@@ -22057,7 +23578,9 @@
         "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:63",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:285",
         "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:292",
-        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:301"
+        "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:301",
+        "supabase/migrations/20261221000000_personal_invites.sql:460",
+        "supabase/migrations/20261221000000_personal_invites.sql:467"
       ]
     },
     {
@@ -22393,6 +23916,85 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.member_invite_resolve->tbl.league_members",
+      "from": "pg.member_invite_resolve",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:866"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.my_league_invite->tbl.account_deletions",
+      "from": "pg.my_league_invite",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:383"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.my_league_invite->tbl.league_member_invites",
+      "from": "pg.my_league_invite",
+      "to": "tbl.league_member_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_member_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:387",
+        "supabase/migrations/20261221000000_personal_invites.sql:410"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.my_league_invite->tbl.league_member_invites#insert",
+      "from": "pg.my_league_invite",
+      "to": "tbl.league_member_invites",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT league_member_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:398"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.my_league_invite->tbl.league_members",
+      "from": "pg.my_league_invite",
+      "to": "tbl.league_members",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_members (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:375"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.my_league_invite->tbl.user_profiles",
+      "from": "pg.my_league_invite",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:382"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.note_draft_bounded->tbl.draft_stalls#insert",
       "from": "pg.note_draft_bounded",
       "to": "tbl.draft_stalls",
@@ -22606,7 +24208,10 @@
         "supabase/migrations/20261211000000_claims.sql:464",
         "supabase/migrations/20261212300000_claims_order.sql:296",
         "supabase/migrations/20261212300000_claims_order.sql:300",
-        "supabase/migrations/20261212300000_claims_order.sql:336"
+        "supabase/migrations/20261212300000_claims_order.sql:336",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:148",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:152",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:188"
       ]
     },
     {
@@ -22620,7 +24225,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:439",
-        "supabase/migrations/20261212300000_claims_order.sql:314"
+        "supabase/migrations/20261212300000_claims_order.sql:314",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:166"
       ]
     },
     {
@@ -22634,7 +24240,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:363",
-        "supabase/migrations/20261212300000_claims_order.sql:244"
+        "supabase/migrations/20261212300000_claims_order.sql:244",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:94"
       ]
     },
     {
@@ -22648,7 +24255,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:384",
-        "supabase/migrations/20261212300000_claims_order.sql:265"
+        "supabase/migrations/20261212300000_claims_order.sql:265",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:117"
       ]
     },
     {
@@ -22662,7 +24270,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:399",
-        "supabase/migrations/20261212300000_claims_order.sql:280"
+        "supabase/migrations/20261212300000_claims_order.sql:280",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:132"
       ]
     },
     {
@@ -23863,7 +25472,9 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261212300000_claims_order.sql:471",
-        "supabase/migrations/20261212300000_claims_order.sql:494"
+        "supabase/migrations/20261212300000_claims_order.sql:494",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:313",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:339"
       ]
     },
     {
@@ -23876,7 +25487,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261212300000_claims_order.sql:453"
+        "supabase/migrations/20261212300000_claims_order.sql:453",
+        "supabase/migrations/20261219000000_claims_on_instants.sql:295"
       ]
     },
     {
@@ -24661,6 +26273,19 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.take_over_team->tbl.account_deletions",
+      "from": "pg.take_over_team",
+      "to": "tbl.account_deletions",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT account_deletions (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:677"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.take_over_team->tbl.claims#update",
       "from": "pg.take_over_team",
       "to": "tbl.claims",
@@ -24668,7 +26293,8 @@
       "payload": "UPDATE claims (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:514"
+        "supabase/migrations/20261125000006_take_over_team.sql:514",
+        "supabase/migrations/20261221000000_personal_invites.sql:659"
       ]
     },
     {
@@ -24681,7 +26307,8 @@
       "payload": "SELECT drafts (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:532"
+        "supabase/migrations/20261125000006_take_over_team.sql:532",
+        "supabase/migrations/20261221000000_personal_invites.sql:691"
       ]
     },
     {
@@ -24694,7 +26321,8 @@
       "payload": "UPDATE drafts (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:498"
+        "supabase/migrations/20261125000006_take_over_team.sql:498",
+        "supabase/migrations/20261221000000_personal_invites.sql:643"
       ]
     },
     {
@@ -24707,7 +26335,8 @@
       "payload": "SELECT league_draft_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:526"
+        "supabase/migrations/20261125000006_take_over_team.sql:526",
+        "supabase/migrations/20261221000000_personal_invites.sql:685"
       ]
     },
     {
@@ -24720,7 +26349,34 @@
       "payload": "UPDATE league_draft_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:480"
+        "supabase/migrations/20261125000006_take_over_team.sql:480",
+        "supabase/migrations/20261221000000_personal_invites.sql:625"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.take_over_team->tbl.league_invite_credits#insert",
+      "from": "pg.take_over_team",
+      "to": "tbl.league_invite_credits",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT league_invite_credits (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:670"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.take_over_team->tbl.league_invites",
+      "from": "pg.take_over_team",
+      "to": "tbl.league_invites",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT league_invites (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:673"
       ]
     },
     {
@@ -24733,7 +26389,8 @@
       "payload": "UPDATE league_invites (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:518"
+        "supabase/migrations/20261125000006_take_over_team.sql:518",
+        "supabase/migrations/20261221000000_personal_invites.sql:663"
       ]
     },
     {
@@ -24746,7 +26403,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:525"
+        "supabase/migrations/20261125000006_take_over_team.sql:525",
+        "supabase/migrations/20261221000000_personal_invites.sql:684"
       ]
     },
     {
@@ -24759,7 +26417,8 @@
       "payload": "UPDATE league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:483"
+        "supabase/migrations/20261125000006_take_over_team.sql:483",
+        "supabase/migrations/20261221000000_personal_invites.sql:628"
       ]
     },
     {
@@ -24772,7 +26431,8 @@
       "payload": "INSERT league_notifications (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:520"
+        "supabase/migrations/20261125000006_take_over_team.sql:520",
+        "supabase/migrations/20261221000000_personal_invites.sql:679"
       ]
     },
     {
@@ -24785,7 +26445,8 @@
       "payload": "SELECT league_seasons (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:534"
+        "supabase/migrations/20261125000006_take_over_team.sql:534",
+        "supabase/migrations/20261221000000_personal_invites.sql:693"
       ]
     },
     {
@@ -24798,7 +26459,8 @@
       "payload": "UPDATE league_seasons (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:502"
+        "supabase/migrations/20261125000006_take_over_team.sql:502",
+        "supabase/migrations/20261221000000_personal_invites.sql:647"
       ]
     },
     {
@@ -24811,7 +26473,8 @@
       "payload": "SELECT league_standings (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:530"
+        "supabase/migrations/20261125000006_take_over_team.sql:530",
+        "supabase/migrations/20261221000000_personal_invites.sql:689"
       ]
     },
     {
@@ -24824,7 +26487,8 @@
       "payload": "UPDATE league_standings (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:494"
+        "supabase/migrations/20261125000006_take_over_team.sql:494",
+        "supabase/migrations/20261221000000_personal_invites.sql:639"
       ]
     },
     {
@@ -24837,7 +26501,8 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:536"
+        "supabase/migrations/20261125000006_take_over_team.sql:536",
+        "supabase/migrations/20261221000000_personal_invites.sql:695"
       ]
     },
     {
@@ -24850,7 +26515,8 @@
       "payload": "SELECT matchups (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:527"
+        "supabase/migrations/20261125000006_take_over_team.sql:527",
+        "supabase/migrations/20261221000000_personal_invites.sql:686"
       ]
     },
     {
@@ -24863,7 +26529,8 @@
       "payload": "UPDATE matchups (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:487"
+        "supabase/migrations/20261125000006_take_over_team.sql:487",
+        "supabase/migrations/20261221000000_personal_invites.sql:632"
       ]
     },
     {
@@ -24876,7 +26543,8 @@
       "payload": "SELECT trades (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:533"
+        "supabase/migrations/20261125000006_take_over_team.sql:533",
+        "supabase/migrations/20261221000000_personal_invites.sql:692"
       ]
     },
     {
@@ -24889,7 +26557,21 @@
       "payload": "UPDATE trades (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:500"
+        "supabase/migrations/20261125000006_take_over_team.sql:500",
+        "supabase/migrations/20261221000000_personal_invites.sql:645"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.take_over_team->tbl.user_profiles",
+      "from": "pg.take_over_team",
+      "to": "tbl.user_profiles",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT user_profiles (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:676"
       ]
     },
     {
@@ -24902,7 +26584,8 @@
       "payload": "UPDATE waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:510"
+        "supabase/migrations/20261125000006_take_over_team.sql:510",
+        "supabase/migrations/20261221000000_personal_invites.sql:655"
       ]
     },
     {
@@ -24915,7 +26598,8 @@
       "payload": "SELECT week_snapshots (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:531"
+        "supabase/migrations/20261125000006_take_over_team.sql:531",
+        "supabase/migrations/20261221000000_personal_invites.sql:690"
       ]
     },
     {
@@ -24928,7 +26612,138 @@
       "payload": "UPDATE week_snapshots (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261125000006_take_over_team.sql:496"
+        "supabase/migrations/20261125000006_take_over_team.sql:496",
+        "supabase/migrations/20261221000000_personal_invites.sql:641"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_calendar_windows->tbl.market_calendar",
+      "from": "pg.trading_calendar_windows",
+      "to": "tbl.market_calendar",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261220000000_trading_calendar_windows.sql:50"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_calendar_windows->tbl.trading_schedule_in_force",
+      "from": "pg.trading_calendar_windows",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261220000000_trading_calendar_windows.sql:52"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.market_calendar",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.market_calendar",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:182"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.market_calendar_coverage",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar_coverage (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:179"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.trading_schedule_in_force",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:177"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_bounds->tbl.trading_schedules",
+      "from": "pg.trading_window_bounds",
+      "to": "tbl.trading_schedules",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedules (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:178"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.market_calendar",
+      "from": "pg.trading_window_status",
+      "to": "tbl.market_calendar",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:290"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.market_calendar_coverage",
+      "from": "pg.trading_window_status",
+      "to": "tbl.market_calendar_coverage",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT market_calendar_coverage (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:228"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.trading_schedule_in_force",
+      "from": "pg.trading_window_status",
+      "to": "tbl.trading_schedule_in_force",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedule_in_force (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:223"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.trading_window_status->tbl.trading_schedules",
+      "from": "pg.trading_window_status",
+      "to": "tbl.trading_schedules",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT trading_schedules (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:224"
       ]
     },
     {
@@ -25410,6 +27225,32 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.tbl.league_invites->pg._join_code_client_reset",
+      "from": "tbl.league_invites",
+      "to": "pg._join_code_client_reset",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_invites",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:265"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.league_invites->pg._join_code_unique_across",
+      "from": "tbl.league_invites",
+      "to": "pg._join_code_unique_across",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_invites",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:277"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.tbl.league_invites->pg.is_commissioner#rls",
       "from": "tbl.league_invites",
       "to": "pg.is_commissioner",
@@ -25419,6 +27260,19 @@
       "callSites": [
         "db-snapshot.json · policy league_invites_insert_commissioner",
         "db-snapshot.json · policy league_invites_select_commissioner"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.league_member_invites->pg._join_code_unique_across",
+      "from": "tbl.league_member_invites",
+      "to": "pg._join_code_unique_across",
+      "protocol": "pg-trigger",
+      "payload": "trigger on league_member_invites",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:285"
       ]
     },
     {
@@ -25575,6 +27429,32 @@
       "derivedFrom": "db-snapshot",
       "callSites": [
         "db-snapshot.json · policy league_standings_select_members"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.leagues->pg._join_code_client_reset",
+      "from": "tbl.leagues",
+      "to": "pg._join_code_client_reset",
+      "protocol": "pg-trigger",
+      "payload": "trigger on leagues",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:260"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.leagues->pg._join_code_unique_across",
+      "from": "tbl.leagues",
+      "to": "pg._join_code_unique_across",
+      "protocol": "pg-trigger",
+      "payload": "trigger on leagues",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261221000000_personal_invites.sql:270"
       ]
     },
     {
@@ -25863,6 +27743,19 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261210500000_watchlist_held_leaves.sql:248"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.tbl.trading_schedule_in_force->pg.trading_schedule_in_force_touch",
+      "from": "tbl.trading_schedule_in_force",
+      "to": "pg.trading_schedule_in_force_touch",
+      "protocol": "pg-trigger",
+      "payload": "trigger on trading_schedule_in_force",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261218000000_trading_schedule_switch.sql:136"
       ]
     },
     {
@@ -26320,7 +28213,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:300"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -26336,7 +28229,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:245"
+        "apps/mobile/app/create-league.tsx:300"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -26352,7 +28245,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:235"
+        "apps/mobile/app/create-league.tsx:290"
       ],
       "via": [
         "seamInsertMember"
@@ -26368,10 +28261,85 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/create-league.tsx:208"
+        "apps/mobile/app/create-league.tsx:263"
       ],
       "via": [
         "seamInsertLeague"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.crests_awardable",
+      "from": "ui.crests.crestApi",
+      "to": "pg.crests_awardable",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('crests_awardable')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:53"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_my_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_my_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_my_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:34"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.get_unrevealed_crests",
+      "from": "ui.crests.crestApi",
+      "to": "pg.get_unrevealed_crests",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('get_unrevealed_crests')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:63"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.mark_crests_revealed",
+      "from": "ui.crests.crestApi",
+      "to": "pg.mark_crests_revealed",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('mark_crests_revealed')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:79"
+      ],
+      "via": [
+        "crestRpc"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.crests.crestApi->pg.set_worn_crest",
+      "from": "ui.crests.crestApi",
+      "to": "pg.set_worn_crest",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('set_worn_crest')",
+      "callSites": [
+        "apps/mobile/lib/crests/crestApi.ts:93"
+      ],
+      "via": [
+        "crestRpc"
       ]
     },
     {
@@ -26383,9 +28351,9 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('validate-and-record-pick')",
       "callSites": [
-        "apps/mobile/components/game/DraftRoom.tsx:239",
-        "apps/mobile/components/game/DraftRoom.tsx:267",
-        "apps/mobile/components/game/DraftRoom.tsx:313"
+        "apps/mobile/components/game/DraftRoom.tsx:242",
+        "apps/mobile/components/game/DraftRoom.tsx:270",
+        "apps/mobile/components/game/DraftRoom.tsx:316"
       ],
       "via": [
         "seamInvoke"
@@ -26476,7 +28444,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:180"
+        "apps/mobile/lib/game/seamCalls.ts:190"
       ]
     },
     {
@@ -26489,7 +28457,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:174"
+        "apps/mobile/lib/game/seamCalls.ts:184"
       ]
     },
     {
@@ -26502,7 +28470,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:137"
+        "apps/mobile/lib/game/seamCalls.ts:150"
       ]
     },
     {
@@ -26589,8 +28557,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('draft-control')",
       "callSites": [
-        "apps/mobile/lib/game/useDraftAutoStart.ts:158",
-        "apps/mobile/lib/game/useDraftAutoStart.ts:89"
+        "apps/mobile/lib/game/useDraftAutoStart.ts:159",
+        "apps/mobile/lib/game/useDraftAutoStart.ts:90"
       ],
       "via": [
         "seamInvoke"
@@ -26606,8 +28574,8 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/useDraftAutoStart.ts:142",
-        "apps/mobile/lib/game/useDraftAutoStart.ts:204"
+        "apps/mobile/lib/game/useDraftAutoStart.ts:143",
+        "apps/mobile/lib/game/useDraftAutoStart.ts:208"
       ],
       "via": [
         "seamUpdateLeague"
@@ -26830,7 +28798,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('leave-league')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:47"
+        "apps/mobile/lib/game/useLeaveLeague.ts:49"
       ],
       "via": [
         "seamInvoke"
@@ -26845,7 +28813,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_display_names')",
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:29"
+        "apps/mobile/lib/game/useLeaveLeague.ts:31"
       ],
       "via": [
         "seamRpc"
@@ -26864,8 +28832,8 @@
         "user_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useLeaveLeague.ts:33",
-        "apps/mobile/lib/game/useLeaveLeague.ts:60"
+        "apps/mobile/lib/game/useLeaveLeague.ts:35",
+        "apps/mobile/lib/game/useLeaveLeague.ts:62"
       ]
     },
     {
@@ -26881,6 +28849,21 @@
       ],
       "callSites": [
         "apps/mobile/lib/game/useMemberSnapshots.ts:38"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.game.useMyInvite->pg.my_league_invite",
+      "from": "ui.game.useMyInvite",
+      "to": "pg.my_league_invite",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('my_league_invite')",
+      "callSites": [
+        "apps/mobile/lib/game/useMyInvite.ts:24"
+      ],
+      "via": [
+        "seamRpc"
       ]
     },
     {
@@ -27123,7 +29106,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:711"
+        "apps/mobile/lib/home/useHomeLeague.ts:714"
       ]
     },
     {
@@ -27135,7 +29118,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:694"
+        "apps/mobile/lib/home/useHomeLeague.ts:697"
       ]
     },
     {
@@ -27147,7 +29130,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:667"
+        "apps/mobile/lib/home/useHomeLeague.ts:670"
       ]
     },
     {
@@ -27214,7 +29197,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:94"
+        "apps/mobile/app/join-league.tsx:96"
       ]
     },
     {
@@ -27226,7 +29209,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:85"
+        "apps/mobile/app/join-league.tsx:87"
       ]
     },
     {
@@ -27253,7 +29236,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('draft-control')",
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:300"
+        "apps/mobile/app/league-settings.tsx:303"
       ],
       "via": [
         "seamInvoke"
@@ -27269,7 +29252,7 @@
       "payload": ".from('league_draft_slots').delete()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:352"
+        "apps/mobile/app/league-settings.tsx:355"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27285,7 +29268,7 @@
       "payload": ".from('league_draft_slots').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:352"
+        "apps/mobile/app/league-settings.tsx:355"
       ],
       "via": [
         "seamSaveLeagueSlots"
@@ -27301,7 +29284,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/app/league-settings.tsx:330"
+        "apps/mobile/app/league-settings.tsx:333"
       ],
       "via": [
         "seamUpdateLeague"
@@ -27476,7 +29459,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -27494,7 +29477,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -27512,7 +29495,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -27530,7 +29513,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:72"
+        "apps/mobile/app/matchup-week.tsx:73"
       ],
       "via": [
         "useRosterData"
@@ -29031,7 +31014,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:85"
+            "apps/mobile/app/join-league.tsx:87"
           ]
         },
         {
@@ -29047,7 +31030,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:94"
+            "apps/mobile/app/join-league.tsx:96"
           ]
         },
         {
@@ -29076,7 +31059,8 @@
             "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:87",
             "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:128",
             "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:99",
-            "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337"
+            "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:337",
+            "supabase/migrations/20261221000000_personal_invites.sql:514"
           ]
         },
         {
@@ -29089,7 +31073,8 @@
             "supabase/migrations/20261107000005_join_clears_invite_reconfirm.sql:91",
             "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:132",
             "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:103",
-            "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341"
+            "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:341",
+            "supabase/migrations/20261221000000_personal_invites.sql:530"
           ]
         }
       ],
@@ -29132,7 +31117,7 @@
           "edge": "e.fn.process-week-results->tbl.cron_job_status#upsert",
           "detail": "Job marked running before any work, and ended in exactly one terminal status by runJob. Written through the same-day overwrite rule, so the 22:00Z / Saturday no-op heals cannot replace the 21:15Z run's result.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:446"
+            "supabase/functions/process-week-results/index.ts:448"
           ]
         },
         {
@@ -29140,7 +31125,7 @@
           "edge": "e.fn.process-week-results->tbl.matchups",
           "detail": "Pending matchups: team1_gain IS NULL, week_end in the past, league_type=matchup. The NULL filter is what makes a re-run idempotent.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:508"
+            "supabase/functions/process-week-results/index.ts:510"
           ]
         },
         {
@@ -29148,7 +31133,7 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/grouping",
           "detail": "One batch per (league_id, week_number), sorted week-ascending. Grouping by league alone was the original bug; the sort is load-bearing for week advancement.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:574",
+            "supabase/functions/process-week-results/index.ts:576",
             "supabase/functions/process-week-results/grouping.ts:49"
           ]
         },
@@ -29157,7 +31142,7 @@
           "edge": "e.fn.process-week-results->tbl.week_snapshots",
           "detail": "Per batch. Presence of any row sets hasSnapshots; any week_end_price sets hasWeekEndPrices.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:595"
+            "supabase/functions/process-week-results/index.ts:631"
           ]
         },
         {
@@ -29165,7 +31150,7 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARDS 1 & 2 — decideBatchScoring. A snapshot-less batch is skipped whole: stale_no_snapshots (>72h) or no_snapshots_week_gt_1. Freshness is checked first, and that order is load-bearing for ops labelling.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:760",
+            "supabase/functions/process-week-results/index.ts:796",
             "supabase/functions/process-week-results/scoring-eligibility.ts:218"
           ]
         },
@@ -29174,7 +31159,7 @@
           "edge": "e.fn.process-week-results->tbl.trades",
           "detail": "Mid-week trades inside [weekStart, weekEnd], then a second read bounded to week_end so a post-week sale cannot empty holdings and flip a win to an auto-loss.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:655"
+            "supabase/functions/process-week-results/index.ts:691"
           ]
         },
         {
@@ -29182,7 +31167,7 @@
           "edge": "e.fn.process-week-results->tbl.drafts",
           "detail": "Fallback scorer input — only reachable at week 1.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:681"
+            "supabase/functions/process-week-results/index.ts:717"
           ]
         },
         {
@@ -29197,7 +31182,7 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARD 3a — decideUserScorer picks full | legacy | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:716",
+            "supabase/functions/process-week-results/index.ts:752",
             "supabase/functions/process-week-results/scoring-eligibility.ts:321"
           ]
         },
@@ -29206,7 +31191,7 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARD 3b — decideMatchupScoring refuses any matchup containing an unscoreable participant. Byes gate on team1 only. Refused matchups keep team1_gain NULL and stay pending.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:938",
+            "supabase/functions/process-week-results/index.ts:974",
             "supabase/functions/process-week-results/scoring-eligibility.ts:371"
           ]
         },
@@ -29215,7 +31200,7 @@
           "edge": "e.fn.process-week-results->tbl.matchups#update",
           "detail": "Winner written: regular-season bye = no result, empty portfolio = auto-loss, else dollar gain, tiebreak percent then playoff seed. A playoff winner then fills its next-round slot BY ADDRESS (playoff_round_number, bracket_position), conditional on the slot being empty.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1060"
+            "supabase/functions/process-week-results/index.ts:1096"
           ]
         },
         {
@@ -29223,7 +31208,7 @@
           "edge": "e.fn.process-week-results->tbl.league_standings#update",
           "detail": "Read-then-increment, not transactional and NOT reversible. This irreversibility is the entire reason guards 1-3 refuse rather than fabricate.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1123"
+            "supabase/functions/process-week-results/index.ts:1159"
           ]
         },
         {
@@ -29288,7 +31273,7 @@
           "edge": "e.fn.snapshot-week-start->ext.alpaca-data",
           "detail": "Historical bars for week-start prices.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:264"
+            "supabase/functions/snapshot-week-start/index.ts:244"
           ],
           "verified": false
         },
@@ -29297,7 +31282,7 @@
           "edge": "e.fn.snapshot-week-start->tbl.week_snapshots",
           "detail": "ALL-OR-NOTHING per league-week with completeness-based skip (fixed in 2caf9f8). A partial price fetch writes nothing rather than a half-week.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:320"
+            "supabase/functions/snapshot-week-start/index.ts:305"
           ]
         },
         {
@@ -29305,7 +31290,7 @@
           "edge": "e.fn.snapshot-week-start->pg.schedule_snapshot_retry",
           "detail": "Retry scheduling, shared with snapshot-week-end.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:157"
+            "supabase/functions/snapshot-week-start/index.ts:137"
           ]
         }
       ],
@@ -29351,7 +31336,7 @@
           "detail": "Pure coverage gate (hermetic tests in close.test.ts). Per-participant completeness replaced the old existence-only alreadyProcessed skip, so a partial week-end write is healed on retry instead of read as done. Deliberately NOT symmetrical with week-start/plan.ts: week-end has two write paths (close an existing Monday row; insert a mid-week buy), so \"missing\" has two kinds.",
           "files": [
             "supabase/functions/snapshot-week-end/index.ts:4",
-            "supabase/functions/snapshot-week-end/close.ts:129"
+            "supabase/functions/snapshot-week-end/close.ts:131"
           ]
         },
         {
@@ -29359,7 +31344,7 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#update",
           "detail": "Writes week_end_price onto existing Monday rows.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:610"
+            "supabase/functions/snapshot-week-end/index.ts:652"
           ]
         },
         {
@@ -29367,9 +31352,9 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#upsert",
           "detail": "Mid-week purchases: positions with no week-start row get one here, carrying a real weighted-average entry price and entered_mid_week = true, upserted on the (league, user, week, symbol) key. This insert had NEVER succeeded before 2026-07-27 — it wrote week_start_price: null against a NOT NULL column, so every mid-week position was silently dropped from scoring. The flag is what stops the row being double-counted as a Monday holding.",
           "files": [
-            "supabase/functions/snapshot-week-end/close.ts:105",
-            "supabase/functions/snapshot-week-end/close.ts:163",
-            "supabase/functions/snapshot-week-end/index.ts:625"
+            "supabase/functions/snapshot-week-end/close.ts:107",
+            "supabase/functions/snapshot-week-end/close.ts:165",
+            "supabase/functions/snapshot-week-end/index.ts:667"
           ]
         },
         {
@@ -29377,7 +31362,7 @@
           "edge": "e.fn.snapshot-week-end->pg.schedule_snapshot_retry",
           "detail": "Shared retry path.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:129"
+            "supabase/functions/snapshot-week-end/index.ts:110"
           ]
         }
       ],
@@ -29426,7 +31411,7 @@
           "edge": "e.fn.record-trade->pg.check_and_bump_rate_limit",
           "detail": "Per-user and per-IP buckets.",
           "files": [
-            "supabase/functions/record-trade/index.ts:210"
+            "supabase/functions/record-trade/index.ts:176"
           ]
         },
         {
@@ -29442,7 +31427,7 @@
           "edge": "e.fn.record-trade->tbl.symbols",
           "detail": "is_draftable gate for buys (bypassed only when the commissioner set allow_undraftable).",
           "files": [
-            "supabase/functions/record-trade/index.ts:635"
+            "supabase/functions/record-trade/index.ts:602"
           ]
         },
         {
@@ -29563,7 +31548,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:694",
+            "apps/mobile/lib/home/useHomeLeague.ts:697",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -29627,7 +31612,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:711",
+            "apps/mobile/lib/home/useHomeLeague.ts:714",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -29699,6 +31684,26 @@
       "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
     },
     {
+      "node": "tbl.trading_schedule_in_force",
+      "label": "trading_schedule_in_force",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedule_in_force_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
+      "node": "tbl.trading_schedules",
+      "label": "trading_schedules",
+      "groupKey": "authenticated-role-policies-ungated",
+      "field": "policy_roles",
+      "declared": "n/a",
+      "live": "trading_schedules_select_authenticated (SELECT, authenticated, predicate: true)",
+      "severity": "medium",
+      "note": "ANY-AUTHENTICATED READ of every row. The predicate never references the caller, so every logged-in user reads the whole table. This is a real exposure, not a cosmetic one — it is simply narrower than the anon case. Before accepting it, check whether any COLUMN here is a capability rather than an attribute (a bearer token, a key, an invite code): an ungated read is tolerable for display attributes like a username and not tolerable for something possession of which grants an action. See this node's annotation."
+    },
+    {
       "node": "pg._league_standings_rank_core",
       "label": "_league_standings_rank_core(p_rows jsonb, p_games jsonb)",
       "groupKey": "grants",
@@ -29751,6 +31756,26 @@
     {
       "node": "pg.market_session_status",
       "label": "market_session_status(p_now timestamp with time zone)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds(p_day date)",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, authenticated=X/postgres, service_role=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status(p_now timestamp with time zone)",
       "groupKey": "grants",
       "field": "grants",
       "declared": "n/a",
@@ -29931,6 +31956,26 @@
     {
       "node": "tbl.invite_preview_limits",
       "label": "invite_preview_limits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_invite_credits",
+      "label": "league_invite_credits",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
+      "node": "tbl.league_member_invites",
+      "label": "league_member_invites",
       "groupKey": "policies",
       "field": "policies",
       "declared": "n/a",
@@ -30320,6 +32365,18 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg._join_code_resolve",
+      "label": "_join_code_resolve(p_code text)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:328",
+      "outbound": [
+        "tbl.league_invites",
+        "tbl.league_member_invites",
+        "tbl.leagues"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg._league_membership_window",
       "label": "_league_membership_window(p_league_id uuid)",
       "kind": "pg-function",
@@ -30370,9 +32427,10 @@
       "node": "pg._renewal_invite_code",
       "label": "_renewal_invite_code()",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261115000003_run_it_back_rpcs.sql:35",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:290",
       "outbound": [
         "tbl.league_invites",
+        "tbl.league_member_invites",
         "tbl.leagues"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
@@ -30566,7 +32624,7 @@
       "node": "pg.crest_award_sweep",
       "label": "crest_award_sweep(p_max_leagues integer, p_budget interval)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:113",
+      "source": "supabase/migrations/20261221000000_personal_invites.sql:891",
       "outbound": [
         "tbl.account_deletions",
         "tbl.crest_award_requests",
@@ -30576,6 +32634,8 @@
         "tbl.crest_holdings",
         "tbl.crest_league_runs",
         "tbl.crest_league_runs",
+        "tbl.crests",
+        "tbl.league_invite_credits",
         "tbl.leagues",
         "tbl.user_profiles"
       ],
@@ -30655,29 +32715,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.get_my_crests",
-      "label": "get_my_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:26",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests",
-        "tbl.user_profiles"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.get_unrevealed_crests",
-      "label": "get_unrevealed_crests()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:54",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.crests"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.heal_account_deletions",
       "label": "heal_account_deletions(p_min_age interval, p_limit integer)",
       "kind": "pg-function",
@@ -30753,14 +32790,6 @@
         "tbl.league_members",
         "tbl.user_profiles"
       ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.mark_crests_revealed",
-      "label": "mark_crests_revealed(p_crest_ids text[])",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:78",
-      "outbound": [],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -30888,17 +32917,6 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.set_worn_crest",
-      "label": "set_worn_crest(p_crest_id text)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261216000005_crests_own_reads.sql:106",
-      "outbound": [
-        "tbl.crest_holdings",
-        "tbl.user_profiles"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.start_league_draft",
       "label": "start_league_draft(p_league_id uuid, p_expect jsonb)",
       "kind": "pg-function",
@@ -30929,6 +32947,43 @@
       "kind": "pg-function",
       "source": "supabase/migrations/20261125000006_take_over_team.sql:300",
       "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.trading_calendar_windows",
+      "label": "trading_calendar_windows()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261220000000_trading_calendar_windows.sql:47",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.trading_schedule_in_force"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.trading_window_bounds",
+      "label": "trading_window_bounds(p_day date)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:164",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.market_calendar_coverage",
+        "tbl.trading_schedule_in_force",
+        "tbl.trading_schedules"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.trading_window_status",
+      "label": "trading_window_status(p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:203",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.market_calendar_coverage",
+        "tbl.trading_schedule_in_force",
+        "tbl.trading_schedules"
+      ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -31060,6 +33115,14 @@
       },
       {
         "surface": "client",
+        "name": "crestRpc",
+        "file": "apps/mobile/lib/crests/crestApi.ts",
+        "line": 28,
+        "kind": "forwarder:rpc",
+        "detail": "argument 0 is the RPC name"
+      },
+      {
+        "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
         "line": 44,
@@ -31094,7 +33157,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 169,
+        "line": 179,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -31102,7 +33165,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 177,
+        "line": 187,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -31110,7 +33173,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 128,
+        "line": 141,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -31118,7 +33181,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 98,
+        "line": 111,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -31126,7 +33189,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 183,
+        "line": 193,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -31142,7 +33205,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 134,
+        "line": 147,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -31273,10 +33336,10 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 421,
-    "edges": 1012,
+    "nodes": 441,
+    "edges": 1055,
     "flows": 7,
-    "drift": 43,
+    "drift": 49,
     "driftHigh": 0,
     "deadCode": 86,
     "unverified": 17
@@ -31295,7 +33358,7 @@
       "join-league[takeover.ts]",
       "leave-league[logic.ts]",
       "preview-league[inviter.ts,reason.ts,shape.ts]",
-      "process-week-results[grouping.ts,job-status.ts,outcome-record.ts,playoff-progression.ts,scoring-eligibility.ts,season-completion.ts,season-transition.ts,user-score.ts,waiver-reset.ts,week-advance.ts]",
+      "process-week-results[grouping.ts,job-status.ts,outcome-record.ts,playoff-progression.ts,scoring-eligibility.ts,season-completion.ts,season-transition.ts,user-score.ts,waiver-reset.ts,week-advance.ts,week-closed.ts]",
       "quote[]",
       "rank-top-movers[deps.ts,handler.ts,rank.ts,run.ts,snapshots.ts]",
       "record-trade[budget-fit.ts,claims-hold.ts,commit.ts,gate.ts,preview-gate.ts,preview-list.ts,sale-fit-pacing.ts,sale-fit.ts]",
@@ -31309,22 +33372,22 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:85 -> preview-league",
-      "apps/mobile/app/join-league.tsx:94 -> join-league",
-      "apps/mobile/app/league-settings.tsx:300 -> draft-control (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:239 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:267 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/game/DraftRoom.tsx:313 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/app/join-league.tsx:87 -> preview-league",
+      "apps/mobile/app/join-league.tsx:96 -> join-league",
+      "apps/mobile/app/league-settings.tsx:303 -> draft-control (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
-      "apps/mobile/lib/game/useDraftAutoStart.ts:158 -> draft-control (via seamInvoke)",
-      "apps/mobile/lib/game/useDraftAutoStart.ts:89 -> draft-control (via seamInvoke)",
+      "apps/mobile/lib/game/useDraftAutoStart.ts:159 -> draft-control (via seamInvoke)",
+      "apps/mobile/lib/game/useDraftAutoStart.ts:90 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:47 -> leave-league (via seamInvoke)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:694 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:711 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:697 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:714 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -31377,6 +33440,11 @@
       "apps/mobile/lib/claims/claimsApi.ts:50 -> place_claim (via seamRpc)",
       "apps/mobile/lib/claims/claimsApi.ts:51 -> cancel_claim (via seamRpc)",
       "apps/mobile/lib/claims/claimsApi.ts:52 -> set_claim_order (via seamRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:34 -> get_my_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:53 -> crests_awardable (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:63 -> get_unrevealed_crests (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:79 -> mark_crests_revealed (via crestRpc)",
+      "apps/mobile/lib/crests/crestApi.ts:93 -> set_worn_crest (via crestRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:53 -> get_draft_clock (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:54 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/game/useDraftRoom.ts:56 -> get_league_display_names (via seamRpc)",
@@ -31384,13 +33452,14 @@
       "apps/mobile/lib/game/useLeagueHistory.ts:26 -> get_league_history (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:49 -> get_home_league (via seamRpc)",
       "apps/mobile/lib/game/useLeagueStandings.ts:64 -> league_standings_ranked (via seamRpc)",
-      "apps/mobile/lib/game/useLeaveLeague.ts:29 -> get_league_display_names (via seamRpc)",
+      "apps/mobile/lib/game/useLeaveLeague.ts:31 -> get_league_display_names (via seamRpc)",
+      "apps/mobile/lib/game/useMyInvite.ts:24 -> my_league_invite (via seamRpc)",
       "apps/mobile/lib/game/useRenewalRoster.ts:56 -> get_renewal_roster (via seamRpc)",
       "apps/mobile/lib/game/useSeasonPlayoffs.ts:30 -> get_season_matchups (via seamRpc)",
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:667 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:670 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
@@ -31433,6 +33502,8 @@
       "supabase/functions/_shared/draft-write.ts:852 -> auto_pick_search_candidates",
       "supabase/functions/_shared/draft-write.ts:895 -> record_live_prices",
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
+      "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
+      "supabase/functions/_shared/trading-calendar.ts:101 -> trading_calendar_windows",
       "supabase/functions/_shared/turn-lease.ts:54 -> claim_draft_turn_lease",
       "supabase/functions/claims-run/deps.ts:170 -> commit_claims_run",
       "supabase/functions/claims-run/deps.ts:61 -> claims_run_day",
@@ -31461,22 +33532,23 @@
       "supabase/functions/leave-league/index.ts:173 -> leave_league",
       "supabase/functions/leave-league/index.ts:65 -> check_and_bump_rate_limit",
       "supabase/functions/leave-league/index.ts:68 -> check_and_bump_rate_limit",
+      "supabase/functions/preview-league/index.ts:108 -> member_invite_resolve",
       "supabase/functions/preview-league/index.ts:34 -> check_and_bump_rate_limit",
       "supabase/functions/preview-league/index.ts:37 -> check_and_bump_rate_limit",
-      "supabase/functions/process-week-results/index.ts:146 -> league_standings_ranked",
-      "supabase/functions/process-week-results/index.ts:177 -> start_league_playoffs",
+      "supabase/functions/process-week-results/index.ts:148 -> league_standings_ranked",
+      "supabase/functions/process-week-results/index.ts:179 -> start_league_playoffs",
       "supabase/functions/process-week-results/season-completion.ts:134 -> complete_league_season",
       "supabase/functions/process-week-results/waiver-reset.ts:31 -> reset_due_waiver_orders",
       "supabase/functions/rank-top-movers/deps.ts:65 -> replace_top_movers",
       "supabase/functions/record-trade/claims-hold.ts:28 -> claims_hold_active",
-      "supabase/functions/record-trade/index.ts:210 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:213 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
-      "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
+      "supabase/functions/record-trade/index.ts:176 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:179 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:522 -> get_league_watchlist",
+      "supabase/functions/record-trade/index.ts:644 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
-      "supabase/functions/snapshot-week-end/index.ts:129 -> schedule_snapshot_retry",
-      "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
+      "supabase/functions/snapshot-week-end/index.ts:110 -> schedule_snapshot_retry",
+      "supabase/functions/snapshot-week-start/index.ts:137 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
@@ -31485,17 +33557,17 @@
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> drafts.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/(tabs)/matchup.tsx:108 -> trades.select (via useRosterData)",
-      "apps/mobile/app/create-league.tsx:208 -> leagues.insert (via seamInsertLeague)",
-      "apps/mobile/app/create-league.tsx:235 -> league_members.insert (via seamInsertMember)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/create-league.tsx:245 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/league-settings.tsx:330 -> leagues.update (via seamUpdateLeague)",
-      "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
-      "apps/mobile/app/league-settings.tsx:352 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/matchup-week.tsx:72 -> categories.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:72 -> trades.select (via useRosterData)",
+      "apps/mobile/app/create-league.tsx:263 -> leagues.insert (via seamInsertLeague)",
+      "apps/mobile/app/create-league.tsx:290 -> league_members.insert (via seamInsertMember)",
+      "apps/mobile/app/create-league.tsx:300 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/create-league.tsx:300 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/league-settings.tsx:333 -> leagues.update (via seamUpdateLeague)",
+      "apps/mobile/app/league-settings.tsx:355 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
+      "apps/mobile/app/league-settings.tsx:355 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
+      "apps/mobile/app/matchup-week.tsx:73 -> categories.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> categories.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> drafts.select (via useRosterData)",
       "apps/mobile/components/money/PlayerPortfolioScreen.tsx:126 -> league_draft_slots.select (via useRosterData)",
@@ -31522,23 +33594,23 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:50 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:67 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:137 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:174 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:180 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:150 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:184 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:190 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
       "apps/mobile/lib/game/useBracket.ts:33 -> matchups.select",
-      "apps/mobile/lib/game/useDraftAutoStart.ts:142 -> leagues.update (via seamUpdateLeague)",
-      "apps/mobile/lib/game/useDraftAutoStart.ts:204 -> leagues.update (via seamUpdateLeague)",
+      "apps/mobile/lib/game/useDraftAutoStart.ts:143 -> leagues.update (via seamUpdateLeague)",
+      "apps/mobile/lib/game/useDraftAutoStart.ts:208 -> leagues.update (via seamUpdateLeague)",
       "apps/mobile/lib/game/useDraftQueue.ts:47 -> draft_queue.select",
       "apps/mobile/lib/game/useDraftRoom.ts:55 -> drafts.select",
       "apps/mobile/lib/game/useDraftRoom.ts:57 -> draft_queue.select",
       "apps/mobile/lib/game/useFinalLineups.ts:53 -> week_snapshots.select",
       "apps/mobile/lib/game/useFinalLineups.ts:63 -> trades.select",
       "apps/mobile/lib/game/useFinalOutcome.ts:39 -> matchups.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:33 -> league_members.select",
-      "apps/mobile/lib/game/useLeaveLeague.ts:60 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:35 -> league_members.select",
+      "apps/mobile/lib/game/useLeaveLeague.ts:62 -> league_members.select",
       "apps/mobile/lib/game/useMemberSnapshots.ts:38 -> week_snapshots.select",
       "apps/mobile/lib/game/useQueueQuotes.ts:78 -> symbols.select",
       "apps/mobile/lib/game/useRosterData.ts:54 -> league_draft_slots.select",
@@ -31662,6 +33734,7 @@
       "supabase/functions/_shared/push.ts:51 -> user_profiles.select",
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
+      "supabase/functions/_shared/trading-calendar.ts:102 -> market_calendar_coverage.select",
       "supabase/functions/_shared/turn-lease.ts:78 -> draft_turn_leases.delete",
       "supabase/functions/claims-run/deps.ts:108 -> trades.select",
       "supabase/functions/claims-run/deps.ts:119 -> league_draft_slots.select",
@@ -31690,28 +33763,29 @@
       "supabase/functions/enrich-symbols/batch.ts:315 -> symbols.update",
       "supabase/functions/leave-league/index.ts:118 -> league_notifications.update",
       "supabase/functions/leave-league/index.ts:94 -> league_notifications.update",
-      "supabase/functions/preview-league/index.ts:102 -> league_members.select",
-      "supabase/functions/preview-league/index.ts:106 -> league_members.select",
-      "supabase/functions/preview-league/index.ts:79 -> leagues.select",
-      "supabase/functions/preview-league/index.ts:86 -> league_invites.select",
-      "supabase/functions/preview-league/index.ts:89 -> leagues.select",
-      "supabase/functions/preview-league/inviter.ts:36 -> user_profiles.select",
-      "supabase/functions/process-week-results/index.ts:1056 -> matchups.update",
-      "supabase/functions/process-week-results/index.ts:1112 -> league_standings.select",
-      "supabase/functions/process-week-results/index.ts:1121 -> league_standings.update",
-      "supabase/functions/process-week-results/index.ts:1136 -> league_standings.insert",
-      "supabase/functions/process-week-results/index.ts:152 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:223 -> matchups.update",
-      "supabase/functions/process-week-results/index.ts:241 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:270 -> leagues.select",
-      "supabase/functions/process-week-results/index.ts:287 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:351 -> leagues.select",
-      "supabase/functions/process-week-results/index.ts:367 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:489 -> matchups.select",
-      "supabase/functions/process-week-results/index.ts:594 -> week_snapshots.select",
-      "supabase/functions/process-week-results/index.ts:652 -> trades.select",
-      "supabase/functions/process-week-results/index.ts:681 -> drafts.select",
-      "supabase/functions/process-week-results/index.ts:694 -> trades.select",
+      "supabase/functions/preview-league/index.ts:114 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:130 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:135 -> league_members.select",
+      "supabase/functions/preview-league/index.ts:83 -> leagues.select",
+      "supabase/functions/preview-league/index.ts:92 -> league_invites.select",
+      "supabase/functions/preview-league/index.ts:96 -> leagues.select",
+      "supabase/functions/preview-league/inviter.ts:38 -> user_profiles.select",
+      "supabase/functions/process-week-results/index.ts:1092 -> matchups.update",
+      "supabase/functions/process-week-results/index.ts:1148 -> league_standings.select",
+      "supabase/functions/process-week-results/index.ts:1157 -> league_standings.update",
+      "supabase/functions/process-week-results/index.ts:1172 -> league_standings.insert",
+      "supabase/functions/process-week-results/index.ts:154 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:225 -> matchups.update",
+      "supabase/functions/process-week-results/index.ts:243 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:272 -> leagues.select",
+      "supabase/functions/process-week-results/index.ts:289 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:353 -> leagues.select",
+      "supabase/functions/process-week-results/index.ts:369 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:491 -> matchups.select",
+      "supabase/functions/process-week-results/index.ts:630 -> week_snapshots.select",
+      "supabase/functions/process-week-results/index.ts:688 -> trades.select",
+      "supabase/functions/process-week-results/index.ts:717 -> drafts.select",
+      "supabase/functions/process-week-results/index.ts:730 -> trades.select",
       "supabase/functions/process-week-results/season-completion.ts:173 -> leagues.select",
       "supabase/functions/process-week-results/season-completion.ts:192 -> matchups.select",
       "supabase/functions/process-week-results/week-advance.ts:140 -> leagues.select",
@@ -31719,44 +33793,39 @@
       "supabase/functions/process-week-results/week-advance.ts:179 -> leagues.update",
       "supabase/functions/process-week-results/week-advance.ts:410 -> leagues.select",
       "supabase/functions/rank-top-movers/deps.ts:41 -> symbols.select",
-      "supabase/functions/record-trade/index.ts:189 -> market_calendar_coverage.select",
-      "supabase/functions/record-trade/index.ts:190 -> market_calendar.select",
-      "supabase/functions/record-trade/index.ts:238 -> matchups.select",
-      "supabase/functions/record-trade/index.ts:274 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:285 -> drafts.select",
-      "supabase/functions/record-trade/index.ts:294 -> trades.select",
-      "supabase/functions/record-trade/index.ts:310 -> league_draft_slots.select",
-      "supabase/functions/record-trade/index.ts:461 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:477 -> league_members.select",
-      "supabase/functions/record-trade/index.ts:635 -> symbols.select",
+      "supabase/functions/record-trade/index.ts:204 -> matchups.select",
+      "supabase/functions/record-trade/index.ts:240 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:251 -> drafts.select",
+      "supabase/functions/record-trade/index.ts:260 -> trades.select",
+      "supabase/functions/record-trade/index.ts:276 -> league_draft_slots.select",
+      "supabase/functions/record-trade/index.ts:428 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:444 -> league_members.select",
+      "supabase/functions/record-trade/index.ts:602 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
       "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
       "supabase/functions/refresh-symbols/index.ts:171 -> symbols.upsert",
-      "supabase/functions/snapshot-week-end/index.ts:193 -> trades.select",
-      "supabase/functions/snapshot-week-end/index.ts:220 -> matchups.select",
-      "supabase/functions/snapshot-week-end/index.ts:316 -> leagues.select",
-      "supabase/functions/snapshot-week-end/index.ts:376 -> matchups.select",
-      "supabase/functions/snapshot-week-end/index.ts:442 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-end/index.ts:447 -> drafts.select",
-      "supabase/functions/snapshot-week-end/index.ts:609 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-end/index.ts:624 -> week_snapshots.upsert",
-      "supabase/functions/snapshot-week-end/index.ts:96 -> market_calendar.select",
-      "supabase/functions/snapshot-week-end/index.ts:97 -> market_calendar_coverage.select",
-      "supabase/functions/snapshot-week-start/index.ts:124 -> market_calendar.select",
-      "supabase/functions/snapshot-week-start/index.ts:125 -> market_calendar_coverage.select",
-      "supabase/functions/snapshot-week-start/index.ts:212 -> trades.select",
-      "supabase/functions/snapshot-week-start/index.ts:239 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:272 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:320 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:357 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-start/index.ts:493 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:583 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:661 -> drafts.select",
-      "supabase/functions/snapshot-week-start/index.ts:671 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:707 -> matchups.update",
-      "supabase/functions/snapshot-week-start/index.ts:858 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-end/index.ts:174 -> trades.select",
+      "supabase/functions/snapshot-week-end/index.ts:201 -> matchups.select",
+      "supabase/functions/snapshot-week-end/index.ts:297 -> leagues.select",
+      "supabase/functions/snapshot-week-end/index.ts:360 -> matchups.select",
+      "supabase/functions/snapshot-week-end/index.ts:428 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-end/index.ts:433 -> drafts.select",
+      "supabase/functions/snapshot-week-end/index.ts:557 -> matchups.update",
+      "supabase/functions/snapshot-week-end/index.ts:651 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-end/index.ts:666 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-start/index.ts:192 -> trades.select",
+      "supabase/functions/snapshot-week-start/index.ts:219 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:252 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:305 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:342 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-start/index.ts:478 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:571 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:651 -> drafts.select",
+      "supabase/functions/snapshot-week-start/index.ts:661 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:697 -> matchups.update",
+      "supabase/functions/snapshot-week-start/index.ts:871 -> week_snapshots.upsert",
       "supabase/functions/symbol-name/index.ts:68 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:160 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:169 -> symbols.select",
@@ -31769,6 +33838,7 @@
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
+      "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
       "readPendingClaims seam-stub apps/mobile/lib/claims/claimsApi.ts",
       "readSlotRules seam-stub apps/mobile/lib/claims/claimsApi.ts",
@@ -31992,7 +34062,12 @@
       "20261216000005_crests_own_reads.sql",
       "20261216000006_crests_name_reads.sql",
       "20261216000007_crests_more_name_reads.sql",
-      "20261216000008_crests_backfill_and_schedule.sql"
+      "20261216000008_crests_backfill_and_schedule.sql",
+      "20261218000000_trading_schedule_switch.sql",
+      "20261219000000_claims_on_instants.sql",
+      "20261220000000_trading_calendar_windows.sql",
+      "20261220000001_weekly_cron_window_firings.sql",
+      "20261221000000_personal_invites.sql"
     ],
     "config": [
       "claims-run=false",
@@ -32020,6 +34095,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:271182566c124d3b921c2d665e9a66ee0166278979e16cdf4b0ebd6c83248164"
+    "dbSnapshot": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6"
   }
 }

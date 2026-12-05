@@ -41,6 +41,22 @@ function transitionsSuffix(transitionsRefused: number): string {
     : '';
 }
 
+/**
+ * Suffix for league-weeks refused because the week has not closed under the
+ * schedule in force (./week-closed.ts). Said apart from the eligibility refusals:
+ * "not yet due" is a different answer from "could not be scored". Empty when
+ * there were none, so a run's message is unchanged.
+ */
+function notClosedSuffix(weeksNotClosed: number, weeksCloseUnknown: number, calendarReadFailed: boolean): string {
+  return (calendarReadFailed
+    ? '; trading calendar read FAILED: only weeks certainly over could be scored, retried next run'
+    : '') + (weeksNotClosed > 0
+    ? `; ${weeksNotClosed} league-weeks not scored: the week has not closed, retried next run`
+    : '') + (weeksCloseUnknown > 0
+    ? `; ${weeksCloseUnknown} league-weeks not scored: the week's close could not be read, retried next run`
+    : '');
+}
+
 /** Summary for the common weekly path: the run completed with nothing to score. */
 export function noPendingMessage(transitionsRefused = 0): string {
   return 'processed 0 matchups: no pending matchups' + transitionsSuffix(transitionsRefused);
@@ -53,7 +69,10 @@ export function noPendingMessage(transitionsRefused = 0): string {
  * success row with a nonzero refused count is NOT a clean week (CLAUDE.md
  * "Success signals" #4).
  */
-export function scoredMessage(processedCount: number, refusedCount: number, transitionsRefused = 0): string {
+export function scoredMessage(
+  processedCount: number, refusedCount: number, transitionsRefused = 0,
+  weeksNotClosed = 0, weeksCloseUnknown = 0, calendarReadFailed = false,
+): string {
   return `processed ${processedCount} matchups; ${refusedCount} refused by eligibility guards (batches or matchups, left pending)` +
-    transitionsSuffix(transitionsRefused);
+    transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
 }

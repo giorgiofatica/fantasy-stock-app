@@ -280,7 +280,7 @@ Deno.test('a never-posted game keeps both sides, with the dash for each total (r
   const recap = SOURCES['components/game/SeasonRecap.tsx'];
   // ByeGame only for a bye (b null); a two-sided game that never posted is a Scoreboard with the dash.
   assert(recap.includes('{w.games.map((g, i) => (!g.b ? ('));
-  assert(recap.includes('<ByeGame key={`${g.a.userId}-${i}`} name={g.a.name} mine={g.mine} />'));
+  assert(recap.includes('<ByeGame key={`${g.a.userId}-${i}`} name={g.a.name} crestId={g.a.crestId} mine={g.mine} />'));
   assert(!recap.includes(' vs ${g.b.name}'), 'never one tile named "A vs B"');
   const unscored = recap.slice(recap.indexOf('!g.final || g.a.gain === null'), recap.indexOf('openGame='));
   assert(unscored.includes('<Scoreboard'));

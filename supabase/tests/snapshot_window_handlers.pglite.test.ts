@@ -1,0 +1,576 @@
+/**
+ * The REAL snapshot-week-start and snapshot-week-end handlers (index.ts, not a copy) run against the
+ * WHOLE migration chain in PGlite (full_chain.ts): the trading windows come from the real
+ * trading_calendar_windows / trading_window_bounds under the schedule in force, and every read and
+ * write the handlers make lands in the real tables (week_snapshots constraints included).
+ *
+ * HOW: Deno.serve is replaced during each import so the handler is captured, and globalThis.fetch is
+ * replaced by (a) a small PostgREST over the PGlite database (each request runs as service_role, one
+ * at a time) and (b) a fake Alpaca that prices every requested symbol. The handlers run on the real
+ * clock, so each case uses a week two weeks back, with the calendar built around it.
+ *
+ * WHY THIS FILE EXISTS (review of #681, Copilot): "a valid mid-week-only portfolio" under a
+ * non-regular schedule. If no snapshot row exists for a league-week, nothing has ever been written
+ * against its stored window, yet snapshot-week-end refused it as stale (S12) whenever the stored
+ * window was not the cut, and week-end never rewrote the window, so a mid-week buy could never be
+ * closed or scored. Two ways to get there:
+ *   - Copilot's case: everyone in cash at the week-start cut. That one does NOT strand: week-start
+ *     rewrites the window BEFORE its "no holdings" exit (pinned below, so moving that exit up is
+ *     caught);
+ *   - no week-start run gets past the open while the week is live (a Monday and Tuesday market
+ *     closure: every week-start firing, Monday and Tuesday, finds the week not yet due), or a calendar
+ *     correction moves the cut after week-start rewrote an all-cash week. Those DID strand under
+ *     `extended`, and week-end now rewrites the window itself when no row exists, the same rule
+ *     week-start uses (planWeekWindow: rewrite only while no week_snapshots row exists).
+ * Once rows exist, or once any matchup of the week is scored (process-week-results reads the stored
+ * window, and an all-cash pair needs no row), a stored window that is not the cut is still refused
+ * (the week was already measured on it). Under `regular` the nominal window is not stale, so week-end neither rewrites nor refuses it:
+ * main's behaviour, pinned by the regular twin.
+ *
+ * Run: deno test --allow-read --allow-env supabase/tests/snapshot_window_handlers.pglite.test.ts
+ */
+import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert';
+import { PGlite } from 'npm:@electric-sql/pglite@0.2';
+import { loadChain } from './full_chain.ts';
+import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
+import { weekWindow as nominalWeekWindow } from '../functions/_shared/schedule.ts';
+
+const CRON_KEY = 'test-cron-key-not-a-secret';
+const FAKE_ENV: Record<string, string> = {
+  SB_SECRET_KEY_CRON: CRON_KEY,
+  SUPABASE_URL: 'http://stub.supabase.test',
+  SB_SECRET_KEY_INTERNAL: 'test-internal-key-not-a-secret',
+  ALPACA_API_KEY: 'test-alpaca-id',
+  ALPACA_API_SECRET: 'test-alpaca-secret',
+};
+const SAVED_ENV = new Map(Object.keys(FAKE_ENV).map((k) => [k, Deno.env.get(k)]));
+for (const [k, v] of Object.entries(FAKE_ENV)) Deno.env.set(k, v);
+
+type Row = Record<string, unknown>;
+const DAY = 86_400_000;
+const LEAGUE = '00000000-0000-4000-8000-0000000000a1';
+const U1 = '00000000-0000-4000-8000-0000000000b1';
+const U2 = '00000000-0000-4000-8000-0000000000b2';
+const U3 = '00000000-0000-4000-8000-0000000000b3';
+const U4 = '00000000-0000-4000-8000-0000000000b4';
+
+// ---------------------------------------------------------------------------
+// Dates: the target week W is the week two weeks before the real today.
+// ---------------------------------------------------------------------------
+const dateOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const todayMs = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+const MON = todayMs - (((new Date(todayMs).getUTCDay() + 6) % 7) + 14) * DAY; // Monday of W, 00:00Z
+const d = (offsetDays: number) => dateOf(MON + offsetDays * DAY); // 0 = Monday .. 4 = Friday
+const at = (offsetDays: number, hourZ: number) => new Date(MON + offsetDays * DAY + hourZ * 3_600_000).toISOString();
+const FLOOR = at(-1, 15); // the draft: Sunday before W, 15:00Z. Nominal week 1 = Tue..Fri of W.
+const NOMINAL = nominalWeekWindow(new Date(FLOOR), 1);
+const COVER_FROM = dateOf(MON - 28 * DAY);
+const COVER_THROUGH = dateOf(MON + 42 * DAY);
+const et = (date: string, time: string) => etWallClockToUtc(date, time).toISOString();
+/** The cut's instants, judged from the schedules' own definitions (20261218000000). */
+const regularCut = (openDay: string, closeDay: string) => [et(openDay, '09:30'), et(closeDay, '16:00')];
+const extendedCut = (openDay: string, closeDay: string) => {
+  const prev = dateOf(Date.parse(`${openDay}T00:00:00Z`) - DAY);
+  return [et(prev, '21:00'), et(closeDay, '20:00')];
+};
+const isoOf = (v: unknown) => new Date(String(v)).toISOString();
+
+// ---------------------------------------------------------------------------
+// The database: the chain once, then a fresh copy per case.
+// ---------------------------------------------------------------------------
+let BASE: File | Blob | null = null;
+async function freshDb(): Promise<PGlite> {
+  if (!BASE) {
+    const db0 = new PGlite();
+    await loadChain(db0);
+    BASE = await db0.dumpDataDir();
+    await db0.close();
+  }
+  const db = new PGlite({ loadDataDir: BASE });
+  await db.exec(`set timezone = 'UTC'`);
+  return db;
+}
+
+interface Case {
+  schedule: 'regular' | 'extended';
+  closed?: string[]; // session dates with no trading (a closure)
+  holderU2?: boolean; // U2 keeps a drafted position through the open (so week-start writes a row)
+  scoredPair?: boolean; // a second matchup (U3 v U4, both in cash) already scored by process-week-results
+}
+
+async function seed(db: PGlite, c: Case) {
+  const q = (s: string, p: unknown[] = []) => db.query(s, p);
+  await db.exec(`delete from market_calendar; delete from market_calendar_coverage;`);
+  await q(`insert into market_calendar_coverage (covered_from, covered_through) values ($1, $2)`, [COVER_FROM, COVER_THROUGH]);
+  await q(`insert into market_calendar (session_date, open_et, close_et)
+           select g::date, '09:30', '16:00' from generate_series($1::date, $2::date, interval '1 day') g
+            where extract(isodow from g) between 1 and 5 and not (g::date = any($3::date[]))`,
+    [COVER_FROM, COVER_THROUGH, c.closed ?? []]);
+  await q(`update trading_schedules set price_ready = true where name = 'extended'`);
+  await q(`update trading_schedule_in_force set schedule = $1`, [c.schedule]);
+  // Seed rows as the app's own writers would leave them; their insert triggers (draft and trade
+  // guards) are not what is under test.
+  await db.exec(`set session_replication_role = replica`);
+  await q(`insert into leagues (id, name, commissioner_id, invite_code, num_participants, league_type,
+                                draft_status, season_status, current_week, num_weeks)
+           values ($1, 'Window league', $2, 'WIN001', 4, 'matchup', 'completed', 'active', 1, 1)`, [LEAGUE, U1]);
+  await q(`insert into matchups (league_id, week_number, team1_user_id, team2_user_id, week_start, week_end, created_at)
+           values ($1, 1, $2, $3, $4, $5, $6)`, [LEAGUE, U1, U2, NOMINAL.start.toISOString(), NOMINAL.end.toISOString(), FLOOR]);
+  if (c.scoredPair) {
+    await q(`insert into matchups (league_id, week_number, team1_user_id, team2_user_id, week_start, week_end, created_at,
+                                   team1_gain, team2_gain, winner_user_id)
+             values ($1, 1, $2, $3, $4, $5, $6, 0, 0, null)`, [LEAGUE, U3, U4, NOMINAL.start.toISOString(), NOMINAL.end.toISOString(), FLOOR]);
+  }
+  await q(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number, created_at)
+           values ($1, $2, 'AAA', 100, 10, 1, 1, $4), ($1, $3, 'BBB', 100, 10, 1, 2, $4)`, [LEAGUE, U1, U2, at(-1, 14)]);
+  // Everyone sells out before any cut can open (Sunday 16:00Z), except U2 when holderU2.
+  await q(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+           values ($1, $2, 'AAA', 'sell', 10, 100, 1000, $3)`, [LEAGUE, U1, at(-1, 16)]);
+  if (!c.holderU2) {
+    await q(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+             values ($1, $2, 'BBB', 'sell', 10, 100, 1000, $3)`, [LEAGUE, U2, at(-1, 16)]);
+  }
+  await db.exec(`set session_replication_role = origin`);
+}
+
+/** The mid-week buy: U1 buys CCC on Wednesday 16:00Z, inside every cut used here. */
+async function midWeekBuy(db: PGlite) {
+  await db.exec(`set session_replication_role = replica`);
+  await db.query(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+                  values ($1, $2, 'CCC', 'buy', 5, 50, 250, $3)`, [LEAGUE, U1, at(2, 16)]);
+  await db.exec(`set session_replication_role = origin`);
+}
+
+async function storedWindow(db: PGlite): Promise<string[]> {
+  const r = (await db.query<Row>(`select week_start, week_end from matchups where league_id = $1 and week_number = 1`, [LEAGUE])).rows[0];
+  return [isoOf(r.week_start), isoOf(r.week_end)];
+}
+async function snapshots(db: PGlite): Promise<Row[]> {
+  return (await db.query<Row>(
+    `select user_id, symbol, quantity::float8 as quantity, week_start_price::float8 as week_start_price,
+            week_end_price::float8 as week_end_price, entered_mid_week
+       from week_snapshots where league_id = $1 and week_number = 1 order by user_id, symbol`, [LEAGUE])).rows;
+}
+
+// ---------------------------------------------------------------------------
+// PostgREST over PGlite (the subset supabase-js uses in these two handlers)
+// ---------------------------------------------------------------------------
+const ident = (s: string) => `"${s.trim().replaceAll('"', '').replaceAll('""', '"')}"`;
+const JSON_H = { 'content-type': 'application/json' };
+
+function whereOf(url: URL, params: unknown[]): string {
+  const skip = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns']);
+  const parts: string[] = [];
+  const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
+  for (const [col, raw] of url.searchParams) {
+    if (skip.has(col)) continue;
+    let v = raw;
+    let neg = false;
+    if (v.startsWith('not.')) { neg = true; v = v.slice(4); }
+    const dot = v.indexOf('.');
+    const op = v.slice(0, dot), arg = v.slice(dot + 1);
+    let sql: string;
+    switch (op) {
+      case 'eq': sql = `${ident(col)} = ${p(arg)}`; break;
+      case 'neq': sql = `${ident(col)} <> ${p(arg)}`; break;
+      case 'lt': sql = `${ident(col)} < ${p(arg)}`; break;
+      case 'lte': sql = `${ident(col)} <= ${p(arg)}`; break;
+      case 'gt': sql = `${ident(col)} > ${p(arg)}`; break;
+      case 'gte': sql = `${ident(col)} >= ${p(arg)}`; break;
+      case 'is': sql = `${ident(col)} is ${arg === 'null' ? 'null' : arg === 'true' ? 'true' : 'false'}`; break;
+      case 'in': {
+        const items = arg.replace(/^\(|\)$/g, '').split(',').map((s) => s.replace(/^"|"$/g, ''));
+        sql = `${ident(col)} in (${items.map(p).join(', ')})`;
+        break;
+      }
+      default: throw new Error(`fake PostgREST: unsupported filter ${col}=${raw}`);
+    }
+    parts.push(neg ? `not (${sql})` : sql);
+  }
+  return parts.length ? ` where ${parts.join(' and ')}` : '';
+}
+
+function orderOf(url: URL): string {
+  const o = url.searchParams.get('order');
+  if (!o) return '';
+  return ' order by ' + o.split(',').map((t) => {
+    const [c, ...mods] = t.split('.');
+    return `${ident(c)} ${mods.filter((m) => m === 'asc' || m === 'desc').join(' ')} ${mods.includes('nullsfirst') ? 'nulls first' : mods.includes('nullslast') ? 'nulls last' : ''}`;
+  }).join(', ');
+}
+
+class Rest {
+  calls: string[] = [];
+  /** A table whose PATCH fails (a resolved PostgREST error, as a real write failure would be). */
+  failPatchOn: string | null = null;
+  private chain: Promise<unknown> = Promise.resolve();
+  constructor(private db: PGlite) {}
+
+  /** One request at a time: each runs as service_role, like the handlers' secret key. */
+  handle(method: string, url: URL, headers: Headers, body: unknown): Promise<Response> {
+    const run = this.chain.then(async () => {
+      await this.db.exec('set role service_role');
+      try {
+        return await this.dispatch(method, url, headers, body);
+      } catch (e) {
+        return new Response(JSON.stringify({ message: String((e as Error).message ?? e), code: 'XX000' }), { status: 400, headers: JSON_H });
+      } finally {
+        await this.db.exec('reset role');
+      }
+    });
+    this.chain = run.catch(() => {});
+    return run;
+  }
+
+  private async rows(sql: string, params: unknown[]): Promise<Row[]> {
+    const r = await this.db.query<{ j: Row[] }>(sql, params);
+    return r.rows[0]?.j ?? [];
+  }
+
+  private reply(rows: Row[], headers: Headers, status: number, total: number | null): Response {
+    const h: Record<string, string> = { ...JSON_H };
+    if (total !== null) h['content-range'] = rows.length ? `0-${rows.length - 1}/${total}` : `*/${total}`;
+    if ((headers.get('accept') ?? '').includes('vnd.pgrst.object')) {
+      if (rows.length !== 1) return new Response(JSON.stringify({ message: 'not one row', code: 'PGRST116' }), { status: 406, headers: h });
+      return new Response(JSON.stringify(rows[0]), { status, headers: h });
+    }
+    return new Response(JSON.stringify(rows), { status, headers: h });
+  }
+
+  private async dispatch(method: string, url: URL, headers: Headers, body: unknown): Promise<Response> {
+    const prefer = headers.get('prefer') ?? '';
+    const wantCount = prefer.includes('count=exact');
+    const wantRows = prefer.includes('return=representation');
+    const path = url.pathname.replace(/^\/rest\/v1\//, '');
+    this.calls.push(`${method} ${path}`);
+
+    if (path.startsWith('rpc/')) {
+      const fn = path.slice(4);
+      const args = (body ?? {}) as Record<string, unknown>;
+      const params: unknown[] = [];
+      const named = Object.entries(args).map(([k, v]) => { params.push(v); return `${ident(k)} => $${params.length}`; }).join(', ');
+      const meta = (await this.db.query<Row>(
+        `select p.proretset, p.prorettype::regtype::text as rt from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.proname = $1`, [fn])).rows[0];
+      if (!meta) return new Response(JSON.stringify({ message: `function ${fn} not found`, code: 'PGRST202' }), { status: 404, headers: JSON_H });
+      if (meta.proretset) {
+        const rows = await this.rows(`select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from public.${ident(fn)}(${named}) x`, params);
+        return this.reply(rows, headers, 200, wantCount ? rows.length : null);
+      }
+      const r = await this.db.query<{ j: unknown }>(`select to_jsonb(public.${ident(fn)}(${named})) as j`, params);
+      return new Response(meta.rt === 'void' ? 'null' : JSON.stringify(r.rows[0]?.j ?? null), { status: 200, headers: JSON_H });
+    }
+
+    const table = `public.${ident(path)}`;
+    if (method === 'GET' || method === 'HEAD') {
+      const params: unknown[] = [];
+      const where = whereOf(url, params);
+      const sel = (url.searchParams.get('select') ?? '*').split(',').map((c) => (c.trim() === '*' ? '*' : ident(c))).join(', ');
+      const lim = url.searchParams.get('limit');
+      const off = url.searchParams.get('offset');
+      const rows = await this.rows(
+        `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from (select ${sel} from ${table}${where}${orderOf(url)}` +
+          `${lim ? ` limit ${Number(lim)}` : ''}${off ? ` offset ${Number(off)}` : ''}) x`, params);
+      let total: number | null = null;
+      if (wantCount) {
+        const cp: unknown[] = [];
+        total = Number((await this.db.query<Row>(`select count(*)::int as n from ${table}${whereOf(url, cp)}`, cp)).rows[0].n);
+      }
+      return this.reply(method === 'HEAD' ? [] : rows, headers, 200, total);
+    }
+    if (method === 'PATCH') {
+      if (path === this.failPatchOn) {
+        return new Response(JSON.stringify({ message: 'injected write failure', code: '57014' }), { status: 500, headers: JSON_H });
+      }
+      const params: unknown[] = [];
+      const sets = Object.entries(body as Row).map(([k, v]) => { params.push(v); return `${ident(k)} = $${params.length}`; }).join(', ');
+      const where = whereOf(url, params);
+      const rows = await this.rows(`with x as (update ${table} set ${sets}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
+      return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
+    }
+    if (method === 'POST') {
+      const list = (Array.isArray(body) ? body : [body]) as Row[];
+      const cols = url.searchParams.get('columns')?.split(',').map((c) => c.replaceAll('"', '').trim())
+        ?? [...new Set(list.flatMap((r) => Object.keys(r)))];
+      const colSql = cols.map(ident).join(', ');
+      let conflict = '';
+      const onConflict = url.searchParams.get('on_conflict');
+      if (onConflict && prefer.includes('resolution=merge-duplicates')) {
+        conflict = ` on conflict (${onConflict.split(',').map(ident).join(', ')}) do update set ` +
+          cols.map((c) => `${ident(c)} = excluded.${ident(c)}`).join(', ');
+      } else if (onConflict && prefer.includes('resolution=ignore-duplicates')) {
+        conflict = ` on conflict (${onConflict.split(',').map(ident).join(', ')}) do nothing`;
+      }
+      const rows = await this.rows(
+        `with x as (insert into ${table} (${colSql}) select ${colSql} from jsonb_populate_recordset(null::${table}, $1::jsonb)${conflict} returning *)
+         select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, [JSON.stringify(list)]);
+      return wantRows ? this.reply(rows, headers, 201, null) : new Response(null, { status: 201 });
+    }
+    throw new Error(`fake PostgREST: unsupported ${method} ${path}`);
+  }
+}
+
+/** Alpaca: every requested symbol has a daily bar on the requested session (open 100, close 110). */
+function alpaca(url: URL): Response {
+  if (url.pathname.endsWith('/stocks/bars')) {
+    const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
+    const start = url.searchParams.get('start')!;
+    const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
+    return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
+  }
+  if (url.pathname.endsWith('/trades/latest')) return new Response(JSON.stringify({ trades: {} }), { status: 200, headers: JSON_H });
+  if (url.pathname.endsWith('/quotes/latest')) return new Response(JSON.stringify({ quotes: {} }), { status: 200, headers: JSON_H });
+  return new Response('{}', { status: 404, headers: JSON_H });
+}
+
+function install(rest: Rest): () => void {
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+    const req = input instanceof Request ? input : null;
+    const url = new URL(req ? req.url : String(input));
+    const method = (req?.method ?? init?.method ?? 'GET').toUpperCase();
+    const headers = new Headers(req ? req.headers : init?.headers);
+    const raw = req ? await req.text() : (init?.body as string | undefined);
+    const body = raw ? JSON.parse(raw) : undefined;
+    if (url.hostname === 'data.alpaca.markets') return alpaca(url);
+    if (url.pathname.startsWith('/rest/v1/')) return rest.handle(method, url, headers, body);
+    throw new Error(`unexpected fetch ${url}`);
+  }) as typeof fetch;
+  return () => { globalThis.fetch = original; };
+}
+
+// ---------------------------------------------------------------------------
+// Handlers
+// ---------------------------------------------------------------------------
+type Handler = (req: Request) => Promise<Response>;
+const handlers = new Map<string, Handler>();
+async function load(fn: string): Promise<Handler> {
+  const cached = handlers.get(fn);
+  if (cached) return cached;
+  let captured: Handler | undefined;
+  const original = Deno.serve;
+  // deno-lint-ignore no-explicit-any
+  (Deno as any).serve = (h: Handler) => { captured = h; return {}; };
+  try {
+    await import(new URL(`../functions/${fn}/index.ts`, import.meta.url).href);
+  } finally {
+    Deno.serve = original;
+  }
+  assert(captured, `${fn}: index.ts did not call Deno.serve`);
+  handlers.set(fn, captured);
+  return captured;
+}
+
+/** Run one handler firing against `db`; returns its JSON body and its console.error lines. */
+async function fire(
+  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end', opts: { failPatchOn?: string } = {},
+): Promise<{ body: Row; errors: string[] }> {
+  const h = await load(fn);
+  const rest = new Rest(db);
+  rest.failPatchOn = opts.failPatchOn ?? null;
+  const restore = install(rest);
+  const o = { log: console.log, error: console.error, warn: console.warn };
+  const errors: string[] = [];
+  console.log = console.warn = () => {};
+  console.error = (...a: unknown[]) => { errors.push(a.map(String).join(' ')); };
+  try {
+    const res = await h(new Request('http://localhost/fn', {
+      method: 'POST', headers: { apikey: CRON_KEY, 'content-type': 'application/json' }, body: '{}',
+    }));
+    return { body: await res.json(), errors };
+  } finally {
+    Object.assign(console, o);
+    restore();
+  }
+}
+
+const stale = (errors: string[]) => errors.some((e) => e.includes('refusing to close against a stale window') || e.includes('refusing to heal against a stale window'));
+const OPTS = { sanitizeResources: false, sanitizeOps: false };
+
+// ---------------------------------------------------------------------------
+// Cases
+// ---------------------------------------------------------------------------
+
+Deno.test({ ...OPTS, name: "Copilot's case under extended: all in cash at the open; week-start rewrites the window BEFORE its no-holdings exit, then week-end closes the mid-week buy" }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended' });
+    const cut = extendedCut(d(0), d(4)); // Sunday 21:00 ET .. Friday 20:00 ET
+    assertNotEquals([NOMINAL.start.toISOString(), NOMINAL.end.toISOString()], cut);
+    const ws = await fire(db, 'snapshot-week-start');
+    assertEquals(await snapshots(db), [], 'nothing held at the open: no baseline rows');
+    assertEquals(await storedWindow(db), cut, `week-start itself rewrote the window (${ws.errors.join(' | ')})`);
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), we.errors.join(' | '));
+    assertEquals(await snapshots(db), [
+      { user_id: U1, symbol: 'CCC', quantity: 5, week_start_price: 50, week_end_price: 110, entered_mid_week: true },
+    ]);
+    assertEquals(await storedWindow(db), cut);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'regular twin of the case above: the same chain ends the same way (week-start rewrites to the regular cut, week-end closes)' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'regular' });
+    const cut = regularCut(d(0), d(4));
+    await fire(db, 'snapshot-week-start');
+    assertEquals(await storedWindow(db), cut);
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), we.errors.join(' | '));
+    assertEquals((await snapshots(db)).map((r) => [r.symbol, r.week_end_price, r.entered_mid_week]), [['CCC', 110, true]]);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'the stranding case under extended: Monday and Tuesday closed, so no week-start run gets past the open; week-end rewrites the window (no rows yet) and closes the mid-week buy' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended', closed: [d(0), d(1)] });
+    const cut = extendedCut(d(2), d(4)); // Tuesday 21:00 ET .. Friday 20:00 ET
+    // Every week-start firing of the week (Mon/Tue 01:05Z, 02:05Z, 14:35Z) is before this open, so
+    // none rewrote the window: it is still the nominal one when week-end runs.
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), `refused as stale: ${we.errors.join(' | ')}`);
+    assertEquals(await storedWindow(db), cut, 'week-end canonicalized the window before its first write');
+    assertEquals(await snapshots(db), [
+      { user_id: U1, symbol: 'CCC', quantity: 5, week_start_price: 50, week_end_price: 110, entered_mid_week: true },
+    ]);
+    // A second firing finds the window canonical and the close complete: nothing changes.
+    const again = await fire(db, 'snapshot-week-end');
+    assertEquals(again.errors, []);
+    assertEquals(await storedWindow(db), cut);
+    assertEquals((await snapshots(db)).length, 1);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: "regular twin of the stranding case: the nominal window is not stale under regular, so week-end closes WITHOUT rewriting it (main's behaviour)" }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'regular', closed: [d(0), d(1)] });
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), we.errors.join(' | '));
+    assertEquals(await storedWindow(db), [NOMINAL.start.toISOString(), NOMINAL.end.toISOString()], 'unchanged under regular');
+    assertEquals((await snapshots(db)).map((r) => [r.symbol, r.week_end_price, r.entered_mid_week]), [['CCC', 110, true]]);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'rewritten, then a calendar correction moves the cut while rows exist: week-end still refuses (stale), writes nothing, leaves the window' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended', holderU2: true });
+    await fire(db, 'snapshot-week-start');
+    const cut = extendedCut(d(0), d(4));
+    assertEquals(await storedWindow(db), cut);
+    assertEquals((await snapshots(db)).map((r) => [r.user_id, r.symbol, r.week_end_price]), [[U2, 'BBB', null]], 'the baseline row');
+    // The correction: Friday was not a session after all, so the week now closes Thursday.
+    await db.query(`delete from market_calendar where session_date = $1`, [d(4)]);
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(stale(we.errors), `expected a stale refusal: ${we.errors.join(' | ')}`);
+    assertEquals(await storedWindow(db), cut, 'the window is left as written');
+    assertEquals((await snapshots(db)).map((r) => [r.user_id, r.symbol, r.week_end_price]), [[U2, 'BBB', null]], 'nothing written');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'rewritten, then a calendar correction moves the cut while NO row exists: week-end re-canonicalizes (nothing was written against the old cut) and closes' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended' });
+    await fire(db, 'snapshot-week-start');
+    assertEquals(await storedWindow(db), extendedCut(d(0), d(4)));
+    await db.query(`delete from market_calendar where session_date = $1`, [d(4)]);
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), we.errors.join(' | '));
+    assertEquals(await storedWindow(db), extendedCut(d(0), d(3)), 'the corrected cut: Sunday 21:00 ET .. Thursday 20:00 ET');
+    assertEquals((await snapshots(db)).map((r) => [r.symbol, r.week_end_price, r.entered_mid_week]), [['CCC', 110, true]]);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'a PARTLY scored week is never re-windowed: one pair already scored on the stored window, so the stale window is refused, not rewritten' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended', closed: [d(0), d(1)], scoredPair: true });
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(stale(we.errors), `expected a stale refusal: ${we.errors.join(' | ')}`);
+    assertEquals(await storedWindow(db), [NOMINAL.start.toISOString(), NOMINAL.end.toISOString()], 'the scored window is left alone');
+    assertEquals(await snapshots(db), [], 'nothing written');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'regular, rewritten, then a calendar correction with NO row: week-end rewrites to the corrected cut and closes (main closed at the new cut and left the old window: the one regular change, review of #681)' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'regular' });
+    await fire(db, 'snapshot-week-start');
+    assertEquals(await storedWindow(db), regularCut(d(0), d(4)));
+    await db.query(`delete from market_calendar where session_date = $1`, [d(4)]);
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end');
+    assert(!stale(we.errors), we.errors.join(' | '));
+    assertEquals(await storedWindow(db), regularCut(d(0), d(3)));
+    assertEquals((await snapshots(db)).map((r) => [r.symbol, r.week_end_price, r.entered_mid_week]), [['CCC', 110, true]]);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'a failed window rewrite aborts loudly: nothing closed, the window left as it was, the run incomplete' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended', closed: [d(0), d(1)] });
+    await midWeekBuy(db);
+    const we = await fire(db, 'snapshot-week-end', { failPatchOn: 'matchups' });
+    assert(we.errors.some((e) => e.includes('failed to rewrite matchups window')), we.errors.join(' | '));
+    assertEquals(await storedWindow(db), [NOMINAL.start.toISOString(), NOMINAL.end.toISOString()]);
+    assertEquals(await snapshots(db), [], 'never closed against a window the columns do not carry');
+    // The next firing (write healthy again) rewrites and closes.
+    await fire(db, 'snapshot-week-end');
+    assertEquals(await storedWindow(db), extendedCut(d(2), d(4)));
+    assertEquals((await snapshots(db)).length, 1);
+  } finally {
+    await db.close();
+  }
+});
+
+for (const schedule of ['extended', 'regular'] as const) {
+  Deno.test({ ...OPTS, name: `KNOWN GAP, pinned (not changed here; main is the same under regular): ${schedule}, Monday and Tuesday closed, a holder AT the open has no baseline and week-end refuses it` }, async () => {
+    const db = await freshDb();
+    try {
+      await seed(db, { schedule, closed: [d(0), d(1)], holderU2: true });
+      const before = await storedWindow(db);
+      const we = await fire(db, 'snapshot-week-end');
+      assert(we.errors.some((e) => e.includes('have no baseline row')), we.errors.join(' | '));
+      assertEquals(await storedWindow(db), before, 'refused before any window decision');
+      assertEquals(await snapshots(db), []);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+Deno.test('restore env', () => {
+  for (const [k, v] of SAVED_ENV) {
+    if (v === undefined) Deno.env.delete(k);
+    else Deno.env.set(k, v);
+  }
+});

@@ -1,7 +1,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { lookupInviter, inviterReader } from './inviter.ts';
-import { isInviteExpired, previewJoinReason } from './reason.ts';
+import { previewJoinReason } from './reason.ts';
 import { previewLeagueBody } from './shape.ts';
 
 // ---- CORS / response helpers (same pattern as place-order) -----------------
@@ -76,34 +76,64 @@ Deno.serve(async (req: Request) => {
     if (!code) return json({ error: 'bad_request', message: 'code required' }, 400);
 
     // Resolve code: leagues.invite_code FIRST, else league_invites.code.
-    let { data: league } = await admin.from('leagues').select('*').eq('invite_code', code).maybeSingle();
+    // Every read below checks its { error }: supabase-js resolves a PostgREST error and does not throw
+    // (CLAUDE.md, success signals #5), so an unchecked read turns an outage into a normal-looking answer
+    // ("invalid code", "0 members, joinable", "not a member"). A failed read is this function's generic 500;
+    // only a read that SUCCEEDS and finds no row keeps today's answer.
+    const { data: byCode, error: byCodeErr } = await admin.from('leagues').select('*').eq('invite_code', code).maybeSingle();
+    if (byCodeErr) throw new Error('league by invite_code read failed');
+    let league = byCode;
     let invite: any = null;
     if (!league) {
       // kind = 'invite' ONLY: league_invites also holds takeover codes (a bearer capability for a
       // deleted manager's seat), and a takeover code pasted into the join preview must read exactly like
       // an unknown code, not reveal that league's name and member count. W2 adds the same filter to
       // join_league_by_code and invite_preview_lookup in SQL.
-      const { data: inv } = await admin.from('league_invites').select('*').eq('code', code).eq('kind', 'invite').maybeSingle();
+      const { data: inv, error: invErr } = await admin.from('league_invites').select('*').eq('code', code).eq('kind', 'invite').maybeSingle();
+      if (invErr) throw new Error('league_invites read failed');
       if (inv) {
         invite = inv;
-        const { data: lg } = await admin.from('leagues').select('*').eq('id', inv.league_id).maybeSingle();
+        const { data: lg, error: lgErr } = await admin.from('leagues').select('*').eq('id', inv.league_id).maybeSingle();
+        if (lgErr) throw new Error('invite league read failed');
+        league = lg;
+      }
+    }
+    // Personal invites (20261221000000): a member's own code, the third kind, in the same order as the SQL
+    // resolver. The service key cannot read league_member_invites (on purpose), so the database answers:
+    // { league_id, owner_id } when the owner is a LIVE member of that league, else null (a dead member's
+    // code reads exactly like an unknown one). supabase-js resolves an rpc error into `error` and does not
+    // throw (CLAUDE.md, success signals #5): an error is this function's generic 500, never "invalid code".
+    let ownerId: string | null = null;
+    if (!league && !invite) {
+      const { data: m, error: mErr } = await admin.rpc('member_invite_resolve', { p_code: code });
+      if (mErr) throw new Error('member_invite_resolve failed');
+      if (m && typeof m === 'object' && typeof m.league_id === 'string' && typeof m.owner_id === 'string') {
+        ownerId = m.owner_id;
+        // The same rule for the read that follows: a failed read is the generic 500, never "invalid code".
+        // Only a read that succeeds and finds no row (the league was deleted in between) is invalid_code.
+        const { data: lg, error: lgErr } = await admin.from('leagues').select('*').eq('id', m.league_id).maybeSingle();
+        if (lgErr) throw new Error('member league read failed');
         league = lg;
       }
     }
     if (!league) return json({ found: false, reason: 'invalid_code' }, 200);
 
     // Before 2026-10-14 this response named nobody (Giorgio, 2026-10-11, board #call-join-commissioner A).
-    // Since then it names the INVITER only, for a code that resolved to a league (decision 7): the
-    // commissioner's username, looked up in ./inviter.ts, the one profile read in this function. The handler
-    // itself still looks no one up (supabase/tests/preview_league_names_nobody.test.ts).
+    // Since then it names the INVITER only (decision 7), looked up in ./inviter.ts, the one profile read in
+    // this function. Since personal invites (2026-12-03) the inviter is the OWNER of a member's code, the one
+    // person who sent it; a league's own code or an old invite row has no known sender and names nobody,
+    // never the commissioner ("the inviter only, nobody else"). The handler itself still looks no one up
+    // (supabase/tests/preview_league_names_nobody.test.ts).
 
     // Current member count.
-    const { count: memberCount } = await admin
+    const { count: memberCount, error: countErr } = await admin
       .from('league_members').select('*', { count: 'exact', head: true }).eq('league_id', league.id);
+    if (countErr) throw new Error('member count read failed');
 
     // Already a member?
-    const { data: existing } = await admin
+    const { data: existing, error: existingErr } = await admin
       .from('league_members').select('user_id').eq('league_id', league.id).eq('user_id', user.id).maybeSingle();
+    if (existingErr) throw new Error('existing member read failed');
 
     // joinable + reason. draft_started is now a HARD block (matches
     // join_league_by_code's refusal in 20260930000000) — a user should never
@@ -120,11 +150,8 @@ Deno.serve(async (req: Request) => {
       numParticipants: league.num_participants,
     });
 
-    // A dead invite names no one: tested on the invite itself, not on `reason` (season_completed outranks
-    // invite_expired in the reason order, which would have named the commissioner for a dead code on a finished league).
-    const inviter = isInviteExpired(invite ? { status: invite.status, expiresAt: invite.expires_at } : null, new Date())
-      ? null
-      : await lookupInviter(league.commissioner_id, inviterReader(admin));
+    // Only a member's code has a sender; it reached here only with a live owner (member_invite_resolve).
+    const inviter = ownerId === null ? null : await lookupInviter(ownerId, inviterReader(admin));
 
     // Return ONLY the displayed fields (explicit pick list in shape.ts) — no
     // id / commissioner_id / invite_code.

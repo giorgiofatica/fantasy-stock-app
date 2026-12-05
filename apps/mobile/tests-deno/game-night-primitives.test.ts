@@ -213,7 +213,7 @@ Deno.test('PlayerCard: the order — header, two figures (Price, Week gain), ONE
   assert(!/sinceLabel|Since the draft/.test(src), '"Since the draft" is no longer a figure: it is Season\'s gain line');
   assert(!/position/i.test(src.replace(/position: 'absolute'/g, '')), 'no position figure');
   assert(!/marks=|<Circle|'Drafted'/.test(src), 'no acquisition marker on the chart');
-  assert(src.includes('<Avatar name={owner.name} uri={owner.avatarUri} size={20} tone="opp" />'), 'the owner\'s avatar: a 20pt opp disc in "Owned by …"');
+  assert(src.includes('<Avatar name={owner.name} uri={owner.avatarUri} crest={owner.crestId} size={20} tone="opp" />'), 'the owner\'s avatar: a 20pt opp disc in "Owned by …"');
   assert(!/game log|GameLog/i.test(src), 'no game log');
   assert(!/marks/.test(strip(SOURCES['components/sp/gn/Chart.tsx'])), 'the Chart takes no marker');
 });

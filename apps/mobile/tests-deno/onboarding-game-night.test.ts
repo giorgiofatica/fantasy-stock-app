@@ -182,8 +182,8 @@ Deno.test('Share (any surface): before the draft only; hidden from T−1h, mid-s
 
 Deno.test('Home\'s pre-draft invite row shows Share under inviteShareShownFor, with the one Share message (source)', () => {
   const s = src('components/home/PreDraftCard.tsx');
-  assert(s.includes('{shareShown ? ('));
-  assert(s.includes('<Button label="Share" onPress={onShare} variant="secondary" size="sm" />'));
+  assert(s.includes('shareSlot(invite.status, shareShown)'));
+  assert(s.includes('<Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />'));
   assert(s.includes('const shareShown = inviteShareShownFor('));
   assert(s.includes('message: inviteShareMessage(inviteCode)'));
   assert(!s.includes('Join my Stockpile league'), 'no product name in the share text (the name is going)');
@@ -256,7 +256,7 @@ Deno.test('Profile: rows and the version line never outgrow the username heading
   assert(type.body.fontSize * PROFILE_ROW_MAX_SCALE < heading, 'body row < title');
   const s = src('components/shell/ProfileView.tsx');
   assert(s.includes('export const PROFILE_ROW_MAX_SCALE = 2;'));
-  assertEquals(s.match(/maxFontSizeMultiplier=\{PROFILE_ROW_MAX_SCALE\}/g)?.length, 3, 'label, value, version');
+  assertEquals(s.match(/maxFontSizeMultiplier=\{PROFILE_ROW_MAX_SCALE\}/g)?.length, 4, 'label, value, the Crests row\'s value, version');
   assert(src('components/shell/AuthScaffold.tsx').includes('maxFontSizeMultiplier={2}'), 'the back row is capped');
 });
 

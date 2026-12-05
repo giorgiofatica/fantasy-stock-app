@@ -405,7 +405,7 @@ Deno.test('the lobby fixtures agree: the order is set only once the room opens, 
 
 Deno.test('the lobby order is ManagerRow itself (its order kind), not a hand copy', () => {
   const lobby = SOURCES['components/game/DraftLobby.tsx'];
-  assert(lobby.includes('<ManagerRow key={id} kind="order" rank={i + 1} name={nameOf(id)} isYou={id === myUserId} />'));
+  assert(lobby.includes('<ManagerRow key={id} kind="order" rank={i + 1} name={nameOf(id)} crestId={crestOf(id)} isYou={id === myUserId} />'));
   assert(!lobby.includes('styles.orderRow'));
   const row = SOURCES['components/sp/gn/ManagerRow.tsx'];
   assert(row.includes("if (props.kind === 'order') {"));

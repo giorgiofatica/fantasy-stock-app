@@ -20,6 +20,8 @@ export interface PreDraftMember {
   userId: string;
   displayName: string;
   isBot: boolean;
+  /** The worn crest, from the same read as the name (get_league_display_names). */
+  crestId?: string | null;
 }
 
 export interface PreDraftData {
@@ -63,8 +65,8 @@ export function nextPreDraftData(prev: PreDraftData | null, order: ReadResult, n
     };
   }
   if (!names.error || prev === null) {
-    const rows = (names.error ? [] : names.data ?? []) as { user_id: string; display_name: string; is_bot: boolean }[];
-    next = { ...next, members: rows.map((n) => ({ userId: n.user_id, displayName: n.display_name, isBot: n.is_bot })) };
+    const rows = (names.error ? [] : names.data ?? []) as { user_id: string; display_name: string; is_bot: boolean; crest_id?: string | null }[];
+    next = { ...next, members: rows.map((n) => ({ userId: n.user_id, displayName: n.display_name, isBot: n.is_bot, crestId: n.crest_id ?? null })) };
   }
   return next;
 }

@@ -17,22 +17,49 @@
  * wrong by an hour in EDT and wrong outright on an early-close Friday.
  *
  * THE FIX: every week has exactly ONE instant it starts at and ONE instant
- * it ends at — this week's first qualifying market open, and this week's
- * last market close — both read from market_calendar (20261005000002),
- * never from a fixed UTC clock. weekCut() computes that pair. Every
- * consumer (the week-start baseline, the in-week trade window, the
- * week-end close) is measured against the SAME two instants, so a trade
- * can no longer fall between two different codepaths' ideas of "the week."
+ * it ends at, and every consumer (the week-start baseline, the in-week trade
+ * window, the week-end close) is measured against the SAME two instants, so a
+ * trade can no longer fall between two different codepaths' ideas of "the
+ * week." weekCut() computes that pair.
+ *
+ * WHERE THE PAIR COMES FROM (the trading-hours switch, pull request 3; build
+ * spec docs/plans/2026-12-02-market-hours-switch-build-spec.md section 4a).
+ * Giorgio's rule: "never be a case where our scoring does not take in the
+ * totality of the market hours", so scoring has NO setting of its own. The
+ * week opens at the START of its first trading window and closes at the END
+ * of its last, where a trading window is the one the trade gate reads:
+ * public.trading_window_bounds(day) under the schedule in force
+ * (20261218000000). This module does NO window arithmetic: it receives each
+ * trading day's window already computed by that SQL function (through
+ * public.trading_calendar_windows(), 20261220000000) and only picks the first
+ * start and the last end. There is no TypeScript copy of the schedule, so
+ * changing the schedule in force moves the scored week with it, and nothing
+ * here can hold an older idea of the hours. Under `regular` a window is the
+ * day's market_calendar open_et .. close_et, so the pair is exactly what it
+ * was before this change (supabase/tests/scored_week_window.pglite.test.ts
+ * compares it with the old code over 13+ months of weeks).
  *
  * WHICH CALENDAR WEEK: weekCut() takes an `anchor` instant — normally
  * matchups.week_start, whether that's still the OLD nominal Tuesday 14:30Z
  * value or an ALREADY-RECONCILED cut.open from a prior run — and derives
- * the calendar week (Monday..Friday, ET) that CONTAINS the anchor's ET
- * calendar date. Because the reconciled cut.open always falls inside the
- * same Monday..Friday span the nominal anchor did, re-deriving from either
- * one yields the identical week and therefore the identical cut: weekCut is
- * a FIXPOINT on its own output. This is what lets the caller safely rewrite
- * matchups.week_start/week_end in place without ever drifting on a re-run.
+ * the trading week (the trading days Monday..Friday, ET) that contains it.
+ * An anchor on Monday..Saturday (ET date) belongs to that date's Monday; an
+ * anchor on a SUNDAY belongs to the FOLLOWING Monday. The Sunday rule is
+ * what keeps weekCut a FIXPOINT under a schedule whose week opens the
+ * evening before Monday (the `extended` week opens Sunday 21:00 ET): the
+ * stored cut.open is then a Sunday, and it must re-derive the week whose
+ * Monday window it starts, not the week before. It is right for every
+ * schedule the trading_schedules table can express: a window for trading day
+ * D opens no earlier than D-1 00:00 and closes on D, so a Sunday instant can
+ * only ever lie in (or before) the next Monday's window, and a Saturday
+ * instant only after the last window of the week that just ended. (Before
+ * this change a Sunday anchor mapped to the PREVIOUS Monday; no stored
+ * anchor was ever a Sunday under `regular`, where every open is 09:30 on a
+ * weekday and every nominal anchor a Tuesday.) Because the reconciled
+ * cut.open always falls inside the span the anchor's week covers, re-deriving
+ * from either one yields the identical week and therefore the identical cut.
+ * This is what lets the caller safely rewrite matchups.week_start/week_end in
+ * place without ever drifting on a re-run.
  *
  * THE FLOOR: a week's cut_open is never earlier than `floor` (normally the
  * matchup row's `created_at` — the draft-completion instant). Without it, a
@@ -41,7 +68,7 @@
  * before cut_open" would include none (correct) but "trades from cut_open to
  * cut_close" would absorb the 9:30-11:00 AM gap as if it were in-week, which
  * is meaningless (nobody could trade before the draft finished). The floor
- * bumps cut_open to the next qualifying session open instead — normally
+ * bumps cut_open to the start of the first window at or after it instead — normally
  * Tuesday's, since _shared/schedule.ts's weekWindow already anchors week 1
  * to the Tuesday STRICTLY after the draft's UTC calendar day, so Monday is
  * the ONLY day of that week whose open can precede the floor. Weeks after
@@ -51,10 +78,26 @@
 export interface CalendarSession {
   /** YYYY-MM-DD, the ET calendar date this session covers (market_calendar.session_date). */
   sessionDate: string;
-  /** ET wall-clock 'HH:MM' (market_calendar.open_et). */
+  /** ET wall-clock 'HH:MM' (market_calendar.open_et): the supplier's regular-session open. NOT the window. */
   openEt: string;
-  /** ET wall-clock 'HH:MM' (market_calendar.close_et). */
+  /** ET wall-clock 'HH:MM' (market_calendar.close_et): the regular-session close (13:00 on a half day). NOT the window. */
   closeEt: string;
+}
+
+/**
+ * One trading day's window under the schedule in force, exactly as
+ * public.trading_window_bounds(day) answered it (read through
+ * public.trading_calendar_windows()). Close is EXCLUSIVE for the trade gate
+ * (opens_at <= now < closes_at). Both null when SQL could not judge the day
+ * (outside coverage, or no schedule in force): weekCut then refuses, never
+ * guesses a time.
+ */
+export interface TradingWindow {
+  /** YYYY-MM-DD, the trading day (market_calendar.session_date). Under a schedule
+   * whose window opens the evening before, NOT the ET date of opensAt. */
+  tradingDay: string;
+  opensAt: Date | null;
+  closesAt: Date | null;
 }
 
 export interface Coverage {
@@ -64,16 +107,19 @@ export interface Coverage {
   through: string;
 }
 
+export type WeekCutRefusal = 'no_coverage' | 'no_sessions_in_week' | 'no_window' | 'floor_beyond_week' | 'invalid_calendar_data';
+
 export type WeekCutResult =
   | {
     ok: true;
-    /** This week's first qualifying market open — the ONE instant every consumer cuts the ledger and prices at. */
+    /** The start of this week's first qualifying trading window — the ONE instant every consumer cuts the ledger and prices at. */
     open: Date;
-    /** This week's last market close — the ONE instant every consumer's in-week window ends and closes at. */
+    /** The end of this week's last trading window — the ONE instant every consumer's in-week window ends and closes at. */
     close: Date;
-    /** ET calendar date of `open`'s session — the date to request the OPEN bar for (never "today"). */
+    /** The TRADING DAY of `open`'s window — the date to request the OPEN bar for (never "today"). Under
+     * `regular` it is the ET date of `open`; under a schedule opening the evening before, it is the next day. */
     openSessionDate: string;
-    /** ET calendar date of `close`'s session — the date to request the CLOSE bar for (never "today"). */
+    /** The trading day of `close`'s window — the date to request the CLOSE bar for (never "today"). */
     closeSessionDate: string;
   }
   | {
@@ -102,8 +148,9 @@ export type WeekCutResult =
      *                         failure mode elsewhere in this codebase).
      *                         Refuse and retry rather than silently default
      *                         (e.g. treating "weekday unknown" as Monday).
+     *                         Also: a window whose start is not before its end.
      */
-    reason: 'no_coverage' | 'no_sessions_in_week' | 'floor_beyond_week' | 'invalid_calendar_data';
+    reason: WeekCutRefusal;
   };
 
 const ET_ZONE = 'America/New_York';
@@ -155,7 +202,11 @@ function shiftDateStr(dateStr: string, days: number): string {
 
 /**
  * Convert an ET wall-clock date + time into the UTC instant it denotes,
- * correct across the EST/EDT boundary. Standard "round-trip" technique: guess
+ * correct across the EST/EDT boundary. NOT used for the week's cut (weekCut
+ * takes its instants from trading_window_bounds). Its one production reader
+ * is snapshot-week-end's sessionOpenMs: the close session's REGULAR-session
+ * open, which bounds the price lookup's live fallback (a price concern,
+ * workstream 3 of the trading-hours plan, unchanged here). Standard "round-trip" technique: guess
  * the instant by treating the wall-clock components as if they were UTC, see
  * what wall-clock that guess actually shows in America/New_York, and correct
  * by the difference. Safe for this module's inputs (market open/close times,
@@ -189,69 +240,93 @@ export function etWallClockToUtc(dateStr: string, timeStr: string): Date {
 }
 
 /**
- * The single cut for the week containing `anchor` (ET calendar week,
- * Monday..Friday). See the module header for the fixpoint property, the
- * floor, and each failure reason.
+ * The Monday (YYYY-MM-DD) of the trading week an anchor belongs to: the ET
+ * date's own Monday for Monday..Saturday, the FOLLOWING Monday for a Sunday.
+ * See the module header ("WHICH CALENDAR WEEK") for why Sunday goes forward.
+ */
+export function weekMondayOf(anchor: Date): string {
+  const { dateStr, isoWeekday } = etDateParts(anchor);
+  return isoWeekday === 7 ? shiftDateStr(dateStr, 1) : shiftDateStr(dateStr, 1 - isoWeekday);
+}
+
+/**
+ * An instant no window of the anchor's week can end after, under ANY schedule
+ * the trading_schedules table can express: Saturday 00:00 ET after that week's
+ * Friday (a window for trading day D closes on D, at a time of day). Not a cut
+ * and not a window: process-week-results uses it only to recognise a week that
+ * is certainly over when the cut itself cannot be read (an old week past
+ * calendar coverage), so a failed read never makes it score a current week.
+ */
+export function weekSurelyOverAt(anchor: Date): Date {
+  const saturday = shiftDateStr(weekMondayOf(anchor), 5);
+  return etWallClockToUtc(saturday, '00:00');
+}
+
+/**
+ * The single cut for the week containing `anchor` (the trading days Monday..
+ * Friday, ET; a Sunday anchor belongs to the next Monday). See the module
+ * header for the fixpoint property, the floor, and each failure reason.
  *
- * `sessions` need not be pre-filtered to the week — every session outside
+ * `windows` need not be pre-filtered to the week — every trading day outside
  * [monday, friday] is ignored. It SHOULD span at least [coverage.from,
- * coverage.through] for 'no_coverage' to be distinguishable from a
- * caller bug, but this function only reads what it needs.
+ * coverage.through] for 'no_coverage' to be distinguishable from a caller
+ * bug, but this function only reads what it needs. It does no window
+ * arithmetic: the windows come from public.trading_window_bounds.
  */
 export function weekCut(
   anchor: Date,
   floor: Date | null,
-  sessions: ReadonlyArray<CalendarSession>,
+  windows: ReadonlyArray<TradingWindow>,
   coverage: Coverage | null,
 ): WeekCutResult {
-  // Wraps the whole computation: etDateParts/etWallClockToUtc throw rather
-  // than silently defaulting on an incomplete Intl.DateTimeFormat part set
-  // (see their docs) — caught here and translated into the existing
-  // 'invalid_calendar_data' refusal, so every caller's fail-closed handling
-  // of a WeekCutResult (already built for 'no_coverage' etc.) covers this
-  // case too with no extra plumbing. Logged, not swallowed: the message
-  // names exactly which part was missing, for whoever reads the run's logs.
+  // Wraps the whole computation: etDateParts throws rather than silently
+  // defaulting on an incomplete Intl.DateTimeFormat part set (see its doc) —
+  // caught here and translated into the existing 'invalid_calendar_data'
+  // refusal, so every caller's fail-closed handling of a WeekCutResult
+  // (already built for 'no_coverage' etc.) covers this case too with no extra
+  // plumbing. Logged, not swallowed.
   try {
-    const { dateStr: anchorDate, isoWeekday } = etDateParts(anchor);
-    const monday = shiftDateStr(anchorDate, 1 - isoWeekday);
+    const monday = weekMondayOf(anchor);
     const friday = shiftDateStr(monday, 4);
 
     if (!coverage || monday < coverage.from || friday > coverage.through) {
       return { ok: false, reason: 'no_coverage' };
     }
 
-    const weekSessions = sessions
-      .filter((s) => s.sessionDate >= monday && s.sessionDate <= friday)
+    const weekWindows = windows
+      .filter((w) => w.tradingDay >= monday && w.tradingDay <= friday)
       .slice()
-      .sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
+      .sort((a, b) => (a.tradingDay < b.tradingDay ? -1 : a.tradingDay > b.tradingDay ? 1 : 0));
 
-    if (weekSessions.length === 0) {
+    if (weekWindows.length === 0) {
       return { ok: false, reason: 'no_sessions_in_week' };
     }
 
-    let openSession: CalendarSession | undefined;
-    let openInstant: Date | undefined;
-    for (const s of weekSessions) {
-      const candidate = etWallClockToUtc(s.sessionDate, s.openEt);
-      if (!floor || candidate.getTime() >= floor.getTime()) {
-        openSession = s;
-        openInstant = candidate;
-        break;
+    // Every trading day of the week must have a readable window, or there is no cut.
+    for (const w of weekWindows) {
+      if (!w.opensAt || !w.closesAt) return { ok: false, reason: 'no_window' };
+      const o = w.opensAt.getTime(), c = w.closesAt.getTime();
+      if (!Number.isFinite(o) || !Number.isFinite(c) || o >= c) {
+        console.error(`weekCut: refusing — trading day ${w.tradingDay} has an unusable window`, w);
+        return { ok: false, reason: 'invalid_calendar_data' };
       }
     }
-    if (!openSession || !openInstant) {
+
+    // The week opens at the first window START at or after the floor.
+    const openWindow = weekWindows.find((w) => !floor || w.opensAt!.getTime() >= floor.getTime());
+    if (!openWindow) {
       return { ok: false, reason: 'floor_beyond_week' };
     }
 
-    const closeSession = weekSessions[weekSessions.length - 1];
-    const closeInstant = etWallClockToUtc(closeSession.sessionDate, closeSession.closeEt);
+    // The week closes at the last window's END.
+    const closeWindow = weekWindows[weekWindows.length - 1];
 
     return {
       ok: true,
-      open: openInstant,
-      close: closeInstant,
-      openSessionDate: openSession.sessionDate,
-      closeSessionDate: closeSession.sessionDate,
+      open: new Date(openWindow.opensAt!.getTime()),
+      close: new Date(closeWindow.closesAt!.getTime()),
+      openSessionDate: openWindow.tradingDay,
+      closeSessionDate: closeWindow.tradingDay,
     };
   } catch (e) {
     console.error('weekCut: refusing — Intl.DateTimeFormat returned an incomplete/unrecognized part set:', e);

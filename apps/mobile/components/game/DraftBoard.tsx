@@ -32,7 +32,7 @@ export interface DraftBoardProps {
   onClockPick: number;
   /** The clock in the on-the-clock cell ("0:42"); empty while auto-picking. */
   clock: string;
-  names: Record<string, { name: string } | undefined>;
+  names: Record<string, { name: string; crestId?: string | null } | undefined>;
   myUserId: string;
   categories: Record<string, Category | null>;
 }
@@ -82,7 +82,7 @@ export function DraftBoard({ order, rounds, picks, onClockPick, clock, names, my
               <View style={styles.head} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 {/* Every avatar sits in the ringed one's box, so the headers (and the rounds under them) line up. */}
                 <View style={styles.avatarBox}>
-                  <Avatar name={name} size={AVATAR} tone={you ? 'you' : 'opp'} ring={you} />
+                  <Avatar name={name} crest={names[manager]?.crestId} size={AVATAR} tone={you ? 'you' : 'opp'} ring={you} />
                 </View>
                 {/* 11pt (the board frame's), sized here (headerNamePt: never under 11, then the
                     ellipsis); already scaled, so the system doesn't scale it again. */}

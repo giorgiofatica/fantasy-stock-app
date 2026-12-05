@@ -401,14 +401,16 @@
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
-    ['call-crest-set', 'The 21 crest icons', () => window.KSCrestSet],
-    ['call-crest-info', 'Tap a crest to see what it means', () => window.KSCrestInfo],
   ];
   // A section drawn inside another call's view: its #id opens that call, then scrolls to it.
   const ALIAS = { 'rule12-questions': 'rule12-info', 'rule12-copy-call': 'rule12-info' };
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. Timing, "yes": never over the draft room, an open sheet, or a trade or claim in progress; it waits until Home, League or Profile, then opens once.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },
+    { id: 'call-crest-standard', title: 'The standard crest in the logo\u2019s colours', decision: '"A": the app icon\u2019s colours, three green-to-teal bars on a white shield, no gold rim. B (the in-app mark, tallest bar in the accent) not picked. The bars stand as drawn (the icon\u2019s own green, not darkened).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestStandardArchived },
+    { id: 'call-crest-set', title: 'The 21 crest icons', decision: '"the standard crest should be in our logo colors, our brand logo. approve the rest". The 20 earned icons approved as drawn (coloured by kind, gold rim; no redraw). The standard crest: the logo\u2019s colours, settled as A on #call-crest-standard. Names approved separately ("yes to all"); the lines under them still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestSetArchived },
+    { id: 'call-crest-info', title: 'Tap a crest to see what it means', decision: '"A" and "should say wear", then "Yes to both". A: a tapped crest opens as a bottom sheet (B, opens in place, not picked). "Wear" approved as drawn. The quieter Crests screen (crests only, by kind) and the four headings "Firsts", "In season", "End of season", "Across seasons" approved. Later the same day: the standard row\u2019s heading "Standard" (A) and the date "Earned Nov 9, 2026" (C).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInfoArchived },
     { id: 'call-equal-open', title: 'Equal stakes at a glance', decision: 'Yes: each phone reads alone \u2014 the stock, the slot that pays as a ticked row ("TSLA slot" and its cash; the oldest when there are several in build 18), Claim; a full roster shows the drops.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSEqualOpenArchived },
     { id: 'call-claims-app', title: 'The claim composer and the report\u2019s days', decision: 'Composer: "yes, C." (a drop only when needed, no "From your budget", case 3\u2019s line above the drops). Day picker: "A" (opens in place; C not picked). Words settled on #call-claims-short, #call-budget-noun, #call-tier-line, #call-equal-open.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsAppArchived },
     { id: 'call-claims-short', title: 'A drop that doesn\u2019t cover the stock', decision: 'B: only the drops whose sale would cover the stock are offered; "Selling any one stock won\u2019t cover AMGN." when none does; A\u2019s "Selling {drop} won\u2019t cover {symbol}." only as the rare fallback when the server says no at review; a stock with no last close still offered. A not picked.', date: '2026-12-01', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsShortArchived },
@@ -628,6 +630,8 @@
           {window.KSCrestBear ? <window.KSCrestBear /> : null}
           {window.KSCrestSet ? <window.KSCrestSet /> : null}
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
+          {window.KSCrestStandard ? <window.KSCrestStandard /> : null}
+          {window.KSCrestEarned ? <window.KSCrestEarned /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}

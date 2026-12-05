@@ -22,6 +22,8 @@ export interface MatchupInput {
 export interface SideView {
   userId: string;
   name: string;
+  /** The worn crest, from the same standings row as the name. */
+  crestId: string | null;
   isBot: boolean;
   gain: number;
   pct: number;
@@ -42,21 +44,22 @@ export interface MatchupLiveViewModel {
   leadDollars: number | null;
 }
 
-export function nameOf(data: GetHomeLeagueResult, userId: string): { name: string; isBot: boolean } {
+export function nameOf(data: GetHomeLeagueResult, userId: string): { name: string; isBot: boolean; crestId: string | null } {
   const row = data.standings.find((s) => s.user_id === userId);
   // A manager with no standings row has no name to show. Don't invent one.
-  return { name: row?.display_name ?? '', isBot: row?.is_bot ?? false };
+  return { name: row?.display_name ?? '', isBot: row?.is_bot ?? false, crestId: row?.crest_id ?? null };
 }
 
 function side(input: MatchupInput, userId: string, snapshots: GetHomeLeagueResult['current_week']['my_snapshots'], trades: GetHomeLeagueResult['current_week']['my_trades']): SideView {
   const snaps = toLiveSnapshots(snapshots);
   const tds = toLiveTrades(trades);
   const live = liveWeekScore(snaps, tds, input.quote);
-  const { name, isBot } = nameOf(input.data, userId);
+  const { name, isBot, crestId } = nameOf(input.data, userId);
   const lineup = lineupRows(live.bySymbol, live.gain);
   return {
     userId,
     name,
+    crestId,
     isBot,
     gain: live.gain,
     pct: live.pct,

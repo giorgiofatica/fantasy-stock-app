@@ -26,7 +26,7 @@ Deno.test('a posted week shows the result and your score, from your side', () =>
     myUserId: 'roberto', currentWeek: 3, numWeeks: 4, names,
     matchups: [m(1, 'roberto', 'paolo', 213.6, 90.44), m(2, 'gianluigi', 'roberto', 10, -4)],
   });
-  assertEquals(rows[0], { week: 1, opponent: 'Paolo M.', bye: false, state: 'past', result: 'W', gain: 213.6, oppGain: 90.44 });
+  assertEquals(rows[0], { week: 1, opponent: 'Paolo M.', bye: false, state: 'past', result: 'W', gain: 213.6, oppGain: 90.44, opponentCrestId: null });
   // From your side: you were team2 in week 2, so your gain is team2_gain (-4), and you lost to 10.
   assertEquals(rows[1].result, 'L');
   assertEquals(rows[1].gain, -4);

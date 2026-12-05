@@ -136,7 +136,7 @@ export function PlayerCardBody(props: PlayerCardProps) {
         ) : (
           // One stop for VoiceOver: "Owned by Gianluigi B." (not the avatar's name, then the line).
           <View style={[styles.pill, styles.ownerPill, { backgroundColor: colors.inset }]} accessible accessibilityLabel={ownerLabel}>
-            <Avatar name={owner.name} uri={owner.avatarUri} size={20} tone="opp" />
+            <Avatar name={owner.name} uri={owner.avatarUri} crest={owner.crestId} size={20} tone="opp" />
             <Text variant="callout" maxFontSizeMultiplier={CARD_TEXT_MAX_SCALE} style={styles.pillText}>{MONEY_COPY.ownedBy(owner.name)}</Text>
           </View>
         )}

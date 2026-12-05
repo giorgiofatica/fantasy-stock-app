@@ -359,8 +359,8 @@ Deno.test('P3: the small fixes (bye indent, final head, week-1 ranks, error avat
   assert(league.includes('<PhasePlaceholder title="League" icon={() => <Icon name="alert"'));
   assert(!SOURCES['components/game/HistoryList.tsx'].includes('<Text variant="title">History</Text>'));
   const settings = SOURCES['app/league-settings.tsx'];
-  assertEquals((settings.match(/<InviteRow code=/g) ?? []).length, 2, 'commissioner and member share the one row');
-  assert(settings.includes('{inviteShareShown(window) ? ('));
+  assertEquals((settings.match(/<InviteRow leagueId=/g) ?? []).length, 2, 'commissioner and member share the one row');
+  assert(settings.includes('shareSlot(invite.status, inviteShareShown(window))'));
   // Both views pass the leave rule's window (the one place "locked" is decided).
   assertEquals((settings.match(/window=\{membershipWindow\}/g) ?? []).length, 2);
 });
@@ -375,7 +375,7 @@ Deno.test("Share hides while teams are locked (Giorgio, 2026-10-13, B, #call-sha
   assertEquals(inviteShareShown('before_draft'), true);
   // The code itself is always drawn; only the pill is conditional.
   const row = SOURCES['app/league-settings.tsx'].slice(SOURCES['app/league-settings.tsx'].indexOf('function InviteRow('));
-  assert(row.indexOf('>Invite code</Text>') < row.indexOf('{inviteShareShown(window) ? ('));
+  assert(row.indexOf('>Invite code</Text>') < row.indexOf("slot === 'share'"));
   assert(row.includes('<InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} />'));
 });
 

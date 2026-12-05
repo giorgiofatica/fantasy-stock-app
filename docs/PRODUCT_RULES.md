@@ -1395,6 +1395,171 @@ building anything, and don't reopen a rule without him.
     - So nothing in the app changes on 2026-12-06 unless he chooses. And the waiver wire
       does not shrink to an hour: the weekend, from Friday evening to Sunday night, stays
       closed everywhere, as do holidays.
+- **The app follows the market's hours** (2026-12-02; typed in the Planner's chat). The
+  Planner had recommended keeping regular hours (9:30 to 4:00) for now. He overruled it. His
+  words: "What do you mean keep regular hours? That's if the market, if the NASDAQ, if
+  whoever changes the market hours, then we also need to change them. We can't just still
+  have our 9:30 to 4 thing. We need to reflect what the market shows. So if that gets
+  implemented, whether it's on December 6th, whether it's a different day, we need to be
+  ready to reflect that. So we're not keeping the regular hours. We're simply reflecting
+  what is going to be, NASDAQ and NYSE is going to be doing. So if the top next thing, if
+  that's something that we're still, haven't worked on because we have this idea that we're
+  going to keep the regular hours, then that's something we need to change. We need to be
+  ready to, at the drop of a hat, be able to switch this to have different hours. So we need
+  to work on that first and foremost if that's not ready. And then secondly, we can move on
+  to the crest boards."
+  - Ruled by his words: when the exchanges change their trading hours, the app's hours
+    change to match. The app does not keep 9:30 to 4:00 as its own rule. The change must be
+    possible quickly, on whatever day the exchanges make it. This work comes first; the
+    crest boards come second.
+  - This overtakes the sentence above ("nothing in the app changes on 2026-12-06 unless he
+    chooses"): he has chosen. It also overtakes the Planner's recommendation of 2026-12-01
+    and 12-02 to keep regular hours.
+  - The Planner's reading, not his words: "the hours" here are the hours a manager may buy
+    and sell. Where this meets the 2026-10-08 ruling below ("like a real portfolio where i
+    cant buy/sell after hours"), the later words win: once the app is switched, a manager
+    can trade whenever the exchanges trade.
+  - Not decided by these words, and each is his to decide: which price source serves the
+    added hours (his rule that a price shown is the current one still stands, and today's
+    source has no current price overnight); the words on screens that name 9:30 or "the
+    close"; the day the switch is made. (Whether the scored week moves too was open here;
+    he decided it the same day, below.)
+  - **The switchover is kept light** (2026-12-02, later the same day; typed in the Planner's
+    chat). His words: "Okay, since this isn't live and the switch hasn't happened yet, we
+    don't need to stress too much about the formalities of switching from the classic 9:30
+    to 4 to the new window. And because ultimately it is the same logic, right? It's just a
+    larger expansion of the trading hours. So instead of a market closing at 4 p.m., it's
+    going to be closing at, 11 p.m. Pacific time. Or sorry, instead of closing at like 1
+    p.m. Pacific time, it's going to be closing at 11 p.m. Pacific time. So I'm not too
+    worried about that switchover. I think that will be manageable. Do I have that
+    understanding correct?"
+    - Ruled by his words: the switch is not a ceremony. The app is not live, so the plan
+      does not need a staged or scheduled changeover.
+    - Told to him in reply, as corrections: the new daily pause is 5 to 6 PM Pacific (8 to 9
+      PM Eastern), not 11 PM, and the week runs Sunday 6 PM to Friday 5 PM Pacific. The gate
+      is the same logic over a longer window. What is not the same: our price source may
+      have no current price in the added hours, and "the close" a week is scored at (1 PM
+      Pacific) is no longer the moment trading stops.
+  - **The scored week is the trading hours: B** (2026-12-02, later the same day; typed in the
+    Planner's chat). Shown a drawing of two options (A: the week stays scored from Monday's
+    official open to Friday's official close while trading runs longer; B: the scored week
+    moves to match the trading hours exactly), with the Planner recommending A, he picked B.
+    His words: "I don't understand the disconnect with what I'm saying and what you're
+    presenting. It needs to be B. It absolutely has to be B. And I don't think that that is
+    a complicated thing to have happen, because what is the difference between if the
+    trading hours, right? Like, let's say it's Monday. Well, there's no difference between
+    if it's Monday to Friday, 9:30 Eastern to 4 p.m. Eastern, or Monday to Friday, midnight
+    Monday to like 11 p.m. Like, there's no difference. It's just a matter of when we take
+    the snapshots. I don't quite understand why we would have to have a different scoring
+    window than the trading hours. They have to match up, right? If they all of a sudden
+    move the trading hours from just 12 p.m. to 1 p.m. Eastern, then we would just move the
+    snapshots to reflect that. And that would be our scoring pivot. But we can't have it
+    different. It has to be B. It has to, where your score comes from has to be the trading
+    hours. There's the 1 hour. Once they move to 23-hour trading windows, the 1 hour break
+    is where there is no effect of the score, right? That is when we can do all of our
+    calculations on stuff. But we need to match the trading hours. Otherwise, what? We end
+    our scoring early, and then what if there's a big move? What if there's a big shift?"
+    - Ruled by his words: the week is scored over the hours the market trades. The week's
+      first snapshot is taken when trading opens for the week and its last when trading
+      closes for the week. Whatever the exchanges make the hours, the snapshots move to
+      them. There is one window, not two. The hour with no trading is when the app does its
+      calculations.
+    - This overtakes the Planner's recommendation (A) and the earlier sentence in this
+      passage that a week scored from Monday's open to Friday's close "is untouched". It is
+      untouched only until the switch.
+    - It also settles the question left open on 2026-11-18 ("whether scoring uses the same
+      calculated price or the day's official open and close") in one respect: once the
+      hours are longer, scoring cannot rest on the day's official 9:30 open and 4:00 close,
+      because the week no longer starts and ends there.
+    - The Planner's reading, not his words: on the new hours the week runs from Sunday
+      9:00 PM Eastern to Friday 8:00 PM Eastern. A snapshot needs a price at that moment,
+      so the price source for the added hours now serves scoring as well as buying. That is
+      a condition to meet, not a reason to hold back; it is the same price-source decision
+      already his.
+  - **Scoring always takes in the whole of the market's hours, and the build starts now**
+    (2026-12-02, later the same day; typed in the Planner's chat). His words: "Yes, the
+    scoring window and the trading window are the exact same window, because if we make our
+    scoring window an hour shorter than the trading window, and then that last hour there
+    are big moves, big shifts, then what? That's like if we made the scoring window for an
+    NFL game everything but the fourth quarter. Well, what if there's points in that fourth
+    quarter that make or break a week, that change a season? We need to account for that.
+    So there will never, and please make sure, never be a case where our scoring does not
+    take in the totality of the market hours. We need an accurate reflection of what has
+    happened from start to finish. That needs to happen. And what I'm saying is we can
+    easily start making the changes and build it out with what we have right now, to where
+    at a snap of a finger, we just change when the scoring window occurs to account for any
+    changes in the market hours. We should have our code, we should have our app set up to
+    where right now it's the 9:30 to 4 p.m. Eastern or whatever. At a snap of a finger, we
+    just change how long that window is, and it will reflect."
+    - Ruled by his words, as a standing rule: the scoring window and the trading window are
+      the same window, always. There is never a case where a week is scored over less than
+      the whole of the hours the market traded. This holds for any future change of hours,
+      not only this one.
+    - Ruled by his words: build it now, on today's hours (9:30 to 4:00 Eastern), so that
+      changing the length of the window is one quick change and everything reflects it.
+    - The Planner's reading, not his words: this is his go-ahead to build the plan's server
+      work (the switch, claims, and the scored week on the window), all of which ships on
+      today's hours. The Planner told him so in reply. It is not a go-ahead to make the
+      switch, to choose or pay for a price source, or to contact a supplier.
+    - Confirmed by him in his next message: "yes that's approval, but what build? build 18
+      or building out this logic?" The Planner's answer: building out this logic on the
+      server. It is not build 18 (the next app version), whose contents are unchanged, and
+      it needs no app build to go out.
+    - How the rule is kept, and it is the Planner's design: scoring has no setting of its
+      own. The week's start and end are taken from the same window the trade gate reads, so
+      the two cannot be set apart; a test fails if they ever differ.
+  - **Prices in the added hours: start on what we have (A)** (2026-12-03; typed in the
+    Planner's chat: "A"). He was shown what three read-only measuring runs found on the
+    present supplier's free plan (run by him on 2026-12-02 and 03, just after the close,
+    after 8:00 PM and at 1:24 AM Eastern, on ten stocks), then one drawing of two options
+    for a Sunday at 11:00 PM Eastern, and a table.
+    - What the runs found, as told to him: a heavily traded stock has a live buy and sell
+      quote all night, seconds old and a few cents apart, while its actual trades arrive 15
+      minutes late; a rarely traded stock has no overnight trade on any feed we can reach
+      (two of the four tested have never had one) and its quotes are hours old and far
+      apart; the feed the app uses today stops around 4:45 PM Eastern; live trades from
+      every exchange need the supplier's paid plan, whose terms are personal use.
+    - **A, picked:** the app follows the longer hours on the present supplier and plan,
+      once the price work is built. Overnight, a heavily traded stock shows a live price
+      worked out from its buy and sell quotes and can be bought and sold. A rarely traded
+      stock shows its last real trade, and buying and selling it waits until it has a live
+      price. The week's start and end are scored from real trades on every exchange, read
+      after the close (the 15-minute delay has passed by then). No monthly cost.
+    - **B, not picked:** stay on 9:30 to 4:00 until a full-market supplier is signed.
+    - Told to him with the options, and not objected to:
+      1. A does not meet his rule of 2026-11-18 (Scoring and standings: no refusal because
+         the app has no price) for a rarely traded stock overnight. Under A such a stock
+         waits. The Planner's reading, given as a reading: that mirrors the real market,
+         where nobody is selling that stock at 11:00 PM.
+      2. 4:00 to 9:30 AM Eastern is not measured. A depends on a live quote existing then
+         too, so one more run in that stretch comes before the price work is built.
+      3. A does not replace the feed he picked on 2026-11-18 (a calculated price for every
+         stock). That is still needed before launch, and the enquiry, when he sends it,
+         should also ask whether the feed covers the overnight hours. "No fresh price, no
+         trade" stays as a safety net under any feed.
+    - **Not asked, and not decided by this pick:** the words a manager sees on a stock
+      that is waiting, and on a price worked out from quotes (the Design Lead's boards);
+      how close together the two quotes must be, and how fresh, to count as a live price
+      (the Planner's to propose in the price spec); the day of the switch; any supplier, any
+      payment, any contact with a supplier.
+  - **The app's part of the hours change goes in build 18 (A)** (2026-12-03; typed in the
+    Planner's chat, asked "A · build 18 or B · the build after 18": "A"; he had first
+    asked "what do you mean app side of the hour change?" and was answered before he
+    picked). No drawing: it is only about which build. What he was told the app's part
+    is: the screens that have today's hours written into the app itself and so need a
+    new version on phones, namely a claim's fill time, when Cancel shows on a claim,
+    Home refreshing when trading opens or closes, and the "+$ today" line and the
+    week's days. Told with the options: the longer hours cannot be turned on until a
+    build with these fixes is on phones; with A they can be turned on sooner, and
+    build 18 gets bigger and waits on the hours boards he still has to see. B (the
+    build after 18) was not picked. The Planner recommended A, because he put the
+    hours work first. So build 18 is the claims screens, the four first-visit
+    walkthroughs, the crest screens, each member's own code on Share, and the app's
+    part of the hours change.
+    - **Not decided by this pick:** the words and pictures for the added hours (the
+      Design Lead's boards, still to be shown to him); the day of the switch.
+  - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
+    (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
   fantasy-style lock (trade only while the market is closed) and ruled against it: "im
   leaning keeping it like a real portfolio where i cant buy/sell after hours." Decision on
@@ -2833,7 +2998,269 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       record has it, such as the league and the week or season it was earned in. So the
       server keeps that with each crest a manager holds.
     - **Not answered:** whether the icons themselves are approved. The board named three
-      weaker ones (the seven-point star, the globe, the dog's face).
+      weaker ones (the seven-point star, the globe, the dog's face). Answered on
+      2026-12-03, below.
+  - **The icons are approved, and the standard crest takes the logo's colours**
+    (2026-12-03; typed in the Planner's chat on three stills of the set coloured by kind:
+    all 21, the across-seasons row enlarged, and all 21 at the smallest size a phone draws
+    them: "the standard crest should be in our logo colors, our brand logo. approve the
+    rest").
+    - **Approved as drawn:** the icons of the 20 earned crests. That includes the
+      seven-point star (every Mag 7 stock) and the globe (a title in two leagues), which
+      the Planner had recommended redrawing; he did not take that up.
+    - **The standard crest is in the colours of the brand logo,** in place of the neutral
+      grey shield the board drew. The Planner's reading: its icon stays the app's three
+      bars, which is the logo, and it is the colours that change. The Design Lead draws it
+      and he confirms it by looking.
+    - A fact for that drawing, not a ruling: the logo exists in two colourings today. The
+      app icon is three green-to-teal bars on white (`apps/mobile/assets/images/icon.png`);
+      the mark drawn inside the app is two grey bars with the tallest in the accent colour
+      (`components/sp/BrandMark.tsx`). The green is close to the teal of the "firsts" kind.
+      Which of the two he means is for him to say on the drawing.
+    - **The logo's colours are the app icon's (A)** (the same day, the same chat; typed
+      in answer to the Design Lead's board `#call-crest-standard`, which drew the standard
+      crest both ways beside one crest of every other kind, in Light, Dark and grey: "A").
+      A: the three bars in the app icon's green to teal on a white shield, with no gold
+      rim. B (the in-app mark: two grey bars and the tallest in the accent colour, on the
+      surface colour) was not picked. The board found that B's accent bar in Light is
+      nearly the shade of the blue that means "you", and that in grey A still stands apart
+      as the only white shield. The Design Lead and the Planner recommended A.
+      - Told to him with the options, and not objected to: on white the shortest green
+        bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
+        darken it a touch. He was shown A as drawn, so a darker green is shown to him
+        before it stands.
+    - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
+      2026-12-03**, by three rulings below: it stays, earned through a personal invite
+      ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
+      ("approved, yes to both lines"). It joins the other 20 when personal invites are
+      built ("other 20 now and we work on the invite system in conjuction").
+  - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
+    (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
+    `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
+    next line, "should say wear").
+    - **A, picked:** the crest's info slides up as a sheet over the dimmed Crests screen:
+      the crest large, its kind, its name, why the manager got it and when, and the button.
+      It closes with the x, a swipe down or a tap above it, at once, as every sheet does. B
+      (the tapped tile grows into a card in the middle of the screen) was not picked. The
+      Design Lead and the Planner recommended A.
+    - **"Wear" is the button's word,** on a crest the manager holds and is not wearing.
+      The Planner's reading of "should say wear": a yes to the word as drawn. On the board
+      the worn crest's sheet says "Wearing" in place of the button, and a locked crest has
+      no button; he was not asked about those apart and did not speak to them.
+    - **Asked in the same message and not answered then:** the quieter Crests screen
+      (crests only, by kind, with no name or line under each), and the four headings
+      "Firsts", "In season", "End of season", "Across seasons".
+    - **Both approved** (the same day, the same chat; asked "yes or no to each", he typed:
+      "Yes to both"). The Crests screen shows crests only, grouped by kind, held ones in
+      colour and locked ones in grey, the worn one large at the top; a crest's name and
+      its line are in the sheet, one tap away. The four headings are the kinds' words on
+      that screen. Not asked: a heading for the standard crest's row, which the board
+      draws as "Standard".
+    - The names and lines in the picture were placeholders in ‹ ›; none is approved.
+  - **The 21 names** (2026-12-03; typed in the Planner's chat on a table of the Planner's
+    proposals, one pick and one other idea for each crest: "yes to all"). The names, as
+    written:
+    - Standard: **Rookie** (making an account).
+    - Firsts: **Draft Day** (a first draft finished); **First Win** (a first week won);
+      **Off the Wire** (a first claim won); **Founder** (starting your own league);
+      **Recruiter** (a friend joining from your invite).
+    - In season: **Bull Run** (the best week in the league); **Blowout** (the biggest
+      margin of the week); **Underdog** (beating the manager in first place); **Bear
+      Week** (the worst week in the league).
+    - End of season: **Champion** (winning the league); **Runner-Up** (losing the final);
+      **Playoff Bound** (making the playoffs); **Top Seed** (the best regular-season
+      record); **Top Scorer** (the biggest total gain of the season); **Unbeaten** (no
+      loss in the regular season); **Wooden Spoon** (finishing last).
+    - Across seasons: **Back to Back** (winning the same league twice running);
+      **Veteran** (finishing three seasons); **Globetrotter** (a title in two different
+      leagues); **Mag 7** (holding every Mag 7 stock).
+    - Told to him with the table: "Founder" and not "Commissioner", because the
+      commissioner's role can be handed on; "Unbeaten" and not "Perfect Season", because
+      the rule is no loss and a tie is not a loss; Underdog, Bull Run, Bear Week, Wooden
+      Spoon and Globetrotter each match the approved icon.
+    - Not picked (the other idea beside each): Member, First Pick, On the Board, First
+      Claim, Commissioner, Plus One, Week's Best, Landslide, Giant Killer, Rough Week,
+      Title, Finalist, Clinched, First Seed, Peak, Perfect Season, Last Place, Repeat,
+      Three Seasons, Double Crown, Magnificent Seven.
+    - **Not written yet, and his to approve:** the line under each name (why a manager got
+      it, and for a locked crest what earns it).
+    - **A crest's line is the same for everyone** (the same day, the same chat). The
+      Planner proposed lines with a manager's own league, week, season and stock filled
+      in, shown with an example. His words: "for these lines, can you please put what
+      will be said? i dont want examples, it should be the same for everyone." So a
+      crest's line is fixed words with nothing filled in. This overtakes the Planner's
+      reading of 2026-11-30 above ("more than the general rule where the record has it,
+      such as the league and the week or season it was earned in"). The date a crest was
+      earned, drawn on its own under the line, was not spoken to.
+    - **The lines, approved** (the same day, the same chat; on a table of fixed lines,
+      one for a crest the manager holds and one for a locked crest: "yes to all"). As
+      written, held first, then locked:
+      - Rookie: "You made your account." (Never locked: everyone has it.)
+      - Draft Day: "You finished your first draft." / "Finish a draft."
+      - First Win: "You won your first week." / "Win a week."
+      - Off the Wire: "You won your first claim." / "Win a claim."
+      - Founder: "You started a league." / "Start a league."
+      - Bull Run: "You had the best week in your league." / "Have the best week in your
+        league."
+      - Blowout: "You won by the biggest margin of the week." / "Win by the biggest margin
+        of the week."
+      - Underdog: "You beat the manager in first place." / "Beat the manager in first
+        place."
+      - Bear Week: "You had the worst week in your league." / "Have the worst week in your
+        league."
+      - Champion: "You won a league." / "Win a league."
+      - Runner-Up: "You finished second in a league." / "Finish second in a league."
+      - Playoff Bound: "You made the playoffs." / "Make the playoffs."
+      - Top Seed: "You had the best regular-season record." / "Finish the regular season
+        with the best record."
+      - Top Scorer: "You had the biggest total gain of a season." / "Have the biggest total
+        gain of a season."
+      - Unbeaten: "You went a regular season without a loss." / "Go a regular season
+        without a loss."
+      - Wooden Spoon: "You finished last in a league." / "Finish last in a league."
+      - Back to Back: "You won the same league two seasons running." / "Win the same league
+        two seasons running."
+      - Veteran: "You finished three seasons." / "Finish three seasons."
+      - Globetrotter: "You won a title in two different leagues." / "Win a title in two
+        different leagues."
+      - Mag 7: "You've held every Mag 7 stock." / "Hold all seven: Apple, Microsoft,
+        Alphabet, Amazon, Nvidia, Meta, Tesla."
+      - Recruiter's two lines are not written: they come with the personal invites plan.
+      - Told to him with the table and not answered: the earned date under the line
+        differs per manager and is left as drawn.
+  - **Recruiter is earned through a personal invite: every member gets their own (A)**
+    (2026-12-03; typed in the Planner's chat on one drawing of two options, following one
+    example through both, a member who is not the commissioner sharing the link and a new
+    manager joining: "A").
+    - Why he was asked: the crest for a friend joining from your invite cannot be given
+      today. A league has one invite link, every member can share it, and a join does not
+      record whose share it was. For the same reason the invite page names the
+      commissioner whoever sent the link, which is not what the rule under Onboarding
+      says ("the inviter only").
+    - **A, picked:** each member has their own invite to a league; a join remembers whose
+      it was; the invite page names the person who sent it; that person earns Recruiter.
+    - **B, not picked:** leave the one league link, and give Recruiter to the manager who
+      started the league when anyone joins.
+    - Told to him with the options: A is new server and app work about the size of all the
+      other crest work together, and it needs a security review, because an invite lets
+      its holder into a league. The other 20 crests do not depend on it.
+    - **The other 20 go now, and the invite system is worked on alongside** (the same
+      day, the same chat; asked whether the 20 go first or all 21 wait and go together,
+      his words: "other 20 now and we work on the invite system in conjuction"). This
+      changes "all 21 go in the first version" (2026-11-25) in one respect: the first
+      version of crests has the 20 that can be earned, and Recruiter joins when personal
+      invites are built and reviewed. Until then the server lists Recruiter and never
+      gives it, the app does not show it, and the collection counts 20. The invite work
+      is not put off until the crests are out: it runs at the same time.
+    - **The crest screens go in build 18** (2026-12-03; typed in the Orchestrator's chat,
+      relayed to the Planner by the Orchestrator and checked by the Planner against that
+      chat's transcript; his words: "crests should be in build 18"). The Orchestrator had
+      recommended after build 18; he chose inside it. Build 18 is now the claims screens,
+      the four first-visit walkthroughs and the crest screens.
+      - What that build shows: the 20 crests that can be earned. It knows Recruiter
+        (name, icon, both lines) and hides it, as the rule just above says.
+      - The Planner's design, not his words: Recruiter appears, locked, and the
+        collection counts 21, from the day the server can give it, with no new app
+        build. The app asks the server which crests can be given and hides Recruiter
+        when it cannot get an answer
+        ([`plans/2026-12-03-personal-invites-build-spec.md`](plans/2026-12-03-personal-invites-build-spec.md),
+        section 5).
+    - **The standard crest's row is headed "Standard" (A)** (2026-12-03; typed in the
+      Planner's chat on one drawing of three phones that differed only in that heading:
+      "A"). A: "Standard", as the Design Lead's board drew it, and his own word for this
+      crest. B ("Starter") and C (no heading, the crest alone above "Firsts") were not
+      picked. The Planner recommended A. With the four he approved, the Crests screen's
+      headings are: "Standard", "Firsts", "In season", "End of season", "Across seasons".
+    - **The date under a held crest's line reads "Earned Nov 9, 2026" (C)** (2026-12-03;
+      typed in the Planner's chat on one drawing of three sheets that differed only in
+      that date: "C"). C: the word "Earned", then the month, the day and the year, the
+      year always there. A ("Nov 9", as the board drew it) and B ("Nov 9, 2026") were not
+      picked. The Planner recommended B; he chose C. This settles what was "left as
+      drawn" under the lines above. A locked crest has no date.
+    - **The "Crests" row on Profile shows the count as "3 of 20" (A)** (2026-12-03; typed
+      in the Planner's chat on one drawing of three phones that differed only in what
+      sits at the right of that row: "A"). A: how many the manager holds, "of", how many
+      there are. B (the number held alone, "3") and C (no count) were not picked. The
+      Planner recommended A. The total is the number of crests that can be earned: 20
+      now, 21 from the day Recruiter can be. This settles "the count", one of the words
+      of the 11-25 collection board that were asked again and not answered then.
+    - **When "Wear" does not save, the sheet says so (A): "Couldn't wear this crest. Try
+      again."** (2026-12-03; typed in the Planner's chat on one drawing of two phones,
+      the same failed tap with and without the line: "A"). The line appears after a tap
+      on "Wear" that the server did not save; the button stays, to tap again; the worn
+      crest does not change. B (nothing shown) was not picked. The words were the
+      Planner's proposal in the pattern of "Couldn't delete your account. Try again.",
+      and he approved them by picking A. Where the line sits in the sheet is the Design
+      Lead's.
+    - **A crest earned later is shown by the crest sheet opening by itself (B)**
+      (2026-12-03; typed in the Planner's chat on one picture of two whole phones from the
+      Design Lead's board `#call-crest-earned`, A beside B in Light: "B"). B: the crest
+      sheet he approved (the one a tap on a crest in the collection opens) opens by
+      itself, and the crest turns over in its place, from the locked grey crest to the
+      earned one; it closes like every sheet. A (its own moment: the whole screen dims
+      and the crest turns over in the centre) was not picked. In both, the words, the
+      earned date and "Wear" are the same, and a tap skips the turn-over. The Design Lead
+      and the Planner recommended B. This is how point 4 of "The shape of crests" (11-25; "Each
+      unlock gets its own reveal") looks for a crest earned after sign-up; the sign-up
+      crest's reveal ("the tick turns over") is unchanged. When it may play was put to
+      him as a separate question; see the next rule.
+    - **The crest sheet never opens by itself over the draft room, an open sheet, or a
+      trade or claim in progress; it waits until the manager is next on Home, League or
+      Profile, then opens once** (2026-12-03; the same chat, on one picture of three whole
+      phones from the same board, "In the draft room: it waits", "A sheet is open: it
+      waits", "Next on Home: it plays, once", and asked "Yes to this rule, or do you want
+      it to open right away wherever the manager is?": "yes"). The rule was the Design
+      Lead's proposal; the Planner recommended yes. Opening right away wherever the
+      manager is was not picked. This narrows point 4 of "The shape of crests" ("the next
+      time the app is opened after it is earned"): the next time the manager is on one
+      of those three screens with nothing open over it.
+    - **What VoiceOver says on the crest screens** (2026-12-03; the Planner's ruling, not
+      Giorgio's: no new words are shown on any screen, and it is listed for his next copy
+      summary, where he can change it).
+      - A crest tile's label is the crest's approved name, nothing added.
+      - The worn crest is marked with the system "selected" trait, so VoiceOver says
+        "selected" in the phone's own words; the app adds no word of its own.
+      - A locked tile carries the value "Locked". This is the one new word, and it is
+        heard, never seen.
+      - The dimmed area behind the reveal uses "Close", the label the app already uses to
+        close a sheet.
+    - **Each member has their own code and link (A)** (the same day, the same chat; on a
+      drawing of two members of one league under each option: "A"). A: the invite code a
+      member sees is their own, and so is the link Share sends; the screen looks as it
+      does today and only the code's value differs from one member to the next; a friend
+      who types the code or taps the link is credited to that member. His approved share
+      sentence ("Join my league with code ...") is unchanged. B (one league code on
+      screen for everyone, and only the shared link personal, so that a typed code
+      credits nobody) was not picked.
+      - Told to him with the options as things the Planner would settle in the plan
+        "unless you object", and not objected to: links and codes already sent keep
+        working, and a join through a league's old code credits nobody; a takeover link
+        counts, so someone joining through a commissioner's takeover link is a friend
+        joining from that commissioner's invite. Both are the Planner's readings, not his
+        words.
+    - **The personal invites plan is approved, and so are Recruiter's two lines** (the
+      same day, the same chat; asked "Do you approve the personal invites plan, and yes
+      or no to Recruiter's two lines?", his words: "approved, yes to both lines"). The
+      plan: [`plans/2026-12-03-personal-invites.md`](plans/2026-12-03-personal-invites.md).
+      - Recruiter's lines, fixed words: "A friend joined from your invite." when held;
+        "Have a friend join from your invite." when locked.
+      - Told to him before he approved, as three things to know: a league's old link
+        stops naming the commissioner and says "You're invited to {league}" (words the app
+        already has), because its sender is not known; any member's username can appear,
+        to someone who is not signed in, on the page that member's own link opens (today
+        only a commissioner's can); a member's code stops working when that member
+        leaves the league, is removed, or deletes their account.
+      - Not in the plan, and so not approved by it: showing who invited whom; letting a
+        member replace their own code; retiring a league's own code.
+    - **Share starts sending each member's own code in build 18** (2026-12-03; typed in
+      the Planner's chat, asked "should Share start sending each member's own code in A ·
+      build 18 or B · the build after 18?", his words: "build 18"). No drawing: the
+      screen looks the same either way. Told to him with the options: with build 18,
+      Recruiter can be switched on without waiting for another build, and the invites
+      server work must be live before build 18 goes out, so build 18 waits on it if it
+      runs late. B (the build after 18; Recruiter hidden until then) was not picked. The
+      Planner recommended build 18. So build 18 is the claims screens, the four
+      first-visit walkthroughs, the crest screens, and each member's own code on Share.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
@@ -2847,8 +3274,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **All 21 are in the first version** (the same chat; asked whether he meant all of
     them or the 13 the Planner suggested, the standard one, the firsts and the end of
     season: "all 21 go in the first version").
-  - **Still his to decide:** a name for each; the icons he has not picked, on the Design
-    Lead's board.
+  - ~~**Still his to decide:** a name for each; the icons he has not picked, on the Design
+    Lead's board.~~ **Both settled 2026-12-03**, above: the 21 names ("yes to all") and
+    the icons ("approve the rest").
   - The Planner's readings, told to him: the standard crest is the same for everybody
     (the idea of one design in several colours was the Planner's and he did not take it
     up); the worst week and last place are crests like any other, held and worn or not as

@@ -38,10 +38,10 @@ interface LabelOverCode {
   capArg: string | null;
 }
 
-/** Every Text directly above an InviteCodeText (an optional JSX comment between), with the label's cap. */
+/** Every Text directly above an InviteCodeText (an optional JSX comment between, and the `{code ? ` that draws it only once the member's own code has loaded), with the label's cap. */
 function labelsOverCodes(file: string): LabelOverCode[] {
   const src = SOURCES[file];
-  const re = /<Text variant="([\w.]+)"([^>]*)>[^<]*<\/Text>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<InviteCodeText variant="([\w.]+)"/g;
+  const re = /<Text variant="([\w.]+)"([^>]*)>[^<]*<\/Text>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?(?:\{\w+ \? )?<InviteCodeText variant="([\w.]+)"/g;
   const out: LabelOverCode[] = [];
   for (const m of src.matchAll(re)) {
     const attrs = m[2];

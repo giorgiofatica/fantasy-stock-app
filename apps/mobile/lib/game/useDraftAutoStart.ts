@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Share } from 'react-native';
 import { useLeagueContext } from '../LeagueContext';
 import { useDraftStatus } from './useDraftStatus';
+import { useMyInvite } from './useMyInvite';
 import { seamInvoke, seamUpdateLeague } from './seamCalls';
 import { playoffTeamsSaveOutcome } from './playoffTeamsSave';
 import { draftDateForSave, updatedOneRow } from './draftDateSave';
@@ -179,8 +180,11 @@ export function useDraftAutoStart(leagueId: string, opts: { kick: boolean }) {
     },
     serverNow,
   );
+  // The code shown and shared is the MEMBER'S OWN (personal invites, lib/game/myInvite.ts), never the league's: no
+  // fallback, so while it loads or if it fails there is no code and Share does nothing.
+  const invite = useMyInvite(leagueId);
   const shareInvite = () => {
-    const code = activeLeague?.invite_code;
+    const code = invite.code;
     if (code) void Share.share({ message: inviteShareMessage(code) });
   };
 
@@ -227,7 +231,7 @@ export function useDraftAutoStart(leagueId: string, opts: { kick: boolean }) {
     roomLabel: ds.startsAt ? etTimeLabel(roomOpensAtMs(ds.startsAt)) : null,
     postponedLabel: postponedAt !== null ? etTimeLabel(postponedAt) : null,
     fixes: {
-      busy, fixError, fixErrorOwner: fixFailure?.owner ?? null, setPlayoffTeams, reconfirm, shareInvite, shareShown,
+      busy, fixError, fixErrorOwner: fixFailure?.owner ?? null, setPlayoffTeams, reconfirm, shareInvite, shareShown, invite,
       pickingTime, openPicker, closePicker, saveDraftTime,
     },
   };

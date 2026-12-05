@@ -210,11 +210,11 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
     >
       <View style={[styles.who, stacked ? (mirror ? styles.whoStackedMirror : styles.whoStacked) : mirror ? styles.whoMirror : null]}>
         {you ? (
-          <Avatar name={team.name} uri={team.avatarUri} size={AVATAR[size]} tone="you" ring />
+          <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={AVATAR[size]} tone="you" ring />
         ) : (
           // The same footprint as your ringed avatar, so both totals sit on one line.
           <View style={styles.ringFootprint}>
-            <Avatar name={team.name} uri={team.avatarUri} size={AVATAR[size]} tone="opp" />
+            <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={AVATAR[size]} tone="opp" />
           </View>
         )}
         {/* The board's 15pt name (a 17pt headline cut "Roberto B." to "Robert…" beside the 44pt

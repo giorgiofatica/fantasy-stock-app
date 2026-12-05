@@ -24,7 +24,7 @@ import { parseSlotFixture } from '../lib/game/slotFixture.ts';
 import { resolveMoneyFixture } from '../lib/money/fixtureMode.ts';
 import { JOIN_FIXTURES, resolveJoinFixture } from '../lib/join/joinFixtureGate.ts';
 import { parseResetCaptureView } from '../lib/shell/resetCaptureView.ts';
-import { createFailOnce, seamActive } from '../lib/game/devSeamGate.ts';
+import { createFailOnce, parseInviteCapture, seamActive } from '../lib/game/devSeamGate.ts';
 
 /** Shipped configuration, set in eas.json for release builds: not a fixture, read ungated on purpose. */
 const PRODUCT = new Set([
@@ -39,7 +39,7 @@ const PRODUCT = new Set([
 /** Parsers that take the gate and return their "off" value without it (each is checked in the last test). */
 const GATED_PARSERS = [
   'parseCaptureKnobs', 'parseDeleteFixture', 'parseSignupCapture', 'parseInfoFixture', 'parseSlotFixture', 'resolveMoneyFixture',
-  'resolveJoinFixture', 'parseResetCaptureView', 'seamActive', 'createFailOnce',
+  'resolveJoinFixture', 'parseResetCaptureView', 'seamActive', 'createFailOnce', 'parseInviteCapture',
 ];
 const GATE = String.raw`(?:__DEV__|SEAM_ON|typeof __DEV__ !== 'undefined' \? __DEV__ : false)`;
 const PARSER = `(?:${GATED_PARSERS.join('|')})`;
@@ -161,9 +161,11 @@ Deno.test('dev env gate: every GATED_PARSERS entry returns its off value when th
   assertEquals([parseResetCaptureView('form', false), parseResetCaptureView('success', false)], [null, null]);
   assertEquals(seamActive(false, '1'), false);
   assertEquals(createFailOnce(false, 'get_league_history')('get_league_history'), false);
+  assertEquals([parseInviteCapture(false, 'pending'), parseInviteCapture(false, 'slow')], [null, null]);
   // and each one is ON with the gate, so the checks above are not vacuous
   assert(parseDeleteFixture(true, DELETE_FIXTURES[0]) !== null && resolveJoinFixture(true, JOIN_FIXTURES[0]) !== null);
   assert(seamActive(true, '1') && parseResetCaptureView('form', true) === 'form');
   assert(resolveMoneyFixture(true, { stress: 'stress' }) !== null && parseInfoFixture(true, `${INFO_KEYS[0]}:1`) !== null && parseSlotFixture(true, 'short') !== null);
   assert(createFailOnce(true, 'get_league_history')('get_league_history'));
+  assert(parseInviteCapture(true, 'pending') === 'pending' && parseInviteCapture(true, 'slow') === 'slow' && parseInviteCapture(true, 'x') === null);
 });
