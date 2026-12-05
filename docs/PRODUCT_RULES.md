@@ -1623,6 +1623,26 @@ building anything, and don't reopen a rule without him.
     - The Design Lead and the Planner recommended A: "the market's open" reads as Monday
       morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
     - Not on the board, because they stay true: the lines that name only Friday's close.
+  - **After the close and at night, "today" is the regular day and a second figure says
+    "since the close" (B)** (2026-12-05; typed in the Planner's chat on the Design
+    Lead's board `#call-hours-today`, two pictures of two whole phones, the same Monday
+    at 3:00 PM and at 11:00 PM Pacific: "B"). B, as the brokers show it: "+$96.10 today"
+    is the day's regular hours, fixed at the official close (1:00 PM Pacific); after it,
+    "+$8.40 since the close" at 3:00 PM, which reads "+$25.17 since the close" at 11:00
+    PM, until the 6:30 AM Pacific open. New words, approved with the pick: "since the
+    close".
+    - A, not picked: one line that follows the exchanges' trading day ("+$104.50 today"
+      at 3:00 PM, counted from Friday's close; "+$25.17 today" at 11:00 PM, where
+      "today" already means Tuesday's trading).
+    - The Design Lead and the Planner recommended B: it is how Robinhood shows
+      after-hours moves, and "today" keeps meaning the day on the phone. Told to him as
+      B's costs: the new words, and two more lines at his text size.
+    - Told with the options: both are measured from an official close, which every
+      stock has, never from the end of trading at 5:00 PM Pacific; and this is display
+      only, the week's score runs over the whole trading window (his ruling of 12-02).
+    - For the build: the server sends the two most recent official closes, each with
+      its date, picked by date. The board drew Home; a stock's own "today" follows the
+      same rule.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
