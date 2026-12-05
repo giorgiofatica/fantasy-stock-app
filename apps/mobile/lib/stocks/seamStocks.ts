@@ -100,6 +100,8 @@ export interface StocksKnob {
   moversLoading: boolean;
   moversPrev: boolean;
   marketClosed: boolean;
+  /** The record-trade preview never answers (fetchPreview resolves null): the claim composer's "couldn't reach" state. */
+  previewFail: boolean;
 }
 
 /** Pure: the knob's flags (a comma-separated list; unknown words are ignored). */
@@ -108,11 +110,11 @@ export function parseStocksKnob(raw: string | null | undefined): StocksKnob {
   return { loading: set.has('loading'), fail: set.has('fail'), page2Fail: set.has('page2_fail'), page2Loading: set.has('page2_loading'), empty: set.has('empty'), noPrice: set.has('noprice'), small: set.has('small'), proceeds: set.has('proceeds'),
     watchEmpty: set.has('watchempty'), watchFail: set.has('watchfail'), watchLoading: set.has('watchloading'),
     saveFull: set.has('savefull'), saveRate: set.has('saverate'), saveFail: set.has('savefail'), saveHang: set.has('savehang'), noList: set.has('nolist'),
-    moversFail: set.has('moversfail'), moversRate: set.has('moversrate'), moversEmpty: set.has('moversempty'), moversOld: set.has('moversold'), moversLoading: set.has('moversloading'), moversPrev: set.has('moversprev'), marketClosed: set.has('marketclosed'),
+    moversFail: set.has('moversfail'), moversRate: set.has('moversrate'), moversEmpty: set.has('moversempty'), moversOld: set.has('moversold'), moversLoading: set.has('moversloading'), moversPrev: set.has('moversprev'), marketClosed: set.has('marketclosed'), previewFail: set.has('previewfail'),
   };
 }
 
-type ReadResult = { data: unknown; error: { message: string; code?: string } | null };
+export type ReadResult = { data: unknown; error: { message: string; code?: string } | null };
 
 /** How many second-page reads have failed once already (page2_fail fails the first one only). */
 let page2Failed = false;

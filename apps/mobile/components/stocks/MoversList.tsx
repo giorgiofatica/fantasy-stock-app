@@ -29,8 +29,10 @@ import { useStockSheet } from '@/components/money/MoneyHost';
 import { StarButton } from '@/components/stocks/StarButton';
 import { Skeleton } from '@/components/Skeleton';
 import { priceLabel } from '@/lib/game/queueRow';
-import { keepMoney } from '@/lib/game/keepDots';
+import { keepMoney, keepTime } from '@/lib/game/keepDots';
 import { COPY } from '@/lib/money/moneyCopy';
+import { CLAIM_COPY } from '@/lib/claims/copy';
+import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { moverLabel, moversVerdict, type LastSession } from '@/lib/stocks/topMovers';
 import type { UseTopMovers } from '@/lib/stocks/useTopMovers';
 import { useRowQuotes } from '@/lib/stocks/useRowQuotes';
@@ -53,20 +55,21 @@ export interface MoversListProps {
   dayWord: string | null;
   /** The "+" at each row's left edge: the same predicate Available uses (a finished season starts no buy). */
   plus: boolean;
+  claimRows: ClaimRows;
   watch: LeagueWatch;
   onStar: (symbol: string) => void;
 }
 
-export function MoversList({ movers, marketClosed, lastSession, dayWord, plus, watch, onStar }: MoversListProps) {
+export function MoversList({ movers, marketClosed, lastSession, dayWord, plus, claimRows, watch, onStar }: MoversListProps) {
   const verdict = movers.status === 'ready' ? moversVerdict(movers.read, marketClosed, movers.now, lastSession) : null;
   if (movers.status === 'loading') return <MoversSkeleton plus={plus} />;
   if (movers.status === 'failed' || !verdict || verdict.kind === 'failed') {
     return <LoadFailure title={COPY.stockSearchLoadTitle} message={COPY.loadRetryMessage} onRetry={() => void movers.reload()} />;
   }
-  return <MoverRows rows={verdict.rows} dayWord={dayWord} plus={plus} watch={watch} onStar={onStar} />;
+  return <MoverRows rows={verdict.rows} dayWord={dayWord} plus={plus} claimRows={claimRows} watch={watch} onStar={onStar} />;
 }
 
-function MoverRows({ rows, dayWord, plus, watch, onStar }: { rows: ListRow[]; dayWord: string | null; plus: boolean; watch: LeagueWatch; onStar: (symbol: string) => void }) {
+function MoverRows({ rows, dayWord, plus, claimRows, watch, onStar }: { rows: ListRow[]; dayWord: string | null; plus: boolean; claimRows: ClaimRows; watch: LeagueWatch; onStar: (symbol: string) => void }) {
   const { open } = useStockSheet();
   const fold = useScrollFold();
   const listRef = useRef<View>(null);
@@ -104,11 +107,13 @@ function MoverRows({ rows, dayWord, plus, watch, onStar }: { rows: ListRow[]; da
           quote={quoteOf(row.symbol)}
           dayWord={dayWord}
           plus={plus}
+          claimTime={claimRows.time}
+          claimedLine={claimRows.lineFor(row.symbol)}
           saved={isSaved(watch, row.symbol)}
           onStar={() => onStar(row.symbol)}
           // The same sheet and the same review as Available's rows: a tap looks, the "+" asks for the buy review, and nothing buys in one tap.
           onOpen={() => open(row.symbol, { name: row.name, originRef: 'stocks-row', startReview: null })}
-          onPlus={() => open(row.symbol, { name: row.name, originRef: 'stocks-plus', startReview: 'buy' })}
+          onPlus={() => open(row.symbol, { name: row.name, originRef: 'stocks-plus', startReview: claimRows.time ? 'claim' : 'buy' })}
           onBox={(b) => {
             boxes.current.set(row.symbol, b);
             measure();
@@ -126,6 +131,8 @@ function MoverRow({
   quote,
   dayWord,
   plus,
+  claimTime,
+  claimedLine,
   saved,
   onStar,
   onOpen,
@@ -136,6 +143,9 @@ function MoverRow({
   quote: RowQuote | undefined;
   dayWord: string | null;
   plus: boolean;
+  claimTime: boolean;
+  /** Your claim on this stock: it reads this in place of the company name and has no "+". */
+  claimedLine: string | null;
   saved: boolean;
   onStar: () => void;
   onOpen: () => void;
@@ -178,16 +188,18 @@ function MoverRow({
         onBox({ y, height });
       }}
     >
-      {plus ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
-          <View style={[styles.plusDisc, { backgroundColor: colors.accent }]}>
-            <Icon name="add" size="caption" tone="onAccent" />
+      {plus && !claimedLine ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${claimTime ? CLAIM_COPY.claim : 'Buy'} ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
+          <View style={[styles.plusDisc, { backgroundColor: claimTime ? colors.claim : colors.accent }]}>
+            <Icon name="add" size="caption" tone={claimTime ? 'onClaim' : 'onAccent'} />
           </View>
         </Pressable>
+      ) : plus ? (
+        <View style={styles.plusTarget} />
       ) : null}
       <PressableScale
         accessibilityRole="button"
-        accessibilityLabel={moverLabel(row.symbol, row.name, priceText, NO_PRICE, changeSpoken(pct, dayWord))}
+        accessibilityLabel={claimedLine ? `${moverLabel(row.symbol, row.name, priceText, NO_PRICE, changeSpoken(pct, dayWord))}, ${claimedLine}` : moverLabel(row.symbol, row.name, priceText, NO_PRICE, changeSpoken(pct, dayWord))}
         onPress={onOpen}
         style={styles.rowMain}
         testID={`stocks-row-${row.symbol}`}
@@ -195,7 +207,7 @@ function MoverRow({
         <TickerBadge symbol={row.symbol} />
         <View style={styles.lead}>
           <Text variant="ticker" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{row.symbol}</Text>
-          {row.name ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{row.name}</Text> : null}
+          {claimedLine || row.name ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2} style={claimedLine ? styles.bold : undefined}>{claimedLine ? keepTime(claimedLine) : row.name}</Text> : null}
           {under ? figures : null}
         </View>
         {under ? null : <View style={styles.trail}>{figures}</View>}

@@ -31,7 +31,7 @@ Deno.test('sell: a sale that returns exactly the slot is zero, grey, unsigned', 
 
 Deno.test('sell, budget league: "all you hold", the budget back and the budget left after, no slot line', () => {
   const r = sellReview({ symbol: 'TSLA', quantity: 1, price: 248.36, budget: { before: 2251.64, after: 2500 } });
-  assertEquals(r.lines.map((l) => l.label), ['Sell', 'Price', 'Back to your budget', 'Budget left after']);
+  assertEquals(r.lines.map((l) => l.label), ['Sell', 'Price', 'Back to your budget', 'Remaining budget after']);
   assertEquals(r.lines[0].value, '1 TSLA · all you hold');
   assertEquals(r.lines[3].value, '$2,500.00');
 });
@@ -49,7 +49,7 @@ Deno.test('buy, budget league: one share, the budget now and the budget left aft
   const r = buyReviewOneShare({ symbol: 'SHOP', price: 104.2, budget: { before: 2500, after: 2395.8 } });
   assertEquals(r.lines[0].value, '1 SHOP');
   assertEquals(r.lines[2], { label: 'Budget now', value: '$2,500.00' });
-  assertEquals(r.lines[3], { label: 'Budget left after', value: '$2,395.80' });
+  assertEquals(r.lines[3], { label: 'Remaining budget after', value: '$2,395.80' });
 });
 
 Deno.test('every review says prices can move, and never says Confirm or OK', () => {
@@ -78,7 +78,7 @@ Deno.test('budget_cap league WITH category slots shows both the budget rows and 
   const r = buyReviewOneShare({
     symbol: 'SHOP', price: 104.2, budget: { before: 2500, after: 2395.8 }, fills: 'Fills your $100–$200 slot',
   });
-  assertEquals(r.lines.map((l) => l.label), ['Buy', 'Price', 'Budget now', 'Budget left after']);
+  assertEquals(r.lines.map((l) => l.label), ['Buy', 'Price', 'Budget now', 'Remaining budget after']);
   assertEquals(r.card, 'Fills your $100–$200 slot');
 });
 
@@ -90,6 +90,6 @@ Deno.test('a price_tiers league shows the fill line and NO budget rows', () => {
 
 Deno.test('a budget_cap league with no slots shows the budget rows and no fill line', () => {
   const r = buyReviewOneShare({ symbol: 'SHOP', price: 104.2, budget: { before: 2500, after: 2395.8 } });
-  assertEquals(r.lines.map((l) => l.label), ['Buy', 'Price', 'Budget now', 'Budget left after']);
+  assertEquals(r.lines.map((l) => l.label), ['Buy', 'Price', 'Budget now', 'Remaining budget after']);
   assertEquals(r.card, null);
 });

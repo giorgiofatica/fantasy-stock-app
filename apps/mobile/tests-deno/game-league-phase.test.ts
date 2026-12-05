@@ -24,10 +24,10 @@ Deno.test('the Run it back strip: only a finished season, to its commissioner, u
 });
 
 Deno.test('the Playoffs segment shows only in the playoffs or over, with a bracket; History is always there', () => {
-  assertEquals(seasonSegments({ phase: 'regular', playoffTeams: 4 }), ['standings', 'schedule', 'history']);
-  assertEquals(seasonSegments({ phase: 'playoffs', playoffTeams: 4 }), ['standings', 'schedule', 'playoffs', 'history']);
-  assertEquals(seasonSegments({ phase: 'completed', playoffTeams: 4 }), ['standings', 'schedule', 'playoffs', 'history']);
-  assertEquals(seasonSegments({ phase: 'completed', playoffTeams: 0 }), ['standings', 'schedule', 'history']);
+  assertEquals(seasonSegments({ phase: 'regular', playoffTeams: 4 }), ['standings', 'schedule', 'activity', 'history']);
+  assertEquals(seasonSegments({ phase: 'playoffs', playoffTeams: 4 }), ['standings', 'schedule', 'playoffs', 'activity', 'history']);
+  assertEquals(seasonSegments({ phase: 'completed', playoffTeams: 4 }), ['standings', 'schedule', 'playoffs', 'activity', 'history']);
+  assertEquals(seasonSegments({ phase: 'completed', playoffTeams: 0 }), ['standings', 'schedule', 'activity', 'history']);
 });
 
 Deno.test('the board\'s own leagues route to the screens the board draws (the shell fixture phases)', () => {

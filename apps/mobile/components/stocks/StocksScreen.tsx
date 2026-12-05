@@ -8,9 +8,10 @@
  * field and Cancel, and the list for the existing search's results (with prices; an owned stock says "Owned by {name}").
  *
  * The list is the stocks nobody in the league owns, largest company first, 25 a page as the manager scrolls until the
- * server says no more follow (useStocksList). A row is a round "+" at the left edge (ONE accent look in every state: no
- * amber or Claim look, claims aren't built), the ticker disc, the ticker, "Company · Category", and the price. The "+"
- * and a tap on the row both open the EXISTING stock sheet and its review: a buy never happens in one tap.
+ * server says no more follow (useStocksList). A row is a round "+" at the left edge (accent while a buy can start; the
+ * claim's rust after the close in a league that can claim), the ticker disc, the ticker, "Company · Category", and the price.
+ * A stock you have a claim on reads "Claimed · fills ..." and has no "+". The "+" and a tap on the row both open the EXISTING
+ * stock sheet and its review or composer: a buy never happens in one tap.
  *
  * PRICES are live, for the rows on screen only (useRowPrices), and "–" until one arrives. The stored price is never
  * shown (it can be two trading days old) and the list read does not return it.
@@ -20,7 +21,7 @@
  * roster or no free slot is the sheet's own reason; a FINISHED season starts no buy (no "+": showsBuyPlus).
  *
  * THE WATCHLIST (plan part 3, workstream 3; board #call-stocks-tab-lists). A switch under the header: Available (all of the
- * above), Watching (the stocks you saved in this league, WatchingList). Claims joins the switch in workstream 7. Every row
+ * above), Watching (the stocks you saved in this league, WatchingList), Claims (your pending claims, ClaimsList). Every row
  * carries a star at its right edge (the "+" stays at the left): a tap flips it at once and a save that does not go through
  * puts it back (watchlist.ts). A stock you own gets no star in search; a full list (50) opens the stock's sheet, which says so.
  *
@@ -30,6 +31,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import { radius, space } from '@/constants/tokens';
 import { Icon } from '@/components/sp/Icon';
@@ -49,8 +51,11 @@ import { MoversList } from '@/components/stocks/MoversList';
 import { SearchRow } from '@/components/stocks/SearchRow';
 import { StarButton } from '@/components/stocks/StarButton';
 import { WatchingList } from '@/components/stocks/WatchingList';
+import { ClaimsList } from '@/components/stocks/ClaimsList';
+import { useClaimRows, type ClaimRows } from '@/lib/claims/useClaimRows';
 import { Skeleton } from '@/components/Skeleton';
-import { keepMoney } from '@/lib/game/keepDots';
+import { keepMoney, keepTime } from '@/lib/game/keepDots';
+import { CLAIM_COPY } from '@/lib/claims/copy';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { fetchCategories } from '@/lib/categoryData';
 import { SEAM_ON } from '@/lib/game/devSeam';
@@ -68,7 +73,7 @@ import { useStocksList } from '@/lib/stocks/useStocksList';
 import { useRowPrices } from '@/lib/stocks/useRowPrices';
 import { useSearchOwnership } from '@/lib/stocks/useSearchOwnership';
 import { useWatchlist, type UseWatchlist } from '@/lib/stocks/useWatchlist';
-import { SWITCH_SEGMENTS, isSaved, showsSearchStar, type StocksView } from '@/lib/stocks/watchlist';
+import { isSaved, showsSearchStar, switchSegments, type StocksView } from '@/lib/stocks/watchlist';
 import {
   CHIP_TEXT_MAX_SCALE,
   ROW_TEXT_MAX_SCALE,
@@ -104,6 +109,16 @@ export function StocksScreen() {
   const leagueId = activeLeague?.id ?? null;
   const list = useStocksList(leagueId);
   const wl = useWatchlist(leagueId);
+  // Claims: your own pending list, the rows' "Claimed" lines, and whether the "+" is a claim right now.
+  const claimRows = useClaimRows();
+  const reloadClaims = claimRows.claims.reload;
+  // The run resolves claims while the app is elsewhere: the list is read again whenever the tab comes back or the Claims view opens.
+  // The waiver order is the run's too, so its read key moves with the list (a position the run changed while Claims stayed selected).
+  const [claimsReads, setClaimsReads] = useState(0);
+  useFocusEffect(useCallback(() => {
+    reloadClaims();
+    setClaimsReads((n) => n + 1);
+  }, [reloadClaims]));
   const [view, setView] = useState<StocksView>('available');
   const [control, setControl] = useState<ControlRow>({ mode: 'chips', query: '' });
   // The "Top movers" chip: on = MoversList replaces the Available list under the same chip row. It reads only while it is showing.
@@ -126,7 +141,17 @@ export function StocksScreen() {
   // DEV capture only (captureScript): the same handlers a tap runs.
   useCaptureAction('chip', (id) => onChip(id === 'movers' ? TOP_MOVERS_CHIP_ID : id && id !== 'all' ? id : null));
   useCaptureAction('searchopen', () => dispatchControl({ type: 'open_search' }));
-  useCaptureAction('view', (v) => setView(v === 'watching' ? 'watching' : 'available'));
+  const onView = useCallback(
+    (v: StocksView) => {
+      setView(v);
+      if (v === 'claims') {
+        reloadClaims();
+        setClaimsReads((n) => n + 1);
+      }
+    },
+    [reloadClaims],
+  );
+  useCaptureAction('view', (v) => onView(v === 'watching' || v === 'claims' ? v : 'available'));
   useCaptureAction('star', (sym) => {
     if (sym) void onStar(sym);
   });
@@ -150,7 +175,12 @@ export function StocksScreen() {
   const lastSession = marketStatus === 'closed' ? (SEAM_MARKET_CLOSED ? SEAM_LAST_SESSION : lastSessionBefore(new Date(), marketCalendar)) : null;
   const dayWord = marketStatus === 'open' ? 'today' : marketStatus === 'closed' ? lastSessionDayWord(lastSession) : null;
 
-  const onRefresh = view === 'watching' ? async () => wl.reload() : control.mode === 'chips' ? (moversOn ? movers.reload : list.refresh) : undefined;
+  const onRefresh = view === 'claims'
+    ? async () => {
+        reloadClaims();
+        setClaimsReads((n) => n + 1);
+      }
+    : view === 'watching' ? async () => wl.reload() : control.mode === 'chips' ? (moversOn ? movers.reload : list.refresh) : undefined;
   return (
     <View style={[styles.screen, { backgroundColor: colors.moneyBg }]}>
       <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Stocks" showAvatar />} fadeColor={colors.moneyBg} contentContainerStyle={styles.content}>
@@ -159,7 +189,9 @@ export function StocksScreen() {
           wl={wl}
           leagueId={leagueId}
           view={view}
-          onView={setView}
+          onView={onView}
+          claimRows={claimRows}
+          claimsReads={claimsReads}
           onStar={onStar}
           dayWord={dayWord}
           movers={movers}
@@ -198,6 +230,8 @@ function StocksBody({
   leagueId,
   view,
   onView,
+  claimRows,
+  claimsReads,
   onStar,
   dayWord,
   movers,
@@ -215,6 +249,8 @@ function StocksBody({
   leagueId: string | null;
   view: StocksView;
   onView: (v: StocksView) => void;
+  claimRows: ClaimRows;
+  claimsReads: number;
   onStar: (symbol: string) => void;
   dayWord: string | null;
   movers: UseTopMovers;
@@ -229,13 +265,15 @@ function StocksBody({
 }) {
   const categories = useCategories();
   const chips = useMemo(() => chipsWithMovers(chipsFrom(categories ?? [])), [categories]);
-  const options = SWITCH_SEGMENTS.map((x) => ({ label: x.label, value: x.view }));
+  const options = switchSegments(claimRows.claims.state.claims.length).map((x) => ({ label: x.label, value: x.view, badge: x.badge }));
   return (
     <View style={styles.body}>
       {/* The switch, the same control as Matchup's "My matchup | All matchups" (board #call-stocks-tab-lists). */}
-      <SegmentedControl options={options} value={view} onChange={(v) => onView(v === 'watching' ? 'watching' : 'available')} />
-      {view === 'watching' ? (
-        <WatchingList leagueId={leagueId} watch={wl.watch} allowUndraftable={allowUndraftable} seasonOver={seasonOver} dayWord={dayWord} onToggle={onStar} onRetry={wl.reload} />
+      <SegmentedControl options={options} value={view} onChange={(v) => onView(v === 'watching' || v === 'claims' ? v : 'available')} />
+      {view === 'claims' ? (
+        <ClaimsList leagueId={leagueId} rows={claimRows} reads={claimsReads} />
+      ) : view === 'watching' ? (
+        <WatchingList leagueId={leagueId} watch={wl.watch} allowUndraftable={allowUndraftable} seasonOver={seasonOver} dayWord={dayWord} claimRows={claimRows} onToggle={onStar} onRetry={wl.reload} />
       ) : (
       <>
       {control.mode === 'chips' ? (
@@ -244,9 +282,9 @@ function StocksBody({
         <SearchField query={control.query} onChange={(q) => dispatchControl({ type: 'type', query: q })} onCancel={() => dispatchControl({ type: 'cancel' })} />
       )}
       {control.mode === 'chips' && moversOn ? (
-        <MoversList movers={movers} marketClosed={marketClosed} lastSession={lastSession} dayWord={dayWord} plus={showsBuyPlus(seasonOver)} watch={wl.watch} onStar={onStar} />
+        <MoversList movers={movers} marketClosed={marketClosed} lastSession={lastSession} dayWord={dayWord} plus={showsBuyPlus(seasonOver)} claimRows={claimRows} watch={wl.watch} onStar={onStar} />
       ) : control.mode === 'chips' ? (
-        <AvailableList list={list} categories={categories ?? []} seasonOver={seasonOver} wl={wl} onStar={onStar} />
+        <AvailableList list={list} categories={categories ?? []} seasonOver={seasonOver} claimRows={claimRows} wl={wl} onStar={onStar} />
       ) : (
         <SearchResults query={control.query} wl={wl} onStar={onStar} />
       )}
@@ -421,7 +459,7 @@ function SearchResults({ query, wl, onStar }: { query: string; wl: UseWatchlist;
 
 // ── The list ─────────────────────────────────────────────────────────────────────────────────
 
-function AvailableList({ list, categories, seasonOver, wl, onStar }: { list: ReturnType<typeof useStocksList>; categories: ChipCategory[]; seasonOver: boolean; wl: UseWatchlist; onStar: (symbol: string) => void }) {
+function AvailableList({ list, categories, seasonOver, claimRows, wl, onStar }: { list: ReturnType<typeof useStocksList>; categories: ChipCategory[]; seasonOver: boolean; claimRows: ClaimRows; wl: UseWatchlist; onStar: (symbol: string) => void }) {
   const { open } = useStockSheet();
   const { colors } = useTheme();
   const { state, loadMore, retry } = list;
@@ -464,6 +502,8 @@ function AvailableList({ list, categories, seasonOver, wl, onStar }: { list: Ret
   // A row tap opens the sheet to LOOK. The "+" opens it straight into its buy review (Planner, 2026-11-19), when a buy is allowed;
   // after the close, or before the draft, the sheet shows its own reason under a disabled Review buy. No buy without the review.
   const openSheet = (row: ListRow, ref: string, buy = false) => open(row.symbol, { name: row.name, originRef: ref, startReview: buy ? 'buy' : null });
+  // After the close the "+" opens the claim composer instead.
+  const openClaim = (row: ListRow) => open(row.symbol, { name: row.name, originRef: 'stocks-plus', startReview: 'claim' });
   // DEV capture only (captureScript): the same handler a tap on a row's "+" runs.
   useCaptureAction('plus', (sym) => {
     const row = latest.current.rows.find((r) => r.symbol === sym);
@@ -496,10 +536,12 @@ function AvailableList({ list, categories, seasonOver, wl, onStar }: { list: Ret
             category={rowCategoryName(row.categoryIds, categories)}
             priceText={rowPriceText(priceOf(row.symbol))}
             plus={plus}
+            claimTime={claimRows.time}
+            claimedLine={claimRows.lineFor(row.symbol)}
             saved={isSaved(wl.watch, row.symbol)}
             onStar={() => onStar(row.symbol)}
             onOpen={() => openSheet(row, 'stocks-row')}
-            onPlus={() => openSheet(row, 'stocks-plus', true)}
+            onPlus={() => (claimRows.time ? openClaim(row) : openSheet(row, 'stocks-plus', true))}
             onBox={(b) => {
               boxes.current.set(row.symbol, b);
               measure();
@@ -534,6 +576,8 @@ function StockRow({
   category,
   priceText,
   plus,
+  claimTime,
+  claimedLine,
   saved,
   onStar,
   onOpen,
@@ -544,6 +588,9 @@ function StockRow({
   category: string | null;
   priceText: string;
   plus: boolean;
+  claimTime: boolean;
+  /** Your claim on this stock: it reads this in place of "Company · Category" and has no "+" (it must not look available). */
+  claimedLine: string | null;
   saved: boolean;
   onStar: () => void;
   onOpen: () => void;
@@ -555,7 +602,7 @@ function StockRow({
   // The row's width, once laid out (null until then: full size, never a guess; no iOS adjustsFontSizeToFit on an unlaid row).
   const [rowWidth, setRowWidth] = useState<number | null>(null);
   const under = priceUnderName(fontScale);
-  const sub = category ? `${row.name}${NBSP}· ${category}` : row.name;
+  const sub = claimedLine ?? (category ? `${row.name}${NBSP}· ${category}` : row.name);
   const price = (
     <Text
       testID="stocks-row-price"
@@ -576,18 +623,21 @@ function StockRow({
         onBox({ y, height });
       }}
     >
-      {plus ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
-          <View style={[styles.plusDisc, { backgroundColor: colors.accent }]}>
-            <Icon name="add" size="caption" tone="onAccent" />
+      {plus && !claimedLine ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${claimTime ? CLAIM_COPY.claim : 'Buy'} ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
+          <View style={[styles.plusDisc, { backgroundColor: claimTime ? colors.claim : colors.accent }]}>
+            <Icon name="add" size="caption" tone={claimTime ? 'onClaim' : 'onAccent'} />
           </View>
         </Pressable>
+      ) : plus ? (
+        // The empty slot where the "+" would be, so the discs stay lined up.
+        <View style={styles.plusTarget} />
       ) : null}
-      <PressableScale accessibilityRole="button" accessibilityLabel={rowLabel(row, category, priceText)} onPress={onOpen} style={styles.rowMain} testID={`stocks-row-${row.symbol}`}>
+      <PressableScale accessibilityRole="button" accessibilityLabel={claimedLine ? `${rowLabel(row, category, priceText)}, ${claimedLine}` : rowLabel(row, category, priceText)} onPress={onOpen} style={styles.rowMain} testID={`stocks-row-${row.symbol}`}>
         <TickerBadge symbol={row.symbol} />
         <View style={styles.lead}>
           <Text variant="ticker" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{row.symbol}</Text>
-          {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{sub}</Text> : null}
+          {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2} style={claimedLine ? styles.bold : undefined}>{claimedLine ? keepTime(claimedLine) : sub}</Text> : null}
           {under ? price : null}
         </View>
         {under ? null : <View style={styles.trail}>{price}</View>}

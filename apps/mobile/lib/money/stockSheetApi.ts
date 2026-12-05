@@ -26,7 +26,8 @@ export interface OpenOptions {
   /** "buy": the sheet opens STRAIGHT INTO its buy review (the Stocks list's "+", Planner ruling 2026-11-19), when a buy is
    * allowed; otherwise it opens as a plain sheet with its own reason under a disabled "Review buy". Omitted (a row tap, every
    * other opener): the sheet opens to look. Never a trade without the review. */
-  startReview?: 'buy' | null;
+  /** "claim": after the close, the Stocks list's rust "+" opens the sheet straight into the claim composer, when a claim is offered. */
+  startReview?: 'buy' | 'claim' | null;
   /** M1: the tapped row's measured screen rect (measureInWindow), for the
    * row->header flying tile. Omitted, the sheet just rises with no tile. */
   originRect?: { x: number; y: number; width: number; height: number } | null;
@@ -36,7 +37,7 @@ export interface OpenOptions {
 
 export interface NormalizedOpenOptions {
   notDraftable: boolean;
-  startReview: 'buy' | null;
+  startReview: 'buy' | 'claim' | null;
   name: string | null;
   originRef: string | null;
   originRect: { x: number; y: number; width: number; height: number } | null;
@@ -47,7 +48,7 @@ export function normalizeOpenOptions(arg?: string | null | OpenOptions): Normali
   if (arg == null) return { name: null, originRef: null, originRect: null, startReview: null, notDraftable: false };
   if (typeof arg === 'string') return { name: null, originRef: arg || null, originRect: null, startReview: null, notDraftable: false };
   const name = typeof arg.name === 'string' && arg.name.trim() ? arg.name.trim() : null;
-  return { name, originRef: arg.originRef ?? null, originRect: arg.originRect ?? null, startReview: arg.startReview === 'buy' ? 'buy' : null, notDraftable: arg.notDraftable === true };
+  return { name, originRef: arg.originRef ?? null, originRect: arg.originRect ?? null, startReview: arg.startReview === 'buy' || arg.startReview === 'claim' ? arg.startReview : null, notDraftable: arg.notDraftable === true };
 }
 
 /**
@@ -56,8 +57,13 @@ export function normalizeOpenOptions(arg?: string | null | OpenOptions): Normali
  * pre-draft gate, an owned stock, a full roster, the budget). Otherwise the sheet shows its own reason under a disabled
  * "Review buy", as it does for any opener. A row tap never asks, so it never starts a review.
  */
-export function shouldStartReview(start: 'buy' | null | undefined, factsReady: boolean, buyEnabled: boolean, gateOpen: boolean): boolean {
+export function shouldStartReview(start: 'buy' | 'claim' | null | undefined, factsReady: boolean, buyEnabled: boolean, gateOpen: boolean): boolean {
   return start === 'buy' && factsReady && buyEnabled && gateOpen;
+}
+
+/** The same for the claim composer: asked for with the "+", the facts loaded, and a claim offered right now. */
+export function shouldStartClaim(start: 'buy' | 'claim' | null | undefined, factsReady: boolean, claimOffered: boolean): boolean {
+  return start === 'claim' && factsReady && claimOffered;
 }
 
 /** The name the sheet shows, and where it came from. A name the opener passed

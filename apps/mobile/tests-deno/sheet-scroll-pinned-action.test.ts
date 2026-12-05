@@ -282,7 +282,7 @@ Deno.test('Footer text: every <Text> in a SheetBody footer carries a maxFontSize
       }
     }
   }
-  assert(checked === 8, `checked the footers' texts (${checked})`);
+  assert(checked === 9, `checked the footers' texts (${checked})`);
   // The two named by the Design Lead, by name.
   assert(src('components/game/DraftDateSheet.tsx').includes('maxFontSizeMultiplier={SHEET_FOOTER_MAX_SCALE} color={colors.accent}'), 'Set later is capped with the shared footer cap');
   assert(group(src('components/money/StockSheetBody.tsx'), src('components/money/StockSheetBody.tsx').indexOf('const footer = (') + 'const footer = '.length).includes('stock-sheet-pick-another'), '"Pick another stock" is a Button in the footer (its label is the Button\'s own headline cap)');

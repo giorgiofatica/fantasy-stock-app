@@ -73,6 +73,8 @@
   --c-on-clock-cell: #FDFEFF;
   --c-clock-cell-live: #35EEFF;
   --c-on-cat: #FDFEFF;
+  --c-claim: #A34C1B;
+  --c-on-claim: #FDFEFF;
   --c-cat-tech: #3E66B3;
   --c-cat-finance: #047E44;
   --c-cat-health: #944887;
@@ -151,6 +153,8 @@
   --c-on-clock-cell: #F3F5FB;
   --c-clock-cell-live: #35EEFF;
   --c-on-cat: #0A0F27;
+  --c-claim: #F9A781;
+  --c-on-claim: #080D25;
   --c-cat-tech: #97BEFF;
   --c-cat-finance: #83D39D;
   --c-cat-health: #E9A3DB;

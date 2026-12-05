@@ -26,7 +26,7 @@ export interface StockSheetContextValue {
 const StockSheetContext = createContext<StockSheetContextValue | undefined>(undefined);
 
 export function MoneyHostProvider({ children }: { children: ReactNode }) {
-  const [current, setCurrent] = useState<{ symbol: string; originRef: string | null; name: string | null; startReview: 'buy' | null; notDraftable: boolean } | null>(null);
+  const [current, setCurrent] = useState<{ symbol: string; originRef: string | null; name: string | null; startReview: 'buy' | 'claim' | null; notDraftable: boolean } | null>(null);
   // True while a trade submit is in flight: the sheet can't be dismissed then (the outcome must land).
   const [busy, setBusy] = useState(false);
   // M1: the flying row->header tile, while one is in flight. fromRect is set at open() time

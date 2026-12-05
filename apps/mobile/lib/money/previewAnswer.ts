@@ -27,6 +27,10 @@ export interface PreviewResult {
   wouldFill?: SlotShape | null;
   /** With wouldFill null: the open slots the refusal names. */
   openSlots?: SlotShape[];
+  /** Only when asked (`sale_fit`): one entry per held stock, sorted; null = the league has no slots, so any sale may pay. Absent = not answered. */
+  saleFit?: { symbol: string; fits: boolean }[] | null;
+  /** Only when asked (`budget_fit`): whether THIS claim fits the budget; null only when the league is not a budget league. No amount is ever returned. Absent = not answered. */
+  budgetFit?: boolean | null;
 }
 
 /** The preview refusals the app words. Every other refusal reads as "couldn't reach" (null). */
@@ -74,5 +78,17 @@ export async function readPreviewAnswer(result: { data: unknown; error: unknown 
     const open = Array.isArray(d.open_slots) ? d.open_slots.map(parseSlotShape) : [];
     preview.openSlots = open.every((x) => x !== null) ? (open as SlotShape[]) : [];
   }
+  if ('sale_fit' in d) {
+    if (d.sale_fit === null) preview.saleFit = null;
+    else if (Array.isArray(d.sale_fit)) {
+      const entries = (d.sale_fit as unknown[]).map((e) => {
+        const o = e as Record<string, unknown> | null;
+        return o && typeof o.symbol === 'string' && typeof o.fits === 'boolean' ? { symbol: o.symbol.toUpperCase(), fits: o.fits } : null;
+      });
+      // A half-read list is never used: it would offer, or hide, a sale on a guess.
+      if (entries.every((e) => e !== null)) preview.saleFit = entries as { symbol: string; fits: boolean }[];
+    }
+  }
+  if ('budget_fit' in d && (d.budget_fit === null || typeof d.budget_fit === 'boolean')) preview.budgetFit = d.budget_fit;
   return { kind: 'ok', preview };
 }

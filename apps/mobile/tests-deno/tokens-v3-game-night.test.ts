@@ -36,7 +36,8 @@ Deno.test('v3.1 port: the spec has 66 colour keys, and every one is in both them
 Deno.test('v3.1 port: ThemeColors = the 66 spec keys + the two CSS shadow reference strings, nothing else', () => {
   for (const theme of THEMES) {
     const keys = Object.keys(color[theme]).sort();
-    assertEquals(keys, [...Object.keys(hex), 'shadow', 'sheetShadow'].sort(), theme);
+    // claim / onClaim: added after the §9C spec by Giorgio's pick of the claim's own colour (the rust, A, 2026-11-23).
+    assertEquals(keys, [...Object.keys(hex), 'shadow', 'sheetShadow', 'claim', 'onClaim'].sort(), theme);
   }
 });
 
@@ -142,7 +143,10 @@ Deno.test('contrast: every Game Night pair is in PAIRS (sp-contrast.test.ts scor
   for (const [fg, bg, over, min] of [...GAME_NIGHT_PAIRS, ...W3_CHIP_PAIRS, ...W4_DRAFT_PAIRS, ...W4_PORTFOLIO_PAIRS, ...W4_ONBOARDING_PAIRS, ...MATCHUP_NOTICE_PAIRS, ...WARN_TEAL_PAIRS]) {
     assert(PAIRS.some(([f, b, o, m]) => f === fg && b === bg && o === over && m === min), `${fg} on ${bg}${over ? ` over ${over}` : ''} >= ${min}`);
   }
-  assertEquals(PAIRS.length, 40 - 1 + GAME_NIGHT_PAIRS.length + W3_CHIP_PAIRS.length + W4_DRAFT_PAIRS.length + W4_PORTFOLIO_PAIRS.length + W4_ONBOARDING_PAIRS.length + MATCHUP_NOTICE_PAIRS.length + WARN_TEAL_PAIRS.length);
+  // The claim's two pairs (2026-11-23).
+  const CLAIM_PAIRS = [['onClaim', 'claim', null, 4.5], ['claim', 'moneyBg', null, 3]] as const;
+  for (const [fg, bg, over, min] of CLAIM_PAIRS) assert(PAIRS.some(([f, b, o, m]) => f === fg && b === bg && o === over && m === min), `${fg} on ${bg}`);
+  assertEquals(PAIRS.length, 40 - 1 + GAME_NIGHT_PAIRS.length + W3_CHIP_PAIRS.length + W4_DRAFT_PAIRS.length + W4_PORTFOLIO_PAIRS.length + W4_ONBOARDING_PAIRS.length + MATCHUP_NOTICE_PAIRS.length + WARN_TEAL_PAIRS.length + CLAIM_PAIRS.length);
 });
 
 Deno.test('every category has its pair: a pill (onCat) AND a line on the tile and on an inset', () => {

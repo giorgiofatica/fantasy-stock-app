@@ -52,3 +52,26 @@ export function useRowPrices(symbols: readonly string[]): (symbol: string) => Qu
 
   return (symbol) => store.peek(symbol);
 }
+
+/**
+ * The same lookup and store for the stock sheet, which sits ABOVE the navigator (money/MoneyHost.tsx), so it has no tab focus to ask
+ * about: the composer's held stocks are asked for while it is open.
+ */
+export function useSheetPrices(symbols: readonly string[]): (symbol: string) => QueuePrice | undefined {
+  const key = symbols.join(',');
+  const wanted = useMemo(() => (key ? key.split(',') : []), [key]);
+  const [, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (wanted.length === 0) return;
+    let live = true;
+    store.request(wanted, () => {
+      if (live) setVersion((v) => v + 1);
+    });
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
+
+  return (symbol) => store.peek(symbol);
+}

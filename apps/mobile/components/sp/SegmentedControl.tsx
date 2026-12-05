@@ -19,6 +19,8 @@ import { segmentHitSlop, segmentWidthFor } from './logic/segmentedHit';
 export interface SegmentedOption {
   label: string;
   value: string;
+  /** A small count drawn beside the label (the Stocks switch's pending claims). Read aloud after the label. */
+  badge?: number;
 }
 
 export interface SegmentedControlProps {
@@ -89,21 +91,30 @@ export function SegmentedControl({ options, value, onChange, shape = 'rounded' }
             key={option.value}
             accessibilityRole="tab"
             accessibilityState={{ selected }}
-            accessibilityLabel={option.label}
+            accessibilityLabel={option.badge ? `${option.label}, ${option.badge}` : option.label}
             hitSlop={hit}
             style={styles.segment}
             onPress={() => choose(option.value)}
           >
-            <Text
-              variant="callout"
-              color={selected ? activeTextColor : idleTextColor}
-              numberOfLines={1}
-              maxFontSizeMultiplier={LABEL_MAX_SCALE}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              {option.label}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text
+                variant="callout"
+                color={selected ? activeTextColor : idleTextColor}
+                numberOfLines={1}
+                maxFontSizeMultiplier={LABEL_MAX_SCALE}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
+                style={styles.labelText}
+              >
+                {option.label}
+              </Text>
+              {option.badge ? (
+                // text2 fill with the page's ink: the (text2, bg) pair already scored 4.5.
+                <View style={[styles.badge, { backgroundColor: colors.text2 }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  <Text variant="caption" color={colors.bg} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1} style={styles.badgeText}>{option.badge}</Text>
+                </View>
+              ) : null}
+            </View>
           </Pressable>
         );
       })}
@@ -138,6 +149,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[1], maxWidth: '100%' },
+  labelText: { flexShrink: 1 },
+  badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   indicator: {
     position: 'absolute',
     top: 2,

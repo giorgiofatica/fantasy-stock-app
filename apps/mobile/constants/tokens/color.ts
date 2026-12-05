@@ -112,6 +112,12 @@ export interface ThemeColors {
   clockCellLive: string;
   /** Ink on a category pill: dark in Dark, white in Light. NEW v3.1. */
   onCat: string;
+  /** A CLAIM's own colour: the plus after the close and the claim buttons (the rust Giorgio picked, A, 2026-11-23: "warning and claim
+   * should not have the same color"). It is its own value on purpose, never a pointer at the warning or Retail colour, so changing either
+   * cannot change a claim (PRODUCT_RULES). */
+  claim: string;
+  /** Ink on a `claim` fill. */
+  onClaim: string;
   /** The 11 categories (supabase/seed/categories.json): the draft tile's 3pt line and the
    * category pill. NEW v3.1 (replace v3's five sample tiles). */
   catTech: string;
@@ -186,6 +192,8 @@ const light: ThemeColors = {
   onClockCell: '#FDFEFF',
   clockCellLive: '#35EEFF',
   onCat: '#FDFEFF',
+  claim: '#A34C1B',
+  onClaim: '#FDFEFF',
   catTech: '#3E66B3',
   catFinance: '#047E44',
   catHealth: '#944887',
@@ -258,6 +266,8 @@ const dark: ThemeColors = {
   onClockCell: '#F3F5FB',
   clockCellLive: '#35EEFF',
   onCat: '#0A0F27',
+  claim: '#F9A781',
+  onClaim: '#080D25',
   catTech: '#97BEFF',
   catFinance: '#83D39D',
   catHealth: '#E9A3DB',

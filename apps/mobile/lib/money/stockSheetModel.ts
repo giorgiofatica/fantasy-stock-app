@@ -12,10 +12,10 @@
  *                                sheet still informs (previews stay allowed).
  *   price unknown              → the action is disabled; never a $0 figure.
  *   roster full (budget/tier)  → Buy disabled ("Your roster is full. Sell a holding first.").
- *   price over the budget left → Buy disabled ("{SYMBOL} costs more than your budget left."),
+ *   price over the budget left → Buy disabled ("{SYMBOL} costs more than your remaining budget."),
  *                                BEFORE the review (W4 defect (a)): the preview's would_fill
  *                                ignores the budget, so the review used to offer a buy the
- *                                server then refused as over_budget, showing "Budget left
+ *                                server then refused as over_budget, showing "Remaining budget
  *                                after −$X" on the way.
  *
  * A stock is owned by at most one manager in a league (symbol_owned), so the

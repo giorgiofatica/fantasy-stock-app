@@ -159,7 +159,7 @@ Deno.test('table: symbol_owned names the owner and the stock, then Pick another 
 });
 
 Deno.test('table: over_budget and not_draftable name the stock, then Pick another stock', () => {
-  assertEquals(TABLE('over_budget').message, 'SHOP costs more than your budget left.');
+  assertEquals(TABLE('over_budget').message, 'SHOP costs more than your remaining budget.');
   assertEquals(TABLE('not_draftable').message, "SHOP isn't in this league's list of stocks.");
   assertEquals(TABLE('not_draftable').footer, 'pick_stock');
 });
