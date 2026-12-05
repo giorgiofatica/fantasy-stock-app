@@ -21,6 +21,7 @@ import {
   offsetForPage,
   pageAtOffset,
   pageLabel,
+  pageRoom,
   popupFit,
   turnPage,
   type InfoKey,
@@ -47,8 +48,10 @@ import {
 //    any page, and so does a tap on the dimmed screen. It always opens on page 1.
 //  - THE CARD FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
 //    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
-//    is longer than that room (popupFit). It never stretches to the bottom. The x stays pinned in its corner and the dots stay
-//    under the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
+//    is longer than that room (popupFit). It never stretches to the bottom. The TITLE ROW is the card's pinned header (DL verdict
+//    on #667, 2026-12-05: at the accessibility sizes the text ran under the x): the title and the x stay put on the card's own
+//    surface, and the body scrolls beneath it, clipped at the header's bottom edge like a standard iOS sheet. The dots stay under
+//    the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
 //    the whole way: they are the part you read.
 
 /** The "i": a 44 pt target. `edge` tucks it 10 pt into the card's padding, so the glyph (not the box) sits at the content edge. */
@@ -141,27 +144,22 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
   const [page, setPage] = useState(startPage);
   // Each page's measured content height: the pager is as tall as the page it shows, so the card hugs it (popupFit).
   const [heights, setHeights] = useState<number[]>([]);
+  // The pinned header's measured height: the pager gets what the card's maximum height leaves after it and the dots (pageRoom).
+  const [headerHeight, setHeaderHeight] = useState(0);
   const pager = useRef<ScrollView>(null);
   const pageWidth = width - GUTTER * 2;
   const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
   const maxCard = height - top - Math.max(insets.bottom, space[5]);
 
   const title = spec.kind === 'info' ? INFO_POPUPS[spec.info].title : WALKTHROUGH_TITLE[spec.screen];
-  const head = (
-    <Text variant="title" accessibilityRole="header" style={styles.title}>
-      {title}
-    </Text>
-  );
   const pages: React.JSX.Element[] =
     spec.kind === 'info'
       ? [
           <View key="words" style={styles.pageStack}>
-            {head}
             {/* The line grows the whole way (no cap): it is the part you read. */}
             <Text variant="body" selectable={false}>{INFO_POPUPS[spec.info].line}</Text>
           </View>,
           <View key="picture" style={styles.pageStack}>
-            {head}
             {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
             <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
               <InfoPicture info={spec.info} />
@@ -170,7 +168,6 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
         ]
       : walkthroughPages(spec.screen, spec.version).map((w, i) => (
           <View key={i} style={styles.pageStack}>
-            {head}
             {w.lines.map((line) => (
               <Text key={line} variant="body" selectable={false}>{line}</Text>
             ))}
@@ -185,7 +182,7 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
   };
   const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(pageAtOffset(e.nativeEvent.contentOffset.x, pageWidth, total));
 
-  const fit = popupFit({ pageHeight: heights[page - 1], available: maxCard - DOTS_ROW });
+  const fit = popupFit({ pageHeight: heights[page - 1], available: pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW }) });
 
   return (
     <Card
@@ -193,6 +190,16 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
       style={[styles.card, { top, left: GUTTER, right: GUTTER, borderRadius: radius.xl, maxHeight: maxCard }]}
       testID="info-popup"
     >
+      {/* The pinned header: the title on the card's own surface, outside every page, so no page scrolls under it or past it. */}
+      <View
+        style={[styles.header, { backgroundColor: colors.surface }]}
+        onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
+        testID="info-header"
+      >
+        <Text variant="title" accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+      </View>
       <ScrollView
         ref={pager}
         horizontal
@@ -319,8 +326,15 @@ const styles = StyleSheet.create({
   pager: {
     flexGrow: 0,
   },
+  // The title row: the same 24 pt of padding the page's own content has, so nothing moves at the sizes where nothing scrolls.
+  header: {
+    paddingTop: PAGE_PADDING,
+    paddingHorizontal: PAGE_PADDING,
+  },
+  // The 20 pt that sat between the title and the first line when the title was part of the page.
   pageContent: {
-    padding: PAGE_PADDING,
+    paddingHorizontal: PAGE_PADDING,
+    paddingTop: space[5],
     paddingBottom: space[3],
   },
   pageStack: {

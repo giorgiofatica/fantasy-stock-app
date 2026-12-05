@@ -128,6 +128,16 @@ export function popupFit({ pageHeight, available }: { pageHeight: number | undef
   return { height: available, scrolls: true };
 }
 
+/**
+ * The room a page has inside the card: the card's maximum height, less the PINNED header (the title row, which no longer scrolls
+ * with the page: DL verdict on #667, 2026-12-05, "the text runs under the x" at AX5) and the dots. An unmeasured header (0 on the
+ * first frame) takes nothing off; the next layout corrects it. Header + page + dots therefore never exceed `maxCard`.
+ */
+export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; headerHeight: number; dotsRow: number }): number {
+  const header = Number.isFinite(headerHeight) && headerHeight > 0 ? headerHeight : 0;
+  return maxCard - header - dotsRow;
+}
+
 /** The page dots' VoiceOver label: "Page 1 of 2" (a swipe up or down turns the page). */
 export function pageLabel(page: number, total: number = PAGES): string {
   return `Page ${page} of ${total}`;

@@ -15,6 +15,7 @@ import {
   offsetForPage,
   pageAtOffset,
   pageLabel,
+  pageRoom,
   popupFit,
   turnPage,
 } from '../lib/game/infoPopups.ts';
@@ -409,10 +410,47 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   assertFalse(/\bbottom:\s*Math\.max/.test(src), 'the large-text branch no longer pins the card to the bottom');
   assertFalse(src.includes('pagerFill'), 'the pager never fills the card');
   assert(/maxHeight:\s*maxCard/.test(src), 'the card is capped to the room instead');
-  assert(src.includes('popupFit({ pageHeight: heights[page - 1], available: maxCard - DOTS_ROW })'));
+  assert(src.includes('popupFit({ pageHeight: heights[page - 1], available: pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW }) })'), 'the page gets the room left after the pinned header and the dots');
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
+});
+
+Deno.test('popup header: the room a page gets is what the pinned header and the dots leave, so header + page + dots never exceed the card', () => {
+  // The numbers: an 874 pt phone at AX5 (card top 59 + 12, bottom 34), a 100 pt header (the title at its 1.6x cap), the 56 pt dots row.
+  const maxCard = 874 - 71 - 34;
+  assertEquals(pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }), maxCard - 156);
+  assertEquals(pageRoom({ maxCard, headerHeight: 0, dotsRow: 56 }), maxCard - 56, 'unmeasured header (first frame): takes nothing off');
+  assertEquals(pageRoom({ maxCard, headerHeight: NaN, dotsRow: 56 }), maxCard - 56);
+  // The invariant, over every page height from a short line to a very long one: the card (header + pager + dots) fits its room.
+  for (let pageHeight = 80; pageHeight <= 2400; pageHeight += 37) {
+    const fit = popupFit({ pageHeight, available: pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }) });
+    assert(100 + (fit.height ?? pageHeight) + 56 <= maxCard + 1, `a ${pageHeight} pt page pushes the dots off the card`);
+  }
+  // A page that fit without a header and no longer does with one is what scrolls, never what overflows.
+  assertEquals(popupFit({ pageHeight: 700, available: pageRoom({ maxCard, headerHeight: 0, dotsRow: 56 }) }).scrolls, false);
+  assertEquals(popupFit({ pageHeight: 700, available: pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }) }).scrolls, true);
+});
+
+Deno.test('popup header: the title and the x are the card\'s pinned header, on the card\'s own surface; no page carries a title', () => {
+  const src = code(SOURCES['components/game/InfoPopup.tsx']);
+  // ONE title, in the header, before the pager: so it cannot scroll with a page.
+  assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'the title is drawn once');
+  const headerAt = src.indexOf('testID="info-header"');
+  const pagerAt = src.indexOf('ref={pager}');
+  const titleAt = src.indexOf('variant="title"');
+  assert(headerAt > 0 && titleAt > 0 && pagerAt > titleAt, 'the title sits above the pager');
+  assertFalse(/\{head\}/.test(src), 'no page repeats a title (the old per-page head is gone)');
+  // The header is opaque, on the card's own surface, and measured so the pager gets what it leaves.
+  assert(/style=\{\[styles\.header, \{ backgroundColor: colors\.surface \}\]\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}/.test(src), 'on the surface colour, measured');
+  // The x stays pinned in the corner (a sibling of the header, above it), so the title row is title + x at every size.
+  assert(/close: \{\s*position: 'absolute',\s*top: space\[3\],\s*right: space\[4\],/.test(src));
+  assert(/zIndex: 2/.test(src), 'the x is above the header');
+  // Nothing moves at the sizes where nothing scrolls: the header carries the 24 pt the page's content used to have above the
+  // title, and the page's content carries the 20 pt gap that used to follow it.
+  assert(/header: \{\s*paddingTop: PAGE_PADDING,\s*paddingHorizontal: PAGE_PADDING,\s*\}/.test(src), 'the header has the page\'s old top and side padding');
+  assert(/pageContent: \{\s*paddingHorizontal: PAGE_PADDING,\s*paddingTop: space\[5\],\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the body starts where the first line used to');
+  assert(/pageStack: \{\s*gap: space\[5\],\s*\}/.test(src), 'and the lines still gap by the same 20 pt');
 });
 
 Deno.test('the lobby mounts the SAME draft walkthrough as the live room: one key, waits for the lobby to load, renders the popup', () => {
