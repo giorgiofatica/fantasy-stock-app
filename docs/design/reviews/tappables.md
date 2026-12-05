@@ -247,8 +247,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/SheetBar.tsx:87` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/shell/SheetBar.tsx:128` | Pressable | onPress | `rename.onBegin` | prop rename.onBegin |  |
 | `components/shell/SheetBar.tsx:183` | Pressable | onPress | `inline: inert ? undefined : save.onPress` | — |  |
-| `components/shell/ShellHeader.tsx:71` | Pressable | onPress | `info.onOpen` | prop info.onOpen |  |
-| `components/shell/ShellHeader.tsx:82` | Pressable | onPress | `inline: () => router.push(profileHref(profileFromPathname(pathname))` | route push(profileHref(profileFromPathname(pathname))) |  |
+| `components/shell/ShellHeader.tsx:77` | Pressable | onPress | `info.onOpen` | prop info.onOpen |  |
+| `components/shell/ShellHeader.tsx:88` | Pressable | onPress | `inline: () => router.push(profileHref(profileFromPathname(pathname))` | route push(profileHref(profileFromPathname(pathname))) |  |
 | `components/shell/ShellTabBar.tsx:110` | TabItem | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/shell/ShellTabBar.tsx:111` | TabItem | onLongPress | `onLongPress` | prop onLongPress (the caller's) |  |
 | `components/shell/ShellTabBar.tsx:153` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |

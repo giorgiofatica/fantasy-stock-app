@@ -190,6 +190,32 @@ export function settleStored(current: TipStored, answer: TipStored): TipStored {
   return current === '1' ? '1' : answer;
 }
 
+/** What the top bar's "i" is, as the design lead ruled (2026-12-05, option 3: no blink, always the right version). */
+export type InfoPlan =
+  /** No "i": this league has no walkthrough on this screen. */
+  | { kind: 'none' }
+  /** A tier league whose slots have never been read: the slot is held (invisible, not tappable) so the league pill never moves. */
+  | { kind: 'reserved' }
+  /** The "i" shows `version`. `marksSeen` only when that version rests on an answer from THIS focus: a tap on a stale answer opens
+   * the last known version and marks nothing seen, so the version the fresh answer picks is still shown once by itself. */
+  | { kind: 'open'; version: WalkthroughVersion; marksSeen: boolean };
+
+/**
+ * `shown` is the latest answer to "does any slot take one category?" whenever it was read (it stays across a return to the tab, so
+ * the "i" never disappears while the read is asked again); `fresh` is the answer read since this screen came back into focus (null
+ * until it answers, or when it failed). The automatic open uses `fresh` alone (walkthroughGate via pickWalkthroughVersion).
+ */
+export function infoPlan(
+  screen: WalkthroughScreen,
+  stakeMode: string | null | undefined,
+  shown: boolean | null,
+  fresh: boolean | null,
+): InfoPlan {
+  const version = pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots: shown });
+  if (version) return { kind: 'open', version, marksSeen: pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots: fresh }) === version };
+  return needsSlotRead(screen, stakeMode) ? { kind: 'reserved' } : { kind: 'none' };
+}
+
 /** The pages of a version, or [] when the pair does not exist (Matchup has 'all' only; Portfolio has no 'tiers-cat'). */
 export function walkthroughPages(screen: WalkthroughScreen, version: WalkthroughVersion | null): readonly WalkthroughPage[] {
   if (version === null) return [];

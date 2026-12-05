@@ -39,7 +39,7 @@ export interface ShellHeaderProps {
   /** Every tab: the avatar that opens Profile. Omitted only on a sub-screen that has a back control. */
   showAvatar?: boolean;
   /** The screen's walkthrough: the "i" left of the mark, "About {title}" to VoiceOver. Omitted on Home and League. */
-  info?: { title: string; onOpen: () => void };
+  info?: { title: string; onOpen: () => void } | { reserved: true };
 }
 
 export function ShellHeader({ title, showAvatar = false, info }: ShellHeaderProps) {
@@ -66,7 +66,13 @@ export function ShellHeader({ title, showAvatar = false, info }: ShellHeaderProp
       )}
       {showAvatar ? (
         <View style={styles.trailing}>
-          {info ? (
+          {info && 'reserved' in info ? (
+            // The "i"'s place before its version is known (a tier league's slots are still being read): same box, invisible, not
+            // tappable, hidden from VoiceOver, so the league pill is where it will stay when the "i" appears in place.
+            <View style={[styles.info, styles.reserved]} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="header-info-reserved">
+              <Icon name="info" size="headline" tone="text2" />
+            </View>
+          ) : info ? (
             <Pressable
               onPress={info.onOpen}
               accessibilityRole="button"
@@ -113,6 +119,9 @@ const styles = StyleSheet.create({
     height: INFO_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  reserved: {
+    opacity: 0,
   },
   title: {
     flexShrink: 1,

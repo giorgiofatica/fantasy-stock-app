@@ -2,21 +2,42 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "81cfe00c02c74f46cf6b0d7a34381ce207d920e1",
-    "commitShort": "81cfe00c",
+    "commit": "3621277ea3b0f8ca7133933e8351bbfd35c9b198",
+    "commitShort": "3621277e",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-05T19:02:19Z",
-    "sourceHash": "sha256:02f210615da49ab7bc447de0dab53eebeb16a31ff5b4a1e18c126c628a14e0c4",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/ShellHeader.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/useWalkthrough.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/walkthroughs.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/shell-bar-mark.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/walkthroughs.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-05T19:06:02Z",
+    "sourceHash": "sha256:e674fe9aff5a741fa2f0ad5e43ed037a2cdc0e6d1835fa854cd0ccce41e338f0",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 46.5,
+    "ageHours": 46.6,
     "ageDays": 1.9,
     "staleAfterDays": 14,
     "stale": false,
@@ -28258,7 +28279,7 @@
         "category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useWalkthrough.ts:68"
+        "apps/mobile/lib/game/useWalkthrough.ts:73"
       ]
     },
     {
@@ -32886,7 +32907,7 @@
       "apps/mobile/lib/game/useSeasonRecap.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:27 -> symbol_category_overrides.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:38 -> category_rules.select",
-      "apps/mobile/lib/game/useWalkthrough.ts:68 -> league_draft_slots.select",
+      "apps/mobile/lib/game/useWalkthrough.ts:73 -> league_draft_slots.select",
       "apps/mobile/lib/game/useWeekOne.ts:17 -> matchups.select",
       "apps/mobile/lib/home/useDraftingData.ts:86 -> drafts.select",
       "apps/mobile/lib/money/useSeasonEnd.ts:40 -> matchups.select",

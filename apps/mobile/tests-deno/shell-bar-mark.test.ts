@@ -99,7 +99,7 @@ Deno.test('ShellHeader is built the way the sum assumes: the pill shrinks, the c
   assert(cluster.indexOf('testID="header-info"') > -1 && cluster.indexOf('testID="header-info"') < cluster.indexOf('accessibilityLabel="Profile"'), 'the "i" comes before the mark');
   assertEquals((cluster.match(/accessibilityLabel="Profile"/g) ?? []).length, 1, 'one mark, never conditional on the "i"');
   // The "i" is conditional; the mark is conditional only on showAvatar.
-  assert(src.includes('{info ? ('));
+  assert(src.includes(") : info ? ("), 'the "i" is conditional (after the reserved place)');
   assert(src.includes('{showAvatar ? ('));
   assertFalse(/info\s*&&\s*showAvatar|showAvatar\s*&&\s*info/.test(src));
   // The league pill (or the title) is the thing that gives: the row spreads its two sides, the pill takes flexShrink.

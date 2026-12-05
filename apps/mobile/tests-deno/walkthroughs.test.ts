@@ -31,6 +31,7 @@ import {
   needsSlotRead,
   pickWalkthroughVersion,
   pictureInfo,
+  infoPlan,
   settleStored,
   slotReadWanted,
   walkthroughGate,
@@ -315,7 +316,7 @@ Deno.test('the draft room waits until your pick is in: your turn blocks, and it 
 Deno.test('hook: marks seen the moment it opens (by itself or by the "i"), reads once, and a failed read stores "error"', () => {
   const src = code(SOURCES['lib/game/useWalkthrough.ts']);
   assert(src.indexOf('markSeen(key);') > -1 && src.indexOf('markSeen(key);') < src.indexOf('openWalkthrough(screen, version);'), 'marked seen before it opens');
-  assert(/markSeen\(walkthroughKey\(screen, version\)\);\s*openWalkthrough\(screen, version\);/.test(src), 'the "i" marks it seen too');
+  assert(/if \(plan\.marksSeen\) markSeen\(walkthroughKey\(screen, plan\.version\)\);\s*openWalkthrough\(screen, plan\.version\);/.test(src), 'the "i" marks it seen too, when it rests on a fresh answer');
   assert(src.includes("AsyncStorage.getItem(key)") && src.includes(".catch(() => values.set(key, settleStored(values.get(key), 'error')))"), 'a failed read stores "error"');
   assert(src.includes("AsyncStorage.setItem(key, '1')"), 'persisted: a relaunch reads the flag');
   assert(src.includes('if (values.has(key)) return;'), 'read once per key');
@@ -342,20 +343,86 @@ Deno.test('the slot read runs only while the screen is on screen, and is dropped
   const src = code(SOURCES['lib/game/useWalkthrough.ts']);
   const hook = src.slice(src.indexOf('function useHasCategorySlots'), src.indexOf('export interface WalkthroughGates'));
   assert(hook.includes('slotReadWanted(enabled, focused)') && hook.includes('}, [leagueId, wanted]);'), 'the effect re-runs whenever the read becomes wanted or unwanted');
-  assert(/return \(\) => \{\s*live = false;\s*setRead\(null\);\s*\};/.test(hook), 'leaving drops the answer: no version is picked from a read made before the slots changed');
+  assert(/return \(\) => \{\s*live = false;\s*setRead\(\(r\) => \(r \? \{ \.\.\.r, fresh: false \} : r\)\);\s*\};/.test(hook), 'leaving makes the answer stale (kept for the "i", no longer fresh for the automatic open)');
   assert(src.indexOf('const focused = useIsFocused();') < src.indexOf('useHasCategorySlots(activeLeague'), 'focus is known before the read is asked for');
   assert(src.includes('useHasCategorySlots(activeLeague?.id ?? null, needsSlotRead(screen, stakeMode), focused)'));
 });
 
-Deno.test('the "i" waits for the final version: never the plain tier pages for a tier league whose slots are still unread', () => {
-  // The picker is unsure until the slots are read, so a hook whose "i" needs `version` has no "i" in that window.
+Deno.test('the "i" never blinks (Design Lead, option 3): held before the first answer, the last answer after it, the fresh one when it comes', () => {
   for (const screen of ['stocks', 'draft'] as const) {
-    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'price_tiers', hasCategorySlots: null }), null);
+    // 1. First read pending: the place is held (reserved), never an "i", never nothing.
+    assertEquals(infoPlan(screen, 'price_tiers', null, null), { kind: 'reserved' }, `${screen}: first read pending`);
+    // 2 + 3. Answered once: it shows on every return, whether the re-read is out (fresh null) or answered; and follows the answer.
+    assertEquals(infoPlan(screen, 'price_tiers', true, null), { kind: 'open', version: 'tiers-cat', marksSeen: false }, `${screen}: re-read pending, last answer true`);
+    assertEquals(infoPlan(screen, 'price_tiers', false, null), { kind: 'open', version: 'tiers', marksSeen: false }, `${screen}: re-read pending, last answer false`);
+    assertEquals(infoPlan(screen, 'price_tiers', false, false), { kind: 'open', version: 'tiers', marksSeen: true });
+    assertEquals(infoPlan(screen, 'price_tiers', true, true), { kind: 'open', version: 'tiers-cat', marksSeen: true });
   }
+  // The "i" never goes from open back to reserved or none for any answer pair that has an answer in it (no blink).
+  for (const shown of [true, false]) for (const fresh of [true, false, null]) {
+    assertEquals(infoPlan('stocks', 'price_tiers', shown, fresh).kind, 'open', `shown ${shown}, fresh ${fresh}`);
+  }
+});
+
+Deno.test('a tap on a stale answer opens the last known version but marks nothing seen; only a fresh answer marks it', () => {
+  for (const screen of ['stocks', 'draft'] as const) {
+    for (const shown of [true, false]) {
+      const stale = infoPlan(screen, 'price_tiers', shown, null);
+      assertEquals(stale.kind === 'open' && stale.marksSeen, false, `${screen} stale ${shown}`);
+      const fresh = infoPlan(screen, 'price_tiers', shown, shown);
+      assertEquals(fresh.kind === 'open' && fresh.marksSeen, true, `${screen} fresh ${shown}`);
+    }
+  }
+  // An answer that differs from the one shown (the slots changed): what the tap opens rests on the stale one, so nothing is marked.
+  const changed = infoPlan('stocks', 'price_tiers', true, false);
+  assertEquals(changed.kind === 'open' && changed.marksSeen, false);
+});
+
+Deno.test('every other format and screen is unchanged: the "i" is there at once, nothing is held, unknown formats have none', () => {
+  for (const screen of SCREENS) {
+    for (const mode of ['budget_cap', 'fixed_notional'] as const) {
+      const plan = infoPlan(screen, mode, false, false);
+      assertEquals(plan.kind, 'open', `${screen}/${mode}`);
+      assertEquals(plan.kind === 'open' && plan.marksSeen, true, `${screen}/${mode}: always fresh (no read)`);
+    }
+    for (const stakeMode of [null, undefined, 'something_else']) {
+      const plan = infoPlan(screen, stakeMode, null, null);
+      assertEquals(plan.kind, screen === 'matchup' ? 'open' : 'none', `${screen}/${stakeMode}`);
+    }
+  }
+  // Portfolio and Matchup need no slot read, even for a tier league: nothing is held there.
+  assertEquals(infoPlan('portfolio', 'price_tiers', false, false), { kind: 'open', version: 'tiers', marksSeen: true });
+  assertEquals(infoPlan('matchup', 'price_tiers', false, false), { kind: 'open', version: 'all', marksSeen: true });
+});
+
+Deno.test('the hook: the automatic open waits for a fresh answer, the "i" shows the last one, a failed re-read keeps it', () => {
   const src = code(SOURCES['lib/game/useWalkthrough.ts']);
-  assertFalse(src.includes('buttonVersion'), 'no separate button version');
-  assertFalse(/\?\s*'tiers'\s*:\s*null/.test(src), 'no fallback to the tier version while unread');
-  assert(/const info = version\s*\?/.test(src), 'the "i" exists exactly when the gate\'s own version is known');
+  // 5. The gate's version comes from the FRESH answer alone.
+  assert(src.includes('pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots: slots.fresh })'), 'the automatic open: fresh answer only');
+  assertFalse(/pickWalkthroughVersion\(screen, \{ stakeMode, hasCategorySlots: slots\.shown/.test(src), 'never from the stale one');
+  // The button: the last answer, and only a fresh one marks seen.
+  assert(src.includes('infoPlan(screen, stakeMode, slots.shown, slots.fresh)'));
+  assert(src.includes('if (plan.marksSeen) markSeen('), 'a stale tap marks nothing');
+  // The answer is kept across leaving and a failed re-read (only `fresh` goes false); an answer from another league is ignored.
+  assert(src.includes('return { fresh: mine && mine.fresh ? mine.has : null, shown: mine ? mine.has : null };'));
+  assert(src.includes('if (!enabled) return { fresh: false, shown: false };'));
+  assert(src.includes('const mine = read && read.leagueId === leagueId ? read : null;'));
+  assert(src.includes("fresh: true });"), 'an answer is fresh');
+  // The held place carries no handler and no label (nothing to tap or to speak).
+  assert(src.includes('{ reserved: true as const }'));
+});
+
+Deno.test('the held "i" place is the "i"\'s own box, invisible, not tappable, and silent to VoiceOver, so the pill never moves', () => {
+  const src = code(SOURCES['components/shell/ShellHeader.tsx']);
+  const held = src.slice(src.indexOf("{info && 'reserved' in info ? ("), src.indexOf(') : info ? ('));
+  assert(held.includes('style={[styles.info, styles.reserved]}'), 'the same box as the "i" (width and height)');
+  assert(held.includes('pointerEvents="none"'), 'not tappable');
+  assert(held.includes('accessibilityElementsHidden') && held.includes('importantForAccessibility="no-hide-descendants"'), 'silent to VoiceOver');
+  assertFalse(/onPress|accessibilityLabel|accessibilityRole/.test(held), 'no handler, no label, no role');
+  assert(/reserved:\s*\{\s*opacity:\s*0,?\s*\}/.test(src), 'opacity 0');
+  // It sits in the trailing cluster, in the "i"'s own place, before the mark.
+  assert(src.indexOf("'reserved' in info") < src.indexOf('accessibilityLabel="Profile"'));
+  assert(src.indexOf("'reserved' in info") > src.indexOf('<View style={styles.trailing}>'));
 });
 
 Deno.test('the "i" is on Stocks, Matchup, Portfolio and the draft room ONLY; Home and the League tab have none', () => {
