@@ -18,6 +18,7 @@ import {
   CLOSE_LABEL,
   INFO_POPUPS,
   aboutLabel,
+  FLASH_DELAY_MS,
   arrivalCue,
   offsetForPage,
   pageAtOffset,
@@ -198,7 +199,11 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
   // card (arrivalCue). On open the height is not known yet, so the flash comes when the first layout reports it.
   const cue = arrivalCue({ pageHeight: heights[page - 1], available: room });
   useEffect(() => {
-    if (cue.flash) bodies.current[page - 1]?.flashScrollIndicators();
+    if (!cue.flash) return undefined;
+    // After the card has faded in / the page has slid in and the scroll view has its final frame: a flash sent in the same commit that
+    // gives the page its bound finds nothing to scroll yet (native UIScrollView) and shows nothing.
+    const t = setTimeout(() => bodies.current[page - 1]?.flashScrollIndicators(), FLASH_DELAY_MS);
+    return () => clearTimeout(t);
   }, [page, cue.flash]);
 
   return (

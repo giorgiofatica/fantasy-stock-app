@@ -7,6 +7,7 @@
  */
 import { assert, assertEquals, assertFalse, assertNotEquals } from 'jsr:@std/assert';
 import {
+  FLASH_DELAY_MS,
   INFO_POPUPS,
   LINE_CAP,
   LINE_EQUAL,
@@ -470,6 +471,13 @@ Deno.test('scroll cue: a page flashes its scroll indicator exactly when it is lo
   }
 });
 
+Deno.test('scroll cue: the flash waits for the arrival (past the card fade and the page slide) but stays part of it', () => {
+  // The card fades in (Modal "fade") and a page slides in over a few hundred ms; a flash before the page has its bound shows nothing.
+  assert(FLASH_DELAY_MS >= 300, 'long enough that the scroll view has its final frame, or the flash shows nothing');
+  assert(FLASH_DELAY_MS <= 700, 'short enough to read as part of the arrival, not as something that happened later');
+  assert(Number.isInteger(FLASH_DELAY_MS));
+});
+
 Deno.test('scroll cue: every page but the one showing goes back to its top as a turn begins', () => {
   assertEquals(pagesToRewind(1, 2), [2]);
   assertEquals(pagesToRewind(2, 2), [1]);
@@ -485,7 +493,14 @@ Deno.test('scroll cue: the popup flashes on open and on each page change, rewind
   // The flash: an effect on the page AND on whether it scrolls (so it fires when a page appears, and again when the first layout
   // reports that it scrolls), calling the showing page's own scroll view.
   assert(/const cue = arrivalCue\(\{ pageHeight: heights\[page - 1\], available: room \}\);/.test(src), 'the cue comes from the page showing and the same room popupFit uses');
-  assert(/useEffect\(\(\) => \{\s*if \(cue\.flash\) bodies\.current\[page - 1\]\?\.flashScrollIndicators\(\);\s*\}, \[page, cue\.flash\]\);/.test(src), 'flash the showing page, on open and on each page change');
+  // The flash is DELAYED (FLASH_DELAY_MS), never sent in the commit that gives the page its bound: a flash that early reaches the native
+  // scroll view before it has anything to scroll and shows nothing (the first re-shoot recorded no flash on open). The timer is cleared
+  // when the page or the cue changes, so a quick turn never flashes the wrong page.
+  assert(
+    /useEffect\(\(\) => \{\s*if \(!cue\.flash\) return undefined;\s*const t = setTimeout\(\(\) => bodies\.current\[page - 1\]\?\.flashScrollIndicators\(\), FLASH_DELAY_MS\);\s*return \(\) => clearTimeout\(t\);\s*\}, \[page, cue\.flash\]\);/.test(src),
+    'flash the showing page after the arrival, on open and on each page change, and cancel it if the page changes first',
+  );
+  assertFalse(/\{\s*if \(cue\.flash\) bodies\.current\[page - 1\]\?\.flashScrollIndicators\(\);/.test(src), 'never flash in the same commit that sizes the page');
   // The indicator stays on for the page showing (a flash needs it), and only a scrolling page shows it.
   assert(src.includes('showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}'), 'the vertical indicator stays on');
   // Each page is its own scroll view, reachable by index.

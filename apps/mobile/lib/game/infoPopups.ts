@@ -139,6 +139,13 @@ export function arrivalCue({ pageHeight, available }: { pageHeight: number | und
 }
 
 /**
+ * How long after the cue the indicator is flashed, in ms: the card's fade-in and a page's slide are both under this. A flash sent in
+ * the same commit that gives the page its bound reaches the native scroll view before it has anything to scroll, and shows nothing
+ * (the first re-shoot of #667 recorded no flash on open). It must stay short enough to read as part of the arrival.
+ */
+export const FLASH_DELAY_MS = 450;
+
+/**
  * The pages to put back at their top while another page shows (1-based, in order): every page but `showing`. Each page is its
  * own vertical scroll view, so a page scrolled down on a visit would otherwise come back at that offset; a page always begins at
  * its top, never at where a page (or its own last visit) left off. Done when a turn starts, while the pages that are not showing
