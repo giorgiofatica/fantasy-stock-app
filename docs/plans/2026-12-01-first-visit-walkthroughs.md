@@ -141,6 +141,11 @@ With Part 3 of the Stocks tab, before build 18. The Orchestrator sets the order.
 3. The information button opens the same walkthrough again.
 4. A second league with the same format shows nothing; one with a different format shows
    that format's version.
-5. In the draft room it never opens on the manager's own turn.
+5. In the draft room it never opens by itself on the manager's own turn. (Wording put
+   right 2026-12-05 after the review of PR #667 asked: the line was about the automatic
+   open, as Risks says, "it waits for a moment that is not the manager's turn". A tap on
+   the "i" opens it at any time, the manager's own turn included: "Bringing it back" has
+   no exception, the board he approved shows the "i" in the bar on his turn, and one tap
+   closes it. The Planner's reading of its own line, his to overrule.)
 6. The two old tips no longer appear as lines on Home and in the draft room.
 7. Checked in both themes, at the largest text size, with Reduce Motion on.

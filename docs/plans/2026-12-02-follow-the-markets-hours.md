@@ -214,6 +214,20 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
   closes" was on the list he was given. That it also covers Stocks is the Planner's
   reading of the same item. The claims screens merge as they are; this lands with the
   rest of workstream 4, before build 18 is submitted.
+- **The Stocks walkthrough's claim picture takes its fill time from the app, not from a
+  typed line** (2026-12-05; raised by the review of the walkthroughs, PR #667). The
+  picture on the walkthrough's second page prints "fills Mon 9:30 AM ET" on both rows,
+  typed into the code (`apps/mobile/components/game/WalkthroughVisuals.tsx`), copied from
+  the board. Right today. Build 18 makes it wrong twice: claims fill when trading first
+  opens, Sunday evening on the longer hours (his ruling of 12-05), and times show in the
+  phone's own zone (his ruling of 12-05). The picture copies the real claimed row, so it
+  reads the same next-open label the app's other lines use (`marketOpensLabel`, which the
+  local-time work moves to the phone's zone). No new words: "fills" and the label are
+  already on screen. When the next open is not known the picture shows the row without a
+  fill time; it never falls back to a typed day or hour. The Planner's ruling, from his
+  two; the Design Lead may overrule how the picture looks. The walkthroughs merge as they
+  are; this lands with workstream 4 and the local-time work, before build 18 is
+  submitted.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then

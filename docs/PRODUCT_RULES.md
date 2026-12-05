@@ -2948,6 +2948,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the red "−", the mark that already means sell on the walkthrough pages that show
       one. Nothing else on the page changes. A (as built, the "+") was not picked. The
       Design Lead and the Planner recommended B. No new words.
+    - **A tap on the "i" opens it on your own turn too** (2026-12-05; the Planner's
+      reading, his to overrule; asked by the review of the build). What waits for a
+      moment that is not the manager's turn is the walkthrough opening by itself. The
+      "i" is the manager's own tap: it opens at any time, and one tap closes it. The
+      board he approved shows the "i" in the draft room's bar on his turn. The plan's
+      "Done means" line 5 said "never opens on the manager's own turn" and now says
+      "never opens by itself".
+    - **The claim picture's fill time comes from the app** (2026-12-05; the Planner's
+      ruling from his two of the same day, claims fill when trading first opens and
+      times in the phone's own zone). The picture's typed "fills Mon 9:30 AM ET" becomes
+      the same next-open label the app's other lines use, before build 18 is submitted.
+      No new words. Listed in the hours plan, workstream 4.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
