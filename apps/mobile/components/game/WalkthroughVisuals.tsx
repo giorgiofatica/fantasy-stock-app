@@ -89,6 +89,9 @@ export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) 
   switch (picture) {
     case 'buy':
       return wrap(<Row lead={plus} sym="AMGN" right={price} />);
+    case 'sell':
+      // The buy row with the sell mark (the red "−" Portfolio's sale pictures and the Stocks drop page already use).
+      return wrap(<Row lead={minus} sym="AMGN" right={price} />);
     case 'claim':
       // No 1/2 numbers (Giorgio, 2026-12-01, "remove numbers"): each row leads with the claim's plus. The page's line already says
       // claims fill in waiver order, so the picture adds nothing the line lacks.

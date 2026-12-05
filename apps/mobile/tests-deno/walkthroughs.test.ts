@@ -184,17 +184,34 @@ Deno.test('every page has one picture and at least one line; the pictures match 
   assertEquals(pics('stocks', 'tiers-cat'), ['buy', 'claim', 'drop', 'tiersCat']);
   assertEquals(pics('draft', 'equal'), ['equal', 'clock']);
   assertEquals(pics('matchup', 'all'), ['week', 'match']);
-  assertEquals(pics('portfolio', 'equal'), ['saleEqual', 'buy']);
+  assertEquals(pics('portfolio', 'equal'), ['saleEqual', 'sell']);
 });
 
-Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own picture and its approved description; the other eight are hidden', () => {
+Deno.test("Portfolio page 2 (\"Sell any time the market's open.\") shows the SELL mark, never the buy picture (Giorgio picked B, 2026-12-05)", () => {
+  // The picture under a sell line is the buy row with the red "−": the same mark Portfolio page 1 and the Stocks drop page use.
+  for (const v of ['budget', 'tiers', 'equal'] as const) {
+    const page2 = walkthroughPages('portfolio', v)[1];
+    assertEquals(page2.lines, [SELL_OPEN]);
+    assertEquals(page2.picture, 'sell', `${v}: page 2's picture is the sell mark`);
+    assertFalse(page2.picture === 'buy', `${v}: a "+" under a sell line`);
+  }
+  // And the drawing: 'sell' is the buy row (same symbol and price) led by the minus, never the plus; 'buy' stays the plus.
+  const visuals = code(SOURCES['components/game/WalkthroughVisuals.tsx']);
+  const draw = (pic: string) => visuals.match(new RegExp(`case '${pic}':[\\s\\S]*?return wrap\\((<Row [^>]*/>)\\);`))?.[1] ?? '';
+  assertEquals(draw('sell'), '<Row lead={minus} sym="AMGN" right={price} />');
+  assertEquals(draw('buy'), '<Row lead={plus} sym="AMGN" right={price} />');
+  // Nothing else on the Portfolio page changes: still no words of its own and no spoken description.
+  assertEquals(NEW_LINES.sellOpen, SELL_OPEN);
+});
+
+Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own picture and its approved description; the other nine are hidden', () => {
   // The Planner\'s condition and the Design Lead\'s picture-by-picture pass (2026-12-01): a VoiceOver user learns what a sighted one does.
   assertEquals({ ...PICTURE_INFO }, { budget: 'cap', tiers: 'tiers', tiersCat: 'tiers', equal: 'equal', match: 'matchup' });
-  const all: WalkthroughPicture[] = ['buy', 'claim', 'drop', 'budget', 'tiers', 'tiersCat', 'equal', 'clock', 'week', 'match', 'saleBudget', 'saleTiers', 'saleEqual'];
+  const all: WalkthroughPicture[] = ['buy', 'sell', 'claim', 'drop', 'budget', 'tiers', 'tiersCat', 'equal', 'clock', 'week', 'match', 'saleBudget', 'saleTiers', 'saleEqual'];
   const reused = all.filter((p) => pictureInfo(p) !== null).sort();
   const hidden = all.filter((p) => pictureInfo(p) === null).sort();
   assertEquals(reused, ['budget', 'equal', 'match', 'tiers', 'tiersCat']);
-  assertEquals(hidden, ['buy', 'claim', 'clock', 'drop', 'saleBudget', 'saleEqual', 'saleTiers', 'week']);
+  assertEquals(hidden, ['buy', 'claim', 'clock', 'drop', 'saleBudget', 'saleEqual', 'saleTiers', 'sell', 'week']);
   // The description is the approved VO_* line of that popup, by reference: zero new spoken copy.
   assertEquals(INFO_POPUPS[PICTURE_INFO.budget].voice, 'Example: one share each of F, NVDA, MSFT and COST costs $1,628.10, under a $2,500 cap.');
   assertEquals(INFO_POPUPS[PICTURE_INFO.tiers].voice, 'Example: slot 1 takes stocks under $50, like F. Slot 2, $50 to $300, like NVDA. Slot 3, $300 and up, like COST.');
@@ -210,7 +227,7 @@ Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own pictur
 
 Deno.test('every picture drawn for the eye has a case (and the four format pictures are not drawn twice)', () => {
   const visuals = SOURCES['components/game/WalkthroughVisuals.tsx'];
-  for (const pic of ['buy', 'claim', 'drop', 'clock', 'week', 'saleBudget', 'saleTiers', 'saleEqual'] as const) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
+  for (const pic of ['buy', 'sell', 'claim', 'drop', 'clock', 'week', 'saleBudget', 'saleTiers', 'saleEqual'] as const) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
   for (const pic of Object.keys(PICTURE_INFO)) assertFalse(new RegExp(`case '${pic}'`).test(visuals), `${pic} is Create league's picture, not a second drawing`);
 });
 

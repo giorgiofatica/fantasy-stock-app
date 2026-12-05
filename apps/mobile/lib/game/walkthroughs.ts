@@ -28,6 +28,7 @@ export type WalkthroughVersion = 'budget' | 'tiers' | 'tiers-cat' | 'equal' | 'a
 /** The pictures drawn on the board (components/game/WalkthroughVisuals.tsx draws each). */
 export type WalkthroughPicture =
   | 'buy'
+  | 'sell'
   | 'claim'
   | 'drop'
   | 'budget'
@@ -128,7 +129,9 @@ const DRAFT: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage
 const MATCHUP: readonly WalkthroughPage[] = [p('week', WEEK_LINE), p('match', LINE_MATCHUP)];
 
 /** Portfolio: page 1 is what a sale does in your format (it differs); page 2 is only about when you can sell. Category slots do not change it. */
-const SELL = p('buy', NEW_LINES.sellOpen);
+// Page 2's picture is the SELL mark: the buy row with the red "−" in place of the "+" (Giorgio picked B, 2026-12-05). It was the
+// buy picture, a "+" under a sell line.
+const SELL = p('sell', NEW_LINES.sellOpen);
 const PORTFOLIO: Record<'budget' | 'tiers' | 'equal', readonly WalkthroughPage[]> = {
   budget: [p('saleBudget', NEW_LINES.saleBudget), SELL],
   tiers: [p('saleTiers', NEW_LINES.saleTiers), SELL],
