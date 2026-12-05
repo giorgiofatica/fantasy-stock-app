@@ -352,15 +352,17 @@ const styles = StyleSheet.create({
   pager: {
     flexGrow: 0,
   },
-  // The title row: the same 24 pt of padding the page's own content has, so nothing moves at the sizes where nothing scrolls.
+  // The title row: the page's old top and side padding, and the gap that sat between the title and the first line when the title was
+  // part of the page (space[5]) as its BOTTOM padding. The gap lives here, not on the body, so a scrolled page clips that far BELOW the
+  // title instead of against it (DL re-gate on #667, AX5). Nothing moves at the sizes where nothing scrolls: the same space, moved.
   header: {
     paddingTop: PAGE_PADDING,
     paddingHorizontal: PAGE_PADDING,
+    paddingBottom: space[5],
   },
-  // The 20 pt that sat between the title and the first line when the title was part of the page.
+  // The body starts at its first line: its own top gap moved into the header above.
   pageContent: {
     paddingHorizontal: PAGE_PADDING,
-    paddingTop: space[5],
     paddingBottom: space[3],
   },
   pageStack: {

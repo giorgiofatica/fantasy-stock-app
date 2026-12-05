@@ -449,10 +449,15 @@ Deno.test('popup header: the title and the x are the card\'s pinned header, on t
   // The x stays pinned in the corner (a sibling of the header, above it), so the title row is title + x at every size.
   assert(/close: \{\s*position: 'absolute',\s*top: space\[3\],\s*right: space\[4\],/.test(src));
   assert(/zIndex: 2/.test(src), 'the x is above the header');
-  // Nothing moves at the sizes where nothing scrolls: the header carries the 24 pt the page's content used to have above the
-  // title, and the page's content carries the 20 pt gap that used to follow it.
-  assert(/header: \{\s*paddingTop: PAGE_PADDING,\s*paddingHorizontal: PAGE_PADDING,\s*\}/.test(src), 'the header has the page\'s old top and side padding');
-  assert(/pageContent: \{\s*paddingHorizontal: PAGE_PADDING,\s*paddingTop: space\[5\],\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the body starts where the first line used to');
+  // Nothing moves at the sizes where nothing scrolls: the header carries the padding the page's content used to have above the
+  // title AND the gap (space[5]) that used to follow it, as its bottom padding. The gap is on the HEADER, not the body: a scrolled page
+  // clips at the header's bottom edge, so with the gap on the body the cut-off tops of the text touched the title at AX5 (DL re-gate, #667).
+  assert(/header: \{\s*paddingTop: PAGE_PADDING,\s*paddingHorizontal: PAGE_PADDING,\s*paddingBottom: space\[5\],\s*\}/.test(src), 'the header has the page\'s old top and side padding and the title-to-text gap below the title');
+  assert(/pageContent: \{\s*paddingHorizontal: PAGE_PADDING,\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the body starts at its first line');
+  const pageContentStyle = src.slice(src.indexOf('pageContent: {'), src.indexOf('pageStack: {'));
+  assertFalse(/paddingTop|marginTop/.test(pageContentStyle), 'the gap is not on the body: put back there it would clip against the title');
+  const headerStyle = src.slice(src.indexOf('header: {'), src.indexOf('pageContent: {'));
+  assertEquals((headerStyle.match(/space\[5\]/g) ?? []).length, 1, 'the title-to-text gap is the old one (space[5]), moved once, not a new value');
   assert(/pageStack: \{\s*gap: space\[5\],\s*\}/.test(src), 'and the lines still gap by the same 20 pt');
 });
 
