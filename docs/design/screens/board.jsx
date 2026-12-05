@@ -397,7 +397,6 @@
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
-    ['call-hours-week', 'The two lines that name Monday’s open', () => window.KSHoursWeek],
     ['call-hours-today', 'What “today” counts at night', () => window.KSHoursToday],
     ['call-hours-waiting', 'A stock waiting for a price at night', () => window.KSHoursWaiting],
     ['call-hours-quotes', 'A price worked out from quotes', () => window.KSHoursQuotes],
@@ -407,6 +406,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-hours-week', title: 'The two lines that name the week\u2019s open', decision: '"A": say the times, both lines as drawn ("Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins." / "Scoring starts Sun 6:00 PM PT."). Times follow the phone\u2019s time zone in build 18. B (no day or time) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursWeekArchived },
     { id: 'call-walkthrough-sell', title: 'The picture under \u201cSell any time\u201d', decision: '"B": the sell line, the AMGN row with the red \u2212 (the mark the other sale pages use). A (the + as built in #667) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkSellArchived },
     { id: 'call-hours-claims', title: 'The day a Sunday-evening claim is listed under', decision: '"A": the day it happened (Sunday); on the longer hours the claims report runs Sun\u2013Thu. Claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursClaimsArchived },
     { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. Timing, "yes": never over the draft room, an open sheet, or a trade or claim in progress; it waits until Home, League or Profile, then opens once.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },

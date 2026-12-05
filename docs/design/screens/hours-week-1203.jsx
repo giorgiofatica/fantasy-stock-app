@@ -99,7 +99,7 @@
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
-  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 6:30 AM” and “Fri 1:00 PM PT”. Shown in Pacific, as your phone will show them once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
+  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 6:30 AM” and “Fri 1:00 PM PT”. Shown in Pacific, as your phone will show them once times follow the phone’s zone (your 11-10 rule; it ships in build 18, your call of Dec 5).';
   const NOTE_B = 'The same words on today’s hours and the longer ones; “the market’s open” means Sunday 6:00 PM (your time) on the longer hours.';
 
   function CallHoursWeek({ archived = false, decidedNote }) {
@@ -148,5 +148,6 @@
       </section>
     );
   }
-  window.KSHoursWeek = () => <CallHoursWeek />;
+  window.KSHoursWeek = () => null;
+  window.KSHoursWeekArchived = () => <CallHoursWeek archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, say the times. Both lines approved as drawn: “Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins.” and “Scoring starts Sun 6:00 PM PT.” He also ruled that times follow the phone’s own time zone in build 18, so these Pacific stills are how it ships. B (no day or time) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-week-lines).</>} />;
 })();

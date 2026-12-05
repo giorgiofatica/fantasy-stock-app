@@ -19839,7 +19839,7 @@ window.KS_REFS = {
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
   const NOTE_A = 'Listed under the day it happened. Activity lists the same buys under Sun, Dec 6 too. A week’s reports: Sun, Mon, Tue, Wed, Thu.';
   const NOTE_B = 'Listed under the trading day: the exchanges count Sunday evening’s trades as Monday’s. Activity still lists the same buys under Sun, Dec 6. A week’s reports: Mon to Fri.';
-  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 6:30 AM PT”. Cancel and the drag stay until Sun 6:00 PM, then the claim locks. Shown in Pacific, as your phone will show it once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
+  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 6:30 AM PT”. Cancel and the drag stay until Sun 6:00 PM, then the claim locks. Shown in Pacific, as your phone will show it once times follow the phone’s zone (your 11-10 rule; it ships in build 18, your call of Dec 5).';
 
   function CallHoursClaims({ archived = false, decidedNote }) {
     return (
@@ -19996,7 +19996,7 @@ window.KS_REFS = {
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
-  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 6:30 AM” and “Fri 1:00 PM PT”. Shown in Pacific, as your phone will show them once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
+  const NOTE_A = 'The times are the server’s: on today’s hours these read “Mon 6:30 AM” and “Fri 1:00 PM PT”. Shown in Pacific, as your phone will show them once times follow the phone’s zone (your 11-10 rule; it ships in build 18, your call of Dec 5).';
   const NOTE_B = 'The same words on today’s hours and the longer ones; “the market’s open” means Sunday 6:00 PM (your time) on the longer hours.';
 
   function CallHoursWeek({ archived = false, decidedNote }) {
@@ -20045,7 +20045,8 @@ window.KS_REFS = {
       </section>
     );
   }
-  window.KSHoursWeek = () => <CallHoursWeek />;
+  window.KSHoursWeek = () => null;
+  window.KSHoursWeekArchived = () => <CallHoursWeek archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, say the times. Both lines approved as drawn: “Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins.” and “Scoring starts Sun 6:00 PM PT.” He also ruled that times follow the phone’s own time zone in build 18, so these Pacific stills are how it ships. B (no day or time) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-week-lines).</>} />;
 })();
 
 </script>
@@ -21932,7 +21933,6 @@ window.KS_REFS = {
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
-    ['call-hours-week', 'The two lines that name Monday’s open', () => window.KSHoursWeek],
     ['call-hours-today', 'What “today” counts at night', () => window.KSHoursToday],
     ['call-hours-waiting', 'A stock waiting for a price at night', () => window.KSHoursWaiting],
     ['call-hours-quotes', 'A price worked out from quotes', () => window.KSHoursQuotes],
@@ -21942,6 +21942,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-hours-week', title: 'The two lines that name the week\u2019s open', decision: '"A": say the times, both lines as drawn ("Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins." / "Scoring starts Sun 6:00 PM PT."). Times follow the phone\u2019s time zone in build 18. B (no day or time) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursWeekArchived },
     { id: 'call-walkthrough-sell', title: 'The picture under \u201cSell any time\u201d', decision: '"B": the sell line, the AMGN row with the red \u2212 (the mark the other sale pages use). A (the + as built in #667) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkSellArchived },
     { id: 'call-hours-claims', title: 'The day a Sunday-evening claim is listed under', decision: '"A": the day it happened (Sunday); on the longer hours the claims report runs Sun\u2013Thu. Claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursClaimsArchived },
     { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. Timing, "yes": never over the draft room, an open sheet, or a trade or claim in progress; it waits until Home, League or Profile, then opens once.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },

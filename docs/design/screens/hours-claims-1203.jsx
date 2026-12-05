@@ -114,7 +114,7 @@
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
   const NOTE_A = 'Listed under the day it happened. Activity lists the same buys under Sun, Dec 6 too. A week’s reports: Sun, Mon, Tue, Wed, Thu.';
   const NOTE_B = 'Listed under the trading day: the exchanges count Sunday evening’s trades as Monday’s. Activity still lists the same buys under Sun, Dec 6. A week’s reports: Mon to Fri.';
-  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 6:30 AM PT”. Cancel and the drag stay until Sun 6:00 PM, then the claim locks. Shown in Pacific, as your phone will show it once times follow the phone’s zone (your 11-10 rule; the app still prints ET until that is built).';
+  const NOTE_P = 'The time is the server’s, so it follows whichever hours are on: today it reads “fills Mon 6:30 AM PT”. Cancel and the drag stay until Sun 6:00 PM, then the claim locks. Shown in Pacific, as your phone will show it once times follow the phone’s zone (your 11-10 rule; it ships in build 18, your call of Dec 5).';
 
   function CallHoursClaims({ archived = false, decidedNote }) {
     return (
