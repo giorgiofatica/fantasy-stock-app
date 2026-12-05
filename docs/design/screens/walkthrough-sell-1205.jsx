@@ -116,5 +116,6 @@
       </section>
     );
   }
-  window.KSWalkSell = () => <CallWalkSell />;
+  window.KSWalkSell = () => null;
+  window.KSWalkSellArchived = () => <CallWalkSell archived decidedNote={<><b>Decided (2026-12-05):</b> “B”, the sell line: the AMGN row with the red −, the mark the other sale pages use. A (the + as built) not picked. Recorded in PRODUCT_RULES by the Planner (planner/walkthrough-sell-picture); the build (#667) changes the picture.</>} />;
 })();
