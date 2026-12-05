@@ -2,22 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "277f2a33e8a1838a9fa1b9ccf1e1631ffca687f1",
-    "commitShort": "277f2a33",
+    "commit": "c51b2a121d35e1cab0243788fa4c2b18134dfdcf",
+    "commitShort": "c51b2a12",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
-      }
-    ],
-    "timestamp": "2026-12-05T13:53:18Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-05T13:59:37Z",
     "sourceHash": "sha256:a3940a4f077f20136a784c8e6d2be6b4c1ecc051c6dd5385a4846284af351eb2",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -25,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 41.4,
+    "ageHours": 41.5,
     "ageDays": 1.7,
     "staleAfterDays": 14,
     "stale": false,

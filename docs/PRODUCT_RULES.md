@@ -389,6 +389,20 @@ building anything, and don't reopen a rule without him.
   tells me the time zone underneath, but the standard should be whatever the time zone the
   user's in." The market's own times too: "yes, market times should be local too". Display
   only: the market, the trading window, weeks and scoring keep running on Eastern Time.
+  - **It goes in build 18 (A)** (2026-12-05; typed in the Planner's chat, asked "Should the
+    phone's-time-zone change go in build 18 too?", A · build 18 or B · a later build:
+    "A"). Until this it was approved and not built: the app still prints Eastern time
+    with "ET". Why it was asked now: the Design Lead drew the boards for the longer
+    hours in Pacific, as his phone will show them. Told with the options: with A the new
+    hours lines ship reading "Sun 6:00 PM PT" on his phone and build 18 gets bigger, six
+    things in all; with B they ship in Eastern ("Sun 9:00 PM ET") and are rebuilt in
+    local time later. B was not picked. The Planner recommended A. So build 18 is the
+    claims screens, the four first-visit walkthroughs, the crest screens, each member's
+    own code on Share, the app's part of the hours change, and times in the phone's own
+    time zone.
+    - Told to him as the Planner's intent, and not objected to: the screens go in build
+      18; push notifications naming a time in the recipient's zone need a small server
+      part and follow when it is live. Until then a push says ET, as today.
 
 - **No heading-plus-explainer pattern** (2026-11-10, said three times in one day). On Create
   league's Season step: "I really don't like this style of mainline like managers and then
@@ -1558,6 +1572,110 @@ building anything, and don't reopen a rule without him.
     part of the hours change.
     - **Not decided by this pick:** the words and pictures for the added hours (the
       Design Lead's boards, still to be shown to him); the day of the switch.
+  - **On the longer hours, claims fill on Sunday when trading first opens** (2026-12-05;
+    typed in the Planner's chat: "claims fill sunday when trading first opens"). How he
+    came to it: shown the Design Lead's board on which day a Sunday-evening claim is
+    listed under, he asked "wont the claims fill at markets open on monday?" and then
+    "the market will open on sundays after the proposed hour change?". He was told:
+    today claims fill Monday at 9:30 AM Eastern, and that stays for as long as the app
+    is on today's hours; after the switch the week's first trading is Sunday 9:00 PM
+    Eastern (6:00 PM Pacific), while the official open stays Monday 9:30 AM Eastern, so
+    both "when trading first starts on Sunday evening" and "at the market's open on
+    Monday" were real options; and that claims waiting for Monday while trading opened
+    Sunday would let a manager buy ahead of the waiver order. Until this ruling, claims
+    at the window's first opening was the Planner's reading of his words of 2026-12-01;
+    it is now his ruling. The server work was already built this way (pull request 2 of
+    the hours work).
+    - Told to him and still owed by the Planner, in the price spec: what happens to a
+      claim on a rarely traded stock that has no live price yet at the Sunday opening.
+    - **Not decided by this ruling:** which day the Claims report lists those claims
+      under (the board's A, Sunday, or B, Monday). Asked next; see the rule below.
+  - **The Claims report lists a claim under the day it happened: Sunday (A)**
+    (2026-12-05; typed in the Planner's chat on the Design Lead's board
+    `#call-hours-claims`, two whole phones side by side and a second picture of the list
+    of days opened: "A"). A: claims that fill Sunday evening are listed under Sunday
+    ("Sun, Dec 6"), the day they filled, and a week of reports runs Sunday to Thursday.
+    B (the trading day: "Mon, Dec 7", Monday to Friday) was not picked. The Design Lead
+    and the Planner recommended A: the claim line says it fills Sunday, and Activity
+    lists those buys on Sunday. No new words. On today's hours nothing changes: reports
+    run Monday to Friday.
+    - The same in both options, and not part of the choice: the claim line shows the
+      fill time the server gives, and Cancel stays until that time.
+    - For the build: the server still stores a claim under its trading day (Monday).
+      The report's day is the date of the moment that day's trading window opens, which
+      the app already reads from the server.
+  - **The two Home lines that named "Monday's open" say the times (A)** (2026-12-05;
+    typed in the Planner's chat on the Design Lead's board `#call-hours-week`, two
+    pictures of two whole phones, Home before the draft and Home before the season,
+    drawn in Pacific: "A"). The lines, approved with the pick, as his phone shows them
+    on the longer hours:
+    - Before the draft, the tip: "Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best
+      performance wins." It replaces "Your week runs Monday's open to Friday's close.
+      Best performance wins."
+    - Before the season, the line at the bottom of the week card: "Scoring starts Sun
+      6:00 PM PT." It replaces "Scoring starts at Monday's open."
+    - The day and the times are not typed: they are the week's first opening and last
+      close as the server gives them, shown in the phone's zone with its label. On
+      today's hours the same lines read Mon 6:30 AM and Fri 1:00 PM PT (9:30 AM and 4:00
+      PM ET).
+    - B, not picked: "Your week runs from the market's open to Friday's close. Best
+      performance wins." and "Scoring starts when the market opens."
+    - The Design Lead and the Planner recommended A: "the market's open" reads as Monday
+      morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
+    - Not on the board, because they stay true: the lines that name only Friday's close.
+  - **After the close and at night, "today" is the regular day and a second figure says
+    "since the close" (B)** (2026-12-05; typed in the Planner's chat on the Design
+    Lead's board `#call-hours-today`, two pictures of two whole phones, the same Monday
+    at 3:00 PM and at 11:00 PM Pacific: "B"). B, as the brokers show it: "+$96.10 today"
+    is the day's regular hours, fixed at the official close (1:00 PM Pacific); after it,
+    "+$8.40 since the close" at 3:00 PM, which reads "+$25.17 since the close" at 11:00
+    PM, until the 6:30 AM Pacific open. New words, approved with the pick: "since the
+    close".
+    - A, not picked: one line that follows the exchanges' trading day ("+$104.50 today"
+      at 3:00 PM, counted from Friday's close; "+$25.17 today" at 11:00 PM, where
+      "today" already means Tuesday's trading).
+    - The Design Lead and the Planner recommended B: it is how Robinhood shows
+      after-hours moves, and "today" keeps meaning the day on the phone. Told to him as
+      B's costs: the new words, and two more lines at his text size.
+    - Told with the options: both are measured from an official close, which every
+      stock has, never from the end of trading at 5:00 PM Pacific; and this is display
+      only, the week's score runs over the whole trading window (his ruling of 12-02).
+    - For the build: the server sends the two most recent official closes, each with
+      its date, picked by date. The board drew Home; a stock's own "today" follows the
+      same rule.
+  - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
+    in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
+    phones side by side and a third picture of what is the same in both, a rarely
+    traded stock's sheet at 11:00 PM Pacific: "A"). The lines, approved with the pick:
+    - Under the price: "Last trade 12:58 PM PT" (the time of the stock's last real
+      trade, in the phone's zone).
+    - Under the greyed Review buy button: "Buying waits for a live price." For a sale:
+      "Selling waits for a live price."
+    - The same in both options, and approved with them: when a stock loses its live
+      price between the screen and the tap, the server refuses and the sheet says
+      "WDFC has no live price right now." (the stock's own symbol), in the colour of a
+      refusal.
+    - B, not picked: the price as it looks by day, and one line under the button, "No
+      live price now. Last trade 12:58 PM PT."
+    - The Design Lead and the Planner recommended A: his rule of 2026-11-18 says a
+      price shown is the current one, so an older price is marked where it is read.
+    - For the build: the server sends "waiting" as a state of its own, with the last
+      trade's price and time; no threshold is shown on screen.
+  - **A price worked out from quotes at night gets no label (A)** (2026-12-05; typed in
+    the Planner's chat on the Design Lead's board `#call-hours-quotes`, two whole
+    phones side by side, a heavily traded stock's sheet at 11:00 PM Pacific: "A"). A:
+    the sheet looks exactly as it does by day. B (one line under the price, "From live
+    buy and sell quotes") was not picked, so those words are not approved. The Design
+    Lead and the Planner recommended A: the price is live and can be traded on, a
+    label would read as a warning, and it is an explainer line (UX rule 12).
+    - Told to him with the options: at night a buy or a sale fills at this worked-out
+      price, not at an actual trade.
+    - Not decided, and not on any screen: how close together and how fresh the two
+      quotes must be to count as a live price. The Planner proposes them in the price
+      spec after the 4:00 to 9:30 AM Eastern measuring run.
+  - **With this the words and pictures for the added hours are all picked** (decision 3
+    of the hours plan): the Claims report's day, the two Home week lines, "today" at
+    night, a waiting stock, a price from quotes. Still his: the day of the switch.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
@@ -2822,6 +2940,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       each row leads with the claim's plus. The page's line already says they fill in
       waiver order, so the picture adds nothing the line lacks and is not read by
       VoiceOver. No new words.
+    - **The picture under "Sell any time the market's open." is a sell line (B)**
+      (2026-12-05; typed in the Planner's chat on the Design Lead's board
+      `#call-walkthrough-sell`, two whole phones side by side: "B"). The board he
+      approved on 12-01 drew a buy there, a row with a "+", and the build followed it;
+      the worker flagged that the picture contradicts the words. B: the same row with
+      the red "−", the mark that already means sell on the walkthrough pages that show
+      one. Nothing else on the page changes. A (as built, the "+") was not picked. The
+      Design Lead and the Planner recommended B. No new words.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
