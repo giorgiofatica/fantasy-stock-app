@@ -3,7 +3,7 @@
  * EXPO_PUBLIC_GAME_SEAM='1'. Production never sees a fixture response. The gate
  * itself lives in devSeamGate.ts, where it is tested.
  */
-import { createFailOnce, seamActive } from './devSeamGate';
+import { createFailOnce, parseInviteCapture, seamActive, type InviteCapture } from './devSeamGate';
 import { parseMatchupFixture, type MatchupFixtureVariant } from './matchupFixture';
 import { parseLeagueFixture, type LeagueFixture } from './leagueFixture';
 
@@ -34,6 +34,9 @@ export const CAPTURE_FAIL: boolean = SEAM_ON && process.env.EXPO_PUBLIC_CAPTURE_
 /** Capture only: the named seam read fails on its FIRST call and answers after (EXPO_PUBLIC_CAPTURE_FAIL_ONCE=<read key>[,...];
  * devSeamGate.ts), so a load-failure card's Try again can be tapped and seen to recover. Seam only: inert in production. */
 export const captureFailsOnce: (key: string) => boolean = createFailOnce(SEAM_ON, process.env.EXPO_PUBLIC_CAPTURE_FAIL_ONCE);
+/** Capture only: how the seam answers `my_league_invite` (EXPO_PUBLIC_CAPTURE_INVITE=pending|slow; devSeamGate.ts), for the invite code's
+ * loading look. Seam only: inert in production. */
+export const CAPTURE_INVITE: InviteCapture | null = parseInviteCapture(SEAM_ON, process.env.EXPO_PUBLIC_CAPTURE_INVITE);
 /** Capture only: record-trade's refusal for the review's refusal captures (EXPO_PUBLIC_CAPTURE_REFUSAL,
  * e.g. trade_conflict, market_closed). Unset: the seam's submit succeeds (and never writes). */
 export const CAPTURE_REFUSAL: string | null = SEAM_ON ? process.env.EXPO_PUBLIC_CAPTURE_REFUSAL || null : null;

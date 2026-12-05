@@ -5,7 +5,8 @@
  * returns the fixture and makes NO real call. A call with no fixture is real.
  */
 import { supabase } from '../supabase';
-import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
+import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, CAPTURE_INVITE, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
+import { INVITE_SLOW_MS } from './devSeamGate';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor, invokeFixtureFor } from './seamFixtures';
 import { parseRecapFixture, seamTableRows, seamWeekClosed, type SeamTableName } from './seamTables';
 import { markFixtureRenewed } from '../shell/devFixture';
@@ -63,6 +64,9 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
     if (captureFailsOnce(name)) return { data: null, error: FAIL_ONCE_ERROR, count: null, status: 500, statusText: 'fixture' };
     // DRAFT_ROOM_FIXTURE=loading: the room's clock read never answers, so its skeleton stays up for the capture.
     if (name === 'get_draft_clock' && draftRoomClockRead(roomVariant) === 'pending') return new Promise<never>(() => {});
+    // The member's own invite code (loading captures): never answers, or answers late; else the fixture below.
+    if (name === 'my_league_invite' && CAPTURE_INVITE === 'pending') return new Promise<never>(() => {});
+    if (name === 'my_league_invite' && CAPTURE_INVITE === 'slow') await new Promise((resolve) => setTimeout(resolve, INVITE_SLOW_MS));
     if (name === 'create_takeover_invite') return takeoverInviteFixture();
     if (crestState) {
       const c = crestFixtureRpc(crestState, name, args);
