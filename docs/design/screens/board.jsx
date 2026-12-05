@@ -403,6 +403,12 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-hours-quotes', title: 'A price worked out from quotes', decision: '"A": no label; it looks like any live price. "From live buy and sell quotes" not approved. B (a label) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursQuotesArchived },
+    { id: 'call-hours-waiting', title: 'A stock waiting for a price at night', decision: '"A": at the price, "Last trade 12:58 PM PT"; "Buying waits for a live price." under the button; the raced-tap refusal "WDFC has no live price right now." All approved as drawn. B (at the button) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursWaitingArchived },
+    { id: 'call-hours-today', title: 'What \u201ctoday\u201d counts at night', decision: '"B": two lines, as brokers show it; "today" is the regular session\u2019s change and a second line counts "since the close" (approved). A (one line by trading day) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursTodayArchived },
+    { id: 'call-hours-week', title: 'The two lines that name the week\u2019s open', decision: '"A": say the times, both lines as drawn ("Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins." / "Scoring starts Sun 6:00 PM PT."). Times follow the phone\u2019s time zone in build 18. B (no day or time) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursWeekArchived },
+    { id: 'call-walkthrough-sell', title: 'The picture under \u201cSell any time\u201d', decision: '"B": the sell line, the AMGN row with the red \u2212 (the mark the other sale pages use). A (the + as built in #667) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWalkSellArchived },
+    { id: 'call-hours-claims', title: 'The day a Sunday-evening claim is listed under', decision: '"A": the day it happened (Sunday); on the longer hours the claims report runs Sun\u2013Thu. Claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursClaimsArchived },
     { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. Timing, "yes": never over the draft room, an open sheet, or a trade or claim in progress; it waits until Home, League or Profile, then opens once.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },
     { id: 'call-crest-standard', title: 'The standard crest in the logo\u2019s colours', decision: '"A": the app icon\u2019s colours, three green-to-teal bars on a white shield, no gold rim. B (the in-app mark, tallest bar in the accent) not picked. The bars stand as drawn (the icon\u2019s own green, not darkened).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestStandardArchived },
     { id: 'call-crest-set', title: 'The 21 crest icons', decision: '"the standard crest should be in our logo colors, our brand logo. approve the rest". The 20 earned icons approved as drawn (coloured by kind, gold rim; no redraw). The standard crest: the logo\u2019s colours, settled as A on #call-crest-standard. Names approved separately ("yes to all"); the lines under them still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestSetArchived },
@@ -628,6 +634,12 @@
           {window.KSCrestInfo ? <window.KSCrestInfo /> : null}
           {window.KSCrestStandard ? <window.KSCrestStandard /> : null}
           {window.KSCrestEarned ? <window.KSCrestEarned /> : null}
+          {window.KSHoursClaims ? <window.KSHoursClaims /> : null}
+          {window.KSHoursWeek ? <window.KSHoursWeek /> : null}
+          {window.KSHoursToday ? <window.KSHoursToday /> : null}
+          {window.KSHoursWaiting ? <window.KSHoursWaiting /> : null}
+          {window.KSHoursQuotes ? <window.KSHoursQuotes /> : null}
+          {window.KSWalkSell ? <window.KSWalkSell /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}
           {window.KSBudgetNoun ? <window.KSBudgetNoun /> : null}
