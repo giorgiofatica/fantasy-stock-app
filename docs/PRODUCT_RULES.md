@@ -2854,6 +2854,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       each row leads with the claim's plus. The page's line already says they fill in
       waiver order, so the picture adds nothing the line lacks and is not read by
       VoiceOver. No new words.
+    - **The picture under "Sell any time the market's open." is a sell line (B)**
+      (2026-12-05; typed in the Planner's chat on the Design Lead's board
+      `#call-walkthrough-sell`, two whole phones side by side: "B"). The board he
+      approved on 12-01 drew a buy there, a row with a "+", and the build followed it;
+      the worker flagged that the picture contradicts the words. B: the same row with
+      the red "−", the mark that already means sell on the walkthrough pages that show
+      one. Nothing else on the page changes. A (as built, the "+") was not picked. The
+      Design Lead and the Planner recommended B. No new words.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
