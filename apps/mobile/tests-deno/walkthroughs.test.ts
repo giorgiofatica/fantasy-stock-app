@@ -435,7 +435,7 @@ Deno.test('popup header: the room a page gets is what the pinned header and the 
   assertEquals(popupFit({ pageHeight: 700, available: pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }) }).scrolls, true);
 });
 
-Deno.test('popup header: the title and the x are the card\'s pinned header, on the card\'s own surface; no page carries a title', () => {
+Deno.test('popup header: the title and the x are the card\'s pinned header, with no fill of its own; no page carries a title', () => {
   const src = code(SOURCES['components/game/InfoPopup.tsx']);
   // ONE title, in the header, before the pager: so it cannot scroll with a page.
   assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'the title is drawn once');
@@ -444,8 +444,13 @@ Deno.test('popup header: the title and the x are the card\'s pinned header, on t
   const titleAt = src.indexOf('variant="title"');
   assert(headerAt > 0 && titleAt > 0 && pagerAt > titleAt, 'the title sits above the pager');
   assertFalse(/\{head\}/.test(src), 'no page repeats a title (the old per-page head is gone)');
-  // The header is opaque, on the card's own surface, and measured so the pager gets what it leaves.
-  assert(/style=\{\[styles\.header, \{ backgroundColor: colors\.surface \}\]\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}/.test(src), 'on the surface colour, measured');
+  // The header has NO fill: the card is already the surface, the pager clips below the header, and an opaque fill on the header painted
+  // over the card's 1 px hairline rim along the title row (DL re-gate on #667, Light and Dark). It is measured so the pager gets what it leaves.
+  assert(/<View\s*style=\{styles\.header\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}\s*testID="info-header"/.test(src), 'the header is styles.header alone, measured');
+  const headerOpen = src.lastIndexOf('<View', headerAt);
+  const headerTag = src.slice(headerOpen, src.indexOf('>', headerAt));
+  assertFalse(/backgroundColor|colors\.surface|colors\.inset/.test(headerTag), 'no fill on the header: an opaque one hides the card\'s rim');
+  assertFalse(/header: \{[^}]*backgroundColor/.test(src), 'nor in its style');
   // The x stays pinned in the corner (a sibling of the header, above it), so the title row is title + x at every size.
   assert(/close: \{\s*position: 'absolute',\s*top: space\[3\],\s*right: space\[4\],/.test(src));
   assert(/zIndex: 2/.test(src), 'the x is above the header');

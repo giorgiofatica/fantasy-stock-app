@@ -52,8 +52,8 @@ import {
 //  - THE CARD FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
 //    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
 //    is longer than that room (popupFit). It never stretches to the bottom. The TITLE ROW is the card's pinned header (DL verdict
-//    on #667, 2026-12-05: at the accessibility sizes the text ran under the x): the title and the x stay put on the card's own
-//    surface, and the body scrolls beneath it, clipped at the header's bottom edge like a standard iOS sheet. The dots stay under
+//    on #667, 2026-12-05: at the accessibility sizes the text ran under the x): the title and the x stay put on the card (the
+//    header has no fill of its own, so the card's rim runs unbroken), and the body scrolls beneath it, clipped at the header's bottom edge like a standard iOS sheet. The dots stay under
 //    the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
 //    the whole way: they are the part you read.
 
@@ -212,9 +212,11 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
       style={[styles.card, { top, left: GUTTER, right: GUTTER, borderRadius: radius.xl, maxHeight: maxCard }]}
       testID="info-popup"
     >
-      {/* The pinned header: the title on the card's own surface, outside every page, so no page scrolls under it or past it. */}
+      {/* The pinned header: the title, outside every page, so no page scrolls under it or past it. It has NO fill of its own (DL re-gate
+          on #667): the card is already the surface, the pager clips below the header, and an opaque fill here painted over the card's
+          hairline rim along the title row. */}
       <View
-        style={[styles.header, { backgroundColor: colors.surface }]}
+        style={styles.header}
         onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
         testID="info-header"
       >
