@@ -201,6 +201,19 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
   Monday 9:30 AM for a claim still cancellable until 9:00 PM. Both must take the claim's
   opening instant from the server (build spec, section 3). The screens can merge as they
   are; this change has to be in the app before the switch is ever made.
+- **The refetch covers Stocks, not only Home** (2026-12-05; raised by the review of the
+  claims screens, PR #695, finding 7). Stocks left open across the close keeps the plus in
+  Buy until a refresh or a relaunch: the market row it read still says "open", the trade
+  gate calls that row stale and fails closed (`apps/mobile/lib/money/tradeGate.ts`), and a
+  stale row is never claim time (`apps/mobile/lib/claims/useClaimRows.ts`). No wrong trade
+  can happen, because the server refuses a late buy; the screen is only behind. Every
+  screen reads the same market row from `LeagueContext`, so the refetch this workstream
+  already owes for Home is the same fix: one market-only read when the row goes stale, and
+  the plus becomes Claim at the close and Buy at the open. Not a new decision: he ruled the
+  app's part of the hours change into build 18, and "Home refreshing when trading opens or
+  closes" was on the list he was given. That it also covers Stocks is the Planner's
+  reading of the same item. The claims screens merge as they are; this lands with the
+  rest of workstream 4, before build 18 is submitted.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then
