@@ -2,31 +2,35 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "581604a23e3c009f0c854dcb34b2afff5e795e99",
-    "commitShort": "581604a2",
+    "commit": "ff31e470a0c4ddd45d41301f11f946ad743e336f",
+    "commitShort": "ff31e470",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/lib/claims/composer.ts"
+        "path": "apps/mobile/lib/money/recordTrade.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/seamStocks.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts"
       }
     ],
-    "timestamp": "2026-12-05T14:29:44Z",
-    "sourceHash": "sha256:ea90090b332e867be7c6e1e36083a34be6ef70ab5783d7bf8cb75c398170aa58",
+    "timestamp": "2026-12-05T14:36:04Z",
+    "sourceHash": "sha256:180ca92684d1ca56f22590b78b911ddcf73d7ff9e1269dfa0503d70f52b67fef",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 42,
-    "ageDays": 1.7,
+    "ageHours": 42.1,
+    "ageDays": 1.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
@@ -14737,6 +14741,23 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.money.ClaimComposer",
+      "label": "ClaimComposer.tsx",
+      "sublabel": "mobile/components/money/ClaimComposer.tsx",
+      "kind": "client-component",
+      "source": {
+        "path": "apps/mobile/components/money/ClaimComposer.tsx",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.money.PlayerPortfolioScreen",
       "label": "PlayerPortfolioScreen.tsx",
       "sublabel": "mobile/components/money/PlayerPortfolioScreen.tsx",
@@ -14794,6 +14815,23 @@
       "kind": "client-screen",
       "source": {
         "path": "apps/mobile/lib/money/recordTrade.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.money.StockSheetBody",
+      "label": "StockSheetBody.tsx",
+      "sublabel": "mobile/components/money/StockSheetBody.tsx",
+      "kind": "client-component",
+      "source": {
+        "path": "apps/mobile/components/money/StockSheetBody.tsx",
         "line": 1
       }
     },
@@ -15338,6 +15376,23 @@
       "kind": "client-screen",
       "source": {
         "path": "apps/mobile/tests-deno/account-deletion-wiring.test.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "ui.tests-deno.claims-copilot-695.test",
+      "label": "claims-copilot-695.test.ts",
+      "sublabel": "mobile/tests-deno/claims-copilot-695.test.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts",
         "line": 1
       }
     },
@@ -28954,6 +29009,22 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.ui.money.ClaimComposer->fn.record-trade",
+      "from": "ui.money.ClaimComposer",
+      "to": "fn.record-trade",
+      "protocol": "https-invoke",
+      "payload": "functions.invoke('record-trade')",
+      "callSites": [
+        "apps/mobile/components/money/ClaimComposer.tsx:138",
+        "apps/mobile/components/money/ClaimComposer.tsx:168"
+      ],
+      "via": [
+        "fetchPreviewAnswer"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.ui.money.PlayerPortfolioScreen->tbl.categories",
       "from": "ui.money.PlayerPortfolioScreen",
       "to": "tbl.categories",
@@ -29129,7 +29200,22 @@
       "payload": "functions.invoke('record-trade')",
       "callSites": [
         "apps/mobile/lib/money/recordTrade.ts:35",
-        "apps/mobile/lib/money/recordTrade.ts:75"
+        "apps/mobile/lib/money/recordTrade.ts:78"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.money.StockSheetBody->fn.record-trade",
+      "from": "ui.money.StockSheetBody",
+      "to": "fn.record-trade",
+      "protocol": "https-invoke",
+      "payload": "functions.invoke('record-trade')",
+      "callSites": [
+        "apps/mobile/components/money/StockSheetBody.tsx:326"
+      ],
+      "via": [
+        "fetchPreviewAnswer"
       ]
     },
     {
@@ -30196,6 +30282,18 @@
       "columns": [],
       "callSites": [
         "apps/mobile/tests-deno/account-deletion-wiring.test.ts:248"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.tests-deno.claims-copilot-695.test->fn.record-trade",
+      "from": "ui.tests-deno.claims-copilot-695.test",
+      "to": "fn.record-trade",
+      "protocol": "https-invoke",
+      "payload": "functions.invoke('record-trade')",
+      "callSites": [
+        "apps/mobile/tests-deno/claims-copilot-695.test.ts:306"
       ]
     },
     {
@@ -32555,6 +32653,14 @@
       },
       {
         "surface": "client",
+        "name": "fetchPreviewAnswer",
+        "file": "apps/mobile/lib/money/recordTrade.ts",
+        "line": 51,
+        "kind": "seam-stub",
+        "detail": "invoke:record-trade"
+      },
+      {
+        "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
         "line": 44,
@@ -32768,8 +32874,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 441,
-    "edges": 1055,
+    "nodes": 444,
+    "edges": 1058,
     "flows": 7,
     "drift": 49,
     "driftHigh": 0,
@@ -32810,6 +32916,9 @@
       "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
+      "apps/mobile/components/money/ClaimComposer.tsx:138 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:168 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:326 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
@@ -32824,7 +32933,7 @@
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
       "apps/mobile/lib/money/recordTrade.ts:35 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:75 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:78 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:139 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:155 -> symbol-name",
@@ -32835,6 +32944,7 @@
       "apps/mobile/lib/useStockNames.ts:13 -> symbol-name",
       "apps/mobile/lib/useStockPrices.ts:32 -> ticker-quotes",
       "apps/mobile/lib/useSymbolSearch.ts:85 -> symbols-search",
+      "apps/mobile/tests-deno/claims-copilot-695.test.ts:306 -> record-trade",
       "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:717 -> invite-preview",
       "apps/web/src/Ticker.jsx:28 -> ticker-quotes",
       "apps/web/src/components/DraftControls.jsx:66 -> symbols-search",
@@ -33271,6 +33381,7 @@
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
       "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
       "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
+      "fetchPreviewAnswer seam-stub apps/mobile/lib/money/recordTrade.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",
       "readPendingClaims seam-stub apps/mobile/lib/claims/claimsApi.ts",
       "readSlotRules seam-stub apps/mobile/lib/claims/claimsApi.ts",

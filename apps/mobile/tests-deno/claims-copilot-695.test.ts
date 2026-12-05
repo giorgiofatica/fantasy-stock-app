@@ -15,6 +15,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { dayCardMaxHeight } from '../lib/activity/activity.ts';
 import { createClaimsStore, type ClaimsIo } from '../lib/claims/claimsStore.ts';
 import { OPEN_SPOT_KEY, eligibleSales, readPaying, type EligibleInput } from '../lib/claims/composer.ts';
+import { parseStocksKnob } from '../lib/stocks/seamStocks.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 const held = [{ symbol: 'NVDA', quantity: 1 }, { symbol: 'COST', quantity: 2 }];
@@ -289,4 +290,19 @@ Deno.test('5. the card carries that cap and the days scroll inside it (source gu
   const days = src.indexOf('claims-report-day-${d}');
   assert(card > 0 && days > card, 'the day rows sit inside the card\'s ScrollView');
   assert(src.includes('cardList: { flexShrink: 1, flexGrow: 0 }'));
+});
+
+// ── The capture knob for finding 1's state ─────────────────────────────────
+
+Deno.test('the previewfail knob: parsed like the others, seam-only, and nothing else turns on with it', () => {
+  assertEquals(parseStocksKnob('marketclosed,previewfail').previewFail, true);
+  assertEquals(parseStocksKnob(' PreviewFail ').previewFail, true, 'trimmed and case-blind, like the others');
+  for (const raw of [undefined, null, '', 'marketclosed', 'proceeds,proceedsmany', 'preview', 'previewfailed']) assertEquals(parseStocksKnob(raw).previewFail, false, String(raw));
+  const on = parseStocksKnob('previewfail');
+  assertEquals(Object.entries(on).filter(([, v]) => v === true).map(([k]) => k), ['previewFail'], 'it sets only its own flag');
+  const src = SOURCES['lib/money/recordTrade.ts'];
+  assert(src.includes('const STOCKS_FIXTURE_KNOB = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;'), 'the knob is read only under the capture seam');
+  const seam = src.indexOf('if (SEAM_ON) {\n    if (SEAM_PREVIEW_FAIL) return null;');
+  const live = src.indexOf("supabase.functions.invoke('record-trade', { body })", seam);
+  assert(seam > 0 && live > seam, 'the null is returned inside the seam branch, before any real call');
 });

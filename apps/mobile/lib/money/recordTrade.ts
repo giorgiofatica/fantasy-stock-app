@@ -42,6 +42,8 @@ export type { PreviewResult } from './previewAnswer';
  * sheet / the "+" reach a clean buy review. Without it the seam league has every slot held and no proceeds. */
 const STOCKS_FIXTURE_KNOB = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;
 const SEAM_PROCEEDS = parseStocksKnob(STOCKS_FIXTURE_KNOB).proceeds;
+/** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=previewfail): the preview cannot be read (null), so the claim composer shows its "couldn't reach" state. */
+const SEAM_PREVIEW_FAIL = parseStocksKnob(STOCKS_FIXTURE_KNOB).previewFail;
 /** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=proceeds,proceedsmany): THREE freed slots, oldest first, so the claim composer's paying-slot row shows the oldest of several. */
 const SEAM_PROCEEDS_MANY = (STOCKS_FIXTURE_KNOB ?? '').split(',').some((s: string) => s.trim().toLowerCase() === 'proceedsmany');
 
@@ -56,6 +58,7 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
   // The game capture seam: the seam ledger's open sale (fixed_notional) and, for a budget or tier
   // buy, a Flex slot that fits; no network call.
   if (SEAM_ON) {
+    if (SEAM_PREVIEW_FAIL) return null;
     const ledger = seamPortfolioLedger(MATCHUP_FIXTURE_VARIANT, HOME_FIXTURE, SEAM_ME, SEAM_LEAGUE.gianluigi);
     const sales = seamOpenSales(ledger, SEAM_ME);
     const stakeMode = PORTFOLIO_STAKE_VARIANT === 'budget_null' ? 'budget_cap' : PORTFOLIO_STAKE_VARIANT;
