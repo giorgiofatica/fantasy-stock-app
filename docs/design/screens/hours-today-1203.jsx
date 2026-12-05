@@ -127,5 +127,6 @@
       </section>
     );
   }
-  window.KSHoursToday = () => <CallHoursToday />;
+  window.KSHoursToday = () => null;
+  window.KSHoursTodayArchived = () => <CallHoursToday archived decidedNote={<><b>Decided (2026-12-05):</b> “B”, two lines, as brokers show it: “today” is the regular session’s change, and after the close a second line counts from it. “since the close” approved. A (one line by trading day) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-night-words).</>} />;
 })();

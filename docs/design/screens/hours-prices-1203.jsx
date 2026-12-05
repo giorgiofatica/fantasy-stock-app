@@ -162,6 +162,8 @@
       </section>
     );
   }
-  window.KSHoursWaiting = () => <CallWaiting />;
-  window.KSHoursQuotes = () => <CallQuotes />;
+  window.KSHoursWaiting = () => null;
+  window.KSHoursQuotes = () => null;
+  window.KSHoursWaitingArchived = () => <CallWaiting archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, at the price: “Last trade 12:58 PM PT” under the price, and “Buying waits for a live price.” under the button. All lines approved as drawn, including the raced-tap refusal “WDFC has no live price right now.” B (at the button) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-night-words).</>} />;
+  window.KSHoursQuotesArchived = () => <CallQuotes archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, no label: a price worked out from quotes looks like any live price. “From live buy and sell quotes” is not approved. B (a label) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-night-words).</>} />;
 })();
