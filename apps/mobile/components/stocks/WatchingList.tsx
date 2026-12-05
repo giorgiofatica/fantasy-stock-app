@@ -30,7 +30,9 @@ import { Skeleton } from '@/components/Skeleton';
 import { priceLabel } from '@/lib/game/queueRow';
 import { notDraftableHere } from '@/lib/money/draftable';
 import { useWatchSlots } from '@/lib/stocks/useWatchSlots';
-import { keepMoney } from '@/lib/game/keepDots';
+import { keepMoney, keepTime } from '@/lib/game/keepDots';
+import { CLAIM_COPY } from '@/lib/claims/copy';
+import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { COPY } from '@/lib/money/moneyCopy';
 import { useStockOwnership } from '@/lib/stocks/useSearchOwnership';
 import { useRowQuotes } from '@/lib/stocks/useRowQuotes';
@@ -54,11 +56,12 @@ export interface WatchingListProps {
   seasonOver: boolean;
   /** "today" while the market is open, the last close's short weekday ("Fri") while it is closed, null when unknown. */
   dayWord: string | null;
+  claimRows: ClaimRows;
   onToggle: (symbol: string) => void;
   onRetry: () => void;
 }
 
-export function WatchingList({ leagueId, watch, allowUndraftable, seasonOver, dayWord, onToggle, onRetry }: WatchingListProps) {
+export function WatchingList({ leagueId, watch, allowUndraftable, seasonOver, dayWord, claimRows, onToggle, onRetry }: WatchingListProps) {
   const { colors } = useTheme();
   const { open } = useStockSheet();
   const ownership = useStockOwnership();
@@ -118,18 +121,20 @@ export function WatchingList({ leagueId, watch, allowUndraftable, seasonOver, da
           allowUndraftable,
           slotLine: slot ? { text: slot.text, full: slot.full } : null,
           roomless: ownership.roomless,
+          claimedLine: claimRows.lineFor(r.symbol),
         });
         return (
           <WatchRow
             key={r.symbol}
             row={r}
             status={status}
-            plus={watchRowHasPlus(status, seasonOver)}
+            plus={watchRowHasPlus(status, seasonOver, claimRows.time)}
+            claimTime={claimRows.time}
             quote={quoteOf(r.symbol)}
             dayWord={dayWord}
             // A stock that is not in this league's list opens the sheet to look; the sheet names the blocked buy before the review (one test, lib/money/draftable.ts).
             onOpen={() => open(r.symbol, { name: r.name, originRef: 'stocks-row', notDraftable: notDraftableHere(r.isDraftable, allowUndraftable) })}
-            onPlus={() => open(r.symbol, { name: r.name, originRef: 'stocks-plus', startReview: 'buy' })}
+            onPlus={() => open(r.symbol, { name: r.name, originRef: 'stocks-plus', startReview: claimRows.time ? 'claim' : 'buy' })}
             onStar={() => onToggle(r.symbol)}
             onBox={(b) => {
               boxes.current.set(r.symbol, b);
@@ -147,6 +152,7 @@ function WatchRow({
   row,
   status,
   plus,
+  claimTime,
   quote,
   dayWord,
   onOpen,
@@ -157,6 +163,7 @@ function WatchRow({
   row: WatchRowData;
   status: { text: string; kind: StatusKind };
   plus: boolean;
+  claimTime: boolean;
   quote: RowQuote | undefined;
   dayWord: string | null;
   onOpen: () => void;
@@ -201,9 +208,9 @@ function WatchRow({
       }}
     >
       {plus ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Buy ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
-          <View style={[styles.plusDisc, { backgroundColor: colors.accent }]}>
-            <Icon name="add" size="caption" tone="onAccent" />
+        <Pressable accessibilityRole="button" accessibilityLabel={`${claimTime ? CLAIM_COPY.claim : 'Buy'} ${row.symbol}`} onPress={onPlus} style={styles.plusTarget} testID={`stocks-plus-${row.symbol}`}>
+          <View style={[styles.plusDisc, { backgroundColor: claimTime ? colors.claim : colors.accent }]}>
+            <Icon name="add" size="caption" tone={claimTime ? 'onClaim' : 'onAccent'} />
           </View>
         </Pressable>
       ) : (
@@ -222,7 +229,7 @@ function WatchRow({
             numberOfLines={2}
             style={styles.bold}
           >
-            {status.text}
+            {keepTime(status.text)}
           </Text>
           {under ? figures : null}
         </View>

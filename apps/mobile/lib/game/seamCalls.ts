@@ -8,7 +8,7 @@ import { supabase } from '../supabase';
 import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, CAPTURE_INVITE, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
 import { INVITE_SLOW_MS } from './devSeamGate';
 import { SEAM_NEW_LEAGUE_ID, fixtureFor, invokeFixtureFor } from './seamFixtures';
-import { parseRecapFixture, seamTableRows, seamWeekClosed, type SeamTableName } from './seamTables';
+import { SEAM_ME, parseRecapFixture, seamTableRows, seamWeekClosed, type SeamTableName } from './seamTables';
 import { markFixtureRenewed } from '../shell/devFixture';
 import { markFixtureAnswer } from './renewalFixture';
 import { draftRoomClockRead, parseDraftRoomVariant, roomVariantAfterAutoPick } from './seamRoom';
@@ -49,7 +49,12 @@ const STOCKS_FIXTURE = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefi
 const STOCKS_KNOB = parseStocksKnob(STOCKS_FIXTURE);
 /** The `marketclosed` capture knob: the Stocks tab reads the market as closed (false without the seam, so a release build never reads it). */
 export const SEAM_MARKET_CLOSED = STOCKS_KNOB.marketClosed;
+import { parseClaimsKnob, seamClaimsRpc } from '../claims/seamClaims';
 import { saveLeagueSlots, type SlotDraft } from '../categoryData';
+
+/** The claim screens' captures (lib/claims/seamClaims.ts). Seam only. */
+const CLAIMS_FIXTURE = SEAM_ON ? process.env.EXPO_PUBLIC_CLAIMS_FIXTURE : undefined;
+const CLAIMS_KNOB = parseClaimsKnob(CLAIMS_FIXTURE);
 
 /** The error a read answers with when EXPO_PUBLIC_CAPTURE_FAIL_ONCE names it (its first call only). */
 const FAIL_ONCE_ERROR = { message: 'fixture: this read fails once (EXPO_PUBLIC_CAPTURE_FAIL_ONCE)', details: '', hint: '', code: 'FIXTURE', name: 'PostgrestError' };
@@ -89,6 +94,11 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
       const read = name === 'get_league_watchlist' ? seamWatchlistRead(STOCKS_KNOB) : seamWatchlistWrite(args, STOCKS_KNOB);
       if (!read) return new Promise<never>(() => {});
       return { ...read, count: null, status: read.error ? 500 : 200, statusText: 'fixture' };
+    }
+    {
+      // Claims, Activity and the Claims report (lib/claims/seamClaims.ts): an in-memory pending list the writes change.
+      const read = seamClaimsRpc(name, args, CLAIMS_KNOB, SEAM_ME);
+      if (read) return { ...read, count: null, status: read.error ? 500 : 200, statusText: 'fixture' };
     }
     const f = fixtureFor(name, args, roomVariant, DRAFT_START_FIXTURE);
     // A renewal adds Season 2 to the fixture league list, as the real list would.

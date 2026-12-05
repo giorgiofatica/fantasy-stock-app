@@ -108,7 +108,7 @@ Deno.test('today change: per-share move and percent; null without a prior close'
 
 Deno.test('budget: a share that costs more than the budget left is refused BEFORE the review', () => {
   const m = stockSheetModel({ ...BASE, budgetLeft: 318.36 });
-  assertEquals(m.buy, { enabled: false, reason: 'NVDA costs more than your budget left.', blockedBy: 'budget' });
+  assertEquals(m.buy, { enabled: false, reason: 'NVDA costs more than your remaining budget.', blockedBy: 'budget' });
 });
 
 Deno.test('budget: exactly the budget left is a legal buy (the server refuses only spent + price > cap)', () => {
@@ -233,7 +233,7 @@ Deno.test('the sheet body feeds the model the one predicate (isSeasonOver), neve
   if (!s.includes('gate: { open: gate.open, opensLabel, seasonOver, preDraft },')) throw new Error('the model is told');
   if (/season_status ===/.test(s)) throw new Error('no season_status check');
   // The controls are ABSENT in a finished season: the segment, the pinned action and the warn panel all key on controlsShown.
-  for (const t of ['{held && model.controlsShown ? (', '{model.controlsShown ? (\n      <View style={styles.actionWrap}>', '{model.controlsShown && warnBlock ?']) {
+  for (const t of ['{held && model.controlsShown ? (', '{model.controlsShown && !(claimOffered && selected === \'buy\') ? (\n      <View style={styles.actionWrap}>', '{model.controlsShown && claimOffered && selected === \'buy\' ? (', '{model.controlsShown && warnBlock ?']) {
     if (!s.includes(t)) throw new Error(`controlsShown gate missing: ${t}`);
   }
 });

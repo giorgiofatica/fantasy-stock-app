@@ -26,6 +26,12 @@ export interface PreviewBody {
   price?: number;
   /** Category leagues: the stock whose eligibility the slot check uses. */
   symbol?: string;
+  /** Claims (feat/preview-sale-fit): also answer which held sales make room for `symbol` at `price`. Needs a symbol and a positive price, and no `rows`. */
+  sale_fit?: true;
+  /** Claims: also answer whether THIS claim fits the budget. Same needs; `sell_symbol` and `sell_price` go together or not at all (a cash claim sends neither: null is a 400). */
+  budget_fit?: true;
+  sell_symbol?: string;
+  sell_price?: number;
 }
 
 export function sellBody(leagueId: string, symbol: string): SellBody {
@@ -35,6 +41,30 @@ export function sellBody(leagueId: string, symbol: string): SellBody {
 export function buyBody(leagueId: string, symbol: string, soldTradeId?: string | null): BuyBody {
   const body: BuyBody = { action: 'buy', league_id: leagueId, symbol: symbol.trim().toUpperCase() };
   if (soldTradeId) body.sold_trade_id = soldTradeId;
+  return body;
+}
+
+/**
+ * The claim composer's fit question (a single preview). Prices are the LAST CLOSE of each stock: the answer is judged at the prices given,
+ * and the run judges the real open. A cash claim passes no `sell`. Null when the price is not a usable one (finite, at least a cent):
+ * the server would refuse it with a 400, and the answer is then simply unknown.
+ */
+export function fitBody(
+  leagueId: string,
+  q: { symbol: string; price: number | null | undefined; saleFit?: boolean; budgetFit?: boolean; sell?: { symbol: string; price: number | null | undefined } },
+): PreviewBody | null {
+  const usable = (p: number | null | undefined): p is number => typeof p === 'number' && Number.isFinite(p) && p >= 0.01;
+  if (!usable(q.price) || (!q.saleFit && !q.budgetFit)) return null;
+  const body: PreviewBody = { action: 'preview', league_id: leagueId, symbol: q.symbol.trim().toUpperCase(), price: q.price };
+  if (q.saleFit) body.sale_fit = true;
+  if (q.budgetFit) {
+    body.budget_fit = true;
+    if (q.sell) {
+      if (!usable(q.sell.price)) return null;
+      body.sell_symbol = q.sell.symbol.trim().toUpperCase();
+      body.sell_price = q.sell.price;
+    }
+  }
   return body;
 }
 

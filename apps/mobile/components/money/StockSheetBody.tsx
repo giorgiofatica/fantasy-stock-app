@@ -42,7 +42,7 @@ import { SalePicker } from '@/components/money/SalePicker';
 import { StockChart } from '@/components/money/StockChart';
 import { seasonStartOf } from '@/lib/money/seasonStart';
 import { defaultSourceId } from '@/lib/money/salePicker';
-import { budgetAfterBuy, budgetAfterSell, budgetLeftOf, effectiveBudgetCap, userCashSpentFromLedger } from '@/lib/money/budgetFigures';
+import { budgetAfterBuy, budgetAfterSell, budgetLeftOf, effectiveBudgetCap, userCashSpentFromLedger, userCashSpentRawFromLedger } from '@/lib/money/budgetFigures';
 import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { fixedNotionalShares } from '@/lib/money/buyQuantity';
 import { formatShares } from '@/lib/money/formatShares';
@@ -61,7 +61,13 @@ import { canDismiss } from '@/lib/money/reviewMachine';
 import { decideTradeGate, type TradeGate } from '@/lib/money/tradeGate';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
-import { shouldStartReview } from '@/lib/money/stockSheetApi';
+import { shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
+import { ClaimComposer } from '@/components/money/ClaimComposer';
+import { offersClaim } from '@/lib/claims/composer';
+import { CLAIM_COPY } from '@/lib/claims/copy';
+import { SEAM_NEXT_OPEN_AT } from '@/lib/claims/seamClaims';
+import { useClaimRows } from '@/lib/claims/useClaimRows';
+import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { buyBody, previewBody, sellBody } from '@/lib/money/tradeBodies';
 import { useStockSheetData } from '@/lib/money/useStockSheetData';
 import { usePortfolioLedger } from '@/lib/money/usePortfolioLedger';
@@ -95,6 +101,8 @@ const SHEET_TEXT_MAX_SCALE = 1.6;
 /** The capture seam's market: the Home fixture's (open on its live Thursday; after the close on
  * live_closed, reopening Friday 9:30 AM ET, as the player card says). */
 function seamMarket(now: Date) {
+  // The Stocks captures' closed market (EXPO_PUBLIC_STOCKS_FIXTURE=marketclosed), so the sheet's Claim matches the rows.
+  if (SEAM_MARKET_CLOSED) return { status: 'closed', session_open_at: null, session_close_at: null, next_open_at: SEAM_NEXT_OPEN_AT };
   if (HOME_FIXTURE === 'live_closed') {
     return { status: 'closed', session_open_at: null, session_close_at: null, next_open_at: '2026-09-25T13:30:00.000Z' };
   }
@@ -145,8 +153,9 @@ export function StockSheetBody({
   knownName?: string | null;
   /** The opener says this stock cannot be bought in this league (the Watching row; lib/money/draftable.ts): the buy is named before the review. */
   notDraftable?: boolean;
-  /** "buy": open straight into the buy review when a buy is allowed (the Stocks list's "+"); see shouldStartReview. */
-  startReview?: 'buy' | null;
+  /** "buy": open straight into the buy review when a buy is allowed (the Stocks list's "+"); see shouldStartReview.
+   * "claim": the same after the close, into the claim composer (shouldStartClaim). */
+  startReview?: 'buy' | 'claim' | null;
   onDone: () => void;
   /** Reports a submit in flight, so the host can lock the sheet's dismiss paths. */
   onBusyChange?: (busy: boolean) => void;
@@ -162,6 +171,14 @@ export function StockSheetBody({
       if (watchLeagueId) watchlistStore.clearRefusal(watchLeagueId);
     };
   }, [watchLeagueId]);
+  const claimRows = useClaimRows();
+  const [claiming, setClaiming] = useState(false);
+  const reloadClaims = claimRows.claims.reload;
+  // The sheet opens on the server's current list: the run may have resolved a claim since the tab last read it.
+  useEffect(() => {
+    setClaiming(false);
+    reloadClaims();
+  }, [symbol, reloadClaims]);
   const { user } = useSession();
   const { colors } = useTheme();
   const router = useRouter();
@@ -235,6 +252,7 @@ export function StockSheetBody({
   const openReviewRef = useRef<((kind: ReviewKind) => Promise<void>) | null>(null);
   // The review the "+" asked for: wanted until it has been started (or ruled out) once for this sheet.
   const startReviewRef = useRef<{ wanted: 'buy' | null; ready: boolean; go: () => void } | null>(null);
+  const startClaimRef = useRef<{ wanted: 'claim' | null; ready: boolean; offered: boolean; go: () => void } | null>(null);
   const startedReview = useRef(false);
   const buyAllowedRef = useRef<{ enabled: boolean; gateOpen: boolean }>({ enabled: false, gateOpen: false });
   const submitRef = useRef<(() => Promise<void>) | null>(null);
@@ -325,7 +343,7 @@ export function StockSheetBody({
       const before = budget != null && league.stake_mode === 'budget_cap' ? budget - spent : null;
       // W4 defect (a): the preview's would_fill ignores the budget, so a share that costs more
       // than the budget left is refused HERE, before a review that could only end in the
-      // server's over_budget (and never "Budget left after −$X").
+      // server's over_budget (and never "Remaining budget after −$X").
       if (before != null && price > before + 1e-9) {
         return { kind, review: null, body: null, error: COPY.costsMoreThanBudget(symbol.toUpperCase()), loading: false, warn: true };
       }
@@ -370,6 +388,13 @@ export function StockSheetBody({
     startedReview.current = true;
     if (shouldStartReview(s.wanted, s.ready, buyAllowedRef.current.enabled, buyAllowedRef.current.gateOpen)) s.go();
   });
+  // The "+" after the close: into the composer, decided once, when the facts and the league's claim mode are known.
+  useEffect(() => {
+    const c = startClaimRef.current;
+    if (!c || startedReview.current || c.wanted !== 'claim' || !c.ready) return;
+    startedReview.current = true;
+    if (shouldStartClaim(c.wanted, c.ready, c.offered)) c.go();
+  });
 
   // A review open when the market closes swaps to closed at once (the server's refusal wins a race).
   useEffect(() => {
@@ -404,6 +429,7 @@ export function StockSheetBody({
   useCaptureAction('submit', () => { void submitRef.current?.(); });
   useCaptureAction('edit', () => setOpen(null));
   useCaptureAction('done', () => { setOpen(null); onDone(); });
+  useCaptureAction('claim', () => setClaiming(true));
 
   if (data.status === 'loading') {
     return (
@@ -487,7 +513,7 @@ export function StockSheetBody({
   openReviewRef.current = (kind) => openReview(kind);
   // The "+" on the Stocks list asks to land IN the buy review: once, when the facts are ready and a buy is allowed
   // (shouldStartReview). Otherwise the sheet is the plain sheet with its own reason under a disabled Review buy.
-  startReviewRef.current = { wanted: startReview, ready: data.status === 'ready' && proceedsSettled(sheetLeague?.stake_mode, proceeds !== null), go: () => void openReview('buy') };
+  startReviewRef.current = { wanted: startReview === 'buy' ? 'buy' : null, ready: data.status === 'ready' && proceedsSettled(sheetLeague?.stake_mode, proceeds !== null), go: () => void openReview('buy') };
   submitRef.current = submitNow;
 
   const model = stockSheetModel({
@@ -507,6 +533,49 @@ export function StockSheetBody({
     rosterFull,
     noProceeds: noProceedsKnown(sheetLeague?.stake_mode, proceeds?.sources ?? null),
   });
+
+  // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
+  // league that can claim now. A stock you already claimed keeps the button disabled with its "Claimed · fills ..." line.
+  const claimedHere = claimRows.lineFor(symbol);
+  const claimOffered = offersClaim({
+    marketClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    seasonOver,
+    preDraft,
+    heldByMe: data.facts.held != null,
+    ownedByOther: data.facts.owner?.kind === 'other',
+    notDraftable,
+    mode: claimRows.mode,
+    nextOpenAt: claimRows.nextOpenAt,
+  });
+  startClaimRef.current = {
+    wanted: startReview === 'claim' ? 'claim' : null,
+    ready: data.status === 'ready' && claimRows.mode !== 'unknown' && claimRows.claims.state.status !== 'idle' && claimRows.claims.state.status !== 'loading',
+    offered: claimOffered && !claimedHere,
+    go: () => setClaiming(true),
+  };
+
+  // The composer's covering-drops rule needs the league's cap and the caller's RAW cash spent (the server compares the raw sum, never a cents-rounded one).
+  const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
+  const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
+
+  if (claiming && sheetLeague) {
+    return (
+      <ClaimComposer
+        symbol={symbol.toUpperCase()}
+        companyName={data.companyName ?? knownName}
+        leagueId={sheetLeague.id}
+        leagueName={data.leagueName ?? ''}
+        stakeMode={sheetLeague.stake_mode}
+        names={ledgerState.ledger?.symbol_names ?? {}}
+        holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
+        rosterFull={rosterFull}
+        budget={claimBudget}
+        rows={claimRows}
+        price={data.price}
+        onClose={onDone}
+      />
+    );
+  }
 
   if (picking) {
     return (
@@ -616,8 +685,17 @@ export function StockSheetBody({
       {/* The 51st save: the board's words (October plan, 2026-10-09), in the refusal panel, above the action. Any other failed save says nothing. */}
       {watchState.refusal === 'watchlist_full' ? <WarnPanel text={COPY.watchlistFull} /> : null}
 
+      {/* After the close, a stock you could get: "Market's closed. Opens ..." over Claim, in the claim's rust (board #call-stocks-tab-lists, c1). */}
+      {model.controlsShown && claimOffered && selected === 'buy' ? (
+        <View style={styles.actionWrap}>
+          {action.reason ? (
+            <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary" style={styles.center} accessibilityLiveRegion="polite">{keepTime(keepMoney(claimedHere ?? action.reason))}</Text>
+          ) : null}
+          <Button label={CLAIM_COPY.claim} variant="claim" fullWidth disabled={!!claimedHere} onPress={() => setClaiming(true)} testID="stock-sheet-claim" />
+        </View>
+      ) : null}
       {/* The one action, always drawn (a live league): enabled, or disabled with its reason beside it. */}
-      {model.controlsShown ? (
+      {model.controlsShown && !(claimOffered && selected === 'buy') ? (
       <View style={styles.actionWrap}>
         <Button
           label={reviewLabel}

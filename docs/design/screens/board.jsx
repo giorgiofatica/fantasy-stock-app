@@ -258,6 +258,10 @@
     ['live-text', 'accent-tint', 'bg', 4.5, 'LIVE chip on the page background'],
     ['live-text', 'accent-tint', 'surface', 4.5, 'LIVE chip on a card or sheet'],
     ['live', 'accent-tint', 'bg', 3, 'Live dot inside the LIVE chip (graphic)'],
+
+    // A CLAIM's own colour (Giorgio, 2026-11-23, the rust, A): the Claim button and the plus after the close.
+    ['on-claim', 'claim', null, 4.5, 'Claim button label and the plus on it'],
+    ['claim', 'money-bg', null, 3, 'The claim plus on the Stocks page (graphic)'],
   ];
   function readTheme(theme) {
     const el = document.createElement('div');

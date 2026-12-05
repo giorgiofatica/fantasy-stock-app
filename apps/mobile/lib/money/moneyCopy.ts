@@ -35,7 +35,8 @@ export const COPY = {
   ownedBy: (name: string) => `Owned by ${name}`,
   // Ruled by the audit's rule-8 table (ux-audit-2026-10): the stock and the owner are named.
   alreadyOwned: (owner: string, symbol: string) => `${owner} already owns ${symbol}.`,
-  costsMoreThanBudget: (symbol: string) => `${symbol} costs more than your budget left.`,
+  // "budget left" became "remaining budget" everywhere (Giorgio, 2026-12-01, #call-budget-noun A): here, overBudget, budgetLeftAfter and the draft room's over_budget.
+  costsMoreThanBudget: (symbol: string) => `${symbol} costs more than your remaining budget.`,
   notDraftableSymbol: (symbol: string) => `${symbol} isn't in this league's list of stocks.`,
   notHeldSymbol: (symbol: string) => `You don't hold ${symbol} anymore.`,
   cantPriceSymbol: (symbol: string) => `We can't price ${symbol} right now. Try again shortly.`,
@@ -55,7 +56,7 @@ export const COPY = {
   sessionEnded: 'Your session ended. Sign in again.',
   signIn: 'Sign in',
   notHeld: "You don't hold this stock.",
-  overBudget: "That's more than your budget left.",
+  overBudget: "That's more than your remaining budget.",
   noEligibleSlot: "This price doesn't fit an open slot.",
   rosterFull: 'Your roster is full. Sell a holding first.',
   notDraftable: "This stock isn't in this league's list.",
@@ -130,7 +131,7 @@ export const COPY = {
   allYouHold: 'all you hold',
   backToBudget: 'Back to your budget',
   budgetNow: 'Budget now',
-  budgetLeftAfter: 'Budget left after',
+  budgetLeftAfter: 'Remaining budget after',
   // Portfolio (board, verbatim).
   sinceTheDraft: 'since the draft',
   slotsInvested: (n: number, total: number) => `${n} of ${total} slots invested`,

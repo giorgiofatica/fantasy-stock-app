@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -7,6 +8,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { rangeLook, TAB_LABEL_MAX_SCALE, TAB_MIN } from '@/components/sp/logic/gameNight';
 import { segmentTabsScroll } from '@/lib/game/leagueView';
+import { chipScrollTarget } from '@/lib/stocks/stocksList';
 
 // Stockpile — <SegmentTabs>, Game Night (the board's League frame, `.dr-seg`): a page's
 // sections as text tabs, left-aligned, the selected one in `text` at 800 with a 2pt `accent`
@@ -29,6 +31,16 @@ export function SegmentTabs<V extends string>({ options, value, onChange, width 
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const scroll = segmentTabsScroll(options.map((o) => o.label), fontScale, width);
+  // A row that scrolls sideways brings the CHOSEN tab whole into view (five League tabs, G8): the same rule the Stocks chips use.
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollX = useRef(0);
+  const places = useRef(new Map<string, { x: number; w: number }>());
+  useEffect(() => {
+    const place = places.current.get(String(value));
+    if (!scroll || !place) return;
+    const to = chipScrollTarget(place.x, place.w, scrollX.current, width);
+    if (to !== null) scrollRef.current?.scrollTo({ x: to, animated: true });
+  }, [value, scroll, width]);
   const tabs = options.map((o) => {
     const selected = o.value === value;
     const look = rangeLook('tabs', selected, colors);
@@ -44,6 +56,7 @@ export function SegmentTabs<V extends string>({ options, value, onChange, width 
           onChange(o.value);
         }}
         style={styles.tab}
+        onLayout={(e) => places.current.set(String(o.value), { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width })}
       >
         <View>
           {/* Each tab keeps its SELECTED (800) width whether or not it's selected, so the tabs
@@ -60,7 +73,7 @@ export function SegmentTabs<V extends string>({ options, value, onChange, width 
   });
   if (scroll) {
     return (
-      <ScrollView horizontal scrollsToTop={false} showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={styles.bleed} contentContainerStyle={styles.row}>
+      <ScrollView horizontal ref={scrollRef} scrollsToTop={false} showsHorizontalScrollIndicator={false} accessibilityRole="tablist" style={styles.bleed} contentContainerStyle={styles.row} scrollEventThrottle={16} onScroll={(e) => { scrollX.current = e.nativeEvent.contentOffset.x; }}>
         {tabs}
       </ScrollView>
     );

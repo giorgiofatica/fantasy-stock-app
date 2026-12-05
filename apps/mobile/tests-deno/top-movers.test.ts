@@ -250,7 +250,7 @@ Deno.test('the screen: the chip swaps the Available list for MoversList, "All" a
   const screen = SOURCES['components/stocks/StocksScreen.tsx'];
   assertMatch(screen, /chipsWithMovers\(chipsFrom\(categories \?\? \[\]\)\)/);
   assertMatch(screen, /selected=\{selectedChipId\(moversOn, list\.state\.categoryId\)\} onSelect=\{onChip\}/);
-  assertMatch(screen, /control\.mode === 'chips' && moversOn \? \(\s*<MoversList movers=\{movers\} marketClosed=\{marketClosed\} lastSession=\{lastSession\} dayWord=\{dayWord\} plus=\{showsBuyPlus\(seasonOver\)\} watch=\{wl\.watch\} onStar=\{onStar\} \/>/);
+  assertMatch(screen, /control\.mode === 'chips' && moversOn \? \(\s*<MoversList movers=\{movers\} marketClosed=\{marketClosed\} lastSession=\{lastSession\} dayWord=\{dayWord\} plus=\{showsBuyPlus\(seasonOver\)\} claimRows=\{claimRows\} watch=\{wl\.watch\} onStar=\{onStar\} \/>/);
   assertMatch(screen, /moversOn \? movers\.reload : list\.refresh/);
   assertMatch(screen, /useTopMovers\(leagueId, moversOn && view === 'available' && control\.mode === 'chips'\)/);
   assertMatch(screen, /marketClosed=\{marketStatus === 'closed'\}/, 'only a market KNOWN to be closed relaxes the 20-minute rule');
@@ -261,10 +261,10 @@ Deno.test('the screen: the chip swaps the Available list for MoversList, "All" a
 
 Deno.test('a mover row is the board\'s: "+" at the left (the same predicate as Available), company name with no category, price with the change under it, the star at the right', () => {
   const list = SOURCES['components/stocks/MoversList.tsx'];
-  assertMatch(list, /\{plus \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{`Buy \$\{row\.symbol\}`\}/);
+  assertMatch(list, /\{plus && !claimedLine \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{`\$\{claimTime \? CLAIM_COPY\.claim : 'Buy'\} \$\{row\.symbol\}`\}/);
   assertMatch(list, /<StarButton symbol=\{row\.symbol\} saved=\{saved\} onPress=\{onStar\} \/>/);
   assertMatch(list, /saved=\{isSaved\(watch, row\.symbol\)\}/);
-  assertMatch(list, /onPlus=\{\(\) => open\(row\.symbol, \{ name: row\.name, originRef: 'stocks-plus', startReview: 'buy' \}\)\}/, 'the "+" asks for the buy REVIEW; nothing buys in one tap');
+  assertMatch(list, /onPlus=\{\(\) => open\(row\.symbol, \{ name: row\.name, originRef: 'stocks-plus', startReview: claimRows\.time \? 'claim' : 'buy' \}\)\}/, 'the "+" asks for the buy REVIEW (or the claim composer); nothing buys in one tap');
   assertFalse(/rowCategoryName|category/.test(code(list)), 'the board draws the company name alone on a mover');
   assertMatch(list, /\{under \? figures : null\}/);
   assertMatch(list, /\{under \? null : <View style=\{styles\.trail\}>\{figures\}<\/View>\}/);

@@ -42,6 +42,10 @@ export type { PreviewResult } from './previewAnswer';
  * sheet / the "+" reach a clean buy review. Without it the seam league has every slot held and no proceeds. */
 const STOCKS_FIXTURE_KNOB = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;
 const SEAM_PROCEEDS = parseStocksKnob(STOCKS_FIXTURE_KNOB).proceeds;
+/** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=previewfail): the preview cannot be read (null), so the claim composer shows its "couldn't reach" state. */
+const SEAM_PREVIEW_FAIL = parseStocksKnob(STOCKS_FIXTURE_KNOB).previewFail;
+/** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=proceeds,proceedsmany): THREE freed slots, oldest first, so the claim composer's paying-slot row shows the oldest of several. */
+const SEAM_PROCEEDS_MANY = (STOCKS_FIXTURE_KNOB ?? '').split(',').some((s: string) => s.trim().toLowerCase() === 'proceedsmany');
 
 /** The preview, with the one refusal the app words kept apart (previewAnswer.ts): a stock the buy would refuse as
  * not_draftable. The buy sheet's check uses this; every other caller wants fetchPreview. */
@@ -54,6 +58,7 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
   // The game capture seam: the seam ledger's open sale (fixed_notional) and, for a budget or tier
   // buy, a Flex slot that fits; no network call.
   if (SEAM_ON) {
+    if (SEAM_PREVIEW_FAIL) return null;
     const ledger = seamPortfolioLedger(MATCHUP_FIXTURE_VARIANT, HOME_FIXTURE, SEAM_ME, SEAM_LEAGUE.gianluigi);
     const sales = seamOpenSales(ledger, SEAM_ME);
     const stakeMode = PORTFOLIO_STAKE_VARIANT === 'budget_null' ? 'budget_cap' : PORTFOLIO_STAKE_VARIANT;
@@ -63,7 +68,7 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
       stake: null,
       unfilledSlots: 0,
       sources: stakeMode === 'fixed_notional'
-        ? (SEAM_PROCEEDS ? [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }] : sales.map((x, i) => ({ trade_id: `seam-sale-${i}`, symbol: x.symbol, amount: x.amount })))
+        ? (SEAM_PROCEEDS ? (SEAM_PROCEEDS_MANY ? [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }, { trade_id: 'seam-sale-proceeds-2', symbol: 'KO', amount: 1987.65 }, { trade_id: 'seam-sale-proceeds-3', symbol: 'PFE', amount: 2104.1 }] : [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }]) : sales.map((x, i) => ({ trade_id: `seam-sale-${i}`, symbol: x.symbol, amount: x.amount })))
         : [],
       slots: [],
       ...('price' in body && body.price != null ? { wouldFill: flex, openSlots: [] } : {}),
