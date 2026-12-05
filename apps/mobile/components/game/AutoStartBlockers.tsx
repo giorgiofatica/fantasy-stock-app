@@ -26,6 +26,7 @@ export function AutoStartBlockers({ auto, phase, playoffTeams }: AutoStartBlocke
         onReconfirm={(c) => void f.reconfirm(c)}
         inviteCode={f.invite.code}
         inviteFailed={f.invite.status === 'failed'}
+        inviteLoading={f.invite.status === 'loading'}
         onRetryInvite={f.invite.retry}
         onShareInvite={f.shareShown ? f.shareInvite : null}
         onPickNewTime={f.openPicker}
