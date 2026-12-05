@@ -1643,6 +1643,24 @@ building anything, and don't reopen a rule without him.
     - For the build: the server sends the two most recent official closes, each with
       its date, picked by date. The board drew Home; a stock's own "today" follows the
       same rule.
+  - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
+    in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
+    phones side by side and a third picture of what is the same in both, a rarely
+    traded stock's sheet at 11:00 PM Pacific: "A"). The lines, approved with the pick:
+    - Under the price: "Last trade 12:58 PM PT" (the time of the stock's last real
+      trade, in the phone's zone).
+    - Under the greyed Review buy button: "Buying waits for a live price." For a sale:
+      "Selling waits for a live price."
+    - The same in both options, and approved with them: when a stock loses its live
+      price between the screen and the tap, the server refuses and the sheet says
+      "WDFC has no live price right now." (the stock's own symbol), in the colour of a
+      refusal.
+    - B, not picked: the price as it looks by day, and one line under the button, "No
+      live price now. Last trade 12:58 PM PT."
+    - The Design Lead and the Planner recommended A: his rule of 2026-11-18 says a
+      price shown is the current one, so an older price is marked where it is read.
+    - For the build: the server sends "waiting" as a state of its own, with the last
+      trade's price and time; no threshold is shown on screen.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
