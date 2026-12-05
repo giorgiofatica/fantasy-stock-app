@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 
 import { space } from '@/constants/tokens';
@@ -79,6 +79,8 @@ export interface MatchupRosterProps {
    * finished-season card: no Price, today, Week gain, ranges or Sell; the gain since the draft frozen
    * at that day. Null: a live season, as before. */
   seasonEnd?: string | null;
+  /** Told whether a player card is up (open, or leaving): the Matchup walkthrough never opens over it. */
+  onCardBusy?: (busy: boolean) => void;
 }
 
 /** Capture seam: the fixture's daily path up to Wednesday, then Home's own bars after it
@@ -92,13 +94,20 @@ function seamBars(symbol: string, homeBars: readonly { date: string; close: numb
 type Side = 'me' | 'opp';
 
 /** The roster and the player card it opens. */
-export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null }: MatchupRosterProps) {
+export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null, onCardBusy }: MatchupRosterProps) {
   const { market, activeLeague, marketCalendar } = useLeagueContext();
   const stockSheet = useStockSheet();
   const [selected, setSelected] = useState<{ side: Side; symbol: string } | null>(null);
   // The card stays mounted while it leaves, with the stock it was showing.
   const [shown, setShown] = useState<{ side: Side; symbol: string } | null>(null);
   const pendingSell = useRef<{ symbol: string; name: string } | null>(null);
+  // The Matchup walkthrough never opens over the card (open, or leaving: `shown`) or the Sell sheet it hands over to (MoneyHost's, which
+  // the screen reads itself): the card's state lives here, so it is reported up.
+  const cardOpen = selected !== null || shown !== null;
+  useEffect(() => {
+    onCardBusy?.(cardOpen);
+  }, [onCardBusy, cardOpen]);
+  useEffect(() => () => onCardBusy?.(false), [onCardBusy]);
   // DEV capture only (captureScript, EXPO_PUBLIC_CAPTURE_SCRIPT=card:NVDA@ms): the tap a left-side row runs.
   useCaptureAction('card', (sym) => {
     if (!sym) return;

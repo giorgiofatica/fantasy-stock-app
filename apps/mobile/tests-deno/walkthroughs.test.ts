@@ -31,6 +31,7 @@ import {
   needsSlotRead,
   pickWalkthroughVersion,
   pictureInfo,
+  effectiveGates,
   infoPlan,
   settleStored,
   slotReadWanted,
@@ -425,6 +426,61 @@ Deno.test('the held "i" place is the "i"\'s own box, invisible, not tappable, an
   assert(src.indexOf("'reserved' in info") > src.indexOf('<View style={styles.trailing}>'));
 });
 
+// Copilot's second review of #667 (2026-12-05), findings 1 and 2.
+
+Deno.test('the gates at the moment of opening: a turn or a busy screen in EITHER source holds it back; loaded needs both', () => {
+  const rendered = { loaded: true, busy: false, myTurn: false };
+  // Nothing reported: exactly what was rendered.
+  assertEquals(effectiveGates(rendered), rendered);
+  assertEquals(effectiveGates(rendered, null), rendered);
+  assertEquals(effectiveGates(rendered, {}), rendered);
+  // A report newer than the render can only hold it back.
+  assertEquals(effectiveGates(rendered, { myTurn: true }).myTurn, true);
+  assertEquals(effectiveGates(rendered, { busy: true }).busy, true);
+  assertEquals(effectiveGates(rendered, { loaded: false }).loaded, false);
+  assertEquals(effectiveGates({ ...rendered, myTurn: true }, { myTurn: false }).myTurn, true, 'a rendered turn is never cleared by a report: the render catches up');
+  assertEquals(effectiveGates({ ...rendered, busy: true }, { busy: false }).busy, true);
+  assertEquals(effectiveGates({ ...rendered, loaded: false }, { loaded: true }).loaded, false);
+  // The race, in the order the hook lives it: the render says open; the room then reports your turn; the decision says wait.
+  const staleRender: WalkthroughGateInput = { stored: null, version: 'tiers', loaded: true, focused: true, busy: false, myTurn: false };
+  assertEquals(walkthroughGate(staleRender), 'open');
+  const now = effectiveGates({ loaded: true, busy: false, myTurn: false }, { loaded: true, busy: false, myTurn: true });
+  assertEquals(walkthroughGate({ ...staleRender, ...now }), 'wait', 'never on your own turn');
+  // Same for the Matchup card: the render says open, the card then opens.
+  const cardNow = effectiveGates({ loaded: true, busy: false, myTurn: false }, { busy: true });
+  assertEquals(walkthroughGate({ ...staleRender, ...cardNow }), 'wait', 'never over the card');
+  // Nothing in the way: it opens.
+  assertEquals(walkthroughGate({ ...staleRender, ...effectiveGates({ loaded: true, busy: false, myTurn: false }, { busy: false, myTurn: false }) }), 'open');
+});
+
+Deno.test('the hook decides AGAIN when it opens, against the latest reported gates and the stored flag as it is now', () => {
+  const src = code(SOURCES['lib/game/useWalkthrough.ts']);
+  const effect = src.slice(src.indexOf('const reported = live?.current;'), src.indexOf('// The "i" (option 3'));
+  assert(effect.includes('effectiveGates({ loaded, busy: busy || visible, myTurn }, live?.current)'), 'the latest the children reported');
+  assert(effect.includes('walkthroughGate({ stored: values.get(key), version, loaded: now.loaded, focused, busy: now.busy, myTurn: now.myTurn }) !== \'open\'') , 'the flag as it is now, and the latest gates');
+  assert(effect.includes("myTurn: now.myTurn }) !== 'open') return;"), 'the second decision returns unless it says open (nothing else in that condition)');
+  assert(effect.indexOf("!== 'open') return;") > -1 && effect.indexOf("!== 'open') return;") < effect.indexOf('markSeen(key);'), 'marked seen only after the second decision says open');
+  assert(effect.indexOf('markSeen(key);') < effect.indexOf('openWalkthrough(screen, version);'));
+  // A new report is a new object, so a decision that said wait is asked again once the report that caused it has moved on.
+  assert(effect.includes('live, reported]);'), 'asked again when the reports change');
+  assert(src.includes('const live = useRef<Partial<WalkthroughGates>>(initial);'));
+  assert(/const report = useCallback\(\(g: Partial<WalkthroughGates>\) => \{\s*live\.current = g;\s*setGates\(g\);\s*\}, \[\]\);/.test(src), 'a report reaches the decision at once and the render after it, from a stable function');
+});
+
+Deno.test('Matchup never opens it over the roster\'s player card (open or leaving) or the Sell stock sheet (MoneyHost\'s, as Stocks and Portfolio read it)', () => {
+  const tab = code(SOURCES['app/(tabs)/matchup.tsx']);
+  assert(tab.includes("import { useStockSheet } from '@/components/money/MoneyHost';"));
+  assert(tab.includes('const sheetOpen = useStockSheet().symbol !== null;'), 'the same app-wide sheet state as Stocks and Portfolio');
+  assert(tab.includes('const card = useReportedGates({ busy: false });'));
+  assert(tab.includes('const onCardBusy = useCallback((busy: boolean) => report({ busy }), [report]);'), 'a STABLE callback (a new one each render would loop through the roster\'s effect)');
+  assertEquals((tab.match(/onCardBusy=\{onCardBusy\}/g) ?? []).length, 3, 'the body, and both rosters (your bye-week one and the matchup\'s)');
+  const roster = code(SOURCES['components/game/MatchupRoster.tsx']);
+  assert(roster.includes('const cardOpen = selected !== null || shown !== null;'), 'open, or still leaving');
+  assert(roster.includes('onCardBusy?.(cardOpen);') && roster.includes('useEffect(() => () => onCardBusy?.(false), [onCardBusy]);'), 'reported on every change, and cleared when the roster goes');
+  // The card hands over to the Sell sheet in ONE handler, so the sheet's state takes over with no gap in between.
+  assert(/onClosed=\{\(\) => \{\s*setShown\(null\);[\s\S]*?stockSheet\.open\(sell\.symbol/.test(roster));
+});
+
 Deno.test('the "i" is on Stocks, Matchup, Portfolio and the draft room ONLY; Home and the League tab have none', () => {
   const withInfo = Object.entries(SOURCES)
     .filter(([path, text]) => /<ShellHeader\b[^>]*\binfo=/.test(code(text)) && !path.startsWith('tests-deno'))
@@ -456,14 +512,15 @@ Deno.test('each screen mounts its walkthrough once, waits for what it shows, and
   assert(/useWalkthrough\('portfolio', \{ loaded: data\.status === 'ready' && !!data\.view && !finished, busy: selected !== null \|\| shown !== null \|\| stockSheet\.symbol !== null \}\)/.test(portfolio), 'Portfolio: holdings loaded, never over a card or a sale');
   assert(portfolio.includes('{walkthrough.popup}'));
   const matchup = code(SOURCES['app/(tabs)/matchup.tsx']);
-  assert(matchup.includes("useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank })"), 'Matchup: once the scores have loaded');
+  assert(matchup.includes("useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live)"), 'Matchup: once the scores have loaded, never over a card or a sale');
   assert(matchup.includes('{walkthrough.popup}'));
 });
 
 Deno.test('the draft room: the host owns the walkthrough, the room reports loaded / your turn / a pick being made', () => {
   const league = code(SOURCES['app/(tabs)/league.tsx']);
   const host = league.slice(league.indexOf('function LeagueDraftRoom'), league.indexOf('function LeagueLobby'));
-  assert(host.includes("useWalkthrough('draft', gates)") && host.includes('onWalkthroughGates={setGates}') && host.includes('{walkthrough.popup}'));
+  assert(host.includes("useWalkthrough('draft', gates, live)") && host.includes('onWalkthroughGates={report}') && host.includes('{walkthrough.popup}'));
+  assert(host.includes('const { gates, live, report } = useReportedGates({ loaded: false });'), 'the room\'s reports reach the decision at once (live) and the render (gates)');
   const room = code(SOURCES['components/game/DraftRoom.tsx']);
   assert(room.includes("room.status === 'ready' && !draftDone"), 'loaded');
   assert(room.includes('onWalkthroughGates?.({ loaded: walkthroughLoaded, busy: walkthroughBusy, myTurn: isMyTurn })'), 'your own turn is reported');

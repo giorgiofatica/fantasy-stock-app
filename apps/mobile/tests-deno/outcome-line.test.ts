@@ -251,7 +251,7 @@ Deno.test('wiring: the finished-week view and both All matchups pass the outcome
   const finalBranch = tab.slice(finalAt, liveAt);
   assert(finalBranch.slice(0, finalBranch.indexOf('<FinishedWeek')).includes('final verdict={final.verdict} outcome={outcome}'), 'the opponent-less final card');
   assert(finalBranch.slice(finalBranch.indexOf('<FinishedWeek')).includes('verdict={final.verdict}\n        outcome={outcome}\n'), 'the tab\'s finished week (FinishedWeek)');
-  assert(tab.includes('ledgers={ledgers} outcome={outcome} />'), 'the body receives it');
+  assert(tab.includes('ledgers={ledgers} outcome={outcome} '), 'the body receives it');
   assert(tab.includes('          verdict={r.verdict}\n          outcome={r.outcome}\n'), 'the live tab\'s All matchups');
   assert(SOURCES['components/game/SeasonRecap.tsx'].includes('                  verdict={g.verdict}\n                  outcome={g.outcome}\n'), 'the recap\'s All matchups');
   assert(SOURCES['components/sp/gn/Scoreboard.tsx'].includes('scoreboardModel(you, opponent, final, verdict, outcome)'));

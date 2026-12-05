@@ -10,7 +10,7 @@ import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
 import { LeaguesFailedState, NoLeagueState } from '@/components/shell/NoLeagueState';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
-import { useWalkthrough, type WalkthroughGates } from '@/lib/game/useWalkthrough';
+import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { StandingsRowView, StandingsTable, useStandingsLayout } from '@/components/game/StandingsTable';
 import { SegmentTabs } from '@/components/sp/gn';
 import { LoadFailed, TilesSkeleton } from '@/components/league/LeagueStates';
@@ -410,13 +410,13 @@ function LeagueDraftRoom({ leagueId, rounds, onEnding, onEndingDone }: { leagueI
   // The draft room's first-visit walkthrough and its "i" (plan 2026-12-01): the "i" sits in the shared bar, left of the mark, and only
   // WHILE the room is on screen (this component mounts only while drafting; the League tab otherwise has no "i"). The room reports what
   // the gate needs: it has loaded, it is your own turn (it waits until your pick is in), a pick is being made.
-  const [gates, setGates] = useState<WalkthroughGates>({ loaded: false });
-  const walkthrough = useWalkthrough('draft', gates);
+  const { gates, live, report } = useReportedGates({ loaded: false });
+  const walkthrough = useWalkthrough('draft', gates, live);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <BarsRefresh onRefresh={refresh} header={<ShellHeader title="League" showAvatar info={walkthrough.info} />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[6] }}>
         <DraftRoom
-          onWalkthroughGates={setGates}
+          onWalkthroughGates={report}
           leagueId={leagueId}
           myUserId={user?.id ?? ''}
           rounds={rounds}

@@ -12,7 +12,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MutableRefObject } from 'react';
 
 import { useInfoPopup } from '@/components/game/InfoPopup';
 import { useLeagueContext } from '@/lib/LeagueContext';
@@ -21,6 +21,7 @@ import type { TipStored } from '@/lib/shell/firstTimeTipPolicy';
 import {
   WALKTHROUGH_TITLE,
   infoPlan,
+  effectiveGates,
   needsSlotRead,
   pickWalkthroughVersion,
   settleStored,
@@ -98,8 +99,24 @@ export interface WalkthroughGates {
   myTurn?: boolean;
 }
 
+/**
+ * For a screen whose gates come from a CHILD (the draft room's turn; the Matchup roster's open card). The child calls `report`, which
+ * writes the latest into `live` at once (a child's effects run before its parent's, so the parent's decision to open sees it) as well
+ * as into state (`gates`, for the render). Pass `gates` and `live` to useWalkthrough.
+ */
+export function useReportedGates(initial: Partial<WalkthroughGates>) {
+  const [gates, setGates] = useState<Partial<WalkthroughGates>>(initial);
+  const live = useRef<Partial<WalkthroughGates>>(initial);
+  const report = useCallback((g: Partial<WalkthroughGates>) => {
+    live.current = g;
+    setGates(g);
+  }, []);
+  return { gates, live, report };
+}
+
 /** What a screen mounts: `info` for its ShellHeader (undefined when this league has no version to show), and `popup` to render once. */
-export function useWalkthrough(screen: WalkthroughScreen, { loaded, busy = false, myTurn = false }: WalkthroughGates) {
+export function useWalkthrough(screen: WalkthroughScreen, gatesIn: Partial<WalkthroughGates>, live?: MutableRefObject<Partial<WalkthroughGates>>) {
+  const { loaded = false, busy = false, myTurn = false } = gatesIn;
   const { activeLeague } = useLeagueContext();
   const stakeMode = activeLeague?.stake_mode ?? null;
   const focused = useIsFocused();
@@ -113,11 +130,17 @@ export function useWalkthrough(screen: WalkthroughScreen, { loaded, busy = false
   const { openWalkthrough, popup, visible } = useInfoPopup();
 
   const gate = walkthroughGate({ stored, version, loaded, focused, busy: busy || visible, myTurn });
+  // What the screen's children reported, as of this render: a new report is a new object, so the decision below is asked again.
+  const reported = live?.current;
   useEffect(() => {
     if (gate !== 'open' || !key || !version) return;
+    // Decided AGAIN at the moment of opening, against the latest the children reported (effectiveGates): the render above can be one
+    // commit behind (your turn starting in the same commit as the stored flag arriving). Never opens on your own turn.
+    const now = effectiveGates({ loaded, busy: busy || visible, myTurn }, live?.current);
+    if (walkthroughGate({ stored: values.get(key), version, loaded: now.loaded, focused, busy: now.busy, myTurn: now.myTurn }) !== 'open') return;
     markSeen(key);
     openWalkthrough(screen, version);
-  }, [gate, key, version, screen, openWalkthrough]);
+  }, [gate, key, version, screen, openWalkthrough, loaded, busy, visible, myTurn, focused, live, reported]);
 
   // The "i" (option 3, the Design Lead, 2026-12-05): never blinks. Before the slots' first answer its place is held (`reserved`: invisible,
   // not tappable, so the league pill never moves). After that it shows the last known version on every return while the read is asked

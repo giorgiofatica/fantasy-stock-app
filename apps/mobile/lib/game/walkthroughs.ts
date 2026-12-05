@@ -253,6 +253,23 @@ export interface WalkthroughGateInput {
   myTurn: boolean;
 }
 
+/** The three things a screen's gates say; a child that reports some of them (the draft room's turn, the roster's open card) may report only those. */
+export type GateFlags = { loaded: boolean; busy: boolean; myTurn: boolean };
+
+/**
+ * The gates at the moment of OPENING: what the screen rendered, together with whatever its children have reported since. A child
+ * reports from an effect, which only schedules the parent's update, so the parent's render can be one commit behind (an unseen flag
+ * landing in the same commit as your turn starting, or a card opening). The automatic open asks again against the latest, and each
+ * flag can only HOLD BACK: a turn or a busy screen in either source waits; loaded needs both. (Hard rule: never on your own turn.)
+ */
+export function effectiveGates(rendered: GateFlags, reported?: Partial<GateFlags> | null): GateFlags {
+  return {
+    loaded: rendered.loaded && (reported?.loaded ?? true),
+    busy: rendered.busy || reported?.busy === true,
+    myTurn: rendered.myTurn || reported?.myTurn === true,
+  };
+}
+
 /**
  * 'open': open it now, once. 'wait': not yet, ask again when an input changes. 'never': never by itself on this phone
  * (already seen, or the read failed: never nag because storage failed, as the tips do).

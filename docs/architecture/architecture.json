@@ -2,311 +2,51 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4d78be4cb213d548be7d1a839173ef7603d091e2",
-    "commitShort": "4d78be4c",
+    "commit": "a5bf5f67780cb657d049bce272584b23d041e45c",
+    "commitShort": "a5bf5f67",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/_layout.tsx"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/app/(tabs)/league.tsx"
       },
       {
-        "code": "A",
-        "path": "apps/mobile/app/claims-report.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/game/ActivityCards.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/game/ActivityList.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/MoneyHost.tsx"
+        "path": "apps/mobile/components/game/MatchupRoster.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/StockSheetBody.tsx"
+        "path": "apps/mobile/lib/game/useWalkthrough.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/Button.tsx"
+        "path": "apps/mobile/lib/game/walkthroughs.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/gn/SegmentTabs.tsx"
+        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/logic/buttonStatus.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/icon.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/SegmentedControl.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/MoversList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/stocks/WaiverOrderSheetBody.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/WatchingList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/constants/tokens/color.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/constants/tokens/contrastPairs.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/activity/activity.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/activity/activityApi.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/activity/useLeagueActivity.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/activity/useManagerNames.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/claimFit.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/claims.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/claimsApi.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/claimsStore.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/composer.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/copy.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/coverage.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/refusals.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/seamClaims.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/useClaimRows.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/useClaims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/draftRoom.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/leaguePhase.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/seamCalls.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/budgetFigures.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/moneyCopy.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/portfolioSeam.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/previewAnswer.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/stockSheetApi.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/stockSheetModel.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/tradeBodies.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/stocks/seamStocks.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/stocks/useRowPrices.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/stocks/watchlist.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-activity.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-copilot-695-r2.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-coverage.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-fit.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-paying-slot.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/game-draft-room.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/game-league-phase.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-money.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/money-review-model.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/money-review-presentation.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/money-sheet.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/segmented-xl.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sheet-scroll-pinned-action.test.ts"
-      },
-      {
-        "code": "UU",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sp-icon.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/stocks-plus-review.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/stocks-tab-source.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/tokens-v3-game-night.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/top-movers.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/watchlist.test.ts"
+        "path": "apps/mobile/tests-deno/walkthroughs.test.ts"
       }
     ],
-    "timestamp": "2026-12-05T19:16:44Z",
-    "sourceHash": "sha256:a585937b71a6c39b43714749e92d2d48c158b96a7128fbf2a0b1f13632083af7",
+    "timestamp": "2026-12-05T19:30:44Z",
+    "sourceHash": "sha256:885dc7a88dc9bfeb7124dcb24f0f31387058b136da5d37412260139bfb2be137",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 46.7,
-    "ageDays": 1.9,
+    "ageHours": 47,
+    "ageDays": 2,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
@@ -28820,7 +28560,7 @@
         "category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useWalkthrough.ts:73"
+        "apps/mobile/lib/game/useWalkthrough.ts:74"
       ]
     },
     {
@@ -29182,7 +28922,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:109"
+        "apps/mobile/app/(tabs)/matchup.tsx:110"
       ],
       "via": [
         "useRosterData"
@@ -29200,7 +28940,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:109"
+        "apps/mobile/app/(tabs)/matchup.tsx:110"
       ],
       "via": [
         "useRosterData"
@@ -29218,7 +28958,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:109"
+        "apps/mobile/app/(tabs)/matchup.tsx:110"
       ],
       "via": [
         "useRosterData"
@@ -29236,7 +28976,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:109"
+        "apps/mobile/app/(tabs)/matchup.tsx:110"
       ],
       "via": [
         "useRosterData"
@@ -33403,10 +33143,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:109 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:109 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:109 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:109 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:110 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:110 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:110 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:110 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:263 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:290 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:300 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
@@ -33469,7 +33209,7 @@
       "apps/mobile/lib/game/useSeasonRecap.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:27 -> symbol_category_overrides.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:38 -> category_rules.select",
-      "apps/mobile/lib/game/useWalkthrough.ts:73 -> league_draft_slots.select",
+      "apps/mobile/lib/game/useWalkthrough.ts:74 -> league_draft_slots.select",
       "apps/mobile/lib/game/useWeekOne.ts:17 -> matchups.select",
       "apps/mobile/lib/home/useDraftingData.ts:86 -> drafts.select",
       "apps/mobile/lib/money/useSeasonEnd.ts:40 -> matchups.select",
