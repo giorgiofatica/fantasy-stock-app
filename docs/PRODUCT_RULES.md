@@ -1604,6 +1604,25 @@ building anything, and don't reopen a rule without him.
     - For the build: the server still stores a claim under its trading day (Monday).
       The report's day is the date of the moment that day's trading window opens, which
       the app already reads from the server.
+  - **The two Home lines that named "Monday's open" say the times (A)** (2026-12-05;
+    typed in the Planner's chat on the Design Lead's board `#call-hours-week`, two
+    pictures of two whole phones, Home before the draft and Home before the season,
+    drawn in Pacific: "A"). The lines, approved with the pick, as his phone shows them
+    on the longer hours:
+    - Before the draft, the tip: "Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best
+      performance wins." It replaces "Your week runs Monday's open to Friday's close.
+      Best performance wins."
+    - Before the season, the line at the bottom of the week card: "Scoring starts Sun
+      6:00 PM PT." It replaces "Scoring starts at Monday's open."
+    - The day and the times are not typed: they are the week's first opening and last
+      close as the server gives them, shown in the phone's zone with its label. On
+      today's hours the same lines read Mon 6:30 AM and Fri 1:00 PM PT (9:30 AM and 4:00
+      PM ET).
+    - B, not picked: "Your week runs from the market's open to Friday's close. Best
+      performance wins." and "Scoring starts when the market opens."
+    - The Design Lead and the Planner recommended A: "the market's open" reads as Monday
+      morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
+    - Not on the board, because they stay true: the lines that name only Friday's close.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
