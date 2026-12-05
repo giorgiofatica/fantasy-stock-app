@@ -1661,6 +1661,21 @@ building anything, and don't reopen a rule without him.
       price shown is the current one, so an older price is marked where it is read.
     - For the build: the server sends "waiting" as a state of its own, with the last
       trade's price and time; no threshold is shown on screen.
+  - **A price worked out from quotes at night gets no label (A)** (2026-12-05; typed in
+    the Planner's chat on the Design Lead's board `#call-hours-quotes`, two whole
+    phones side by side, a heavily traded stock's sheet at 11:00 PM Pacific: "A"). A:
+    the sheet looks exactly as it does by day. B (one line under the price, "From live
+    buy and sell quotes") was not picked, so those words are not approved. The Design
+    Lead and the Planner recommended A: the price is live and can be traded on, a
+    label would read as a warning, and it is an explainer line (UX rule 12).
+    - Told to him with the options: at night a buy or a sale fills at this worked-out
+      price, not at an actual trade.
+    - Not decided, and not on any screen: how close together and how fresh the two
+      quotes must be to count as a live price. The Planner proposes them in the price
+      spec after the 4:00 to 9:30 AM Eastern measuring run.
+  - **With this the words and pictures for the added hours are all picked** (decision 3
+    of the hours plan): the Claims report's day, the two Home week lines, "today" at
+    night, a waiting stock, a price from quotes. Still his: the day of the switch.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a

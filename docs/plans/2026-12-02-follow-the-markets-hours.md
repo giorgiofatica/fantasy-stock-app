@@ -233,6 +233,12 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
    (section 2a). The Planner had recommended otherwise.
 3. **The words and pictures**, as boards from the Design Lead: what the app says when the
    window is open at 2:00 AM, what "today's change" means then, the claim labels.
+   **Decided 2026-12-05**, five boards, one at a time: the Claims report lists a
+   Sunday-evening claim under Sunday; the two Home week lines say the times; after the
+   close and at night "today" is the regular day plus "since the close"; a waiting stock
+   says so at the price; a price worked out from quotes gets no label. Each pick, with its
+   words, is in `docs/PRODUCT_RULES.md`, Trading. The same day he ruled that the app's
+   part of this plan and times in the phone's own zone both go in build 18.
 4. **The day of the switch.**
 
 ## 7. What will and will not be ready by 2026-12-06
