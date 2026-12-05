@@ -5,14 +5,17 @@
  * returns the fixture and makes NO real call. A call with no fixture is real.
  */
 import { supabase } from '../supabase';
-import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
-import { fixtureFor, invokeFixtureFor } from './seamFixtures';
+import { CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL, CAPTURE_INVITE, DELETED_SEAT_FIXTURE, SEAM_ON, captureFailsOnce } from './devSeam';
+import { INVITE_SLOW_MS } from './devSeamGate';
+import { SEAM_NEW_LEAGUE_ID, fixtureFor, invokeFixtureFor } from './seamFixtures';
 import { parseRecapFixture, seamTableRows, seamWeekClosed, type SeamTableName } from './seamTables';
 import { markFixtureRenewed } from '../shell/devFixture';
 import { markFixtureAnswer } from './renewalFixture';
 import { draftRoomClockRead, parseDraftRoomVariant, roomVariantAfterAutoPick } from './seamRoom';
 import { FIXTURE_TAKEOVER_CODE, parseTakeoverFixture, seatify, takeoverFixtureFor, takeoverInviteFixture } from './seamAccountDeletion';
 import { pendingTakeover } from '../invite/pendingTakeoverStore';
+import { crestFixtureRpc } from '../crests/crestFixture';
+import { crestState, crestifyFixture } from '../crests/devCrestFixture';
 import { parseStocksKnob, seamStocksRead, seamStockPrices, seamListPreview, seamTickerQuote, seamTopMoversRead, seamWatchlistRead, seamWatchlistWrite } from '../stocks/seamStocks';
 
 /** DEV captures (account deletion): the seat reads as the label (EXPO_PUBLIC_DELETED_SEAT=1) and the takeover answers (EXPO_PUBLIC_TAKEOVER_FIXTURE). Seam only. */
@@ -21,6 +24,9 @@ const TAKEOVER_FIXTURE = SEAM_ON ? parseTakeoverFixture(process.env.EXPO_PUBLIC_
 // The knob raises the REAL pending-takeover store once per launch; the root layout then opens the real landing.
 // The shared https link previews by itself; only 'tap' captures the SCHEME origin (a link that waits for the person's tap).
 if (TAKEOVER_FIXTURE) pendingTakeover.capture(FIXTURE_TAKEOVER_CODE, TAKEOVER_FIXTURE === 'tap' ? 'scheme' : 'https');
+
+/** DEV captures (crests): EXPO_PUBLIC_CREST_FIXTURE answers the four crest reads in memory and puts a crest beside every fixture manager
+ * (lib/crests/crestFixture.ts). Seam only. */
 
 /** EXPO_PUBLIC_DRAFT_ROOM_FIXTURE: how far the board's draft has gone (seamRoom.ts).
  * 'turn_arrives' moves on once, when the room's auto-pick backstop reaches the seam. */
@@ -58,7 +64,14 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
     if (captureFailsOnce(name)) return { data: null, error: FAIL_ONCE_ERROR, count: null, status: 500, statusText: 'fixture' };
     // DRAFT_ROOM_FIXTURE=loading: the room's clock read never answers, so its skeleton stays up for the capture.
     if (name === 'get_draft_clock' && draftRoomClockRead(roomVariant) === 'pending') return new Promise<never>(() => {});
+    // The member's own invite code (loading captures): never answers, or answers late; else the fixture below.
+    if (name === 'my_league_invite' && CAPTURE_INVITE === 'pending') return new Promise<never>(() => {});
+    if (name === 'my_league_invite' && CAPTURE_INVITE === 'slow') await new Promise((resolve) => setTimeout(resolve, INVITE_SLOW_MS));
     if (name === 'create_takeover_invite') return takeoverInviteFixture();
+    if (crestState) {
+      const c = crestFixtureRpc(crestState, name, args);
+      if (c) return { ...c, count: null, status: c.error ? 400 : 200, statusText: 'fixture' };
+    }
     if (name === 'get_league_available_stocks') {
       // The Stocks list: the catalogue's page, or (knobs) a read that never answers / fails / answers nothing.
       const read = seamStocksRead(args, STOCKS_KNOB);
@@ -83,7 +96,7 @@ export async function seamRpc(name: string, args: Record<string, unknown>) {
     // An answer moves the fixture roster's caller, as the real roster would.
     if (f && name === 'respond_to_renewal') markFixtureAnswer(args.p_response);
     if (f && name === 'set_draft_queue') seamStoredQueue = Array.isArray(args.p_symbols) ? (args.p_symbols as string[]).slice() : [];
-    if (f) return seatify(f, DELETED_SEAT);
+    if (f) return seatify(crestifyFixture(f), DELETED_SEAT);
   }
   return supabase.rpc(name, args);
 }
@@ -152,9 +165,6 @@ export async function seamTable<T>(
   if (rows) return { data: seatify(rows, DELETED_SEAT) as T[], error: null, count: rows.length };
   return real();
 }
-
-/** Stand-in id for the league a fixture create returns. The seam never writes it anywhere. */
-const SEAM_NEW_LEAGUE_ID = 'fixture-new-league';
 
 /** The create-league insert. With the seam on it returns a fixture league and writes nothing. */
 export async function seamInsertLeague(row: Record<string, unknown>) {

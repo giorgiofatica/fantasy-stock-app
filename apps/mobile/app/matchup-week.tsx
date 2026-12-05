@@ -65,6 +65,7 @@ function WeekBody({ league, week, a, b }: { league: string; week: number; a: str
   const recapState = useSeasonRecap(league, { numWeeks: lg?.num_weeks ?? null, playoffTeams: lg?.playoff_teams ?? null }, m.names, true);
   const detail = recapState.status === 'ready' ? recapGameDetail(recapState.matchups, week, a, b) : null;
   const nameOf = (id: string) => m.names.find((n) => n.user_id === id)?.display_name ?? '';
+  const crestOf = (id: string) => m.names.find((n) => n.user_id === id)?.crest_id ?? null;
   const sides = detail && detail.weekStart && detail.weekEnd
     ? { mine: a, theirs: b, myGain: detail.aGain, theirGain: detail.bGain, windowStart: detail.weekStart, windowEnd: detail.weekEnd }
     : null;
@@ -114,8 +115,8 @@ function WeekBody({ league, week, a, b }: { league: string; week: number; a: str
       verdict={detail.verdict}
       outcome={detail.outcome}
       mine={a === user.id}
-      left={{ userId: a, name: aName, gain: detail.aGain, ledger: finalLines.ledgers?.mine ?? null, open: openTeam(a, aName) }}
-      right={{ userId: b, name: bName, gain: detail.bGain, ledger: finalLines.ledgers?.theirs ?? null, open: openTeam(b, bName) }}
+      left={{ userId: a, name: aName, crestId: crestOf(a), gain: detail.aGain, ledger: finalLines.ledgers?.mine ?? null, open: openTeam(a, aName) }}
+      right={{ userId: b, name: bName, crestId: crestOf(b), gain: detail.bGain, ledger: finalLines.ledgers?.theirs ?? null, open: openTeam(b, bName) }}
       record={recordThrough(recapState.matchups, a, week)}
       reveal={NO_REVEAL}
       finalLines={finalLines}

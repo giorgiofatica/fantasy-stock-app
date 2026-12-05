@@ -46,7 +46,7 @@ Deno.test('the share text: Giorgio\'s sentence verbatim, then the invite link on
 Deno.test('rule 12: the done screen passes no subtitle, and "Set a draft time…" stays only when there is no date', async () => {
   const { SOURCES } = await import('./sourceManifest.generated.ts');
   const screen = SOURCES['app/create-league.tsx'].replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
-  const done = screen.slice(screen.indexOf('if (created) {'), screen.indexOf('const last = step'));
+  const done = screen.slice(screen.indexOf('function CreatedDone('), screen.indexOf('export default function CreateLeagueWizard'));
   assertEquals(/subtitle=/.test(done), false, 'no subtitle under "{Name} is ready"');
   assertEquals(/Share the invite code/.test(screen), false);
   assertEquals(/\{created\.noDate \? \(\s*<Text[^>]*>\{CREATED_NO_DATE\}<\/Text>/.test(done), true, 'the draft-time fact stays, only without a date');

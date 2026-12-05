@@ -26,8 +26,8 @@ Deno.test('shading B on This week: YOUR half is youTint in every state; the oppo
 
 Deno.test('This week: your avatar ringed in `you`, theirs the slate `opp` in the same footprint', () => {
   const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  assert(card.includes('<Avatar name={youName} size={AVATAR} tone="you" ring />'));
-  assert(card.includes('<Avatar name={opponentName} size={AVATAR} tone="opp" />'));
+  assert(card.includes('<Avatar name={youName} crest={youCrestId} size={AVATAR} tone="you" ring />'));
+  assert(card.includes('<Avatar name={opponentName} crest={opponentCrestId} size={AVATAR} tone="opp" />'));
   assert(card.includes('padding: AVATAR_RING + AVATAR_RING_GAP,'));
   assertEquals(SOURCES['components/home/ThisWeekCard.tsx'].includes('const TUG_HEIGHT = 6;'), true);
 });
@@ -46,7 +46,7 @@ Deno.test('every fill reads its own ink (§9C rule 4): your fills are `you` + `o
   assert(grid.includes('color: colors.onYou'));
   assert(!grid.includes('colors.youText, borderColor') && !grid.includes('color: colors.surface'));
   const pre = SOURCES['components/home/PreDraftCard.tsx'];
-  assert(pre.includes("<Avatar key={m.userId} name={m.displayName} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />"));
+  assert(pre.includes("<Avatar name={m.displayName} crest={m.crestId} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />"));
   assert(pre.includes('i < memberCount ? colors.you : colors.track'));
 });
 

@@ -25,6 +25,8 @@ import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 export interface FinishedWeekSide {
   userId: string;
   name: string;
+  /** The manager's worn crest (the same read as the name). */
+  crestId?: string | null;
   /** The server's posted gain. */
   gain: number;
   /** This side's week (snapshots + the window's trades); null while it loads. */
@@ -66,8 +68,8 @@ export function FinishedWeek({ week, isPlayoff, result, verdict, outcome, mine, 
           A game you aren't in never takes your colour: its band is the neutral one. */}
       {reveal.decided ? <FinalBanner play={reveal.play} model={mine || model.outcome !== 'won' ? model : { ...model, outcome: 'lost' }} /> : null}
       <Scoreboard
-        you={{ name: left.name, gain: left.gain }}
-        opponent={{ name: right.name, gain: right.gain }}
+        you={{ name: left.name, crestId: left.crestId, gain: left.gain }}
+        opponent={{ name: right.name, crestId: right.crestId, gain: right.gain }}
         final
         verdict={verdict}
         outcome={outcome}

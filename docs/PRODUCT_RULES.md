@@ -1542,6 +1542,22 @@ building anything, and don't reopen a rule without him.
       how close together the two quotes must be, and how fresh, to count as a live price
       (the Planner's to propose in the price spec); the day of the switch; any supplier, any
       payment, any contact with a supplier.
+  - **The app's part of the hours change goes in build 18 (A)** (2026-12-03; typed in the
+    Planner's chat, asked "A · build 18 or B · the build after 18": "A"; he had first
+    asked "what do you mean app side of the hour change?" and was answered before he
+    picked). No drawing: it is only about which build. What he was told the app's part
+    is: the screens that have today's hours written into the app itself and so need a
+    new version on phones, namely a claim's fill time, when Cancel shows on a claim,
+    Home refreshing when trading opens or closes, and the "+$ today" line and the
+    week's days. Told with the options: the longer hours cannot be turned on until a
+    build with these fixes is on phones; with A they can be turned on sooner, and
+    build 18 gets bigger and waits on the hours boards he still has to see. B (the
+    build after 18) was not picked. The Planner recommended A, because he put the
+    hours work first. So build 18 is the claims screens, the four first-visit
+    walkthroughs, the crest screens, each member's own code on Share, and the app's
+    part of the hours change.
+    - **Not decided by this pick:** the words and pictures for the added hours (the
+      Design Lead's boards, still to be shown to him); the day of the switch.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
@@ -3013,8 +3029,11 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
         darken it a touch. He was shown A as drawn, so a darker green is shown to him
         before it stands.
-    - Still his to decide: whether "a friend joined" stays as it is. (The names are
-      below.)
+    - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
+      2026-12-03**, by three rulings below: it stays, earned through a personal invite
+      ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
+      ("approved, yes to both lines"). It joins the other 20 when personal invites are
+      built ("other 20 now and we work on the invite system in conjuction").
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
@@ -3133,6 +3152,78 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       invites are built and reviewed. Until then the server lists Recruiter and never
       gives it, the app does not show it, and the collection counts 20. The invite work
       is not put off until the crests are out: it runs at the same time.
+    - **The crest screens go in build 18** (2026-12-03; typed in the Orchestrator's chat,
+      relayed to the Planner by the Orchestrator and checked by the Planner against that
+      chat's transcript; his words: "crests should be in build 18"). The Orchestrator had
+      recommended after build 18; he chose inside it. Build 18 is now the claims screens,
+      the four first-visit walkthroughs and the crest screens.
+      - What that build shows: the 20 crests that can be earned. It knows Recruiter
+        (name, icon, both lines) and hides it, as the rule just above says.
+      - The Planner's design, not his words: Recruiter appears, locked, and the
+        collection counts 21, from the day the server can give it, with no new app
+        build. The app asks the server which crests can be given and hides Recruiter
+        when it cannot get an answer
+        ([`plans/2026-12-03-personal-invites-build-spec.md`](plans/2026-12-03-personal-invites-build-spec.md),
+        section 5).
+    - **The standard crest's row is headed "Standard" (A)** (2026-12-03; typed in the
+      Planner's chat on one drawing of three phones that differed only in that heading:
+      "A"). A: "Standard", as the Design Lead's board drew it, and his own word for this
+      crest. B ("Starter") and C (no heading, the crest alone above "Firsts") were not
+      picked. The Planner recommended A. With the four he approved, the Crests screen's
+      headings are: "Standard", "Firsts", "In season", "End of season", "Across seasons".
+    - **The date under a held crest's line reads "Earned Nov 9, 2026" (C)** (2026-12-03;
+      typed in the Planner's chat on one drawing of three sheets that differed only in
+      that date: "C"). C: the word "Earned", then the month, the day and the year, the
+      year always there. A ("Nov 9", as the board drew it) and B ("Nov 9, 2026") were not
+      picked. The Planner recommended B; he chose C. This settles what was "left as
+      drawn" under the lines above. A locked crest has no date.
+    - **The "Crests" row on Profile shows the count as "3 of 20" (A)** (2026-12-03; typed
+      in the Planner's chat on one drawing of three phones that differed only in what
+      sits at the right of that row: "A"). A: how many the manager holds, "of", how many
+      there are. B (the number held alone, "3") and C (no count) were not picked. The
+      Planner recommended A. The total is the number of crests that can be earned: 20
+      now, 21 from the day Recruiter can be. This settles "the count", one of the words
+      of the 11-25 collection board that were asked again and not answered then.
+    - **When "Wear" does not save, the sheet says so (A): "Couldn't wear this crest. Try
+      again."** (2026-12-03; typed in the Planner's chat on one drawing of two phones,
+      the same failed tap with and without the line: "A"). The line appears after a tap
+      on "Wear" that the server did not save; the button stays, to tap again; the worn
+      crest does not change. B (nothing shown) was not picked. The words were the
+      Planner's proposal in the pattern of "Couldn't delete your account. Try again.",
+      and he approved them by picking A. Where the line sits in the sheet is the Design
+      Lead's.
+    - **A crest earned later is shown by the crest sheet opening by itself (B)**
+      (2026-12-03; typed in the Planner's chat on one picture of two whole phones from the
+      Design Lead's board `#call-crest-earned`, A beside B in Light: "B"). B: the crest
+      sheet he approved (the one a tap on a crest in the collection opens) opens by
+      itself, and the crest turns over in its place, from the locked grey crest to the
+      earned one; it closes like every sheet. A (its own moment: the whole screen dims
+      and the crest turns over in the centre) was not picked. In both, the words, the
+      earned date and "Wear" are the same, and a tap skips the turn-over. The Design Lead
+      and the Planner recommended B. This is how point 4 of "The shape of crests" (11-25; "Each
+      unlock gets its own reveal") looks for a crest earned after sign-up; the sign-up
+      crest's reveal ("the tick turns over") is unchanged. When it may play was put to
+      him as a separate question; see the next rule.
+    - **The crest sheet never opens by itself over the draft room, an open sheet, or a
+      trade or claim in progress; it waits until the manager is next on Home, League or
+      Profile, then opens once** (2026-12-03; the same chat, on one picture of three whole
+      phones from the same board, "In the draft room: it waits", "A sheet is open: it
+      waits", "Next on Home: it plays, once", and asked "Yes to this rule, or do you want
+      it to open right away wherever the manager is?": "yes"). The rule was the Design
+      Lead's proposal; the Planner recommended yes. Opening right away wherever the
+      manager is was not picked. This narrows point 4 of "The shape of crests" ("the next
+      time the app is opened after it is earned"): the next time the manager is on one
+      of those three screens with nothing open over it.
+    - **What VoiceOver says on the crest screens** (2026-12-03; the Planner's ruling, not
+      Giorgio's: no new words are shown on any screen, and it is listed for his next copy
+      summary, where he can change it).
+      - A crest tile's label is the crest's approved name, nothing added.
+      - The worn crest is marked with the system "selected" trait, so VoiceOver says
+        "selected" in the phone's own words; the app adds no word of its own.
+      - A locked tile carries the value "Locked". This is the one new word, and it is
+        heard, never seen.
+      - The dimmed area behind the reveal uses "Close", the label the app already uses to
+        close a sheet.
     - **Each member has their own code and link (A)** (the same day, the same chat; on a
       drawing of two members of one league under each option: "A"). A: the invite code a
       member sees is their own, and so is the link Share sends; the screen looks as it
@@ -3161,6 +3252,15 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         leaves the league, is removed, or deletes their account.
       - Not in the plan, and so not approved by it: showing who invited whom; letting a
         member replace their own code; retiring a league's own code.
+    - **Share starts sending each member's own code in build 18** (2026-12-03; typed in
+      the Planner's chat, asked "should Share start sending each member's own code in A ·
+      build 18 or B · the build after 18?", his words: "build 18"). No drawing: the
+      screen looks the same either way. Told to him with the options: with build 18,
+      Recruiter can be switched on without waiting for another build, and the invites
+      server work must be live before build 18 goes out, so build 18 waits on it if it
+      runs late. B (the build after 18; Recruiter hidden until then) was not picked. The
+      Planner recommended build 18. So build 18 is the claims screens, the four
+      first-visit walkthroughs, the crest screens, and each member's own code on Share.
     - The other icons on that list were the Planner's ideas and are not picked. From the
       Design Lead, the same day: every icon must read at the smallest size a mark is
       drawn, so each is a plain, bold shape, and with one shield for everyone the icon
@@ -3174,8 +3274,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **All 21 are in the first version** (the same chat; asked whether he meant all of
     them or the 13 the Planner suggested, the standard one, the firsts and the end of
     season: "all 21 go in the first version").
-  - **Still his to decide:** a name for each; the icons he has not picked, on the Design
-    Lead's board.
+  - ~~**Still his to decide:** a name for each; the icons he has not picked, on the Design
+    Lead's board.~~ **Both settled 2026-12-03**, above: the 21 names ("yes to all") and
+    the icons ("approve the rest").
   - The Planner's readings, told to him: the standard crest is the same for everybody
     (the idea of one design in several colours was the Planner's and he did not take it
     up); the worst week and last place are crests like any other, held and worn or not as

@@ -37,6 +37,7 @@ import { standardWeekSessions, type MarketCalendarSession } from '../time/market
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { seatify } from '../game/seamAccountDeletion';
+import { crestifyFixture } from '../crests/devCrestFixture';
 import { applySeasonVariant, parseSeasonFixture, scheduleAhead, withServerResults } from './seasonFixture';
 import {
   HOME_FIXTURE,
@@ -151,7 +152,9 @@ const SEASON_FIXTURE_KNOB = __DEV__ ? process.env.EXPO_PUBLIC_SEASON_FIXTURE : u
 /** DEV capture (EXPO_PUBLIC_DELETED_SEAT=1): Gianluigi's seat reads as the deleted-seat label (lib/game/seamAccountDeletion.ts). Off: the raw fixture, untouched. */
 export function fixtureHomeLeague(fixture: import('./devFixture').HomeFixture | null): FixtureHomeLeague {
   // eslint-disable-next-line @typescript-eslint/no-use-before-define -- a hoisted function declaration (no TDZ); kept below so the diff against the original body stays one hunk
-  const r = fixtureHomeLeagueRaw(fixture);
+  const raw = fixtureHomeLeagueRaw(fixture);
+  // DEV crest captures (EXPO_PUBLIC_CREST_FIXTURE): the crest beside every manager, from the same state the crest reads answer from.
+  const r = { ...raw, data: crestifyFixture(raw.data) };
   return DELETED_SEAT_KNOB ? { ...r, data: seatify(r.data, true) } : r;
 }
 

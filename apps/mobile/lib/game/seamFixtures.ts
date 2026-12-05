@@ -10,6 +10,8 @@ import { confirmRosterRefusalFixture, draftStartStatusFixture, fixtureOrderSet, 
 import { fixtureRoster } from './renewalFixture';
 
 const SUCCESSOR = 'fixture-season-2';
+/** The league the seam's "create" returns (seamCalls.seamInsertLeague) and the Create league done capture shows. */
+export const SEAM_NEW_LEAGUE_ID = 'fixture-new-league';
 const NOW = () => new Date().toISOString();
 
 /** The board's Season 1 history (get_league_history rows, SQL shape). */
@@ -113,6 +115,9 @@ export function fixtureFor(name: string, args: Record<string, unknown>, roomVari
       return { data: { status: 'season_set', draft_date: settings.draft_date ?? null }, error: null };
     }
     case 'set_draft_queue': return { data: { ok: true, symbols: args.p_symbols ?? [] }, error: null };
+    // ---- Personal invites: the member's own code (lib/game/myInvite.ts). The Create league done screen's own league keeps its
+    // board code; every other fixture league is the Home fixtures' league, whose code is the league row's. ----
+    case 'my_league_invite': return { data: { status: 'ok', code: args.p_league_id === SEAM_NEW_LEAGUE_ID ? 'SERIEA7' : 'SCUD26' }, error: null };
     // ---- Run it back: reads ----
     case 'get_renewal_roster': return { data: fixtureRoster('commissioner', new Date()), error: null };
     case 'get_league_history': return { data: fixtureHistory(), error: null };

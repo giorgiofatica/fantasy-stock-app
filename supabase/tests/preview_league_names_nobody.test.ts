@@ -1,4 +1,6 @@
 /**
+ * AMENDED 2026-12-03 (personal invites): the inviter is the OWNER of a member's code; a league's own code or an
+ * old invite row names nobody (no longer the commissioner).
  * AMENDED 2026-10-14 (Onboarding W3, decision 7): the preview now names the INVITER (the commissioner's
  * username) for a code that resolved to a league, and nobody else. The handler (index.ts) STILL looks no one
  * up itself: the single profile read lives in ./inviter.ts, whose reader is pinned below to one column of one
@@ -43,10 +45,15 @@ Deno.test('W3: the only profile read in preview-league is inviter.ts: one column
   assertEquals(/select\('\*'\)|email|avatar|league_members|get_visible_profiles|get_league_display_names/.test(inviter), false);
 });
 
-Deno.test('W3: the handler reaches inviter.ts only for a resolved code, and never for an expired invite', () => {
-  assertEquals(/isInviteExpired\(invite \? \{ status: invite\.status, expiresAt: invite\.expires_at \} : null, new Date\(\)\)\s*\?\s*null/.test(code), true);
-  assertEquals(/reason === 'invite_expired'\s*\?\s*null/.test(code), false, 'tested on the invite itself, not on the reason order');
-  assertEquals(/lookupInviter\(league\.commissioner_id, inviterReader\(admin\)\)/.test(code), true);
+Deno.test('personal invites: the handler reaches inviter.ts only for a member\'s code, with its owner, never the commissioner', () => {
+  // AMENDED 2026-12-03 (personal invites, plan 2d): a league's own code and an old invite row have no known
+  // sender and name nobody; the inviter is the owner of a member's code, as the database resolved it.
+  assertEquals((code.match(/lookupInviter\(/g) ?? []).length, 1);
+  assertEquals(/ownerId === null \? null : await lookupInviter\(ownerId, inviterReader\(admin\)\)/.test(code), true);
+  assertEquals(/commissioner_id/.test(code), false, 'the commissioner is never looked up as the inviter');
+  // ownerId is set ONLY from member_invite_resolve's answer
+  assertEquals((code.match(/ownerId = /g) ?? []).length, 1);
+  assertEquals(/ownerId = m\.owner_id;/.test(code), true);
   // not-found returns before any lookup
   assertEquals(code.indexOf("found: false") < code.indexOf('lookupInviter('), true);
 });

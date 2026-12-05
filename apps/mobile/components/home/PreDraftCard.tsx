@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Share, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
 import { radius, space, type as typeScale } from '@/constants/tokens';
@@ -15,6 +15,7 @@ import { draftDateTimeLabel } from '@/lib/home/draftCountdown';
 import { ordinal } from '@/lib/home/ordinal';
 import { useAuth } from '@/lib/useAuth';
 import { membersYouFirst } from '@/lib/home/preDraftMembers';
+import { MEMBER_LABEL_MAX_SCALE, memberFirstName, memberLabelWidth } from '@/lib/crests/memberLabel';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useDraftAutoStart } from '@/lib/game/useDraftAutoStart';
 import { inviteShareDraftTime, inviteShareMessage, inviteShareShownFor } from '@/lib/game/leagueSettingsEntry';
@@ -34,6 +35,8 @@ import { AutoStartBlockers } from '@/components/game/AutoStartBlockers';
 import { FirstTimeTip } from '@/components/shell/FirstTimeTip';
 import { DraftDateSheet } from '@/components/game/DraftDateSheet';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
+import { shareSlot } from '@/lib/game/myInvite';
 import { SET_DRAFT_TIME, homeNoDateBlock, homeSetsDraftTime } from '@/lib/game/draftTimeSheet';
 import {
   BUILD_YOUR_QUEUE, GO_TO_DRAFT_ROOM, PRE_DRAFT_TAG,
@@ -68,7 +71,6 @@ import { preDraftBlocks, type PreDraftBlock } from '@/lib/home/calmHome';
 
 export interface PreDraftCardProps {
   leagueId: string;
-  inviteCode: string;
   /** league.draft_date, straight from the caller (the SAME value
    * get_draft_order itself reads) -- never re-fetched here. */
   draftDate: string | null;
@@ -85,12 +87,16 @@ export interface PreDraftCardProps {
   pullKey?: number;
 }
 
-export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants, repliesPending = false, pullKey = 0 }: PreDraftCardProps) {
+export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPending = false, pullKey = 0 }: PreDraftCardProps) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const { user } = useAuth();
   const { activeLeague } = useLeagueContext();
   const auto = useDraftAutoStart(leagueId, { kick: false });
   const { ds, phase, serverNow, reread } = auto;
+  // The code shown and shared is the member's OWN (personal invites): never the league row's, no fallback (lib/game/myInvite.ts).
+  const invite = auto.fixes.invite;
+  const inviteCode = invite.code;
   // The order re-reads with the status (T-1h, T, the poll from T, a pull): set at T-1h, never stale "waiting".
   const { waiting, members, loading, memberCount, minMembers, orderRevealed } = usePreDraftData(leagueId, auto.statusKey);
   // Home's pull re-reads the status (the first value is the mount's own read).
@@ -101,6 +107,7 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
   const commissionerName = members.find((m) => m.userId === activeLeague?.commissioner_id)?.displayName || COMMISSIONER_FALLBACK;
 
   async function onShare() {
+    if (!inviteCode) return;
     try {
       await Share.share({ message: inviteShareMessage(inviteCode) });
     } catch {
@@ -134,6 +141,8 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
     { seasonStatus: activeLeague?.season_status, draftStatus: activeLeague?.draft_status, draftDate: inviteShareDraftTime(phase !== null, ds.startsAt, draftDate) },
     serverNow,
   );
+  // Share's space is kept while the code loads, under the SAME condition that shows Share when it is ready.
+  const slot = shareSlot(invite.status, shareShown);
   // Ruling B (board #call-ux-pass1): the commissioner sets the time right here,
   // in the same Draft time sheet, opened in place (its own, so it never doubles
   // up with the blockers card's sheet). No Set later: there's no time yet.
@@ -222,7 +231,6 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
           auto={auto}
           phase={view.blockers}
           playoffTeams={activeLeague?.playoff_teams ?? null}
-          inviteCode={inviteCode}
         />
       ) : null}
 
@@ -249,7 +257,13 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
           {/* S-3: you are marked by your own id and placed first, never "whoever the server listed first". */}
           {membersYouFirst(members, user?.id).map(({ member: m, isYou }) => (
             // §9C: yours on your fill (`you` + `onYou`), everyone else's on `inset` + `text`.
-            <Avatar key={m.userId} name={m.displayName} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />
+            // Crests (2026-11-25, "B, with names"): the crest, and the manager's first name under it, yours first and in your colour.
+            <View key={m.userId} style={[styles.memberCell, { width: memberLabelWidth(fontScale) }]}>
+              <Avatar name={m.displayName} crest={m.crestId} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />
+              <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={MEMBER_LABEL_MAX_SCALE} color={isYou ? colors.you : colors.text2} style={isYou ? styles.memberNameYou : styles.memberName}>
+                {memberFirstName(m.displayName)}
+              </Text>
+            </View>
           ))}
           {overflow > 0 ? (
             <View style={[styles.plusDisc, { borderColor: colors.borderStrong }]}>
@@ -265,11 +279,15 @@ export function PreDraftCard({ leagueId, inviteCode, draftDate, numParticipants,
               {INVITE_CODE_LABEL}
             </Text>
             {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-            <InviteCodeText variant="callout" style={styles.code} code={inviteCode} />
+            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} /> : null}
           </View>
-          {shareShown ? (
+          {slot === 'try_again' ? (
             <View style={styles.codeShare}>
-              <Button label="Share" onPress={onShare} variant="secondary" size="sm" />
+              <Button label="Try again" onPress={invite.retry} variant="secondary" size="sm" />
+            </View>
+          ) : slot === 'share' || slot === 'share_disabled' ? (
+            <View style={styles.codeShare}>
+              <Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />
             </View>
           ) : null}
         </View>
@@ -349,8 +367,16 @@ const styles = StyleSheet.create({
   membersRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: space[2],
+    columnGap: space[1],
+    rowGap: space[3],
+    alignItems: 'flex-start',
   },
+  memberCell: {
+    alignItems: 'center',
+    gap: space[1],
+  },
+  memberName: { fontWeight: '600', maxWidth: '100%' },
+  memberNameYou: { fontWeight: '800', maxWidth: '100%' },
   // The "+N" disc never clips its text: its text takes the chips' cap (PLUS_MAX_SCALE) and the disc is a MINIMUM size, so at the sizes where
   // "+2" fits in 36pt it is the same 36pt dashed circle as before, and where it does not the disc grows (into a pill) around it.
   plusDisc: {

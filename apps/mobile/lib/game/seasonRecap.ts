@@ -67,6 +67,8 @@ export interface RecapRow {
 export interface RecapSide {
   userId: string;
   name: string;
+  /** The worn crest (the same names read as `name`). */
+  crestId?: string | null;
   gain: number | null;
 }
 
@@ -111,7 +113,7 @@ export interface SeasonRecap {
 export interface RecapInput {
   matchups: readonly RecapMatchup[];
   myUserId: string;
-  names: readonly { user_id: string; display_name: string }[];
+  names: readonly { user_id: string; display_name: string; crest_id?: string | null }[];
   numWeeks: number | null;
   playoffTeams: number | null;
 }
@@ -163,6 +165,7 @@ export function recapStatus(matchups: readonly RecapMatchup[], myUserId: string,
 export function buildRecap(input: RecapInput): SeasonRecap {
   const { matchups, myUserId, names, numWeeks, playoffTeams } = input;
   const nameOf = (id: string) => names.find((n) => n.user_id === id)?.display_name ?? '';
+  const crestOf = (id: string) => names.find((n) => n.user_id === id)?.crest_id ?? null;
   const label = (m: RecapMatchup) => recapWeekLabel(m.week_number, m.is_playoff, numWeeks, playoffTeams);
   // A row with no team 1 is skipped, never thrown on (allMatchups' rule).
   const valid = matchups.filter((m) => m.team1_user_id !== null);
@@ -204,8 +207,8 @@ export function buildRecap(input: RecapInput): SeasonRecap {
     const bGain = flip ? m.team1_gain : m.team2_gain;
     const final = isScored(m);
     const game: RecapGame = {
-      a: { userId: aId, name: nameOf(aId), gain: aGain },
-      b: bId === null ? null : { userId: bId, name: nameOf(bId), gain: bGain },
+      a: { userId: aId, name: nameOf(aId), crestId: crestOf(aId), gain: aGain },
+      b: bId === null ? null : { userId: bId, name: nameOf(bId), crestId: crestOf(bId), gain: bGain },
       mine: isMine,
       final,
       verdict: bId === null || !final ? undefined : serverVerdict(m, aId),

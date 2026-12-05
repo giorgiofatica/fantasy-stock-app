@@ -10,10 +10,9 @@ export interface AutoStartBlockersProps {
   auto: ReturnType<typeof useDraftAutoStart>;
   phase: 'risk' | 'postponed';
   playoffTeams: number | null;
-  inviteCode: string | null;
 }
 
-export function AutoStartBlockers({ auto, phase, playoffTeams, inviteCode }: AutoStartBlockersProps) {
+export function AutoStartBlockers({ auto, phase, playoffTeams }: AutoStartBlockersProps) {
   const f = auto.fixes;
   return (
     <>
@@ -25,7 +24,10 @@ export function AutoStartBlockers({ auto, phase, playoffTeams, inviteCode }: Aut
         playoffTeams={playoffTeams}
         onSetPlayoffTeams={(t) => void f.setPlayoffTeams(t)}
         onReconfirm={(c) => void f.reconfirm(c)}
-        inviteCode={inviteCode}
+        inviteCode={f.invite.code}
+        inviteFailed={f.invite.status === 'failed'}
+        inviteLoading={f.invite.status === 'loading'}
+        onRetryInvite={f.invite.retry}
         onShareInvite={f.shareShown ? f.shareInvite : null}
         onPickNewTime={f.openPicker}
         busy={f.busy}

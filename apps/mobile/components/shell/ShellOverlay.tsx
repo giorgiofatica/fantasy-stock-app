@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useMotion } from '@/components/sp/motion';
+import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { LeagueSheet } from '@/components/shell/LeagueSheet';
 import { FlyingLabel, type Frame } from '@/components/shell/FlyingLabel';
 
@@ -57,6 +58,8 @@ export function ShellOverlayProvider({ children }: { children: ReactNode }) {
   const { setActiveLeagueId, activeLeagueId } = useLeagueContext();
   const { reduced, duration } = useMotion();
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The league sheet is drawn here, not in an sp/Sheet, so it takes its own hold: a crest reveal waits while it is open.
+  useRevealSuppression(sheetOpen);
   const [flight, setFlight] = useState<Flight | null>(null);
   const [landings, setLandings] = useState(0);
   const pillLabel = useRef<RefObject<View | null> | null>(null);
