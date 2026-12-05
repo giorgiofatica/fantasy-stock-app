@@ -43,7 +43,7 @@ export type { PreviewResult } from './previewAnswer';
 const STOCKS_FIXTURE_KNOB = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;
 const SEAM_PROCEEDS = parseStocksKnob(STOCKS_FIXTURE_KNOB).proceeds;
 /** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=proceeds,proceedsmany): THREE freed slots, oldest first, so the claim composer's paying-slot row shows the oldest of several. */
-const SEAM_PROCEEDS_MANY = (STOCKS_FIXTURE_KNOB ?? '').split(',').some((s) => s.trim().toLowerCase() === 'proceedsmany');
+const SEAM_PROCEEDS_MANY = (STOCKS_FIXTURE_KNOB ?? '').split(',').some((s: string) => s.trim().toLowerCase() === 'proceedsmany');
 
 /** The preview, with the one refusal the app words kept apart (previewAnswer.ts): a stock the buy would refuse as
  * not_draftable. The buy sheet's check uses this; every other caller wants fetchPreview. */

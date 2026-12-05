@@ -2,13 +2,18 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c51b2a121d35e1cab0243788fa4c2b18134dfdcf",
-    "commitShort": "c51b2a12",
+    "commit": "47fc4bd6f605571e5a3b6c949b08d238aee02622",
+    "commitShort": "47fc4bd6",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-05T13:59:37Z",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/recordTrade.ts"
+      }
+    ],
+    "timestamp": "2026-12-05T14:02:52Z",
     "sourceHash": "sha256:a3940a4f077f20136a784c8e6d2be6b4c1ecc051c6dd5385a4846284af351eb2",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
