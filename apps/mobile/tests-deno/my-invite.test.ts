@@ -353,3 +353,9 @@ Deno.test('the three surfaces tie the disabled Share to the SAME condition that 
   assert(code('lib/game/useDraftAutoStart.ts').includes('if (code) void Share.share('));
   assert(code('components/home/PreDraftCard.tsx').includes('if (!inviteCode) return;'));
 });
+
+Deno.test('the code skeleton tells VoiceOver it is loading: one busy element, the house "Loading" word (Copilot #692)', () => {
+  const src = code('components/game/InviteCodeSkeleton.tsx');
+  assert(src.includes("const LOADING = 'Loading';"), 'the house word, no new spoken copy');
+  assert(src.includes('<View accessible accessibilityLabel={LOADING} accessibilityState={{ busy: true }}'), 'one accessible busy element');
+});
