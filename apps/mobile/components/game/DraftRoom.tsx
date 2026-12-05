@@ -48,9 +48,7 @@ import { type AskState, NO_ASK, askAnswered, askForTurn, askSent, askWaitMs, nex
 import { ownPickClockQuiet, setForegroundQuiet } from '@/lib/foregroundQuiet';
 import { useIsFocused } from '@react-navigation/native';
 import { turnState } from '@/lib/game/draftRefusals';
-import { FirstTimeTip } from '@/components/shell/FirstTimeTip';
-import { dismissTip } from '@/lib/shell/firstTimeTip';
-import { dismissesOnFirstPick } from '@/lib/shell/firstTimeTipPolicy';
+import type { WalkthroughGates } from '@/lib/game/useWalkthrough';
 import { TURN_SIGNAL_START, flashSteps, flashTextAtStepStart, nextLastTenBuzz, nextTurnSignal, settleCrossedMidpoint } from '@/lib/game/yourTurn';
 
 export interface DraftRoomProps {
@@ -68,13 +66,15 @@ export interface DraftRoomProps {
   onEnding?: () => void;
   /** "See your Week 1 matchup", or on a bye "See Week 1's matchups" (`all`: open All matchups). */
   onSeeMatchup?: (opts: { all: boolean }) => void;
+  /** What the host's first-visit walkthrough needs to know (plan 2026-12-01): the room has loaded, it is the manager's own turn, a pick is being made. */
+  onWalkthroughGates?: (gates: WalkthroughGates) => void;
 }
 
 /** The draft room (3c, key screen 4): the clock, the snake board, the pick log,
  * search and the one-tap Draft, and the auto-pick backstop. A legacy SKIP row is
  * a plain row with a dash. Nothing is shown as a pick that the server did not
  * record. */
-export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budgetAmount = null, notionalPerSlot = null, marketCalendar = [], onEnding, onSeeMatchup }: DraftRoomProps) {
+export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budgetAmount = null, notionalPerSlot = null, marketCalendar = [], onEnding, onSeeMatchup, onWalkthroughGates }: DraftRoomProps) {
   const { colors } = useTheme();
   // The live draft room: a crest reveal never plays here (Design Lead, until Giorgio rules; lib/crests/revealPlacement.ts).
   useRevealSuppression(true);
@@ -97,6 +97,13 @@ export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budget
   // Only while the room is ON SCREEN (your-turn spec): tabs stay mounted, so mounted isn't on screen.
   const roomOnScreen = useIsFocused();
   const quiet = ownPickClockQuiet(isMyTurn, room.clock.kind, roomOnScreen);
+  // The first-visit walkthrough (the host owns it, beside the bar's "i"): it opens once the room has loaded, NEVER on your own turn (it waits
+  // until your pick is in), and never over a pick being made.
+  const walkthroughLoaded = room.status === 'ready' && !draftDone;
+  const walkthroughBusy = pending || selected !== null;
+  useEffect(() => {
+    onWalkthroughGates?.({ loaded: walkthroughLoaded, busy: walkthroughBusy, myTurn: isMyTurn });
+  }, [onWalkthroughGates, walkthroughLoaded, walkthroughBusy, isMyTurn]);
 
   // The clock ticks between reads (liveClock): the reading counted down from when it
   // arrived. Display only: the auto-pick ask below keys on the deadline itself (room.autoPickDueAt).
@@ -205,11 +212,6 @@ export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budget
 
   // U-06: the board's roster strip (Home's grid), "1 of 6 · $2,000 per slot" or, in a budget-cap league, what's left.
   const mine = myDraftedSoFar(room.picks, room.order, myUserId);
-  // The first-time tip ("Out of time? We pick for you…") goes away on the person's first recorded pick, theirs or the auto-pick's.
-  const picksMade = mine.symbols.length;
-  useEffect(() => {
-    if (dismissesOnFirstPick(picksMade)) dismissTip('outOfTime');
-  }, [picksMade]);
   const caption = rosterCaption(mine.symbols.length, rounds, { stakeMode, notionalPerSlot, budgetLeft: budgetLeft(effectiveBudgetCap(stakeMode, budgetAmount), mine.prices) });
   // UX rule 10: how far away your next pick is (the snake, from Home's draftTurn).
   const picksAway = m > 0 && myUserId ? picksUntilTurn(room.order, room.pickCount, rounds, myUserId) : -1;
@@ -333,7 +335,6 @@ export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budget
     }
     // U-09: the clock card's "You took …" line comes from the re-read board (what
     // the server recorded), not from this answer.
-    dismissTip('outOfTime'); // the first pick ends the tip at once, before the re-read lands
     setSelected(null);
     setSearch('');
     room.refresh();
@@ -438,8 +439,6 @@ export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budget
 
   return (
     <View style={styles.stack}>
-      {/* The first time in ANY draft room (lobby or live): one line, above the board, once per device. */}
-      <FirstTimeTip tip="outOfTime" />
       {/* The clock card (§9C; the board's Draft room frame). Your turn at rest: the accent
           tint with a 2 pt live edge, the ring running down, "You're on the clock" in liveText.
           The flash is a live layer over the tint, under the text; it never takes a touch.

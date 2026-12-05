@@ -12,31 +12,50 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { isLargeText } from '@/components/sp/logic/largeText';
 import { fontScaleKey } from '@/components/sp/logic/remeasureKey';
 import { InfoPicture } from '@/components/game/InfoVisuals';
+import { WalkthroughPictureView } from '@/components/game/WalkthroughVisuals';
 import { INFO_FIXTURE } from '@/lib/shell/captureDev';
 import {
   CLOSE_LABEL,
   INFO_POPUPS,
-  PAGES,
   aboutLabel,
+  FLASH_DELAY_MS,
+  arrivalCue,
   offsetForPage,
   pageAtOffset,
   pageLabel,
+  pageRoom,
+  pagesToRewind,
+  popupFit,
   turnPage,
   type InfoKey,
 } from '@/lib/game/infoPopups';
+import {
+  WALKTHROUGH_TITLE,
+  pictureInfo,
+  walkthroughPages,
+  type HiddenPicture,
+  type WalkthroughPicture as WalkthroughPictureKind,
+  type WalkthroughScreen,
+  type WalkthroughVersion,
+} from '@/lib/game/walkthroughs';
 
 // The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
 // Spec: the Design Lead's board, docs/design/screens/info-i.jsx (InfoI, Popup).
 //
 //  - InfoButton: a 44 pt target at the end of a row, a grey glyph. It opens the popup and NEVER selects the row (it is a
 //    sibling of the row's own control, never inside it).
-//  - The popup: a card over a dimmed screen. Page 1 is the option's name and its one line; page 2 is the name and a picture.
-//    No button: a swipe turns the page, and the two dots under the card are the page control (a 44 pt row; tap a dot to turn;
-//    VoiceOver "Page 1 of 2", swipe up or down to turn). The x in the corner closes it from either page, and so does a tap on
-//    the dimmed screen. It always opens on page 1.
-//  - At the large text sizes the card fills the screen and each page scrolls inside it; the x stays pinned in its corner and the
-//    dots stay under the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the
-//    line on page 1 grows the whole way: it is the part you read.
+//  - The popup: a card over a dimmed screen. An option's popup has two pages: page 1 is the option's name and its one line,
+//    page 2 the name and a picture. A first-visit WALKTHROUGH (lib/game/walkthroughs.ts) is the same card with two to four
+//    pages, each one or two lines and one picture. No button: a swipe turns the page, and the dots under the card are the
+//    page control (a 44 pt row; tap a dot to turn; VoiceOver "Page 1 of N", swipe up or down to turn). The x closes it from
+//    any page, and so does a tap on the dimmed screen. It always opens on page 1.
+//  - THE CARD FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
+//    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
+//    is longer than that room (popupFit). It never stretches to the bottom. The TITLE ROW is the card's pinned header (DL verdict
+//    on #667, 2026-12-05: at the accessibility sizes the text ran under the x): the title and the x stay put on the card (the
+//    header has no fill of its own, so the card's rim runs unbroken), and the body scrolls beneath it, clipped at the header's bottom edge like a standard iOS sheet. The dots stay under
+//    the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
+//    the whole way: they are the part you read.
 
 /** The "i": a 44 pt target. `edge` tucks it 10 pt into the card's padding, so the glyph (not the box) sits at the content edge. */
 export function InfoButton({ info, onOpen, edge = false }: { info: InfoKey; onOpen: (info: InfoKey) => void; edge?: boolean }) {
@@ -53,28 +72,45 @@ export function InfoButton({ info, onOpen, edge = false }: { info: InfoKey; onOp
   );
 }
 
-/** The popup's owner: `open(key)` from an "i", and `popup` to render once on the screen. Opening always starts on page 1. */
-export function useInfoPopup(): { open: (info: InfoKey, page?: number) => void; popup: React.JSX.Element } {
+/** What a popup shows: an option's two pages, or a screen's walkthrough for a version. */
+export type PopupSpec = { kind: 'info'; info: InfoKey } | { kind: 'walkthrough'; screen: WalkthroughScreen; version: WalkthroughVersion };
+
+interface Shown {
+  spec: PopupSpec;
+  id: number;
+  page: number;
+}
+
+/** The popup's owner: `open(key)` from an "i", `openWalkthrough(screen, version)` for a screen's walkthrough, and `popup` to
+ * render once on the screen. Opening always starts on page 1. */
+export function useInfoPopup(): {
+  open: (info: InfoKey, page?: number) => void;
+  openWalkthrough: (screen: WalkthroughScreen, version: WalkthroughVersion) => void;
+  popup: React.JSX.Element;
+  visible: boolean;
+} {
   // `id` is a new mount each time it opens, so the pager and its page state start over (page 1); `shown` outlives `visible` so
   // the card does not empty itself while the Modal fades out.
-  const [shown, setShown] = useState<{ info: InfoKey; id: number; page: number } | null>(null);
+  const [shown, setShown] = useState<Shown | null>(null);
   const [visible, setVisible] = useState(false);
-  const open = useCallback((info: InfoKey, page = 1) => {
-    setShown((s) => ({ info, id: (s?.id ?? 0) + 1, page }));
+  const show = useCallback((spec: PopupSpec, page: number) => {
+    setShown((s) => ({ spec, id: (s?.id ?? 0) + 1, page }));
     setVisible(true);
   }, []);
+  const open = useCallback((info: InfoKey, page = 1) => show({ kind: 'info', info }, page), [show]);
+  const openWalkthrough = useCallback((screen: WalkthroughScreen, version: WalkthroughVersion) => show({ kind: 'walkthrough', screen, version }, 1), [show]);
   const close = useCallback(() => setVisible(false), []);
   // DEV captures only: open the fixture's popup once, through the real open() (never a store forced on).
   useEffect(() => {
     if (INFO_FIXTURE) open(INFO_FIXTURE.info, INFO_FIXTURE.page);
   }, [open]);
   const popup = <InfoPopup visible={visible} shown={shown} onClose={close} />;
-  return { open, popup };
+  return { open, openWalkthrough, popup, visible };
 }
 
 interface InfoPopupProps {
   visible: boolean;
-  shown: { info: InfoKey; id: number; page: number } | null;
+  shown: Shown | null;
   onClose: () => void;
 }
 
@@ -88,7 +124,7 @@ export function InfoPopup({ visible, shown, onClose }: InfoPopupProps) {
       <View style={styles.root} accessibilityViewIsModal>
         {/* The dimmed screen: a tap closes. Not a VoiceOver stop (the x is the control that closes). */}
         <Pressable style={[styles.scrim, { backgroundColor: colors.scrim }]} onPress={onClose} accessible={false} testID="info-scrim" />
-        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} info={shown.info} startPage={shown.page} onClose={onClose} /> : null}
+        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} spec={shown.spec} startPage={shown.page} onClose={onClose} /> : null}
       </View>
     </Modal>
   );
@@ -99,68 +135,106 @@ export function InfoPopup({ visible, shown, onClose }: InfoPopupProps) {
 const TOP_SHARE = 0.17;
 const GUTTER = 16;
 const PAGE_PADDING = space[6];
+/** The dots' row: 44 pt plus its bottom margin. The pager gets what the card's maximum height leaves after it. */
+const DOTS_ROW = 44 + space[3];
 
-function PopupCard({ info, startPage, onClose }: { info: InfoKey; startPage: number; onClose: () => void }) {
+function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: number; onClose: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const large = isLargeText(fontScale);
-  const copy = INFO_POPUPS[info];
   // Always 1 for a person (the popup opens on page 1); only a DEV capture starts elsewhere.
   const [page, setPage] = useState(startPage);
-  // Each page's measured content height (normal sizes only): the pager is as tall as the page it shows, so the card hugs it.
+  // Each page's measured content height: the pager is as tall as the page it shows, so the card hugs it (popupFit).
   const [heights, setHeights] = useState<number[]>([]);
+  // The pinned header's measured height: the pager gets what the card's maximum height leaves after it and the dots (pageRoom).
+  const [headerHeight, setHeaderHeight] = useState(0);
   const pager = useRef<ScrollView>(null);
+  // Each page's own vertical scroll view: to put a page back at its top, and to flash its scroll indicator.
+  const bodies = useRef<(ScrollView | null)[]>([]);
   const pageWidth = width - GUTTER * 2;
   const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
   const maxCard = height - top - Math.max(insets.bottom, space[5]);
 
-  const goTo = (next: number) => {
-    setPage(next);
-    pager.current?.scrollTo({ x: offsetForPage(next, pageWidth), animated: true });
-  };
-  const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(pageAtOffset(e.nativeEvent.contentOffset.x, pageWidth));
+  const title = spec.kind === 'info' ? INFO_POPUPS[spec.info].title : WALKTHROUGH_TITLE[spec.screen];
+  const pages: React.JSX.Element[] =
+    spec.kind === 'info'
+      ? [
+          <View key="words" style={styles.pageStack}>
+            {/* The line grows the whole way (no cap): it is the part you read. */}
+            <Text variant="body" selectable={false}>{INFO_POPUPS[spec.info].line}</Text>
+          </View>,
+          <View key="picture" style={styles.pageStack}>
+            {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
+            <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
+              <InfoPicture info={spec.info} />
+            </View>
+          </View>,
+        ]
+      : walkthroughPages(spec.screen, spec.version).map((w, i) => (
+          <View key={i} style={styles.pageStack}>
+            {w.lines.map((line) => (
+              <Text key={line} variant="body" selectable={false}>{line}</Text>
+            ))}
+            <WalkthroughPicture picture={w.picture} />
+          </View>
+        ));
+  const total = pages.length;
 
-  const head = (
-    <Text variant="title" accessibilityRole="header" style={styles.title}>
-      {copy.title}
-    </Text>
-  );
-  const pages = [
-    <View key="words" style={styles.pageStack}>
-      {head}
-      {/* The line grows the whole way (no cap): it is the part you read. */}
-      <Text variant="body" selectable={false}>{copy.line}</Text>
-    </View>,
-    <View key="picture" style={styles.pageStack}>
-      {head}
-      {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
-      <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={copy.voice}>
-        <InfoPicture info={info} />
-      </View>
-    </View>,
-  ];
+  // A page always begins at its TOP (DL verdict on #667): put every page that is not showing back, while it is off screen, as a turn begins.
+  const rewindOthers = () => {
+    for (const n of pagesToRewind(page, total)) bodies.current[n - 1]?.scrollTo({ y: 0, animated: false });
+  };
+  const goTo = (next: number) => {
+    // The page coming in starts at its top, not where its last visit left it.
+    bodies.current[next - 1]?.scrollTo({ y: 0, animated: false });
+    setPage(next);
+    pager.current?.scrollTo({ x: offsetForPage(next, pageWidth, total), animated: true });
+  };
+  const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(pageAtOffset(e.nativeEvent.contentOffset.x, pageWidth, total));
+
+  const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });
+  const fit = popupFit({ pageHeight: heights[page - 1], available: room });
+  // The native cue that a page scrolls: flash its indicator when it opens and on each page change, only when it is longer than the
+  // card (arrivalCue). On open the height is not known yet, so the flash comes when the first layout reports it.
+  const cue = arrivalCue({ pageHeight: heights[page - 1], available: room });
+  useEffect(() => {
+    if (!cue.flash) return undefined;
+    // After the card has faded in / the page has slid in and the scroll view has its final frame: a flash sent in the same commit that
+    // gives the page its bound finds nothing to scroll yet (native UIScrollView) and shows nothing.
+    const t = setTimeout(() => bodies.current[page - 1]?.flashScrollIndicators(), FLASH_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [page, cue.flash]);
 
   return (
     <Card
-      style={[
-        styles.card,
-        { top, left: GUTTER, right: GUTTER, borderRadius: radius.xl },
-        large ? { bottom: Math.max(insets.bottom, space[5]) } : { maxHeight: maxCard },
-      ]}
+      // No `bottom`: the card is as tall as its page (up to `maxHeight`), at every text size.
+      style={[styles.card, { top, left: GUTTER, right: GUTTER, borderRadius: radius.xl, maxHeight: maxCard }]}
       testID="info-popup"
     >
+      {/* The pinned header: the title, outside every page, so no page scrolls under it or past it. It has NO fill of its own (DL re-gate
+          on #667): the card is already the surface, the pager clips below the header, and an opaque fill here painted over the card's
+          hairline rim along the title row. */}
+      <View
+        style={styles.header}
+        onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
+        testID="info-header"
+      >
+        <Text variant="title" accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
+      </View>
       <ScrollView
         ref={pager}
         horizontal
         pagingEnabled
         directionalLockEnabled
-        contentOffset={{ x: offsetForPage(startPage, pageWidth), y: 0 }}
+        contentOffset={{ x: offsetForPage(startPage, pageWidth, total), y: 0 }}
         showsHorizontalScrollIndicator={false}
+        onScrollBeginDrag={rewindOthers}
         onMomentumScrollEnd={onSettle}
         scrollEventThrottle={16}
-        // Normal sizes: as tall as the page showing. Large: the card's own height, and each page scrolls inside it.
-        style={[styles.pager, large ? styles.pagerFill : heights[page - 1] ? { height: heights[page - 1] } : null]}
+        style={[styles.pager, fit.height !== null ? { height: fit.height } : null]}
         testID="info-pager"
       >
         {pages.map((content, i) => (
@@ -169,13 +243,18 @@ function PopupCard({ info, startPage, onClose }: { info: InfoKey; startPage: num
             // The page not showing is not a VoiceOver stop: a screen reader stays on the page that is open.
             accessibilityElementsHidden={page !== i + 1}
             importantForAccessibility={page === i + 1 ? 'auto' : 'no-hide-descendants'}
-            style={{ width: pageWidth }}
+            // The page is as tall as the pager (the page showing), so its own ScrollView has a bound to scroll against.
+            style={[{ width: pageWidth }, fit.height !== null ? { height: fit.height } : null]}
           >
-            {large ? (
-              <ScrollView contentContainerStyle={styles.pageContent} directionalLockEnabled showsVerticalScrollIndicator>
-                {content}
-              </ScrollView>
-            ) : (
+            {/* The page scrolls inside the card only when it is longer than the room (popupFit); otherwise it just sits. */}
+            <ScrollView
+              ref={(r) => {
+                bodies.current[i] = r;
+              }}
+              directionalLockEnabled
+              scrollEnabled={page === i + 1 ? fit.scrolls : false}
+              showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}
+            >
               <View
                 style={styles.pageContent}
                 onLayout={(e) => {
@@ -190,11 +269,11 @@ function PopupCard({ info, startPage, onClose }: { info: InfoKey; startPage: num
               >
                 {content}
               </View>
-            )}
+            </ScrollView>
           </View>
         ))}
       </ScrollView>
-      <PageDots page={page} onTurn={goTo} dotColor={colors.text} offColor={colors.borderStrong} />
+      <PageDots page={page} total={total} onTurn={goTo} dotColor={colors.text} offColor={colors.borderStrong} />
       {/* The x floats in the corner, pinned, above whichever page is showing. */}
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={CLOSE_LABEL} style={styles.close} testID="info-close">
         <View style={[styles.closeDisc, { backgroundColor: colors.inset }]}>
@@ -205,23 +284,44 @@ function PopupCard({ info, startPage, onClose }: { info: InfoKey; startPage: num
   );
 }
 
-/** The two dots: the page indicator and the page control. A 44 pt row (each dot a 44 pt tap target); VoiceOver reads the row as one
- * adjustable element, "Page 1 of 2", and a swipe up or down turns the page. */
-function PageDots({ page, onTurn, dotColor, offColor }: { page: number; onTurn: (page: number) => void; dotColor: string; offColor: string }) {
+/**
+ * A walkthrough page's picture. A format picture is Create league's own, with its approved spoken description (PICTURE_INFO); every
+ * other picture is drawn for the eye and hidden from VoiceOver, because the page's line already says what it shows. No new words.
+ */
+function WalkthroughPicture({ picture }: { picture: WalkthroughPictureKind }) {
+  const { colors } = useTheme();
+  const info = pictureInfo(picture);
+  if (info) {
+    return (
+      <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
+        <InfoPicture info={info} />
+      </View>
+    );
+  }
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <WalkthroughPictureView picture={picture as HiddenPicture} />
+    </View>
+  );
+}
+
+/** The dots: the page indicator and the page control. A 44 pt row (each dot a 44 pt tap target); VoiceOver reads the row as one
+ * adjustable element, "Page 1 of N", and a swipe up or down turns the page. */
+function PageDots({ page, total, onTurn, dotColor, offColor }: { page: number; total: number; onTurn: (page: number) => void; dotColor: string; offColor: string }) {
   return (
     <View
       accessible
       accessibilityRole="adjustable"
-      accessibilityLabel={pageLabel(page)}
+      accessibilityLabel={pageLabel(page, total)}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => {
-        if (e.nativeEvent.actionName === 'increment') onTurn(turnPage(page, 1));
-        if (e.nativeEvent.actionName === 'decrement') onTurn(turnPage(page, -1));
+        if (e.nativeEvent.actionName === 'increment') onTurn(turnPage(page, 1, total));
+        if (e.nativeEvent.actionName === 'decrement') onTurn(turnPage(page, -1, total));
       }}
       style={styles.dots}
       testID="info-dots"
     >
-      {Array.from({ length: PAGES }, (_, i) => i + 1).map((n) => (
+      {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
         <Pressable key={n} onPress={() => onTurn(n)} style={styles.dotHit} testID={`info-dot-${n}`}>
           <View style={[styles.dot, { backgroundColor: n === page ? dotColor : offColor }]} />
         </Pressable>
@@ -254,11 +354,17 @@ const styles = StyleSheet.create({
   pager: {
     flexGrow: 0,
   },
-  pagerFill: {
-    flexGrow: 1,
+  // The title row: the page's old top and side padding, and the gap that sat between the title and the first line when the title was
+  // part of the page (space[5]) as its BOTTOM padding. The gap lives here, not on the body, so a scrolled page clips that far BELOW the
+  // title instead of against it (DL re-gate on #667, AX5). Nothing moves at the sizes where nothing scrolls: the same space, moved.
+  header: {
+    paddingTop: PAGE_PADDING,
+    paddingHorizontal: PAGE_PADDING,
+    paddingBottom: space[5],
   },
+  // The body starts at its first line: its own top gap moved into the header above.
   pageContent: {
-    padding: PAGE_PADDING,
+    paddingHorizontal: PAGE_PADDING,
     paddingBottom: space[3],
   },
   pageStack: {

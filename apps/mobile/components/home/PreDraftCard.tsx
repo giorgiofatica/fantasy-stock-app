@@ -32,7 +32,6 @@ import {
   yourPickLine,
 } from '@/lib/game/autoStart';
 import { AutoStartBlockers } from '@/components/game/AutoStartBlockers';
-import { FirstTimeTip } from '@/components/shell/FirstTimeTip';
 import { DraftDateSheet } from '@/components/game/DraftDateSheet';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
 import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
@@ -224,8 +223,6 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
 
   return (
     <>
-      {/* Onboarding W4: the week window, taught once in place on the first pre-draft Home. */}
-      <FirstTimeTip tip="weekWindow" />
       {view?.blockers ? (
         <AutoStartBlockers
           auto={auto}

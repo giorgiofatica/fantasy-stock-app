@@ -10,6 +10,7 @@ import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
 import { LeaguesFailedState, NoLeagueState } from '@/components/shell/NoLeagueState';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
+import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { StandingsRowView, StandingsTable, useStandingsLayout } from '@/components/game/StandingsTable';
 import { SegmentTabs } from '@/components/sp/gn';
 import { LoadFailed, TilesSkeleton } from '@/components/league/LeagueStates';
@@ -406,10 +407,16 @@ function LeagueDraftRoom({ leagueId, rounds, onEnding, onEndingDone }: { leagueI
   const { refresh, activeLeague, marketCalendar } = useLeagueContext();
   const { user } = useAuth();
   const { colors } = useTheme();
+  // The draft room's first-visit walkthrough and its "i" (plan 2026-12-01): the "i" sits in the shared bar, left of the mark, and only
+  // WHILE the room is on screen (this component mounts only while drafting; the League tab otherwise has no "i"). The room reports what
+  // the gate needs: it has loaded, it is your own turn (it waits until your pick is in), a pick is being made.
+  const { gates, live, report } = useReportedGates({ loaded: false });
+  const walkthrough = useWalkthrough('draft', gates, live);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <BarsRefresh onRefresh={refresh} header={<ShellHeader title="League" showAvatar />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[6] }}>
+      <BarsRefresh onRefresh={refresh} header={<ShellHeader title="League" showAvatar info={walkthrough.info} />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[6] }}>
         <DraftRoom
+          onWalkthroughGates={report}
           leagueId={leagueId}
           myUserId={user?.id ?? ''}
           rounds={rounds}
@@ -426,6 +433,7 @@ function LeagueDraftRoom({ leagueId, rounds, onEnding, onEndingDone }: { leagueI
           }}
         />
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }
@@ -443,6 +451,9 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
   const { ds, view, serverNow } = auto;
   // The order re-reads with the status (T-1h, T, fixes, pull-to-refresh): set at T-1h, never stale "waiting".
   const data = usePreDraftData(leagueId, auto.statusKey);
+  // The draft walkthrough (plan 2026-12-01; the Planner: "the time to read how a pick works is while waiting, not on a running clock").
+  // The SAME ('draft', format) key as the live room's, so seen here means no reopen there. It waits for the lobby to have loaded.
+  const walkthrough = useWalkthrough('draft', { loaded: ds.status === 'ready' && !data.loading });
 
   const commissionerName =
     data.members.find((m) => m.userId === activeLeague?.commissioner_id)?.displayName || COMMISSIONER_FALLBACK;
@@ -454,7 +465,7 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
           auto.reread();
           await refresh();
         }}
-        header={<ShellHeader title="League" showAvatar />}
+        header={<ShellHeader title="League" showAvatar info={walkthrough.info} />}
         // 16pt between the lobby's blocks, the draft room's own gap (Design Lead, Draft gate item 4).
         contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}
       >
@@ -544,6 +555,7 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
           </SetupCard>
         ) : null}
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }

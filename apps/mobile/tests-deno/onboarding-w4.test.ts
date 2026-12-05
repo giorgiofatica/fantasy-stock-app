@@ -36,7 +36,6 @@ import { INVITE_FIXTURES, inviteFixture } from '../lib/invite/inviteFixture.ts';
 import { JOIN_COPY, blockMessage, previewView, type PreviewLeague } from '../lib/join/joinPreview.ts';
 import { parseCaptureKnobs } from '../lib/shell/captureKnobs.ts';
 import { GAMERTAG_FLOOR_PT, NAME_MIN_SCALE, fittedFontSize, nameLines } from '../lib/shell/fitText.ts';
-import { dismissesOnFirstPick } from '../lib/shell/firstTimeTipPolicy.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 /** Source without comments, so a guard never passes on a comment that names the thing. */
@@ -250,11 +249,10 @@ Deno.test('first-time tip: shows only when the stored flag was read and is empty
   for (const s of [undefined, 'error', '1', '0', '']) assertEquals(tipVisible(s as never), false, String(s));
 });
 
-Deno.test('first-time tip: Giorgio\'s existing words, mounted first on the pre-draft Home card', () => {
+Deno.test('first-time tip: Giorgio\'s existing words, now page 1 of Matchup\'s walkthrough (no line on the pre-draft Home card)', () => {
   assertEquals(TIPS.weekWindow.text, "Your week runs Monday's open to Friday's close. Best performance wins.");
   const card = code(SOURCES['components/home/PreDraftCard.tsx']);
-  assert(card.includes('<FirstTimeTip tip="weekWindow" />'));
-  assert(code(SOURCES['components/shell/FirstTimeTip.tsx']).includes('dismissTip(tip)'), 'dismiss acts');
+  assert(!card.includes('FirstTimeTip'), 'the week line moved into the walkthrough: it is not drawn on Home any more');
 });
 
 // ── No-league state on every tab ─────────────────────────────────────────────────
@@ -456,14 +454,13 @@ Deno.test('a full league: Join keys the line on a pending invite, and the post-j
 
 // ── Large text: nothing the person must read is clipped or turned into a column of words ──
 
-Deno.test('large text: the suggested name is FITTED (system size, shrunk only as needed, 22pt floor); the tip and the notice are capped', () => {
+Deno.test('large text: the suggested name is FITTED (system size, shrunk only as needed, 22pt floor); the notice is capped', () => {
   const picker = code(SOURCES['components/shell/UsernamePicker.tsx']);
   assert(picker.includes('inputFontSize={suggestedFit}') && picker.includes('fittedFontSize(systemSize, tagWidth, fieldWidth)'));
   assert(!picker.includes('SUGGESTED_NAME_MAX_SCALE'), 'the flat cap is gone');
   // A caller's own explicit size (the fitted suggestion) still turns native scaling off; so does the scale-aware size the remount
   // fix gives every other field (input-remount-key.test.ts), and the caller's wins over it.
   assert(code(SOURCES['components/shell/Field.tsx']).includes('allowFontScaling={inputFontSize || font ? false : undefined}'));
-  assert(code(SOURCES['components/shell/FirstTimeTip.tsx']).includes('maxFontSizeMultiplier={TIP_MAX_SCALE}'));
   assert(code(SOURCES['components/shell/ConfirmedEmailNotice.tsx']).includes('maxFontSizeMultiplier={NOTICE_MAX_SCALE}'));
 });
 
@@ -558,34 +555,18 @@ Deno.test('gate 5: the arrival\'s display lines push out a lone last word ("leag
 
 // ── The draft-room first-time tip (the Planner, 2026-10-15) ──────────────────────
 
-Deno.test('draft-room tip: the Planner\'s words verbatim, in the copy constants, with its own storage key', () => {
+Deno.test('draft-room tip: the Planner\'s words verbatim, now page 2 of the draft room\'s walkthrough', () => {
   assertEquals(TIPS.outOfTime.text, "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.");
-  assert((TIPS.outOfTime.key as string) !== (TIPS.weekWindow.key as string) && /^sp\.tip\.[a-z-]+\.v1$/.test(TIPS.outOfTime.key), 'one flag per device, separate from the Home tip');
 });
 
-Deno.test('draft-room tip: shown once, dismissed on tap, never re-shown after a relaunch (the stored flag decides)', () => {
-  assertEquals(tipVisible(null), true, 'first time in any room: shown');
-  assertEquals(tipVisible('1'), false, 'dismissed (tap or first pick) and stored: gone');
+Deno.test('draft-room tip: shown once; the stored flag decides (a failed read never nags)', () => {
+  assertEquals(tipVisible(null), true, 'first time: shown');
+  assertEquals(tipVisible('1'), false, 'seen and stored: gone');
   assertEquals(tipVisible(undefined), false, 'not read yet: never flashed');
   assertEquals(tipVisible('error'), false, 'a failed read never nags');
-  const tip = code(SOURCES['components/shell/FirstTimeTip.tsx']);
-  assert(tip.includes('dismissTip(tip)'), 'the tap dismisses through the same store as the Home tip');
-  const store = code(SOURCES['lib/shell/firstTimeTip.ts']);
-  assert(store.includes("AsyncStorage.setItem(key, '1')") && store.includes('AsyncStorage.getItem(key)'), 'persisted: a relaunch reads the flag');
 });
 
-Deno.test('draft-room tip: dismissed on the first pick (a manual pick or the auto-pick made for them)', () => {
-  assertEquals([dismissesOnFirstPick(0), dismissesOnFirstPick(1), dismissesOnFirstPick(7)], [false, true, true]);
+Deno.test('draft-room tip: no longer a line above the board, and nothing dismisses it on a pick (the walkthrough replaced it)', () => {
   const room = code(SOURCES['components/game/DraftRoom.tsx']);
-  assert(room.includes("if (dismissesOnFirstPick(picksMade)) dismissTip('outOfTime');"), 'a recorded pick of theirs ends it');
-  const draft = room.slice(room.indexOf('const draft = async'), room.indexOf('if (room.status === \'error\')'));
-  assert(draft.includes("dismissTip('outOfTime');"), 'a successful manual pick ends it at once');
-  assert(draft.indexOf("dismissTip('outOfTime')") > draft.indexOf('r.reason !== null'), 'a refused pick does not');
-});
-
-Deno.test('draft-room tip: above the board, the same primitive as Home, for everyone (no commissioner case)', () => {
-  const room = code(SOURCES['components/game/DraftRoom.tsx']);
-  const stack = room.slice(room.indexOf('<View style={styles.stack}>'));
-  assert(stack.indexOf('<FirstTimeTip tip="outOfTime" />') > -1 && stack.indexOf('<FirstTimeTip tip="outOfTime" />') < stack.indexOf('<Card style={[styles.card'), 'first in the stack, above the clock card and the board');
-  assert(!/isCommissioner[^\n]*FirstTimeTip|FirstTimeTip[^\n]*isCommissioner/.test(room), 'no special case for a commissioner');
+  assert(!room.includes('FirstTimeTip') && !room.includes('dismissTip') && !room.includes('dismissesOnFirstPick'));
 });

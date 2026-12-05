@@ -12,6 +12,8 @@ import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
 import { LeagueListGate } from '@/components/shell/NoLeagueState';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
+import { useStockSheet } from '@/components/money/MoneyHost';
+import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { Scoreboard } from '@/components/sp/gn';
 import { type ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
 import { MatchupRoster, type RosterLedger } from '@/components/game/MatchupRoster';
@@ -132,10 +134,17 @@ function MatchupScreen() {
   // A league without weeks (Duration) has no matchups: the tab draws nothing under its header
   // (no switch, no "$0.00" vs "$0.00", no "Starts …", no recap), with nothing in its place.
   const blank = knownWithoutWeeks(activeLeague);
+  // First visit (plan 2026-12-01): once the scores have loaded. A league without weeks has no matchup to explain: no walkthrough, no "i".
+  // Never over the roster's player card (it reports) or the Sell sheet (MoneyHost's, app-wide): the same sources as Portfolio's.
+  const card = useReportedGates({ busy: false });
+  const { report } = card;
+  const onCardBusy = useCallback((busy: boolean) => report({ busy }), [report]);
+  const sheetOpen = useStockSheet().symbol !== null;
+  const walkthrough = useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Matchup" showAvatar />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}>
+      <BarsRefresh onRefresh={onRefresh} header={<ShellHeader title="Matchup" showAvatar info={blank ? undefined : walkthrough.info} />} contentContainerStyle={{ paddingHorizontal: space[6], paddingBottom: space[9], gap: space[5] }}>
         {m.derived && !blank ? (
           <SegmentedControl
             options={[{ label: 'My matchup', value: 'mine' }, { label: 'All matchups', value: 'all' }]}
@@ -150,9 +159,10 @@ function MatchupScreen() {
         ) : (
           // S-4: keyed by league, so a league switch mounts a fresh scoreboard and roster
           // instead of rolling league A's into league B's (Home's H5, HomeLeagueTransition).
-          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={m.derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} />
+          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={m.derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
         )}
       </BarsRefresh>
+      {walkthrough.popup}
     </View>
   );
 }
@@ -202,9 +212,11 @@ interface BodyProps {
   ledgers: { me: RosterLedger; opp: RosterLedger } | null;
   /** The finished week's stored reason (useFinalOutcome); undefined = not read / not recorded. */
   outcome?: RecordedOutcome;
+  /** The roster's player card is up (the walkthrough waits for it). */
+  onCardBusy: (busy: boolean) => void;
 }
 
-function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLines, roster, orderAsOf, ledgers, outcome }: BodyProps) {
+function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLines, roster, orderAsOf, ledgers, outcome, onCardBusy }: BodyProps) {
   const { user } = useAuth();
   const router = useRouter();
   // The scoreboard's avatar + name open that manager's team (the opponent's, read-only) or,
@@ -270,6 +282,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
             orderAsOf={orderAsOf}
             seamResumesAt={phase?.kind === 'live_closed' ? phase.resumesAt : null}
             seamMarketOpen={false}
+            onCardBusy={onCardBusy}
           />
         ) : null}
       </View>
@@ -352,6 +365,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
           orderAsOf={orderAsOf}
           seamResumesAt={phase?.kind === 'live_closed' ? phase.resumesAt : null}
           seamMarketOpen={view.kind === 'scoreboard' && !view.closed}
+          onCardBusy={onCardBusy}
         />
       ) : null}
     </View>

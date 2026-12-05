@@ -113,6 +113,59 @@ export function aboutLabel(title: string): string {
 export const CLOSE_LABEL = 'Close';
 export const PAGES = 2;
 
+/**
+ * How tall the pager is, from how tall the page showing is and how much room the screen leaves it (the card's maximum
+ * height, less the dots). The card FITS ITS CONTENT at every text size and scrolls only when a page is longer than the
+ * room (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"; the old large-text branch pinned the card to
+ * the bottom of the screen, so a short page sat in a tall empty card). `height` is null until a page has been measured
+ * (let it size itself; the card's maximum height still holds).
+ */
+export function popupFit({ pageHeight, available }: { pageHeight: number | undefined; available: number }): { height: number | null; scrolls: boolean } {
+  if (!(typeof pageHeight === 'number' && pageHeight > 0) || !Number.isFinite(pageHeight)) return { height: null, scrolls: false };
+  if (!(available > 0) || !Number.isFinite(available)) return { height: pageHeight, scrolls: false };
+  // A rounding pixel of overflow is not worth a scroll.
+  if (pageHeight <= available + 1) return { height: pageHeight, scrolls: false };
+  return { height: available, scrolls: true };
+}
+
+/**
+ * Whether a page that has just appeared (the popup opening, or a turn to it) flashes its scroll indicator: exactly when it is
+ * longer than the room, i.e. when it scrolls (popupFit). That is the native signal that there is more below (DL verdict on #667,
+ * 2026-12-05: at AX5 nothing said a page scrolled). A page that fits flashes nothing; an unmeasured page (the first frame) flashes
+ * nothing yet, and the flash comes the moment its height is known.
+ */
+export function arrivalCue({ pageHeight, available }: { pageHeight: number | undefined; available: number }): { flash: boolean } {
+  return { flash: popupFit({ pageHeight, available }).scrolls };
+}
+
+/**
+ * How long after the cue the indicator is flashed, in ms: the card's fade-in and a page's slide are both under this. A flash sent in
+ * the same commit that gives the page its bound reaches the native scroll view before it has anything to scroll, and shows nothing
+ * (the first re-shoot of #667 recorded no flash on open). It must stay short enough to read as part of the arrival.
+ */
+export const FLASH_DELAY_MS = 450;
+
+/**
+ * The pages to put back at their top while another page shows (1-based, in order): every page but `showing`. Each page is its
+ * own vertical scroll view, so a page scrolled down on a visit would otherwise come back at that offset; a page always begins at
+ * its top, never at where a page (or its own last visit) left off. Done when a turn starts, while the pages that are not showing
+ * are off screen, so nothing snaps in view.
+ */
+export function pagesToRewind(showing: number, total: number): number[] {
+  const n = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  return Array.from({ length: n }, (_, i) => i + 1).filter((p) => p !== showing);
+}
+
+/**
+ * The room a page has inside the card: the card's maximum height, less the PINNED header (the title row, which no longer scrolls
+ * with the page: DL verdict on #667, 2026-12-05, "the text runs under the x" at AX5) and the dots. An unmeasured header (0 on the
+ * first frame) takes nothing off; the next layout corrects it. Header + page + dots therefore never exceed `maxCard`.
+ */
+export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; headerHeight: number; dotsRow: number }): number {
+  const header = Number.isFinite(headerHeight) && headerHeight > 0 ? headerHeight : 0;
+  return maxCard - header - dotsRow;
+}
+
 /** The page dots' VoiceOver label: "Page 1 of 2" (a swipe up or down turns the page). */
 export function pageLabel(page: number, total: number = PAGES): string {
   return `Page ${page} of ${total}`;
