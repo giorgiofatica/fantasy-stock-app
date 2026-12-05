@@ -28,6 +28,10 @@ Deno.test('1. Equal stakes: a preview that could not be read is NOT "no freed sl
   assertEquals(readPaying({ stakeMode: 'budget_cap', sources: [] }), { kind: 'failed' }, 'an answer for another stake mode says nothing about this one');
   assertEquals(readPaying({ stakeMode: null, sources: [] }), { kind: 'failed' });
   assertEquals(readPaying({ stakeMode: 'fixed_notional', sources: [] }), { kind: 'none' }, 'an ANSWERED empty list is none open');
+  // A non-empty list whose oldest source cannot be read is NOT "none": that would offer a drop over a freed slot that may well pay.
+  for (const bad of [{ symbol: 'TSLA', amount: Number.NaN }, { symbol: 'TSLA', amount: Infinity }, { symbol: '', amount: 10 }]) {
+    assertEquals(readPaying({ stakeMode: 'fixed_notional', sources: [bad, { symbol: 'KO', amount: 1 }] }), { kind: 'failed' }, JSON.stringify(bad));
+  }
   assertEquals(readPaying({ stakeMode: 'fixed_notional', sources: [{ symbol: 'jpm', amount: 2012.4 }, { symbol: 'KO', amount: 1 }] }), { kind: 'slot', slot: { symbol: 'JPM', amount: 2012.4 } });
 
   const eq: EligibleInput = { mode: 'open', stakeMode: 'fixed_notional', holdings: held, rosterFull: false, freedSlotOpen: false };

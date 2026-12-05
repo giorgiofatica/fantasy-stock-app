@@ -2,54 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d69eb5ab66581373debd67132d60394aa5fa32c1",
-    "commitShort": "d69eb5ab",
+    "commit": "581604a23e3c009f0c854dcb34b2afff5e795e99",
+    "commitShort": "581604a2",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ActivityList.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/money/ClaimComposer.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/activity/activity.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/claimsStore.ts"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/lib/claims/composer.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/claims/useClaims.ts"
-      },
-      {
-        "code": "??",
         "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-paying-slot.test.ts"
       }
     ],
-    "timestamp": "2026-12-05T14:27:34Z",
+    "timestamp": "2026-12-05T14:29:44Z",
     "sourceHash": "sha256:ea90090b332e867be7c6e1e36083a34be6ef70ab5783d7bf8cb75c398170aa58",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -57,7 +25,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 41.9,
+    "ageHours": 42,
     "ageDays": 1.7,
     "staleAfterDays": 14,
     "stale": false,

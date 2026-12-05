@@ -182,8 +182,11 @@ export type PayingRead = { kind: 'slot'; slot: PayingSlot } | { kind: 'none' } |
 
 export function readPaying(preview: { stakeMode: string | null; sources: readonly { symbol: string; amount: number }[] } | null | undefined): PayingRead {
   if (!preview || preview.stakeMode !== 'fixed_notional') return { kind: 'failed' };
+  // Only an ANSWERED empty list is "none open". A list whose oldest source has no usable symbol or amount is an answer that cannot be
+  // read: not known, never "none" (that would offer a drop, sold for nothing).
+  if (preview.sources.length === 0) return { kind: 'none' };
   const slot = payingSlot(preview.sources);
-  return slot ? { kind: 'slot', slot } : { kind: 'none' };
+  return slot ? { kind: 'slot', slot } : { kind: 'failed' };
 }
 
 /** What `place_claim`'s p_sell_symbol is: a drop names its stock; "no list" names none (the server pays from the open spot, the free slot, or the oldest freed slot). */
