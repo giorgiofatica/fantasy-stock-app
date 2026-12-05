@@ -5,7 +5,9 @@
 //  - Shown ONCE per format on this phone, like the tips (an AsyncStorage flag per key, read once into a tiny external store, so a
 //    mark-as-seen reaches every screen at once). A failed read shows NOTHING, never a repeat: never nag because storage failed.
 //  - It is marked seen the moment it OPENS (by itself or by the "i"), not when it closes, so a kill mid-walkthrough never repeats it.
-//  - The version needs a tier league's slots read (does any slot take one category?); until that read answers, nothing opens by itself.
+//  - The version needs a tier league's slots read (does any slot take one category?); until that read answers, nothing opens by itself
+//    and the "i" waits too (a tap marks the version it opens as seen, so it can only open the final one). The read is made again each
+//    time the screen comes back into focus (League settings can change the slots in between).
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useIsFocused } from '@react-navigation/native';
@@ -19,10 +21,11 @@ import {
   WALKTHROUGH_TITLE,
   needsSlotRead,
   pickWalkthroughVersion,
+  settleStored,
+  slotReadWanted,
   walkthroughGate,
   walkthroughKey,
   type WalkthroughScreen,
-  type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
 
 // ── The stored flags: one tiny external store per key, read once ──────────────────────────────────────────────
@@ -38,8 +41,9 @@ function load(key: string): void {
   if (values.has(key)) return;
   values.set(key, undefined);
   AsyncStorage.getItem(key)
-    .then((v) => values.set(key, v))
-    .catch(() => values.set(key, 'error'))
+    // A "seen" made while the read was out (the "i") wins over whatever the read finds, success or failure.
+    .then((v) => values.set(key, settleStored(values.get(key), v)))
+    .catch(() => values.set(key, settleStored(values.get(key), 'error')))
     .finally(emit);
 }
 
@@ -51,11 +55,14 @@ function markSeen(key: string): void {
 
 // ── Does any slot of this league take only one category? ──────────────────────────────────────────────────────
 /** true / false once read; null while it has not been (or the read failed: then nothing opens by itself). Only asked for a tier
- * league's Stocks and draft room (`enabled`); every other format answers false at once. */
-function useHasCategorySlots(leagueId: string | null, enabled: boolean): boolean | null {
+ * league's Stocks and draft room (`enabled`); every other format answers false at once. The read lives only while the screen is
+ * on screen (`focused`): League settings can change the slots from another screen while this one stays mounted, so leaving drops
+ * the answer and coming back asks again (null until it answers: no version is picked from a read made before the change). */
+function useHasCategorySlots(leagueId: string | null, enabled: boolean, focused: boolean): boolean | null {
   const [read, setRead] = useState<{ leagueId: string; has: boolean } | null>(null);
+  const wanted = slotReadWanted(enabled, focused);
   useEffect(() => {
-    if (!enabled || !leagueId) return;
+    if (!wanted || !leagueId) return;
     let live = true;
     supabase
       .from('league_draft_slots')
@@ -69,8 +76,9 @@ function useHasCategorySlots(leagueId: string | null, enabled: boolean): boolean
       }, () => {});
     return () => {
       live = false;
+      setRead(null);
     };
-  }, [leagueId, enabled]);
+  }, [leagueId, wanted]);
   if (!enabled) return false;
   return read && read.leagueId === leagueId ? read.has : null;
 }
@@ -88,15 +96,13 @@ export interface WalkthroughGates {
 export function useWalkthrough(screen: WalkthroughScreen, { loaded, busy = false, myTurn = false }: WalkthroughGates) {
   const { activeLeague } = useLeagueContext();
   const stakeMode = activeLeague?.stake_mode ?? null;
-  const hasCategorySlots = useHasCategorySlots(activeLeague?.id ?? null, needsSlotRead(screen, stakeMode));
+  const focused = useIsFocused();
+  const hasCategorySlots = useHasCategorySlots(activeLeague?.id ?? null, needsSlotRead(screen, stakeMode), focused);
   const version = pickWalkthroughVersion(screen, { stakeMode, hasCategorySlots });
-  // The "i" is there for any league whose format we know: while a tier league's slots are unread it opens the plain tier version.
-  const buttonVersion: WalkthroughVersion | null = version ?? (stakeMode === 'price_tiers' ? 'tiers' : null);
 
   const key = version ? walkthroughKey(screen, version) : null;
   if (key) load(key);
   const stored = useSyncExternalStore(subscribe, () => (key ? values.get(key) : undefined));
-  const focused = useIsFocused();
   const { openWalkthrough, popup, visible } = useInfoPopup();
 
   const gate = walkthroughGate({ stored, version, loaded, focused, busy: busy || visible, myTurn });
@@ -106,12 +112,14 @@ export function useWalkthrough(screen: WalkthroughScreen, { loaded, busy = false
     openWalkthrough(screen, version);
   }, [gate, key, version, screen, openWalkthrough]);
 
-  const info = buttonVersion
+  // The "i" waits for the same version the gate does: a tap marks the version it OPENS as seen, so it must be the final one
+  // (never the plain tier pages for a category-slot league whose read is still out, which would leave its own version unseen).
+  const info = version
     ? {
         title: WALKTHROUGH_TITLE[screen],
         onOpen: () => {
-          markSeen(walkthroughKey(screen, buttonVersion));
-          openWalkthrough(screen, buttonVersion);
+          markSeen(walkthroughKey(screen, version));
+          openWalkthrough(screen, version);
         },
       }
     : undefined;

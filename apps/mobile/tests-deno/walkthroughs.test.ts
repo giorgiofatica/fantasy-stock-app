@@ -31,6 +31,8 @@ import {
   needsSlotRead,
   pickWalkthroughVersion,
   pictureInfo,
+  settleStored,
+  slotReadWanted,
   walkthroughGate,
   walkthroughKey,
   walkthroughPages,
@@ -313,12 +315,47 @@ Deno.test('the draft room waits until your pick is in: your turn blocks, and it 
 Deno.test('hook: marks seen the moment it opens (by itself or by the "i"), reads once, and a failed read stores "error"', () => {
   const src = code(SOURCES['lib/game/useWalkthrough.ts']);
   assert(src.indexOf('markSeen(key);') > -1 && src.indexOf('markSeen(key);') < src.indexOf('openWalkthrough(screen, version);'), 'marked seen before it opens');
-  assert(/markSeen\(walkthroughKey\(screen, buttonVersion\)\);\s*openWalkthrough\(screen, buttonVersion\);/.test(src), 'the "i" marks it seen too');
-  assert(src.includes("AsyncStorage.getItem(key)") && src.includes(".catch(() => values.set(key, 'error'))"), 'a failed read stores "error"');
+  assert(/markSeen\(walkthroughKey\(screen, version\)\);\s*openWalkthrough\(screen, version\);/.test(src), 'the "i" marks it seen too');
+  assert(src.includes("AsyncStorage.getItem(key)") && src.includes(".catch(() => values.set(key, settleStored(values.get(key), 'error')))"), 'a failed read stores "error"');
   assert(src.includes("AsyncStorage.setItem(key, '1')"), 'persisted: a relaunch reads the flag');
   assert(src.includes('if (values.has(key)) return;'), 'read once per key');
   assert(src.includes('useIsFocused()') && src.includes('busy: busy || visible'), 'tab focus and the popup already being up both hold it back');
   assert(src.includes("{ data, error }") && src.includes('!error'), 'the slot read checks its resolved { error } (a Postgres error does not throw)');
+});
+
+// Copilot's first review of #667 (2026-12-05), findings 2, 3 and 4.
+
+Deno.test('a "seen" made before the first read answers is final: a late null or error never undoes it (the popup would open again)', () => {
+  for (const answer of [null, 'error', '1'] as TipStored[]) assertEquals(settleStored('1', answer), '1', `answer ${answer}`);
+  // Nothing marked yet: the phone's answer stands, exactly as it was.
+  for (const answer of [null, 'error', '1'] as TipStored[]) assertEquals(settleStored(undefined, answer), answer, `answer ${answer}`);
+  const src = code(SOURCES['lib/game/useWalkthrough.ts']);
+  assert(src.includes('.then((v) => values.set(key, settleStored(values.get(key), v)))'), 'the read\'s success handler settles through settleStored');
+  assert(src.includes(".catch(() => values.set(key, settleStored(values.get(key), 'error')))"), 'and so does its failure handler');
+});
+
+Deno.test('the slot read runs only while the screen is on screen, and is dropped on leaving so it is asked again on return', () => {
+  assertEquals(slotReadWanted(true, true), true);
+  assertEquals(slotReadWanted(true, false), false, 'League settings is open over it: no read');
+  assertEquals(slotReadWanted(false, true), false, 'not a tier league\'s Stocks or draft room');
+  assertEquals(slotReadWanted(false, false), false);
+  const src = code(SOURCES['lib/game/useWalkthrough.ts']);
+  const hook = src.slice(src.indexOf('function useHasCategorySlots'), src.indexOf('export interface WalkthroughGates'));
+  assert(hook.includes('slotReadWanted(enabled, focused)') && hook.includes('}, [leagueId, wanted]);'), 'the effect re-runs whenever the read becomes wanted or unwanted');
+  assert(/return \(\) => \{\s*live = false;\s*setRead\(null\);\s*\};/.test(hook), 'leaving drops the answer: no version is picked from a read made before the slots changed');
+  assert(src.indexOf('const focused = useIsFocused();') < src.indexOf('useHasCategorySlots(activeLeague'), 'focus is known before the read is asked for');
+  assert(src.includes('useHasCategorySlots(activeLeague?.id ?? null, needsSlotRead(screen, stakeMode), focused)'));
+});
+
+Deno.test('the "i" waits for the final version: never the plain tier pages for a tier league whose slots are still unread', () => {
+  // The picker is unsure until the slots are read, so a hook whose "i" needs `version` has no "i" in that window.
+  for (const screen of ['stocks', 'draft'] as const) {
+    assertEquals(pickWalkthroughVersion(screen, { stakeMode: 'price_tiers', hasCategorySlots: null }), null);
+  }
+  const src = code(SOURCES['lib/game/useWalkthrough.ts']);
+  assertFalse(src.includes('buttonVersion'), 'no separate button version');
+  assertFalse(/\?\s*'tiers'\s*:\s*null/.test(src), 'no fallback to the tier version while unread');
+  assert(/const info = version\s*\?/.test(src), 'the "i" exists exactly when the gate\'s own version is known');
 });
 
 Deno.test('the "i" is on Stocks, Matchup, Portfolio and the draft room ONLY; Home and the League tab have none', () => {

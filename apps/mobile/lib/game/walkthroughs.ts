@@ -173,6 +173,23 @@ export function needsSlotRead(screen: WalkthroughScreen, stakeMode: string | nul
   return stakeMode === 'price_tiers' && (screen === 'stocks' || screen === 'draft');
 }
 
+/**
+ * Whether the slot read should be running right now: only for a tier league's Stocks and draft room (`needsSlotRead`) AND only
+ * while the screen is on screen. A League settings change happens on another screen, so the read is dropped when this one loses
+ * focus and asked again when it comes back: the version is never picked from a read made before the slots changed.
+ */
+export function slotReadWanted(needed: boolean, focused: boolean): boolean {
+  return needed && focused;
+}
+
+/**
+ * What the stored flag becomes when the phone's answer arrives. A "seen" the manager already made on this run (the "i" tapped
+ * before the first read came back) is final: a late read of `null` must not undo it, or closing the popup would open it again.
+ */
+export function settleStored(current: TipStored, answer: TipStored): TipStored {
+  return current === '1' ? '1' : answer;
+}
+
 /** The pages of a version, or [] when the pair does not exist (Matchup has 'all' only; Portfolio has no 'tiers-cat'). */
 export function walkthroughPages(screen: WalkthroughScreen, version: WalkthroughVersion | null): readonly WalkthroughPage[] {
   if (version === null) return [];
