@@ -42,6 +42,8 @@ export type { PreviewResult } from './previewAnswer';
  * sheet / the "+" reach a clean buy review. Without it the seam league has every slot held and no proceeds. */
 const STOCKS_FIXTURE_KNOB = SEAM_ON ? process.env.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;
 const SEAM_PROCEEDS = parseStocksKnob(STOCKS_FIXTURE_KNOB).proceeds;
+/** DEV capture only (EXPO_PUBLIC_STOCKS_FIXTURE=proceeds,proceedsmany): THREE freed slots, oldest first, so the claim composer's paying-slot row shows the oldest of several. */
+const SEAM_PROCEEDS_MANY = (STOCKS_FIXTURE_KNOB ?? '').split(',').some((s) => s.trim().toLowerCase() === 'proceedsmany');
 
 /** The preview, with the one refusal the app words kept apart (previewAnswer.ts): a stock the buy would refuse as
  * not_draftable. The buy sheet's check uses this; every other caller wants fetchPreview. */
@@ -63,7 +65,7 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
       stake: null,
       unfilledSlots: 0,
       sources: stakeMode === 'fixed_notional'
-        ? (SEAM_PROCEEDS ? [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }] : sales.map((x, i) => ({ trade_id: `seam-sale-${i}`, symbol: x.symbol, amount: x.amount })))
+        ? (SEAM_PROCEEDS ? (SEAM_PROCEEDS_MANY ? [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }, { trade_id: 'seam-sale-proceeds-2', symbol: 'KO', amount: 1987.65 }, { trade_id: 'seam-sale-proceeds-3', symbol: 'PFE', amount: 2104.1 }] : [{ trade_id: 'seam-sale-proceeds', symbol: 'JPM', amount: 2012.4 }]) : sales.map((x, i) => ({ trade_id: `seam-sale-${i}`, symbol: x.symbol, amount: x.amount })))
         : [],
       slots: [],
       ...('price' in body && body.price != null ? { wouldFill: flex, openSlots: [] } : {}),

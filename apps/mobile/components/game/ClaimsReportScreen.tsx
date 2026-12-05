@@ -116,8 +116,13 @@ export function ClaimsReportScreen() {
         <View style={styles.side}>
           <BackControl label={BACK_LABEL} onPress={back} />
         </View>
-        <Text variant="headline" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.extraBold}>{CLAIM_COPY.claimsReport}</Text>
-        <View style={styles.side} />
+        <Text variant="headline" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={[styles.extraBold, styles.title]}>{CLAIM_COPY.claimsReport}</Text>
+        {/* An invisible twin of the back control, so both sides are the same natural width and the title stays centred. */}
+        <View style={styles.side} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View style={styles.hidden}>
+            <BackControl label={BACK_LABEL} onPress={back} />
+          </View>
+        </View>
       </View>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: space[9] + insets.bottom }]}>
         {day ? (
@@ -177,7 +182,9 @@ export function ClaimsReportScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   topRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], minHeight: 48 },
-  side: { flex: 1, minWidth: 0, alignItems: 'flex-start' },
+  // Each side is at least the back control's own width (never squeezed under the title at the largest text size); the title shrinks and wraps instead.
+  side: { flexGrow: 1, flexShrink: 0, flexBasis: 'auto', alignItems: 'flex-start' },
+  title: { flexShrink: 1, textAlign: 'center' },
   content: { paddingHorizontal: space[6], paddingTop: space[3], gap: space[5] },
   picker: { alignSelf: 'flex-end', minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2] },
   stack: { gap: space[4] },
