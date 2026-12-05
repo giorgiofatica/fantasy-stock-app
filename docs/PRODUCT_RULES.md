@@ -1558,6 +1558,24 @@ building anything, and don't reopen a rule without him.
     part of the hours change.
     - **Not decided by this pick:** the words and pictures for the added hours (the
       Design Lead's boards, still to be shown to him); the day of the switch.
+  - **On the longer hours, claims fill on Sunday when trading first opens** (2026-12-05;
+    typed in the Planner's chat: "claims fill sunday when trading first opens"). How he
+    came to it: shown the Design Lead's board on which day a Sunday-evening claim is
+    listed under, he asked "wont the claims fill at markets open on monday?" and then
+    "the market will open on sundays after the proposed hour change?". He was told:
+    today claims fill Monday at 9:30 AM Eastern, and that stays for as long as the app
+    is on today's hours; after the switch the week's first trading is Sunday 9:00 PM
+    Eastern (6:00 PM Pacific), while the official open stays Monday 9:30 AM Eastern, so
+    both "when trading first starts on Sunday evening" and "at the market's open on
+    Monday" were real options; and that claims waiting for Monday while trading opened
+    Sunday would let a manager buy ahead of the waiver order. Until this ruling, claims
+    at the window's first opening was the Planner's reading of his words of 2026-12-01;
+    it is now his ruling. The server work was already built this way (pull request 2 of
+    the hours work).
+    - Told to him and still owed by the Planner, in the price spec: what happens to a
+      claim on a rarely traded stock that has no live price yet at the Sunday opening.
+    - **Not decided by this ruling:** which day the Claims report lists those claims
+      under (the board's A, Sunday, or B, Monday); it is still to be asked.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a

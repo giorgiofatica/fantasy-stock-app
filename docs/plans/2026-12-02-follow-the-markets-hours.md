@@ -145,6 +145,11 @@ only while the market is closed. So under `extended`:
 - It is processed at the next opening of the trading window, in waiver order, as now.
 - The 10-minute hold on live trading follows that opening.
 
+**Ruled by him directly, 2026-12-05:** "claims fill sunday when trading first opens". He
+was told the official open stays Monday 9:30 AM Eastern and that claims could wait for it;
+he picked the first trading of the week. The lines above were the Planner's reading until
+then. Still owed in the price spec: a claim on a stock with no live price at that opening.
+
 The words on screens that name 9:30 ("fills Mon 9:30 AM ET", "Opens Mon 9:30 AM ET") come
 from the server's next-open time, so they must be checked rather than assumed (workstream
 1).
