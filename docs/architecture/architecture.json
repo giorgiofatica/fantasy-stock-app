@@ -2,26 +2,62 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "47fc4bd6f605571e5a3b6c949b08d238aee02622",
-    "commitShort": "47fc4bd6",
+    "commit": "d69eb5ab66581373debd67132d60394aa5fa32c1",
+    "commitShort": "d69eb5ab",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
+        "path": "apps/mobile/components/game/ActivityList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/activity/activity.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/claimsStore.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/composer.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/useClaims.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-paying-slot.test.ts"
       }
     ],
-    "timestamp": "2026-12-05T14:02:52Z",
-    "sourceHash": "sha256:a3940a4f077f20136a784c8e6d2be6b4c1ecc051c6dd5385a4846284af351eb2",
+    "timestamp": "2026-12-05T14:27:34Z",
+    "sourceHash": "sha256:ea90090b332e867be7c6e1e36083a34be6ef70ab5783d7bf8cb75c398170aa58",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 41.5,
+    "ageHours": 41.9,
     "ageDays": 1.7,
     "staleAfterDays": 14,
     "stale": false,
@@ -27607,7 +27643,7 @@
         "price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:50"
+        "apps/mobile/lib/claims/useClaims.ts:67"
       ],
       "via": [
         "readSlotRules"
@@ -27625,7 +27661,7 @@
         "user_id, position"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:67"
+        "apps/mobile/lib/claims/useClaims.ts:84"
       ],
       "via": [
         "readWaiverOrder"
@@ -33020,8 +33056,8 @@
       "apps/mobile/lib/claims/claimsApi.ts:26 -> claims.select",
       "apps/mobile/lib/claims/claimsApi.ts:32 -> waiver_order.select",
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
-      "apps/mobile/lib/claims/useClaims.ts:50 -> league_draft_slots.select (via readSlotRules)",
-      "apps/mobile/lib/claims/useClaims.ts:67 -> waiver_order.select (via readWaiverOrder)",
+      "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
+      "apps/mobile/lib/claims/useClaims.ts:84 -> waiver_order.select (via readWaiverOrder)",
       "apps/mobile/lib/game/seamCalls.ts:150 -> leagues.update",
       "apps/mobile/lib/game/seamCalls.ts:184 -> leagues.insert",
       "apps/mobile/lib/game/seamCalls.ts:190 -> league_members.insert",

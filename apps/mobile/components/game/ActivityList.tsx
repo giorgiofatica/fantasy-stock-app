@@ -2,8 +2,9 @@
 /**
  * ActivityList: League › Activity (board #call-league-activity, A; Giorgio 2026-11-23). The "Claims report" row, then every buy and
  * sell in the league, newest first, under its day; draft picks are left out by the server. A buy and a sale by one manager in the same
- * minute share a card. Nothing here says anything about a claim that did not go through, or one still pending. Empty: "No buys or sells
- * yet." More rows load as the page nears its foot.
+ * minute share a card. Nothing here says anything about a claim that did not go through, or one still pending. Empty: the row still sits at
+ * the top ("A row at its top", PRODUCT_RULES 2026-11-23: the report opens from it whatever Activity holds) and "No buys or sells yet." is under
+ * it. More rows load as the page nears its foot.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -54,13 +55,6 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
       </View>
     );
   }
-  if (state === 'none') {
-    return (
-      <View style={styles.empty} testID="activity-empty">
-        <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noBuysOrSells}</Text>
-      </View>
-    );
-  }
   return (
     <View style={styles.stack}>
       <Pressable
@@ -74,6 +68,11 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
         <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={[styles.grow, styles.extraBold]}>{CLAIM_COPY.claimsReport}</Text>
         <Icon name="chevronRight" size="callout" tone="text2" />
       </Pressable>
+      {state === 'none' ? (
+        <View style={styles.empty} testID="activity-empty">
+          <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noBuysOrSells}</Text>
+        </View>
+      ) : null}
       {groupActivity(activity.rows).map((day) => (
         <View key={day.date || 'no-date'} style={styles.day}>
           {day.label ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.dayLabel}>{day.label}</Text> : null}
@@ -94,7 +93,7 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
           <Skeleton height={72} borderRadius={12} />
         ) : null}
       </View>
-      {!activity.hasMore ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text> : null}
+      {!activity.hasMore && state !== 'none' ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text> : null}
     </View>
   );
 }

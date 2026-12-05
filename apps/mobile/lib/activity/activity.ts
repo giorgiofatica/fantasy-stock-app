@@ -202,6 +202,11 @@ export function otherReportDays(days: readonly string[], shown: string | null): 
   return days.filter((d) => d !== shown);
 }
 
+/** The room the open day card has below its top edge: the window's height, less its top, less the bottom inset and a margin. Never below `min`. */
+export function dayCardMaxHeight(windowHeight: number, top: number, bottomInset: number, margin: number, min: number): number {
+  return Math.max(min, windowHeight - Math.max(0, top) - bottomInset - margin);
+}
+
 /** The day the report shows: the picked one while the server still lists it, else the newest; null with no days. */
 export function reportDay(days: readonly string[], picked: string | null): string | null {
   return picked && days.includes(picked) ? picked : (days[0] ?? null);

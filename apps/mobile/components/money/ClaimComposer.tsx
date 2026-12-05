@@ -36,7 +36,7 @@ import { space } from '@/constants/tokens';
 import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { dropsThatCover } from '@/lib/claims/coverage';
-import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, payingSlot, sellSymbolOf, type ClaimFunding, type PayingSlot } from '@/lib/claims/composer';
+import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, readPaying, sellSymbolOf, type ClaimFunding, type PayingRead } from '@/lib/claims/composer';
 import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { formatMoney } from '@/components/sp/logic/money';
@@ -77,19 +77,26 @@ export interface ClaimComposerProps {
 export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stakeMode, holdings, names, rosterFull, budget, rows, price, onClose }: ClaimComposerProps) {
   const { colors } = useTheme();
   // Equal stakes (fixed_notional): the slot that pays, if any freed slot is open: no drop is needed and the server pays from the OLDEST (the preview's
-  // first source). undefined = reading, null = none open.
-  const [paying, setPaying] = useState<PayingSlot | null | undefined>(stakeMode === 'fixed_notional' ? undefined : null);
-  const freedSlotOpen = paying === undefined ? undefined : paying !== null;
+  // first source). undefined = reading; 'none' = no slot open (the drops show); 'failed' = the preview could not be read, so what pays is NOT KNOWN: nothing
+  // is offered and Try again asks again (a failed read is never "no freed slot": that would offer a drop, sold for nothing).
+  const [paying, setPaying] = useState<PayingRead | undefined>(undefined);
+  const [payingTries, setPayingTries] = useState(0);
+  const equal = stakeMode === 'fixed_notional';
+  const freedSlotOpen = !equal ? false : paying === undefined ? undefined : paying.kind === 'failed' ? null : paying.kind === 'slot';
+  const slotRead = paying?.kind === 'slot' ? paying.slot : null;
   useEffect(() => {
-    if (stakeMode !== 'fixed_notional') return;
+    if (!equal) return;
     let live = true;
+    setPaying(undefined);
     void fetchPreview(previewBody(leagueId)).then((p) => {
-      if (live) setPaying(p && p.stakeMode === 'fixed_notional' ? payingSlot(p.sources) : null);
+      if (live) setPaying(readPaying(p));
     });
     return () => {
       live = false;
     };
-  }, [leagueId, stakeMode]);
+  }, [leagueId, equal, payingTries]);
+  const fundingUnknown = freedSlotOpen === null;
+  const retryPaying = () => setPayingTries((n) => n + 1);
 
   // The server's answers (sale_fit, budget_fit), judged at the last close and never a guarantee. Not asked until SERVER_FIT_LIVE.
   const [fitState, setFitState] = useState<FitState>(emptyFit);
@@ -112,7 +119,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   // Try again after a failed sale_fit: reopens the question and asks it again.
   const [fitTries, setFitTries] = useState(0);
   const eligible = useMemo(
-    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === true, fit: fitFrom(fitState), coverage }, symbol),
+    () => eligibleSales({ mode: rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen: freedSlotOpen === undefined ? false : freedSlotOpen, fit: fitFrom(fitState), coverage }, symbol),
     [rows.mode, stakeMode, holdings, rosterFull, freedSlotOpen, fitState, coverage, symbol],
   );
   const options = eligible.kind === 'ready' ? eligible.options : [];
@@ -168,7 +175,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   const waiting =
     freedSlotOpen === undefined ||
     (SERVER_FIT_LIVE && rows.mode === 'gated' && !fitState.settled.includes(SALE_FIT_KEY)) ||
-    (SERVER_FIT_LIVE && rows.mode === 'open' && stakeMode === 'budget_cap' && !rosterFull && !fitState.settled.includes(OPEN_SPOT_KEY));
+    // A budget league with a spot open waits for "does it fit with no drop?", slotted or not: the slot and the money are separate answers.
+    (SERVER_FIT_LIVE && (rows.mode === 'open' || rows.mode === 'gated') && stakeMode === 'budget_cap' && !rosterFull && !fitState.settled.includes(OPEN_SPOT_KEY));
 
   // A tier or category league whose sale_fit came back with no answer: words and Try again, never an empty, silent composer.
   const deadEnd = fitDeadEnd({ gated: SERVER_FIT_LIVE && rows.mode === 'gated', settled: fitState.settled, hasAnswer: eligible.kind !== 'unavailable', paced: fitState.paced });
@@ -197,7 +205,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   };
 
   // "Too many tries" while the server is pacing the fit questions: the claim itself is never blocked by it.
-  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : (deadEnd?.line ?? fitState.paced));
+  const panel = refusal ?? (gate.panel === 'five_pending' ? CLAIM_COPY.fivePending : (deadEnd?.line ?? (fundingUnknown ? COPY.cantReach : fitState.paced)));
   const footer = (
     <>
       {panel ? <WarnPanel text={panel} /> : null}
@@ -205,6 +213,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
       {refusal === COPY.cantReach ? <Button label={COPY.tryAgain} variant="secondary" fullWidth disabled={sending} onPress={() => void submit()} testID="claim-composer-retry" /> : null}
       {/* The fit question failed in a tier or category league: the same line, and Try again asks it again. */}
       {deadEnd && !refusal ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={retryFit} testID="claim-composer-fit-retry" /> : null}
+      {/* Equal stakes: the preview that says what pays could not be read: the same line, and Try again reads it again. */}
+      {fundingUnknown && !deadEnd && !refusal ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={retryPaying} testID="claim-composer-paying-retry" /> : null}
       <Button label={CLAIM_COPY.claim} variant="claim" fullWidth disabled={!gate.canSubmit} status={sending ? 'loading' : 'idle'} onPress={() => void submit()} testID="claim-composer-submit" />
     </>
   );
@@ -240,15 +250,15 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
         />
 
         {/* Equal stakes with a freed slot: the slot that pays, ticked. Information, not a choice: ONE row even with several (the oldest), its cash as recorded. */}
-        {!waiting && eligible.kind === 'direct' && paying ? (
+        {!waiting && eligible.kind === 'direct' && slotRead ? (
           <View style={styles.payGap}>
             <Line
               mark="pay"
-              lead={<View style={[styles.lead, styles.dashed, { borderColor: colors.borderStrong }]}><Text variant="caption" tone="secondary" allowFontScaling={false} style={styles.leadText}>{paying.symbol}</Text></View>}
-              title={CLAIM_COPY.freedSlot(paying.symbol)}
+              lead={<View style={[styles.lead, styles.dashed, { borderColor: colors.borderStrong }]}><Text variant="caption" tone="secondary" allowFontScaling={false} style={styles.leadText}>{slotRead.symbol}</Text></View>}
+              title={CLAIM_COPY.freedSlot(slotRead.symbol)}
               sub={null}
-              trailing={formatMoney(paying.amount)}
-              label={`${CLAIM_COPY.freedSlot(paying.symbol)}, ${formatMoney(paying.amount)}`}
+              trailing={formatMoney(slotRead.amount)}
+              label={`${CLAIM_COPY.freedSlot(slotRead.symbol)}, ${formatMoney(slotRead.amount)}`}
               testID="claim-paying-slot"
             />
           </View>

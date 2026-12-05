@@ -65,8 +65,12 @@ export interface EligibleInput {
   holdings: readonly { symbol: string; quantity: number }[];
   /** A budget league whose every roster spot is held: only a drop can pay. */
   rosterFull: boolean;
-  /** Equal stakes (fixed_notional): at least one freed slot is open, so a claim needs no drop and the server pays from the OLDEST. Build 18 has no slot picker. */
-  freedSlotOpen: boolean;
+  /**
+   * Equal stakes (fixed_notional): at least one freed slot is open, so a claim needs no drop and the server pays from the OLDEST. Build 18 has no
+   * slot picker. NULL = the preview that answers it could NOT be read: what pays is unknown, so nothing is offered (never read as "no freed slot",
+   * which would offer a drop, and a drop sold for nothing).
+   */
+  freedSlotOpen: boolean | null;
   /** The server's answers; null until the preview carries them. */
   fit?: ClaimFit | null;
   /**
@@ -107,13 +111,30 @@ export function eligibleSales(input: EligibleInput, targetSymbol: string): Eligi
   if (input.mode === 'gated') {
     const fit = input.fit;
     if (!fit) return { kind: 'unavailable' };
-    if (fit.freeSlotFits === true) return { kind: 'direct' };
-    if (fit.saleFits === undefined) return { kind: 'unavailable' };
-    const options = fit.saleFits === null ? held : held.filter((h) => fit.saleFits![h.symbol] === true);
-    return options.length ? { kind: 'ready', options, note: null } : { kind: 'nothing', why: 'room' };
+    // A slotted BUDGET league needs both answers: sale_fit and would_fill judge the SLOT only; budget_fit judges the MONEY only (the server's
+    // contract: a claim that fits the budget can still miss the slot, and the other way round). A claim is offered only when both hold.
+    const budget = input.stakeMode === 'budget_cap';
+    const budgetFits = budget ? fit.budgetFits ?? {} : {};
+    const coverage = budget ? input.coverage ?? {} : {};
+    // A free slot it fits, and (budget) the budget does not say no with no drop: no list.
+    if (fit.freeSlotFits === true && budgetFits[OPEN_SPOT_KEY] !== false) return { kind: 'direct' };
+    // A free slot it fits stays free whatever is dropped, so every drop makes room; otherwise sale_fit says which do (absent = not answered).
+    const freeSlot = fit.freeSlotFits === true;
+    if (!freeSlot && fit.saleFits === undefined) return { kind: 'unavailable' };
+    const slotOk = freeSlot || fit.saleFits === null ? held : held.filter((h) => fit.saleFits![h.symbol] === true);
+    // Nothing to drop: the budget is the reason when a free slot exists (it costs more than what is left), the slot when none does.
+    if (slotOk.length === 0) return { kind: 'nothing', why: freeSlot ? 'budget' : 'room' };
+    if (!budget) return { kind: 'ready', options: slotOk, note: null };
+    // Of the drops that make room, only those that also cover it (the same rule as a budget league without slots).
+    const covering: DropChoice[] = slotOk
+      .filter((h) => coverage[fundingKey(h)] !== false)
+      .map((h) => (fundingKey(h) in budgetFits ? { ...h, fits: budgetFits[fundingKey(h)] } : h));
+    if (covering.length === 0 || covering.every((o) => o.fits === false)) return { kind: 'nothing', why: 'cover' };
+    return { kind: 'ready', options: covering, note: budgetFits[OPEN_SPOT_KEY] === false ? 'costs_more' : null };
   }
   if (input.mode !== 'open') return { kind: 'unavailable' };
   if (input.stakeMode === 'fixed_notional') {
+    if (input.freedSlotOpen === null) return { kind: 'unavailable' };
     if (input.freedSlotOpen) return { kind: 'direct' };
     return held.length ? { kind: 'ready', options: held, note: null } : { kind: 'nothing', why: 'empty' };
   }
@@ -150,6 +171,19 @@ export function payingSlot(sources: readonly { symbol: string; amount: number }[
   const first = sources?.[0];
   if (!first || !first.symbol || !Number.isFinite(first.amount)) return null;
   return { symbol: first.symbol.toUpperCase(), amount: first.amount };
+}
+
+/**
+ * What the Equal stakes preview says about funding, as ONE verdict: a freed slot that pays, none open, or NOT KNOWN (the preview could not be
+ * read, or it answered for another stake mode). "None open" offers the drops; "not known" offers nothing and the composer says it could not
+ * reach the server, because a drop picked on a guess is a holding sold for nothing.
+ */
+export type PayingRead = { kind: 'slot'; slot: PayingSlot } | { kind: 'none' } | { kind: 'failed' };
+
+export function readPaying(preview: { stakeMode: string | null; sources: readonly { symbol: string; amount: number }[] } | null | undefined): PayingRead {
+  if (!preview || preview.stakeMode !== 'fixed_notional') return { kind: 'failed' };
+  const slot = payingSlot(preview.sources);
+  return slot ? { kind: 'slot', slot } : { kind: 'none' };
 }
 
 /** What `place_claim`'s p_sell_symbol is: a drop names its stock; "no list" names none (the server pays from the open spot, the free slot, or the oldest freed slot). */

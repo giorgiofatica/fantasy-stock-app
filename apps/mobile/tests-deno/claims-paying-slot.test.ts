@@ -121,7 +121,9 @@ Deno.test('the app keeps the preview\'s order and amounts through its own reader
 
 Deno.test('the composer draws it as call 4 says: one ticked row from the recorded cash, no worked-out price, no new words', () => {
   const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  assert(src.includes('payingSlot(p.sources)') && src.includes('mark="pay"') && src.includes('formatMoney(paying.amount)'));
-  assert(src.includes('CLAIM_COPY.freedSlot(paying.symbol)'), '"{symbol} slot" is the live review\'s own');
-  assert(!/quoteOf\(paying|useSheetPrices\([^)]*paying/.test(src), 'the cash is never read from a quote');
+  // The preview is read through readPaying (composer.ts), which takes the FIRST source through payingSlot: the oldest open proceeds.
+  assert(src.includes('readPaying(p)') && src.includes('mark="pay"') && src.includes('formatMoney(slotRead.amount)'));
+  assert(SOURCES['lib/claims/composer.ts'].includes('const slot = payingSlot(preview.sources);'), 'the slot is the preview\'s first source');
+  assert(src.includes('CLAIM_COPY.freedSlot(slotRead.symbol)'), '"{symbol} slot" is the live review\'s own');
+  assert(!/quoteOf\(slotRead|useSheetPrices\([^)]*slotRead/.test(src), 'the cash is never read from a quote');
 });

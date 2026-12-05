@@ -22,7 +22,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { space } from '@/constants/tokens';
-import { dayLabel, otherReportDays, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
+import { dayCardMaxHeight, dayLabel, otherReportDays, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
 import { readReport, readReportDays } from '@/lib/activity/activityApi';
 import { useManagerNames } from '@/lib/activity/useManagerNames';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -36,6 +36,9 @@ const DIM = 'rgba(8, 12, 28, 0.1)';
 const CARD_BLEED_X = 12;
 const CARD_BLEED_Y = 8;
 const CARD_WIDTH = 220;
+/** The open card keeps this far from the bottom of the window (plus the safe area); it shows at least its date and two days. */
+const CARD_BOTTOM_MARGIN = 12;
+const CARD_MIN_HEIGHT = 44 * 3;
 /** The league tab's own name, for the way back. */
 const BACK_LABEL = 'League';
 
@@ -55,7 +58,7 @@ export function ClaimsReportScreen() {
   // The open day list: where the date sits on screen (window coordinates) when it was opened, so the card grows from exactly there.
   const [open, setOpen] = useState<{ x: number; y: number; w: number } | null>(null);
   const dateRef = useRef<View>(null);
-  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   const openDays = () => dateRef.current?.measureInWindow((x, y, w) => setOpen({ x, y, w }));
   const [tries, setTries] = useState(0);
   const retry = useCallback(() => setTries((n) => n + 1), []);
@@ -151,27 +154,30 @@ export function ClaimsReportScreen() {
             accessibilityViewIsModal
             style={[
               styles.card,
-              { backgroundColor: colors.surface, borderColor: colors.rim, top: open.y - CARD_BLEED_Y, right: Math.max(0, windowWidth - (open.x + open.w)) - CARD_BLEED_X, width: Math.min(CARD_WIDTH * Math.min(fontScale, 1.5), windowWidth - 24) },
+              { backgroundColor: colors.surface, borderColor: colors.rim, top: open.y - CARD_BLEED_Y, maxHeight: dayCardMaxHeight(windowHeight, open.y - CARD_BLEED_Y, insets.bottom, CARD_BOTTOM_MARGIN, CARD_MIN_HEIGHT), right: Math.max(0, windowWidth - (open.x + open.w)) - CARD_BLEED_X, width: Math.min(CARD_WIDTH * Math.min(fontScale, 1.5), windowWidth - 24) },
             ]}
           >
             <Pressable accessibilityRole="button" accessibilityLabel={dayLabel(day) ?? day} accessibilityState={{ expanded: true }} onPress={() => setOpen(null)} style={styles.cardDate}>
               <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{dayLabel(day)}</Text>
               <Icon name="chevronUp" size="caption" tone="accent" />
             </Pressable>
-            {otherReportDays(days ?? [], day).map((d) => (
-              <Pressable
-                key={d}
-                accessibilityRole="button"
-                onPress={() => {
-                  setPicked(d);
-                  setOpen(null);
-                }}
-                style={[styles.cardDay, { borderTopColor: colors.border }]}
-                testID={`claims-report-day-${d}`}
-              >
-                <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE}>{dayLabel(d)}</Text>
-              </Pressable>
-            ))}
+            {/* The server names every day a claim filled, with no limit: the days scroll inside the card (it is capped to the room below the date). */}
+            <ScrollView style={styles.cardList} testID="claims-report-days-list">
+              {otherReportDays(days ?? [], day).map((d) => (
+                <Pressable
+                  key={d}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    setPicked(d);
+                    setOpen(null);
+                  }}
+                  style={[styles.cardDay, { borderTopColor: colors.border }]}
+                  testID={`claims-report-day-${d}`}
+                >
+                  <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE}>{dayLabel(d)}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
           </View>
         </>
       ) : null}
@@ -191,6 +197,8 @@ const styles = StyleSheet.create({
   hidden: { opacity: 0 },
   // Grows from the date: top and right are set from where the date was measured; overflow clips the rows to the rounded card.
   card: { position: 'absolute', borderRadius: 14, borderWidth: 1, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.22, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 8 },
+  // Takes what is left of the card's capped height under the date row, and scrolls past it.
+  cardList: { flexShrink: 1, flexGrow: 0 },
   cardDate: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: space[2], paddingHorizontal: CARD_BLEED_X, paddingVertical: CARD_BLEED_Y },
   cardDay: { minHeight: 44, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: CARD_BLEED_X, borderTopWidth: StyleSheet.hairlineWidth },
   center: { textAlign: 'center' },

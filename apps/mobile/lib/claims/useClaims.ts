@@ -4,12 +4,19 @@
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
+import { getLiveSession } from '../auth/liveSession';
+import { useAuth } from '../useAuth';
 import { parseWaiverOrder, type WaiverRow } from './claims';
 import { claimsIo, readSlotRules, readWaiverOrder } from './claimsApi';
 import { claimMode, type ClaimMode, type SlotRule } from './composer';
 import { createClaimsStore, type LeagueClaims, type PlaceOutcome } from './claimsStore';
 
-export const claimsStore = createClaimsStore(claimsIo);
+/** A list that could not be read again after a write is tried once more after this long. */
+const STALE_RETRY_MS = 3000;
+
+// The list is the signed-in person's own, so the store follows the LIVE session (lib/auth/liveSession.ts: published the instant a session
+// appears or ends): a different person on the same phone starts from nothing.
+export const claimsStore = createClaimsStore(claimsIo, () => getLiveSession().userId);
 
 export interface UseClaims {
   state: LeagueClaims;
@@ -21,9 +28,19 @@ export interface UseClaims {
 
 export function useClaims(leagueId: string | null): UseClaims {
   const state = useSyncExternalStore(claimsStore.subscribe, () => claimsStore.peek(leagueId), () => claimsStore.peek(leagueId));
+  // The signed-in person is a dependency: when it changes, the previous person's list is already gone and this reads the new one's.
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   useEffect(() => {
     if (leagueId) void claimsStore.load(leagueId);
-  }, [leagueId]);
+  }, [leagueId, userId]);
+  // A write went in but the list could not be read again: try once more shortly, so the new claim does not stay invisible.
+  const stale = state.stale;
+  useEffect(() => {
+    if (!leagueId || !stale) return;
+    const id = setTimeout(() => void claimsStore.load(leagueId), STALE_RETRY_MS);
+    return () => clearTimeout(id);
+  }, [leagueId, stale]);
   const reload = useCallback(() => {
     if (leagueId) void claimsStore.load(leagueId, true);
   }, [leagueId]);

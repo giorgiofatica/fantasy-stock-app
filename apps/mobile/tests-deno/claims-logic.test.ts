@@ -418,7 +418,7 @@ Deno.test('after the run a claim that did not fill is simply gone: the app keeps
   await store.load('L');
   server = [];
   await store.load('L', true);
-  assertEquals(store.peek('L'), { status: 'ready', claims: [], busy: false, notice: null });
+  assertEquals(store.peek('L'), { status: 'ready', claims: [], busy: false, notice: null, stale: false });
   const words = JSON.stringify([...Object.values(CLAIM_COPY), ...Object.values(CLAIM_COPY_PENDING)].map(String));
   for (const banned of [/not bought/i, /was not sold/i, /lower in the standings/i, /weren't processed/i, /nothing was bought/i, /\bvoid\b/i, /\blost\b/i]) {
     assert(!banned.test(words), `no ending words: ${banned}`);
