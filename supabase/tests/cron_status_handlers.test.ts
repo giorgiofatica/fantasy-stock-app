@@ -333,8 +333,12 @@ for (const [label, failLeague, expected] of [
     const h = await load(PWR);
     const fake = new Fake();
     const leaguePatches: string[] = [];
-    const weekEnd = new Date(Date.now() - 6 * 3_600_000).toISOString();
-    const weekStart = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    // A week well in the past, whatever day this runs. The fake calendar is empty, so the week counts as
+    // closed only by weekSurelyOverAt (the Saturday 00:00 ET after its Monday; a Sunday start belongs to the
+    // NEXT Monday). Starting 5 days back made that a Saturday still to come every Friday evening (ET) until Saturday
+    // 05:00Z: week_window_unknown instead of the refusal under test. Twelve days back puts it at least 5 days ago.
+    const weekStart = new Date(Date.now() - 12 * 86_400_000).toISOString();
+    const weekEnd = new Date(Date.now() - 8 * 86_400_000).toISOString();
     fake.route = (r) => {
       // One pending week-2 matchup in league L1.
       if (isPendingQuery(r)) {
