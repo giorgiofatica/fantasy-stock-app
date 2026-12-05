@@ -37,7 +37,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { dropsThatCover } from '@/lib/claims/coverage';
 import { OPEN_SPOT_KEY, composerGate, defaultFunding, eligibleSales, fundingKey, readPaying, sellSymbolOf, type ClaimFunding, type PayingRead } from '@/lib/claims/composer';
-import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
+import { SALE_FIT_KEY, SERVER_FIT_LIVE, budgetAsks, dropFitPending, emptyFit, fitDeadEnd, fitFrom, foldFit, readFitReply, reopenSaleFit, type FitState } from '@/lib/claims/claimFit';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { formatMoney } from '@/components/sp/logic/money';
 import { keepMoney } from '@/lib/game/keepDots';
@@ -45,7 +45,6 @@ import { cleanCompanyName } from '@/lib/money/cleanCompanyName';
 import { COPY } from '@/lib/money/moneyCopy';
 import { fetchPreview, fetchPreviewAnswer } from '@/lib/money/recordTrade';
 import { fitBody, previewBody } from '@/lib/money/tradeBodies';
-import { usablePrice } from '@/lib/game/queueRow';
 import { useSheetPrices } from '@/lib/stocks/useRowPrices';
 
 /** The composer's text follows Dynamic Type to 1.6× (the sheet's ceiling). */
@@ -154,7 +153,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
     if (!SERVER_FIT_LIVE || stakeMode !== 'budget_cap') return;
     for (const ask of budgetAsks({ rosterFull, openSpotFits, chosen, asked: asked.current })) {
       const quote = ask.sell ? quoteOf(ask.sell.symbol) : undefined;
-      const sellPrice = quote?.status === 'ready' && usablePrice(quote.price) ? quote.price : null;
+      const sellPrice = quote?.status === 'ready' && typeof quote.price === 'number' && Number.isFinite(quote.price) && quote.price >= 0.01 ? quote.price : null;
       const body = fitBody(leagueId, { symbol, price, budgetFit: true, sell: ask.sell ? { symbol: ask.sell.symbol, price: sellPrice } : undefined });
       if (!body) {
         // The spot's question needs only the stock's price: without one it is unknown. A drop's waits for its quote.
@@ -189,7 +188,20 @@ export function ClaimComposer({ symbol, companyName, leagueId, leagueName, stake
   const [refusal, setRefusal] = useState<string | null>(null);
   const pendingCount = rows.claims.state.claims.length;
   const direct = eligible.kind === 'direct';
-  const gate = composerGate(pendingCount, { direct, chosen }, sending || waiting);
+  // The drop in view (picked, or the lone one) has its own budget_fit question: Claim waits for it to settle (an unknown answer lets the claim go).
+  const chosenQuote = chosen ? quoteOf(chosen.symbol) : undefined;
+  const dropPending = dropFitPending({
+    budgetLeague: stakeMode === 'budget_cap',
+    serverFitLive: SERVER_FIT_LIVE,
+    rosterFull,
+    openSpotFits,
+    chosenKey,
+    settled: fitState.settled,
+    // The same test fitBody applies before it will send either price (a cent or more).
+    claimedPriceUsable: typeof price === 'number' && Number.isFinite(price) && price >= 0.01,
+    dropQuote: chosenQuote?.status === 'ready' ? (typeof chosenQuote.price === 'number' && Number.isFinite(chosenQuote.price) && chosenQuote.price >= 0.01 ? 'usable' : 'unusable') : 'unread',
+  });
+  const gate = composerGate(pendingCount, { direct, chosen }, sending || waiting || dropPending);
 
   const submit = async () => {
     if (!gate.canSubmit) return;

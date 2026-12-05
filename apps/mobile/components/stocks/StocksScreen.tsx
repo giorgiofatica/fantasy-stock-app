@@ -113,10 +113,12 @@ export function StocksScreen() {
   const claimRows = useClaimRows();
   const reloadClaims = claimRows.claims.reload;
   // The run resolves claims while the app is elsewhere: the list is read again whenever the tab comes back or the Claims view opens.
+  // The waiver order is the run's too, so its read key moves with the list (a position the run changed while Claims stayed selected).
+  const [claimsReads, setClaimsReads] = useState(0);
   useFocusEffect(useCallback(() => {
     reloadClaims();
+    setClaimsReads((n) => n + 1);
   }, [reloadClaims]));
-  const [claimsReads, setClaimsReads] = useState(0);
   const [view, setView] = useState<StocksView>('available');
   const [control, setControl] = useState<ControlRow>({ mode: 'chips', query: '' });
   // The "Top movers" chip: on = MoversList replaces the Available list under the same chip row. It reads only while it is showing.

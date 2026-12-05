@@ -147,8 +147,9 @@ Deno.test('Claims report: failed, none yet, some; "No claims report yet." NEVER 
 
 Deno.test('the screens use those states and those strings, and the failed ones offer Try again (source guard)', () => {
   const league = SOURCES['app/(tabs)/league.tsx'];
-  assert(league.includes("activityState(activity) === 'failed'") && league.includes('CLAIM_COPY.activityLoadFailed') && league.includes('onRetry={retry}'));
+  assert(league.includes('<ActivityList activity={activity} onRetry={retry} />'), 'the list takes the retry; a failed read no longer replaces it (the Claims report row stays)');
   const list = SOURCES['components/game/ActivityList.tsx'];
+  assert(list.includes("state === 'failed'") && list.includes('CLAIM_COPY.activityLoadFailed') && list.includes('onRetry={onRetry}'));
   assert(list.includes("state === 'none'") && list.includes('CLAIM_COPY.noBuysOrSells'));
   const report = SOURCES['components/game/ClaimsReportScreen.tsx'];
   assert(report.includes("state === 'failed'") && report.includes('CLAIM_COPY.reportLoadFailed') && report.includes('onRetry={retry}'));

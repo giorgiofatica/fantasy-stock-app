@@ -2,7 +2,8 @@
 /**
  * ActivityList: League › Activity (board #call-league-activity, A; Giorgio 2026-11-23). The "Claims report" row, then every buy and
  * sell in the league, newest first, under its day; draft picks are left out by the server. A buy and a sale by one manager in the same
- * minute share a card. Nothing here says anything about a claim that did not go through, or one still pending. Empty: the row still sits at
+ * minute share a card. Nothing here says anything about a claim that did not go through, or one still pending. Failed: the row still sits at
+ * the top too (the report reads separately), with the existing load-failed line and Try again under it. Empty: the row still sits at
  * the top ("A row at its top", PRODUCT_RULES 2026-11-23: the report opens from it whatever Activity holds) and "No buys or sells yet." is under
  * it. More rows load as the page nears its foot.
  */
@@ -11,6 +12,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { TradeCard } from '@/components/game/ActivityCards';
+import { LoadFailed } from '@/components/league/LeagueStates';
 import { useScrollFold } from '@/components/shell/scrollFold';
 import { Skeleton } from '@/components/Skeleton';
 import { Icon } from '@/components/sp/Icon';
@@ -26,7 +28,7 @@ import { isNearEnd } from '@/lib/stocks/stocksList';
 
 const TEXT_MAX_SCALE = 1.5;
 
-export function ActivityList({ activity }: { activity: LeagueActivity }) {
+export function ActivityList({ activity, onRetry }: { activity: LeagueActivity; onRetry: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
   const names = useManagerNames();
@@ -68,12 +70,13 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
         <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={[styles.grow, styles.extraBold]}>{CLAIM_COPY.claimsReport}</Text>
         <Icon name="chevronRight" size="callout" tone="text2" />
       </Pressable>
+      {state === 'failed' ? <LoadFailed line={CLAIM_COPY.activityLoadFailed} onRetry={onRetry} /> : null}
       {state === 'none' ? (
         <View style={styles.empty} testID="activity-empty">
           <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noBuysOrSells}</Text>
         </View>
       ) : null}
-      {groupActivity(activity.rows).map((day) => (
+      {(state === 'some' ? groupActivity(activity.rows) : []).map((day) => (
         <View key={day.date || 'no-date'} style={styles.day}>
           {day.label ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.dayLabel}>{day.label}</Text> : null}
           {day.cards.map((c) => (
@@ -81,19 +84,21 @@ export function ActivityList({ activity }: { activity: LeagueActivity }) {
           ))}
         </View>
       ))}
-      <View ref={footRef} collapsable={false}>
-        {activity.moreFailed ? (
-          <View style={styles.footFail}>
-            <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.loadRetryMessage}</Text>
-            <Pressable accessibilityRole="button" onPress={activity.loadMore} hitSlop={8} style={styles.textButton} testID="activity-foot-retry">
-              <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} color={colors.accent} style={styles.extraBold}>{COPY.tryAgain}</Text>
-            </Pressable>
-          </View>
-        ) : activity.hasMore ? (
-          <Skeleton height={72} borderRadius={12} />
-        ) : null}
-      </View>
-      {!activity.hasMore && state !== 'none' ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text> : null}
+      {state === 'some' ? (
+        <View ref={footRef} collapsable={false}>
+          {activity.moreFailed ? (
+            <View style={styles.footFail}>
+              <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.loadRetryMessage}</Text>
+              <Pressable accessibilityRole="button" onPress={activity.loadMore} hitSlop={8} style={styles.textButton} testID="activity-foot-retry">
+                <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} color={colors.accent} style={styles.extraBold}>{COPY.tryAgain}</Text>
+              </Pressable>
+            </View>
+          ) : activity.hasMore ? (
+            <Skeleton height={72} borderRadius={12} />
+          ) : null}
+        </View>
+      ) : null}
+      {!activity.hasMore && state === 'some' ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{COPY.alpacaCredit}</Text> : null}
     </View>
   );
 }

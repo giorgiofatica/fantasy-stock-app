@@ -28,7 +28,6 @@ import { HistoryList } from '@/components/game/HistoryList';
 import { ActivityList } from '@/components/game/ActivityList';
 import { useLeagueActivity } from '@/lib/activity/useLeagueActivity';
 import { CLAIM_COPY } from '@/lib/claims/copy';
-import { activityState } from '@/lib/activity/activity';
 import { ChampBanner } from '@/components/game/ChampBanner';
 import { championBanner } from '@/lib/game/history';
 import { leagueScreenFor, showRunItBackStrip, showsLeagueRenewalAsk, seasonSegments } from '@/lib/game/leaguePhase';
@@ -222,11 +221,7 @@ export default function LeagueScreen() {
               width={contentWidth}
             />
             {segment === 'activity' ? (
-              activityState(activity) === 'failed' ? (
-                <LoadFailed line={CLAIM_COPY.activityLoadFailed} onRetry={retry} />
-              ) : (
-                <ActivityList activity={activity} />
-              )
+              <ActivityList activity={activity} onRetry={retry} />
             ) : segment === 'history' ? (
               history.status === 'error' || seasonPlayoffs.status === 'error' ? (
                 <LoadFailed line={HISTORY_LOAD_FAILED} onRetry={retry} />

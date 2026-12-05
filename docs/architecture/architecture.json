@@ -2,35 +2,67 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ff31e470a0c4ddd45d41301f11f946ad743e336f",
-    "commitShort": "ff31e470",
+    "commit": "d8a15c139f10e4f2bcf268890713e509eaa01e77",
+    "commitShort": "d8a15c13",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
+        "path": "apps/mobile/app/(tabs)/league.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/stocks/seamStocks.ts"
+        "path": "apps/mobile/components/game/ActivityList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/ClaimsReportScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/activity/activity.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/claimFit.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/claimsStore.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-activity.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/claims-copilot-695-r2.test.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/claims-copilot-695.test.ts"
       }
     ],
-    "timestamp": "2026-12-05T14:36:04Z",
-    "sourceHash": "sha256:180ca92684d1ca56f22590b78b911ddcf73d7ff9e1269dfa0503d70f52b67fef",
+    "timestamp": "2026-12-05T18:49:34Z",
+    "sourceHash": "sha256:7d8482de9aa9b59df1ff6d178c77477f0fe5bae5233b1f00d2ee52506dd21ebc",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 42.1,
-    "ageDays": 1.8,
+    "ageHours": 46.3,
+    "ageDays": 1.9,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
@@ -28708,7 +28740,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/app/(tabs)/league.tsx:151"
+        "apps/mobile/app/(tabs)/league.tsx:150"
       ],
       "via": [
         "seamRpc"
@@ -29015,8 +29047,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/ClaimComposer.tsx:138",
-        "apps/mobile/components/money/ClaimComposer.tsx:168"
+        "apps/mobile/components/money/ClaimComposer.tsx:137",
+        "apps/mobile/components/money/ClaimComposer.tsx:167"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -32916,8 +32948,8 @@
       "apps/mobile/components/game/DraftRoom.tsx:242 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:270 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:316 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/money/ClaimComposer.tsx:138 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/ClaimComposer.tsx:168 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:137 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:167 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/components/money/StockSheetBody.tsx:326 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
@@ -32962,7 +32994,7 @@
       "apps/web/src/pages/JoinLeague.jsx:49 -> join-league"
     ],
     "rpcs": [
-      "apps/mobile/app/(tabs)/league.tsx:151 -> renew_league (via seamRpc)",
+      "apps/mobile/app/(tabs)/league.tsx:150 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
       "apps/mobile/components/game/RenewalAsk.tsx:95 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",

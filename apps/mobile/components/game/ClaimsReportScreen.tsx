@@ -22,7 +22,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { space } from '@/constants/tokens';
-import { dayCardMaxHeight, dayLabel, otherReportDays, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
+import { dayCardMaxHeight, dayLabel, otherReportDays, readFor, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
 import { readReport, readReportDays } from '@/lib/activity/activityApi';
 import { useManagerNames } from '@/lib/activity/useManagerNames';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -51,10 +51,13 @@ export function ClaimsReportScreen() {
   const leagueId = activeLeague?.id ?? null;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/league'));
 
-  // undefined = reading, null = the read failed.
-  const [days, setDays] = useState<string[] | null | undefined>(undefined);
+  // Every read carries the league it was made for and is shown only for the league on screen (a switch never shows the last league's fills).
+  // days: undefined = reading, null = the read failed.
+  const [daysRead, setDaysRead] = useState<{ leagueId: string; days: string[] | null } | null>(null);
+  const forLeague = readFor(daysRead, leagueId);
+  const days: string[] | null | undefined = forLeague ? forLeague.days : undefined;
   const [picked, setPicked] = useState<string | null>(null);
-  const [report, setReport] = useState<{ day: string; rows: ReportRow[] | null } | null>(null);
+  const [report, setReport] = useState<{ leagueId: string; day: string; rows: ReportRow[] | null } | null>(null);
   // The open day list: where the date sits on screen (window coordinates) when it was opened, so the card grows from exactly there.
   const [open, setOpen] = useState<{ x: number; y: number; w: number } | null>(null);
   const dateRef = useRef<View>(null);
@@ -66,9 +69,8 @@ export function ClaimsReportScreen() {
   useEffect(() => {
     if (!leagueId) return;
     let live = true;
-    setDays(undefined);
     void readReportDays(leagueId).then((d) => {
-      if (live) setDays(d);
+      if (live) setDaysRead({ leagueId, days: d });
     });
     return () => {
       live = false;
@@ -81,14 +83,14 @@ export function ClaimsReportScreen() {
     let live = true;
     setReport(null);
     void readReport(leagueId, day).then((rows) => {
-      if (live) setReport({ day, rows });
+      if (live) setReport({ leagueId, day, rows });
     });
     return () => {
       live = false;
     };
   }, [leagueId, day, tries]);
 
-  const shown = report && report.day === day ? report : null;
+  const shown = report && report.leagueId === leagueId && report.day === day ? report : null;
   let body: React.ReactNode;
   // Three outcomes: the read FAILED (its line and Try again), none yet (only when the server answered with no day), some. A failed read is never "none yet".
   const state = reportState(days, shown ? shown.rows : undefined);

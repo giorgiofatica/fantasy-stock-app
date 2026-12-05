@@ -202,6 +202,11 @@ export function otherReportDays(days: readonly string[], shown: string | null): 
   return days.filter((d) => d !== shown);
 }
 
+/** A read that carries the league it was made for, or null when it is for another league (or there is none): a result is shown only for the league on screen. */
+export function readFor<T extends { leagueId: string }>(read: T | null | undefined, leagueId: string | null): T | null {
+  return read && leagueId !== null && read.leagueId === leagueId ? read : null;
+}
+
 /** The room the open day card has below its top edge: the window's height, less its top, less the bottom inset and a margin. Never below `min`. */
 export function dayCardMaxHeight(windowHeight: number, top: number, bottomInset: number, margin: number, min: number): number {
   return Math.max(min, windowHeight - Math.max(0, top) - bottomInset - margin);

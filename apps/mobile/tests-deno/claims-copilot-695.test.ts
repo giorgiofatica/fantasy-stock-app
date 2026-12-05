@@ -272,7 +272,7 @@ Deno.test('4. Activity: the Claims report row sits at the top whether or not any
   const empty = src.indexOf('activity-empty');
   assert(row > 0 && empty > row, 'the row comes first; "No buys or sells yet." is under it');
   assert(src.includes("state === 'none' ? ("), 'the message is shown by state, in the one render');
-  assert(src.includes("!activity.hasMore && state !== 'none'"), 'the credit line still waits for a list');
+  assert(src.includes("!activity.hasMore && state === 'some'"), 'the credit line still waits for a list');
 });
 
 // ── 5. The day card scrolls ───────────────────────────────────────────────

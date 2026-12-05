@@ -98,6 +98,30 @@ export function reopenSaleFit(state: FitState): FitState {
   return { ...state, settled: state.settled.filter((k) => k !== SALE_FIT_KEY), paced: null };
 }
 
+/**
+ * Whether the drop in view has a budget_fit question that is in flight or about to be: Claim waits for it, so a fast tap cannot send a claim
+ * before the answer says the drop does not cover. A question that will NEVER be sent is not waited for: the claimed stock's price or the drop's
+ * close is unusable (the server then decides at review: "unknown" lets the claim go), and a settled answer of any kind (even "unknown") ends the wait.
+ * The conditions mirror budgetAsks and the composer's ask exactly.
+ */
+export function dropFitPending(input: {
+  budgetLeague: boolean;
+  serverFitLive: boolean;
+  rosterFull: boolean;
+  openSpotFits: boolean | undefined;
+  chosenKey: string | null;
+  settled: readonly string[];
+  /** The claimed stock's last close can be sent. */
+  claimedPriceUsable: boolean;
+  /** The picked drop's last close: not read yet, read and usable, or read and unusable (never sent). */
+  dropQuote: 'unread' | 'usable' | 'unusable';
+}): boolean {
+  if (!input.budgetLeague || !input.serverFitLive || input.chosenKey === null) return false;
+  if (!input.rosterFull && input.openSpotFits !== false) return false;
+  if (!input.claimedPriceUsable || input.dropQuote === 'unusable') return false;
+  return !input.settled.includes(input.chosenKey);
+}
+
 /** A budget_fit question still to be asked: for the open spot (no sale), or for a drop (with its sale). */
 export interface BudgetAsk {
   key: string;

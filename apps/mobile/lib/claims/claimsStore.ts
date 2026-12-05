@@ -158,7 +158,7 @@ export function createClaimsStore(io: ClaimsIo, identity: () => string | null = 
         return { ok: true };
       }
       const refusal = placeRefusal(reply.reason, { symbol: symbol.toUpperCase(), sellSymbol });
-      if (refusal.reload) await read(leagueId);
+      if (refusal.reload) await reconcile(leagueId);
       return { ok: false, line: refusal.line };
     },
     async cancel(leagueId, symbol) {
@@ -177,7 +177,7 @@ export function createClaimsStore(io: ClaimsIo, identity: () => string | null = 
       }
       const refusal = writeRefusal(reply.reason);
       set(leagueId, { ...cur, busy: false, notice: refusal.line });
-      if (refusal.reload) await read(leagueId);
+      if (refusal.reload) await reconcile(leagueId);
       return false;
     },
     async reorder(leagueId, symbols) {
@@ -199,7 +199,7 @@ export function createClaimsStore(io: ClaimsIo, identity: () => string | null = 
       }
       const refusal = writeRefusal(reply.reason);
       set(leagueId, { ...get(leagueId), claims: before.claims, busy: false, notice: refusal.line });
-      if (refusal.reload) await read(leagueId);
+      if (refusal.reload) await reconcile(leagueId);
       return false;
     },
     clearNotice(leagueId) {
