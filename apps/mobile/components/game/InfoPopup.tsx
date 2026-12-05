@@ -18,10 +18,12 @@ import {
   CLOSE_LABEL,
   INFO_POPUPS,
   aboutLabel,
+  arrivalCue,
   offsetForPage,
   pageAtOffset,
   pageLabel,
   pageRoom,
+  pagesToRewind,
   popupFit,
   turnPage,
   type InfoKey,
@@ -147,6 +149,8 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
   // The pinned header's measured height: the pager gets what the card's maximum height leaves after it and the dots (pageRoom).
   const [headerHeight, setHeaderHeight] = useState(0);
   const pager = useRef<ScrollView>(null);
+  // Each page's own vertical scroll view: to put a page back at its top, and to flash its scroll indicator.
+  const bodies = useRef<(ScrollView | null)[]>([]);
   const pageWidth = width - GUTTER * 2;
   const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
   const maxCard = height - top - Math.max(insets.bottom, space[5]);
@@ -176,13 +180,26 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
         ));
   const total = pages.length;
 
+  // A page always begins at its TOP (DL verdict on #667): put every page that is not showing back, while it is off screen, as a turn begins.
+  const rewindOthers = () => {
+    for (const n of pagesToRewind(page, total)) bodies.current[n - 1]?.scrollTo({ y: 0, animated: false });
+  };
   const goTo = (next: number) => {
+    // The page coming in starts at its top, not where its last visit left it.
+    bodies.current[next - 1]?.scrollTo({ y: 0, animated: false });
     setPage(next);
     pager.current?.scrollTo({ x: offsetForPage(next, pageWidth, total), animated: true });
   };
   const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(pageAtOffset(e.nativeEvent.contentOffset.x, pageWidth, total));
 
-  const fit = popupFit({ pageHeight: heights[page - 1], available: pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW }) });
+  const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });
+  const fit = popupFit({ pageHeight: heights[page - 1], available: room });
+  // The native cue that a page scrolls: flash its indicator when it opens and on each page change, only when it is longer than the
+  // card (arrivalCue). On open the height is not known yet, so the flash comes when the first layout reports it.
+  const cue = arrivalCue({ pageHeight: heights[page - 1], available: room });
+  useEffect(() => {
+    if (cue.flash) bodies.current[page - 1]?.flashScrollIndicators();
+  }, [page, cue.flash]);
 
   return (
     <Card
@@ -207,6 +224,7 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
         directionalLockEnabled
         contentOffset={{ x: offsetForPage(startPage, pageWidth, total), y: 0 }}
         showsHorizontalScrollIndicator={false}
+        onScrollBeginDrag={rewindOthers}
         onMomentumScrollEnd={onSettle}
         scrollEventThrottle={16}
         style={[styles.pager, fit.height !== null ? { height: fit.height } : null]}
@@ -223,6 +241,9 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
           >
             {/* The page scrolls inside the card only when it is longer than the room (popupFit); otherwise it just sits. */}
             <ScrollView
+              ref={(r) => {
+                bodies.current[i] = r;
+              }}
               directionalLockEnabled
               scrollEnabled={page === i + 1 ? fit.scrolls : false}
               showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}

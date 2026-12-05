@@ -129,6 +129,27 @@ export function popupFit({ pageHeight, available }: { pageHeight: number | undef
 }
 
 /**
+ * Whether a page that has just appeared (the popup opening, or a turn to it) flashes its scroll indicator: exactly when it is
+ * longer than the room, i.e. when it scrolls (popupFit). That is the native signal that there is more below (DL verdict on #667,
+ * 2026-12-05: at AX5 nothing said a page scrolled). A page that fits flashes nothing; an unmeasured page (the first frame) flashes
+ * nothing yet, and the flash comes the moment its height is known.
+ */
+export function arrivalCue({ pageHeight, available }: { pageHeight: number | undefined; available: number }): { flash: boolean } {
+  return { flash: popupFit({ pageHeight, available }).scrolls };
+}
+
+/**
+ * The pages to put back at their top while another page shows (1-based, in order): every page but `showing`. Each page is its
+ * own vertical scroll view, so a page scrolled down on a visit would otherwise come back at that offset; a page always begins at
+ * its top, never at where a page (or its own last visit) left off. Done when a turn starts, while the pages that are not showing
+ * are off screen, so nothing snaps in view.
+ */
+export function pagesToRewind(showing: number, total: number): number[] {
+  const n = Number.isFinite(total) ? Math.max(0, Math.floor(total)) : 0;
+  return Array.from({ length: n }, (_, i) => i + 1).filter((p) => p !== showing);
+}
+
+/**
  * The room a page has inside the card: the card's maximum height, less the PINNED header (the title row, which no longer scrolls
  * with the page: DL verdict on #667, 2026-12-05, "the text runs under the x" at AX5) and the dots. An unmeasured header (0 on the
  * first frame) takes nothing off; the next layout corrects it. Header + page + dots therefore never exceed `maxCard`.

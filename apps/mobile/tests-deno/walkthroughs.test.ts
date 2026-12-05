@@ -12,10 +12,12 @@ import {
   LINE_EQUAL,
   LINE_MATCHUP,
   LINE_TIERS,
+  arrivalCue,
   offsetForPage,
   pageAtOffset,
   pageLabel,
   pageRoom,
+  pagesToRewind,
   popupFit,
   turnPage,
 } from '../lib/game/infoPopups.ts';
@@ -410,7 +412,7 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   assertFalse(/\bbottom:\s*Math\.max/.test(src), 'the large-text branch no longer pins the card to the bottom');
   assertFalse(src.includes('pagerFill'), 'the pager never fills the card');
   assert(/maxHeight:\s*maxCard/.test(src), 'the card is capped to the room instead');
-  assert(src.includes('popupFit({ pageHeight: heights[page - 1], available: pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW }) })'), 'the page gets the room left after the pinned header and the dots');
+  assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
@@ -451,6 +453,49 @@ Deno.test('popup header: the title and the x are the card\'s pinned header, on t
   assert(/header: \{\s*paddingTop: PAGE_PADDING,\s*paddingHorizontal: PAGE_PADDING,\s*\}/.test(src), 'the header has the page\'s old top and side padding');
   assert(/pageContent: \{\s*paddingHorizontal: PAGE_PADDING,\s*paddingTop: space\[5\],\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the body starts where the first line used to');
   assert(/pageStack: \{\s*gap: space\[5\],\s*\}/.test(src), 'and the lines still gap by the same 20 pt');
+});
+
+Deno.test('scroll cue: a page flashes its scroll indicator exactly when it is longer than the card (and never before it is measured)', () => {
+  const available = 700;
+  assertEquals(arrivalCue({ pageHeight: 900, available }), { flash: true }, 'taller than the room: there is more below, so flash');
+  assertEquals(arrivalCue({ pageHeight: 701, available }), { flash: false }, 'a rounding pixel is not a scroll, so no flash');
+  assertEquals(arrivalCue({ pageHeight: 702, available }), { flash: true }, 'two pixels over is');
+  assertEquals(arrivalCue({ pageHeight: 700, available }), { flash: false });
+  assertEquals(arrivalCue({ pageHeight: 330, available }), { flash: false }, 'a page that fits (every page at Large) flashes nothing');
+  assertEquals(arrivalCue({ pageHeight: undefined, available }), { flash: false }, 'unmeasured (the first frame): nothing yet, the flash comes with the measurement');
+  assertEquals(arrivalCue({ pageHeight: 900, available: 0 }), { flash: false }, 'no room known: never a flash for a scroll that is not set up');
+  // It is the SAME decision as "this page scrolls", so the flash can never disagree with scrollEnabled.
+  for (const pageHeight of [100, 699, 700, 701, 702, 1500]) {
+    assertEquals(arrivalCue({ pageHeight, available }).flash, popupFit({ pageHeight, available }).scrolls);
+  }
+});
+
+Deno.test('scroll cue: every page but the one showing goes back to its top as a turn begins', () => {
+  assertEquals(pagesToRewind(1, 2), [2]);
+  assertEquals(pagesToRewind(2, 2), [1]);
+  assertEquals(pagesToRewind(2, 4), [1, 3, 4], "1-based, in order, never the page on screen");
+  assertEquals(pagesToRewind(1, 1), [], 'a single page has nothing to put back');
+  assertEquals(pagesToRewind(3, 0), []);
+  assertEquals(pagesToRewind(2, NaN), [], 'a bad count is safe');
+  assertFalse(pagesToRewind(2, 4).includes(2), 'the page showing keeps its place until the turn leaves it');
+});
+
+Deno.test('scroll cue: the popup flashes on open and on each page change, rewinds pages to their top, and keeps the indicator on', () => {
+  const src = code(SOURCES['components/game/InfoPopup.tsx']);
+  // The flash: an effect on the page AND on whether it scrolls (so it fires when a page appears, and again when the first layout
+  // reports that it scrolls), calling the showing page's own scroll view.
+  assert(/const cue = arrivalCue\(\{ pageHeight: heights\[page - 1\], available: room \}\);/.test(src), 'the cue comes from the page showing and the same room popupFit uses');
+  assert(/useEffect\(\(\) => \{\s*if \(cue\.flash\) bodies\.current\[page - 1\]\?\.flashScrollIndicators\(\);\s*\}, \[page, cue\.flash\]\);/.test(src), 'flash the showing page, on open and on each page change');
+  // The indicator stays on for the page showing (a flash needs it), and only a scrolling page shows it.
+  assert(src.includes('showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}'), 'the vertical indicator stays on');
+  // Each page is its own scroll view, reachable by index.
+  assert(/ref=\{\(r\) => \{\s*bodies\.current\[i\] = r;\s*\}\}/.test(src), 'each page body registers its scroll view');
+  // Rewind: a dot tap puts the page coming in at its top before it slides in; a swipe puts every other page at its top as the drag begins.
+  assert(/const goTo = \(next: number\) => \{\s*[^}]*bodies\.current\[next - 1\]\?\.scrollTo\(\{ y: 0, animated: false \}\);\s*setPage\(next\);/.test(src), 'a dot tap: the page coming in starts at its top');
+  assert(/for \(const n of pagesToRewind\(page, total\)\) bodies\.current\[n - 1\]\?\.scrollTo\(\{ y: 0, animated: false \}\);/.test(src), 'every page but the one showing goes back to its top');
+  assert(src.includes('onScrollBeginDrag={rewindOthers}'), 'a swipe: as the drag begins');
+  // Native signal only: no new design, no new words.
+  assertFalse(/accessibilityLabel=.*scroll|Scroll for more|scroll down/i.test(src), 'no scroll hint of our own');
 });
 
 Deno.test('the lobby mounts the SAME draft walkthrough as the live room: one key, waits for the lobby to load, renders the popup', () => {
