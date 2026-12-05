@@ -389,6 +389,20 @@ building anything, and don't reopen a rule without him.
   tells me the time zone underneath, but the standard should be whatever the time zone the
   user's in." The market's own times too: "yes, market times should be local too". Display
   only: the market, the trading window, weeks and scoring keep running on Eastern Time.
+  - **It goes in build 18 (A)** (2026-12-05; typed in the Planner's chat, asked "Should the
+    phone's-time-zone change go in build 18 too?", A · build 18 or B · a later build:
+    "A"). Until this it was approved and not built: the app still prints Eastern time
+    with "ET". Why it was asked now: the Design Lead drew the boards for the longer
+    hours in Pacific, as his phone will show them. Told with the options: with A the new
+    hours lines ship reading "Sun 6:00 PM PT" on his phone and build 18 gets bigger, six
+    things in all; with B they ship in Eastern ("Sun 9:00 PM ET") and are rebuilt in
+    local time later. B was not picked. The Planner recommended A. So build 18 is the
+    claims screens, the four first-visit walkthroughs, the crest screens, each member's
+    own code on Share, the app's part of the hours change, and times in the phone's own
+    time zone.
+    - Told to him as the Planner's intent, and not objected to: the screens go in build
+      18; push notifications naming a time in the recipient's zone need a small server
+      part and follow when it is live. Until then a push says ET, as today.
 
 - **No heading-plus-explainer pattern** (2026-11-10, said three times in one day). On Create
   league's Season step: "I really don't like this style of mainline like managers and then
