@@ -21279,6 +21279,9 @@ window.KS_REFS = {
     const muted = (s) => <span style={{ fontSize: 13, color: 'var(--c-text-2)', fontWeight: 600 }}>{s}</span>;
     switch (kind) {
       case 'buy': return <Box><Line lead={plus} sym="AMGN" right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-text)' }}>$187.20</b>} /></Box>;
+      // The sell page's picture: the same row led by the sale's red − (Giorgio, 2026-12-05, #call-walkthrough-sell "B";
+      // the 12-01 board first drew the buy picture here).
+      case 'sell': return <Box><Line lead={minus} sym="AMGN" right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-text)' }}>$187.20</b>} /></Box>;
       // No 1/2 numbers (the Planner, 12-01): the line covers the picture, so it is hidden from VoiceOver; ordering your own
       // claims is taught on Claims itself.
       case 'claim': return <Box><Line lead={claimPlus} sym="AMGN" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /><Line lead={claimPlus} sym="SHOP" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /></Box>;
@@ -21378,9 +21381,9 @@ window.KS_REFS = {
   };
   const MATCHUP = [{ lines: [TIP_WEEK], pic: 'week' }, { lines: [LINE_MATCHUP], pic: 'match' }];
   const PORTFOLIO = {
-    budget: [{ lines: [NEW.saleBudget], pic: 'saleBudget' }, { lines: [NEW.sellOpen], pic: 'buy' }],
-    tiers: [{ lines: [NEW.saleTiers], pic: 'saleTiers' }, { lines: [NEW.sellOpen], pic: 'buy' }],
-    equal: [{ lines: [SALE_EQUAL], pic: 'saleEqual' }, { lines: [NEW.sellOpen], pic: 'buy' }],
+    budget: [{ lines: [NEW.saleBudget], pic: 'saleBudget' }, { lines: [NEW.sellOpen], pic: 'sell' }],
+    tiers: [{ lines: [NEW.saleTiers], pic: 'saleTiers' }, { lines: [NEW.sellOpen], pic: 'sell' }],
+    equal: [{ lines: [SALE_EQUAL], pic: 'saleEqual' }, { lines: [NEW.sellOpen], pic: 'sell' }],
   };
   const FMT = { budget: 'Budget cap', tiers: 'Price tiers', equal: 'Equal stakes' };
   const pageOf = (title, list, i) => ({ title, ...list[i], n: list.length, at: i });
