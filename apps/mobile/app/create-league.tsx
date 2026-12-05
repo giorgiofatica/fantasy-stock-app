@@ -89,6 +89,7 @@ import { ChoiceRow, LabelWithInfo, RowDivider, RowKey, RowWrap, SettingRow, Setu
 import { InfoButton, useInfoPopup } from '@/components/game/InfoPopup';
 import { CONTROL_INFO, infoForLeagueType, infoForStakeMode } from '@/lib/game/infoPopups';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { codeLabelMaxScale } from '@/lib/game/codeLabel';
 
 interface WizardState {
@@ -153,13 +154,14 @@ function CreatedDone({ created }: { created: { name: string; leagueId: string; n
         <SetupCard style={styles.codeCard}>
           <View style={styles.grow}>
             <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('title')}>{INVITE_CODE_LABEL}</Text>
-            {inviteCode ? <InviteCodeText variant="title" style={styles.code} selectable code={inviteCode} /> : null}
+            {inviteCode ? <InviteCodeText variant="title" style={styles.code} selectable code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="title" letterSpacing={2} /> : null}
           </View>
           {invite.status === 'failed' ? (
             <Button label="Try again" variant="secondary" size="sm" onPress={invite.retry} />
-          ) : inviteCode ? (
-            <Button label="Share" variant="secondary" size="sm" onPress={() => void share()} />
-          ) : null}
+          ) : (
+            // Share is this screen's main action: it keeps its place while the code loads (disabled), so nothing shifts when the code lands.
+            <Button label="Share" variant="secondary" size="sm" disabled={!inviteCode} onPress={() => void share()} />
+          )}
         </SetupCard>
         {created.noDate ? (
           <Text variant="body" tone="secondary">{CREATED_NO_DATE}</Text>

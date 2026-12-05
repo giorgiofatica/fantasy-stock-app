@@ -35,6 +35,8 @@ import { AutoStartBlockers } from '@/components/game/AutoStartBlockers';
 import { FirstTimeTip } from '@/components/shell/FirstTimeTip';
 import { DraftDateSheet } from '@/components/game/DraftDateSheet';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
+import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
+import { shareSlot } from '@/lib/game/myInvite';
 import { SET_DRAFT_TIME, homeNoDateBlock, homeSetsDraftTime } from '@/lib/game/draftTimeSheet';
 import {
   BUILD_YOUR_QUEUE, GO_TO_DRAFT_ROOM, PRE_DRAFT_TAG,
@@ -139,6 +141,8 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     { seasonStatus: activeLeague?.season_status, draftStatus: activeLeague?.draft_status, draftDate: inviteShareDraftTime(phase !== null, ds.startsAt, draftDate) },
     serverNow,
   );
+  // Share's space is kept while the code loads, under the SAME condition that shows Share when it is ready.
+  const slot = shareSlot(invite.status, shareShown);
   // Ruling B (board #call-ux-pass1): the commissioner sets the time right here,
   // in the same Draft time sheet, opened in place (its own, so it never doubles
   // up with the blockers card's sheet). No Set later: there's no time yet.
@@ -275,15 +279,15 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
               {INVITE_CODE_LABEL}
             </Text>
             {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : null}
+            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} /> : null}
           </View>
-          {invite.status === 'failed' ? (
+          {slot === 'try_again' ? (
             <View style={styles.codeShare}>
               <Button label="Try again" onPress={invite.retry} variant="secondary" size="sm" />
             </View>
-          ) : shareShown && inviteCode ? (
+          ) : slot === 'share' || slot === 'share_disabled' ? (
             <View style={styles.codeShare}>
-              <Button label="Share" onPress={onShare} variant="secondary" size="sm" />
+              <Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />
             </View>
           ) : null}
         </View>

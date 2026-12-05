@@ -81,3 +81,17 @@ export function inviteViewFor(held: HeldInvite | null, leagueId: string | null |
 export function heldAfterRetry(): HeldInvite | null {
   return null;
 }
+
+/**
+ * What stands where Share does, beside the code. `shownWhenReady` is the surface's OWN show condition for Share (League settings'
+ * inviteShareShown, the blockers card's and Home's shareShown); the loading state reserves Share's space only where the ready
+ * state would show Share, so a code arriving never makes the row jump either way (Design Lead, 2026-12-03). A failed read offers
+ * Try again where Share would be. A disabled Share sends nothing.
+ */
+export type ShareSlot = 'try_again' | 'share' | 'share_disabled' | 'none';
+
+export function shareSlot(status: MyInviteState['status'], shownWhenReady: boolean): ShareSlot {
+  if (status === 'failed') return 'try_again';
+  if (!shownWhenReady) return 'none';
+  return status === 'ready' ? 'share' : 'share_disabled';
+}
