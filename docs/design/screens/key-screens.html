@@ -19889,7 +19889,8 @@ window.KS_REFS = {
       </section>
     );
   }
-  window.KSHoursClaims = () => <CallHoursClaims />;
+  window.KSHoursClaims = () => null;
+  window.KSHoursClaimsArchived = () => <CallHoursClaims archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, the day it happened. A Sunday-evening claim is listed under Sunday, so on the longer hours the claims report runs Sun–Thu. He also ruled that claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-report-day).</>} />;
 })();
 
 </script>
@@ -21927,7 +21928,6 @@ window.KS_REFS = {
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
     ['call-wt-portfolio', 'The Portfolio walkthrough', () => window.KSWtPortfolio],
     ['call-ob-moments', 'Four moments in onboarding', () => window.KSOnboardingMoments],
-    ['call-hours-claims', 'The day a Sunday-evening claim is listed under', () => window.KSHoursClaims],
     ['call-hours-week', 'The two lines that name Monday’s open', () => window.KSHoursWeek],
     ['call-hours-today', 'What “today” counts at night', () => window.KSHoursToday],
     ['call-hours-waiting', 'A stock waiting for a price at night', () => window.KSHoursWaiting],
@@ -21939,6 +21939,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-hours-claims', title: 'The day a Sunday-evening claim is listed under', decision: '"A": the day it happened (Sunday); on the longer hours the claims report runs Sun\u2013Thu. Claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursClaimsArchived },
     { id: 'call-crest-earned', title: 'A crest earned later', decision: '"B": the crest sheet opens by itself and the crest turns over in its place (locked grey to earned); it closes like every sheet. A (its own moment) not picked. Same words, date and Wear as a tapped crest. Timing, "yes": never over the draft room, an open sheet, or a trade or claim in progress; it waits until Home, League or Profile, then opens once.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestEarnedArchived },
     { id: 'call-crest-standard', title: 'The standard crest in the logo\u2019s colours', decision: '"A": the app icon\u2019s colours, three green-to-teal bars on a white shield, no gold rim. B (the in-app mark, tallest bar in the accent) not picked. The bars stand as drawn (the icon\u2019s own green, not darkened).', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestStandardArchived },
     { id: 'call-crest-set', title: 'The 21 crest icons', decision: '"the standard crest should be in our logo colors, our brand logo. approve the rest". The 20 earned icons approved as drawn (coloured by kind, gold rim; no redraw). The standard crest: the logo\u2019s colours, settled as A on #call-crest-standard. Names approved separately ("yes to all"); the lines under them still open.', date: '2026-12-03', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestSetArchived },

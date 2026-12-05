@@ -164,5 +164,6 @@
       </section>
     );
   }
-  window.KSHoursClaims = () => <CallHoursClaims />;
+  window.KSHoursClaims = () => null;
+  window.KSHoursClaimsArchived = () => <CallHoursClaims archived decidedNote={<><b>Decided (2026-12-05):</b> “A”, the day it happened. A Sunday-evening claim is listed under Sunday, so on the longer hours the claims report runs Sun–Thu. He also ruled that claims fill on Sunday, when trading first opens for the week. B (the trading day) not picked. Recorded in PRODUCT_RULES by the Planner (planner/hours-report-day).</>} />;
 })();
