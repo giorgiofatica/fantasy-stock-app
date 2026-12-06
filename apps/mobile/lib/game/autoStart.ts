@@ -15,7 +15,7 @@
  * alone. Copy: the board's strings verbatim (its own mix of ’ and '); anything
  * marked NEW is flagged for the Design Lead.
  */
-import { etDateParts } from '../time/etParts';
+import { formatLocalDate, formatLocalTime, formatLocalWhen, localDayDiff, localDayWord } from '../time/localTime';
 import { keepName } from '../account/keepName';
 import { defaultDraftDate } from './draftDateSave';
 
@@ -140,33 +140,36 @@ export function startClock(msLeft: number): string {
   return `${hours}h ${pad(minutes)}m`;
 }
 
-// ── ET labels (Hermes: hourCycle pinned; .format() only for times) ──────
+// ── Local labels (the phone's own zone; lib/time/localTime.ts: hourCycle pinned, parts validated) ──────
+// Plan 2026-11-10-local-time-zone (build 18): every time the player reads is in the phone's zone and names it ("6:00 PM PT").
+// The draft itself is an instant; only its words follow the zone. `zone` is the phone's (useDeviceTimeZone), passed in.
 
-const ET = 'America/New_York';
-
-/** "6:00 PM ET". */
-export function etTimeLabel(ms: number): string {
-  const t = new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: 'numeric', minute: '2-digit', hourCycle: 'h12' }).format(new Date(ms));
-  return `${t} ET`;
+/** "6:00 PM PT". */
+export function timeLabel(ms: number, zone: string): string {
+  return formatLocalTime(ms, zone) ?? '';
 }
 
-/** "Sat, Oct 3 · 7:00 PM ET" (the board's draft time). */
-export function etWhenLabel(ms: number): string {
-  const d = new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(ms));
-  return `${d} · ${etTimeLabel(ms)}`;
+/** "Sat, Oct 3 · 7:00 PM PT" (the board's draft time), the phone's own date and time. */
+export function whenLabel(ms: number, zone: string): string {
+  return formatLocalWhen(ms, zone) ?? '';
 }
 
-/** "Today" / "Tomorrow" / "Thu, Oct 1", by the ET calendar date. */
-export function etDayWord(ms: number, nowMs: number): string {
-  const day = etDateParts(new Date(ms));
-  const today = etDateParts(new Date(nowMs));
-  if (day && today) {
-    const key = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
-    const diff = Math.round((key(day.year, day.month, day.day) - key(today.year, today.month, today.day)) / (24 * HOUR));
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-  }
-  return new Intl.DateTimeFormat('en-US', { timeZone: ET, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(ms));
+/** "Today" / "Tomorrow" / "Thu, Oct 1", by the phone's own calendar date. */
+export function dayWord(ms: number, nowMs: number, zone: string): string {
+  return localDayWord(ms, nowMs, zone);
+}
+
+/**
+ * The commissioner's deadline with its day (Giorgio, 2026-11-11, board #403 (b) B: "include today when day of"): "6:30 PM PT today",
+ * "6:30 PM PT tomorrow", "6:30 PM PT on Tue, Nov 17". The day follows the phone's own date, the time its own zone.
+ */
+export function deadlineLabel(ms: number, nowMs: number, zone: string): string {
+  const time = timeLabel(ms, zone);
+  const diff = localDayDiff(ms, nowMs, zone);
+  if (diff === 0) return `${time} today`;
+  if (diff === 1) return `${time} tomorrow`;
+  const date = formatLocalDate(ms, zone);
+  return date ? `${time} on ${date}` : time;
 }
 
 // ── The countdown card (everyone) ────────────────────────────────────────
@@ -180,11 +183,11 @@ export interface CountdownCopy {
 }
 
 /** Board AutoLobby: before the room, room open, at 0. */
-export function countdownCopy(phase: 'scheduled' | 'room_open' | 'starting', startsAt: string, serverNowMs: number): CountdownCopy {
+export function countdownCopy(phase: 'scheduled' | 'room_open' | 'starting', startsAt: string, serverNowMs: number, zone: string): CountdownCopy {
   const t = new Date(startsAt).getTime();
   // UX rule 12 (the sweep, row 7): before the room opens the card shows the time as a value, "Sat, Oct 3 · 7:00 PM ET" (the same line as
   // Home); "The draft room opens at 6:00 PM ET, when the order is set." is cut (the push, and the card itself, change when it opens).
-  const when = etWhenLabel(t);
+  const when = whenLabel(t, zone);
   if (phase === 'starting') return { tag: 'Draft starts in', clock: '00:00', starting: 'Starting the draft', lines: [] };
   // Rule 12 (the DL's ruling on the room-open card): the time as a value, exactly as the scheduled card shows it; "The draft starts automatically at" is cut.
   if (phase === 'room_open') return { tag: 'Draft room open · starts in', clock: startClock(t - serverNowMs), starting: null, lines: [when] };
@@ -202,10 +205,10 @@ export function countdownCopy(phase: 'scheduled' | 'room_open' | 'starting', sta
  * once it is open "Draft room open · 12:48 PM ET" (the tag keeps the live colour, the card's `live`). At 00:00 the card is unchanged:
  * "Draft starts in" and the spinner. Home's pre-draft card is NOT this card and keeps `countdownCopy` as it was.
  */
-export function leagueCountdownCopy(phase: 'scheduled' | 'room_open' | 'starting', startsAt: string, serverNowMs: number): CountdownCopy {
+export function leagueCountdownCopy(phase: 'scheduled' | 'room_open' | 'starting', startsAt: string, serverNowMs: number, zone: string): CountdownCopy {
   const t = new Date(startsAt).getTime();
-  if (phase === 'starting') return countdownCopy('starting', startsAt, serverNowMs);
-  const tag = phase === 'room_open' ? `Draft room open · ${etTimeLabel(t)}` : `Draft · ${etWhenLabel(t)}`;
+  if (phase === 'starting') return countdownCopy('starting', startsAt, serverNowMs, zone);
+  const tag = phase === 'room_open' ? `Draft room open · ${timeLabel(t, zone)}` : `Draft · ${whenLabel(t, zone)}`;
   return { tag, clock: startClock(t - serverNowMs), starting: null, lines: [] };
 }
 
@@ -433,7 +436,7 @@ export interface BlockersCardCopy {
   line: string | null;
 }
 
-/** Board BlockersCard. `deadlineLabel` is the room-open time ("6:00 PM ET"). */
+/** Board BlockersCard. `deadlineLabel` is the room-open time with its day ("6:00 PM PT today"; deadlineLabel()). */
 export function blockersCardCopy(phase: 'risk' | 'postponed', deadlineLabel: string | null): BlockersCardCopy {
   if (phase === 'risk') {
     const at = deadlineLabel ?? 'the draft room opens';
@@ -468,12 +471,12 @@ export function postponedAtMs(p: Postponed | null): number | null {
 }
 
 /** The commissioner's at-risk deadline card (board CommishBlocked, risk). */
-export function deadlineCopy(startsAt: string, serverNowMs: number): { tag: string; clock: string; line: string } {
+export function deadlineCopy(startsAt: string, serverNowMs: number, zone: string): { tag: string; clock: string; line: string } {
   const t = new Date(startsAt).getTime();
   return {
     tag: 'Draft room opens in',
     clock: startClock(roomOpensAtMs(startsAt) - serverNowMs),
-    line: `The draft starts at ${etTimeLabel(t)}.`,
+    line: `The draft starts at ${timeLabel(t, zone)}.`,
   };
 }
 
@@ -503,9 +506,10 @@ export function onDraftGrid(ms: number): boolean {
   return ms % (DRAFT_TIME_STEP_MINUTES * MIN) === 0;
 }
 
-/** Board DraftDatePicker's line: "Today · 3:15 PM ET", and whether it is the earliest. */
-export function pickerLine(ms: number, nowMs: number): { value: string; earliest: boolean } {
-  return { value: `${etDayWord(ms, nowMs)} · ${etTimeLabel(ms)}`, earliest: ms === earliestDraftMs(nowMs) };
+/** Board DraftDatePicker's line: "Today · 3:15 PM PT" (the phone's day and zone), and whether it is the earliest. The earliest is
+ * the instant an hour out on the quarter hour, the same in every zone (every zone's offset is a whole quarter hour). */
+export function pickerLine(ms: number, nowMs: number, zone: string): { value: string; earliest: boolean } {
+  return { value: `${dayWord(ms, nowMs, zone)} · ${timeLabel(ms, zone)}`, earliest: ms === earliestDraftMs(nowMs) };
 }
 
 /** Board DateAfterRoom: the Draft time row once the room is open. */

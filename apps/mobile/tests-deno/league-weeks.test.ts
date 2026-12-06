@@ -227,8 +227,8 @@ Deno.test('league list: a Duration league in season shows no "Week N" chip; a Ma
   assertEquals(sheetChipShown(league()), true);
   assertEquals(sheetChipShown(league({ leagueType: 'duration', numWeeks: null })), false);
   assertEquals(sheetChipShown(league({ leagueType: 'duration', numWeeks: null, marketOpen: false })), false);
-  assert(accessibleLeagueRow(league(), false).includes('Week 3'));
-  assert(!accessibleLeagueRow(league({ leagueType: 'duration', numWeeks: null }), false).includes('Week'), 'VoiceOver says no week either');
+  assert(accessibleLeagueRow(league(), false, 'America/New_York').includes('Week 3'));
+  assert(!accessibleLeagueRow(league({ leagueType: 'duration', numWeeks: null }), false, 'America/New_York').includes('Week'), 'VoiceOver says no week either');
   // Phases that are not a week keep their chip in a Duration league (the draft, "Final").
   assertEquals(sheetChipShown(league({ leagueType: 'duration', seasonPhase: 'pre_draft' })), true);
   assertEquals(sheetChipShown(league({ leagueType: 'duration', seasonPhase: 'completed' })), true);

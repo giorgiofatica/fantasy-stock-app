@@ -14,7 +14,7 @@ Deno.test('Home uses the shared auto-start hook, without the start request', () 
 
 Deno.test('Home\'s cards come from homeView (lobbyView), the clock from countdownCopy / startClock', () => {
   assertEquals(homeSrc.includes('homeView(phase, ds.isCommissioner, auto.fixable.length)'), true);
-  assertEquals(homeSrc.includes('countdownCopy(view.countdown, startsAt, serverNow)'), true);
+  assertEquals(homeSrc.includes('countdownCopy(view.countdown, startsAt, serverNow, zone)'), true);
 });
 
 Deno.test('no second countdown logic on Home: the old minute tick and countdownLabel are gone', () => {

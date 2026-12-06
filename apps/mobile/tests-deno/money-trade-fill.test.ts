@@ -23,7 +23,7 @@ const labels = (r: { lines: { label: string }[] }) => r.lines.map((l) => l.label
 /** The real path: the reply -> the outcome reader -> the reducer's done state -> the confirmation's review. */
 async function confirmation(review: ReturnType<typeof sellReview>, trade: unknown) {
   const outcome = await readRecordTradeOutcome({ data: { ok: true, trade, price_source: 'last' }, error: null });
-  const state = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), { type: 'OUTCOME', outcome });
+  const state = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), { type: 'OUTCOME', zone: 'America/New_York', outcome });
   if (state.kind !== 'done') throw new Error(`expected done, got ${state.kind}`);
   return settledReview(review, state.trade);
 }

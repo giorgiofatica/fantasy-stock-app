@@ -33,7 +33,8 @@ export type ReviewState =
 
 export type ReviewEvent =
   | { type: 'SUBMIT' }
-  | { type: 'OUTCOME'; outcome: RecordTradeOutcome }
+  /** `zone`: the phone's zone, for the words of a market-closed refusal's next open ("Mon 6:30 AM PT"). */
+  | { type: 'OUTCOME'; outcome: RecordTradeOutcome; zone: string }
   | { type: 'GATE_CLOSED'; opensLabel: string | null }
   | { type: 'RETRY' }
   /** The fresh quote, proceeds and position have arrived: the review may submit again. */
@@ -91,7 +92,7 @@ export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewSta
       return { kind: 'unconfirmed' };
     case 'refused':
       if (o.reason === 'market_closed') {
-        return { kind: 'closed', opensLabel: marketOpensLabel(o.nextOpenAt ?? null) };
+        return { kind: 'closed', opensLabel: marketOpensLabel(o.nextOpenAt ?? null, event.zone) };
       }
       return {
         kind: 'refused',

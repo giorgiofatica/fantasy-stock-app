@@ -845,10 +845,10 @@ Deno.test('refusal copy: a full league after an invite LINK says "Ask whoever in
     assertEquals(blockMessage(b, l, { invited: true }), blockMessage(b, l, { invited: false }), b);
   }
   const league = { name: 'Stock Scudetto', members: 8, max: 8, stakeMode: null, notionalPerSlot: null, budgetAmount: null, leagueType: null, numWeeks: 10, durationDays: null, draftDate: null, draftStatus: 'not_started' };
-  assertEquals(previewView(league, 'league_full', { invited: true }).message, 'Stock Scudetto is full. Ask whoever invited you if they can make room.');
-  assertEquals(previewView(league, 'league_full').message, blockMessage('league_full', league));
+  assertEquals(previewView(league, 'league_full', 'America/New_York', { invited: true }).message, 'Stock Scudetto is full. Ask whoever invited you if they can make room.');
+  assertEquals(previewView(league, 'league_full', 'America/New_York').message, blockMessage('league_full', league));
   const screen = strip(SOURCES['app/join-league.tsx']);
-  assert(screen.includes('previewView(league, block, { invited })') && screen.includes('const invited = inviteMode || arrivalInvite !== null;'), 'the invite flow (this screen opened for one, or one pending) uses it, and it outlives the invite being cleared');
+  assert(screen.includes('previewView(league, block, zone, { invited })') && screen.includes('const invited = inviteMode || arrivalInvite !== null;'), 'the invite flow (this screen opened for one, or one pending) uses it, and it outlives the invite being cleared');
 });
 
 // ── review round 2: decision 17 and the blast radius of a forced join ────

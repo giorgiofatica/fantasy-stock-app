@@ -52,6 +52,7 @@ import { FIXTURE_SLOTS } from '@/lib/game/slotFixture';
 import { checkSetupForSave } from '@/lib/game/slotSetupCheck';
 import { SETTINGS_LOCKED, inviteShareMessage, inviteShareShown } from '@/lib/game/leagueSettingsEntry';
 import { draftDateTimeLabel } from '@/lib/home/draftCountdown';
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { keepDots } from '@/lib/game/keepDots';
 import { draftDateForSave, updatedOneRow } from '@/lib/game/draftDateSave';
 import { DATE_LOCKED_AFTER_ROOM, draftTimeLocked, draftTimeRefusal } from '@/lib/game/autoStart';
@@ -83,6 +84,7 @@ export default function LeagueSettingsScreen() {
   const { colors } = useTheme();
   // The "i" popups (UX rule 13), declared before any early return (hooks).
   const { open: openInfo, popup: infoPopup } = useInfoPopup();
+  const zone = useDeviceTimeZone(); // draft and leave times read in the phone's zone (plan 2026-11-10-local-time-zone)
   const { user } = useAuth();
   const { leagues, refresh, homeSummaryByLeague } = useLeagueContext();
   const { leagueId } = useLocalSearchParams<{ leagueId: string }>();
@@ -233,7 +235,7 @@ export default function LeagueSettingsScreen() {
   const leaveBlock = leaveOn && league ? (
     <>
       <LeaveLeagueRow
-        view={leaveRowView(membershipWindow, isCommissioner, league.draft_date)}
+        view={leaveRowView(membershipWindow, isCommissioner, league.draft_date, zone)}
         onPress={() => {
           setLeaveError(null);
           setLeaveOpen(true);
@@ -241,7 +243,7 @@ export default function LeagueSettingsScreen() {
       />
       <LeaveLeagueSheet
         visible={leaveOpen}
-        copy={leaveSheetCopy(membershipWindow, { leagueName: league.name, commissionerName, seasonNumber: homeSummaryByLeague.get(league.id)?.season_number ?? null, draftDate: league.draft_date, memberCount: knownMemberCount(leaving.memberIds) })}
+        copy={leaveSheetCopy(membershipWindow, { leagueName: league.name, commissionerName, seasonNumber: homeSummaryByLeague.get(league.id)?.season_number ?? null, draftDate: league.draft_date, memberCount: knownMemberCount(leaving.memberIds) }, zone)}
         busy={leaving.busy}
         error={leaveError}
         onLeave={() => void onLeave()}
@@ -408,7 +410,7 @@ export default function LeagueSettingsScreen() {
   const draftDateValue = draftDateTBD
     ? 'TBD'
     : draftDate
-      ? draftDateTimeLabel(draftDate.toISOString()) ?? 'Pick a draft time'
+      ? draftDateTimeLabel(draftDate.toISOString(), zone) ?? 'Pick a draft time'
       : 'Pick a draft time';
 
   return (

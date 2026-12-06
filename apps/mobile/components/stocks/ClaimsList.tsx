@@ -10,6 +10,7 @@
  * AFTER THE RUN a claim that did not fill is simply no longer here: no card, no line, no reason (Giorgio, 2026-11-23). What filled is in
  * League › Activity and the Claims report.
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -43,6 +44,7 @@ const EMPTY_TEXT_MAX_SCALE = 1.6;
 const HOLD_MS = 250;
 
 export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null; rows: ClaimRows; reads: number }) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { state, reload, cancel, reorder } = rows.claims;
   const { colors } = useTheme();
   const { user } = useSession();
@@ -99,7 +101,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
             subFor={(c) => {
               // A claim with no drop (an open spot, a free slot, an Equal stakes freed slot) says only when it fills; in a budget league its pay is the budget.
               const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : budgetLeague ? CLAIM_COPY.fromBudget : null;
-              const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt);
+              const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt, zone);
               return [fund, when ? CLAIM_COPY.fillsShort(when) : null].filter(Boolean).join(' · ');
             }}
             onReorder={(symbols) => void reorder(symbols)}

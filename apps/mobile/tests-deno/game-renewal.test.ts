@@ -31,11 +31,11 @@ Deno.test('the draft rows are disabled exactly while replies are pending', () =>
 
 Deno.test('a nudge is allowed once a day: enabled with no prior nudge, disabled inside 24 h with the time it unlocks', () => {
   const now = new Date('2026-01-17T14:00:00Z');
-  assertEquals(nudgeWindow({ lastNudgedAt: null, now }).enabled, true);
-  const soon = nudgeWindow({ lastNudgedAt: '2026-01-17T10:00:00Z', now });
+  assertEquals(nudgeWindow({ lastNudgedAt: null, now , zone: 'America/New_York' }).enabled, true);
+  const soon = nudgeWindow({ lastNudgedAt: '2026-01-17T10:00:00Z', now , zone: 'America/New_York' });
   assertEquals(soon.enabled, false);
   assert(soon.unlocksLine !== null && soon.unlocksLine.startsWith('You can nudge again tomorrow at '));
-  assertEquals(nudgeWindow({ lastNudgedAt: '2026-01-16T13:00:00Z', now }).enabled, true);
+  assertEquals(nudgeWindow({ lastNudgedAt: '2026-01-16T13:00:00Z', now , zone: 'America/New_York' }).enabled, true);
 });
 
 Deno.test('the roster is Season 1 order (its frozen rank), newcomers last', () => {
@@ -65,7 +65,7 @@ Deno.test('the commissioner sees the reconcile list; an in player sees the read-
 
 Deno.test('the remove action names the person; the asked line gives the date', () => {
   assertEquals(removeActionTitle('Andrea P.'), 'Remove Andrea P.');
-  assertEquals(askedLine('2026-01-16T18:00:00Z'), 'Asked Fri, Jan 16.');
+  assertEquals(askedLine('2026-01-16T18:00:00Z', 'America/New_York'), 'Asked Fri, Jan 16.');
 });
 
 import { buildNonReplySheet } from '../lib/game/renewal.ts';
@@ -92,7 +92,7 @@ Deno.test('R7 inside 24 h: no nudge button, and the message says when it unlocks
 import { nudgedLine } from '../lib/game/renewal.ts';
 
 Deno.test('the nudged date reads like the asked date', () => {
-  assertEquals(nudgedLine('2026-01-17T14:00:00Z'), 'Nudged Sat, Jan 17.');
+  assertEquals(nudgedLine('2026-01-17T14:00:00Z', 'America/New_York'), 'Nudged Sat, Jan 17.');
 });
 
 // ── Home's season-complete card: the member's Season 2 ask (board #run-it-back frame 1) ──

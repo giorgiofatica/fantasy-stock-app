@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -98,6 +99,7 @@ async function callJoin(code: string): Promise<{ data: unknown; error: unknown }
 }
 
 export default function JoinLeagueScreen() {
+  const zone = useDeviceTimeZone(); // the draft row reads in the phone zone (plan 2026-11-10-local-time-zone)
   const { refresh, setActiveLeagueId } = useLeagueContext();
   // Inside the invite-arrival flow (a pending invite) a full league reads "Ask whoever invited you";
   // a typed code keeps "Ask your commissioner" (Planner, 2026-10-14).
@@ -426,7 +428,7 @@ export default function JoinLeagueScreen() {
 
   // A friend who arrived by an invite link is told to ask whoever invited them (PRODUCT_RULES, 2026-10-14). `invited` stays
   // true after the invite is cleared (inviteMode is fixed at mount), so a refusal keeps its wording.
-  const view = league ? previewView(league, block, { invited }) : null;
+  const view = league ? previewView(league, block, zone, { invited }) : null;
 
   // Invite mode while the preview and the join run: nothing to read yet, so no words (no new copy).
   if (inviteMode && step === 'code' && findStatus === 'loading') {
@@ -531,6 +533,7 @@ export default function JoinLeagueScreen() {
 
 /** Joined: the league's pre-draft Home is one tap away ("Go to the league"). */
 function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name: string; draftDate: string | null; leagueId: string | null; fixtureLeague: PreviewLeague | null; onContinue: () => void }) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   // C1: the facts are read AFTER the join, as a member (the league and its member count in the context join() just refreshed), never from the preview.
   const { leagues, sheetLeagues } = useLeagueContext();
   const joined = leagueId ? leagues.find((l) => l.id === leagueId) : null;
@@ -542,7 +545,7 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name
     pop.value = reduced ? 1 : withTiming(1, { duration: duration.slow, easing: easing.settle });
   }, [reduced, duration.slow, easing.settle, pop]);
   const popStyle = useAnimatedStyle(() => ({ opacity: pop.value >= 1 ? 1 : (pop.value - 0.8) * 5, transform: [{ scale: pop.value }] }));
-  const v = joinedView(name, draftDate);
+  const v = joinedView(name, draftDate, zone);
   // Crests: the first time only, the tick turns over into the standard crest and the crest then sits there (no new words, nothing
   // delayed: the tick is drawn at once, as before, and turns only if the server says the crest is still unshown).
   const crestReveal = useInlineStandardReveal();

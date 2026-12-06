@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -51,6 +52,7 @@ export interface CrestSheetProps {
 }
 
 export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone, reveal = false, holdsReveal = true }: CrestSheetProps) {
+  const zone = useDeviceTimeZone(); // the earned date: the same phone zone every other date reads in
   const { colors } = useTheme();
   const { reduced } = useMotion();
   const insets = useSafeAreaInsets();
@@ -104,7 +106,7 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone,
   const def = tile?.def;
   const line = tile && def ? crestLine(def.id, tile.held) : null;
   // "Earned Nov 9, 2026" on a held crest; a locked crest has no date.
-  const when = tile ? earnedLine(tile, timeZone) : null;
+  const when = tile ? earnedLine(tile, timeZone ?? zone) : null;
 
   // A refusal belongs to one opening of one crest: a closed sheet, another crest, or a crest now worn shows none.
   const showRefused = refused && visible && !!tile && !tile.worn;

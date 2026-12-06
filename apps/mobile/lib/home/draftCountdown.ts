@@ -10,31 +10,19 @@
  * No market-calendar involvement here (unlike marketWeek.ts): a draft date
  * is a specific instant a commissioner picked, not a trading-session
  * boundary, so there's nothing to resolve against a calendar -- just
- * format it in ET.
+ * format it (since build 18, in the phone's own zone, labelled).
  */
 
-const ET_WEEKDAY_DATE: Intl.DateTimeFormatOptions = {
-  timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric',
-};
-const ET_TIME: Intl.DateTimeFormatOptions = { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' };
-const ET_WEEKDAY_TIME: Intl.DateTimeFormatOptions = {
-  timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit',
-};
+import { formatLocalWhen } from '../time/localTime';
 
-/** "Sat, Oct 3 · 7:00 PM ET" (board) from a real ISO timestamp. Built from
- * two plain `.format()` calls, never `formatToParts()` -- Hermes's Intl
- * (this app's RN runtime) does not reliably return `hour`/`minute`/
- * `dayPeriod` parts, even though `.format()` itself renders them
- * correctly (the same gap homeCopy.ts's endsAtLabel/marketResumesAt
- * already route around by using `.format()` alone). */
-export function draftDateTimeLabel(iso: string | null): string | null {
+/** "Sat, Oct 3 · 7:00 PM ET" (board) from a real ISO timestamp, in the PHONE's zone ("Sat, Oct 3 · 4:00 PM PT"; plan
+ * 2026-11-10-local-time-zone). Built by lib/time/localTime.ts from validated h23 parts (the Hermes formatToParts gap: an
+ * unpinned hour cycle tags hour/minute as "literal"; the pinned, validated read is safe and proved on the simulator). */
+export function draftDateTimeLabel(iso: string | null, zone: string): string | null {
   if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const datePart = new Intl.DateTimeFormat('en-US', ET_WEEKDAY_DATE).format(d); // "Sat, Oct 3"
-  const timePart = new Intl.DateTimeFormat('en-US', ET_TIME).format(d); // "7:00 PM"
-  return `${datePart} · ${timePart} ET`; // board
+  return formatLocalWhen(iso, zone); // board
 }
+
 
 /** "3d 04h 12m" (board) -- the largest non-zero unit leads unpadded,
  * smaller units that follow are always 2-digit. Rounds DOWN to the

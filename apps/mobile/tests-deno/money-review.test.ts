@@ -29,14 +29,14 @@ Deno.test('a double tap while submitting is ignored (one trade, not two)', () =>
 
 Deno.test('ok: the trade is done', () => {
   const s = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), {
-    type: 'OUTCOME', outcome: { kind: 'ok', trade: { id: 't1' } },
+    type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'ok', trade: { id: 't1' } },
   });
   assertEquals(s.kind, 'done');
 });
 
 Deno.test('market_closed from the server: closed instantly, with the open time, button disabled', () => {
   const s = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), {
-    type: 'OUTCOME', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: '2026-10-05T13:30:00Z' },
+    type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: '2026-10-05T13:30:00Z' },
   });
   assertEquals(s, { kind: 'closed', opensLabel: 'Mon 9:30 AM ET' });
   assertEquals(canSubmit(s), false);
@@ -44,7 +44,7 @@ Deno.test('market_closed from the server: closed instantly, with the open time, 
 
 Deno.test('calendar unavailable (503): not a failed trade, the review stays open and can retry', () => {
   let s = reviewReducer(initialReview, { type: 'SUBMIT' });
-  s = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'unavailable' } });
+  s = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'unavailable' } });
   assertEquals(s.kind, 'unavailable');
   assertEquals(canDismiss(s), true);
   s = reviewReducer(s, { type: 'RETRY' });
@@ -53,7 +53,7 @@ Deno.test('calendar unavailable (503): not a failed trade, the review stays open
 
 Deno.test('a dropped network during submit is "unconfirmed", and there is no blind retry', () => {
   let s = reviewReducer(initialReview, { type: 'SUBMIT' });
-  s = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'network' } });
+  s = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'network' } });
   assertEquals(s.kind, 'unconfirmed');
   // The trade may already be recorded: no submit, and no retry, from this state.
   assertEquals(canSubmit(s), false);
@@ -67,9 +67,9 @@ Deno.test('unconfirmed copy points to the history and never invites a retry', ()
 
 Deno.test('proceeds_unavailable goes back to the picker; no_proceeds is terminal', () => {
   let s = reviewReducer(initialReview, { type: 'SUBMIT' });
-  const a = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'proceeds_unavailable' } });
+  const a = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'proceeds_unavailable' } });
   assertEquals(a, { kind: 'refused', reason: 'proceeds_unavailable', retryable: false, backTo: 'picker' });
-  const b = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'no_proceeds' } });
+  const b = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'no_proceeds' } });
   assertEquals(b, { kind: 'refused', reason: 'no_proceeds', retryable: false, terminal: true });
 });
 
@@ -98,7 +98,7 @@ Deno.test('the half-day race: a 1:00 PM close on 2026-11-27 closes an open revie
 Deno.test('the server refusal wins a race: a submit that loses to the close shows closed, not done', () => {
   let s = reviewReducer(initialReview, { type: 'SUBMIT' });
   s = reviewReducer(s, { type: 'GATE_CLOSED', opensLabel: 'Mon 9:30 AM ET' });
-  s = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: null } });
+  s = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: null } });
   assertEquals(s.kind, 'closed');
   assert(s.kind !== 'done');
 });
@@ -107,7 +107,7 @@ Deno.test('the server refusal wins a race: a submit that loses to the close show
 // It is a refusal, not an unconfirmed submit: the trade was NOT recorded, so a retry is safe.
 Deno.test('trade_conflict is a refusal the user can retry, not an unconfirmed trade', () => {
   let s = reviewReducer(initialReview, { type: 'SUBMIT' });
-  s = reviewReducer(s, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'trade_conflict' } });
+  s = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'trade_conflict' } });
   assertEquals(s, { kind: 'refused', reason: 'trade_conflict', retryable: true });
   assertEquals(canSubmit(s), false);
   // Try again re-fetches; the review can submit only once fresh numbers have arrived.
@@ -120,7 +120,7 @@ Deno.test('trade_conflict is a refusal the user can retry, not an unconfirmed tr
 
 Deno.test('an ordinary refusal is not retryable: RETRY does nothing', () => {
   const s = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), {
-    type: 'OUTCOME', outcome: { kind: 'refused', reason: 'symbol_owned' },
+    type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'symbol_owned' },
   });
   assertEquals(s, { kind: 'refused', reason: 'symbol_owned', retryable: false });
   assertEquals(reviewReducer(s, { type: 'RETRY' }), s);

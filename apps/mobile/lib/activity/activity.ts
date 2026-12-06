@@ -6,7 +6,7 @@
  * day's FILLED claims in the order served. Nothing about a claim that did not fill is read or shown anywhere; the day picker lists only
  * the server's days.
  */
-import { etDateTimeParts } from '../time/etParts';
+import { displayZone, zoneLabel, zonedParts } from '../time/localTime';
 import { ordinal } from '../home/ordinal';
 
 export const ACTIVITY_PAGE = 50;
@@ -66,14 +66,14 @@ export interface TradeLine {
 export interface ActivityCard {
   key: string;
   userId: string;
-  /** "10:02 AM ET", or null when the row carries no time. */
+  /** "10:02 AM PT" (the phone's zone, labelled), or null when the row carries no time. */
   time: string | null;
   buy: TradeLine | null;
   sell: TradeLine | null;
 }
 
 export interface ActivityDay {
-  /** YYYY-MM-DD in America/New_York, or '' for rows with no time. */
+  /** YYYY-MM-DD on the phone's own calendar (its zone), or '' for rows with no time. */
   date: string;
   /** "MON, NOV 23", or null for rows with no time. */
   label: string | null;
@@ -84,15 +84,18 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-function etMoment(iso: string | null): { date: string; minute: string; time: string } | null {
+/** A row's local day, minute and time in the phone's zone (plan 2026-11-10-local-time-zone: the day a player reads follows the
+ * phone's date; a trade at 8:30 PM ET sits under the NEXT day in London). Validated h23 parts (lib/time/localTime.ts). */
+function localMoment(iso: string | null, zone: string): { date: string; minute: string; time: string } | null {
   if (!iso) return null;
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
-  const p = etDateTimeParts(at);
+  const z = displayZone(zone);
+  const p = zonedParts(at, z);
   if (!p) return null;
   const date = `${p.year}-${pad(p.month)}-${pad(p.day)}`;
   const h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
-  return { date, minute: `${date}T${pad(p.hour)}:${pad(p.minute)}`, time: `${h12}:${pad(p.minute)} ${p.hour < 12 ? 'AM' : 'PM'} ET` };
+  return { date, minute: `${date}T${pad(p.hour)}:${pad(p.minute)}`, time: `${h12}:${pad(p.minute)} ${p.hour < 12 ? 'AM' : 'PM'} ${zoneLabel(z, at)}` };
 }
 
 /** "Mon, Nov 23" for a YYYY-MM-DD date (no time zone maths: it is already a calendar date). Null for anything else. */
@@ -105,15 +108,15 @@ export function dayLabel(date: string): string | null {
 }
 
 /**
- * The rows (newest first) under their ET days. A buy and a sale by the same manager in the same minute share a card (a swap, or a
+ * The rows (newest first) under their days on the phone's calendar. A buy and a sale by the same manager in the same minute share a card (a swap, or a
  * filled claim); two buys in one minute never share one. Grouping runs over every loaded row, so a pair split by a page boundary
  * joins once the next page lands.
  */
-export function groupActivity(rows: readonly ActivityRow[]): ActivityDay[] {
+export function groupActivity(rows: readonly ActivityRow[], zone: string): ActivityDay[] {
   const days: ActivityDay[] = [];
   const open = new Map<string, ActivityCard[]>();
   for (const row of rows) {
-    const at = etMoment(row.createdAt);
+    const at = localMoment(row.createdAt, zone);
     const date = at?.date ?? '';
     let day = days.find((d) => d.date === date);
     if (!day) {

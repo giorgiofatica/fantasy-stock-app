@@ -18,9 +18,9 @@ export interface PreDraftView {
 }
 
 /** Null once the draft is completed (Portfolio shows the team). */
-export function preDraftPortfolio(draftStatus: string | null | undefined, draftDate: string | null | undefined): PreDraftView | null {
+export function preDraftPortfolio(draftStatus: string | null | undefined, draftDate: string | null | undefined, zone: string): PreDraftView | null {
   if (draftStatus === 'completed') return null;
   if (draftStatus === 'in_progress') return { line: COPY.draftNotCompleted, hook: { kind: 'room', label: GO_TO_DRAFT_ROOM } };
-  const when = draftDateTimeLabel(draftDate ?? null);
+  const when = draftDateTimeLabel(draftDate ?? null, zone);
   return { line: COPY.draftNotCompleted, hook: when ? { kind: 'date', label: when } : null };
 }

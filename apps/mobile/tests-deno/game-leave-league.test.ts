@@ -56,28 +56,28 @@ Deno.test('the server\'s order of checks: a finished season wins over a started 
 Deno.test('the order time: an hour before the draft, "Sat 6:00 PM ET"', () => {
   assertEquals(orderSetAtMs(DRAFT), ORDER_SET);
   assertEquals(orderSetAtMs(null), null);
-  assertEquals(orderAtLabel(ORDER_SET), 'Sat 6:00 PM ET');
+  assertEquals(orderAtLabel(ORDER_SET, 'America/New_York'), 'Sat 6:00 PM ET');
   // Winter (EST): Sat Dec 5 2026 7:00 PM ET = 00:00Z Sun.
-  assertEquals(orderAtLabel(Date.parse('2026-12-05T23:00:00Z')), 'Sat 6:00 PM ET');
+  assertEquals(orderAtLabel(Date.parse('2026-12-05T23:00:00Z'), 'America/New_York'), 'Sat 6:00 PM ET');
 });
 
 // ── The row ──
 
 Deno.test('the row: open says until when (board "Before the lock")', () => {
-  assertEquals(leaveRowView('before_draft', false, DRAFT), { enabled: true, sub: 'You can leave until Sat 6:00 PM ET.' }); // rule 12 (the sweep, row 10): the time stays, ", when the draft order is set" is cut
-  assertEquals(leaveRowView('before_draft', false, null), { enabled: true, sub: 'You can leave until an hour before the draft.' }); // ruled
-  assertEquals(leaveRowView('after_season', false, DRAFT), { enabled: true, sub: null });
+  assertEquals(leaveRowView('before_draft', false, DRAFT, 'America/New_York'), { enabled: true, sub: 'You can leave until Sat 6:00 PM ET.' }); // rule 12 (the sweep, row 10): the time stays, ", when the draft order is set" is cut
+  assertEquals(leaveRowView('before_draft', false, null, 'America/New_York'), { enabled: true, sub: 'You can leave until an hour before the draft.' }); // ruled
+  assertEquals(leaveRowView('after_season', false, DRAFT, 'America/New_York'), { enabled: true, sub: null });
 });
 
 Deno.test('the row: locked in, the same line for members and the commissioner, before and during the season', () => {
   for (const w of ['locked_order_set', 'locked_season'] as const) {
-    for (const commish of [false, true]) assertEquals(leaveRowView(w, commish, DRAFT), { enabled: false, sub: LEAVE_LOCKED_LINE }, `${w} ${commish}`);
+    for (const commish of [false, true]) assertEquals(leaveRowView(w, commish, DRAFT, 'America/New_York'), { enabled: false, sub: LEAVE_LOCKED_LINE }, `${w} ${commish}`);
   }
 });
 
 Deno.test('the row: the commissioner transfers first, in both open windows', () => {
-  assertEquals(leaveRowView('before_draft', true, DRAFT), { enabled: false, sub: LEAVE_COMMISSIONER_FIRST });
-  assertEquals(leaveRowView('after_season', true, DRAFT), { enabled: false, sub: LEAVE_COMMISSIONER_FIRST });
+  assertEquals(leaveRowView('before_draft', true, DRAFT, 'America/New_York'), { enabled: false, sub: LEAVE_COMMISSIONER_FIRST });
+  assertEquals(leaveRowView('after_season', true, DRAFT, 'America/New_York'), { enabled: false, sub: LEAVE_COMMISSIONER_FIRST });
 });
 
 Deno.test('the title changes hands only when a member could leave (PR #132: one window)', () => {
@@ -94,22 +94,22 @@ const CHOICE = 'Roberto B. chooses whether to go ahead with one fewer team or in
 const REJOIN = 'You can rejoin with the invite code until Sat 6:00 PM ET.';
 
 Deno.test('the member\'s sheet before the draft with five or more in (board LeaveSheet "pre"): both lines, as today', () => {
-  assertEquals(leaveSheetCopy('before_draft', facts), { title: 'Leave Serie A Traders?', bullets: [CHOICE, REJOIN] });
-  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: 16 })!.bullets, [CHOICE, REJOIN]);
+  assertEquals(leaveSheetCopy('before_draft', facts, 'America/New_York'), { title: 'Leave Serie A Traders?', bullets: [CHOICE, REJOIN] });
+  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: 16 }, 'America/New_York')!.bullets, [CHOICE, REJOIN]);
   // No draft time: no rejoin deadline to state.
-  assertEquals(leaveSheetCopy('before_draft', { ...facts, draftDate: null })!.bullets, [CHOICE]);
+  assertEquals(leaveSheetCopy('before_draft', { ...facts, draftDate: null }, 'America/New_York')!.bullets, [CHOICE]);
 });
 
 Deno.test('your leave takes the league below four: the commissioner-choice line is dropped, nothing in its place (2026-11-12)', () => {
   // 4, 3, 2, 1 managers, and an unknown count: the choice line is gone; the rejoin line stays with a draft time.
   for (const memberCount of [4, 3, 2, 1, 0, null, undefined]) {
-    assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount })!.bullets, [REJOIN], `count ${memberCount}, draft time`);
+    assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount }, 'America/New_York')!.bullets, [REJOIN], `count ${memberCount}, draft time`);
     // No draft time: no bullets at all, so the sheet is the title and its two buttons.
-    assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount, draftDate: null }), { title: 'Leave Serie A Traders?', bullets: [] }, `count ${memberCount}, no draft time`);
+    assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount, draftDate: null }, 'America/New_York'), { title: 'Leave Serie A Traders?', bullets: [] }, `count ${memberCount}, no draft time`);
   }
   // A caller that never passes a count (the field is optional) gets the safe side too.
   const { memberCount: _omitted, ...noCount } = facts;
-  assertEquals(leaveSheetCopy('before_draft', noCount)!.bullets, [REJOIN]);
+  assertEquals(leaveSheetCopy('before_draft', noCount, 'America/New_York')!.bullets, [REJOIN]);
   // NaN / Infinity-shaped garbage is not a known count of five or more... NaN drops; a finite 5 keeps.
   assertEquals(commissionerChoosesOnLeave(Number.NaN), false);
   assertEquals(commissionerChoosesOnLeave(5), true);
@@ -120,19 +120,19 @@ Deno.test('the real member count: an empty read is UNKNOWN (never zero), a loade
   assertEquals(knownMemberCount([]), null);
   assertEquals(knownMemberCount(['a']), 1);
   assertEquals(knownMemberCount(['a', 'b', 'c', 'd', 'e']), 5);
-  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount([]) })!.bullets, [REJOIN]);
-  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount(['a', 'b', 'c', 'd']) })!.bullets, [REJOIN]);
-  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount(['a', 'b', 'c', 'd', 'e']) })!.bullets, [CHOICE, REJOIN]);
+  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount([]) }, 'America/New_York')!.bullets, [REJOIN]);
+  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount(['a', 'b', 'c', 'd']) }, 'America/New_York')!.bullets, [REJOIN]);
+  assertEquals(leaveSheetCopy('before_draft', { ...facts, memberCount: knownMemberCount(['a', 'b', 'c', 'd', 'e']) }, 'America/New_York')!.bullets, [CHOICE, REJOIN]);
 });
 
 Deno.test('the after-season and locked sheets ignore the member count entirely', () => {
   for (const memberCount of [2, 4, 5, null, undefined]) {
-    assertEquals(leaveSheetCopy('after_season', { ...facts, leagueName: 'Stock Scudetto', seasonNumber: 2, memberCount }), {
+    assertEquals(leaveSheetCopy('after_season', { ...facts, leagueName: 'Stock Scudetto', seasonNumber: 2, memberCount }, 'America/New_York'), {
       title: 'Leave Stock Scudetto?',
       bullets: ['It comes off your Home and Your leagues.', 'Season 2 stays in the league’s History, with your record in it.'],
     });
-    assertEquals(leaveSheetCopy('locked_order_set', { ...facts, memberCount }), null);
-    assertEquals(leaveSheetCopy('locked_season', { ...facts, memberCount }), null);
+    assertEquals(leaveSheetCopy('locked_order_set', { ...facts, memberCount }, 'America/New_York'), null);
+    assertEquals(leaveSheetCopy('locked_season', { ...facts, memberCount }, 'America/New_York'), null);
   }
 });
 
@@ -144,16 +144,16 @@ Deno.test('the sheet renders NO bullet list when there are no bullets (an empty 
 });
 
 Deno.test('a finished league\'s sheet (board LeaveFinished), with the season; never a guessed "Season 1"', () => {
-  assertEquals(leaveSheetCopy('after_season', { ...facts, leagueName: 'Stock Scudetto', seasonNumber: 2 }), {
+  assertEquals(leaveSheetCopy('after_season', { ...facts, leagueName: 'Stock Scudetto', seasonNumber: 2 }, 'America/New_York'), {
     title: 'Leave Stock Scudetto?',
     bullets: ['It comes off your Home and Your leagues.', 'Season 2 stays in the league’s History, with your record in it.'],
   });
-  assertEquals(leaveSheetCopy('after_season', { ...facts, seasonNumber: null })!.bullets[1], 'Your season stays in the league’s History, with your record in it.');
+  assertEquals(leaveSheetCopy('after_season', { ...facts, seasonNumber: null }, 'America/New_York')!.bullets[1], 'Your season stays in the league’s History, with your record in it.');
 });
 
 Deno.test('no sheet while locked', () => {
-  assertEquals(leaveSheetCopy('locked_order_set', facts), null);
-  assertEquals(leaveSheetCopy('locked_season', facts), null);
+  assertEquals(leaveSheetCopy('locked_order_set', facts, 'America/New_York'), null);
+  assertEquals(leaveSheetCopy('locked_season', facts, 'America/New_York'), null);
 });
 
 // ── Outcomes ──
@@ -246,7 +246,7 @@ Deno.test('the leave fixture: each outcome and refusal, in the client response\'
 
 Deno.test('League settings: the real row, the sheets, a member view, the Commissioner row (source guard)', () => {
   const s = SOURCES['app/league-settings.tsx'];
-  assertEquals(s.includes('view={leaveRowView(membershipWindow, isCommissioner, league.draft_date)}'), true);
+  assertEquals(s.includes('view={leaveRowView(membershipWindow, isCommissioner, league.draft_date, zone)}'), true);
   assertEquals(s.includes('if (league && !isCommissioner && leaveOn) {'), true);
   assertEquals(s.includes("onPress={commissionerRow.pressable ? () => {"), true); // commissionerRowView = transferAllowed + the in-season caption
   assertEquals(s.includes("router.replace('/(tabs)');"), true);

@@ -136,15 +136,21 @@ export function keepCodeIn(sentence: string, code: string): string {
 /**
  * keepTime (Design Lead ruling 2026-11-03; at AX5 "Week 7 starts Mon 9:30 AM ET" broke as "Week 7 starts / Mon 9:30 AM / ET"):
  * a clock time is ONE phrase with its AM/PM and its zone, like keepMoney's amount and unit. A no-break space goes between the
- * digits and AM/PM and between AM/PM and the zone ("ET"), so a line breaks BEFORE the time, never inside it ("Week 7 starts /
+ * digits and AM/PM and between AM/PM and the zone, so a line breaks BEFORE the time, never inside it ("Week 7 starts /
  * Mon / 9:30 AM ET" is allowed; "9:30 AM / ET" is not). The weekday before the time stays breakable. A separator ICU already
  * made non-breaking (U+202F, U+00A0) is left as it is. Display only: the copy, and every accessibilityLabel, keep their plain
  * text. Apply at the render, never to the string a width estimate or a test compares. A one-line surface (`numberOfLines={1}`)
  * can't wrap and is left alone.
+ *
+ * Local times (plan 2026-11-10-local-time-zone, build 18): the zone is any label lib/time/localTime.ts prints, ET/CT/MT/PT/AKT/HT
+ * or a GMT offset ("GMT", "GMT+1", "GMT-3", "GMT+5:30"), and the older EST/EDT. A GMT offset is also one unbreakable run (a word
+ * joiner between its glyphs), so "GMT+5:30" never splits at its sign or its colon.
  */
-const CLOCK_TIME = /(\d{1,2}:\d{2})([ \u202f\u00a0])(AM|PM)(?:([ \u00a0])(E[SD]?T)(?![A-Za-z]))?/g;
+const ZONE_LABEL = '(?:E[SD]?T|CT|MT|PT|AKT|HT|GMT(?:[+\\-\u2212]\\d{1,2}(?::\\d{2})?)?)(?![A-Za-z0-9]|:\\d|[+\\-\u2212]\\d)';
+const CLOCK_TIME = new RegExp(`(\\d{1,2}:\\d{2})([ \u202f\u00a0])(AM|PM)(?:([ \u00a0])(${ZONE_LABEL}))?`, 'g');
 export function keepTime(text: string): string {
   const glue = (sep: string) => (sep === ' ' ? NBSP : sep);
+  const whole = (zone: string) => (zone.startsWith('GMT') ? Array.from(zone).join(WORD_JOINER) : zone);
   return text.replace(CLOCK_TIME, (_m, clock: string, sep1: string, meridiem: string, sep2?: string, zone?: string) =>
-    zone === undefined ? `${clock}${glue(sep1)}${meridiem}` : `${clock}${glue(sep1)}${meridiem}${glue(sep2 as string)}${zone}`);
+    zone === undefined ? `${clock}${glue(sep1)}${meridiem}` : `${clock}${glue(sep1)}${meridiem}${glue(sep2 as string)}${whole(zone)}`);
 }

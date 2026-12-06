@@ -7,6 +7,7 @@
  * the top ("A row at its top", PRODUCT_RULES 2026-11-23: the report opens from it whatever Activity holds) and "No buys or sells yet." is under
  * it. More rows load as the page nears its foot.
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -29,6 +30,7 @@ import { isNearEnd } from '@/lib/stocks/stocksList';
 const TEXT_MAX_SCALE = 1.5;
 
 export function ActivityList({ activity, onRetry }: { activity: LeagueActivity; onRetry: () => void }) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const router = useRouter();
   const names = useManagerNames();
@@ -76,7 +78,7 @@ export function ActivityList({ activity, onRetry }: { activity: LeagueActivity; 
           <Text variant="callout" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.center}>{CLAIM_COPY.noBuysOrSells}</Text>
         </View>
       ) : null}
-      {(state === 'some' ? groupActivity(activity.rows) : []).map((day) => (
+      {(state === 'some' ? groupActivity(activity.rows, zone) : []).map((day) => (
         <View key={day.date || 'no-date'} style={styles.day}>
           {day.label ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={TEXT_MAX_SCALE} accessibilityRole="header" style={styles.dayLabel}>{day.label}</Text> : null}
           {day.cards.map((c) => (

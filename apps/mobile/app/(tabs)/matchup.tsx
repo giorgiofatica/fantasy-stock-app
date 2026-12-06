@@ -48,6 +48,7 @@ import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { BYE_HALF } from '@/lib/game/matchupRosterView';
 import { useRosterData, type RosterData } from '@/lib/game/useRosterData';
 import { keepTime } from '@/lib/game/keepDots';
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { ROW_TEXT_CAP } from '@/components/game/ScheduleList';
 
 // Matchup (W4, Game Night). Giorgio, 2026-10-12: "a fantasy-football matchup, nothing
@@ -228,6 +229,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
   // DEV capture only (captureScript): the same handlers the header's two halves run.
   useCaptureAction('opp', () => { if (derived?.live.opp) openTeam(derived.live.opp.userId, derived.live.opp.name, false)?.onPress(); });
   useCaptureAction('me', () => { if (user && derived) openTeam(user.id, derived.live.me.name, true)?.onPress(); });
+  const zone = useDeviceTimeZone(); // "Season starts Mon 6:30 AM PT": the phone's zone (plan 2026-11-10-local-time-zone)
   if (status === 'error') {
     return (
       <PhasePlaceholder title="Matchup" icon={() => <Icon name="alert" size="title" tone="text2" />} heading="Couldn't load this matchup" message="Pull down to try again." embedded />
@@ -258,7 +260,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
           openYou={openTeam(user.id, youName, true)}
           openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
         />
-        <Text variant="callout" tone="secondary" style={styles.center}>{keepTime(preSeasonStartsLabel(phase && phase.kind === 'pre_season' ? phase.seasonStartsAt : null))}</Text>
+        <Text variant="callout" tone="secondary" style={styles.center}>{keepTime(preSeasonStartsLabel(phase && phase.kind === 'pre_season' ? phase.seasonStartsAt : null, zone))}</Text>
       </View>
     );
   }

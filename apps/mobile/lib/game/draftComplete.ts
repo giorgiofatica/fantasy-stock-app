@@ -36,11 +36,11 @@ export const SEE_WEEK_ONE_MATCHUP = 'See your Week 1 matchup'; // board
 /** A Week 1 bye: there's no matchup of yours, so the button opens All matchups (Design Lead, ruled). */
 export const SEE_WEEK_ONE_MATCHUPS = "See Week 1's matchups";
 
-/** "Week 1 starts Mon 9:30 AM ET. You play Gianluigi B." (board). A bye:
+/** "Week 1 starts Mon 9:30 AM ET. You play Gianluigi B." (board; in the phone's zone, "Mon 6:30 AM PT"). A bye:
  * "… You have a bye that week." (ruled). Not known yet (the schedule not read):
  * the sentence ends at the time (ruled). */
-export function weekOneLine(realStartIso: string | null, opponent: string | null | undefined, bye = false): string {
-  const label = nextWeekStartsLabel(1, realStartIso);
+export function weekOneLine(realStartIso: string | null, opponent: string | null | undefined, zone: string, bye = false): string {
+  const label = nextWeekStartsLabel(1, realStartIso, zone);
   if (bye) return `${label}. You have a bye that week.`;
   const opp = opponent?.trim();
   return opp ? `${label}. You play ${opp}` : `${label}.`;

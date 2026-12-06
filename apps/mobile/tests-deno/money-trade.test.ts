@@ -264,16 +264,16 @@ Deno.test('refusal copy: an unknown reason gets one generic line, never the raw 
 // ---- opens label ----------------------------------------------------------
 
 Deno.test('opens label: Monday 9:30 AM ET from an EDT instant', () => {
-  assertEquals(marketOpensLabel('2026-10-05T13:30:00Z'), 'Mon 9:30 AM ET');
+  assertEquals(marketOpensLabel('2026-10-05T13:30:00Z', 'America/New_York'), 'Mon 9:30 AM ET');
 });
 
 Deno.test('opens label: an EST instant after the DST change reads 9:30 AM ET too', () => {
-  assertEquals(marketOpensLabel('2026-11-02T14:30:00Z'), 'Mon 9:30 AM ET');
+  assertEquals(marketOpensLabel('2026-11-02T14:30:00Z', 'America/New_York'), 'Mon 9:30 AM ET');
 });
 
 Deno.test('opens label: no next open means no label, never a guessed time', () => {
-  assertEquals(marketOpensLabel(null), null);
-  assertEquals(marketOpensLabel('garbage'), null);
+  assertEquals(marketOpensLabel(null, 'America/New_York'), null);
+  assertEquals(marketOpensLabel('garbage', 'America/New_York'), null);
 });
 
 Deno.test('outcome: a 2xx { ok: false } with no reason string is unconfirmed, not a silent refusal', async () => {

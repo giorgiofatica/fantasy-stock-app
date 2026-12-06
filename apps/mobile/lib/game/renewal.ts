@@ -4,6 +4,8 @@
  * never shown. The draft gate, the 24 h nudge window and the screen each caller
  * sees are decided here, in one place.
  */
+import { formatLocalDate, formatLocalTime } from '../time/localTime';
+
 
 /** Run it back's kill switch (EXPO_PUBLIC_RUN_IT_BACK=1). The UI ships in 1.2.0 but its
  * backend (renew_league, get_renewal_roster: PR #94) releases later, so it stays OFF until
@@ -52,14 +54,14 @@ export function draftDisabled(repliesPending: boolean): boolean {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** One nudge a day. Inside 24 h the nudge is unavailable, and the line says when it unlocks (ET). */
-export function nudgeWindow(input: { lastNudgedAt: string | null; now: Date }): { enabled: boolean; unlocksLine: string | null } {
+/** One nudge a day. Inside 24 h the nudge is unavailable, and the line says when it unlocks (the phone's zone, labelled). */
+export function nudgeWindow(input: { lastNudgedAt: string | null; now: Date; zone: string }): { enabled: boolean; unlocksLine: string | null } {
   if (input.lastNudgedAt === null) return { enabled: true, unlocksLine: null };
   const last = new Date(input.lastNudgedAt).getTime();
   const unlocks = new Date(last + DAY_MS);
   if (input.now.getTime() - last >= DAY_MS) return { enabled: true, unlocksLine: null };
-  const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }).format(unlocks);
-  return { enabled: false, unlocksLine: `You can nudge again tomorrow at ${time} ET.` };
+  const time = formatLocalTime(unlocks, input.zone);
+  return { enabled: false, unlocksLine: `You can nudge again tomorrow at ${time}.` };
 }
 
 /** Season 1 order, newcomers last: the server's frozen rank, never a client sort. */
@@ -112,10 +114,9 @@ export function removeActionTitle(name: string): string {
   return `Remove ${name}`;
 }
 
-/** "Asked Fri, Jan 16." from the renewed league's creation time (every invitee is asked at once). */
-export function askedLine(createdAtIso: string): string {
-  const d = new Date(createdAtIso);
-  const formatted = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' }).format(d);
+/** "Asked Fri, Jan 16." from the renewed league's creation time (every invitee is asked at once), on the phone's own date. */
+export function askedLine(createdAtIso: string, zone: string): string {
+  const formatted = formatLocalDate(createdAtIso, zone) ?? '';
   return `Asked ${formatted}.`;
 }
 
@@ -148,11 +149,11 @@ export function buildNonReplySheet(input: {
   };
 }
 
-/** "Nudged Sat, Jan 17." from the last nudge's time (ET), the R7 sheet's second date. */
-export function nudgedLine(lastNudgedAtIso: string): string {
-  const d = new Date(lastNudgedAtIso);
-  const formatted = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' }).format(d);
+/** "Nudged Sat, Jan 17." from the last nudge's time, on the phone's own date, the R7 sheet's second date. */
+export function nudgedLine(lastNudgedAtIso: string, zone: string): string {
+  const formatted = formatLocalDate(lastNudgedAtIso, zone) ?? '';
   return `Nudged ${formatted}.`;
+
 }
 
 /** Home's season-complete card for a MEMBER (3c-2; Design Lead, board

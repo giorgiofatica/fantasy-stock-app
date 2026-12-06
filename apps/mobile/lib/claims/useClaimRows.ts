@@ -2,6 +2,7 @@
  * useClaimRows: what a Stocks tab row (and the stock sheet) needs to know about claims: whether the "+" is a claim right now, and the
  * "Claimed · fills ..." line for a stock YOU have a claim on. Claims are blind: the list holds only the caller's own (RLS).
  */
+import { useDeviceTimeZone } from '../time/useDeviceTimeZone';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
@@ -19,12 +20,13 @@ export interface ClaimRows {
   time: boolean;
   mode: ClaimMode;
   nextOpenAt: string | null;
-  /** "Claimed · fills Mon 9:30 AM ET" for your pending claim on this stock, else null. */
+  /** "Claimed · fills Mon 6:30 AM PT" (the phone's zone) for your pending claim on this stock, else null. */
   lineFor: (symbol: string) => string | null;
   claims: UseClaims;
 }
 
 export function useClaimRows(): ClaimRows {
+  const zone = useDeviceTimeZone(); // "Claimed · fills Mon 6:30 AM PT": the phone's zone (plan 2026-11-10-local-time-zone)
   const { activeLeague, marketCalendar, market } = useLeagueContext();
   const leagueId = activeLeague?.id ?? null;
   const claims = useClaims(leagueId);
@@ -45,7 +47,7 @@ export function useClaimRows(): ClaimRows {
   });
   const lineFor = (symbol: string) => {
     const claim = claimOn(claims.state.claims, symbol);
-    return claim ? claimedLine(claim, marketCalendar, nextOpenAt) : null;
+    return claim ? claimedLine(claim, marketCalendar, nextOpenAt, zone) : null;
   };
   return { time, mode, nextOpenAt, lineFor, claims };
 }

@@ -22,6 +22,7 @@
  * pills, no today line, no facts row, no cash and no Buy a stock. Frozen: nothing on it reads the live
  * quote, so it is the same whenever it is opened (usePortfolioData's finished season).
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -90,6 +91,7 @@ const CHART_HEIGHT = 168;
 const HERO_LINE_MAX_SCALE = 1.3;
 
 export function PortfolioScreen() {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const stockSheet = useStockSheet();
   const router = useRouter();
@@ -130,7 +132,7 @@ export function PortfolioScreen() {
   const phase = home.viewModel?.phase ?? null;
   const gate = decideTradeGate(new Date(), market);
   const marketOpen = SEAM_ON ? phase?.kind === 'live_open' : gate.open;
-  const opens = marketOpensLabel(SEAM_ON ? (phase?.kind === 'live_closed' ? phase.resumesAt : null) : market?.next_open_at ?? null);
+  const opens = marketOpensLabel(SEAM_ON ? (phase?.kind === 'live_closed' ? phase.resumesAt : null) : market?.next_open_at ?? null, zone);
 
   // This week's sessions (the 1W axis and the card's week line).
   const calendar = raw?.marketCalendar ?? [];
@@ -248,7 +250,7 @@ export function PortfolioScreen() {
   const walkthrough = useWalkthrough('portfolio', { loaded: data.status === 'ready' && !!data.view && !finished, busy: selected !== null || shown !== null || stockSheet.symbol !== null });
 
   let body: React.ReactNode;
-  const preDraft = activeLeague ? preDraftPortfolio(activeLeague.draft_status, activeLeague.draft_date) : null;
+  const preDraft = activeLeague ? preDraftPortfolio(activeLeague.draft_status, activeLeague.draft_date, zone) : null;
   if (preDraft) {
     // Before the draft is done: the app's line, and Home's own hook (W4 DL gate: never a dead
     // end) — the draft room during the draft, the draft's date and time before it.

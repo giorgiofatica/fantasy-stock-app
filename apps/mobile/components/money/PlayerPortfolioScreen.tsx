@@ -18,6 +18,7 @@
  * beside "Portfolio value", their value and "since the draft" at the season's last day, no today line,
  * no cash, and the holdings at season-end values under a "Value" header. Still no chart.
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -87,6 +88,7 @@ function HeroLine({ label, money, pct, words, color, rollKey }: { label: string;
 }
 
 export function PlayerPortfolioScreen({ userId, username }: { userId: string; username?: string | null }) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const router = useRouter();
   // The sheet bar's divider and fade show once the body has scrolled under it.
@@ -287,7 +289,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
           sessions={sessions}
           now={now}
           marketOpen={SEAM_ON ? false : gate.open}
-          opens={marketOpensLabel(market?.next_open_at ?? null)}
+          opens={marketOpensLabel(market?.next_open_at ?? null, zone)}
           seasonEnd={finished ? endEt : null}
         />
       ) : null}

@@ -23,7 +23,7 @@ const SERIE_A = {
 const league = () => parsePreviewLeague(SERIE_A)!;
 
 Deno.test('the board preview: name, Managers / Draft / Stakes / Season, button names the league', () => {
-  const v = previewView(league(), null);
+  const v = previewView(league(), null, 'America/New_York');
   assertEquals(v.name, 'Serie A Traders');
   assertEquals(v.rows, [
     { label: 'Managers', value: '6 of 8' },
@@ -59,9 +59,9 @@ Deno.test('every board error line', () => {
 });
 
 Deno.test('a full league always reads N of N, and the draft row says Done once drafted', () => {
-  const full = previewView({ ...league(), members: 7 }, 'league_full');
+  const full = previewView({ ...league(), members: 7 }, 'league_full', 'America/New_York');
   assertEquals(full.rows[0].value, '8 of 8');
-  const drafted = previewView({ ...league(), draftStatus: 'completed' }, 'draft_started');
+  const drafted = previewView({ ...league(), draftStatus: 'completed' }, 'draft_started', 'America/New_York');
   assertEquals(drafted.rows[1].value, 'Done');
 });
 
@@ -88,11 +88,11 @@ Deno.test('flag (a): left_league is optional; an old server just sends already_m
 });
 
 Deno.test('the Stakes row uses the shared stakesLine (wording is pinned in stakes-line.test.ts)', () => {
-  assertEquals(previewView({ ...league(), stakeMode: 'price_tiers' }, null).rows[2].value, 'Price tiers · one share per slot');
-  assertEquals(previewView({ ...league(), stakeMode: 'budget_cap', budgetAmount: 2500 }, null).rows[2].value, 'Budget cap · $2,500');
-  assertEquals(previewView({ ...league(), stakeMode: null }, null).rows[2].value, 'Not set yet');
+  assertEquals(previewView({ ...league(), stakeMode: 'price_tiers' }, null, 'America/New_York').rows[2].value, 'Price tiers · one share per slot');
+  assertEquals(previewView({ ...league(), stakeMode: 'budget_cap', budgetAmount: 2500 }, null, 'America/New_York').rows[2].value, 'Budget cap · $2,500');
+  assertEquals(previewView({ ...league(), stakeMode: null }, null, 'America/New_York').rows[2].value, 'Not set yet');
   // preview-league not yet redeployed: no per-slot field, so no amount (never "$0").
-  assertEquals(previewView({ ...league(), notionalPerSlot: null }, null).rows[2].value, 'Equal stakes');
+  assertEquals(previewView({ ...league(), notionalPerSlot: null }, null, 'America/New_York').rows[2].value, 'Equal stakes');
 });
 
 Deno.test('season line and draft row edge cases', () => {
@@ -100,10 +100,10 @@ Deno.test('season line and draft row edge cases', () => {
   assertEquals(seasonLine({ leagueType: 'duration', numWeeks: null, durationDays: 30 }), '30 days');
   assertEquals(seasonLine({ leagueType: null, numWeeks: null, durationDays: null }), null);
   // No Season row when the league has no length.
-  assertEquals(previewView({ ...league(), numWeeks: null, durationDays: null }, null).rows.map((r) => r.label), ['Managers', 'Draft', 'Stakes']);
-  assertEquals(draftRow({ draftDate: null, draftStatus: 'not_started' }), JOIN_COPY.draftNotScheduled);
-  assertEquals(draftRow({ draftDate: '2026-10-10T23:00:00Z', draftStatus: 'in_progress' }), JOIN_COPY.draftInProgress);
-  assertEquals(draftRow({ draftDate: 'garbage', draftStatus: 'not_started' }), JOIN_COPY.draftNotScheduled);
+  assertEquals(previewView({ ...league(), numWeeks: null, durationDays: null }, null, 'America/New_York').rows.map((r) => r.label), ['Managers', 'Draft', 'Stakes']);
+  assertEquals(draftRow({ draftDate: null, draftStatus: 'not_started' }, 'America/New_York'), JOIN_COPY.draftNotScheduled);
+  assertEquals(draftRow({ draftDate: '2026-10-10T23:00:00Z', draftStatus: 'in_progress' }, 'America/New_York'), JOIN_COPY.draftInProgress);
+  assertEquals(draftRow({ draftDate: 'garbage', draftStatus: 'not_started' }, 'America/New_York'), JOIN_COPY.draftNotScheduled);
 });
 
 Deno.test('draft_started splits on the preview\'s draft_status: completed vs under way', () => {
@@ -119,8 +119,8 @@ Deno.test('draft_started splits on the preview\'s draft_status: completed vs und
   // At join time the held preview was joinable (not_started): a refusal now means the draft just began.
   assertEquals(refineBlock('draft_started', 'not_started'), 'draft_in_progress');
   // The Draft row reads "In progress" for the in-progress frame, "Done" for the completed one.
-  assertEquals(previewView({ ...league(), draftStatus: 'in_progress' }, 'draft_in_progress').rows[1].value, 'In progress');
-  assertEquals(previewView({ ...league(), draftStatus: 'completed' }, 'draft_started').rows[1].value, 'Done');
+  assertEquals(previewView({ ...league(), draftStatus: 'in_progress' }, 'draft_in_progress', 'America/New_York').rows[1].value, 'In progress');
+  assertEquals(previewView({ ...league(), draftStatus: 'completed' }, 'draft_started', 'America/New_York').rows[1].value, 'Done');
 });
 
 Deno.test('interpretPreview: found / joinable / refused / bad code', () => {
@@ -175,10 +175,10 @@ Deno.test('interpretJoin: joined / refused (with the id a member gets) / errors'
 });
 
 Deno.test('joined: the board copy, and a fallback when the draft has no date', () => {
-  const v = joinedView('Serie A Traders', '2026-10-10T23:00:00Z');
+  const v = joinedView('Serie A Traders', '2026-10-10T23:00:00Z', 'America/New_York');
   assertEquals(v.title, "You're in Serie A Traders");
   assertEquals(v.body, 'The draft is Sat, Oct 10 · 7:00 PM ET.'); // rule 12 (row 12): "The draft order is set an hour before." is cut
-  assertEquals(joinedView('X', null).body, JOIN_COPY.joinedNoDate);
+  assertEquals(joinedView('X', null, 'America/New_York').body, JOIN_COPY.joinedNoDate);
   assertEquals(JOIN_COPY.joinedNoDate, "The commissioner hasn't set a draft date yet."); // "You'll see it on your Home once they do." is cut
   // No push exists to promise (order-notify is still deferred).
   assertEquals(v.body.includes("let you know"), false);
@@ -186,7 +186,7 @@ Deno.test('joined: the board copy, and a fallback when the draft has no date', (
 });
 
 Deno.test('the preview reads ONLY what preview-league returns: no ids, no faces', () => {
-  const v = previewView(league(), null);
+  const v = previewView(league(), null, 'America/New_York');
   const text = JSON.stringify(v);
   assertEquals(Object.keys(v).sort(), ['action', 'block', 'message', 'name', 'rows']);
   assertStringIncludes(text, 'Serie A Traders');
@@ -203,7 +203,7 @@ Deno.test('the preview reads ONLY what preview-league returns: no ids, no faces'
 Deno.test('names nobody before joining, even if an older server still sends commissioner_name', () => {
   const l = parsePreviewLeague({ ...SERIE_A, commissioner_name: 'Roberto B.' })!;
   for (const block of [null, 'league_full', 'draft_started', 'draft_in_progress', 'invite_expired', 'season_completed', 'left_league', 'already_member'] as const) {
-    assertEquals(JSON.stringify(previewView(l, block)).includes('Roberto'), false, String(block));
+    assertEquals(JSON.stringify(previewView(l, block, 'America/New_York')).includes('Roberto'), false, String(block));
   }
   assertEquals(JSON.stringify(l).includes('Roberto'), false);
 });

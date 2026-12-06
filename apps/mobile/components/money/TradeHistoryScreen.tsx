@@ -12,6 +12,7 @@
  * buttons (no chevron). Loading: skeleton rows; failed: LoadFailure; empty: the app's line.
  * No new copy.
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useMemo, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -95,6 +96,7 @@ function HistorySkeleton() {
 }
 
 export function TradeHistoryScreen() {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const router = useRouter();
   // The sheet bar's divider and fade show once the list has scrolled under it.
@@ -117,11 +119,11 @@ export function TradeHistoryScreen() {
   useCaptureAction('filter', (v) => choose(v ?? 'all'));
 
   const items = useMemo(
-    () => (ledger.ledger && callerId ? historyItems(ledger.ledger.activity, callerId, filter) : []),
-    [ledger.ledger, callerId, filter],
+    () => (ledger.ledger && callerId ? historyItems(ledger.ledger.activity, callerId, filter, zone) : []),
+    [ledger.ledger, callerId, filter, zone],
   );
   const visible = items.slice(0, revealed);
-  const rows: HistoryRow[] = useMemo(() => historyRows(visible, todayEtIso() ?? ''), [visible]);
+  const rows: HistoryRow[] = useMemo(() => historyRows(visible, todayEtIso() ?? '', zone), [visible, zone]);
 
   const filters = (
     <View style={styles.header}>

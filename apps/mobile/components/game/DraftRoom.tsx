@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { AppState, Keyboard, View, StyleSheet, useWindowDimensions } from 'react-native';
@@ -75,6 +76,7 @@ export interface DraftRoomProps {
  * a plain row with a dash. Nothing is shown as a pick that the server did not
  * record. */
 export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budgetAmount = null, notionalPerSlot = null, marketCalendar = [], onEnding, onSeeMatchup, onWalkthroughGates }: DraftRoomProps) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   // The live draft room: a crest reveal never plays here (Design Lead, until Giorgio rules; lib/crests/revealPlacement.ts).
   useRevealSuppression(true);
@@ -410,7 +412,7 @@ export function DraftRoom({ leagueId, myUserId, rounds, stakeMode = null, budget
         roster={myRosterPicks(room.picks, room.order, myUserId)}
         caption={keepMoney(keepDots(caption))}
         finished={finished}
-        weekLine={weekOneLine(weekOneRealStart(weekOne?.weekStart, marketCalendar), weekOne?.opponentId ? nameOf(weekOne.opponentId) : null, weekOneIsBye(weekOne))}
+        weekLine={weekOneLine(weekOneRealStart(weekOne?.weekStart, marketCalendar), weekOne?.opponentId ? nameOf(weekOne.opponentId) : null, zone, weekOneIsBye(weekOne))}
         bye={weekOneIsBye(weekOne)}
         onSeeMatchup={() => onSeeMatchup?.({ all: weekOneIsBye(weekOne) })}
         finishFailed={finishFailed && !finished}

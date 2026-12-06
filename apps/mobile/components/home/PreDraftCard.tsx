@@ -23,7 +23,7 @@ import {
   COMMISSIONER_FALLBACK,
   NO_DATE_TITLE,
   countdownCopy,
-  etWhenLabel,
+  whenLabel,
   homeShowsDraftCard,
   homeView,
   memberPostponedCopy,
@@ -92,7 +92,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
   const { user } = useAuth();
   const { activeLeague } = useLeagueContext();
   const auto = useDraftAutoStart(leagueId, { kick: false });
-  const { ds, phase, serverNow, reread } = auto;
+  const { ds, phase, serverNow, reread, zone } = auto;
   // The code shown and shared is the member's OWN (personal invites): never the league row's, no fallback (lib/game/myInvite.ts).
   const invite = auto.fixes.invite;
   const inviteCode = invite.code;
@@ -127,8 +127,8 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     : Math.max(0, numParticipants - members.length);
   // The server's draft time once the status is read; the league row's until then.
   const startsAt = ds.startsAt ?? (phase === null ? draftDate : null);
-  const dateLabel = startsAt ? etWhenLabel(new Date(startsAt).getTime()) : draftDateTimeLabel(null);
-  const countdown = view?.countdown && startsAt ? countdownCopy(view.countdown, startsAt, serverNow) : null;
+  const dateLabel = startsAt ? whenLabel(new Date(startsAt).getTime(), zone) : draftDateTimeLabel(null, zone);
+  const countdown = view?.countdown && startsAt ? countdownCopy(view.countdown, startsAt, serverNow, zone) : null;
   const clock = countdown ? countdown.clock : startsAt && phase === null ? startClock(new Date(startsAt).getTime() - serverNow) : null;
   // Once the room is open (room_open / starting): your position, and the button goes to the room.
   const roomOpen = view?.countdown === 'room_open' || view?.countdown === 'starting';

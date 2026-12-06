@@ -165,17 +165,17 @@ Deno.test('active league: the storage key is per user, so accounts never share a
 // ── VoiceOver + pill copy ─────────────────────────────────────────────────
 
 Deno.test('a11y: sheet rows announce name, rank, record in words, and the chip as shown', () => {
-  assertEquals(accessibleLeagueRow(league(), true), 'Friday Night Stocks, 2nd of 6, 4 wins, 1 loss, Week 6, selected');
+  assertEquals(accessibleLeagueRow(league(), true, 'America/New_York'), 'Friday Night Stocks, 2nd of 6, 4 wins, 1 loss, Week 6, selected');
   assertEquals(
-    accessibleLeagueRow(league({ wins: 1, losses: 0, ties: 2, marketOpen: false }), false),
+    accessibleLeagueRow(league({ wins: 1, losses: 0, ties: 2, marketOpen: false }), false, 'America/New_York'),
     'Friday Night Stocks, 2nd of 6, 1 win, 0 losses, 2 ties, Week 6'
   );
   assertEquals(
-    accessibleLeagueRow(league({ seasonPhase: 'completed', rank: 1, rankCount: 8, wins: 10, losses: 4, isChampion: true }), false),
+    accessibleLeagueRow(league({ seasonPhase: 'completed', rank: 1, rankCount: 8, wins: 10, losses: 4, isChampion: true }), false, 'America/New_York'),
     'Friday Night Stocks, Champion, 1st of 8, 10 wins, 4 losses, Final'
   );
   assertEquals(
-    accessibleLeagueRow(league({ seasonPhase: 'pre_draft', membersJoined: 6, capacity: 8, rank: null }), false),
+    accessibleLeagueRow(league({ seasonPhase: 'pre_draft', membersJoined: 6, capacity: 8, rank: null }), false, 'America/New_York'),
     'Friday Night Stocks, 6 of 8 joined, Pre-draft'
   );
 });
@@ -192,35 +192,35 @@ Deno.test('pill: "+N" counts the OTHER leagues and hides at zero; the label matc
 // ── PhaseChip labels in the sheet (Design Lead ruling) ────────────────────
 
 Deno.test('chip label: live leagues read "Week N"', () => {
-  assertEquals(chipLabelFor(league({ seasonPhase: 'regular', currentWeek: 6 })), 'Week 6');
-  assertEquals(chipLabelFor(league({ seasonPhase: 'regular', currentWeek: 2, marketOpen: false })), 'Week 2');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'regular', currentWeek: 6 }), 'America/New_York'), 'Week 6');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'regular', currentWeek: 2, marketOpen: false }), 'America/New_York'), 'Week 2');
 });
 
 Deno.test('chip label: an upcoming draft reads "Draft Sat 7:00 PM ET" in Eastern time', () => {
   // 2026-10-03 23:00 UTC = Sat 7:00 PM EDT
-  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: '2026-10-03T23:00:00Z' })), 'Draft Sat 7:00 PM ET');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: '2026-10-03T23:00:00Z' }), 'America/New_York'), 'Draft Sat 7:00 PM ET');
   // 2026-12-05 00:30 UTC = Fri Dec 4, 7:30 PM EST
-  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: '2026-12-05T00:30:00Z' })), 'Draft Fri 7:30 PM ET');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: '2026-12-05T00:30:00Z' }), 'America/New_York'), 'Draft Fri 7:30 PM ET');
 });
 
 Deno.test('chip label: finished reads "Final"; phases without a better label keep the chip default', () => {
-  assertEquals(chipLabelFor(league({ seasonPhase: 'completed' })), 'Final');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'completed' }), 'America/New_York'), 'Final');
   // No specific label: the phase's own name, still passed as a label so the
   // chip stays sentence case (never the ALL-CAPS tag default in the shell).
-  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: null })), 'Pre-draft');
-  assertEquals(chipLabelFor(league({ seasonPhase: 'drafting' })), 'Drafting');
-  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_season' })), 'Pre-season');
-  assertEquals(chipLabelFor(league({ seasonPhase: 'playoffs' })), 'Playoffs');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_draft', draftDate: null }), 'America/New_York'), 'Pre-draft');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'drafting' }), 'America/New_York'), 'Drafting');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'pre_season' }), 'America/New_York'), 'Pre-season');
+  assertEquals(chipLabelFor(league({ seasonPhase: 'playoffs' }), 'America/New_York'), 'Playoffs');
 });
 
 Deno.test('chip label: playoffs name the round (lib/playoffs), keyed on structure', () => {
   // 10-week season, 4-team playoff: week 11 = round 1, week 12 = round 2.
-  const r1 = chipLabelFor(league({ seasonPhase: 'playoffs', currentWeek: 11, numWeeks: 10, playoffTeams: 4 }));
-  const r2 = chipLabelFor(league({ seasonPhase: 'playoffs', currentWeek: 12, numWeeks: 10, playoffTeams: 4 }));
+  const r1 = chipLabelFor(league({ seasonPhase: 'playoffs', currentWeek: 11, numWeeks: 10, playoffTeams: 4 }), 'America/New_York');
+  const r2 = chipLabelFor(league({ seasonPhase: 'playoffs', currentWeek: 12, numWeeks: 10, playoffTeams: 4 }), 'America/New_York');
   assertEquals(typeof r1, 'string');
   assertEquals(r1 === r2, false);
 });
 
 Deno.test('a11y: a row announces the chip label it shows ("Week 6"), not the generic phase', () => {
-  assertEquals(accessibleLeagueRow(league(), false), 'Friday Night Stocks, 2nd of 6, 4 wins, 1 loss, Week 6');
+  assertEquals(accessibleLeagueRow(league(), false, 'America/New_York'), 'Friday Night Stocks, 2nd of 6, 4 wins, 1 loss, Week 6');
 });

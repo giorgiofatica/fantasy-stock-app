@@ -448,7 +448,7 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
   // Auto-start (3c-2): the shared hook (Home uses it too); only the lobby
   // asks the server to start at 0:00.
   const auto = useDraftAutoStart(leagueId, { kick: true });
-  const { ds, view, serverNow } = auto;
+  const { ds, view, serverNow, zone } = auto;
   // The order re-reads with the status (T-1h, T, fixes, pull-to-refresh): set at T-1h, never stale "waiting".
   const data = usePreDraftData(leagueId, auto.statusKey);
   // The draft walkthrough (plan 2026-12-01; the Planner: "the time to read how a pick works is while waiting, not on a running clock").
@@ -486,14 +486,14 @@ function LeagueLobby({ leagueId }: { leagueId: string }) {
 
         {view?.deadline && ds.startsAt ? (
           (() => {
-            const d = deadlineCopy(ds.startsAt, serverNow);
+            const d = deadlineCopy(ds.startsAt, serverNow, zone);
             return <DraftCountdownCard tag={d.tag} clock={d.clock} lines={[]} notes={[d.line]} />;
           })()
         ) : null}
 
         {view?.countdown && ds.startsAt ? (
           (() => {
-            const c = leagueCountdownCopy(view.countdown, ds.startsAt, serverNow);
+            const c = leagueCountdownCopy(view.countdown, ds.startsAt, serverNow, zone);
             return (
               <DraftCountdownCard
                 tag={c.tag}

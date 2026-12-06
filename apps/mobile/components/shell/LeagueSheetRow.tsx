@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { RefObject, useRef } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 
@@ -22,20 +23,21 @@ export interface LeagueSheetRowProps {
 }
 
 export function LeagueSheetRow({ league, selected, onPick }: LeagueSheetRowProps) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const labelRef = useRef<View>(null);
   const meta = formatLeagueMeta(league);
   // At accessibility sizes the chip grows with Dynamic Type; beside the name
   // it squeezed the text into "Ser…" / "joine d". Stacked, nothing truncates.
   const { fontScale } = useWindowDimensions();
   const stacked = fontScale >= FULL_WIDTH_FONT_SCALE;
-  const chip = sheetChipShown(league) ? <PhaseChip phase={chipPhaseFor(league.seasonPhase, league.marketOpen)} label={chipLabelFor(league)} /> : null;
+  const chip = sheetChipShown(league) ? <PhaseChip phase={chipPhaseFor(league.seasonPhase, league.marketOpen)} label={chipLabelFor(league, zone)} /> : null;
 
   return (
     <PressableScale
       onPress={() => onPick(league.id, league.name, labelRef)}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={accessibleLeagueRow(league, selected)}
+      accessibilityLabel={accessibleLeagueRow(league, selected, zone)}
       style={styles.row}
     >
       <View style={styles.text}>

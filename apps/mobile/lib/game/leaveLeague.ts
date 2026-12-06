@@ -10,7 +10,7 @@
  * caller passes the flag value in, so the rule is testable without process.env.
  */
 import type { FunctionRefusal } from '../functionRefusal';
-import { etTimeLabel } from './autoStart';
+import { formatLocalTime } from '../time/localTime';
 import { TOO_MANY_TRIES_WAIT } from '../tooManyTries';
 
 export function leaveLeagueEnabled(flag: string | undefined): boolean {
@@ -66,10 +66,9 @@ export function leaveWindow(l: LeaveLeagueFacts, nowMs: number): LeaveWindow {
   return 'before_draft';
 }
 
-/** "Sat 6:00 PM ET" (the board's time format for the order). */
-export function orderAtLabel(ms: number): string {
-  const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'short' }).format(new Date(ms));
-  return `${day} ${etTimeLabel(ms)}`;
+/** "Sat 6:00 PM PT" (the board's time format for the order), the phone's own day and zone. */
+export function orderAtLabel(ms: number, zone: string): string {
+  return formatLocalTime(ms, zone, { weekday: true }) ?? '';
 }
 
 export interface LeaveRowView {
@@ -83,12 +82,12 @@ export const LEAVE_UNTIL_NO_TIME = 'You can leave until an hour before the draft
 /** The League settings row. Locked comes first (the same line for members and
  * the commissioner), then the commissioner's transfer-first, then open. Open
  * before the draft says until when. */
-export function leaveRowView(window: LeaveWindow, isCommissioner: boolean, draftDate: string | null | undefined): LeaveRowView {
+export function leaveRowView(window: LeaveWindow, isCommissioner: boolean, draftDate: string | null | undefined, zone: string): LeaveRowView {
   if (window === 'locked_order_set' || window === 'locked_season') return { enabled: false, sub: LEAVE_LOCKED_LINE };
   if (isCommissioner) return { enabled: false, sub: LEAVE_COMMISSIONER_FIRST };
   if (window === 'before_draft') {
     const at = orderSetAtMs(draftDate);
-    return { enabled: true, sub: at !== null ? `You can leave until ${orderAtLabel(at)}.` : LEAVE_UNTIL_NO_TIME };
+    return { enabled: true, sub: at !== null ? `You can leave until ${orderAtLabel(at, zone)}.` : LEAVE_UNTIL_NO_TIME };
   }
   return { enabled: true, sub: null };
 }
@@ -147,13 +146,15 @@ export function leaveSheetCopy(
     /** Active managers in the league now, you included; null/undefined = not loaded or unknown. */
     memberCount?: number | null;
   },
+  zone: string,
 ): LeaveSheetCopy | null {
   const title = `Leave ${l.leagueName}?`;
   if (window === 'before_draft') {
     const at = orderSetAtMs(l.draftDate);
     const bullets: string[] = [];
     if (commissionerChoosesOnLeave(l.memberCount)) bullets.push(`${l.commissionerName} chooses whether to go ahead with one fewer team or invite someone new.`);
-    if (at !== null) bullets.push(`You can rejoin with the invite code until ${orderAtLabel(at)}.`);
+    if (at !== null) bullets.push(`You can rejoin with the invite code until ${orderAtLabel(at, zone)}.`);
+
     return { title, bullets };
   }
   if (window === 'after_season') {

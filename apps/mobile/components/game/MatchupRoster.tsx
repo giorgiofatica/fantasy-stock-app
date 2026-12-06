@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 
@@ -95,6 +96,7 @@ type Side = 'me' | 'opp';
 
 /** The roster and the player card it opens. */
 export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null, onCardBusy }: MatchupRosterProps) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { market, activeLeague, marketCalendar } = useLeagueContext();
   const stockSheet = useStockSheet();
   const [selected, setSelected] = useState<{ side: Side; symbol: string } | null>(null);
@@ -191,7 +193,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
   // seam plays the Home fixture's own market.
   const gate = decideTradeGate(new Date(), market);
   const marketOpen = SEAM_ON ? seamMarketOpen : gate.open;
-  const opens = marketOpensLabel(SEAM_ON ? seamResumesAt : market?.next_open_at ?? null);
+  const opens = marketOpensLabel(SEAM_ON ? seamResumesAt : market?.next_open_at ?? null, zone);
 
   if (roster.ledgerStatus === 'error' || roster.slots.status === 'error') {
     return <LoadFailure title="Couldn't load this matchup" message={MONEY_COPY.loadRetryMessage} onRetry={roster.retry} />;

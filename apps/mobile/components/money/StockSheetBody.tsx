@@ -16,6 +16,7 @@
  * silently missing. W4 defect (a): a buy that costs more than the budget left is refused here,
  * before the review (stockSheetModel), and again in the review's own build.
  */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -160,6 +161,7 @@ export function StockSheetBody({
   /** Reports a submit in flight, so the host can lock the sheet's dismiss paths. */
   onBusyChange?: (busy: boolean) => void;
 }) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const data = useStockSheetData(symbol, knownName);
   const { market: contextMarket, activeLeague, marketCalendar } = useLeagueContext();
   // The watchlist's Save (board #call-stocks-tab-lists, section 2): one store with the Stocks tab's stars. A full list (50) is read
@@ -267,7 +269,7 @@ export function StockSheetBody({
   // existing "Trading opens after the draft." line. Not while there is no league (the dev fixtures), never guessed.
   const seasonPhase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
   const preDraft = seasonPhase === 'pre_draft' || seasonPhase === 'drafting';
-  const opensLabel = !seasonOver && market?.next_open_at ? marketOpensLabel(market.next_open_at) : null;
+  const opensLabel = !seasonOver && market?.next_open_at ? marketOpensLabel(market.next_open_at, zone) : null;
 
   async function buildReview(kind: ReviewKind, pickedId: string | null = null): Promise<OpenReview> {
     const league = sheetLeague;
