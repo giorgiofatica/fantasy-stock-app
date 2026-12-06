@@ -27,7 +27,8 @@ import {
   onDraftGrid, pickerLine, timeLabel, whenLabel,
 } from '../lib/game/autoStart.ts';
 import { draftTimeSheet, shownDraftTime } from '../lib/game/draftTimeSheet.ts';
-import { endsAtLabel, marketResumesAt, nextWeekStartsLabel, preSeasonStartsLabel } from '../lib/home/homeCopy.ts';
+import { endsAtLabel, marketClosedAt, marketResumesAt, nextWeekStartsLabel, preSeasonStartsLabel } from '../lib/home/homeCopy.ts';
+import { shortWeekdayEt } from '../lib/stocks/rowQuotes.ts';
 import { draftDateTimeLabel } from '../lib/home/draftCountdown.ts';
 import { marketOpensLabel } from '../lib/money/marketOpensLabel.ts';
 import { orderAtLabel } from '../lib/game/leaveLeague.ts';
@@ -635,6 +636,19 @@ Deno.test('I. only the hook reads the device; the formatter takes the zone in', 
   const hook = stripComments(SOURCES['lib/time/useDeviceTimeZone.ts']);
   assert(/getCalendars\(\)/.test(hook) && /resolvedOptions\(\)\.timeZone/.test(hook), 'calendar zone first, Intl as the cross-check');
   assert(/AppState\.addEventListener\('change'/.test(hook) && /s === 'active'/.test(hook), 're-read when the app returns to the foreground');
+});
+
+Deno.test('I. a session\'s day name stays the MARKET\'s day in every zone (Giorgio, 2026-12-06: "keep the market\'s day")', () => {
+  // 8:30 PM ET Friday is already Saturday in UTC, London and Tokyo; the lines still say Friday.
+  assertEquals(marketClosedAt('2026-11-21T01:30:00Z'), "at Friday's close");
+  assertEquals(shortWeekdayEt('2026-11-21T01:30:00Z'), 'Fri');
+  const home = stripComments(SOURCES['lib/home/homeCopy.ts']).match(/export function marketClosedAt[\s\S]*?\n}\n/)?.[0] ?? '';
+  const row = stripComments(SOURCES['lib/stocks/rowQuotes.ts']).match(/export function shortWeekdayEt[\s\S]*?\n}\n/)?.[0] ?? '';
+  for (const [name, body] of [['marketClosedAt', home], ['shortWeekdayEt', row]]) {
+    assert(body.length > 0, `${name} found`);
+    assert(/timeZone: 'America\/New_York'/.test(body), `${name} names the weekday in New York`);
+    assert(!/zone|useDeviceTimeZone|formatLocal/.test(body.replace(/timeZone: 'America\/New_York'/, '')), `${name} takes no zone and never reads the phone's`);
+  }
 });
 
 // ── J. the device zone ─────────────────────────────────────────────────────
