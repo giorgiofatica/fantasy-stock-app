@@ -145,6 +145,11 @@ export function keepCodeIn(sentence: string, code: string): string {
  * Local times (plan 2026-11-10-local-time-zone, build 18): the zone is any label lib/time/localTime.ts prints, ET/CT/MT/PT/AKT/HT
  * or a GMT offset ("GMT", "GMT+1", "GMT-3", "GMT+5:30"), and the older EST/EDT. A GMT offset is also one unbreakable run (a word
  * joiner between its glyphs), so "GMT+5:30" never splits at its sign or its colon.
+ *
+ * A glued run can be wider than a line (at AX5 "3:30 AM GMT+5:30." is about 17 characters). Seen on iOS 27: the line then breaks at
+ * the no-break space between AM/PM and the label ("3:30 AM" / "GMT+5:30."), never inside the offset and never clipped (stills in
+ * local/design-review/local-time-b3efe2a6-gmt/). Nothing here relies on that beyond the word joiners; whoever re-shoots on a
+ * later iOS should check that the offset still stays whole.
  */
 const ZONE_LABEL = '(?:E[SD]?T|CT|MT|PT|AKT|HT|GMT(?:[+\\-\u2212]\\d{1,2}(?::\\d{2})?)?)(?![A-Za-z0-9]|:\\d|[+\\-\u2212]\\d)';
 const CLOCK_TIME = new RegExp(`(\\d{1,2}:\\d{2})([ \u202f\u00a0])(AM|PM)(?:([ \u00a0])(${ZONE_LABEL}))?`, 'g');

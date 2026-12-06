@@ -263,6 +263,32 @@ Deno.test('D. the Draft section of Trade history names the draft\'s day on the p
   assertEquals(item.timeLabel, 'Wed 7:00 AM PT');
 });
 
+Deno.test('D. "now" is on the PHONE\'s date too: London on Tuesday 1:00 AM (Monday 8:00 PM in New York) still calls a 9:00 AM draft that morning "Today"', () => {
+  const now = Date.parse('2026-12-08T01:00:00Z'); // Tue Dec 8 1:00 AM London = Mon Dec 7 8:00 PM ET
+  const draft = Date.parse('2026-12-08T09:00:00Z'); // Tue Dec 8 9:00 AM London = 4:00 AM ET
+  assertEquals(localDayDiff(draft, now, LON), 0, 'both instants are Tuesday in London; only NEW YORK still has Monday for "now"');
+  assertEquals(localDayWord(draft, now, LON), 'Today');
+  assertEquals(deadlineLabel(draft, now, LON), '9:00 AM GMT today');
+  assertEquals(pickerLine(draft, now, LON).value, 'Today · 9:00 AM GMT');
+  // New York reads the same two instants a day apart: that is NY's calendar, not the phone's.
+  assertEquals(localDayDiff(draft, now, NY), 1);
+});
+
+Deno.test('D. far west: Honolulu on Monday 10:00 PM (New York is already Tuesday 3:00 AM) keeps "Today" and "Tomorrow" on Honolulu\'s dates', () => {
+  const now = Date.parse('2026-12-08T08:00:00Z'); // Mon Dec 7 10:00 PM HST = Tue Dec 8 3:00 AM ET
+  const lateTonight = Date.parse('2026-12-08T09:30:00Z'); // Mon Dec 7 11:30 PM HST
+  const tomorrowMorning = Date.parse('2026-12-08T18:00:00Z'); // Tue Dec 8 8:00 AM HST
+  assertEquals(localDayDiff(lateTonight, now, HNL), 0);
+  assertEquals(localDayWord(lateTonight, now, HNL), 'Today');
+  assertEquals(deadlineLabel(lateTonight, now, HNL), '11:30 PM HT today');
+  assertEquals(pickerLine(lateTonight, now, HNL).value, 'Today · 11:30 PM HT');
+  assertEquals(localDayDiff(tomorrowMorning, now, HNL), 1);
+  assertEquals(localDayWord(tomorrowMorning, now, HNL), 'Tomorrow');
+  assertEquals(deadlineLabel(tomorrowMorning, now, HNL), '8:00 AM HT tomorrow');
+  // New York is already on Tuesday at `now`, so it would put Honolulu's "tomorrow morning" on the same day as now.
+  assertEquals(localDayDiff(tomorrowMorning, now, NY), 0);
+});
+
 // ── E. Hermes ──────────────────────────────────────────────────────────────
 
 Deno.test('E. a runtime that tags the hour or minute as "literal" (the Hermes gap) is refused, never read as 0', () => {
