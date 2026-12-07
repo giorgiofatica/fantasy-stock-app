@@ -51,19 +51,20 @@ Code facts are from `origin/main` @ `01181eb1`.
   (`20261218000000_trading_schedule_switch.sql:85-114`). This workstream ends with the
   migration that turns it on.
 
-## 2. What the measuring runs found (free plan, ten stocks, four runs)
+## 2. What the measuring runs found (free plan, ten stocks, five runs)
 
-Four runs of `check-overnight-price-age.mjs`, all by him, all five feeds. The outputs are
+Five runs of `check-overnight-price-age.mjs`, all by him, all five feeds. The outputs are
 kept outside the repo in `local/` (they hold no key): `price-age-1202-run1-1612ET.txt`,
 `price-age-1202-run2-2035ET.txt`, `price-age-1203-run3-0124ET.txt` (all before the
-exchanges' start of 2026-12-06) and `price-age-1207-early.txt` (Mon 2026-12-07 7:39 AM
-Eastern, the first morning after it). An earlier version of this section said the first
+exchanges' start of 2026-12-06) `price-age-1207-early.txt` (Mon 2026-12-07 7:39 AM
+Eastern, the first morning after it) and `price-age-1207-afternoon.txt` (the same day,
+5:02 PM Eastern). An earlier version of this section said the first
 run's output was not kept; it was, in the Orchestrator's chat.
 
 | Stretch (Eastern) | Measured at | Live source found | Not live |
 |---|---|---|---|
 | 9:30 AM to 4:00 PM | | `iex`, as today | |
-| 4:00 to 8:00 PM | 4:12 PM (12-02) | `iex` trades 3 to 13 minutes old, fading | `iex` quotes 12 minutes old, most of them 7% to 10% apart or one-sided; `delayed_sip` 15 minutes late. **After about 5:00 PM: not measured.** |
+| 4:00 to 8:00 PM | 4:12 PM (12-02), 5:02 PM (12-07) | **none.** At 4:12 PM `iex` trades were 3 to 13 minutes old, fading | `iex` quotes never move after 4:00:00 PM: 12 minutes old at 4:12 PM, 63 minutes old at 5:02 PM, 6% to 10% apart or one-sided. At 5:02 PM `iex` trades were 3 to 63 minutes old (one stock of six under 30 minutes). `overnight`: still its 4:00 AM quote, 13 hours old. `delayed_sip`: trading, 15 minutes late. |
 | 8:00 PM to 4:00 AM | 8:35 PM, 1:24 AM (12-02, 12-03) | `overnight` quotes for the six heavy stocks: under a minute old, 0.01% to 0.31% apart | `overnight` quotes for the thin four: 30 minutes to hours old, 30% or more apart; no overnight trade at all for two of them |
 | 4:00 to 9:30 AM | 7:39 AM (12-07) | **none** | `iex`: nothing since Friday's close. `overnight`: its last quote and trade are 4:00 AM, 3.7 hours old. `delayed_sip`: trading, exactly 15 minutes late. **From 8:00 AM: not measured.** |
 
@@ -80,11 +81,24 @@ clock or from which feed last answered (section 4).
 
 **What this means, told to him on 2026-12-07:** on the free plan, by his pick A, every
 stock is "waiting" from 4:00 AM Eastern until `iex` wakes (not measured; it was silent at
-7:39 AM), shown with its last trade and its time and not tradable. The same is likely from
-about 4:45 or 5:00 PM to 8:00 PM Eastern, still to be measured. The added hours that do
-have a live price on the free plan are 8:00 PM to 4:00 AM Eastern, for heavily traded
-stocks only. Whether that is enough to make the switch, or whether it waits for the
-full-market feed, is his to decide and is not asked until the last run is in.
+7:39 AM), shown with its last trade and its time and not tradable. The same holds from the
+4:00 PM close to 8:00 PM Eastern: the run of 5:02 PM found no live quote on any free feed,
+and `iex` quotes stop at 4:00:00 PM, so the gap starts at the close, not at 4:45 PM as an
+earlier version of this section guessed. The added hours that do have a live price on the
+free plan are 8:00 PM to 4:00 AM Eastern, for heavily traded stocks only. Whether that is
+enough to make the switch, or whether it waits for the full-market feed, is his to decide.
+It is part of choosing the day of the switch and is asked with it, not before.
+
+**The daily bar, from the 5:02 PM run** (one day, six stocks; a pointer, not a proof). An
+hour after the close `delayed_sip`'s daily bar for the day closed at a price its own later
+trades had left (AAPL: bar 349.46, trades at 4:47 PM 349.05), so it was not following
+after-hours prints. `iex`'s daily bar closed 1 to 22 cents from it. For five stocks that
+is `iex`'s own last regular print. For MSFT the `iex` bar's close, 458.79, is the price of
+an `iex` trade at 4:32 PM, 22 cents above `delayed_sip`'s 458.57: either a coincidence or
+the `iex` bar counting an after-hours print. `check-claims-open-price.mjs --close` for
+2026-12-07 is the check that says which; it is the Orchestrator's, and scoring reads this
+bar. For `closes` (section 3), `delayed_sip`'s daily bar is the candidate for the official
+close: free, every exchange, and its 15 minutes do not matter for a close.
 
 ## 3. What the app receives (settled)
 
@@ -231,8 +245,8 @@ runs so far were, and keep the output with `tee` into `local/`.
    2026-12-07 at 7:39 AM Eastern: no live quote on any free feed (section 2). Still open:
    from 8:00 AM Eastern, when `iex` may wake. A run between 8:00 and 9:30 AM Eastern (5:00
    to 6:30 AM Pacific) answers it.
-2. **Between 5:00 and 8:00 PM Eastern (2:00 to 5:00 PM Pacific).** Not done. Is there any
-   live quote after `iex` goes quiet?
+2. **Between 5:00 and 8:00 PM Eastern.** DONE, 2026-12-07 at 5:02 PM Eastern: no live
+   quote on any free feed (section 2).
 3. **After 9:00 PM Eastern (6:00 PM Pacific), any night from 2026-12-07.** New, because the
    exchanges' own overnight session now exists: does `delayed_sip` carry it (15 minutes
    late), and is the `overnight` feed as it was on 12-02? The three runs before the start
