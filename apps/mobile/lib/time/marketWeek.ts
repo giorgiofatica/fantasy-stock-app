@@ -151,6 +151,21 @@ export function resolveWeekWindow(
 }
 
 /**
+ * The first window to open after `now`: when a claim made now would fill. Null past the calendar, and null when a day on the way
+ * there could not be judged (never skipped past to a later one).
+ */
+export function nextOpening(now: Date, sessions: readonly MarketCalendarSession[]): string | null {
+  const today = etDateOnlyOf(now.toISOString());
+  for (const s of [...sessions].sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : 1))) {
+    if (today && s.sessionDate < today) continue;
+    const opens = windowOpensAt(s);
+    if (!opens) return null;
+    if (Date.parse(opens) > now.getTime()) return opens;
+  }
+  return null;
+}
+
+/**
  * The next ORDINARY week that has not opened yet: Monday to Friday all on the calendar, every window judged, no half day. For
  * words about "your week" before a league has a week 1 (an undrafted league), where a holiday or half-day week would name the
  * wrong times. A week with any unreadable day is skipped, never patched. Null when the calendar holds none.
