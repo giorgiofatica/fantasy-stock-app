@@ -263,8 +263,7 @@ Deno.test('coming back to the app reads only when there is something to watch: n
 });
 
 // decideTradeGate moves the time it is given onto the server's clock itself, so a caller that hands it serverNow() counts the
-// offset twice: a phone five minutes out would judge the open and the close ten minutes out. Found in the simulator, where the
-// capture knob's offset is months and the Stocks "+" never reached claim time.
+// offset twice: a phone five minutes out would judge the open and the close ten minutes out.
 Deno.test('every caller gives the trade gate the phone\'s clock, never one already moved to the server\'s', () => {
   const root = new URL('..', import.meta.url).pathname;
   const files: string[] = [];
