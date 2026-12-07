@@ -41,7 +41,8 @@ export function useClaimRows(): ClaimRows {
   const now = serverNow(market);
   const phase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
   // The trade gate's own reading: unknown hours, or a "closed" row whose next open has passed (stale), is never claim time.
-  const gate = decideTradeGate(now, market);
+  // The gate moves the time it is given onto the server's clock itself, so it gets the phone's: `now` would count the offset twice.
+  const gate = decideTradeGate(new Date(), market);
   const time = isClaimTime({
     marketClosed: SEAM_ON && SEAM_MARKET_CLOSED ? true : !gate.open && gate.reason === 'closed' && !gate.stale,
     seasonOver: isSeasonOver(activeLeague, now, marketCalendar),

@@ -261,3 +261,31 @@ Deno.test('coming back to the app reads only when there is something to watch: n
   await watch.reread();
   assertEquals(timers.length, 1);
 });
+
+// decideTradeGate moves the time it is given onto the server's clock itself, so a caller that hands it serverNow() counts the
+// offset twice: a phone five minutes out would judge the open and the close ten minutes out. Found in the simulator, where the
+// capture knob's offset is months and the Stocks "+" never reached claim time.
+Deno.test('every caller gives the trade gate the phone\'s clock, never one already moved to the server\'s', () => {
+  const root = new URL('..', import.meta.url).pathname;
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const e of Deno.readDirSync(`${root}${dir}`)) {
+      if (e.isDirectory) walk(`${dir}/${e.name}`);
+      else if (/\.tsx?$/.test(e.name)) files.push(`${dir}/${e.name}`);
+    }
+  };
+  for (const dir of ['app', 'components', 'lib']) walk(dir);
+
+  let calls = 0;
+  const twice: string[] = [];
+  for (const file of files) {
+    const src = Deno.readTextFileSync(`${root}${file}`);
+    for (const [, arg] of src.matchAll(/(?<!function )decideTradeGate\(\s*(new Date\(\)|[A-Za-z_$][\w$]*|serverNow\([^)]*\))\s*,/g)) {
+      calls++;
+      if (arg.startsWith('serverNow(') || new RegExp(`\\b${arg.replace(/[()]/g, '\\$&')}\\s*=\\s*serverNow\\(`).test(src)) twice.push(`${file}: ${arg}`);
+    }
+    assertEquals(src.match(/(?<!function )decideTradeGate\(/g)?.length ?? 0, [...src.matchAll(/(?<!function )decideTradeGate\(\s*(new Date\(\)|[A-Za-z_$][\w$]*|serverNow\([^)]*\))\s*,/g)].length, `${file}: a call this check cannot read`);
+  }
+  assert(calls >= 5, `expected the gate's five callers, saw ${calls}`);
+  assertEquals(twice, []);
+});
