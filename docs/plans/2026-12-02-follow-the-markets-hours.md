@@ -239,9 +239,13 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
     live price." / "Selling waits for a live price." and "{SYMBOL} has no live price
     right now." These need the price fields in section 3 of the price spec
     (`2026-12-05-prices-in-the-added-hours-spec.md`), which no server sends yet.
-  - **Open, his to answer:** whether build 18 waits for part 2. He put "the app's part
-    of the hours change" in build 18 on 12-03, but the list he was shown then had none
-    of the part 2 lines; they were ruled on the boards of 12-05.
+  - **Build 18 includes part 2 (A)** (his ruling, 2026-12-07; PRODUCT_RULES, Trading).
+    He put "the app's part of the hours change" in build 18 on 12-03, but the list he
+    was shown then had none of the part 2 lines; they were ruled on the boards of 12-05,
+    so he was asked. Part 2 is built and tested against section 3 of the price spec
+    before any server sends those fields, and its lines stay hidden until one does.
+    Section 3 is therefore the contract both sides build to: a change to it after build
+    18 is submitted means another app build.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then

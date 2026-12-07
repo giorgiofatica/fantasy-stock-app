@@ -1579,6 +1579,23 @@ building anything, and don't reopen a rule without him.
     part of the hours change.
     - **Not decided by this pick:** the words and pictures for the added hours (the
       Design Lead's boards, still to be shown to him); the day of the switch.
+  - **Build 18 waits for the rest of the hours screens (A)** (2026-12-07; typed in the
+    Planner's chat, asked "Does build 18 wait for the rest of the hours screens?", A ·
+    build 18 includes part 2 or B · build 18 ships without part 2: "A"). No drawing: it
+    is only about which build. What he was told: the app's part is being built in two
+    parts. Part 1, being built: the screen refreshing at the open and close, claim times
+    and Cancel from the server, the Claims report's day, the two week lines. Part 2, not
+    started: the lines he picked on the boards of 12-05, "since the close", "Last trade
+    12:58 PM PT", "Buying waits for a live price." / "Selling waits for a live price."
+    and "{SYMBOL} has no live price right now."; the list he was shown on 12-03 had none
+    of them. Part 2 needs price information the server does not send yet; the app can be
+    built and tested against the agreed format, and those lines stay hidden until the
+    server sends it. Told with the options: with A build 18 gets bigger and later, and
+    once the server's price work is live the longer hours can be turned on with no
+    further app build; with B build 18 is on his phone sooner and the longer hours wait
+    for a build 19 with part 2, one more build and one more phone pass for him. Told as
+    the risk of A: if the price format changes after the measuring runs, a small build
+    19 is needed anyway. B was not picked. The Planner recommended A.
   - **On the longer hours, claims fill on Sunday when trading first opens** (2026-12-05;
     typed in the Planner's chat: "claims fill sunday when trading first opens"). How he
     came to it: shown the Design Lead's board on which day a Sunday-evening claim is
