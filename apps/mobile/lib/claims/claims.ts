@@ -9,7 +9,7 @@
  */
 import { CLAIM_COPY } from './copy';
 import { marketOpensLabel } from '../money/marketOpensLabel';
-import { etWallClockToUtcIso, type MarketCalendarSession } from '../time/marketWeek';
+import { windowOpensAt, type MarketCalendarSession } from '../time/marketWeek';
 
 export const MAX_PENDING_CLAIMS = 5;
 
@@ -104,51 +104,51 @@ export function weekdayOfDate(date: string | null | undefined): string | null {
   return WEEKDAYS_LONG[new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay()];
 }
 
-/** The ET calendar date of an instant, read the same way marketOpensLabel reads it. */
-export function etDateOfInstant(iso: string): string | null {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(at);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value;
-  const y = get('year');
-  const mo = get('month');
-  const d = get('day');
-  return y && mo && d ? `${y}-${mo}-${d}` : null;
+/** What the market row says about openings (trading_window_status): which instant, and which TRADING DAY it belongs to. */
+export interface ClaimMarket {
+  next_open_at: string | null;
+  next_trading_day?: string | null;
+  session_open_at?: string | null;
+  trading_day?: string | null;
 }
 
 /**
- * The time a claim fills, e.g. "Mon 9:30 AM ET", built from what the SERVER says and never from a typed time (the Planner, 2026-12-02: the app
- * follows the exchanges' hours, which may change on short notice). First the run instant: `next_open_at` on the market row, when it falls on the
- * claim's run date. Otherwise the market calendar's open for that date. Null when neither names it: the line then says no time rather than guess one.
- * The run date and the open are the market's (New York); the WORDS are the phone's own weekday, time and zone ("Mon 6:30 AM PT"; plan
- * 2026-11-10-local-time-zone), so in Tokyo the same open reads "Mon 11:30 PM GMT+9".
+ * The instant a claim's run starts: the opening of its trading day's window, as the server drew it. `run_date` IS the trading day
+ * (20261219000000), which is not always the Eastern date of the opening: Monday's window may open on Sunday evening. So the market
+ * row is matched by its trading day, then the calendar's own window for that day. Null when neither names it: never a typed
+ * time, never the regular session in place of a window the server could not judge.
  */
-export function fillLabel(runDate: string, calendar: readonly MarketCalendarSession[], nextOpenAt: string | null | undefined, zone: string): string | null {
-  if (!weekdayOfDate(runDate)) return null;
-  if (nextOpenAt && etDateOfInstant(nextOpenAt) === runDate) {
-    const next = marketOpensLabel(nextOpenAt, zone);
-    if (next) return next;
-  }
+export function claimOpensAt(runDate: string, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined): string | null {
+  if (market?.next_trading_day === runDate && market.next_open_at) return market.next_open_at;
+  if (market?.trading_day === runDate && market.session_open_at) return market.session_open_at;
   const session = calendar.find((s) => s.sessionDate === runDate);
-  const openAt = session && /^\d{2}:\d{2}/.test(session.openEt) ? etWallClockToUtcIso(session.sessionDate, session.openEt) : null;
-  return openAt ? marketOpensLabel(openAt, zone) : null;
+  return session ? windowOpensAt(session) : null;
 }
 
 /**
- * Whether that day's run has started for a claim: the open of its run date (the market calendar's, in New York) has passed. From then the
- * server refuses a cancel and a reorder (claim_locked), so the screen stops OFFERING the drag and Cancel. False when the calendar cannot
- * name the open: the server decides, and its refusal is shown.
+ * The time a claim fills, e.g. "Mon 6:30 AM PT", built from what the SERVER says and never from a typed time (the Planner,
+ * 2026-12-02: the app follows the exchanges' hours, which may change on short notice). The WORDS are the phone's own weekday, time
+ * and zone (plan 2026-11-10-local-time-zone), so in Tokyo the same open reads "Mon 11:30 PM GMT+9". Null: the line says no time.
  */
-export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalendarSession[], now: Date): boolean {
-  const session = calendar.find((s) => s.sessionDate === claim.runDate);
-  if (!session) return false;
-  const openAt = etWallClockToUtcIso(session.sessionDate, session.openEt);
-  return openAt !== null && now.getTime() >= new Date(openAt).getTime();
+export function fillLabel(runDate: string, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string): string | null {
+  if (!weekdayOfDate(runDate)) return null;
+  const at = claimOpensAt(runDate, calendar, market);
+  return at ? marketOpensLabel(at, zone) : null;
 }
 
-/** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 9:30 AM ET" (a cut to "Claimed" when no time is known). */
-export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], nextOpenAt: string | null | undefined, zone: string): string {
-  const when = fillLabel(claim.runDate, calendar, nextOpenAt, zone);
+/**
+ * Whether that day's run has started for a claim: its window has opened (`now` on the server's clock). From then the server refuses
+ * a cancel and a reorder (claim_locked, the same instant), so the screen stops OFFERING the drag and Cancel. False when the opening
+ * is not known: the server decides, and its refusal is shown.
+ */
+export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalendarSession[], now: Date, market?: ClaimMarket | null): boolean {
+  const at = claimOpensAt(claim.runDate, calendar, market);
+  return at !== null && now.getTime() >= new Date(at).getTime();
+}
+
+/** The line a claimed stock reads in place of its other one: "Claimed · fills Mon 6:30 AM PT" (a cut to "Claimed" when no time is known). */
+export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string): string {
+  const when = fillLabel(claim.runDate, calendar, market, zone);
   return when ? CLAIM_COPY.claimedFills(when) : CLAIM_COPY.claimedNoTime;
 }
 

@@ -28,6 +28,7 @@ import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { radius, space } from '@/constants/tokens';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { claimLocked, dragTarget, fillLabel, moveItem, myWaiverPlace, type PendingClaim } from '@/lib/claims/claims';
+import { serverNow } from '@/lib/market/marketWatch';
 import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { useWaiverOrder } from '@/lib/claims/useClaims';
 import { useLeagueContext } from '@/lib/LeagueContext';
@@ -48,7 +49,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const { state, reload, cancel, reorder } = rows.claims;
   const { colors } = useTheme();
   const { user } = useSession();
-  const { activeLeague, marketCalendar } = useLeagueContext();
+  const { activeLeague, marketCalendar, market } = useLeagueContext();
   const order = useWaiverOrder(leagueId, reads);
   const mine = myWaiverPlace(order, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
@@ -97,11 +98,11 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
           <DragList
             claims={state.claims}
             busy={state.busy}
-            lockedOf={(c) => claimLocked(c, marketCalendar, now)}
+            lockedOf={(c) => claimLocked(c, marketCalendar, serverNow(market, now), rows.market)}
             subFor={(c) => {
               // A claim with no drop (an open spot, a free slot, an Equal stakes freed slot) says only when it fills; in a budget league its pay is the budget.
               const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : budgetLeague ? CLAIM_COPY.fromBudget : null;
-              const when = fillLabel(c.runDate, marketCalendar, rows.nextOpenAt, zone);
+              const when = fillLabel(c.runDate, marketCalendar, rows.market, zone);
               return [fund, when ? CLAIM_COPY.fillsShort(when) : null].filter(Boolean).join(' · ');
             }}
             onReorder={(symbols) => void reorder(symbols)}

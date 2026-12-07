@@ -26,7 +26,7 @@ export function parseClaimsKnob(raw: string | null | undefined): ClaimsKnob {
   return { empty: on.has('empty'), fail: on.has('fail'), locked: on.has('locked'), full: on.has('full'), noActivity: on.has('noactivity') };
 }
 
-const SEAM_RUN_DATE = '2026-11-23';
+export const SEAM_RUN_DATE = '2026-11-23';
 /** The open the `marketclosed` capture's claims fill at (Mon Nov 23, 9:30 ET). */
 export const SEAM_NEXT_OPEN_AT = '2026-11-23T14:30:00.000Z';
 type Claim = { symbol: string; sell_symbol: string | null; run_date: string; claim_order: number };

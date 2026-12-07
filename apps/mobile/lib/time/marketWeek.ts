@@ -107,6 +107,21 @@ export function etWallClockToUtcIso(dateStr: string, timeStr: string): string | 
 }
 
 /**
+ * The instant a trading day's WINDOW opens (and, below, closes), or null when the server could not judge it. A session without
+ * the field (fixtures, tests) is its regular session; the live read always sets both (lib/market/calendarRead.ts), so real data
+ * never falls back from an unknown window to the regular times.
+ */
+export function windowOpensAt(s: MarketCalendarSession): string | null {
+  if (s.opensAt !== undefined) return s.opensAt;
+  return /^\d{2}:\d{2}/.test(s.openEt) ? etWallClockToUtcIso(s.sessionDate, s.openEt) : null;
+}
+
+export function windowClosesAt(s: MarketCalendarSession): string | null {
+  if (s.closesAt !== undefined) return s.closesAt;
+  return /^\d{2}:\d{2}/.test(s.closeEt) ? etWallClockToUtcIso(s.sessionDate, s.closeEt) : null;
+}
+
+/**
  * The real trading-session window for the ISO week (Mon-Fri,
  * America/New_York) containing `anchorIso` -- ANY date within that week,
  * not necessarily a Friday (see mondayOfIsoWeek's doc). `sessions` need
