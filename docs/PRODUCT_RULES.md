@@ -403,6 +403,13 @@ building anything, and don't reopen a rule without him.
     - Told to him as the Planner's intent, and not objected to: the screens go in build
       18; push notifications naming a time in the recipient's zone need a small server
       part and follow when it is live. Until then a push says ET, as today.
+  - **The name of a trading day keeps the market's day** (2026-12-05; typed in the
+    Orchestrator's chat and relayed to the Planner on 12-07: "keep the market's day").
+    The question came from building the local-time work: for a player in India or Japan,
+    where Friday's close is Saturday morning, should "at Friday's close" and "+11.2%
+    Fri" keep naming the market's day or follow the phone's? His answer: the market's.
+    So a clock time follows the phone, with its zone named; the name of a trading day
+    does not. Built and pinned by a test in the first local-time pull request (#698).
 
 - **No heading-plus-explainer pattern** (2026-11-10, said three times in one day). On Create
   league's Season step: "I really don't like this style of mainline like managers and then
@@ -1572,6 +1579,23 @@ building anything, and don't reopen a rule without him.
     part of the hours change.
     - **Not decided by this pick:** the words and pictures for the added hours (the
       Design Lead's boards, still to be shown to him); the day of the switch.
+  - **Build 18 waits for the rest of the hours screens (A)** (2026-12-07; typed in the
+    Planner's chat, asked "Does build 18 wait for the rest of the hours screens?", A ·
+    build 18 includes part 2 or B · build 18 ships without part 2: "A"). No drawing: it
+    is only about which build. What he was told: the app's part is being built in two
+    parts. Part 1, being built: the screen refreshing at the open and close, claim times
+    and Cancel from the server, the Claims report's day, the two week lines. Part 2, not
+    started: the lines he picked on the boards of 12-05, "since the close", "Last trade
+    12:58 PM PT", "Buying waits for a live price." / "Selling waits for a live price."
+    and "{SYMBOL} has no live price right now."; the list he was shown on 12-03 had none
+    of them. Part 2 needs price information the server does not send yet; the app can be
+    built and tested against the agreed format, and those lines stay hidden until the
+    server sends it. Told with the options: with A build 18 gets bigger and later, and
+    once the server's price work is live the longer hours can be turned on with no
+    further app build; with B build 18 is on his phone sooner and the longer hours wait
+    for a build 19 with part 2, one more build and one more phone pass for him. Told as
+    the risk of A: if the price format changes after the measuring runs, a small build
+    19 is needed anyway. B was not picked. The Planner recommended A.
   - **On the longer hours, claims fill on Sunday when trading first opens** (2026-12-05;
     typed in the Planner's chat: "claims fill sunday when trading first opens"). How he
     came to it: shown the Design Lead's board on which day a Sunday-evening claim is
@@ -1604,6 +1628,13 @@ building anything, and don't reopen a rule without him.
     - For the build: the server still stores a claim under its trading day (Monday).
       The report's day is the date of the moment that day's trading window opens, which
       the app already reads from the server.
+    - **That date is read in Eastern time** (2026-12-07; the Orchestrator's reading, the
+      Planner agrees; told to him and not yet answered, his to overrule). The report's
+      day is the Eastern date of the moment that day's claims filled. It follows "keep
+      the market's day" (Times show in the player's own time zone, above): a report's
+      day is the name of a day, not a clock time. A phone in the United States reads the
+      same either way. Read in the phone's zone, Monday's report would say "Tue" in
+      Sydney on today's hours.
   - **The two Home lines that named "Monday's open" say the times (A)** (2026-12-05;
     typed in the Planner's chat on the Design Lead's board `#call-hours-week`, two
     pictures of two whole phones, Home before the draft and Home before the season,
@@ -1623,6 +1654,13 @@ building anything, and don't reopen a rule without him.
     - The Design Lead and the Planner recommended A: "the market's open" reads as Monday
       morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
     - Not on the board, because they stay true: the lines that name only Friday's close.
+    - **Two cuts, when the week's times cannot be read from the server** (2026-12-07;
+      the Orchestrator's, for the build; NOT yet shown to him and not approved: they go
+      in the next copy summary for him to strike). The line that carries the week's
+      times, where it is used as a walkthrough's first page (Matchup), reads "Best
+      performance wins." alone. The week card's "Scoring starts ..." line is not drawn.
+      Neither ever prints a typed or made-up day or time. Cuts of approved lines, no new
+      words.
   - **After the close and at night, "today" is the regular day and a second figure says
     "since the close" (B)** (2026-12-05; typed in the Planner's chat on the Design
     Lead's board `#call-hours-today`, two pictures of two whole phones, the same Monday
@@ -1927,6 +1965,14 @@ building anything, and don't reopen a rule without him.
       the status lines, the composer's words and the three endings (the October plan,
       2026-10-09), and "Stocks didn't load", "Check your connection, then try again.",
       "Try again", "Market's closed. Opens Mon 9:30 AM ET." (in the app today).
+    - **When the Claims list fails to load it keeps "Stocks didn't load"** (2026-12-07;
+      typed in the Planner's chat on two real stills side by side, the Claims list as
+      built and the smaller card the Claims report uses: "i like how it is today"). The
+      Design Lead had proposed a new line, "Your claims didn't load.", in the smaller card,
+      because the list that failed is the claims and not the stocks; the Planner
+      recommended it too. Not picked. The Claims list keeps the Stocks tab's own card:
+      "Stocks didn't load", "Check your connection, then try again.", "Try again". No new
+      words, no change to the build.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
@@ -2948,6 +2994,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the red "−", the mark that already means sell on the walkthrough pages that show
       one. Nothing else on the page changes. A (as built, the "+") was not picked. The
       Design Lead and the Planner recommended B. No new words.
+    - **A tap on the "i" opens it on your own turn too** (2026-12-05; the Planner's
+      reading, his to overrule; asked by the review of the build). What waits for a
+      moment that is not the manager's turn is the walkthrough opening by itself. The
+      "i" is the manager's own tap: it opens at any time, and one tap closes it. The
+      board he approved shows the "i" in the draft room's bar on his turn. The plan's
+      "Done means" line 5 said "never opens on the manager's own turn" and now says
+      "never opens by itself".
+    - **The claim picture's fill time comes from the app** (2026-12-05; the Planner's
+      ruling from his two of the same day, claims fill when trading first opens and
+      times in the phone's own zone). The picture's typed "fills Mon 9:30 AM ET" becomes
+      the same next-open label the app's other lines use, before build 18 is submitted.
+      No new words. Listed in the hours plan, workstream 4.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the

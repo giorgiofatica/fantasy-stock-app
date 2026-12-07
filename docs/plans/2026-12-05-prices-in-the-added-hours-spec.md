@@ -1,0 +1,239 @@
+# Prices in the added hours: build spec (workstream 3)
+
+**Status:** DRAFT by the Planner, 2026-12-05. Not approved to build. What the app receives
+(section 3) is settled by Giorgio's picks of 2026-12-03 and 2026-12-05. The numbers in
+section 4, the claims rule in section 6 and the two stretches in section 9 are open.
+No worker starts on the server work here until he has seen sections 6 and 9.
+
+**The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
+screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
+the hours screens (A)"). Section 3, and the refusal in section 5, are the contract the
+app is built and tested against before any server sends them. The app shows the new
+lines only when a reply carries the new fields; a reply without them is shown as today.
+A change to section 3 or to the refusal after build 18 is submitted means another app
+build, so neither changes without telling the Orchestrator first. Sections 4, 6, 7 and 9
+do not change what the app receives.
+
+**Plan:** [`2026-12-02-follow-the-markets-hours.md`](2026-12-02-follow-the-markets-hours.md),
+workstream 3. **Server spec it builds on:**
+[`2026-12-02-market-hours-switch-build-spec.md`](2026-12-02-market-hours-switch-build-spec.md)
+(the switch, claims on instants, the scored week; all live on today's hours).
+
+**His rulings this stands on** (`docs/PRODUCT_RULES.md`, Trading):
+- 2026-12-03, prices in the added hours, **A**: a heavily traded stock shows a live price
+  worked out from its buy and sell quotes and can be traded; a rarely traded stock shows
+  its last real trade and waits; the week's edges are scored from real trades on every
+  exchange, read after the close.
+- 2026-12-05: a waiting stock says so at the price ("Last trade 12:58 PM PT", "Buying waits
+  for a live price.", "{SYMBOL} has no live price right now."); a price from quotes gets no
+  label; "today" is the regular day plus "since the close"; claims fill on Sunday when
+  trading first opens.
+- 2026-11-18: a price shown is the current one, never old, never missing.
+
+Code facts are from `origin/main` @ `01181eb1`.
+
+## 1. What is true today
+
+- **Every price call is pinned to one feed.** `feed=iex` in eleven places
+  (`_shared/alpaca-price.ts:37, 207`, `_shared/week-price.ts:445, 477`,
+  `claims-run/open-price.ts:128`, `quote/index.ts:219`, `ticker-quotes/index.ts:162`,
+  `rank-top-movers/snapshots.ts:47`, `symbols-search/index.ts:70`,
+  `enrich-symbols/batch.ts:96`, `historical-bars/paginate.ts:116`). No other feed is called.
+- **The buy and sell price has no age limit.** `fetchFillPrice` takes the latest trade,
+  then the latest bar, then a quote midpoint, then the last daily close, whatever their age
+  (`_shared/alpaca-price.ts:116-171`; header `:20-23`, "HELD for a Giorgio ruling"). It is
+  safe today only because `record-trade` refuses outside 9:30 to 4:00.
+- **No time reaches the app.** `quote` (single) and `ticker-quotes` return
+  `{ symbol, price, source, prevClose, todayOpen, changePercent }`; `quote` (batch) returns
+  `{ prices }` only. No mobile caller reads `source`.
+- **The switch is already guarded.** `trading_schedules.price_ready` is false for
+  `extended`, and the in-force row cannot point at a schedule that is not ready
+  (`20261218000000_trading_schedule_switch.sql:85-114`). This workstream ends with the
+  migration that turns it on.
+
+## 2. What the measuring runs found (free plan, ten stocks, 12-02 and 12-03)
+
+From `docs/STATUS.md` and PRODUCT_RULES; the raw output of the first run was not kept.
+
+| Stretch (Eastern) | Live source found | Not live |
+|---|---|---|
+| 9:30 AM to 4:00 PM | `iex`, as today | |
+| 4:00 to 8:00 PM | `iex` until about 4:45 PM | after that only `delayed_sip`, 15 minutes late |
+| 8:00 PM to 4:00 AM | `overnight` quotes: real time, tight, for heavily traded stocks | `overnight` trades are 15 minutes late; rarely traded stocks have no overnight trade and their quotes are hours old |
+| 4:00 to 9:30 AM | **not measured** | |
+
+`sip` and `boats` (live, every exchange) answer 403: they are the paid plan.
+
+**What this means, and he has not been told it in these words yet:** from about 4:45 PM to
+8:00 PM Eastern (1:45 to 5:00 PM Pacific) the free plan may have no live price for any
+stock. By his pick A every stock would then be "waiting" in that stretch: shown with its
+last trade and its time, not tradable. The same may be true from 4:00 to 8:00 AM Eastern.
+Section 9 lists the run that settles both. It is a finding to confirm, not a conclusion.
+
+## 3. What the app receives (settled)
+
+One rule for every price the app shows or fills at: **the state comes from the data, never
+from the clock.** The server looks for a live price; if there is none, the stock is
+waiting. A stretch with no live feed therefore shows as waiting stocks, not as wrong
+prices.
+
+`quote` (single) and `ticker-quotes` add four fields; nothing is removed or renamed:
+
+| Field | Meaning |
+|---|---|
+| `state` | `live_trade`, `from_quotes` or `waiting`. Always present. Never inferred from a missing price. |
+| `as_of` | ISO instant of the trade or quote the price came from. Always present when `price` is. |
+| `closes` | The two most recent official daily closes, newest first, each `{ date, close }`, picked by date from daily bars, never from the supplier's "previous daily bar". Fewer than two only when the stock has fewer. |
+| `tradable` | `true` for `live_trade` and `from_quotes`, `false` for `waiting`. The app greys the button on this; the server still decides at the tap. |
+
+`quote` (batch) adds `states: { SYM: state }` and `as_of: { SYM: iso }` beside `prices`.
+
+- `waiting` always carries a price (the last real trade) and its time. A stock with no
+  trade at all inside the look-back answers `no_price` as today.
+- With `regular` in force every stock answers `state: 'live_trade'` and the same `price`,
+  `prevClose`, `todayOpen` and `changePercent` as today. `as_of` and `closes` are new but
+  change nothing a manager sees until build 18 reads them.
+- "today" and "since the close" (his pick B) are worked out in the app from `closes` and
+  `price`, under the trading day `trading_window_status` gives. `prevClose` and
+  `changePercent` stay for builds already out.
+
+## 4. How the state is decided
+
+`trading_window_status` says whether the window is open and which trading day it is. The
+day's regular hours are that day's `open_et` and `close_et` in `market_calendar`.
+
+- **Inside the regular hours, or with `regular` in force:** today's method, unchanged,
+  `state: 'live_trade'`. The age limit there stays held for his ruling; it is not decided
+  here.
+- **Window open, outside the regular hours:**
+  1. Ask for the latest two-sided quote, `overnight` first, then `iex`. It is a live price
+     when both sides have size, it is not crossed, it is no older than **Q_AGE**, and the
+     gap between the two sides is no more than **Q_SPREAD** of the midpoint. Then
+     `state: 'from_quotes'`, `price` the midpoint, `as_of` the quote's time.
+  2. Otherwise `state: 'waiting'`: the newest real trade across `overnight`, `delayed_sip`
+     and `iex`, then the last daily close, with its time.
+- **Q_AGE and Q_SPREAD are not set.** Starting proposal for the run to test: 60 seconds and
+  1%. The scoring code's existing limit is 2% (`MAX_MID_SPREAD_FRACTION`,
+  `_shared/week-price.ts:73`); the runs found heavy stocks "seconds old and a few cents
+  apart" and thin ones "hours old and far apart", so the two groups are far apart and the
+  exact numbers matter little. They are never shown on screen.
+- A failed request is never an answer: a quote request that fails is `waiting` only if the
+  trade request succeeded; if both fail the reply is the existing error, not a price.
+
+## 5. Buying and selling
+
+`record-trade` (`index.ts:584`) uses the same function as section 4 for both a buy and a
+sale, after the market gate as now.
+
+- `from_quotes` or `live_trade`: fills at that price, rounded to cents as now.
+  `price_source` carries the state's source.
+- `waiting`: `{ ok: false, reason: 'no_live_price', symbol, last_trade_at }`, HTTP 200, the
+  shape of the other game refusals. The app's line: "{SYMBOL} has no live price right now."
+- This is the age limit the plan asks for (section 3 of the plan, "In code, not only in
+  prose"): with `extended` in force a fill outside the regular hours can only happen on a
+  quote that passed Q_AGE.
+- Preview returns the state too, and never fills.
+- Draft picks (`validate-and-record-pick/index.ts:329`, `_shared/draft-write.ts:931, 950`)
+  have no hours gate today and take any price. A draft outside the regular hours with
+  `extended` in force uses each stock's price under this rule, a waiting stock at its last
+  trade. A draft does not wait for a live price: nothing is bought from another manager and
+  every manager drafts at the same moment. **This is the Planner's reading; say so if not.**
+
+## 6. Claims at an opening outside the regular hours (OPEN, his to pick)
+
+Today a claim is priced at the open from the first one-minute bar on `iex`, with a short
+fall-back, and fails as `no_price` after the hold (`claims-run/open-price.ts`,
+`claims-run/plan.ts:86-89, 292-296`). At Sunday 9:00 PM `iex` has nothing, so every claim
+would fail. That cannot ship.
+
+A claim buys one stock and sells another, so it needs a price for both.
+
+- Settled by his rulings: claims run when trading first opens; a stock with a live quote
+  is priced from it, the same price a buy at that moment would get.
+- **Open: a claim where either stock is waiting when the hold ends.** Three ways:
+  - **Carry it.** The claim stays pending, in its waiver order, and runs at the first
+    moment both stocks have a live price, at the latest the 9:30 open. Until it runs, live
+    buying of the claimed stock in that league stays held, or a manager could buy ahead of
+    the order.
+  - **Fail it** as `no_price`, as today's rule would. The manager first in the order loses
+    the stock for a reason they could not see.
+  - **Fill it at the last real trade.** Simple, and it lets a claim buy at Friday's price
+    after weekend news, which is the hole the off-hours gate closed.
+- The Planner recommends carrying it. It goes to him as a picture before this is built.
+
+## 7. The week's first and last price
+
+His ruling: the edges are scored from real trades on every exchange, read after the close.
+With `regular` in force nothing here changes (`_shared/week-price.ts` step 1, the daily
+bar).
+
+With any other schedule, step 1 becomes:
+- **Week start:** the first real trade at or after the window's opening instant.
+- **Week end:** the last real trade at or before the window's closing instant.
+- Both are read at least 20 minutes after the instant, from history that covers those
+  hours (`boats` history for 8:00 PM to 4:00 AM, `delayed_sip` for 4:00 AM to 8:00 PM; both
+  are 15 minutes late on the free plan, which no longer matters by then).
+- A stock with no trade yet at the week start (a rarely traded stock on Sunday night)
+  takes its first trade when it comes, through the existing reprice path
+  (`snapshot-week-start/reprice.ts`), at the latest the 9:30 open. A stock with no trade at
+  all by then falls to the existing previous-close step.
+- The per-participant completeness gates do not change. A week is never scored with a
+  missing edge; it waits and heals as now.
+
+The worker reports first what the 20-minute read costs the 21:15Z Friday job, whose time
+of day is set by `regular`.
+
+## 8. The rest
+
+- **Top movers** (`rank-top-movers`): runs when the window is open, needs a trade no older
+  than 15 minutes and publishes only at 90% fresh. Outside the regular hours it would
+  publish nothing, which is correct and safe. Leave it; the Stocks tab keeps the last
+  regular ranking with its day word. Not a blocker for the switch.
+- **`symbols-search`** (the draft queue's price) and **`historical-bars`** (charts) stay
+  on `iex` here. A chart that does not show the night is a known gap, listed for him.
+- **The last migration** sets `extended.price_ready = true`. Giorgio runs it, after the
+  functions are deployed and checked by data. It does not put `extended` in force; the
+  switch stays a separate statement, his, made while the market is closed under both
+  schedules.
+
+## 9. What one more measuring run must answer
+
+The script is `scripts/check-overnight-price-age.mjs` on `origin/research/overnight-price-age`
+(read-only GETs, his saved key pair, no new key). Run it with
+`--feeds iex,overnight,delayed_sip`, twice:
+
+1. **Between 4:00 and 9:30 AM Eastern (1:00 to 6:30 AM Pacific).** Is there a live quote
+   on any free feed before 8:00 AM Eastern, and from 8:00?
+2. **Between 5:00 and 8:00 PM Eastern (2:00 to 5:00 PM Pacific),** with the output kept
+   this time. Is there any live quote after `iex` goes quiet?
+
+For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), and each feed's
+daily bar close for the same day side by side (`closes` must be the official close; which
+feed's daily bar is that, is not yet shown).
+
+If either stretch has no live quote, he decides before the switch whether stocks waiting
+through it is acceptable until the full-market feed of 2026-11-18 is signed.
+
+## 10. Tests and release
+
+- With `regular` in force: every function's answers equal today's over a recorded set of
+  supplier replies, the new fields aside. This is what lets the code ship early.
+- Pure decision tests for section 4: one-sided, crossed, old, wide, a failed request at
+  each step, and that a failure never becomes a price.
+- `record-trade`: `waiting` refuses with `no_live_price` and writes nothing; the state is
+  read again right before the write.
+- Mutations to kill: dropping Q_AGE; treating a failed quote read as `waiting` when the
+  trade read failed too; a `waiting` stock answering `tradable: true`; picking `closes`
+  from the supplier's previous-bar field.
+- **Release:** `_shared/alpaca-price.ts` is imported by `quote`, `ticker-quotes`,
+  `record-trade`, `validate-and-record-pick` and (through `draft-write.ts`) the draft
+  functions. The new rule goes in a new shared file; every function that imports it is
+  deployed together from the deploy checkout and checked by download and compare. Both
+  reviewers on the pull request.
+
+## 11. Not to be done here
+
+- Choosing, contacting or paying a supplier; any call to `sip` or `boats` latest.
+- The age limit inside the regular hours.
+- Putting `extended` in force.
+- Any app change (workstream 4 reads section 3).

@@ -201,6 +201,51 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
   Monday 9:30 AM for a claim still cancellable until 9:00 PM. Both must take the claim's
   opening instant from the server (build spec, section 3). The screens can merge as they
   are; this change has to be in the app before the switch is ever made.
+- **The refetch covers Stocks, not only Home** (2026-12-05; raised by the review of the
+  claims screens, PR #695, finding 7). Stocks left open across the close keeps the plus in
+  Buy until a refresh or a relaunch: the market row it read still says "open", the trade
+  gate calls that row stale and fails closed (`apps/mobile/lib/money/tradeGate.ts`), and a
+  stale row is never claim time (`apps/mobile/lib/claims/useClaimRows.ts`). No wrong trade
+  can happen, because the server refuses a late buy; the screen is only behind. Every
+  screen reads the same market row from `LeagueContext`, so the refetch this workstream
+  already owes for Home is the same fix: one market-only read when the row goes stale, and
+  the plus becomes Claim at the close and Buy at the open. Not a new decision: he ruled the
+  app's part of the hours change into build 18, and "Home refreshing when trading opens or
+  closes" was on the list he was given. That it also covers Stocks is the Planner's
+  reading of the same item. The claims screens merge as they are; this lands with the
+  rest of workstream 4, before build 18 is submitted.
+- **The Stocks walkthrough's claim picture takes its fill time from the app, not from a
+  typed line** (2026-12-05; raised by the review of the walkthroughs, PR #667). The
+  picture on the walkthrough's second page prints "fills Mon 9:30 AM ET" on both rows,
+  typed into the code (`apps/mobile/components/game/WalkthroughVisuals.tsx`), copied from
+  the board. Right today. Build 18 makes it wrong twice: claims fill when trading first
+  opens, Sunday evening on the longer hours (his ruling of 12-05), and times show in the
+  phone's own zone (his ruling of 12-05). The picture copies the real claimed row, so it
+  reads the same next-open label the app's other lines use (`marketOpensLabel`, which the
+  local-time work moves to the phone's zone). No new words: "fills" and the label are
+  already on screen. When the next open is not known the picture shows the row without a
+  fill time; it never falls back to a typed day or hour. The Planner's ruling, from his
+  two; the Design Lead may overrule how the picture looks. The walkthroughs merge as they
+  are; this lands with workstream 4 and the local-time work, before build 18 is
+  submitted.
+- **Workstream 4 is built in two parts** (the Orchestrator, 2026-12-07).
+  - **Part 1, being built** on `feat/hours-app-ws4`: the refetch when the window opens or
+    closes; claim times and Cancel from the server; the Claims report's day; the two week
+    lines; the trading-day test; the hard-coded week; the walkthrough's claim picture.
+    It carries one migration, `20261221500000_hours_app_reads.sql`: signed-in players may
+    call `trading_calendar_windows()`, and `get_claims_report_days` also returns when the
+    day's claims filled. Not applied. His push of it is a gate for build 18.
+  - **Part 2, not started:** "since the close", "Last trade ...", "Buying waits for a
+    live price." / "Selling waits for a live price." and "{SYMBOL} has no live price
+    right now." These need the price fields in section 3 of the price spec
+    (`2026-12-05-prices-in-the-added-hours-spec.md`), which no server sends yet.
+  - **Build 18 includes part 2 (A)** (his ruling, 2026-12-07; PRODUCT_RULES, Trading).
+    He put "the app's part of the hours change" in build 18 on 12-03, but the list he
+    was shown then had none of the part 2 lines; they were ruled on the boards of 12-05,
+    so he was asked. Part 2 is built and tested against section 3 of the price spec
+    before any server sends those fields, and its lines stay hidden until one does.
+    Section 3 is therefore the contract both sides build to: a change to it after build
+    18 is submitted means another app build.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then
