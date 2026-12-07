@@ -39,6 +39,11 @@ export interface MarketCalendarSession {
   openEt: string;
   /** HH:MM:SS, ET wall-clock, no timezone (market_calendar.close_et). */
   closeEt: string;
+  /** The day's trading WINDOW under the schedule in force (trading_calendar_windows): the scored week opens at its first
+   * day's start and closes at its last day's end. null: the server could not judge this day. Absent only in fixtures and
+   * tests, which mean the regular session; the live read always sets both (lib/market/calendarRead.ts). */
+  opensAt?: string | null;
+  closesAt?: string | null;
 }
 
 /** The ET calendar date (YYYY-MM-DD) of an instant, DST-aware -- null if

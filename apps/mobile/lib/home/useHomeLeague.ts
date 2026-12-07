@@ -33,6 +33,7 @@ import {
   type HomeViewModel,
 } from './buildHomeViewModel';
 import type { MarketInfo } from './homePhase';
+import { serverNow } from '../market/marketWatch';
 import { standardWeekSessions, type MarketCalendarSession } from '../time/marketWeek';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
@@ -630,10 +631,14 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
   // AFTER a newer request for league B started, silently overwriting B's
   // view with A's data. Every setter below checks this before writing.
   const requestedLeagueRef = useRef<string | null>(null);
+  // The market row changes under a read in flight (the open, the close): a read older than one already shown is dropped.
+  const fetchSeqRef = useRef(0);
+  const shownSeqRef = useRef(0);
 
   const fetchLive = useCallback(async () => {
     requestedLeagueRef.current = leagueId;
-    const isStale = () => requestedLeagueRef.current !== leagueId;
+    const seq = ++fetchSeqRef.current;
+    const isStale = () => requestedLeagueRef.current !== leagueId || seq < shownSeqRef.current;
 
     if (!leagueId || !user?.id) {
       if (!isStale()) setStatus('no-league');
@@ -741,16 +746,20 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
       draftOrderWaiting: false,
     };
 
+    // The server's clock, not the phone's: the week starts and ends when the server says it does.
+    const now = serverNow(market);
     const vm = buildHomeViewModel({
-      now: new Date(), meta, market: toMarketInfo(market), data,
+      now, meta, market: toMarketInfo(market), data,
       quote: (sym: string) => quotePrices[sym] ?? null,
       bars, playoffRoundLabelForWeek, marketCalendar,
     });
 
-    const rawInputs: HomeRawInputs = { leagueId, data, quote: (sym: string) => quotePrices[sym] ?? null, bars, marketCalendar, now: new Date() };
+    const rawInputs: HomeRawInputs = { leagueId, data, quote: (sym: string) => quotePrices[sym] ?? null, bars, marketCalendar, now };
+    if (seq < shownSeqRef.current) return;
     cacheRef.current.set(leagueId, vm);
     rawCacheRef.current.set(leagueId, rawInputs);
     if (isStale()) return; // a newer league switch has already superseded this response
+    shownSeqRef.current = seq;
     setViewModel(vm);
     setRaw(rawInputs);
     setSummary(summary);
