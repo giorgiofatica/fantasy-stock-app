@@ -1927,6 +1927,14 @@ building anything, and don't reopen a rule without him.
       the status lines, the composer's words and the three endings (the October plan,
       2026-10-09), and "Stocks didn't load", "Check your connection, then try again.",
       "Try again", "Market's closed. Opens Mon 9:30 AM ET." (in the app today).
+    - **When the Claims list fails to load it keeps "Stocks didn't load"** (2026-12-07;
+      typed in the Planner's chat on two real stills side by side, the Claims list as
+      built and the smaller card the Claims report uses: "i like how it is today"). The
+      Design Lead had proposed a new line, "Your claims didn't load.", in the smaller card,
+      because the list that failed is the claims and not the stocks; the Planner
+      recommended it too. Not picked. The Claims list keeps the Stocks tab's own card:
+      "Stocks didn't load", "Check your connection, then try again.", "Try again". No new
+      words, no change to the build.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
