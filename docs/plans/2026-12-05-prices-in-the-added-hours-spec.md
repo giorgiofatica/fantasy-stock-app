@@ -3,7 +3,16 @@
 **Status:** DRAFT by the Planner, 2026-12-05. Not approved to build. What the app receives
 (section 3) is settled by Giorgio's picks of 2026-12-03 and 2026-12-05. The numbers in
 section 4, the claims rule in section 6 and the two stretches in section 9 are open.
-No worker starts on this until he has seen sections 6 and 9.
+No worker starts on the server work here until he has seen sections 6 and 9.
+
+**The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
+screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
+the hours screens (A)"). Section 3, and the refusal in section 5, are the contract the
+app is built and tested against before any server sends them. The app shows the new
+lines only when a reply carries the new fields; a reply without them is shown as today.
+A change to section 3 or to the refusal after build 18 is submitted means another app
+build, so neither changes without telling the Orchestrator first. Sections 4, 6, 7 and 9
+do not change what the app receives.
 
 **Plan:** [`2026-12-02-follow-the-markets-hours.md`](2026-12-02-follow-the-markets-hours.md),
 workstream 3. **Server spec it builds on:**
