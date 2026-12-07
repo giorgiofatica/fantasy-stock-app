@@ -143,6 +143,9 @@ export interface HomeViewModel {
    * once BOTH gains are posted. A half-posted week is absent here, so the strip shows it
    * as "not scored yet", never a Bye, a W or an L. */
   weeklyResults: WeeklyResult[];
+  /** Week 1's first opening as the server's calendar gives it, for "Scoring starts ..."; null when it cannot be read (never the
+   * stored nominal instant). */
+  scoringStartsAt: string | null;
   /** Home's "Your season" strip: one tile per week that has a row for me (lib/home/yourSeason). */
   seasonTiles: SeasonTile[];
 }
@@ -311,6 +314,9 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     ? (resolveWeekWindow(meta.leagueStartDate, marketCalendar)?.weekStart ?? meta.leagueStartDate)
     : null;
 
+  const weekOneAnchor = meta.leagueStartDate ?? data.matchups.find((m) => m.week_number === 1)?.week_end ?? null;
+  const scoringStartsAt = weekOneAnchor ? resolveWeekWindow(weekOneAnchor, marketCalendar)?.weekStart ?? null : null;
+
   const phase = homePhase(
     {
       league: {
@@ -329,7 +335,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // reason about (states 6/7/8 have no hero/this-week card at all).
   const inSeason = !['pre_draft', 'drafting', 'complete'].includes(phase.kind);
   if (!inSeason) {
-    return { phase, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [] };
+    return { phase, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [], scoringStartsAt };
   }
 
   // The week THIS card is actually about — 'scored' can point at the
@@ -460,5 +466,5 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     cashWentNegative: stake.cashWentNegative,
   };
 
-  return { phase, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles };
+  return { phase, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles, scoringStartsAt };
 }

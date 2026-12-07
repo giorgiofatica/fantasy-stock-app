@@ -8,12 +8,17 @@
  * read and is empty. Pure (no storage), so tests-deno pins the rules; lib/game/useWalkthrough.ts holds the stored flags.
  */
 
+/** Matchup's walkthrough, page 1, when the week's times cannot be read. */
+export const BEST_PERFORMANCE_WINS = 'Best performance wins.';
+
+/** Matchup's walkthrough, page 1 (Giorgio, 2026-12-05, "A"): `span` is the week's first opening to its last close in the phone's
+ * zone ("Mon 6:30 AM to Fri 1:00 PM PT"), from the server's calendar (lib/game/weekLine.ts). Never typed here. */
+export function weekWindowLine(span: string | null): string {
+  return span ? `Your week runs ${span}. ${BEST_PERFORMANCE_WINS}` : BEST_PERFORMANCE_WINS;
+}
+
 /** The tips' words, by id. */
 export const TIPS = {
-  /** Matchup's walkthrough, page 1. */
-  weekWindow: {
-    text: "Your week runs Monday's open to Friday's close. Best performance wins.",
-  },
   /** The draft room's walkthrough, page 2. */
   outOfTime: {
     text: "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.",

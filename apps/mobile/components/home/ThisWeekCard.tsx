@@ -76,8 +76,9 @@ export interface ThisWeekCardProps {
   preSeason?: boolean;
   /** Overrides SCORING_MESSAGE when `scoring` or `preSeason` is set — the
    * playoff_pending/pre_season states each have their own reason to be in
-   * this same visual shape, not a delayed Friday close. */
-  scoringMessage?: string;
+   * this same visual shape, not a delayed Friday close. Null: no line at
+   * all (never the Friday message in its place). */
+  scoringMessage?: string | null;
   /** State 4: both gains are posted (real numbers, from `you`/`opponent`
    * — the caller passes the authoritative scored values here, never a
    * live recompute). Adds the win/loss result line and swaps the footer
@@ -121,8 +122,9 @@ export function ThisWeekCard({
   const oppCaption = !scoring && !preSeason ? sideUnpricedCaption(opponentName, opponent.unpriced ?? []) : null;
 
   const captionA11y = [youCaption, oppCaption].filter(Boolean).join('. ');
+  const message = scoringMessage === undefined ? SCORING_MESSAGE : scoringMessage;
   const a11yLabel = scoring || preSeason
-    ? `Week ${week}. ${scoringMessage ?? SCORING_MESSAGE}`
+    ? [`Week ${week}.`, message].filter(Boolean).join(' ')
     : `${thisWeekAccessibilityLabel(week, isLive, youText, opponentName, oppText, `${gap.toString()}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, resultLine)}${captionA11y ? `. ${captionA11y}` : ''}`;
 
   // H3: a leader change gets one accent wash (never a loop; no haptic —
@@ -217,9 +219,11 @@ export function ThisWeekCard({
         {!scoring && !preSeason ? <TugBar you={you.gain} opponent={opponent.gain} opponentName={opponentName} height={TUG_HEIGHT} /> : null}
 
         {scoring || preSeason ? (
-          <Text variant="caption" tone="secondary">
-            {scoringMessage ?? SCORING_MESSAGE}
-          </Text>
+          message ? (
+            <Text variant="caption" tone="secondary">
+              {message}
+            </Text>
+          ) : null
         ) : (
           <View style={styles.footerRow}>
             <Text variant="caption" style={styles.footerLeft}>

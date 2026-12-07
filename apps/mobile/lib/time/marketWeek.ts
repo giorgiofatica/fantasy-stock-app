@@ -151,6 +151,24 @@ export function resolveWeekWindow(
 }
 
 /**
+ * The next ORDINARY week that has not opened yet: Monday to Friday all on the calendar, every window judged, no half day. For
+ * words about "your week" before a league has a week 1 (an undrafted league), where a holiday or half-day week would name the
+ * wrong times. A week with any unreadable day is skipped, never patched. Null when the calendar holds none.
+ */
+export function nextOrdinaryWeek(now: Date, sessions: readonly MarketCalendarSession[]): { weekStart: string; weekEnd: string } | null {
+  const mondays = [...new Set(sessions.map((s) => mondayOfIsoWeek(`${s.sessionDate}T17:00:00Z`)))].filter((m): m is string => !!m).sort();
+  for (const monday of mondays) {
+    const days = sessionsOfWeek(`${monday}T17:00:00Z`, sessions);
+    if (new Set(days.map((s) => s.sessionDate)).size !== 5) continue;
+    if (!days.every((s) => windowOpensAt(s) && windowClosesAt(s) && s.closeEt >= '16:00')) continue;
+    const weekStart = windowOpensAt(days[0])!;
+    if (Date.parse(weekStart) <= now.getTime()) continue;
+    return { weekStart, weekEnd: windowClosesAt(days[days.length - 1])! };
+  }
+  return null;
+}
+
+/**
  * The anchor for "the week we are in": `now`, unless the window open right now belongs to another date (Sunday evening's window is
  * Monday's, so it is already the new week).
  */

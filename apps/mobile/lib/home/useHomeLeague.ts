@@ -608,7 +608,11 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   // every distinct week this fixture's matchups touch, so captures also
   // exercise the real resolveWeekWindow path rather than falling back to
   // the (known-wrong) nominal timestamps for lack of any calendar rows.
-  const marketCalendar: MarketCalendarSession[] = matchups.flatMap((m) => standardWeekSessions(m.week_end));
+  // Also the week the season starts in and the week ahead, so the pre-season and pre-draft captures have real times to name.
+  const calendarAnchors = [...matchups.map((m) => m.week_end), leagueStartDate, new Date(now.getTime() + 7 * 86_400_000).toISOString()];
+  const marketCalendar: MarketCalendarSession[] = [
+    ...new Map(calendarAnchors.flatMap((a) => standardWeekSessions(a)).map((s) => [s.sessionDate, s])).values(),
+  ];
 
   Object.assign(bars, matchupExtras.bars);
   return { data, meta, market, now, quote, bars, marketCalendar };

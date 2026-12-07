@@ -91,8 +91,7 @@ Deno.test('the KEEPs stay: names, counts, blockers, times, the future-time reaso
   assert(strip(SOURCES['lib/game/leaveLeague.ts']).includes("'You can hand over the commissioner role before the draft or after the season.'"));
   assert(strip(SOURCES['lib/game/renewalReview.ts']).includes("export const SCHEDULE_NEEDS_TIME = 'Pick a future draft time.';"));
   assert(strip(SOURCES['lib/game/createLeagueDone.ts']).includes("export const CREATED_NO_DATE = 'Set a draft time before the draft can start.';"));
-  assert(strip(SOURCES['lib/home/homeCopy.ts']).includes('export const PRE_SEASON_CAPTION = PRE_SEASON_SCORING_STARTS;'), "the time stays: \"Scoring starts at Monday's open.\"");
-  assert(strip(SOURCES['lib/home/homeCopy.ts']).includes('"Scoring starts at Monday\'s open."'));
+  assert(strip(SOURCES['lib/home/homeCopy.ts']).includes('`Scoring starts ${when}.`'), 'the time stays: "Scoring starts Mon 6:30 AM PT." (2026-12-05)');
 });
 
 Deno.test('acceptance 5: "Out of time? We pick from the top of this list." is not built; the first-time tip already says the auto-pick', () => {

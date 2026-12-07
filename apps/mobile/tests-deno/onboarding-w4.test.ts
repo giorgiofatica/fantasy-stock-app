@@ -26,7 +26,7 @@ import {
   subscribeConfirmFailedNotice,
 } from '../lib/auth/confirmFailedNotice.ts';
 import { PUSH_ASK_COPY, pushAskDestination, pushAskRoute, shouldPrePrompt, type OsPush, type PushAskRecord } from '../lib/shell/pushAskPolicy.ts';
-import { TIPS, tipVisible } from '../lib/shell/firstTimeTipPolicy.ts';
+import { TIPS, tipVisible, weekWindowLine } from '../lib/shell/firstTimeTipPolicy.ts';
 import { confirmedChipLabel } from '../lib/shell/confirmedChip.ts';
 import { CONFIRM_EMAIL_COPY } from '../constants/confirmEmailCopy.ts';
 import { ARRIVAL_COPY, arrivalTitle, arrivalView, keepName, refusalLine } from '../lib/invite/arrivalView.ts';
@@ -250,7 +250,7 @@ Deno.test('first-time tip: shows only when the stored flag was read and is empty
 });
 
 Deno.test('first-time tip: Giorgio\'s existing words, now page 1 of Matchup\'s walkthrough (no line on the pre-draft Home card)', () => {
-  assertEquals(TIPS.weekWindow.text, "Your week runs Monday's open to Friday's close. Best performance wins.");
+  assertEquals(weekWindowLine('Sun 6:00 PM to Fri 5:00 PM PT'), 'Your week runs Sun 6:00 PM to Fri 5:00 PM PT. Best performance wins.');
   const card = code(SOURCES['components/home/PreDraftCard.tsx']);
   assert(!card.includes('FirstTimeTip'), 'the week line moved into the walkthrough: it is not drawn on Home any more');
 });

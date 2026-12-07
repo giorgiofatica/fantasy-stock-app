@@ -23,7 +23,7 @@ import {
   turnPage,
 } from '../lib/game/infoPopups.ts';
 import { COPY } from '../lib/money/moneyCopy.ts';
-import { TIPS, type TipStored } from '../lib/shell/firstTimeTipPolicy.ts';
+import { TIPS, weekWindowLine, type TipStored } from '../lib/shell/firstTimeTipPolicy.ts';
 import {
   NEW_LINES,
   PICTURE_INFO,
@@ -165,8 +165,9 @@ Deno.test('the draft room: your format\'s line, then the out-of-time tip (it fol
 });
 
 Deno.test('Matchup: the week tip (folded in) then the matchup line, one version', () => {
-  assertEquals(walkthroughPages('matchup', 'all').map((p) => p.lines), [[TIPS.weekWindow.text], [LINE_MATCHUP]]);
-  assertEquals(TIPS.weekWindow.text, "Your week runs Monday's open to Friday's close. Best performance wins.");
+  const week = weekWindowLine('Mon 6:30 AM to Fri 1:00 PM PT');
+  assertEquals(walkthroughPages('matchup', 'all', week).map((p) => p.lines), [[week], [LINE_MATCHUP]]);
+  assertEquals(week, 'Your week runs Mon 6:30 AM to Fri 1:00 PM PT. Best performance wins.');
 });
 
 Deno.test('Portfolio: what a sale does in your format, then when you can sell', () => {
@@ -512,7 +513,7 @@ Deno.test('each screen mounts its walkthrough once, waits for what it shows, and
   assert(/useWalkthrough\('portfolio', \{ loaded: data\.status === 'ready' && !!data\.view && !finished, busy: selected !== null \|\| shown !== null \|\| stockSheet\.symbol !== null \}\)/.test(portfolio), 'Portfolio: holdings loaded, never over a card or a sale');
   assert(portfolio.includes('{walkthrough.popup}'));
   const matchup = code(SOURCES['app/(tabs)/matchup.tsx']);
-  assert(matchup.includes("useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live)"), 'Matchup: once the scores have loaded, never over a card or a sale');
+  assert(matchup.includes("useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live, weekLine)"), 'Matchup: once the scores have loaded, never over a card or a sale');
   assert(matchup.includes('{walkthrough.popup}'));
 });
 
@@ -577,7 +578,7 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
-  assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version)'));
+  assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version, week?.text)'));
 });
 
 Deno.test('popup header: the room a page gets is what the pinned header and the dots leave, so header + page + dots never exceed the card', () => {

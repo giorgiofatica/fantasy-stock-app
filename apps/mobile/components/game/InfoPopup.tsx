@@ -38,6 +38,7 @@ import {
   type WalkthroughScreen,
   type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
+import type { HeldLine } from '@/lib/game/weekLine';
 
 // The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
 // Spec: the Design Lead's board, docs/design/screens/info-i.jsx (InfoI, Popup).
@@ -82,8 +83,9 @@ interface Shown {
 }
 
 /** The popup's owner: `open(key)` from an "i", `openWalkthrough(screen, version)` for a screen's walkthrough, and `popup` to
- * render once on the screen. Opening always starts on page 1. */
-export function useInfoPopup(): {
+ * render once on the screen. Opening always starts on page 1. `week`: Matchup's page 1 line with the times of the week on
+ * screen, read at each render, never frozen at the open. */
+export function useInfoPopup(week?: HeldLine): {
   open: (info: InfoKey, page?: number) => void;
   openWalkthrough: (screen: WalkthroughScreen, version: WalkthroughVersion) => void;
   popup: React.JSX.Element;
@@ -104,7 +106,7 @@ export function useInfoPopup(): {
   useEffect(() => {
     if (INFO_FIXTURE) open(INFO_FIXTURE.info, INFO_FIXTURE.page);
   }, [open]);
-  const popup = <InfoPopup visible={visible} shown={shown} onClose={close} />;
+  const popup = <InfoPopup visible={visible} shown={shown} onClose={close} week={week} />;
   return { open, openWalkthrough, popup, visible };
 }
 
@@ -112,9 +114,10 @@ interface InfoPopupProps {
   visible: boolean;
   shown: Shown | null;
   onClose: () => void;
+  week?: HeldLine;
 }
 
-export function InfoPopup({ visible, shown, onClose }: InfoPopupProps) {
+export function InfoPopup({ visible, shown, onClose, week }: InfoPopupProps) {
   const { colors } = useTheme();
   // A crest reveal never plays over an open popup (lib/crests/revealPlacement.ts).
   useRevealSuppression(visible);
@@ -124,7 +127,7 @@ export function InfoPopup({ visible, shown, onClose }: InfoPopupProps) {
       <View style={styles.root} accessibilityViewIsModal>
         {/* The dimmed screen: a tap closes. Not a VoiceOver stop (the x is the control that closes). */}
         <Pressable style={[styles.scrim, { backgroundColor: colors.scrim }]} onPress={onClose} accessible={false} testID="info-scrim" />
-        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} spec={shown.spec} startPage={shown.page} onClose={onClose} /> : null}
+        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} spec={shown.spec} startPage={shown.page} onClose={onClose} week={week} /> : null}
       </View>
     </Modal>
   );
@@ -138,7 +141,7 @@ const PAGE_PADDING = space[6];
 /** The dots' row: 44 pt plus its bottom margin. The pager gets what the card's maximum height leaves after it. */
 const DOTS_ROW = 44 + space[3];
 
-function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: number; onClose: () => void }) {
+function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startPage: number; onClose: () => void; week?: HeldLine }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
@@ -171,14 +174,18 @@ function PopupCard({ spec, startPage, onClose }: { spec: PopupSpec; startPage: n
             </View>
           </View>,
         ]
-      : walkthroughPages(spec.screen, spec.version).map((w, i) => (
-          <View key={i} style={styles.pageStack}>
-            {w.lines.map((line) => (
-              <Text key={line} variant="body" selectable={false}>{line}</Text>
-            ))}
-            <WalkthroughPicture picture={w.picture} />
-          </View>
-        ));
+      : walkthroughPages(spec.screen, spec.version, week?.text).map((w, i) => {
+          // Still reading the week's times: the line keeps its height, unseen and unspoken.
+          const held = !!(week?.held && w.picture === 'week');
+          return (
+            <View key={i} style={styles.pageStack}>
+              {w.lines.map((line) => (
+                <Text key={line} variant="body" selectable={false} style={held ? styles.held : undefined} accessibilityElementsHidden={held} importantForAccessibility={held ? 'no-hide-descendants' : 'auto'}>{line}</Text>
+              ))}
+              <WalkthroughPicture picture={w.picture} />
+            </View>
+          );
+        });
   const total = pages.length;
 
   // A page always begins at its TOP (DL verdict on #667): put every page that is not showing back, while it is off screen, as a turn begins.
@@ -331,6 +338,7 @@ function PageDots({ page, total, onTurn, dotColor, offColor }: { page: number; t
 }
 
 const styles = StyleSheet.create({
+  held: { opacity: 0 },
   infoHit: {
     width: 44,
     height: 44,

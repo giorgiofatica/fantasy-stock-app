@@ -33,6 +33,7 @@ import { SegmentedControl } from '@/components/sp/SegmentedControl';
 import { FinalBanner } from '@/components/game/FinalBanner';
 import { buildFinalBanner } from '@/lib/game/finalBanner';
 import { useLeagueContext } from '@/lib/LeagueContext';
+import { matchupWeekLine } from '@/lib/game/weekLine';
 import { useMatchup, type MatchupDerived } from '@/lib/game/useMatchup';
 import { COPY } from '@/lib/game/gameCopy';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
@@ -70,7 +71,7 @@ export default function MatchupTab() {
 }
 
 function MatchupScreen() {
-  const { activeLeagueId, activeLeague, refresh } = useLeagueContext();
+  const { activeLeagueId, activeLeague, refresh, marketCalendar } = useLeagueContext();
   const { colors } = useTheme();
   const m = useMatchup(activeLeagueId);
   // G3: the Friday reveal plays once per matchup-week, once the result is posted.
@@ -141,7 +142,17 @@ function MatchupScreen() {
   const { report } = card;
   const onCardBusy = useCallback((busy: boolean) => report({ busy }), [report]);
   const sheetOpen = useStockSheet().symbol !== null;
-  const walkthrough = useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live);
+  // Page 1 names the week on screen (before the season, week 1); before the draft there is none.
+  const zone = useDeviceTimeZone();
+  const drafted = activeLeague?.draft_status === 'completed';
+  const weekLine = matchupWeekLine({
+    anchor: drafted ? m.derived?.weekEnd ?? activeLeague?.league_start_date ?? null : null,
+    calendar: m.raw?.marketCalendar ?? marketCalendar,
+    now: m.raw?.now ?? new Date(),
+    zone,
+    loading: m.status === 'loading',
+  });
+  const walkthrough = useWalkthrough('matchup', { loaded: m.status === 'ready' && !blank, busy: sheetOpen || card.gates.busy === true }, card.live, weekLine);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
