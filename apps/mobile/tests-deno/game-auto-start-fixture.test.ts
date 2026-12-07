@@ -28,11 +28,11 @@ Deno.test('every start_state has a fixture, and each shows its own phase', () =>
 
 Deno.test('the fixtures carry the board\'s clocks', () => {
   const sched = parseStartStatus(draftStartStatusFixture('scheduled', false, NOW));
-  assertEquals(countdownCopy('scheduled', sched.startsAt!, NOW).clock, '2d 06h 40m');
+  assertEquals(countdownCopy('scheduled', sched.startsAt!, NOW, 'America/New_York').clock, '2d 06h 40m');
   const open = parseStartStatus(draftStartStatusFixture('room_open', false, NOW));
-  assertEquals(countdownCopy('room_open', open.startsAt!, NOW).clock, '42:18');
+  assertEquals(countdownCopy('room_open', open.startsAt!, NOW, 'America/New_York').clock, '42:18');
   const risk = parseStartStatus(draftStartStatusFixture('at_risk', false, NOW));
-  assertEquals(deadlineCopy(risk.startsAt!, NOW).clock, '58:12');
+  assertEquals(deadlineCopy(risk.startsAt!, NOW, 'America/New_York').clock, '58:12');
 });
 
 Deno.test('at risk and postponed carry the board\'s two blockers', () => {

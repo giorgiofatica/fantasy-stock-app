@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, View, StyleSheet } from 'react-native';
 import { Card } from '@/components/sp/Card';
@@ -35,6 +36,7 @@ export interface RenewalRosterProps {
  * in gets "You're running back" with Change (until the draft is set); the board's line
  * under the list is cut (UX rule 12). What shows is decided in rosterView (lib/game/renewal). */
 export function RenewalRoster({ roster, leagueId, season1Order, createdAt, now, onChanged }: RenewalRosterProps) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const { user } = useAuth();
   const myUserId = user?.id ?? '';
@@ -44,11 +46,11 @@ export function RenewalRoster({ roster, leagueId, season1Order, createdAt, now, 
   const [changing, setChanging] = useState(false);
 
   const runSheet = (p: FullRoster['people'][number]) => {
-    const window = nudgeWindow({ lastNudgedAt: p.last_nudged_at, now });
+    const window = nudgeWindow({ lastNudgedAt: p.last_nudged_at, now, zone });
     const sheet = buildNonReplySheet({
       name: p.display_name,
-      askedLine: askedLine(createdAt),
-      nudgedLine: p.last_nudged_at ? nudgedLine(p.last_nudged_at) : null,
+      askedLine: askedLine(createdAt, zone),
+      nudgedLine: p.last_nudged_at ? nudgedLine(p.last_nudged_at, zone) : null,
       nudgeEnabled: window.enabled && p.can_nudge,
       unlocksLine: window.unlocksLine,
     });

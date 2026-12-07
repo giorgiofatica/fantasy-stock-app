@@ -124,16 +124,16 @@ Deno.test('standingsThroughWeek: never negative (a bogus week 0 clamps to 0, not
 // ── preSeasonStartsLabel (Design Lead ruling, 2026-09-30, B3) ──────────────
 
 Deno.test('preSeasonStartsLabel: formats a real Monday-open instant as "Season starts Mon H:MM AM/PM ET"', () => {
-  assertEquals(preSeasonStartsLabel('2026-08-03T13:30:00.000Z'), 'Season starts Mon 9:30 AM ET');
+  assertEquals(preSeasonStartsLabel('2026-08-03T13:30:00.000Z', 'America/New_York'), 'Season starts Mon 9:30 AM ET');
 });
 
 Deno.test('preSeasonStartsLabel: a holiday-shifted Tuesday start reads Tuesday, never a hardcoded Monday', () => {
-  assertEquals(preSeasonStartsLabel('2026-09-08T13:30:00.000Z'), 'Season starts Tue 9:30 AM ET');
+  assertEquals(preSeasonStartsLabel('2026-09-08T13:30:00.000Z', 'America/New_York'), 'Season starts Tue 9:30 AM ET');
 });
 
 Deno.test('preSeasonStartsLabel: null/invalid falls back to "Season starts soon", never "Invalid Date"', () => {
-  assertEquals(preSeasonStartsLabel(null), 'Season starts soon');
-  assertEquals(preSeasonStartsLabel('not-a-date'), 'Season starts soon');
+  assertEquals(preSeasonStartsLabel(null, 'America/New_York'), 'Season starts soon');
+  assertEquals(preSeasonStartsLabel('not-a-date', 'America/New_York'), 'Season starts soon');
 });
 
 // ── B6 (Design Lead ruling, 2026-09-30): SeasonCompleteCard's non-champion

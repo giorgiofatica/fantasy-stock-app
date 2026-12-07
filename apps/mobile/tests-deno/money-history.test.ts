@@ -11,29 +11,29 @@ import { buildStressMarket, STRESS_CALLER } from '../lib/money/stressFixture.ts'
 const ledger = parsePortfolioLedger(JSON.parse(JSON.stringify(buildStressMarket().ledger)))!;
 
 Deno.test('the caller sees only their own rows: six draft picks plus their trades', () => {
-  const all = historyItems(ledger.activity, STRESS_CALLER, 'all');
+  const all = historyItems(ledger.activity, STRESS_CALLER, 'all', 'America/New_York');
   assert(all.every((i) => ledger.activity.some((a) => a.user_id === STRESS_CALLER && a.occurred_at === i.occurredAt)));
   assertEquals(all.filter((i) => i.kind === 'draft').length, 6);
 });
 
 Deno.test('filters: buys and sells are trades only; draft is the picks only', () => {
-  const buys = historyItems(ledger.activity, STRESS_CALLER, 'buys');
-  const sells = historyItems(ledger.activity, STRESS_CALLER, 'sells');
-  const draft = historyItems(ledger.activity, STRESS_CALLER, 'draft');
+  const buys = historyItems(ledger.activity, STRESS_CALLER, 'buys', 'America/New_York');
+  const sells = historyItems(ledger.activity, STRESS_CALLER, 'sells', 'America/New_York');
+  const draft = historyItems(ledger.activity, STRESS_CALLER, 'draft', 'America/New_York');
   assert(buys.every((i) => i.kind === 'trade' && i.action === 'buy'));
   assert(sells.every((i) => i.kind === 'trade' && i.action === 'sell'));
   assertEquals(draft.length, 6);
-  assertEquals(buys.length + sells.length + draft.length, historyItems(ledger.activity, STRESS_CALLER, 'all').length);
+  assertEquals(buys.length + sells.length + draft.length, historyItems(ledger.activity, STRESS_CALLER, 'all', 'America/New_York').length);
 });
 
 Deno.test('the list is newest first', () => {
-  const all = historyItems(ledger.activity, STRESS_CALLER, 'all');
+  const all = historyItems(ledger.activity, STRESS_CALLER, 'all', 'America/New_York');
   for (let i = 1; i < all.length; i++) assert(all[i - 1].occurredAt >= all[i].occurredAt);
 });
 
 Deno.test('paging: concatenated pages are the whole list, in order, with no row dropped or repeated', () => {
   // The whole league (1,024 rows) pages with no truncation.
-  const everything = historyItems(ledger.activity, ledger.activity[0].user_id, 'all');
+  const everything = historyItems(ledger.activity, ledger.activity[0].user_id, 'all', 'America/New_York');
   const league = ledger.activity.map((a) => ({ ...a }));
   const pages: number[] = [];
   let total = 0;
@@ -63,8 +63,8 @@ Deno.test('paging clamps out-of-range pages and reports hasMore honestly', () =>
 });
 
 Deno.test('the trades group by ET trading week, and the picks sit in one Draft section', () => {
-  const all = historyItems(ledger.activity, STRESS_CALLER, 'all');
-  const sections = groupHistory(all, '2026-10-05');
+  const all = historyItems(ledger.activity, STRESS_CALLER, 'all', 'America/New_York');
+  const sections = groupHistory(all, '2026-10-05', 'America/New_York');
   assertEquals(sections.some((s) => s.key === 'draft'), true);
   const draft = sections.find((s) => s.key === 'draft')!;
   assertEquals(draft.items.length, 6);
@@ -83,8 +83,8 @@ Deno.test('a day label comes from ET parts: the fixed month table, never locale 
 });
 
 Deno.test('the rows: one header per section, then its items, and no item lost', () => {
-  const all = historyItems(ledger.activity, STRESS_CALLER, 'all');
-  const rows = historyRows(all, '2026-10-05');
+  const all = historyItems(ledger.activity, STRESS_CALLER, 'all', 'America/New_York');
+  const rows = historyRows(all, '2026-10-05', 'America/New_York');
   const headers = rows.filter((r) => r.kind === 'header');
   const items = rows.filter((r) => r.kind === 'item');
   assertEquals(items.length, all.length);

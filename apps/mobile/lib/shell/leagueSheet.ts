@@ -9,6 +9,7 @@
 import type { SeasonPhase } from '../weekStatus';
 import { leagueHasWeeks } from '../game/leagueWeeks';
 import { playoffRoundLabelForWeek } from '../playoffs';
+import { formatLocalTime } from '../time/localTime';
 import { PHASE_LABELS, phaseChipText, type LeaguePhase } from '../../components/sp/logic/phaseChip';
 
 /** The PhaseChip phases this sheet renders (the shared pure union, minus week_final). */
@@ -139,31 +140,17 @@ export function formatLeagueMeta(l: SheetLeague): string {
   }
 }
 
-/** "Sat 7:00 PM" in US Eastern time (the market's clock), whatever the phone's zone. */
-function easternDayTime(iso: string): string | null {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: 'America/New_York',
-  })
-    .format(d)
-    .replace(/[\u202f\u00a0]/g, ' ') // ICU puts a narrow no-break space before AM/PM
-    .replace(',', '');
-}
-
-/** The specific label, when the league has one (undefined otherwise). */
-function specificChipLabel(l: SheetLeague): string | undefined {
+/** The specific label, when the league has one (undefined otherwise). A draft time is the phone's own weekday and time,
+ * labelled ("Draft Sat 4:00 PM PT"; lib/time/localTime.ts, plan 2026-11-10-local-time-zone). */
+function specificChipLabel(l: SheetLeague, zone: string): string | undefined {
   switch (l.seasonPhase) {
     case 'regular':
       return l.currentWeek > 0 ? `Week ${l.currentWeek}` : undefined;
     case 'playoffs':
       return playoffRoundLabelForWeek(l.currentWeek, l.numWeeks, l.playoffTeams) ?? undefined;
     case 'pre_draft': {
-      const when = l.draftDate ? easternDayTime(l.draftDate) : null;
-      return when ? `Draft ${when} ET` : undefined;
+      const when = l.draftDate ? formatLocalTime(l.draftDate, zone, { weekday: true }) : null;
+      return when ? `Draft ${when}` : undefined;
     }
     case 'completed':
       return 'Final';
@@ -181,8 +168,8 @@ function specificChipLabel(l: SheetLeague): string | undefined {
  * no round) gets the phase's own name — always passed as a label, so every
  * shell chip is sentence case; the ALL-CAPS default is for game surfaces.
  */
-export function chipLabelFor(l: SheetLeague): string {
-  return specificChipLabel(l) ?? PHASE_LABELS[chipPhaseFor(l.seasonPhase, l.marketOpen)];
+export function chipLabelFor(l: SheetLeague, zone: string): string {
+  return specificChipLabel(l, zone) ??PHASE_LABELS[chipPhaseFor(l.seasonPhase, l.marketOpen)];
 }
 
 /**
@@ -199,7 +186,7 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /** Spec a11y: "sheet rows announce name, rank, record and phase" — record in words, not "4–1". */
-export function accessibleLeagueRow(l: SheetLeague, selected: boolean): string {
+export function accessibleLeagueRow(l: SheetLeague, selected: boolean, zone: string): string {
   const parts = [l.name];
   const ranked = l.seasonPhase !== 'pre_draft' && l.seasonPhase !== 'drafting' && l.seasonPhase !== 'pre_season';
   if (ranked && l.rank !== null && l.rankCount !== null) {
@@ -211,7 +198,7 @@ export function accessibleLeagueRow(l: SheetLeague, selected: boolean): string {
     const meta = formatLeagueMeta(l);
     if (meta) parts.push(meta);
   }
-  if (sheetChipShown(l)) parts.push(phaseChipText(chipPhaseFor(l.seasonPhase, l.marketOpen), chipLabelFor(l)));
+  if (sheetChipShown(l)) parts.push(phaseChipText(chipPhaseFor(l.seasonPhase, l.marketOpen), chipLabelFor(l, zone)));
   if (selected) parts.push('selected');
   return parts.join(', ');
 }

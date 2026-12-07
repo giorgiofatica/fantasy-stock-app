@@ -10,6 +10,7 @@ import { callRecordTrade, type TradeBody } from './recordTrade';
 import { invalidatePortfolioLedger } from './usePortfolioLedger';
 import { initialReview, reviewReducer, type ReviewState } from './reviewMachine';
 import type { RecordTradeOutcome } from './recordTradeOutcome';
+import { readDeviceTimeZone } from '../time/useDeviceTimeZone';
 
 export interface TradeSubmit {
   state: ReviewState;
@@ -36,7 +37,7 @@ export function useTradeSubmit(): TradeSubmit {
       // A fill changed the league's ledger; a refusal means ours was wrong ("You don't hold KB anymore"):
       // either way every screen reloads it. Build 1.3.0 (5) never did, so a sale stayed invisible.
       if (outcome.kind === 'ok' || outcome.kind === 'refused') invalidatePortfolioLedger(body.league_id);
-      dispatch({ type: 'OUTCOME', outcome });
+      dispatch({ type: 'OUTCOME', outcome, zone: readDeviceTimeZone() });
       return outcome;
     } finally {
       inFlight.current = false;

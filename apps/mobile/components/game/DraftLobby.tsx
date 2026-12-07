@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { View, StyleSheet } from 'react-native';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
@@ -26,9 +27,10 @@ export interface DraftLobbyProps {
  * waiting state with its progress), and your own picks ("You pick 4th, then
  * 13th, 20th…"). Every line is a real value or an honest waiting state. */
 export function DraftLobby({ data, myUserId, draftDate, rounds, now, showCountdown = true }: DraftLobbyProps) {
+  const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors } = useTheme();
   const countdown = countdownLabel(now, draftDate);
-  const when = draftDateTimeLabel(draftDate);
+  const when = draftDateTimeLabel(draftDate, zone);
   const order = data.orderRevealed;
   const seat = order ? order.indexOf(myUserId) + 1 : 0;
   const card = draftOrderCard({ waiting: data.waiting, hasOrder: order !== null, memberCount: data.memberCount, minMembers: data.minMembers });

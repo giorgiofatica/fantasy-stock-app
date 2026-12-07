@@ -21,7 +21,7 @@ Deno.test('days are New York days, newest first as the server sends them, labell
   const days = groupActivity([
     row('1', 'a', 'buy', 'X', '2026-11-24T03:30:00Z'), // Mon 10:30 PM ET, still Nov 23
     row('2', 'a', 'buy', 'Y', '2026-11-20T20:48:00Z'),
-  ]);
+  ], 'America/New_York');
   assertEquals(days.map((d) => [d.date, d.label, d.cards.length]), [['2026-11-23', 'MON, NOV 23', 1], ['2026-11-20', 'FRI, NOV 20', 1]]);
   assertEquals(days[0].cards[0].time, '10:30 PM ET');
 });
@@ -32,7 +32,7 @@ Deno.test('a buy and a sale by one manager in the same minute share a card; two 
     row('2', 'b', 'sell', 'NKE', '2026-11-23T14:30:30Z'),
     row('3', 'a', 'sell', 'DIS', '2026-11-23T14:30:10Z'),
     row('4', 'a', 'buy', 'LOW', '2026-11-23T14:30:05Z'),
-  ]);
+  ], 'America/New_York');
   const cards = days[0].cards.map((c) => [c.userId, c.buy?.symbol ?? null, c.sell?.symbol ?? null]);
   assertEquals(cards, [['a', 'AMGN', 'DIS'], ['b', null, 'NKE'], ['a', 'LOW', null]]);
 });
@@ -42,7 +42,7 @@ Deno.test('a pair split by a page boundary joins once the next page lands; a rep
   const second = [row('1', 'a', 'buy', 'AMGN', '2026-11-23T14:30:40Z'), row('3', 'a', 'sell', 'DIS', '2026-11-23T14:30:10Z')];
   const all = appendActivity(first, second);
   assertEquals(all.length, 2);
-  assertEquals(groupActivity(all)[0].cards.length, 1);
+  assertEquals(groupActivity(all, 'America/New_York')[0].cards.length, 1);
 });
 
 Deno.test('paging: the cursor is the last row (time and id); a short page is the end', () => {

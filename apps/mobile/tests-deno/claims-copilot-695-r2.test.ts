@@ -85,7 +85,7 @@ Deno.test('C. Activity: failed keeps the Claims report row at the top with the e
   const failed = list.indexOf("state === 'failed' ? <LoadFailed line={CLAIM_COPY.activityLoadFailed} onRetry={onRetry} />");
   assert(row > 0 && failed > row, 'the row first, the failure under it');
   assert(!list.includes("if (state === 'failed')"), 'no early return');
-  assert(list.includes("state === 'some' ? groupActivity(activity.rows) : []"), 'no stale rows under the failure');
+  assert(list.includes("state === 'some' ? groupActivity(activity.rows, zone) : []"), 'no stale rows under the failure');
   assert(list.includes("{state === 'some' ? (") && list.includes("!activity.hasMore && state === 'some'"), 'no foot or credit under the failure');
   const league = code('app/(tabs)/league.tsx');
   assert(league.includes('<ActivityList activity={activity} onRetry={retry} />') && !league.includes("activityState(activity) === 'failed'"), 'the screen no longer swaps the list for the failure');

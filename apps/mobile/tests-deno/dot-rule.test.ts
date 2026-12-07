@@ -44,7 +44,7 @@ function noLineStartsWithDot(text: string): string[] {
 
 /** The sentence exactly as the "You're in" screen displays it. */
 function displayed(draftDate: string | null): string {
-  const v = joinedView('Serie A Traders', draftDate);
+  const v = joinedView('Serie A Traders', draftDate, 'America/New_York');
   return keepDotsIn(v.body, v.when ?? '');
 }
 
@@ -72,7 +72,7 @@ Deno.test('"You\'re in": the break falls AFTER the dot ("Sat, Oct 10 · / 7:00 P
 });
 
 Deno.test('"You\'re in": no date falls back to the plain copy, untouched', () => {
-  assertEquals(displayed(null), joinedView('X', null).body);
+  assertEquals(displayed(null), joinedView('X', null, 'America/New_York').body);
 });
 
 Deno.test('keepDotsIn: only the phrase is glued; the sentence around it wraps freely', () => {

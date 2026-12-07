@@ -440,8 +440,8 @@ Deno.test('a full league: inside an invite the Planner\'s line; a typed code kee
   for (const b of ['draft_started', 'draft_in_progress', 'season_completed', 'invite_expired', 'unknown'] as const) {
     assertEquals(blockMessage(b, l, { invited: true }), blockMessage(b, l), b);
   }
-  assertEquals(previewView(LG, 'league_full', { invited: true }).message, INVITE_COPY.full('Stock Scudetto'));
-  assertEquals(previewView(LG, 'league_full').message, blockMessage('league_full', LG));
+  assertEquals(previewView(LG, 'league_full', 'America/New_York', { invited: true }).message, INVITE_COPY.full('Stock Scudetto'));
+  assertEquals(previewView(LG, 'league_full', 'America/New_York').message, blockMessage('league_full', LG));
 });
 
 Deno.test('a full league: Join keys the line on a pending invite, and the post-join refusal re-renders through it', () => {
@@ -449,7 +449,7 @@ Deno.test('a full league: Join keys the line on a pending invite, and the post-j
   // W3 made it sticky: `invited` stays true after the invite is CLEARED (the refusal re-renders through it), because the
   // screen was opened for one (inviteMode is fixed at mount) as well as while one is pending.
   assert(join.includes('const invited = inviteMode || arrivalInvite !== null;') && join.includes('const arrivalInvite = useArrivalInvite();'));
-  assert(join.includes('previewView(league, block, { invited })'));
+  assert(join.includes('previewView(league, block, zone, { invited })'));
 });
 
 // ── Large text: nothing the person must read is clipped or turned into a column of words ──

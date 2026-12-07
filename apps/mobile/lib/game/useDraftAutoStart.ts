@@ -16,6 +16,7 @@
  *   saves it here (the row checked, refusals mapped).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeviceTimeZone } from '../time/useDeviceTimeZone';
 import { Share } from 'react-native';
 import { useLeagueContext } from '../LeagueContext';
 import { useDraftStatus } from './useDraftStatus';
@@ -31,7 +32,8 @@ import {
   confirmRosterRefusal,
   type FixOwner,
   draftTimeRefusal,
-  etTimeLabel,
+  deadlineLabel,
+  timeLabel,
   fixableBlockers,
   lobbyPhase,
   lobbyView,
@@ -49,6 +51,8 @@ const TWO_HOURS = 2 * 60 * 60 * 1000;
 export function useDraftAutoStart(leagueId: string, opts: { kick: boolean }) {
   const { activeLeague, refresh } = useLeagueContext();
   const [statusKey, setStatusKey] = useState(0);
+  const zone = useDeviceTimeZone();
+
   const ds = useDraftStatus(leagueId, true, statusKey);
   // The key counter lives in a ref so a re-read can say WHICH read it asked for (the state's updater cannot return it).
   const keyRef = useRef(0);
@@ -222,14 +226,17 @@ export function useDraftAutoStart(leagueId: string, opts: { kick: boolean }) {
     phase,
     view,
     serverNow,
+    /** The phone's zone: every draft time the lobby and Home print is in it (plan 2026-11-10-local-time-zone). */
+    zone,
     retrying,
     reread,
     /** The status re-read counter (the T-1h and T boundaries, the poll from T, fixes, reread()). A read that must
      * follow the same moments keys on it: usePreDraftData's order (the stale "waiting" found on League B). */
     statusKey,
     fixable,
-    roomLabel: ds.startsAt ? etTimeLabel(roomOpensAtMs(ds.startsAt)) : null,
-    postponedLabel: postponedAt !== null ? etTimeLabel(postponedAt) : null,
+    // The commissioner's deadline names its day, in the phone's zone ("6:00 PM PT tomorrow"; Giorgio 2026-11-11, board #403 (b) B).
+    roomLabel: ds.startsAt ? deadlineLabel(roomOpensAtMs(ds.startsAt), serverNow, zone) : null,
+    postponedLabel: postponedAt !== null ? timeLabel(postponedAt, zone) : null,
     fixes: {
       busy, fixError, fixErrorOwner: fixFailure?.owner ?? null, setPlayoffTeams, reconfirm, shareInvite, shareShown, invite,
       pickingTime, openPicker, closePicker, saveDraftTime,

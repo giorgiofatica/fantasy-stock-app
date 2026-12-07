@@ -17,6 +17,8 @@ import type { PhaseResult } from './homePhase';
 import { ordinal } from './ordinal';
 import { byResult, type WeekResult } from '../game/weekResult';
 import { tiedWeekLine } from '../game/finalBanner';
+import { formatLocalTime } from '../time/localTime';
+
 
 // ── D1 hero (Concept A, decided 2026-09-29) — board, verbatim ─────────────
 // "+$343.59 · +2.86% season gain · +$121.26 today"
@@ -79,19 +81,17 @@ export function vsOpponentLabel(oppName: string): string {
 export function leadLabel(ahead: boolean): string {
   return ahead ? 'You lead by' : 'You trail by'; // board
 }
-const ET_WEEKDAY_TIME: Intl.DateTimeFormatOptions = {
-  timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit',
-};
+/** "Mon 9:30 AM PT": an instant's weekday and time in the phone's zone, labelled (lib/time/localTime.ts). Null when unreadable. */
+function weekdayTime(iso: string, zone: string): string | null {
+  return formatLocalTime(iso, zone, { weekday: true });
+}
 
-/** "Ends Fri 4:00 PM" from the matchup's real `week_end`, always in ET
- * regardless of the viewer's own timezone (board: "Ends Fri 4:00 PM ET").
- * Fixed in code review (2026-09-29): this used to be a hardcoded literal
- * ("Ends Fri 4:00 PM ET" every week), wrong on any holiday-shifted week. */
-export function endsAtLabel(weekEndIso: string): string {
-  const d = new Date(weekEndIso);
-  if (Number.isNaN(d.getTime())) return '';
-  const formatted = new Intl.DateTimeFormat('en-US', ET_WEEKDAY_TIME).format(d);
-  return `Ends ${formatted} ET`;
+/** "Ends Fri 1:00 PM PT" from the matchup's real `week_end`, in the phone's own zone (board: "Ends Fri 4:00 PM ET"; local times,
+ * plan 2026-11-10). Fixed in code review (2026-09-29): this used to be a hardcoded literal ("Ends Fri 4:00 PM ET" every week),
+ * wrong on any holiday-shifted week. */
+export function endsAtLabel(weekEndIso: string, zone: string): string {
+  const formatted = weekdayTime(weekEndIso, zone);
+  return formatted ? `Ends ${formatted}` : '';
 }
 
 // ── State 2: market closed — board, verbatim ────────────────────────────────
@@ -106,14 +106,12 @@ export function marketClosedAt(closeIso: string): string {
   const weekday = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', weekday: 'long' }).format(d);
   return `at ${weekday}'s close`;
 }
-/** "Resumes Fri 9:30 AM ET" from market_session_status's own next-open
- * timestamp — never a hardcoded weekday (board: "Resumes Fri 9:30 AM ET"). */
-export function marketResumesAt(resumesAtIso: string | null): string {
+/** "Resumes Fri 6:30 AM PT" from market_session_status's own next-open
+ * timestamp — never a hardcoded weekday (board: "Resumes Fri 9:30 AM ET"), in the phone's zone. */
+export function marketResumesAt(resumesAtIso: string | null, zone: string): string {
   if (!resumesAtIso) return '';
-  const d = new Date(resumesAtIso);
-  if (Number.isNaN(d.getTime())) return '';
-  const formatted = new Intl.DateTimeFormat('en-US', ET_WEEKDAY_TIME).format(d);
-  return `Resumes ${formatted} ET`;
+  const formatted = weekdayTime(resumesAtIso, zone);
+  return formatted ? `Resumes ${formatted}` : '';
 }
 
 // ── State 3: scoring — board, verbatim ──────────────────────────────────────
@@ -136,14 +134,11 @@ export function scoredResultLine(result: WeekResult, week: number, opponentName?
  * it isn't known yet (formats to "" rather than leaking a raw ISO string
  * — fixed in code review, 2026-09-29, which found the raw timestamp
  * reaching the screen: "Week 7 starts 2026-09-28T13:30:00+00:00"). */
-export function nextWeekStartsLabel(week: number, when: string | null): string {
+export function nextWeekStartsLabel(week: number, when: string | null, zone: string): string {
   if (!when) return `Week ${week} starts soon`; // giorgio
-  const d = new Date(when);
-  if (Number.isNaN(d.getTime())) return `Week ${week} starts soon`;
-  const formatted = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York', weekday: 'short', hour: 'numeric', minute: '2-digit',
-  }).format(d);
-  return `Week ${week} starts ${formatted} ET`; // giorgio
+  const formatted = weekdayTime(when, zone);
+  if (!formatted) return `Week ${week} starts soon`;
+  return `Week ${week} starts ${formatted}`; // giorgio (the phone's zone, labelled)
 }
 
 // ── State 5: before the season — board, verbatim ───────────────────────────
@@ -152,17 +147,17 @@ export const PRE_SEASON_SCORING_STARTS = "Scoring starts at Monday's open."; // 
 export const PRE_SEASON_CAPTION = PRE_SEASON_SCORING_STARTS;
 export const PRE_SEASON_TAG = 'Week 1'; // board
 export const PRE_SEASON_CHIP = 'Pre-season'; // board
-/** "Season starts Mon 9:30 AM ET" (board) from the REAL market-open
+/** "Season starts Mon 6:30 AM PT" (board, in the phone's zone) from the REAL market-open
  * instant -- `startsAtIso` must already be resolved (buildHomeViewModel's
  * B3 fix), never schedule.ts's nominal leagueStartDate directly, or this
  * repeats B1's bug for the season start instead of a week boundary. */
-export function preSeasonStartsLabel(startsAtIso: string | null): string {
+export function preSeasonStartsLabel(startsAtIso: string | null, zone: string): string {
   if (!startsAtIso) return 'Season starts soon'; // giorgio
-  const d = new Date(startsAtIso);
-  if (Number.isNaN(d.getTime())) return 'Season starts soon';
-  const formatted = new Intl.DateTimeFormat('en-US', ET_WEEKDAY_TIME).format(d);
-  return `Season starts ${formatted} ET`; // board
+  const formatted = weekdayTime(startsAtIso, zone);
+  if (!formatted) return 'Season starts soon';
+  return `Season starts ${formatted}`; // board
 }
+
 
 // ── States 6/7: pre-draft / drafting — board, verbatim where noted ─────────
 // CORRECTION (Design Lead, 2026-09-30, B4): "Before the draft"/"Draft in
@@ -221,8 +216,8 @@ export function roundSlotLabel(round: number): string {
 export const BYE_MESSAGE = 'No matchup this week'; // giorgio
 /** Same formatting/null-handling as {@link nextWeekStartsLabel} — a bye's
  * `nextStart` is null whenever there's no schedule row after it yet. */
-export function byeNextWeekLabel(week: number, when: string | null): string {
-  return nextWeekStartsLabel(week, when); // giorgio (same pattern as scored -> next)
+export function byeNextWeekLabel(week: number, when: string | null, zone: string): string {
+  return nextWeekStartsLabel(week, when, zone); // giorgio (same pattern as scored -> next)
 }
 
 // ── State 10: playoffs — NOT on the board. new-flagged. ─────────────────────

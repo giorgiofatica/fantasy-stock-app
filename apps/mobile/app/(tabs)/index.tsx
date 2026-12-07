@@ -42,6 +42,7 @@ import {
 import { BRACKET_HREF, seasonOverPrimary } from '@/lib/home/calmHome';
 import { seasonStripShown } from '@/lib/home/yourSeason';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 
 /** Run it back stays off until its backend (PR #94) is live: see runItBackEnabled. */
 const RUN_IT_BACK_ON = runItBackEnabled(process.env.EXPO_PUBLIC_RUN_IT_BACK);
@@ -51,12 +52,12 @@ const RUN_IT_BACK_ON = runItBackEnabled(process.env.EXPO_PUBLIC_RUN_IT_BACK);
 // 2026-09-29 found "Ends Fri 4:00 PM ET" as a constant, wrong on any
 // holiday-shifted week). Takes the whole phase, not just its kind, so it
 // has the real timestamps to format.
-function thisWeekChrome(phase: PhaseResult, week: number): { isLive: boolean; rightLabel: string; leadSuffix?: string; liveChipLabel: string; tag: string } {
+function thisWeekChrome(phase: PhaseResult, week: number, zone: string): { isLive: boolean; rightLabel: string; leadSuffix?: string; liveChipLabel: string; tag: string } {
   const tag = phase.kind !== 'missed_playoffs' && 'isPlayoff' in phase && phase.isPlayoff && 'round' in phase && phase.round ? phase.round : THIS_WEEK_TAG;
   switch (phase.kind) {
     case 'live_open':
       // A calm Home: "Live", playoff or not. The week is in the hero's meta.
-      return { isLive: true, rightLabel: endsAtLabel(phase.weekEnd), liveChipLabel: LIVE_CHIP, tag };
+      return { isLive: true, rightLabel: endsAtLabel(phase.weekEnd, zone), liveChipLabel: LIVE_CHIP, tag };
     case 'live_closed':
       // R2 (Design Lead, 2026-09-30): the actual last-closed session, not
       // `weekEnd` (always Friday) -- a Tuesday-evening after-hours state
@@ -65,7 +66,7 @@ function thisWeekChrome(phase: PhaseResult, week: number): { isLive: boolean; ri
       // the right side carries only the resume time, one sentence per side.
       return {
         isLive: false,
-        rightLabel: marketResumesAt(phase.resumesAt),
+        rightLabel: marketResumesAt(phase.resumesAt, zone),
         leadSuffix: marketClosedAt(phase.lastCloseAt ?? phase.weekEnd),
         liveChipLabel: MARKET_CLOSED_CHIP,
         tag,
@@ -123,6 +124,8 @@ function HomeBody({
   /** How many times Home was pulled: PreDraftCard re-reads the draft status and order on each. */
   pullKey: number;
 }) {
+  // Every time Home prints is in the phone's own zone (plan 2026-11-10-local-time-zone).
+  const zone = useDeviceTimeZone();
   // Error checked BEFORE the `!viewModel` fallback (code review,
   // 2026-09-29: a first-load failure has no viewModel yet, so the old
   // ordering returned a silent blank body instead of this message).
@@ -215,7 +218,7 @@ function HomeBody({
   }
 
   const week = 'week' in phase ? phase.week : 0;
-  const chrome = thisWeekChrome(phase, week);
+  const chrome = thisWeekChrome(phase, week, zone);
 
   const standingRows: StandingRow[] = standings.map((s) => ({
     userId: s.user_id,
@@ -278,7 +281,7 @@ function HomeBody({
       />
     );
   } else if (phase.kind === 'bye') {
-    middleCard = <PhaseMessageCard lines={[BYE_MESSAGE, byeNextWeekLabel(week + 1, phase.nextStart)]} />;
+    middleCard = <PhaseMessageCard lines={[BYE_MESSAGE, byeNextWeekLabel(week + 1, phase.nextStart, zone)]} />;
   } else if (phase.kind === 'playoff_bye') {
     middleCard = <PhaseMessageCard lines={[byeToRoundLabel(phase.round)]} />;
   } else if (phase.kind === 'eliminated') {
@@ -325,7 +328,7 @@ function HomeBody({
           opponent={thisWeek.opponent}
           opponentName={opponentName}
           youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
-          rightLabel={'nextStart' in phase ? nextWeekStartsLabel(week + 1, phase.nextStart) : ''}
+          rightLabel={'nextStart' in phase ? nextWeekStartsLabel(week + 1, phase.nextStart, zone) : ''}
           liveChipLabel={chrome.liveChipLabel}
           tag={chrome.tag}
           resultLine={result ? scoredResultLine(result, week, opponentName) : undefined}
@@ -368,7 +371,7 @@ function HomeBody({
       today={heroVm.today}
       unpricedValue={heroVm.unpricedValue}
       unpricedToday={heroVm.unpricedToday}
-      preSeasonLabel={phase.kind === 'pre_season' ? preSeasonStartsLabel(phase.seasonStartsAt) : null}
+      preSeasonLabel={phase.kind === 'pre_season' ? preSeasonStartsLabel(phase.seasonStartsAt, zone) : null}
       hasWeeks={hasWeeks}
       skipEntrance={skipEntrance}
     />

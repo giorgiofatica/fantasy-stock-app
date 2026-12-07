@@ -28,24 +28,24 @@ const CAL = standardWeekSessions(NOMINAL);
 Deno.test('"Week 1 starts Mon 9:30 AM ET. You play Gianluigi B." from the nominal row, resolved', () => {
   const real = weekOneRealStart(NOMINAL, CAL);
   assertEquals(real, '2026-10-05T13:30:00.000Z');
-  assertEquals(weekOneLine(real, 'Gianluigi B.'), 'Week 1 starts Mon 9:30 AM ET. You play Gianluigi B.');
+  assertEquals(weekOneLine(real, 'Gianluigi B.', 'America/New_York'), 'Week 1 starts Mon 9:30 AM ET. You play Gianluigi B.');
 });
 
 Deno.test('a holiday Monday: the week opens Tuesday, and the line says so', () => {
   const cal = CAL.filter((s) => s.sessionDate !== '2026-10-05');
-  assertEquals(weekOneLine(weekOneRealStart(NOMINAL, cal), 'Gianluigi B.'), 'Week 1 starts Tue 9:30 AM ET. You play Gianluigi B.');
+  assertEquals(weekOneLine(weekOneRealStart(NOMINAL, cal), 'Gianluigi B.', 'America/New_York'), 'Week 1 starts Tue 9:30 AM ET. You play Gianluigi B.');
 });
 
 Deno.test('never the known-wrong nominal time: no calendar coverage, or no row, is "starts soon"', () => {
   assertEquals(weekOneRealStart(NOMINAL, []), null);
   assertEquals(weekOneRealStart(null, CAL), null);
-  assertEquals(weekOneLine(null, 'Gianluigi B.'), 'Week 1 starts soon. You play Gianluigi B.');
+  assertEquals(weekOneLine(null, 'Gianluigi B.', 'America/New_York'), 'Week 1 starts soon. You play Gianluigi B.');
 });
 
 Deno.test('a Week 1 bye says so (ruled): "You have a bye that week."', () => {
   const real = weekOneRealStart(NOMINAL, CAL);
-  assertEquals(weekOneLine(real, null, true), 'Week 1 starts Mon 9:30 AM ET. You have a bye that week.');
-  assertEquals(weekOneLine(null, null, true), 'Week 1 starts soon. You have a bye that week.');
+  assertEquals(weekOneLine(real, null, 'America/New_York', true), 'Week 1 starts Mon 9:30 AM ET. You have a bye that week.');
+  assertEquals(weekOneLine(null, null, 'America/New_York', true), 'Week 1 starts soon. You have a bye that week.');
 });
 
 Deno.test('a bye is a READ row with no other side; no row or not read yet is unknown, not a bye', () => {
@@ -64,8 +64,8 @@ Deno.test('the Matchup tab\'s segment from the route: only "all" or "mine", else
 
 Deno.test('not known yet (no row read): the sentence ends at the time', () => {
   const real = weekOneRealStart(NOMINAL, CAL);
-  assertEquals(weekOneLine(real, null), 'Week 1 starts Mon 9:30 AM ET.');
-  assertEquals(weekOneLine(real, '  '), 'Week 1 starts Mon 9:30 AM ET.');
+  assertEquals(weekOneLine(real, null, 'America/New_York'), 'Week 1 starts Mon 9:30 AM ET.');
+  assertEquals(weekOneLine(real, '  ', 'America/New_York'), 'Week 1 starts Mon 9:30 AM ET.');
 });
 
 Deno.test('your Week 1 game, either side; a bye has no opponent; not in the schedule is null', () => {

@@ -9,12 +9,12 @@ import { draftDateTimeLabel, countdownLabel } from '../lib/home/draftCountdown.t
 
 Deno.test('draftDateTimeLabel: "Sat, Oct 3 · 7:00 PM ET" from a real ISO timestamp', () => {
   // 2026-10-03T23:00:00.000Z = 7:00 PM EDT (UTC-4).
-  assertEquals(draftDateTimeLabel('2026-10-03T23:00:00.000Z'), 'Sat, Oct 3 · 7:00 PM ET');
+  assertEquals(draftDateTimeLabel('2026-10-03T23:00:00.000Z', 'America/New_York'), 'Sat, Oct 3 · 7:00 PM ET');
 });
 
 Deno.test('draftDateTimeLabel: null/invalid input returns null, never "Invalid Date"', () => {
-  assertEquals(draftDateTimeLabel(null), null);
-  assertEquals(draftDateTimeLabel('not-a-date'), null);
+  assertEquals(draftDateTimeLabel(null, 'America/New_York'), null);
+  assertEquals(draftDateTimeLabel('not-a-date', 'America/New_York'), null);
 });
 
 Deno.test('rule 12 (the sweep): the order lines are gone: "The draft room opens Sat 6:00 PM ET, when the order is set." and "Draft order set …"', async () => {

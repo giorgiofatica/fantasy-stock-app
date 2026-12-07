@@ -14,7 +14,7 @@ import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert';
 import { NBSP, keepDots, keepDotsIn, keepMoney, keepTime } from '../lib/game/keepDots.ts';
 import { endsAtLabel, marketResumesAt, nextWeekStartsLabel, preSeasonStartsLabel } from '../lib/home/homeCopy.ts';
 import { draftDateTimeLabel } from '../lib/home/draftCountdown.ts';
-import { blockersCardCopy, countdownCopy, leagueCountdownCopy, deadlineCopy, etTimeLabel, etWhenLabel, pickerLine } from '../lib/game/autoStart.ts';
+import { blockersCardCopy, countdownCopy, leagueCountdownCopy, deadlineCopy, timeLabel, whenLabel, pickerLine } from '../lib/game/autoStart.ts';
 import { leaveRowView, leaveSheetCopy } from '../lib/game/leaveLeague.ts';
 import { weekOneLine } from '../lib/game/draftComplete.ts';
 import { marketOpensLabel } from '../lib/money/marketOpensLabel.ts';
@@ -103,28 +103,28 @@ const DRAFT = '2026-10-03T23:00:00Z'; // Sat Oct 3, 7:00 PM ET
 
 Deno.test('every clock time the app draws in wrapping text never splits at any width', () => {
   const surfaces: Record<string, string> = {
-    'Home This week right label (live)': endsAtLabel(FRIDAY_CLOSE),
-    'Home This week right label (closed)': marketResumesAt(T),
-    'Home This week right label (scored)': nextWeekStartsLabel(7, T),
-    'Home bye card': nextWeekStartsLabel(8, T),
-    'Home pre-season line / Matchup pre-season': preSeasonStartsLabel(T),
-    'Draft complete (opponent)': weekOneLine(T, 'Roberto B.'),
-    'Draft complete (bye)': weekOneLine(T, null, true),
-    'Draft complete (no opponent)': weekOneLine(T, null),
-    'Pre-draft card date': etWhenLabel(Date.parse(DRAFT)),
-    'Portfolio pre-draft date': preDraftPortfolio('not_started', DRAFT)?.hook?.kind === 'date' ? (preDraftPortfolio('not_started', DRAFT)!.hook as { label: string }).label : '',
-    'Draft countdown (scheduled) line 1': countdownCopy('scheduled', DRAFT, SUNDAY).lines[0],
-    'Draft countdown (room open)': countdownCopy('room_open', DRAFT, SUNDAY).lines[0],
-    'League draft card tag (scheduled)': leagueCountdownCopy('scheduled', DRAFT, SUNDAY).tag,
-    'League draft card tag (room open)': leagueCountdownCopy('room_open', DRAFT, SUNDAY).tag,
-    'Commissioner deadline line': deadlineCopy(DRAFT, SUNDAY).line,
-    'Blockers (risk) tag': blockersCardCopy('risk', etTimeLabel(Date.parse(DRAFT))).tag ?? '',
-    'Draft picker line': pickerLine(Date.parse(DRAFT), SUNDAY - 3 * 86400000).value,
-    'League settings Leave row': leaveRowView('before_draft', false, DRAFT).sub ?? '',
-    'Leave sheet bullet': leaveSheetCopy('before_draft', { leagueName: 'Stock Scudetto', commissionerName: 'Giorgio F.', seasonNumber: 1, draftDate: DRAFT, memberCount: 5 })?.bullets[1] ?? '',
-    'Trading opens (review / refusal)': COPY.tradingOpens(marketOpensLabel(T) ?? ''),
-    "Market's closed (review / stock sheet / player card)": COPY.marketClosedOpens(marketOpensLabel(T) ?? ''),
-    'Trade history detail': `${marketOpensLabel('2026-10-09T14:30:00Z')} · 10 sh @ $12.34`,
+    'Home This week right label (live)': endsAtLabel(FRIDAY_CLOSE, 'America/New_York'),
+    'Home This week right label (closed)': marketResumesAt(T, 'America/New_York'),
+    'Home This week right label (scored)': nextWeekStartsLabel(7, T, 'America/New_York'),
+    'Home bye card': nextWeekStartsLabel(8, T, 'America/New_York'),
+    'Home pre-season line / Matchup pre-season': preSeasonStartsLabel(T, 'America/New_York'),
+    'Draft complete (opponent)': weekOneLine(T, 'Roberto B.', 'America/New_York'),
+    'Draft complete (bye)': weekOneLine(T, null, 'America/New_York', true),
+    'Draft complete (no opponent)': weekOneLine(T, null, 'America/New_York'),
+    'Pre-draft card date': whenLabel(Date.parse(DRAFT), 'America/New_York'),
+    'Portfolio pre-draft date': preDraftPortfolio('not_started', DRAFT, 'America/New_York')?.hook?.kind === 'date' ? (preDraftPortfolio('not_started', DRAFT, 'America/New_York')!.hook as { label: string }).label : '',
+    'Draft countdown (scheduled) line 1': countdownCopy('scheduled', DRAFT, SUNDAY, 'America/New_York').lines[0],
+    'Draft countdown (room open)': countdownCopy('room_open', DRAFT, SUNDAY, 'America/New_York').lines[0],
+    'League draft card tag (scheduled)': leagueCountdownCopy('scheduled', DRAFT, SUNDAY, 'America/New_York').tag,
+    'League draft card tag (room open)': leagueCountdownCopy('room_open', DRAFT, SUNDAY, 'America/New_York').tag,
+    'Commissioner deadline line': deadlineCopy(DRAFT, SUNDAY, 'America/New_York').line,
+    'Blockers (risk) tag': blockersCardCopy('risk', timeLabel(Date.parse(DRAFT), 'America/New_York')).tag ?? '',
+    'Draft picker line': pickerLine(Date.parse(DRAFT), SUNDAY - 3 * 86400000, 'America/New_York').value,
+    'League settings Leave row': leaveRowView('before_draft', false, DRAFT, 'America/New_York').sub ?? '',
+    'Leave sheet bullet': leaveSheetCopy('before_draft', { leagueName: 'Stock Scudetto', commissionerName: 'Giorgio F.', seasonNumber: 1, draftDate: DRAFT, memberCount: 5 }, 'America/New_York')?.bullets[1] ?? '',
+    'Trading opens (review / refusal)': COPY.tradingOpens(marketOpensLabel(T, 'America/New_York') ?? ''),
+    "Market's closed (review / stock sheet / player card)": COPY.marketClosedOpens(marketOpensLabel(T, 'America/New_York') ?? ''),
+    'Trade history detail': `${marketOpensLabel('2026-10-09T14:30:00Z', 'America/New_York')} · 10 sh @ $12.34`,
   };
   for (const [name, raw] of Object.entries(surfaces)) {
     const s = hermes(raw);
@@ -134,17 +134,17 @@ Deno.test('every clock time the app draws in wrapping text never splits at any w
 });
 
 Deno.test('the surfaces that go through keepDots / keepDotsIn already keep the time whole (nothing to add there)', () => {
-  const row = hermes(draftDateTimeLabel(DRAFT));
+  const row = hermes(draftDateTimeLabel(DRAFT, 'America/New_York'));
   assert(!splitsTime(keepDots(row)), 'Create league / League settings Draft row, Join preview Draft row');
-  const joined = joinedView('Stock Scudetto', DRAFT);
+  const joined = joinedView('Stock Scudetto', DRAFT, 'America/New_York');
   assert(!splitsTime(keepDotsIn(hermes(joined.body), hermes(joined.when))), 'Joined body');
 });
 
 Deno.test('the copy itself is unchanged: the plain strings still carry plain spaces (VoiceOver, web)', () => {
-  assertEquals(hermes(endsAtLabel(FRIDAY_CLOSE)), 'Ends Fri 4:00 PM ET');
-  assertEquals(hermes(nextWeekStartsLabel(7, T)), 'Week 7 starts Mon 9:30 AM ET');
-  assertNotEquals(keepTime(hermes(nextWeekStartsLabel(7, T))), hermes(nextWeekStartsLabel(7, T)));
-  assert(!/ /.test(hermes(nextWeekStartsLabel(7, T))), 'the producer emits no no-break space');
+  assertEquals(hermes(endsAtLabel(FRIDAY_CLOSE, 'America/New_York')), 'Ends Fri 4:00 PM ET');
+  assertEquals(hermes(nextWeekStartsLabel(7, T, 'America/New_York')), 'Week 7 starts Mon 9:30 AM ET');
+  assertNotEquals(keepTime(hermes(nextWeekStartsLabel(7, T, 'America/New_York'))), hermes(nextWeekStartsLabel(7, T, 'America/New_York')));
+  assert(!/ /.test(hermes(nextWeekStartsLabel(7, T, 'America/New_York'))), 'the producer emits no no-break space');
 });
 
 // Where it is applied: every visible clock time that can wrap. The one-line surfaces (the draft rows through keepDots, the

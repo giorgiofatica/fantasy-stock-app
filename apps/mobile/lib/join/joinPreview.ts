@@ -156,10 +156,10 @@ export function seasonLine(l: Pick<PreviewLeague, 'leagueType' | 'numWeeks' | 'd
 }
 
 /** Board: the Draft row ("Sat, Oct 3 · 7:00 PM ET"; "Done" once drafted). */
-export function draftRow(l: Pick<PreviewLeague, 'draftDate' | 'draftStatus'>): string {
+export function draftRow(l: Pick<PreviewLeague, 'draftDate' | 'draftStatus'>, zone: string): string {
   if (l.draftStatus === 'completed') return 'Done';
   if (l.draftStatus !== 'not_started') return JOIN_COPY.draftInProgress;
-  return draftDateTimeLabel(l.draftDate) ?? JOIN_COPY.draftNotScheduled;
+  return draftDateTimeLabel(l.draftDate, zone) ?? JOIN_COPY.draftNotScheduled;
 }
 
 /** The refusal under the preview: board copy, naming the league. */
@@ -214,12 +214,12 @@ export interface PreviewView {
 }
 
 /** Board: Managers / Draft / Stakes / Season (Season dropped when the league has no length). */
-export function previewView(l: PreviewLeague, block: JoinBlock | null, opts: { invited?: boolean } = {}): PreviewView {
+export function previewView(l: PreviewLeague, block: JoinBlock | null, zone: string, opts: { invited?: boolean } = {}): PreviewView {
   // A full league always reads "N of N", even if the count is a beat stale.
   const members = block === 'league_full' ? l.max : l.members;
   const rows: PreviewRow[] = [
     { label: 'Managers', value: `${members} of ${l.max}` },
-    { label: 'Draft', value: draftRow(l) },
+    { label: 'Draft', value: draftRow(l, zone) },
     { label: 'Stakes', value: stakesLine(l.stakeMode, { notionalPerSlot: l.notionalPerSlot, budgetAmount: l.budgetAmount }) },
   ];
   const season = seasonLine(l);
@@ -302,8 +302,8 @@ export interface JoinedView {
 
 /** "You're in {League}" / "The draft is {when}." UX rule 12 (the sweep, row 12): "The draft order is set an hour before." and, with no date,
  * "You'll see it on your Home once they do." are cut (how it works); the time, or the fact that there is none, stays. */
-export function joinedView(leagueName: string, draftDate: string | null): JoinedView {
-  const when = draftDateTimeLabel(draftDate);
+export function joinedView(leagueName: string, draftDate: string | null, zone: string): JoinedView {
+  const when = draftDateTimeLabel(draftDate, zone);
   return {
     title: `You're in ${leagueName}`,
     lead: "You're in",

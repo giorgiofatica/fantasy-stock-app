@@ -6,7 +6,7 @@
  *   cd apps/mobile/tests-deno && deno test --no-check --sloppy-imports --unstable-raw-imports --allow-read --allow-env board-picks-1116.test.ts
  */
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
-import { blockersCardCopy, countdownCopy, etTimeLabel, etWhenLabel, leagueCountdownCopy } from '../lib/game/autoStart.ts';
+import { blockersCardCopy, countdownCopy, timeLabel, whenLabel, leagueCountdownCopy } from '../lib/game/autoStart.ts';
 import { keepDots, keepTime, NBSP } from '../lib/game/keepDots.ts';
 import { AUTO_PICK_WAITING_FOR_PRICES, afterPickLine, picksUntilYouLine, roundPickLine, turnCardLabel, turnCardView } from '../lib/game/draftRoom.ts';
 import { QUEUE_MAX } from '../lib/game/draftQueue.ts';
@@ -26,28 +26,28 @@ const STARTS = '2026-11-14T23:44:00Z'; // Sat, Nov 14 · 6:44 PM ET
 const T = Date.parse(STARTS);
 
 Deno.test('2 Draft card: scheduled = "Draft · {Sat, Nov 14 · 6:44 PM ET}", then the clock, NO line under it', () => {
-  const c = leagueCountdownCopy('scheduled', STARTS, T - 3 * 3_600_000);
+  const c = leagueCountdownCopy('scheduled', STARTS, T - 3 * 3_600_000, 'America/New_York');
   assertEquals(c.tag, 'Draft · Sat, Nov 14 · 6:44 PM ET');
-  assertEquals(c.tag, `Draft · ${etWhenLabel(T)}`);
+  assertEquals(c.tag, `Draft · ${whenLabel(T, 'America/New_York')}`);
   assertEquals(c.lines, []);
   assertEquals(c.starting, null);
 });
 
 Deno.test('2 Draft card: room open = "Draft room open · {12:48 PM ET}", then the clock, no line', () => {
   const open = '2026-11-14T17:48:00Z'; // 12:48 PM ET
-  const c = leagueCountdownCopy('room_open', open, Date.parse(open) - 42 * 60_000);
+  const c = leagueCountdownCopy('room_open', open, Date.parse(open) - 42 * 60_000, 'America/New_York');
   assertEquals(c.tag, 'Draft room open · 12:48 PM ET');
-  assertEquals(c.tag, `Draft room open · ${etTimeLabel(Date.parse(open))}`);
+  assertEquals(c.tag, `Draft room open · ${timeLabel(Date.parse(open), 'America/New_York')}`);
   assertEquals(c.lines, []);
 });
 
 Deno.test('2 Draft card: at 00:00 it is unchanged ("Draft starts in" and the spinner); Home keeps countdownCopy as it was', () => {
-  assertEquals(leagueCountdownCopy('starting', STARTS, T), countdownCopy('starting', STARTS, T));
-  assertEquals(leagueCountdownCopy('starting', STARTS, T).tag, 'Draft starts in');
-  assertEquals(countdownCopy('scheduled', STARTS, T - 3_600_000).tag, 'Draft starts in', "Home's pre-draft card is NOT in scope");
-  assertEquals(countdownCopy('scheduled', STARTS, T - 3_600_000).lines, [etWhenLabel(T)]);
-  assert(src('app/(tabs)/league.tsx').includes('leagueCountdownCopy(view.countdown, ds.startsAt, serverNow)'));
-  assert(src('components/home/PreDraftCard.tsx').includes('countdownCopy(view.countdown, startsAt, serverNow)'));
+  assertEquals(leagueCountdownCopy('starting', STARTS, T, 'America/New_York'), countdownCopy('starting', STARTS, T, 'America/New_York'));
+  assertEquals(leagueCountdownCopy('starting', STARTS, T, 'America/New_York').tag, 'Draft starts in');
+  assertEquals(countdownCopy('scheduled', STARTS, T - 3_600_000, 'America/New_York').tag, 'Draft starts in', "Home's pre-draft card is NOT in scope");
+  assertEquals(countdownCopy('scheduled', STARTS, T - 3_600_000, 'America/New_York').lines, [whenLabel(T, 'America/New_York')]);
+  assert(src('app/(tabs)/league.tsx').includes('leagueCountdownCopy(view.countdown, ds.startsAt, serverNow, zone)'));
+  assert(src('components/home/PreDraftCard.tsx').includes('countdownCopy(view.countdown, startsAt, serverNow, zone)'));
 });
 
 Deno.test('2 Draft card: the tag runs through keepTime and keepDots (the time never splits, a "·" never starts a line); the room-open tag stays live-coloured', () => {
@@ -223,11 +223,11 @@ Deno.test('the dead-link words are pinned in the SOURCE and in the values, so a 
 Deno.test('the draft-card labels are pinned LITERALLY: both patterns, a fixed time, and the template in the source', () => {
   const sat = '2026-11-14T23:44:00Z'; // Sat, Nov 14 · 6:44 PM ET
   const open = '2026-11-14T17:48:00Z'; // 12:48 PM ET
-  assertEquals(leagueCountdownCopy('scheduled', sat, Date.parse(sat) - 3_600_000).tag, 'Draft · Sat, Nov 14 · 6:44 PM ET');
-  assertEquals(leagueCountdownCopy('room_open', open, Date.parse(open) - 60_000).tag, 'Draft room open · 12:48 PM ET');
-  assertEquals(leagueCountdownCopy('starting', sat, Date.parse(sat)).tag, 'Draft starts in');
+  assertEquals(leagueCountdownCopy('scheduled', sat, Date.parse(sat) - 3_600_000, 'America/New_York').tag, 'Draft · Sat, Nov 14 · 6:44 PM ET');
+  assertEquals(leagueCountdownCopy('room_open', open, Date.parse(open) - 60_000, 'America/New_York').tag, 'Draft room open · 12:48 PM ET');
+  assertEquals(leagueCountdownCopy('starting', sat, Date.parse(sat), 'America/New_York').tag, 'Draft starts in');
   const auto = SOURCES['lib/game/autoStart.ts'];
-  assert(auto.includes('`Draft room open · ${etTimeLabel(t)}`') && auto.includes('`Draft · ${etWhenLabel(t)}`'));
+  assert(auto.includes('`Draft room open · ${timeLabel(t, zone)}`') && auto.includes('`Draft · ${whenLabel(t, zone)}`'));
   assertFalse(auto.includes('Draft room opens ·'));
 });
 

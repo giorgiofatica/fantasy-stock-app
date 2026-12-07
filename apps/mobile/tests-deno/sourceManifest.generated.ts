@@ -604,34 +604,37 @@ import s600 from '../lib/stocks/watchlist.ts' with { type: 'text' };
 import s601 from '../lib/stocks/watchlistStore.ts' with { type: 'text' };
 import s602 from '../lib/supabase.ts' with { type: 'text' };
 import s603 from '../lib/symbolSearch.ts' with { type: 'text' };
-import s604 from '../lib/time/etParts.ts' with { type: 'text' };
-import s605 from '../lib/time/marketWeek.ts' with { type: 'text' };
-import s606 from '../lib/tooManyTries.ts' with { type: 'text' };
-import s607 from '../lib/useAuth.ts' with { type: 'text' };
-import s608 from '../lib/useLeagues.ts' with { type: 'text' };
-import s609 from '../lib/usePortfolio.ts' with { type: 'text' };
-import s610 from '../lib/useStockNames.ts' with { type: 'text' };
-import s611 from '../lib/useStockPrices.ts' with { type: 'text' };
-import s612 from '../lib/useSymbolSearch.ts' with { type: 'text' };
-import s613 from '../lib/uuid.ts' with { type: 'text' };
-import s614 from '../lib/weekStatus.ts' with { type: 'text' };
-import s615 from '../constants/Colors.ts' with { type: 'text' };
-import s616 from '../constants/brand.ts' with { type: 'text' };
-import s617 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
-import s618 from '../constants/passwordRules.ts' with { type: 'text' };
-import s619 from '../constants/theme/colors.ts' with { type: 'text' };
-import s620 from '../constants/theme/index.ts' with { type: 'text' };
-import s621 from '../constants/theme/shadows.ts' with { type: 'text' };
-import s622 from '../constants/theme/spacing.ts' with { type: 'text' };
-import s623 from '../constants/theme/typography.ts' with { type: 'text' };
-import s624 from '../constants/tokens/color.ts' with { type: 'text' };
-import s625 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
-import s626 from '../constants/tokens/elevation.ts' with { type: 'text' };
-import s627 from '../constants/tokens/index.ts' with { type: 'text' };
-import s628 from '../constants/tokens/motion.ts' with { type: 'text' };
-import s629 from '../constants/tokens/radius.ts' with { type: 'text' };
-import s630 from '../constants/tokens/space.ts' with { type: 'text' };
-import s631 from '../constants/tokens/type.ts' with { type: 'text' };
+import s604 from '../lib/time/deviceZone.ts' with { type: 'text' };
+import s605 from '../lib/time/etParts.ts' with { type: 'text' };
+import s606 from '../lib/time/localTime.ts' with { type: 'text' };
+import s607 from '../lib/time/marketWeek.ts' with { type: 'text' };
+import s608 from '../lib/time/useDeviceTimeZone.ts' with { type: 'text' };
+import s609 from '../lib/tooManyTries.ts' with { type: 'text' };
+import s610 from '../lib/useAuth.ts' with { type: 'text' };
+import s611 from '../lib/useLeagues.ts' with { type: 'text' };
+import s612 from '../lib/usePortfolio.ts' with { type: 'text' };
+import s613 from '../lib/useStockNames.ts' with { type: 'text' };
+import s614 from '../lib/useStockPrices.ts' with { type: 'text' };
+import s615 from '../lib/useSymbolSearch.ts' with { type: 'text' };
+import s616 from '../lib/uuid.ts' with { type: 'text' };
+import s617 from '../lib/weekStatus.ts' with { type: 'text' };
+import s618 from '../constants/Colors.ts' with { type: 'text' };
+import s619 from '../constants/brand.ts' with { type: 'text' };
+import s620 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
+import s621 from '../constants/passwordRules.ts' with { type: 'text' };
+import s622 from '../constants/theme/colors.ts' with { type: 'text' };
+import s623 from '../constants/theme/index.ts' with { type: 'text' };
+import s624 from '../constants/theme/shadows.ts' with { type: 'text' };
+import s625 from '../constants/theme/spacing.ts' with { type: 'text' };
+import s626 from '../constants/theme/typography.ts' with { type: 'text' };
+import s627 from '../constants/tokens/color.ts' with { type: 'text' };
+import s628 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
+import s629 from '../constants/tokens/elevation.ts' with { type: 'text' };
+import s630 from '../constants/tokens/index.ts' with { type: 'text' };
+import s631 from '../constants/tokens/motion.ts' with { type: 'text' };
+import s632 from '../constants/tokens/radius.ts' with { type: 'text' };
+import s633 from '../constants/tokens/space.ts' with { type: 'text' };
+import s634 from '../constants/tokens/type.ts' with { type: 'text' };
 
 // [path, text] pairs, not a path-keyed object literal (see the generator).
 const ENTRIES: [string, string][] = [
@@ -1239,34 +1242,37 @@ const ENTRIES: [string, string][] = [
   ['lib/stocks/watchlistStore.ts', s601],
   ['lib/supabase.ts', s602],
   ['lib/symbolSearch.ts', s603],
-  ['lib/time/etParts.ts', s604],
-  ['lib/time/marketWeek.ts', s605],
-  ['lib/tooManyTries.ts', s606],
-  ['lib/useAuth.ts', s607],
-  ['lib/useLeagues.ts', s608],
-  ['lib/usePortfolio.ts', s609],
-  ['lib/useStockNames.ts', s610],
-  ['lib/useStockPrices.ts', s611],
-  ['lib/useSymbolSearch.ts', s612],
-  ['lib/uuid.ts', s613],
-  ['lib/weekStatus.ts', s614],
-  ['constants/Colors.ts', s615],
-  ['constants/brand.ts', s616],
-  ['constants/confirmEmailCopy.ts', s617],
-  ['constants/passwordRules.ts', s618],
-  ['constants/theme/colors.ts', s619],
-  ['constants/theme/index.ts', s620],
-  ['constants/theme/shadows.ts', s621],
-  ['constants/theme/spacing.ts', s622],
-  ['constants/theme/typography.ts', s623],
-  ['constants/tokens/color.ts', s624],
-  ['constants/tokens/contrastPairs.ts', s625],
-  ['constants/tokens/elevation.ts', s626],
-  ['constants/tokens/index.ts', s627],
-  ['constants/tokens/motion.ts', s628],
-  ['constants/tokens/radius.ts', s629],
-  ['constants/tokens/space.ts', s630],
-  ['constants/tokens/type.ts', s631],
+  ['lib/time/deviceZone.ts', s604],
+  ['lib/time/etParts.ts', s605],
+  ['lib/time/localTime.ts', s606],
+  ['lib/time/marketWeek.ts', s607],
+  ['lib/time/useDeviceTimeZone.ts', s608],
+  ['lib/tooManyTries.ts', s609],
+  ['lib/useAuth.ts', s610],
+  ['lib/useLeagues.ts', s611],
+  ['lib/usePortfolio.ts', s612],
+  ['lib/useStockNames.ts', s613],
+  ['lib/useStockPrices.ts', s614],
+  ['lib/useSymbolSearch.ts', s615],
+  ['lib/uuid.ts', s616],
+  ['lib/weekStatus.ts', s617],
+  ['constants/Colors.ts', s618],
+  ['constants/brand.ts', s619],
+  ['constants/confirmEmailCopy.ts', s620],
+  ['constants/passwordRules.ts', s621],
+  ['constants/theme/colors.ts', s622],
+  ['constants/theme/index.ts', s623],
+  ['constants/theme/shadows.ts', s624],
+  ['constants/theme/spacing.ts', s625],
+  ['constants/theme/typography.ts', s626],
+  ['constants/tokens/color.ts', s627],
+  ['constants/tokens/contrastPairs.ts', s628],
+  ['constants/tokens/elevation.ts', s629],
+  ['constants/tokens/index.ts', s630],
+  ['constants/tokens/motion.ts', s631],
+  ['constants/tokens/radius.ts', s632],
+  ['constants/tokens/space.ts', s633],
+  ['constants/tokens/type.ts', s634],
 ];
 
 /** Every app source file, by path relative to apps/mobile, as text. */

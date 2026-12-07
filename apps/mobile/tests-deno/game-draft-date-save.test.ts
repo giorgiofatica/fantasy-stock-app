@@ -118,9 +118,11 @@ Deno.test('the leagues update returns its row, and both callers check it', () =>
 
 // ── Auto-start: the picker's rules and the refusals (3c-2) ──────────────────
 
-Deno.test('the sheet: 15-minute steps, ET, the earliest time as its minimum, the board\'s helper', () => {
+Deno.test('the sheet: 15-minute steps, the PHONE\'s zone (no ET re-projection), the earliest time as its minimum, the board\'s helper', () => {
   assertEquals(sheetSrc.includes('minuteInterval={15}'), true);
-  assertEquals(sheetSrc.includes('timeZoneName="America/New_York"'), true);
+  // Local times (plan 2026-11-10-local-time-zone, build 18): the wheel works in the device zone, so it names that zone and never New York.
+  assertEquals(sheetSrc.includes('timeZoneName='), false);
+  assertEquals(sheetSrc.includes('America/New_York'), false);
   assertEquals(sheetSrc.includes('minimumDate={new Date(earliestDraftMs(nowMs))}'), true);
   assertEquals(sheetSrc.includes('PICKER_HELPER'), false); // rule 12 (the sweep, row 9): the helper line is cut
   assertEquals(sheetSrc.includes('EARLIEST_NOTE'), false);

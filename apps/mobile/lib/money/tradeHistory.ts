@@ -5,7 +5,7 @@
  * truncates it, and a page boundary never drops or repeats a row.
  */
 import { etDateParts } from '../time/etParts';
-import { marketOpensLabel } from './marketOpensLabel';
+import { formatLocalDate, formatLocalTime } from '../time/localTime';
 import type { LedgerActivityRow } from './portfolioLedger';
 
 export type HistoryFilter = 'all' | 'buys' | 'sells' | 'draft';
@@ -19,11 +19,11 @@ export interface HistoryItem {
   price: number | null;
   total: number | null;
   occurredAt: string;
-  /** "Thu 1:38 PM ET", the time as the market reads it. */
+  /** "Thu 10:38 AM PT": the phone's own weekday, time and zone (plan 2026-11-10-local-time-zone). */
   timeLabel: string | null;
 }
 
-export function historyItems(activity: LedgerActivityRow[], userId: string, filter: HistoryFilter): HistoryItem[] {
+export function historyItems(activity: LedgerActivityRow[], userId: string, filter: HistoryFilter, zone: string): HistoryItem[] {
   return activity
     .filter((a) => a.user_id === userId)
     .filter((a) => {
@@ -41,7 +41,7 @@ export function historyItems(activity: LedgerActivityRow[], userId: string, filt
       price: a.price,
       total: a.total_value,
       occurredAt: a.occurred_at,
-      timeLabel: marketOpensLabel(a.occurred_at),
+      timeLabel: formatLocalTime(a.occurred_at, zone, { weekday: true }),
     }))
     .sort((x, y) => (y.occurredAt < x.occurredAt ? -1 : y.occurredAt > x.occurredAt ? 1 : 0));
 }
@@ -93,10 +93,10 @@ export interface HistorySection {
 }
 
 /**
- * Trades grouped by ET trading week (newest first), and the draft picks in one
- * "Draft" section. `todayEt` is the caller's current ET date (YYYY-MM-DD).
+ * Trades grouped by ET trading week (newest first; weeks are the market's), and the draft picks in one
+ * "Draft" section, named by the draft's day on the phone's own calendar (`zone`). `todayEt` is the caller's current ET date (YYYY-MM-DD).
  */
-export function groupHistory(items: HistoryItem[], todayEt: string): HistorySection[] {
+export function groupHistory(items: HistoryItem[], todayEt: string, zone: string): HistorySection[] {
   const thisWeek = weekMondayEt(`${todayEt}T12:00:00Z`);
   const sections = new Map<string, HistorySection>();
   for (const it of items) {
@@ -104,7 +104,7 @@ export function groupHistory(items: HistoryItem[], todayEt: string): HistorySect
       const key = 'draft';
       if (!sections.has(key)) {
         // An unreadable date names no day rather than inventing one.
-        const day = monthDayLabel(it.occurredAt);
+        const day = formatLocalDate(it.occurredAt, zone, { weekday: 'none' });
         sections.set(key, { key, title: day ? `Draft · ${day}` : 'Draft', items: [] });
       }
       sections.get(key)!.items.push(it);
@@ -131,9 +131,9 @@ export type HistoryRow =
  * arrive newest first, and the picks are the oldest, so each section is
  * contiguous and a header is emitted once where its section starts.
  */
-export function historyRows(items: HistoryItem[], todayEt: string): HistoryRow[] {
+export function historyRows(items: HistoryItem[], todayEt: string, zone: string): HistoryRow[] {
   const rows: HistoryRow[] = [];
-  for (const s of groupHistory(items, todayEt)) {
+  for (const s of groupHistory(items, todayEt, zone)) {
     rows.push({ kind: 'header', key: s.key, title: s.title });
     for (const item of s.items) rows.push({ kind: 'item', item });
   }

@@ -53,6 +53,7 @@ import { PRICE_TIERS_NEED_A_SLOT } from '@/lib/game/slotBuilderCopy';
 import { useSlotCheck } from '@/lib/game/useSlotCheck';
 import { closeCreateLeague, closeDisabled } from '@/lib/game/createLeagueClose';
 import { draftDateTimeLabel } from '@/lib/home/draftCountdown';
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { draftDateForSave } from '@/lib/game/draftDateSave';
 import { draftTimeRefusal } from '@/lib/game/autoStart';
 import { stakesLine } from '@/lib/stakesLine';
@@ -173,6 +174,7 @@ function CreatedDone({ created }: { created: { name: string; leagueId: string; n
 
 export default function CreateLeagueWizard() {
   const { colors } = useTheme();
+  const zone = useDeviceTimeZone(); // the draft time reads in the phone's zone (plan 2026-11-10-local-time-zone)
   const { user } = useAuth();
   const { refresh, setActiveLeagueId } = useLeagueContext();
   // The "i" popups (UX rule 13): one popup for the screen, opened by any option's "i".
@@ -370,7 +372,7 @@ export default function CreateLeagueWizard() {
 
   const draftDateValue = state.draftDateTBD
     ? 'TBD'
-    : draftDateTimeLabel(state.draftDate?.toISOString() ?? null) ?? 'Pick a draft time';
+    : draftDateTimeLabel(state.draftDate?.toISOString() ?? null, zone) ?? 'Pick a draft time';
 
   // ── Step 1 · League ───────────────────────────────────────────────────
   const renderLeague = () => (
@@ -634,7 +636,7 @@ export default function CreateLeagueWizard() {
           <RowDivider />
           <SettingRow
             label="Draft"
-            value={keepDots(state.draftDateTBD ? 'TBD' : draftDateTimeLabel(state.draftDate?.toISOString() ?? null) ?? 'TBD')}
+            value={keepDots(state.draftDateTBD ? 'TBD' : draftDateTimeLabel(state.draftDate?.toISOString() ?? null, zone) ?? 'TBD')}
             valueColor={state.draftDateTBD ? colors.warnText : undefined}
           />
         </SetupCard>

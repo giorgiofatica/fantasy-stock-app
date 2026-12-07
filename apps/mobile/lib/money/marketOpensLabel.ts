@@ -1,20 +1,11 @@
 /**
- * marketOpensLabel: "Mon 9:30 AM ET" for a next-open instant, read in
- * America/New_York through lib/time/etParts (validating, h23 parts). Null on
- * any missing or unparseable input: never a guessed time.
+ * marketOpensLabel: "Mon 6:30 AM PT" for a next-open instant, in the PHONE's zone and labelled (plan 2026-11-10-local-time-zone:
+ * "yes, market times should be local too"). Built by lib/time/localTime.ts from validated h23 parts. The open itself is the
+ * market's (America/New_York); only the words follow the phone. Null on any missing or unparseable input: never a guessed time.
  */
-import { etDateTimeParts } from '../time/etParts';
+import { formatLocalTime } from '../time/localTime';
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-export function marketOpensLabel(iso: string | null | undefined): string | null {
+export function marketOpensLabel(iso: string | null | undefined, zone: string): string | null {
   if (!iso) return null;
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return null;
-  const p = etDateTimeParts(at);
-  if (!p) return null;
-  const weekday = WEEKDAYS[new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay()];
-  const h12 = p.hour % 12 === 0 ? 12 : p.hour % 12;
-  const ampm = p.hour < 12 ? 'AM' : 'PM';
-  return `${weekday} ${h12}:${String(p.minute).padStart(2, '0')} ${ampm} ET`;
+  return formatLocalTime(iso, zone, { weekday: true });
 }

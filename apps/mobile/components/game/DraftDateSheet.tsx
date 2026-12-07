@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -17,7 +18,10 @@ import { SET_DRAFT_TIME, SET_LATER, draftTimeSheet, shownDraftTime, type SheetAc
 // B on #call-ux-pass1, Giorgio's ruling): 15-minute steps; the earliest time is
 // an hour out (up to the next quarter hour), and earlier times are greyed by the
 // picker's minimum, so there's no error to show; the wheel and the line below
-// it are in ET. The sheet HOLDS the time locally (lib/game/draftTimeSheet) and
+// it are in the PHONE's own zone, the line labelled ("Today · 11:30 AM PT";
+// plan 2026-11-10-local-time-zone; until build 18 both were re-projected to ET).
+// The floor is the instant an hour out on the quarter hour, the same moment in
+// every zone, so the wheel never offers a time the server refuses. The sheet HOLDS the time locally (lib/game/draftTimeSheet) and
 // writes only on the full-width "Set draft time" at the bottom; × and a swipe
 // close without saving. "Set later" is a 44 pt text button, only where a time
 // is optional. On Android the system picker is its own dialog: a choice updates
@@ -36,6 +40,7 @@ export interface DraftDateSheetProps {
 }
 
 export function DraftDateSheet({ visible, initial, onConfirm, onSetLater, onClose }: DraftDateSheetProps) {
+  const zone = useDeviceTimeZone(); // the wheel and its line are in the phone zone (plan 2026-11-10-local-time-zone)
   const { colors, resolvedTheme } = useTheme();
   const [local, setLocal] = useState<Date | null>(null);
   const [androidPicking, setAndroidPicking] = useState(false);
@@ -58,7 +63,7 @@ export function DraftDateSheet({ visible, initial, onConfirm, onSetLater, onClos
 
   const nowMs = Date.now();
   const shown = shownDraftTime(local, nowMs).getTime();
-  const line = pickerLine(shown, nowMs);
+  const line = pickerLine(shown, nowMs, zone);
   const picker = (
     <DateTimePicker
       value={new Date(shown)}
@@ -66,7 +71,7 @@ export function DraftDateSheet({ visible, initial, onConfirm, onSetLater, onClos
       display={Platform.OS === 'ios' ? 'spinner' : 'default'}
       minuteInterval={15}
       minimumDate={new Date(earliestDraftMs(nowMs))}
-      timeZoneName="America/New_York"
+      // No timeZoneName: the picker works in the DEVICE zone natively (the ET re-projection is gone, plan 2026-11-10-local-time-zone).
       themeVariant={resolvedTheme}
       onChange={(event, selectedDate) => {
         if (Platform.OS !== 'ios') setAndroidPicking(false);

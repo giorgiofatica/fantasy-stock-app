@@ -54,27 +54,27 @@ Deno.test('a drag lands on the row it has half passed', () => {
 
 Deno.test('when it fills: the calendar open for the run date, else the next open on that date, else no time at all', () => {
   const cal = [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }];
-  assertEquals(fillLabel('2026-11-23', cal, null), 'Mon 9:30 AM ET');
-  assertEquals(fillLabel('2026-11-23', [], '2026-11-23T14:30:00Z'), 'Mon 9:30 AM ET');
-  assertEquals(fillLabel('2026-11-23', [], '2026-11-24T14:30:00Z'), null, 'another day is never borrowed');
-  assertEquals(fillLabel('2026-11-23', [], null), null);
+  assertEquals(fillLabel('2026-11-23', cal, null, 'America/New_York'), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], '2026-11-23T14:30:00Z', 'America/New_York'), 'Mon 9:30 AM ET');
+  assertEquals(fillLabel('2026-11-23', [], '2026-11-24T14:30:00Z', 'America/New_York'), null, 'another day is never borrowed');
+  assertEquals(fillLabel('2026-11-23', [], null, 'America/New_York'), null);
   assertEquals(weekdayOfDate('2026-11-20'), 'Friday');
   assertEquals(weekdayOfDate('nope'), null);
 });
 
 Deno.test('a claim\'s fill time comes from the server\'s run instant, never a typed time: a non-9:30 open renders as it is (a late open, a half day, EST and EDT)', () => {
   // The run instant (next_open_at on the market row) wins when it falls on the run date.
-  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T15:00:00Z'), 'Mon 10:00 AM ET', 'EST: 15:00Z is 10:00 AM');
-  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T14:45:00Z'), 'Mon 9:45 AM ET');
-  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T13:30:00Z'), 'Mon 9:30 AM ET', 'EDT: 13:30Z is 9:30 AM');
-  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T17:00:00Z'), 'Mon 1:00 PM ET', 'a PM open');
+  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T15:00:00Z', 'America/New_York'), 'Mon 10:00 AM ET', 'EST: 15:00Z is 10:00 AM');
+  assertEquals(fillLabel('2026-12-07', [], '2026-12-07T14:45:00Z', 'America/New_York'), 'Mon 9:45 AM ET');
+  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T13:30:00Z', 'America/New_York'), 'Mon 9:30 AM ET', 'EDT: 13:30Z is 9:30 AM');
+  assertEquals(fillLabel('2026-06-08', [], '2026-06-08T17:00:00Z', 'America/New_York'), 'Mon 1:00 PM ET', 'a PM open');
   // It beats a calendar row that says otherwise (the server's instant is the truth the run uses).
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '09:30:00', closeEt: '16:00:00' }], '2026-12-07T15:00:00Z'), 'Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '09:30:00', closeEt: '16:00:00' }], '2026-12-07T15:00:00Z', 'America/New_York'), 'Mon 10:00 AM ET');
   // No instant on that date (the market is open now, next open is tomorrow): the calendar's open for the date, whatever it is.
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '10:00:00', closeEt: '13:00:00' }], '2026-12-08T14:30:00Z'), 'Mon 10:00 AM ET');
-  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '00:30:00', closeEt: '13:00:00' }], null), 'Mon 12:30 AM ET');
-  assertEquals(fillLabel('2026-12-07', [], null), null, 'nothing names it: no time, never a guess');
-  assertEquals(claimedLine({ ...claim('AMGN', 1), runDate: '2026-12-07' }, [], '2026-12-07T15:00:00Z'), 'Claimed · fills Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '10:00:00', closeEt: '13:00:00' }], '2026-12-08T14:30:00Z', 'America/New_York'), 'Mon 10:00 AM ET');
+  assertEquals(fillLabel('2026-12-07', [{ sessionDate: '2026-12-07', openEt: '00:30:00', closeEt: '13:00:00' }], null, 'America/New_York'), 'Mon 12:30 AM ET');
+  assertEquals(fillLabel('2026-12-07', [], null, 'America/New_York'), null, 'nothing names it: no time, never a guess');
+  assertEquals(claimedLine({ ...claim('AMGN', 1), runDate: '2026-12-07' }, [], '2026-12-07T15:00:00Z', 'America/New_York'), 'Claimed · fills Mon 10:00 AM ET');
   // The code carries no fixed time: only comments and fixtures mention one.
   for (const f of ['lib/claims/claims.ts', 'lib/claims/composer.ts', 'lib/claims/useClaimRows.ts', 'components/stocks/ClaimsList.tsx', 'components/money/ClaimComposer.tsx', 'components/stocks/StocksScreen.tsx']) {
     const code = SOURCES[f].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -250,9 +250,9 @@ Deno.test('the "+" is a claim only at claim time: closed, drafted, in season, a 
 });
 
 Deno.test('a claimed stock never reads like an available one: "Claimed · fills ..." on its row, after who owns it and the league list, with no "+"', () => {
-  const line = claimedLine(claim('AMGN', 1), [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }], null);
+  const line = claimedLine(claim('AMGN', 1), [{ sessionDate: '2026-11-23', openEt: '09:30:00', closeEt: '16:00:00' }], null, 'America/New_York');
   assertEquals(line, 'Claimed · fills Mon 9:30 AM ET');
-  assertEquals(claimedLine(claim('AMGN', 1), [], null), 'Claimed', 'no time is guessed');
+  assertEquals(claimedLine(claim('AMGN', 1), [], null, 'America/New_York'), 'Claimed', 'no time is guessed');
   const base = { owner: null, isDraftable: true, allowUndraftable: false, slotLine: { text: 'No free $400+ slot', full: true }, roomless: true, claimedLine: line };
   assertEquals(statusLine(base), { text: line, kind: 'claimed' });
   assertEquals(statusLine({ ...base, owner: { name: 'Paolo M.' } }).kind, 'owned');

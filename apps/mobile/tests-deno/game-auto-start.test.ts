@@ -23,9 +23,9 @@ import {
   draftTimeLocked,
   draftTimeRefusal,
   earliestDraftMs,
-  etDayWord,
-  etTimeLabel,
-  etWhenLabel,
+  dayWord,
+  timeLabel,
+  whenLabel,
   fixableBlockers,
   lobbyPhase,
   lobbyView,
@@ -140,35 +140,35 @@ Deno.test('the clock\'s edges: an hour or more to the minute, under an hour to t
 // ── ET labels ────────────────────────────────────────────────────────────
 
 Deno.test('ET labels: the board sample', () => {
-  assertEquals(etWhenLabel(tMs), 'Sat, Oct 3 · 7:00 PM ET');
-  assertEquals(etTimeLabel(tMs - HOUR), '6:00 PM ET');
+  assertEquals(whenLabel(tMs, 'America/New_York'), 'Sat, Oct 3 · 7:00 PM ET');
+  assertEquals(timeLabel(tMs - HOUR, 'America/New_York'), '6:00 PM ET');
 });
 
 Deno.test('ET labels: noon, midnight', () => {
-  assertEquals(etTimeLabel(Date.parse('2026-10-03T16:00:00Z')), '12:00 PM ET');
-  assertEquals(etTimeLabel(Date.parse('2026-10-04T04:00:00Z')), '12:00 AM ET');
+  assertEquals(timeLabel(Date.parse('2026-10-03T16:00:00Z'), 'America/New_York'), '12:00 PM ET');
+  assertEquals(timeLabel(Date.parse('2026-10-04T04:00:00Z'), 'America/New_York'), '12:00 AM ET');
 });
 
 Deno.test('ET labels across both 2026 DST switches (Mar 8, Nov 1)', () => {
-  assertEquals(etTimeLabel(Date.parse('2026-03-08T06:59:00Z')), '1:59 AM ET'); // EST, just before
-  assertEquals(etTimeLabel(Date.parse('2026-03-08T07:00:00Z')), '3:00 AM ET'); // EDT, 2:00 never happens
-  assertEquals(etTimeLabel(Date.parse('2026-11-01T05:30:00Z')), '1:30 AM ET'); // EDT, the first 1:30
-  assertEquals(etTimeLabel(Date.parse('2026-11-01T06:30:00Z')), '1:30 AM ET'); // EST, the second 1:30
-  assertEquals(etWhenLabel(Date.parse('2026-11-02T00:00:00Z')), 'Sun, Nov 1 · 7:00 PM ET');
+  assertEquals(timeLabel(Date.parse('2026-03-08T06:59:00Z'), 'America/New_York'), '1:59 AM ET'); // EST, just before
+  assertEquals(timeLabel(Date.parse('2026-03-08T07:00:00Z'), 'America/New_York'), '3:00 AM ET'); // EDT, 2:00 never happens
+  assertEquals(timeLabel(Date.parse('2026-11-01T05:30:00Z'), 'America/New_York'), '1:30 AM ET'); // EDT, the first 1:30
+  assertEquals(timeLabel(Date.parse('2026-11-01T06:30:00Z'), 'America/New_York'), '1:30 AM ET'); // EST, the second 1:30
+  assertEquals(whenLabel(Date.parse('2026-11-02T00:00:00Z'), 'America/New_York'), 'Sun, Nov 1 · 7:00 PM ET');
 });
 
 Deno.test('day words follow the ET calendar date, not UTC', () => {
   const now = Date.parse('2026-10-03T13:00:00Z'); // Sat 9:00 AM ET
-  assertEquals(etDayWord(Date.parse('2026-10-03T23:00:00Z'), now), 'Today'); // 7 PM ET, already Sunday in UTC
-  assertEquals(etDayWord(Date.parse('2026-10-04T03:45:00Z'), now), 'Today'); // 11:45 PM ET Sat
-  assertEquals(etDayWord(Date.parse('2026-10-04T04:00:00Z'), now), 'Tomorrow'); // midnight ET
-  assertEquals(etDayWord(Date.parse('2026-10-05T23:00:00Z'), now), 'Mon, Oct 5');
+  assertEquals(dayWord(Date.parse('2026-10-03T23:00:00Z'), now, 'America/New_York'), 'Today'); // 7 PM ET, already Sunday in UTC
+  assertEquals(dayWord(Date.parse('2026-10-04T03:45:00Z'), now, 'America/New_York'), 'Today'); // 11:45 PM ET Sat
+  assertEquals(dayWord(Date.parse('2026-10-04T04:00:00Z'), now, 'America/New_York'), 'Tomorrow'); // midnight ET
+  assertEquals(dayWord(Date.parse('2026-10-05T23:00:00Z'), now, 'America/New_York'), 'Mon, Oct 5');
 });
 
 // ── the countdown card ───────────────────────────────────────────────────
 
 Deno.test('before the room opens (board AutoLobby scheduled)', () => {
-  const c = countdownCopy('scheduled', T, tMs - (2 * 24 * HOUR + 6 * HOUR + 40 * MIN));
+  const c = countdownCopy('scheduled', T, tMs - (2 * 24 * HOUR + 6 * HOUR + 40 * MIN), 'America/New_York');
   assertEquals(c, {
     tag: 'Draft starts in',
     clock: '2d 06h 40m',
@@ -179,7 +179,7 @@ Deno.test('before the room opens (board AutoLobby scheduled)', () => {
 });
 
 Deno.test('room open (board AutoLobby open)', () => {
-  assertEquals(countdownCopy('room_open', T, tMs - (42 * MIN + 18_000)), {
+  assertEquals(countdownCopy('room_open', T, tMs - (42 * MIN + 18_000), 'America/New_York'), {
     tag: 'Draft room open · starts in',
     clock: '42:18',
     starting: null,
@@ -188,7 +188,7 @@ Deno.test('room open (board AutoLobby open)', () => {
 });
 
 Deno.test('at 0:00 (board AutoLobby starting)', () => {
-  assertEquals(countdownCopy('starting', T, tMs), { tag: 'Draft starts in', clock: '00:00', starting: 'Starting the draft', lines: [] });
+  assertEquals(countdownCopy('starting', T, tMs, 'America/New_York'), { tag: 'Draft starts in', clock: '00:00', starting: 'Starting the draft', lines: [] });
 });
 
 // ── the blockers card ────────────────────────────────────────────────────
@@ -245,7 +245,7 @@ Deno.test('the fixes\' labels', () => {
 });
 
 Deno.test('the commissioner\'s at-risk deadline (board: Draft room opens in 58:12)', () => {
-  assertEquals(deadlineCopy(T, tMs - HOUR - (58 * MIN + 12_000)), {
+  assertEquals(deadlineCopy(T, tMs - HOUR - (58 * MIN + 12_000), 'America/New_York'), {
     tag: 'Draft room opens in',
     clock: '58:12',
     line: 'The draft starts at 7:00 PM ET.',
@@ -276,8 +276,8 @@ Deno.test('the earliest time: an hour out, up to the next quarter hour', () => {
 
 Deno.test('the picker line (board: "Today · 3:15 PM ET" + the earliest note)', () => {
   const now = Date.parse('2026-10-03T18:07:00Z');
-  assertEquals(pickerLine(Date.parse('2026-10-03T19:15:00Z'), now), { value: 'Today · 3:15 PM ET', earliest: true });
-  assertEquals(pickerLine(Date.parse('2026-10-04T23:00:00Z'), now), { value: 'Tomorrow · 7:00 PM ET', earliest: false });
+  assertEquals(pickerLine(Date.parse('2026-10-03T19:15:00Z'), now, 'America/New_York'), { value: 'Today · 3:15 PM ET', earliest: true });
+  assertEquals(pickerLine(Date.parse('2026-10-04T23:00:00Z'), now, 'America/New_York'), { value: 'Tomorrow · 7:00 PM ET', earliest: false });
 });
 
 Deno.test('the time is locked from the room opening until the start, except when postponed', () => {

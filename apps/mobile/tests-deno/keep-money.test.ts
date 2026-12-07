@@ -100,8 +100,8 @@ const SURFACES: { surface: string; file: string; pin: string; strings: string[] 
   {
     surface: 'Join preview rows', file: 'app/join-league.tsx', pin: '{keepMoney(keepDots(row.value))}',
     strings: [
-      keepDots(previewView(L(), null).rows.find((r) => r.label === 'Stakes')!.value),
-      keepDots(previewView(L({ stakeMode: 'budget_cap', notionalPerSlot: null, budgetAmount: 1500000 }), null).rows.find((r) => r.label === 'Stakes')!.value),
+      keepDots(previewView(L(), null, 'America/New_York').rows.find((r) => r.label === 'Stakes')!.value),
+      keepDots(previewView(L({ stakeMode: 'budget_cap', notionalPerSlot: null, budgetAmount: 1500000 }), null, 'America/New_York').rows.find((r) => r.label === 'Stakes')!.value),
     ],
   },
   {
