@@ -47,7 +47,7 @@ import { RollingGainPair } from '@/components/money/RollingGainPair';
 import { COPY } from '@/lib/money/moneyCopy';
 import { usePortfolioData } from '@/lib/money/usePortfolioData';
 import { usePortfolioLedger } from '@/lib/money/usePortfolioLedger';
-import { dailyValues, DEFAULT_PORTFOLIO_RANGE, draftValueOf, drawsALine, finishedPortfolioSeries, sinceTheDraftGain, mondayOf, PORTFOLIO_RANGES, portfolioGreyedRanges, portfolioRangeChoice, portfolioRangePick, portfolioSeries, seasonEndCloses, type PortfolioRange, type PortfolioRangePick } from '@/lib/money/portfolioChart';
+import { dailyValues, DEFAULT_PORTFOLIO_RANGE, draftValueOf, drawsALine, finishedPortfolioSeries, sinceTheDraftGain, PORTFOLIO_RANGES, portfolioGreyedRanges, portfolioRangeChoice, portfolioRangePick, portfolioSeries, seasonEndCloses, type PortfolioRange, type PortfolioRangePick } from '@/lib/money/portfolioChart';
 import { useSeasonEnd } from '@/lib/money/useSeasonEnd';
 import { isSeasonOver } from '@/lib/weekStatus';
 import { PhaseChip } from '@/components/sp/PhaseChip';
@@ -65,7 +65,7 @@ import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
-import { sessionsOfWeek, standardWeekSessions } from '@/lib/time/marketWeek';
+import { sessionsOfWeek } from '@/lib/time/marketWeek';
 import { useCaptureAction } from '@/lib/money/captureScript';
 import { preDraftPortfolio } from '@/lib/money/preDraftPortfolio';
 import { Button } from '@/components/sp/Button';
@@ -136,12 +136,11 @@ export function PortfolioScreen() {
 
   // This week's sessions (the 1W axis and the card's week line).
   const calendar = raw?.marketCalendar ?? [];
-  const sessions = useMemo(() => {
-    const fromCalendar = sessionsOfWeek(now.toISOString(), calendar);
-    return fromCalendar.length ? fromCalendar : standardWeekSessions(`${mondayOf(todayEt)}T16:00:00Z`);
+  // Empty when the calendar did not answer: no session is invented.
+  const sessions = useMemo(() => sessionsOfWeek(now.toISOString(), calendar),
     // `now` moves every render; the week only changes with the date.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calendar, todayEt]);
+    [calendar, todayEt]);
 
   const chart = data.chart;
   // Finished: the days run to the season's last day (chart.endEt), today plays no part.

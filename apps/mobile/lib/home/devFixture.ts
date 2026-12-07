@@ -17,6 +17,8 @@
  * keeps that constraint from spreading to the data itself.
  */
 
+import { standardWeekSessions } from '../time/marketWeek';
+
 export {
   ROBERTO_WEEKS, ROBERTO_HOLDINGS, GIANLUIGI_HOLDINGS, fixtureQty, fixtureScoredWeeks,
   XL_LEAGUE, XL_ROBERTO_HOLDINGS, XL_GIANLUIGI_HOLDINGS, XL_ROBERTO_WEEKS,
@@ -103,4 +105,10 @@ export const SCORED_OUTCOME: ScoredOutcome = rawOutcome === 'lost' || rawOutcome
 
 if (HOME_FIXTURE) {
   console.warn(`[dev] HOME FIXTURE "${HOME_FIXTURE}" — fake league data, no Supabase reads for Home.`);
+}
+
+/** The stock sheet's capture clock sits in a week the DEV calendar does not cover, so the capture brings its own
+ * Monday to Friday. Capture seam only: a real screen never makes up a session. */
+export function seamWeekSessions(now: Date) {
+  return standardWeekSessions(now.toISOString());
 }

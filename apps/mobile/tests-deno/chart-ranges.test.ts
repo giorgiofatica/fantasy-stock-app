@@ -309,7 +309,7 @@ Deno.test('(f) the gain follows the range: tapping a pill changes the line, the 
     { date: '2026-01-05', close: 100 }, { date: '2026-06-01', close: 120 }, { date: '2026-09-01', close: 130 }, { date: '2026-10-20', close: 140 },
     { date: '2026-11-02', close: 150 }, { date: '2026-11-12', close: 160 }, { date: '2026-11-13', close: 158 },
   ];
-  const input = { bars, price: 165, todayEt: '2026-11-16', now: new Date('2026-11-16T17:00:00Z'), sessions: [], seasonStart: '2026-11-02' };
+  const input = { bars, price: 165, todayEt: '2026-11-16', now: new Date('2026-11-16T17:00:00Z'), sessions: standardWeekSessions('2026-11-16T16:00:00Z'), seasonStart: '2026-11-02' };
   const gains = CHART_RANGES.map((range) => {
     const s = stockLineSeries({ ...input, range });
     return { range, base: s.base, axisKind: s.axis.kind, text: rangeGainText(range, rangeGain(s.points, s.base)!).label };
@@ -426,4 +426,25 @@ Deno.test('the card passes its lots to the chart (P/L gain, the line coloured by
   assert(src.includes('const gainPrice = frozen ? frozen.endPrice : price;'));
   assert(src.includes('const gain = ready ? holding ?? rangeGain(series.points, series.base) : null;'));
   assert(src.includes('tone={holding ? holding.tone : undefined}'), 'the colour follows the gain line when it is the holding\'s P/L');
+});
+
+// Hours plan, workstream 4, item 6: a calendar that did not answer is unknown, never a Monday-to-Friday the app made up (a
+// holiday would draw a live point; the hours may change).
+Deno.test('1W today-point with no calendar: no session is invented, so the line ends on the last close', () => {
+  for (const day of ['2026-11-16', '2026-11-26', '2026-11-21']) {
+    assertEquals(todaySessionOpen([], day, new Date(`${day}T20:00:00Z`)), false, day);
+  }
+});
+
+Deno.test('no screen draws sessions the server never sent', () => {
+  for (const f of ['components/money/PortfolioScreen.tsx', 'components/money/PlayerPortfolioScreen.tsx', 'components/money/StockSheetBody.tsx', 'lib/chart/chartRanges.ts']) {
+    const src = Deno.readTextFileSync(new URL(`../${f}`, import.meta.url));
+    assert(!src.includes('standardWeekSessions') && !src.includes('isWeekdayIso'), f);
+  }
+});
+
+Deno.test('the DEV capture clock brings its own week, behind the seam only', () => {
+  const src = strip(stockSheetSrc);
+  assert(src.includes('SEAM_ON ? seamWeekSessions(chartNow) : sessionsOfWeek(chartNow.toISOString(), marketCalendar)'));
+  assertEquals(src.split('seamWeekSessions').length - 1, 2, 'the import and the seam branch');
 });

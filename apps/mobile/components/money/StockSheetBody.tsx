@@ -79,9 +79,8 @@ import { RollingMoney } from '@/components/home/RollingMoney';
 import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT } from '@/lib/game/devSeam';
 import { seamPortfolioLeague } from '@/lib/money/portfolioSeam';
 import { etDateOf } from '@/lib/game/matchupRoster';
-import { sessionsOfWeek, standardWeekSessions, type MarketCalendarSession } from '@/lib/time/marketWeek';
-import { mondayOf } from '@/lib/money/portfolioChart';
-import { HOME_FIXTURE } from '@/lib/home/devFixture';
+import { sessionsOfWeek, type MarketCalendarSession } from '@/lib/time/marketWeek';
+import { HOME_FIXTURE, seamWeekSessions } from '@/lib/home/devFixture';
 import { useCaptureAction } from '@/lib/money/captureScript';
 import { useWatchlist, watchlistStore } from '@/lib/stocks/useWatchlist';
 import { isSaved as isStockSaved, starLabel } from '@/lib/stocks/watchlist';
@@ -228,11 +227,10 @@ export function StockSheetBody({
   // This week's sessions: the chart's 1W axis.
   const chartNow = SEAM_ON ? seamChartNow() : now;
   const todayEt = etDateOf(chartNow) ?? '';
-  const sessions: MarketCalendarSession[] = useMemo(() => {
-    const fromCalendar = sessionsOfWeek(chartNow.toISOString(), marketCalendar);
-    return fromCalendar.length ? fromCalendar : standardWeekSessions(`${mondayOf(todayEt || new Date().toISOString().slice(0, 10))}T16:00:00Z`);
+  // Empty when the calendar did not answer: no session is invented.
+  const sessions: MarketCalendarSession[] = useMemo(() => (SEAM_ON ? seamWeekSessions(chartNow) : sessionsOfWeek(chartNow.toISOString(), marketCalendar)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marketCalendar, todayEt]);
+    [marketCalendar, todayEt]);
   // Season on this stock's chart: since THIS league's draft (null before the draft, or with no league).
   const draftDone = MONEY_PRE_DRAFT ? false : activeLeague ? activeLeague.draft_status === 'completed' : !!(MONEY_FIXTURE_CONFIG || SEAM_ON);
   const seasonStart = useMemo(() => seasonStartOf(draftDone, ledgerState.ledger?.activity), [draftDone, ledgerState.ledger]);
