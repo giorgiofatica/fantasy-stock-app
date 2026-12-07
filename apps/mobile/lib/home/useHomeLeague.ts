@@ -91,9 +91,9 @@ export interface UseHomeLeagueResult {
   refresh: () => Promise<void>;
 }
 
-function toMarketInfo(row: { status: string; reason: string; next_open_at: string | null } | null): MarketInfo {
+function toMarketInfo(row: { status: string; reason: string; next_open_at: string | null; trading_day?: string | null; next_trading_day?: string | null } | null): MarketInfo {
   if (!row) return { status: 'unknown', reason: 'no_coverage', nextOpenAt: null };
-  return { status: row.status as MarketInfo['status'], reason: row.reason, nextOpenAt: row.next_open_at };
+  return { status: row.status as MarketInfo['status'], reason: row.reason, nextOpenAt: row.next_open_at, tradingDay: row.trading_day ?? null, nextTradingDay: row.next_trading_day ?? null };
 }
 
 /** The dev fixture's data, in get_home_league's own shape, so the same
@@ -454,7 +454,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   // S1 (Design Lead, 2026-09-30): "today" must never show a fabricated
   // number. States with no live game happening right now -- results
   // already posted, no matchup this week, or the bracket still deciding
-  // my next opponent -- get a non-trading reason so isTradingDay hides
+  // my next opponent -- say today holds no session, which hides
   // the hero's "today" segment entirely, instead of showing "$0.00" or
   // the whole week's gain mislabeled as one day (found in the capture
   // pass: 'bye', with no matchup at all, showed "+$213.60 today"). Only
@@ -475,7 +475,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
     // claim the market "resumes" at a time already in the past.
     ? { status: 'closed', reason: 'after_hours', nextOpenAt: '2026-09-25T13:30:00.000Z' }
     : noLiveGameToday
-      ? { status: 'closed', reason: 'weekend', nextOpenAt: null }
+      ? { status: 'closed', reason: 'weekend', nextOpenAt: null, sessionToday: false }
       : { status: 'open', reason: 'regular_session', nextOpenAt: null };
 
   // Finished-season Portfolio's frozen proof (CAPTURE_SEASON_LATER, capture only): the season is over,

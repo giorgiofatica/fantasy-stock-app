@@ -16,7 +16,7 @@
 
 import { homePhase, type HomePhaseInput, type MatchupRow, type PhaseResult, type MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
-import { todayChange, type TodayPosition } from './todayChange';
+import { todayChange, todayHasSession, type TodayPosition } from './todayChange';
 import { teamValue, type StakeMode } from './teamValue';
 import { seasonGain } from './seasonGain';
 import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type MarketCalendarSession } from '../time/marketWeek';
@@ -437,10 +437,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
 
   const { gain: seasonGainDollars, pct: seasonGainPct } = seasonGain(scoredWeeklyGains, currentWeekLiveGain, stake.stake);
 
-  const isTradingDay = !['weekend', 'holiday', 'no_coverage'].includes(market.reason);
   // ET, not UTC (code review, 2026-09-29): the market's day, not the
   // server's — see etDateOnly's own doc for the after-20:00-ET bug this fixes.
   const todaysDateStr = etDateOnly(now);
+  const isTradingDay = todayHasSession(todaysDateStr, market, marketCalendar);
   const todaysTrades = toLiveTrades(data.my_ledger.trades).filter((t) => etDateOnly(t.createdAt) === todaysDateStr);
   // Net position before today's trades, from the full ledger minus today's activity.
   const positionsBeforeToday: TodayPosition[] = (() => {

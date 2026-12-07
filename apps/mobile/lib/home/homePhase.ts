@@ -21,6 +21,11 @@ export interface MarketInfo {
   /** ISO/parseable timestamp, set whenever status != 'open'. Null under
    * 'unknown' (no_coverage) — never invent a resume time. */
   nextOpenAt: string | null;
+  /** The trading day whose window is open now, and the one that opens next (trading_window_status). */
+  tradingDay?: string | null;
+  nextTradingDay?: string | null;
+  /** The capture fixtures only: today holds no session, whatever their stand-in calendar lists. The live read never sets it. */
+  sessionToday?: boolean;
 }
 
 export interface HomeLeagueInput {

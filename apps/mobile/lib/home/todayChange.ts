@@ -23,7 +23,24 @@
  * than showing a stale or fabricated number.
  */
 
+import type { MarketCalendarSession } from '../time/marketWeek';
+import type { MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
+
+/**
+ * Whether the market's own date today (`todayEt`) holds a trading day, which is what "+$… today" is about. The server's calendar
+ * answers it, whatever window happens to be open (Sunday evening's is Monday's: no day today). With no calendar, only what the
+ * market row itself proves.
+ */
+export function todayHasSession(todayEt: string, market: MarketInfo, calendar: readonly MarketCalendarSession[]): boolean {
+  if (market.sessionToday !== undefined) return market.sessionToday;
+  if (market.status === 'unknown') return false;
+  if (calendar.length > 0) return calendar.some((s) => s.sessionDate === todayEt);
+  // An open window that names another day proves nothing about today; one that names none is today's.
+  if (market.status === 'open') return (market.tradingDay ?? todayEt) === todayEt;
+  // Closed before today's window opens, or after it ended.
+  return market.nextTradingDay === todayEt || market.reason === 'pre_market' || market.reason === 'after_hours';
+}
 
 export interface TodayPosition {
   symbol: string;
