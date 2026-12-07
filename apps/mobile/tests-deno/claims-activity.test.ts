@@ -111,7 +111,7 @@ Deno.test('a read FAILED only when its { error } is set (supabase-js does not th
   assertEquals(readActivityReply({ data: { not: 'a page' }, error: null }), null);
   assertEquals(readReportDaysReply({ data: null, error: err }), null);
   assertEquals(readReportDaysReply({ data: [{ run_date: '2026-11-23' }], error: err }), null);
-  assertEquals(readReportDaysReply({ data: [], error: null }), [], 'no day yet is an answer');
+  assertEquals(readReportDaysReply({ data: [], error: null }), { days: [], filledOn: {} }, 'no day yet is an answer');
   assertEquals(readReportReply({ data: null, error: err }), null);
   assertEquals(readReportReply({ data: [], error: null }), []);
 });
@@ -139,7 +139,7 @@ Deno.test('Claims report: failed, none yet, some; "No claims report yet." NEVER 
   assertEquals(reportState(['2026-11-23'], []), 'some');
   assertEquals(reportState(['2026-11-23'], [{}]), 'some');
   // End to end: an error on the days read is failed; an empty answer is none.
-  const days = (r: { data: unknown; error: unknown }) => reportState(readReportDaysReply(r), undefined);
+  const days = (r: { data: unknown; error: unknown }) => reportState(readReportDaysReply(r)?.days ?? null, undefined);
   assertEquals(days({ data: null, error: { message: 'x' } }), 'failed');
   assertEquals(days({ data: [], error: null }), 'none');
   assertEquals(days({ data: [{ run_date: '2026-11-23' }], error: null }), 'loading');

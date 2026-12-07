@@ -2,6 +2,7 @@
 // server drew it. Under `regular` nothing a player reads changes; under `extended` Monday's window opens Sunday evening.
 import { assert, assertEquals } from 'jsr:@std/assert';
 
+import { dayLabel, readReportDaysReply, reportDateLabel } from '../lib/activity/activity.ts';
 import { claimedLine, claimLocked, claimOpensAt, fillLabel, type PendingClaim } from '../lib/claims/claims.ts';
 import { marketOpensLabel } from '../lib/money/marketOpensLabel.ts';
 import { etWallClockToUtcIso, type MarketCalendarSession } from '../lib/time/marketWeek.ts';
@@ -99,4 +100,36 @@ Deno.test('the market row names the day it speaks of: an opening is never borrow
   assertEquals(claimOpensAt('2026-12-07', [], market), null, 'its Eastern date is Dec 7, but it opens Dec 8\'s window');
   assertEquals(claimOpensAt('2026-12-08', [], market), '2026-12-08T02:00:00Z');
   assertEquals(claimOpensAt('2026-12-07', [], { next_open_at: null, next_trading_day: null, session_open_at: '2026-12-07T14:30:00Z', trading_day: '2026-12-07' }), '2026-12-07T14:30:00Z');
+});
+
+// ── Item 3: the Claims report names the day a claim FILLED (the market's day), keyed on the server's run_date ──────────────
+
+Deno.test('report days, regular hours: every day reads as it did (a claim fills during its own run date)', () => {
+  const rows = sessionDates().map((d) => ({ run_date: d, filled_at: new Date(Date.parse(etWallClockToUtcIso(d, '09:30:00')!) + 20_000).toISOString() }));
+  const read = readReportDaysReply({ data: rows, error: null })!;
+  assertEquals(read.days, rows.map((r) => r.run_date));
+  for (const d of read.days) assertEquals(reportDateLabel(read.filledOn, d), dayLabel(d), d);
+});
+
+Deno.test('report days, extended hours: Monday\'s fills read Sunday, on the market\'s day in every zone', () => {
+  const read = readReportDaysReply({ data: [{ run_date: '2026-12-07', filled_at: '2026-12-07T02:00:20+00:00' }], error: null })!;
+  assertEquals(read.days, ['2026-12-07'], 'run_date stays the key the report is asked for');
+  assertEquals(reportDateLabel(read.filledOn, '2026-12-07'), 'Sun, Dec 6');
+});
+
+Deno.test('report days: no filled_at, or one that cannot be read, labels from run_date as before', () => {
+  for (const filled_at of [undefined, null, '', 'soon', 7]) {
+    const read = readReportDaysReply({ data: [{ run_date: '2026-12-07', filled_at }], error: null })!;
+    assertEquals(read.days, ['2026-12-07'], String(filled_at));
+    assertEquals(reportDateLabel(read.filledOn, '2026-12-07'), 'Mon, Dec 7', String(filled_at));
+  }
+  assertEquals(readReportDaysReply({ data: null, error: { message: 'x' } }), null);
+  assertEquals(readReportDaysReply({ data: [{ run_date: 'yesterday' }], error: null }), null);
+});
+
+Deno.test('the report screen labels every date through the fill day and asks for a day by run_date', () => {
+  const screen = Deno.readTextFileSync(new URL('../components/game/ClaimsReportScreen.tsx', import.meta.url));
+  assert(!/dayLabel\(/.test(screen), 'no date is labelled from its key alone');
+  assert(screen.includes('{reportDateLabel(filledOn, d)}'));
+  assert(screen.includes('readReport(leagueId, day)'));
 });

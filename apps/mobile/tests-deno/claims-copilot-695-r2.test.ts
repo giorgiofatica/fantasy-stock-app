@@ -30,7 +30,7 @@ Deno.test('A. a read is shown only for the league it was made for; no league sho
 
 Deno.test('A. the report screen carries the league through both reads and renders only the current league (source guard)', () => {
   const src = code('components/game/ClaimsReportScreen.tsx');
-  assert(src.includes('setDaysRead({ leagueId, days: d })') && src.includes('setReport({ leagueId, day, rows })'), 'both results carry their league');
+  assert(src.includes('setDaysRead({ leagueId, read: d })') && src.includes('setReport({ leagueId, day, rows })'), 'both results carry their league');
   assert(src.includes('readFor(daysRead, leagueId)'), 'the days are read back only for the current league');
   assert(src.includes('report.leagueId === leagueId && report.day === day'), 'the day report too');
   assert(!src.includes('setDays('), 'no unkeyed days state is left');
