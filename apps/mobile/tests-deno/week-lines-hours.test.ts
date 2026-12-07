@@ -138,3 +138,11 @@ Deno.test('wiring: the screens pass the server\'s times, and no day or time is t
   assert(popup.includes('walkthroughPages(spec.screen, spec.version, week?.text)'));
   assert(popup.includes('week?.held && w.picture === \'week\''));
 });
+
+Deno.test('the times never break inside themselves (the W4 checklist, "Wrapping at XL"), and no lone last word', () => {
+  const src = (f: string) => Deno.readTextFileSync(new URL(`../${f}`, import.meta.url));
+  const popup = src('components/game/InfoPopup.tsx');
+  assert(popup.includes('{keepTime(line)}') && popup.includes("lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}"));
+  const card = src('components/home/ThisWeekCard.tsx');
+  assert(card.includes('{keepTime(message)}') && card.includes("lineBreakStrategyIOS={preSeason ? 'push-out' : undefined}"));
+});

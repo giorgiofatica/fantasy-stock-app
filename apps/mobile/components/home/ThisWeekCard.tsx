@@ -220,8 +220,8 @@ export function ThisWeekCard({
 
         {scoring || preSeason ? (
           message ? (
-            <Text variant="caption" tone="secondary">
-              {message}
+            <Text variant="caption" tone="secondary" lineBreakStrategyIOS={preSeason ? 'push-out' : undefined}>
+              {keepTime(message)}
             </Text>
           ) : null
         ) : (
