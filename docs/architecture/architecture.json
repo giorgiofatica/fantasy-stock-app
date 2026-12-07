@@ -2,39 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d60e9a64bfcd510d68f3d0160c60a53443f8aed5",
-    "commitShort": "d60e9a64",
+    "commit": "33c21d2df89b8cdfb7dfba2d790a056e5b624768",
+    "commitShort": "33c21d2d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/hours-app-ws4",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/market/"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/tradeGate.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/market-watch.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261221500000_hours_app_reads.sql"
-      }
-    ],
-    "timestamp": "2026-12-07T12:29:32Z",
-    "sourceHash": "sha256:2d22b4a88eb2d653e81e93fb31c0ac3f843958ec3cc93d86ceff4afa8db56f4e",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-07T18:09:59Z",
+    "sourceHash": "sha256:22ff613b044c005c3f32d96793c1471471b1cf7d1d6915f474ee652d2ed2a3af",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 88,
-    "ageDays": 3.7,
+    "ageHours": 93.6,
+    "ageDays": 3.9,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
@@ -15460,6 +15443,23 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.tests-deno.market-facts.test",
+      "label": "market-facts.test.ts",
+      "sublabel": "mobile/tests-deno/market-facts.test.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/tests-deno/market-facts.test.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.tests-deno.money-season-end.test",
       "label": "money-season-end.test.ts",
       "sublabel": "mobile/tests-deno/money-season-end.test.ts",
@@ -28550,7 +28550,7 @@
         "category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useWalkthrough.ts:74"
+        "apps/mobile/lib/game/useWalkthrough.ts:75"
       ]
     },
     {
@@ -28631,7 +28631,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:714"
+        "apps/mobile/lib/home/useHomeLeague.ts:726"
       ]
     },
     {
@@ -28643,7 +28643,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:697"
+        "apps/mobile/lib/home/useHomeLeague.ts:709"
       ]
     },
     {
@@ -28655,7 +28655,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:670"
+        "apps/mobile/lib/home/useHomeLeague.ts:682"
       ]
     },
     {
@@ -28824,19 +28824,31 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_summary')",
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:177"
+        "apps/mobile/lib/LeagueContext.tsx:205"
       ]
     },
     {
       "annotation": null,
       "verified": true,
-      "id": "e.ui.LeagueContext->pg.market_session_status",
+      "id": "e.ui.LeagueContext->pg.trading_calendar_windows",
       "from": "ui.LeagueContext",
-      "to": "pg.market_session_status",
+      "to": "pg.trading_calendar_windows",
       "protocol": "postgrest-rpc",
-      "payload": "rpc('market_session_status')",
+      "payload": "rpc('trading_calendar_windows')",
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:182"
+        "apps/mobile/lib/LeagueContext.tsx:186"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.LeagueContext->pg.trading_window_status",
+      "from": "ui.LeagueContext",
+      "to": "pg.trading_window_status",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('trading_window_status')",
+      "callSites": [
+        "apps/mobile/lib/LeagueContext.tsx:177"
       ]
     },
     {
@@ -28851,8 +28863,8 @@
         "league_id"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:178",
-        "apps/mobile/lib/LeagueContext.tsx:329"
+        "apps/mobile/lib/LeagueContext.tsx:206",
+        "apps/mobile/lib/LeagueContext.tsx:404"
       ]
     },
     {
@@ -28867,7 +28879,7 @@
         "id, champion_user_id, completed_at"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:180"
+        "apps/mobile/lib/LeagueContext.tsx:208"
       ]
     },
     {
@@ -28882,22 +28894,7 @@
         "*"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:341"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.ui.LeagueContext->tbl.market_calendar",
-      "from": "ui.LeagueContext",
-      "to": "tbl.market_calendar",
-      "protocol": "postgrest-select",
-      "payload": ".from('market_calendar').select('session_date, open_et, close_et')",
-      "columns": [
-        "session_date, open_et, close_et"
-      ],
-      "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:183"
+        "apps/mobile/lib/LeagueContext.tsx:416"
       ]
     },
     {
@@ -28912,7 +28909,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:111"
+        "apps/mobile/app/(tabs)/matchup.tsx:112"
       ],
       "via": [
         "useRosterData"
@@ -28930,7 +28927,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:111"
+        "apps/mobile/app/(tabs)/matchup.tsx:112"
       ],
       "via": [
         "useRosterData"
@@ -28948,7 +28945,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:111"
+        "apps/mobile/app/(tabs)/matchup.tsx:112"
       ],
       "via": [
         "useRosterData"
@@ -28966,7 +28963,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:111"
+        "apps/mobile/app/(tabs)/matchup.tsx:112"
       ],
       "via": [
         "useRosterData"
@@ -29072,7 +29069,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
       ],
       "via": [
         "useRosterData"
@@ -29090,7 +29087,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
       ],
       "via": [
         "useRosterData"
@@ -29108,7 +29105,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
       ],
       "via": [
         "useRosterData"
@@ -29126,7 +29123,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
       ],
       "via": [
         "useRosterData"
@@ -29250,7 +29247,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/StockSheetBody.tsx:328"
+        "apps/mobile/components/money/StockSheetBody.tsx:324"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -30375,6 +30372,30 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.ui.tests-deno.market-facts.test->pg.trading_calendar_windows",
+      "from": "ui.tests-deno.market-facts.test",
+      "to": "pg.trading_calendar_windows",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('trading_calendar_windows')",
+      "callSites": [
+        "apps/mobile/tests-deno/market-facts.test.ts:116"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.tests-deno.market-facts.test->pg.trading_window_status",
+      "from": "ui.tests-deno.market-facts.test",
+      "to": "pg.trading_window_status",
+      "protocol": "postgrest-rpc",
+      "payload": "rpc('trading_window_status')",
+      "callSites": [
+        "apps/mobile/tests-deno/market-facts.test.ts:115"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.ui.tests-deno.money-season-end.test->tbl.matchups",
       "from": "ui.tests-deno.money-season-end.test",
       "to": "tbl.matchups",
@@ -31116,7 +31137,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:697",
+            "apps/mobile/lib/home/useHomeLeague.ts:709",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -31180,7 +31201,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:714",
+            "apps/mobile/lib/home/useHomeLeague.ts:726",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -32361,6 +32382,17 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.market_session_status",
+      "label": "market_session_status(p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:343",
+      "outbound": [
+        "tbl.market_calendar",
+        "tbl.market_calendar_coverage"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.note_draft_bounded",
       "label": "note_draft_bounded(p_league_id uuid, p_pick_number integer, p_picker_id text)",
       "kind": "pg-function",
@@ -32518,34 +32550,10 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
-      "node": "pg.trading_calendar_windows",
-      "label": "trading_calendar_windows()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261220000000_trading_calendar_windows.sql:47",
-      "outbound": [
-        "tbl.market_calendar",
-        "tbl.trading_schedule_in_force"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
       "node": "pg.trading_window_bounds",
       "label": "trading_window_bounds(p_day date)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:164",
-      "outbound": [
-        "tbl.market_calendar",
-        "tbl.market_calendar_coverage",
-        "tbl.trading_schedule_in_force",
-        "tbl.trading_schedules"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.trading_window_status",
-      "label": "trading_window_status(p_now timestamp with time zone)",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20261218000000_trading_schedule_switch.sql:203",
       "outbound": [
         "tbl.market_calendar",
         "tbl.market_calendar_coverage",
@@ -32912,12 +32920,12 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 445,
-    "edges": 1059,
+    "nodes": 446,
+    "edges": 1061,
     "flows": 7,
     "drift": 49,
     "driftHigh": 0,
-    "deadCode": 86,
+    "deadCode": 85,
     "unverified": 17
   },
   "sourceIndex": {
@@ -32956,7 +32964,7 @@
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/money/ClaimComposer.tsx:137 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/components/money/ClaimComposer.tsx:167 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/StockSheetBody.tsx:328 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:324 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
@@ -32965,8 +32973,8 @@
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:697 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:714 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:709 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:726 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -33007,8 +33015,9 @@
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> nudge_renewal (via seamRpc, inferred)",
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> remove_renewal_invitee (via seamRpc, inferred)",
       "apps/mobile/components/home/RunItBackCard.tsx:22 -> renew_league (via seamRpc)",
-      "apps/mobile/lib/LeagueContext.tsx:177 -> get_home_summary",
-      "apps/mobile/lib/LeagueContext.tsx:182 -> market_session_status",
+      "apps/mobile/lib/LeagueContext.tsx:177 -> trading_window_status",
+      "apps/mobile/lib/LeagueContext.tsx:186 -> trading_calendar_windows",
+      "apps/mobile/lib/LeagueContext.tsx:205 -> get_home_summary",
       "apps/mobile/lib/account/accountApi.ts:56 -> create_takeover_invite (via seamRpc)",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:42 -> get_league_display_names",
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
@@ -33039,7 +33048,7 @@
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:670 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:682 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
@@ -33053,6 +33062,8 @@
       "apps/mobile/lib/stocks/useWatchlist.ts:22 -> set_watchlist (via seamRpc)",
       "apps/mobile/tests-deno/account-deletion-wiring.test.ts:154 -> deleted_manager_label",
       "apps/mobile/tests-deno/gn-w4-draft.test.ts:162 -> get_league_pick_industries",
+      "apps/mobile/tests-deno/market-facts.test.ts:115 -> trading_window_status",
+      "apps/mobile/tests-deno/market-facts.test.ts:116 -> trading_calendar_windows",
       "apps/mobile/tests-deno/read-result.test.ts:42 -> symbols_enrichment_progress",
       "apps/mobile/tests-deno/read-result.test.ts:44 -> count_slot_matches",
       "apps/web/src/context/UserProfilesContext.jsx:30 -> get_visible_profiles",
@@ -33133,10 +33144,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:111 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:111 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:111 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:111 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:112 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:112 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:112 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:112 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
@@ -33148,19 +33159,18 @@
       "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> trades.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> categories.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> drafts.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> trades.select (via useRosterData)",
-      "apps/mobile/lib/LeagueContext.tsx:178 -> league_members.select",
-      "apps/mobile/lib/LeagueContext.tsx:180 -> league_seasons.select",
-      "apps/mobile/lib/LeagueContext.tsx:183 -> market_calendar.select",
-      "apps/mobile/lib/LeagueContext.tsx:329 -> league_members.select",
-      "apps/mobile/lib/LeagueContext.tsx:341 -> leagues.select",
+      "apps/mobile/lib/LeagueContext.tsx:206 -> league_members.select",
+      "apps/mobile/lib/LeagueContext.tsx:208 -> league_seasons.select",
+      "apps/mobile/lib/LeagueContext.tsx:404 -> league_members.select",
+      "apps/mobile/lib/LeagueContext.tsx:416 -> leagues.select",
       "apps/mobile/lib/SessionProvider.tsx:206 -> user_profiles.select",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:33 -> league_members.select",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:38 -> leagues.select",
@@ -33199,7 +33209,7 @@
       "apps/mobile/lib/game/useSeasonRecap.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:27 -> symbol_category_overrides.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:38 -> category_rules.select",
-      "apps/mobile/lib/game/useWalkthrough.ts:74 -> league_draft_slots.select",
+      "apps/mobile/lib/game/useWalkthrough.ts:75 -> league_draft_slots.select",
       "apps/mobile/lib/game/useWeekOne.ts:17 -> matchups.select",
       "apps/mobile/lib/home/useDraftingData.ts:86 -> drafts.select",
       "apps/mobile/lib/money/useSeasonEnd.ts:40 -> matchups.select",
