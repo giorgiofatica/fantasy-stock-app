@@ -51,24 +51,40 @@ Code facts are from `origin/main` @ `01181eb1`.
   (`20261218000000_trading_schedule_switch.sql:85-114`). This workstream ends with the
   migration that turns it on.
 
-## 2. What the measuring runs found (free plan, ten stocks, 12-02 and 12-03)
+## 2. What the measuring runs found (free plan, ten stocks, four runs)
 
-From `docs/STATUS.md` and PRODUCT_RULES; the raw output of the first run was not kept.
+Four runs of `check-overnight-price-age.mjs`, all by him, all five feeds. The outputs are
+kept outside the repo in `local/` (they hold no key): `price-age-1202-run1-1612ET.txt`,
+`price-age-1202-run2-2035ET.txt`, `price-age-1203-run3-0124ET.txt` (all before the
+exchanges' start of 2026-12-06) and `price-age-1207-early.txt` (Mon 2026-12-07 7:39 AM
+Eastern, the first morning after it). An earlier version of this section said the first
+run's output was not kept; it was, in the Orchestrator's chat.
 
-| Stretch (Eastern) | Live source found | Not live |
-|---|---|---|
-| 9:30 AM to 4:00 PM | `iex`, as today | |
-| 4:00 to 8:00 PM | `iex` until about 4:45 PM | after that only `delayed_sip`, 15 minutes late |
-| 8:00 PM to 4:00 AM | `overnight` quotes: real time, tight, for heavily traded stocks | `overnight` trades are 15 minutes late; rarely traded stocks have no overnight trade and their quotes are hours old |
-| 4:00 to 9:30 AM | **not measured** | |
+| Stretch (Eastern) | Measured at | Live source found | Not live |
+|---|---|---|---|
+| 9:30 AM to 4:00 PM | | `iex`, as today | |
+| 4:00 to 8:00 PM | 4:12 PM (12-02) | `iex` trades 3 to 13 minutes old, fading | `iex` quotes 12 minutes old, most of them 7% to 10% apart or one-sided; `delayed_sip` 15 minutes late. **After about 5:00 PM: not measured.** |
+| 8:00 PM to 4:00 AM | 8:35 PM, 1:24 AM (12-02, 12-03) | `overnight` quotes for the six heavy stocks: under a minute old, 0.01% to 0.31% apart | `overnight` quotes for the thin four: 30 minutes to hours old, 30% or more apart; no overnight trade at all for two of them |
+| 4:00 to 9:30 AM | 7:39 AM (12-07) | **none** | `iex`: nothing since Friday's close. `overnight`: its last quote and trade are 4:00 AM, 3.7 hours old. `delayed_sip`: trading, exactly 15 minutes late. **From 8:00 AM: not measured.** |
 
-`sip` and `boats` (live, every exchange) answer 403: they are the paid plan.
+`sip` and `boats` (live, every exchange) answer 403 on every run, 12-07 included: they are
+the paid plan, and the exchanges' start did not change that.
 
-**What this means, and he has not been told it in these words yet:** from about 4:45 PM to
-8:00 PM Eastern (1:45 to 5:00 PM Pacific) the free plan may have no live price for any
-stock. By his pick A every stock would then be "waiting" in that stretch: shown with its
-last trade and its time, not tradable. The same may be true from 4:00 to 8:00 AM Eastern.
-Section 9 lists the run that settles both. It is a finding to confirm, not a conclusion.
+**What 12-07 showed.** At 7:39 AM Eastern no free feed had a live price for any of the ten
+stocks. The market was trading: `delayed_sip` had trades and quotes a cent or two apart for
+all six heavy stocks, 15 minutes late. And it had moved: the `overnight` feed's last TSLA
+quote, at 4:00 AM, was 407.12 x 419.67; the `delayed_sip` trade of 7:25 AM was 377.00. So a
+price carried from the last feed that answered would have been about 9% wrong, and looked
+like a price. This is why the state is decided from the quote's own age and never from the
+clock or from which feed last answered (section 4).
+
+**What this means, told to him on 2026-12-07:** on the free plan, by his pick A, every
+stock is "waiting" from 4:00 AM Eastern until `iex` wakes (not measured; it was silent at
+7:39 AM), shown with its last trade and its time and not tradable. The same is likely from
+about 4:45 or 5:00 PM to 8:00 PM Eastern, still to be measured. The added hours that do
+have a live price on the free plan are 8:00 PM to 4:00 AM Eastern, for heavily traded
+stocks only. Whether that is enough to make the switch, or whether it waits for the
+full-market feed, is his to decide and is not asked until the last run is in.
 
 ## 3. What the app receives (settled)
 
@@ -112,11 +128,19 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
      `state: 'from_quotes'`, `price` the midpoint, `as_of` the quote's time.
   2. Otherwise `state: 'waiting'`: the newest real trade across `overnight`, `delayed_sip`
      and `iex`, then the last daily close, with its time.
-- **Q_AGE and Q_SPREAD are not set.** Starting proposal for the run to test: 60 seconds and
-  1%. The scoring code's existing limit is 2% (`MAX_MID_SPREAD_FRACTION`,
-  `_shared/week-price.ts:73`); the runs found heavy stocks "seconds old and a few cents
-  apart" and thin ones "hours old and far apart", so the two groups are far apart and the
-  exact numbers matter little. They are never shown on screen.
+- **Q_AGE and Q_SPREAD are not set.** Proposal: 60 seconds and 1%. What the four runs give
+  (section 2): in the overnight session the six heavy stocks' `overnight` quotes were 0 to
+  37 seconds old and 0.01% to 0.31% apart (twelve readings, two runs); the thin stocks
+  (three; NATH is delisted) were 31 minutes to over 5 hours old and 30% to 37% apart. In
+  the other added hours measured (4:12 PM and 7:39 AM) every quote on a free feed was at
+  least 12 minutes old. So 60 seconds and 1% pass every heavy reading
+  with room and refuse every other reading taken; nothing measured sits near either line.
+  The scoring code's existing limit is 2% (`MAX_MID_SPREAD_FRACTION`,
+  `_shared/week-price.ts:73`). One thing the 12-07 run adds: a feed's LAST quote of its
+  session is wide (at 4:00 AM, SPY 11% apart, TSLA 3%, MSFT 2.3%) and then stays as the
+  latest quote for hours. The age test refuses it; the gap test alone would not have
+  refused AAPL's (0.5%). Both tests are needed, and the age test is the one that cannot be
+  dropped. The numbers are never shown on screen.
 - A failed request is never an answer: a quote request that fails is `waiting` only if the
   trade request succeeded; if both fail the reply is the existing error, not a price.
 
@@ -199,13 +223,20 @@ of day is set by `regular`.
 ## 9. What one more measuring run must answer
 
 The script is `scripts/check-overnight-price-age.mjs` on `origin/research/overnight-price-age`
-(read-only GETs, his saved key pair, no new key). Run it with
-`--feeds iex,overnight,delayed_sip`, twice:
+(a copy he runs is at `local/check-overnight-price-age.mjs`; read-only GETs, his saved key
+pair, no new key). Run it with `--feeds iex,overnight,boats,sip,delayed_sip`, as the four
+runs so far were, and keep the output with `tee` into `local/`.
 
-1. **Between 4:00 and 9:30 AM Eastern (1:00 to 6:30 AM Pacific).** Is there a live quote
-   on any free feed before 8:00 AM Eastern, and from 8:00?
-2. **Between 5:00 and 8:00 PM Eastern (2:00 to 5:00 PM Pacific),** with the output kept
-   this time. Is there any live quote after `iex` goes quiet?
+1. **Between 4:00 and 9:30 AM Eastern (1:00 to 6:30 AM Pacific).** DONE in part,
+   2026-12-07 at 7:39 AM Eastern: no live quote on any free feed (section 2). Still open:
+   from 8:00 AM Eastern, when `iex` may wake. A run between 8:00 and 9:30 AM Eastern (5:00
+   to 6:30 AM Pacific) answers it.
+2. **Between 5:00 and 8:00 PM Eastern (2:00 to 5:00 PM Pacific).** Not done. Is there any
+   live quote after `iex` goes quiet?
+3. **After 9:00 PM Eastern (6:00 PM Pacific), any night from 2026-12-07.** New, because the
+   exchanges' own overnight session now exists: does `delayed_sip` carry it (15 minutes
+   late), and is the `overnight` feed as it was on 12-02? The three runs before the start
+   cannot say.
 
 For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
