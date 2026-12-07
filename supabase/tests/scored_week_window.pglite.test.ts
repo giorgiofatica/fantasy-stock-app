@@ -191,17 +191,18 @@ Deno.test({
     const nSessions = sessions.length;
     assert(nSessions > 270, `sessions: ${nSessions}`);
 
-    await t.step('access: trading_calendar_windows is the service role\'s only (proacl), never anon or authenticated', async () => {
+    // 20261221500000 later granted authenticated (the app reads the windows); anon stays out.
+    await t.step('access: trading_calendar_windows (proacl): the service role and a signed-in player, never anon', async () => {
       const r = await one(`select proacl::text acl, prosecdef, provolatile, proconfig::text cfg
                              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                             where n.nspname = 'public' and proname = 'trading_calendar_windows'`);
-      assertEquals(r.acl, '{postgres=X/postgres,service_role=X/postgres}');
+      assertEquals(r.acl, '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}');
       assertEquals([r.prosecdef, r.provolatile, r.cfg], [false, 's', '{"search_path=public, pg_temp"}']);
       const priv = await one(`select has_function_privilege('anon', 'public.trading_calendar_windows()', 'execute') a,
                                      has_function_privilege('authenticated', 'public.trading_calendar_windows()', 'execute') u,
                                      has_function_privilege('service_role', 'public.trading_calendar_windows()', 'execute') s`);
-      assertEquals(priv, { a: false, u: false, s: true });
-      for (const role of ['anon', 'authenticated'] as const) {
+      assertEquals(priv, { a: false, u: true, s: true });
+      for (const role of ['anon'] as const) {
         let code = '';
         try {
           await as(role, () => q(`select * from public.trading_calendar_windows()`));
@@ -648,7 +649,8 @@ Deno.test({
       const selects = stripComments(sql.slice(0, doAt)).split(/;\s*\n/).map((x) => x.trim()).filter(Boolean);
       assertEquals(selects.length, 2);
       const [acl] = await q(selects[0]);
-      assertEquals([acl.proname, acl.proacl, acl.prosecdef], ['trading_calendar_windows', ['postgres=X/postgres', 'service_role=X/postgres'], false]);
+      assertEquals([acl.proname, acl.proacl, acl.prosecdef],
+        ['trading_calendar_windows', ['postgres=X/postgres', 'service_role=X/postgres', 'authenticated=X/postgres'], false]);
       const cronRows = await q(selects[1]);
       assertEquals(cronRows.map((r: Row) => [r.jobname, r.schedule, r.active]), [
         ['process-weekly-matchups-window', '25 0,1 * * 6', true],

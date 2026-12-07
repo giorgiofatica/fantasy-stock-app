@@ -16,7 +16,8 @@
 -- 1. Grants. Expected: exactly one row,
 --      proname = trading_calendar_windows, proacl = {postgres=X/postgres,service_role=X/postgres},
 --      prosecdef = false, proconfig = {"search_path=public, pg_temp"}.
---    An anon= or authenticated= entry, or a bare =X/postgres (PUBLIC), is a FAIL.
+--    After 20261221500000 is applied the list also ends in authenticated=X/postgres (the app
+--    reads the windows). An anon= entry, or a bare =X/postgres (PUBLIC), is a FAIL.
 SELECT proname, proacl, prosecdef, proconfig
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND proname = 'trading_calendar_windows';
@@ -35,7 +36,7 @@ SELECT jobname, schedule, active, command
 -- 3. EFFECT TEST. Expected: an ERROR whose message begins
 --      SCORED WEEK EFFECT TEST: PASS
 --    followed by one line per case, all PASS:
---      A  grants: service_role executes; anon, authenticated, PUBLIC do not
+--      A  grants: service_role executes; anon and PUBLIC do not
 --      B  anon calling trading_calendar_windows() -> 42501 permission denied
 --      C  the schedule in force is `regular`
 --      D  under regular, every covered day's window = its own open_et .. close_et (ET)
@@ -57,12 +58,11 @@ begin
   -- A. Grants.
   pass := has_function_privilege('service_role', 'public.trading_calendar_windows()', 'execute')
       and not has_function_privilege('anon', 'public.trading_calendar_windows()', 'execute')
-      and not has_function_privilege('authenticated', 'public.trading_calendar_windows()', 'execute')
       and not exists (
         select 1 from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace,
                       aclexplode(p.proacl) a
          where ns.nspname = 'public' and p.proname = 'trading_calendar_windows' and a.grantee = 0);
-  out := out || E'\n  A  grants (service_role only): ' || case when pass then 'PASS' else 'FAIL' end;
+  out := out || E'\n  A  grants (service_role yes, anon and PUBLIC no): ' || case when pass then 'PASS' else 'FAIL' end;
   ok_all := ok_all and pass;
 
   -- B. anon is refused by the grant. Role switch outside the inner block, restored after.
