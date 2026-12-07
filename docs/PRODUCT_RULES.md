@@ -403,6 +403,13 @@ building anything, and don't reopen a rule without him.
     - Told to him as the Planner's intent, and not objected to: the screens go in build
       18; push notifications naming a time in the recipient's zone need a small server
       part and follow when it is live. Until then a push says ET, as today.
+  - **The name of a trading day keeps the market's day** (2026-12-05; typed in the
+    Orchestrator's chat and relayed to the Planner on 12-07: "keep the market's day").
+    The question came from building the local-time work: for a player in India or Japan,
+    where Friday's close is Saturday morning, should "at Friday's close" and "+11.2%
+    Fri" keep naming the market's day or follow the phone's? His answer: the market's.
+    So a clock time follows the phone, with its zone named; the name of a trading day
+    does not. Built and pinned by a test in the first local-time pull request (#698).
 
 - **No heading-plus-explainer pattern** (2026-11-10, said three times in one day). On Create
   league's Season step: "I really don't like this style of mainline like managers and then
@@ -1604,6 +1611,13 @@ building anything, and don't reopen a rule without him.
     - For the build: the server still stores a claim under its trading day (Monday).
       The report's day is the date of the moment that day's trading window opens, which
       the app already reads from the server.
+    - **That date is read in Eastern time** (2026-12-07; the Orchestrator's reading, the
+      Planner agrees; told to him and not yet answered, his to overrule). The report's
+      day is the Eastern date of the moment that day's claims filled. It follows "keep
+      the market's day" (Times show in the player's own time zone, above): a report's
+      day is the name of a day, not a clock time. A phone in the United States reads the
+      same either way. Read in the phone's zone, Monday's report would say "Tue" in
+      Sydney on today's hours.
   - **The two Home lines that named "Monday's open" say the times (A)** (2026-12-05;
     typed in the Planner's chat on the Design Lead's board `#call-hours-week`, two
     pictures of two whole phones, Home before the draft and Home before the season,
@@ -1623,6 +1637,13 @@ building anything, and don't reopen a rule without him.
     - The Design Lead and the Planner recommended A: "the market's open" reads as Monday
       morning, and "Season starts Sun 6:00 PM PT" already sits above that card.
     - Not on the board, because they stay true: the lines that name only Friday's close.
+    - **Two cuts, when the week's times cannot be read from the server** (2026-12-07;
+      the Orchestrator's, for the build; NOT yet shown to him and not approved: they go
+      in the next copy summary for him to strike). The line that carries the week's
+      times, where it is used as a walkthrough's first page (Matchup), reads "Best
+      performance wins." alone. The week card's "Scoring starts ..." line is not drawn.
+      Neither ever prints a typed or made-up day or time. Cuts of approved lines, no new
+      words.
   - **After the close and at night, "today" is the regular day and a second figure says
     "since the close" (B)** (2026-12-05; typed in the Planner's chat on the Design
     Lead's board `#call-hours-today`, two pictures of two whole phones, the same Monday
