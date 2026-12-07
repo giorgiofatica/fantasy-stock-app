@@ -35,6 +35,7 @@ import {
 import type { MarketInfo } from './homePhase';
 import { serverNow } from '../market/marketWatch';
 import { standardWeekSessions, type MarketCalendarSession } from '../time/marketWeek';
+import { HOURS_KNOB } from '../market/hoursKnob';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { seatify } from '../game/seamAccountDeletion';
@@ -653,14 +654,16 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     // live Thursday), so get_home_league, the quotes and the bars are all fixtures (3c).
     const homeFixture = HOME_FIXTURE ?? (SEAM_ON ? 'live_open' : null);
     if (homeFixture) {
-      const { data, meta, market: fixtureMarket, now: fixtureNow, quote, bars, marketCalendar: fixtureMarketCalendar } = fixtureHomeLeague(homeFixture);
+      const { data, meta, quote, bars, ...own } = fixtureHomeLeague(homeFixture);
+      // The hours capture knob: the market, clock and calendar are the app's own (the knob stands in for the server there).
+      const clock = HOURS_KNOB ? { market: toMarketInfo(market), now: serverNow(market), marketCalendar } : own;
       const vm = buildHomeViewModel({
-        now: fixtureNow, meta, market: fixtureMarket,
-        data, quote, bars, playoffRoundLabelForWeek, marketCalendar: fixtureMarketCalendar,
+        now: clock.now, meta, market: clock.market,
+        data, quote, bars, playoffRoundLabelForWeek, marketCalendar: clock.marketCalendar,
       });
       if (!isStale()) {
         setViewModel(vm);
-        setRaw({ leagueId, data, quote, bars, marketCalendar: fixtureMarketCalendar, now: fixtureNow });
+        setRaw({ leagueId, data, quote, bars, marketCalendar: clock.marketCalendar, now: clock.now });
         setStatus('ready');
       }
       return;

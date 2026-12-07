@@ -115,7 +115,8 @@ Deno.test('LeagueContext: one market-only read through the watch, the full read 
   assert(ctx.includes("supabase.rpc('trading_window_status')"));
   assert(ctx.includes("supabase.rpc('trading_calendar_windows', {}, { count: 'exact' }).gte('session_date', calendarSince(new Date()))"));
   assert(!ctx.includes('market_session_status') && !ctx.includes("from('market_calendar')"));
-  assert(ctx.includes('read: readMarketRow,'), 'the watch re-reads the market row only, never the league facts');
+  // HOURS_KNOB is null outside a DEV capture (hours-capture-knob.test.ts): the app's read is the market row alone.
+  assert(ctx.includes('read: HOURS_KNOB ? HOURS_KNOB.read : readMarketRow,'), 'the watch re-reads the market row only, never the league facts');
   assert(ctx.includes('fetchSheetFacts(userId, list, watch.begin())'), 'a full read can never put an older market row back');
   assert(/applyCalendar\(facts\.calendar\);\s*facts\.settleMarket\(\);/.test(ctx));
   assertEquals(ctx.match(/stopWatching\(\);/g)?.length, 2, 'both the failed/empty league read and sign-out');

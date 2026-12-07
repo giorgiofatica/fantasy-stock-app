@@ -15,6 +15,7 @@ import { pickLeagueFixture } from './game/devSeamGate';
 import { useCaptureAction } from './money/captureScript';
 import { createMarketWatch, serverNow, type MarketTicket } from './market/marketWatch';
 import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead } from './market/calendarRead';
+import { HOURS_KNOB } from './market/hoursKnob';
 import { sameMarketFacts, sheetForMarket } from './market/marketFacts';
 
 // The shell fixture, or the board's leagues under the capture seam (3c). Narrowest point:
@@ -309,7 +310,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
   // One watch for the provider's life (lib/market/marketWatch.ts): the market-only read at the close and the next opening.
   const [watch] = useState(() =>
     createMarketWatch<MarketRow>({
-      read: readMarketRow,
+      read: HOURS_KNOB ? HOURS_KNOB.read : readMarketRow,
       publish: (row) => {
         setMarket((prev) => (sameMarketFacts(prev, row) ? prev : row));
         if (!needsCalendarRead(row, calendarHeld.current)) return;
@@ -384,7 +385,13 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       setSheetLeagues(fixture.sheet);
       // A normal Mon–Fri calendar for this week and the next two, so fixture captures
       // resolve week starts the real way (resolveWeekWindow), never the nominal time.
-      setMarketCalendar([0, 7, 14].flatMap((d) => standardWeekSessions(new Date(Date.now() + d * 86_400_000).toISOString())));
+      if (HOURS_KNOB) {
+        // DEV capture: its own calendar, and the real watch reading its stand-in market.
+        applyCalendar(HOURS_KNOB.calendar);
+        void watch.reread();
+      } else {
+        setMarketCalendar([0, 7, 14].flatMap((d) => standardWeekSessions(new Date(Date.now() + d * 86_400_000).toISOString())));
+      }
       const resolved = resolveActiveLeagueId(activeRef.current ?? FIXTURE_ACTIVE_LEAGUE ?? stored, fixture.sheet);
       if (resolved !== activeRef.current) setActiveLeagueId(resolved);
       setLoading(false);
