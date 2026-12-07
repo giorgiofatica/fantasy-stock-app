@@ -289,3 +289,17 @@ Deno.test('every caller gives the trade gate the phone\'s clock, never one alrea
   assert(calls >= 5, `expected the gate's five callers, saw ${calls}`);
   assertEquals(twice, []);
 });
+
+// On Stocks the "+" (useClaimRows), the list around it and the stock sheet it opens must agree about whether the season is over,
+// so all of them read the same clock: the phone's, as before this change.
+Deno.test('the season checks beside the claim "+" read the same clock as the screen and the sheet', () => {
+  const root = new URL('..', import.meta.url).pathname;
+  for (const file of ['lib/claims/useClaimRows.ts', 'components/stocks/StocksScreen.tsx', 'components/money/StockSheetBody.tsx']) {
+    const src = Deno.readTextFileSync(`${root}${file}`);
+    const calls = [...src.matchAll(/(?:isSeasonOver|getSeasonPhase)\(\s*\w+,\s*(new Date\(\)|\w+)\s*,/g)];
+    assert(calls.length > 0, `${file}: no season check found`);
+    for (const [, arg] of calls) {
+      assert(arg === 'new Date()' || new RegExp(`const ${arg} = (new Date\\(\\)|useNow\\()`).test(src), `${file}: "${arg}" is not the phone's clock`);
+    }
+  }
+});
