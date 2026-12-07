@@ -59,13 +59,13 @@ import { useSession } from '@/lib/SessionProvider';
 import { useHomeLeague } from '@/lib/home/useHomeLeague';
 import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { useRosterData } from '@/lib/game/useRosterData';
-import { cardSlotPill, etDateOf, weekSessions } from '@/lib/game/matchupRoster';
+import { cardSlotPill, etDateOf } from '@/lib/game/matchupRoster';
 import { cardWeekGain, openingOf, playerCardData, stockWeek } from '@/lib/game/playerCardModel';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
-import { resolveWeekWindow, standardWeekSessions } from '@/lib/time/marketWeek';
+import { sessionsOfWeek, standardWeekSessions } from '@/lib/time/marketWeek';
 import { useCaptureAction } from '@/lib/money/captureScript';
 import { preDraftPortfolio } from '@/lib/money/preDraftPortfolio';
 import { Button } from '@/components/sp/Button';
@@ -137,8 +137,7 @@ export function PortfolioScreen() {
   // This week's sessions (the 1W axis and the card's week line).
   const calendar = raw?.marketCalendar ?? [];
   const sessions = useMemo(() => {
-    const win = resolveWeekWindow(now.toISOString(), calendar);
-    const fromCalendar = win ? weekSessions(win.weekStart, win.weekEnd, calendar) : [];
+    const fromCalendar = sessionsOfWeek(now.toISOString(), calendar);
     return fromCalendar.length ? fromCalendar : standardWeekSessions(`${mondayOf(todayEt)}T16:00:00Z`);
     // `now` moves every render; the week only changes with the date.
     // eslint-disable-next-line react-hooks/exhaustive-deps

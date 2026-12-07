@@ -122,33 +122,78 @@ export function windowClosesAt(s: MarketCalendarSession): string | null {
 }
 
 /**
- * The real trading-session window for the ISO week (Mon-Fri,
- * America/New_York) containing `anchorIso` -- ANY date within that week,
- * not necessarily a Friday (see mondayOfIsoWeek's doc). `sessions` need
- * only cover that week -- callers pass whatever range they already
- * fetched. Null when the calendar has no session that week at all
- * (outside the refreshed coverage window, or a truly empty range) --
- * never a fabricated guess; the caller falls back to the nominal value,
- * the same "unknown, not invented" discipline market_session_status
- * already uses.
+ * The trading days of the ISO week (Mon-Fri, America/New_York) containing `anchorIso`, in order: ANY date within that week, not
+ * necessarily a Friday (see mondayOfIsoWeek's doc). For what is about REGULAR sessions (charts, closes, "at Friday's close").
+ * Empty when the calendar has none that week.
+ */
+export function sessionsOfWeek(anchorIso: string, sessions: readonly MarketCalendarSession[]): MarketCalendarSession[] {
+  const mondayDate = mondayOfIsoWeek(anchorIso);
+  if (!mondayDate) return [];
+  const fridayDate = addDaysToDateStr(mondayDate, 4);
+  return sessions
+    .filter((s) => s.sessionDate >= mondayDate && s.sessionDate <= fridayDate)
+    .sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
+}
+
+/**
+ * The SCORED week of the ISO week containing `anchorIso`: from its first trading day's window opening to its last day's window
+ * close (the same cut the weekly jobs make, 20261220000000). `sessions` need only cover that week. Each end is judged on its own
+ * and is null when the server could not judge that day. Null when the calendar has no day that week at all: never a fabricated
+ * guess; the caller falls back, the same "unknown, not invented" discipline the market status uses.
  */
 export function resolveWeekWindow(
   anchorIso: string,
-  sessions: MarketCalendarSession[],
-): { weekStart: string; weekEnd: string } | null {
-  const mondayDate = mondayOfIsoWeek(anchorIso);
-  if (!mondayDate) return null;
-  const fridayDate = addDaysToDateStr(mondayDate, 4);
-  const inWeek = sessions
-    .filter((s) => s.sessionDate >= mondayDate && s.sessionDate <= fridayDate)
-    .sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
+  sessions: readonly MarketCalendarSession[],
+): { weekStart: string | null; weekEnd: string | null } | null {
+  const inWeek = sessionsOfWeek(anchorIso, sessions);
   if (inWeek.length === 0) return null;
-  const first = inWeek[0];
-  const last = inWeek[inWeek.length - 1];
-  const weekStart = etWallClockToUtcIso(first.sessionDate, first.openEt);
-  const weekEnd = etWallClockToUtcIso(last.sessionDate, last.closeEt);
-  if (!weekStart || !weekEnd) return null;
-  return { weekStart, weekEnd };
+  return { weekStart: windowOpensAt(inWeek[0]), weekEnd: windowClosesAt(inWeek[inWeek.length - 1]) };
+}
+
+/**
+ * The anchor for "the week we are in": `now`, unless the window open right now belongs to another date (Sunday evening's window is
+ * Monday's, so it is already the new week).
+ */
+export function weekAnchor(now: Date, sessions: readonly MarketCalendarSession[]): string {
+  const t = now.getTime();
+  const open = sessions.find((s) => {
+    const from = windowOpensAt(s);
+    const to = windowClosesAt(s);
+    return !!from && !!to && t >= Date.parse(from) && t < Date.parse(to);
+  });
+  const iso = now.toISOString();
+  if (!open || open.sessionDate === etDateOnlyOf(iso)) return iso;
+  return etWallClockToUtcIso(open.sessionDate, '12:00:00') ?? iso;
+}
+
+/**
+ * Whether a stored matchups window is the NOMINAL one written at draft completion (_shared/schedule.ts weekWindow: Tuesday 14:30Z
+ * to Friday 21:00Z), as the server's storedWindowIsNominal reads it. Those instants were never a cut.
+ */
+export function isNominalWeekWindow(startIso: string, endIso: string): boolean {
+  const s = Date.parse(startIso);
+  const e = Date.parse(endIso);
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return false;
+  const start = new Date(s);
+  const tuesday1430 = start.getUTCDay() === 2 && start.getUTCHours() === 14 && start.getUTCMinutes() === 30 && s % 60_000 === 0;
+  return tuesday1430 && e - s === 3 * 86_400_000 + 6.5 * 3_600_000;
+}
+
+/**
+ * A matchups row's week as the app shows it. A week ALREADY OVER keeps the window it was scored on (the stored one, rewritten to
+ * the real cut by the weekly jobs), so a change of hours never redraws it; a week being played or still ahead is read from the
+ * calendar, and the stored instants remain the fallback where the calendar cannot say.
+ */
+export function weekWindowOfRow(
+  row: { week_start: string; week_end: string },
+  sessions: readonly MarketCalendarSession[],
+  now: Date,
+): { weekStart: string; weekEnd: string } {
+  if (Date.parse(row.week_end) <= now.getTime() && !isNominalWeekWindow(row.week_start, row.week_end)) {
+    return { weekStart: row.week_start, weekEnd: row.week_end };
+  }
+  const resolved = resolveWeekWindow(row.week_end, sessions);
+  return { weekStart: resolved?.weekStart ?? row.week_start, weekEnd: resolved?.weekEnd ?? row.week_end };
 }
 
 /**

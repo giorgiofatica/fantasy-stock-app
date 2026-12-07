@@ -19,8 +19,8 @@ import { useFinalLineups } from '@/lib/game/useFinalLineups';
 import { useRosterData } from '@/lib/game/useRosterData';
 import { parseMatchupWeekParams } from '@/lib/game/matchupWeekLink';
 import { recapGameDetail, recordThrough, withWeekCloses } from '@/lib/game/seasonRecap';
-import { lastWeekClose, weekSessions } from '@/lib/game/matchupRoster';
-import { resolveWeekWindow } from '@/lib/time/marketWeek';
+import { lastWeekClose } from '@/lib/game/matchupRoster';
+import { sessionsOfWeek } from '@/lib/time/marketWeek';
 import { teamHref, teamLinkLabel } from '@/lib/game/teamLink';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 import { isSeasonOver } from '@/lib/weekStatus';
@@ -83,8 +83,7 @@ function WeekBody({ league, week, a, b }: { league: string; week: number; a: str
   // that week's close, never today's quote.
   const env = useMemo(() => {
     if (!rawInputs) return null;
-    const win = detail?.weekEnd ? resolveWeekWindow(detail.weekEnd, rawInputs.marketCalendar) : null;
-    const sessions = win ? weekSessions(win.weekStart, win.weekEnd, rawInputs.marketCalendar) : [];
+    const sessions = detail?.weekEnd ? sessionsOfWeek(detail.weekEnd, rawInputs.marketCalendar) : [];
     const closeDate = lastWeekClose(rawInputs.now, sessions)?.date ?? null;
     const closes = { ...(finalLines.ledgers?.mine.closes ?? {}), ...(finalLines.ledgers?.theirs.closes ?? {}) };
     return { now: rawInputs.now, quote: rawInputs.quote, marketCalendar: rawInputs.marketCalendar, bars: withWeekCloses(rawInputs.bars, closes, closeDate) };

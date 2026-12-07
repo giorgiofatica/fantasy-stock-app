@@ -79,8 +79,7 @@ import { RollingMoney } from '@/components/home/RollingMoney';
 import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT } from '@/lib/game/devSeam';
 import { seamPortfolioLeague } from '@/lib/money/portfolioSeam';
 import { etDateOf } from '@/lib/game/matchupRoster';
-import { resolveWeekWindow, standardWeekSessions, type MarketCalendarSession } from '@/lib/time/marketWeek';
-import { weekSessions } from '@/lib/game/matchupRoster';
+import { sessionsOfWeek, standardWeekSessions, type MarketCalendarSession } from '@/lib/time/marketWeek';
 import { mondayOf } from '@/lib/money/portfolioChart';
 import { HOME_FIXTURE } from '@/lib/home/devFixture';
 import { useCaptureAction } from '@/lib/money/captureScript';
@@ -230,8 +229,7 @@ export function StockSheetBody({
   const chartNow = SEAM_ON ? seamChartNow() : now;
   const todayEt = etDateOf(chartNow) ?? '';
   const sessions: MarketCalendarSession[] = useMemo(() => {
-    const win = resolveWeekWindow(chartNow.toISOString(), marketCalendar);
-    const fromCalendar = win ? weekSessions(win.weekStart, win.weekEnd, marketCalendar) : [];
+    const fromCalendar = sessionsOfWeek(chartNow.toISOString(), marketCalendar);
     return fromCalendar.length ? fromCalendar : standardWeekSessions(`${mondayOf(todayEt || new Date().toISOString().slice(0, 10))}T16:00:00Z`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marketCalendar, todayEt]);

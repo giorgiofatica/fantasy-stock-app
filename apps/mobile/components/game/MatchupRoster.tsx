@@ -18,8 +18,8 @@ import type { LineupRow } from '@/lib/game/lineupLedger';
 import type { LiveSnapshot, LiveTrade } from '@/lib/home/liveWeekScore';
 import type { BarsBySymbol } from '@/lib/home/buildHomeViewModel';
 import type { MarketCalendarSession } from '@/lib/time/marketWeek';
-import { resolveWeekWindow } from '@/lib/time/marketWeek';
-import { cardSlotPill, closesBefore, lastWeekClose, orderBarsAt, weekSessions } from '@/lib/game/matchupRoster';
+import { sessionsOfWeek } from '@/lib/time/marketWeek';
+import { cardSlotPill, closesBefore, lastWeekClose, orderBarsAt } from '@/lib/game/matchupRoster';
 import { buildRosterView, buildWithheldView, orderLabel, WITHHELD_LINE, type RosterSideInput } from '@/lib/game/matchupRosterView';
 import type { RosterData } from '@/lib/game/useRosterData';
 import { openingOf, playerCardData } from '@/lib/game/playerCardModel';
@@ -126,8 +126,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
 
   const now = env.now;
   const sessions = useMemo(() => {
-    const win = weekEnd ? resolveWeekWindow(weekEnd, env.marketCalendar) : null;
-    return win ? weekSessions(win.weekStart, win.weekEnd, env.marketCalendar) : [];
+    return weekEnd ? sessionsOfWeek(weekEnd, env.marketCalendar) : [];
   }, [weekEnd, env.marketCalendar]);
   // The order's clock: the week's closes so far, latest first. The roster orders by the
   // latest one SETTLED in the fetched bars (matchupRoster.orderingClose) — never a quote,
