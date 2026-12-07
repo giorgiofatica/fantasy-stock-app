@@ -39,6 +39,17 @@ Deno.test('the next ordinary week skips Thanksgiving, holiday Mondays, half days
   assertEquals(week(at('2026-12-16', '12:00'), extended), '2027-01-04', 'its window opens Sunday 9 PM ET, still Jan 4 UTC');
 });
 
+Deno.test('a half day alone disqualifies a week that has all five of its days, wherever in the week it falls', () => {
+  // The shared calendar's two half days sit in weeks that also have a holiday, so they prove nothing about this rule by themselves.
+  const now = at('2026-12-02', '12:00');
+  for (const day of ['2026-12-07', '2026-12-09', '2026-12-11']) {
+    for (const calendar of [regular, extended]) {
+      const shortened = calendar.map((s) => (s.sessionDate === day ? { ...s, closeEt: '13:00:00' } : s));
+      assertEquals(nextOrdinaryWeek(now, shortened)!.weekStart.slice(0, 10), '2026-12-14', day);
+    }
+  }
+});
+
 Deno.test('"not yet opened" is judged by the week\'s own first opening: Sunday evening under the longer hours is already this week', () => {
   assertEquals(nextOrdinaryWeek(at('2026-12-06', '20:59'), extended)!.weekStart, etWallClockToUtcIso('2026-12-06', '21:00:00'));
   assertEquals(nextOrdinaryWeek(at('2026-12-06', '21:00'), extended)!.weekStart, etWallClockToUtcIso('2026-12-13', '21:00:00'));
