@@ -4,6 +4,9 @@
 //   A · as it is: five days, Mon to Fri.
 //   B · a short Sunday piece before Monday, drawn only when the line's own first day is Sunday.
 // Drawn as the build shows it (feat/hours-app-ws4 stills): the words follow the phone's text size, the picture stops at 1.4x.
+// Decided 2026-12-08: B ("B since it opens on sunday").
+// The same file holds the follow-up, #call-week-picture-end: a London phone prints "Mon 2:00 AM to Sat 1:00 AM GMT", so there the
+// words end on Saturday. A ends on Friday; B adds a short "Sat" piece, drawn only when the line's own last day is Saturday.
 // On today's hours both are the same picture. No new sentence; B adds the label "Sun". Review notes sit under the phones.
 (function () {
   const { Icon, ICON } = window.KSKit;
@@ -16,9 +19,9 @@
   const INFO = 'M12 3a9 9 0 1 1 0 18a9 9 0 0 1 0-18z M12 10.5v6 M12 7.4v.2';
   const NW = ({ children }) => <span style={{ whiteSpace: 'nowrap' }}>{children}</span>;
 
-  function Week({ v, x }) {
+  function Week({ v, x, london }) {
     const days = [['Mon', 1], ['Tue', 1], ['Wed', 1], ['Thu', 1], ['Fri', 1]];
-    const cols = v === 'b' ? [['Sun', 0.7], ...days] : days;
+    const cols = v !== 'b' ? days : london ? [...days, ['Sat', 0.7]] : [['Sun', 0.7], ...days];
     return (
       <div style={{ borderRadius: 16, background: 'var(--c-inset)', padding: 12 }}>
         <div style={{ display: 'grid', gridTemplateColumns: cols.map(([, w]) => `minmax(0, ${w}fr)`).join(' '), gap: 8 }}>
@@ -56,7 +59,7 @@
     );
   }
   // At his text size the card fills the screen and its body scrolls; drawn scrolled to the picture, as the still shows it.
-  function Popup({ x, v }) {
+  function Popup({ x, v, london }) {
     const big = x > 1;
     return (
       <>
@@ -64,19 +67,22 @@
         <div style={{ position: 'absolute', left: 16, right: 16, top: big ? 66 : 138, bottom: big ? 34 : 'auto', zIndex: 5, borderRadius: 22, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', padding: 18, display: 'flex', flexDirection: 'column', gap: 12, overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}><b style={{ ...fs(20, x, 1.6), color: 'var(--c-text)' }}>Matchup</b><span style={{ width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span></div>
           <div style={{ flex: big ? 1 : 'none', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 16 }}>
-            <span style={{ ...(big ? { fontSize: 54, lineHeight: '78px' } : fs(16, x)), color: 'var(--c-text)', flex: 'none' }}>Your week runs Sun <NW>6:00 PM</NW> to Fri <NW>5:00 PM PT.</NW> Best performance wins.</span>
-            <div style={{ flex: 'none' }}><Week v={v} x={x} /></div>
+            <span style={{ ...(big ? { fontSize: 54, lineHeight: '78px' } : fs(16, x)), color: 'var(--c-text)', flex: 'none' }}>{london
+              // At his text size the GMT label breaks off the time, as the build's GMT stills show (local-time-b3efe2a6-gmt).
+              ? <>Your week runs Mon <NW>2:00 AM</NW> to Sat {big ? <><NW>1:00 AM</NW><br /><NW>GMT.</NW></> : <NW>1:00 AM GMT.</NW>} Best performance wins.</>
+              : <>Your week runs Sun <NW>6:00 PM</NW> to Fri <NW>5:00 PM PT.</NW> Best performance wins.</>}</span>
+            <div style={{ flex: 'none' }}><Week v={v} x={x} london={london} /></div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'center', gap: 36, padding: '10px 0 4px', flex: 'none' }}>{[0, 1].map((i) => <span key={i} style={{ width: 7, height: 7, borderRadius: 4, background: i === 0 ? 'var(--c-text)' : 'var(--c-border-strong)' }} />)}</div>
         </div>
       </>
     );
   }
-  function Phone({ t = 'light', x = 1, v, grey, label }) {
+  function Phone({ t = 'light', x = 1, v, grey, london, label }) {
     return (
       <Th t={t}>
         <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
-          <OS /><Backdrop x={x} /><TabBar /><Popup x={x} v={v} />
+          <OS /><Backdrop x={x} /><TabBar /><Popup x={x} v={v} london={london} />
           <span className="ks-home-ind" style={{ zIndex: 6 }} />
         </div>
       </Th>
@@ -89,8 +95,8 @@
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
   const pair = (key, props, name, noteA, noteB) => (
     <div className="b-concepts">{[
-      fig(`a-${key}`, `A · Monday to Friday · ${name}`, <Phone v="a" {...props} label={`A, ${name}`} />, noteA),
-      fig(`b-${key}`, `B · with Sunday evening · ${name}`, <Phone v="b" {...props} label={`B, ${name}`} />, noteB),
+      fig(`a-${key}`, `A · ${props.london ? 'ends on Friday' : 'Monday to Friday'} · ${name}`, <Phone v="a" {...props} label={`A, ${name}`} />, noteA),
+      fig(`b-${key}`, `B · ${props.london ? 'with early Saturday' : 'with Sunday evening'} · ${name}`, <Phone v="b" {...props} label={`B, ${name}`} />, noteB),
     ]}</div>
   );
 
@@ -125,5 +131,38 @@
     );
   }
   // For the build: the Sunday piece follows the day the line itself prints (the phone's zone), never a typed schedule.
-  window.KSWeekPicture = () => <CallWeekPicture />;
+  window.KSWeekPicture = () => null;
+  window.KSWeekPictureArchived = () => <CallWeekPicture archived decidedNote={<><b>Decided (2026-12-08):</b> “B since it opens on sunday”: the shorter “Sun” piece before Monday, shown when the first day the line prints is Sunday, in the phone’s own time zone. The label “Sun” is approved with it. A (Monday to Friday) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
+
+  function CallWeekPictureEnd({ archived = false, decidedNote }) {
+    const L = { london: true };
+    return (
+      <section className="b-sec" id="call-week-picture-end" aria-labelledby="call-week-picture-end-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Longer hours</span>
+          <div>
+            <h2 id="call-week-picture-end-h">{archived ? 'Decided: the week picture on a London phone' : 'Your call: the week picture on a London phone'}</h2>
+            <p className="b-job">Matchup walkthrough, page 1 of 2, on the longer hours. Only the picture changes.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>Why you’re seeing this:</b> you picked the short Sunday piece for a week that starts on Sunday. In London the same week starts on Monday and ends early on Saturday.</li>
+          <li><b>A · ends on Friday:</b> the picture stops a day before the words do.</li>
+          <li><b>B · with early Saturday:</b> a short Saturday piece after Friday, like the Sunday one.</li>
+          <li><b>The Design Lead recommends B.</b> The picture then ends on the day the words say.</li>
+          <li><b>New words:</b> none in the line. B adds the label “Sat” to the picture.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
+        </ul>
+        <Sub>Light</Sub>
+        {pair('el', L, 'Light', null, null)}
+        <Sub>Your text size</Sub>
+        {pair('ex', { ...L, x: AX5 }, 'your text size', 'Scrolled down to the picture.', null)}
+        <Sub>Dark</Sub>
+        {pair('ed', { ...L, t: 'dark' }, 'Dark', null, null)}
+        <Sub>The whole screen grey</Sub>
+        {pair('eg', { ...L, grey: true }, 'grey', null, null)}
+      </section>
+    );
+  }
+  window.KSWeekPictureEnd = () => <CallWeekPictureEnd />;
 })();
