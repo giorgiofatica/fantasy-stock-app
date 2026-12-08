@@ -6,6 +6,8 @@ Requested by the Orchestrator for workstream 0 of `docs/plans/2026-12-02-follow-
 
 Marks: **Fact** = a page says it. **Inference** = my reading. **Not found** = I looked and did not find it.
 
+**Update 2026-12-07:** the start held. Overnight trading began on 2026-12-06, per press ([Reuters via Yahoo](https://finance.yahoo.com/markets/stocks/articles/us-stocks-begin-23-hour-023034810.html), [Euronews](https://www.euronews.com/2026/12/07/us-stock-exchanges-take-major-step-toward-around-the-clock-trading), read 2026-12-07 by a reader subagent); no exchange or SIP go-live notice was read. What this report says about the start being unconfirmed is as of its own date.
+
 ## Short answer
 
 1. **Two plans exist for an individual Trading API key: Basic (free) and Algo Trader Plus ($99 a month).** Basic's real-time stock data is IEX only. Plus is every US exchange.
