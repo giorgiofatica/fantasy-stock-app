@@ -57,6 +57,11 @@ export function rereadCounts(read: CalendarRead | null, askedAt: number, heldNow
   return !!read && askedAt === heldNow;
 }
 
+/** Does the full league read's calendar, asked for at epoch `askedAt`, still count? Not over one applied while it was in flight. */
+export function fullReadCounts(askedAt: number, held: { count: number; epoch: number }): boolean {
+  return held.count === 0 || askedAt === held.epoch;
+}
+
 /** After a market read: is the calendar in hand worth reading again (it is missing, or the schedule has been switched)? */
 export function needsCalendarRead(market: { schedule?: string | null } | null, held: { count: number; schedule: string | null }): boolean {
   if (!market) return false;

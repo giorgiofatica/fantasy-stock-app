@@ -14,7 +14,7 @@ import { SEAM_ON } from './game/devSeam';
 import { pickLeagueFixture } from './game/devSeamGate';
 import { useCaptureAction } from './money/captureScript';
 import { createMarketWatch, serverNow, type MarketTicket } from './market/marketWatch';
-import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead, rereadCounts } from './market/calendarRead';
+import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead, rereadCounts, fullReadCounts } from './market/calendarRead';
 import { HOURS_KNOB } from './market/hoursKnob';
 import { sameMarketFacts, sheetForMarket } from './market/marketFacts';
 
@@ -438,6 +438,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
     if (read.missing > 0) console.warn(`[leagues] ${read.missing} of your leagues didn't come back from the read`);
 
     const list = read.leagues;
+    const calendarAskedAt = calendarHeld.current.epoch;
     const [facts, stored] = await Promise.all([fetchSheetFacts(userId, list, watch.begin()), readStoredActiveLeague(userId)]);
     if (stale()) return;
     const { sheet } = facts;
@@ -446,7 +447,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
     setSheetLeagues(sheet);
     setHomeSummaryByLeague(facts.summaryByLeague);
     // The calendar first: the market row's publish checks what is held.
-    applyCalendar(facts.calendar);
+    if (fullReadCounts(calendarAskedAt, calendarHeld.current)) applyCalendar(facts.calendar);
     facts.settleMarket();
 
     // In-session choice first, then the persisted one, then the first live

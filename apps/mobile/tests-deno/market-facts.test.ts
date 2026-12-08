@@ -2,7 +2,7 @@
 // market row without a reload of every league fact.
 import { assert, assertEquals, assertStrictEquals } from 'jsr:@std/assert';
 
-import { CALENDAR_LOOKBACK_DAYS, calendarSince, needsCalendarRead, parseCalendarReply, rereadCounts } from '../lib/market/calendarRead.ts';
+import { CALENDAR_LOOKBACK_DAYS, calendarSince, needsCalendarRead, parseCalendarReply, rereadCounts, fullReadCounts } from '../lib/market/calendarRead.ts';
 import { sameMarketFacts, sheetForMarket } from '../lib/market/marketFacts.ts';
 
 const row = (d: string, over: Record<string, unknown> = {}) => ({
@@ -142,4 +142,16 @@ Deno.test('a calendar re-read counts only if it answered and nothing has overtak
   assert(context.includes('if (rereadCounts(read, epoch, calendarHeld.current.epoch)) applyCalendar(read);'));
   // Both things that overtake a re-read move the epoch.
   assertEquals(context.split('epoch: calendarHeld.current.epoch + 1').length - 1, 2);
+});
+
+// Copilot on #701: the full league read (a pull to refresh) put its calendar on top of one the watch had read while it was away.
+Deno.test('the full league read\'s calendar gives way to one applied while it was in flight', () => {
+  assert(fullReadCounts(3, { count: 340, epoch: 3 }), 'nothing came in between');
+  assert(!fullReadCounts(3, { count: 340, epoch: 4 }), 'a re-read landed first: it stays');
+  assert(fullReadCounts(3, { count: 0, epoch: 4 }), 'nothing is held: any answer is better');
+  const context = Deno.readTextFileSync(new URL('../lib/LeagueContext.tsx', import.meta.url));
+  const taken = context.indexOf('const calendarAskedAt = calendarHeld.current.epoch;');
+  const asked = context.indexOf('fetchSheetFacts(userId, list, watch.begin())');
+  assert(taken > 0 && taken < asked, 'taken before the read');
+  assert(context.includes('if (fullReadCounts(calendarAskedAt, calendarHeld.current)) applyCalendar(facts.calendar);'));
 });
