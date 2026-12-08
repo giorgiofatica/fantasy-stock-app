@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "98f0fb40e54c568c6bfdaeadfea08d12091bdb08",
-    "commitShort": "98f0fb40",
+    "commit": "fe2cdd82a09f43e440580abfbd568e5ec79844e4",
+    "commitShort": "fe2cdd82",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/hours-app-ws4",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-07T22:03:12Z",
-    "sourceHash": "sha256:22ff613b044c005c3f32d96793c1471471b1cf7d1d6915f474ee652d2ed2a3af",
+    "timestamp": "2026-12-08T10:05:57Z",
+    "sourceHash": "sha256:98243c2807e56942387f7efd1b63324cfa56bfc6dc76bfa7c59fd115e21ab001",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 97.5,
-    "ageDays": 4.1,
+    "ageHours": 109.6,
+    "ageDays": 4.6,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
@@ -29069,7 +29069,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
       ],
       "via": [
         "useRosterData"
@@ -29087,7 +29087,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
       ],
       "via": [
         "useRosterData"
@@ -29105,7 +29105,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
       ],
       "via": [
         "useRosterData"
@@ -29123,7 +29123,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
       ],
       "via": [
         "useRosterData"
@@ -33159,10 +33159,10 @@
       "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:127 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> trades.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> categories.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> drafts.select (via useRosterData)",
       "apps/mobile/components/money/PortfolioScreen.tsx:115 -> league_draft_slots.select (via useRosterData)",
