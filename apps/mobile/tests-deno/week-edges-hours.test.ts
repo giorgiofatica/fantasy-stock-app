@@ -134,6 +134,10 @@ Deno.test('the key holds still while the week does, and tells no week from an un
   const inWeek = [at('2026-12-13', '21:01'), at('2026-12-14', '12:00'), at('2026-12-16', '23:00'), at('2026-12-19', '12:00')];
   assertEquals(new Set(inWeek.map((t) => weekWindowKey(scoredWeekAt(new Date(t), extended)))).size, 1);
   assert(weekWindowKey(null) !== weekWindowKey({ weekStart: null, weekEnd: null }));
+  // Either edge alone changes it: a start that could not be judged and then can, with the same close, is a new answer.
+  const week = { weekStart: at('2026-12-13', '21:00'), weekEnd: at('2026-12-18', '20:00') };
+  assert(weekWindowKey(week) !== weekWindowKey({ ...week, weekStart: null }));
+  assert(weekWindowKey(week) !== weekWindowKey({ ...week, weekEnd: null }));
 });
 
 Deno.test('wiring: the team view judges its week on every render, on the server\'s clock, and holds it only by its edges', () => {
