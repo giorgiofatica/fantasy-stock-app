@@ -3023,8 +3023,29 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         2:00 AM to Sat 1:00 AM GMT", so there the week starts on Monday and the picture
         looks the same in A and in B, and ends a day before the words do. This pick
         covers only the Sunday start. The Saturday end is its own question, asked next.
-      - **Not decided:** a phone far enough east that the week starts on Tuesday (Sydney
-        on today's hours). Not drawn, not asked.
+    - **Where the week ends on Saturday, the picture ends with early Saturday (B)**
+      (2026-12-08; typed in the Planner's chat on the Design Lead's board
+      `#call-week-picture-end`, two whole phones side by side, a London phone on the
+      longer hours: "so then if you are in london (even though for now its US only), then
+      it would be mon to sat. it just needs to reflect the week window"). On that phone
+      the line reads "Your week runs Mon 2:00 AM to Sat 1:00 AM GMT." B: a shorter "Sat"
+      piece after Friday. A (the picture ends on Friday) was not picked. The Design Lead
+      and the Planner recommended B. One new label, approved with the pick: "Sat".
+      - How he came to it: he first wrote "im confused, i thought the week was sunday
+        afternoon to friday afternoon. please be clear about the new trading hours and
+        window", and was shown the one week on three clocks: it opens Sunday 9:00 PM
+        Eastern (6:00 PM Pacific, Monday 2:00 AM London) and closes Friday 8:00 PM Eastern
+        (5:00 PM Pacific, Saturday 1:00 AM London). The week is the same; only the day a
+        phone prints differs, because times follow the phone's zone.
+      - **His rule, in his words: "it just needs to reflect the week window".** The
+        picture shows the days the week line prints on that phone.
+      - For the build: "Sun" shows when the first day printed is Sunday, "Sat" when the
+        last day printed is Saturday, both in the phone's own zone, from the times the
+        server gives. On the longer hours the two never show together.
+      - His aside, a fact for planning: the app is for the United States only for now.
+    - **Not drawn:** a phone far enough east that the week starts on Tuesday (Sydney on
+      today's hours). By his words the picture would follow the week window there too;
+      that is the Planner's reading, and no drawing of it has been shown to him.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
