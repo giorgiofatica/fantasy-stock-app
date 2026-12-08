@@ -38,7 +38,7 @@ import {
   type WalkthroughScreen,
   type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
-import type { HeldLine } from '@/lib/game/weekLine';
+import { heldLineProps, type HeldLine } from '@/lib/game/weekLine';
 import { keepTime } from '@/lib/game/keepDots';
 
 // The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
@@ -181,7 +181,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           return (
             <View key={i} style={styles.pageStack}>
               {w.lines.map((line) => (
-                <Text key={line} variant="body" selectable={false} style={held ? styles.held : undefined} accessibilityElementsHidden={held} importantForAccessibility={held ? 'no-hide-descendants' : 'auto'} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
+                <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
               ))}
               <WalkthroughPicture picture={w.picture} />
             </View>
@@ -339,7 +339,6 @@ function PageDots({ page, total, onTurn, dotColor, offColor }: { page: number; t
 }
 
 const styles = StyleSheet.create({
-  held: { opacity: 0 },
   infoHit: {
     width: 44,
     height: 44,

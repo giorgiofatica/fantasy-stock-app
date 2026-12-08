@@ -2,7 +2,7 @@
 // market row without a reload of every league fact.
 import { assert, assertEquals, assertStrictEquals } from 'jsr:@std/assert';
 
-import { CALENDAR_LOOKBACK_DAYS, calendarSince, needsCalendarRead, parseCalendarReply } from '../lib/market/calendarRead.ts';
+import { CALENDAR_LOOKBACK_DAYS, calendarSince, needsCalendarRead, parseCalendarReply, rereadCounts } from '../lib/market/calendarRead.ts';
 import { sameMarketFacts, sheetForMarket } from '../lib/market/marketFacts.ts';
 
 const row = (d: string, over: Record<string, unknown> = {}) => ({
@@ -129,4 +129,17 @@ Deno.test('Home reads the server clock, and a read overtaken by the open or the 
   assert(hook.includes('const now = serverNow(market);'));
   assert(hook.includes('bars, marketCalendar, now };'));
   assert(hook.includes('if (seq < shownSeqRef.current) return;') && hook.includes('shownSeqRef.current = seq;'));
+});
+
+// The watch re-reads the calendar behind the screen. `epoch` moves when a newer read is applied and at sign-out.
+Deno.test('a calendar re-read counts only if it answered and nothing has overtaken it', () => {
+  const read = { sessions: [], schedule: 'regular' };
+  assert(rereadCounts(read, 3, 3));
+  assert(!rereadCounts(read, 3, 4), 'a newer calendar, or a sign-out, came first');
+  assert(!rereadCounts(null, 3, 3), 'a failed re-read keeps what is held');
+  const context = Deno.readTextFileSync(new URL('../lib/LeagueContext.tsx', import.meta.url));
+  assert(context.includes('const { epoch } = calendarHeld.current;\n'), 'taken before the read');
+  assert(context.includes('if (rereadCounts(read, epoch, calendarHeld.current.epoch)) applyCalendar(read);'));
+  // Both things that overtake a re-read move the epoch.
+  assertEquals(context.split('epoch: calendarHeld.current.epoch + 1').length - 1, 2);
 });

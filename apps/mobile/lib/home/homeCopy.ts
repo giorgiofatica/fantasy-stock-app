@@ -118,6 +118,11 @@ export function marketResumesAt(resumesAtIso: string | null, zone: string): stri
 export const SCORING_CHIP = 'Scoring…'; // board
 export const SCORING_MESSAGE = "Results post a few minutes after Friday's close."; // board
 
+/** The week card's line where it shows no score: the caller's; none at all for null; the Friday message only when none was given. */
+export function cardMessage(given: string | null | undefined): string | null {
+  return given === undefined ? SCORING_MESSAGE : given;
+}
+
 // ── State 4: week final, scored — NOT on the board. new-flagged. ───────────
 export const SCORED_CHIP = 'Final'; // giorgio (approved 2026-10-04)
 export function scoredResultLine(result: WeekResult, week: number, opponentName?: string): string {

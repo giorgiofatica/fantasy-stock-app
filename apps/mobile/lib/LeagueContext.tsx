@@ -14,7 +14,7 @@ import { SEAM_ON } from './game/devSeam';
 import { pickLeagueFixture } from './game/devSeamGate';
 import { useCaptureAction } from './money/captureScript';
 import { createMarketWatch, serverNow, type MarketTicket } from './market/marketWatch';
-import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead } from './market/calendarRead';
+import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead, rereadCounts } from './market/calendarRead';
 import { HOURS_KNOB } from './market/hoursKnob';
 import { sameMarketFacts, sheetForMarket } from './market/marketFacts';
 
@@ -317,7 +317,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
         const { epoch } = calendarHeld.current;
         // A failed re-read keeps what is held; the next market read asks again.
         void readCalendar().then((read) => {
-          if (read && epoch === calendarHeld.current.epoch) applyCalendar(read);
+          if (rereadCounts(read, epoch, calendarHeld.current.epoch)) applyCalendar(read);
         });
       },
       now: Date.now,

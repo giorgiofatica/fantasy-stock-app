@@ -52,6 +52,11 @@ export function parseCalendarReply(reply: { data: unknown; error: unknown; count
   return { sessions, schedule };
 }
 
+/** Does a re-read asked for at epoch `askedAt` still count? Not if it failed, nor if a newer calendar or a sign-out came first. */
+export function rereadCounts(read: CalendarRead | null, askedAt: number, heldNow: number): read is CalendarRead {
+  return !!read && askedAt === heldNow;
+}
+
 /** After a market read: is the calendar in hand worth reading again (it is missing, or the schedule has been switched)? */
 export function needsCalendarRead(market: { schedule?: string | null } | null, held: { count: number; schedule: string | null }): boolean {
   if (!market) return false;

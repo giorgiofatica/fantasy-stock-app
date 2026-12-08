@@ -2,10 +2,10 @@
 // week's first opening and last close as the server gives them, in the phone's zone. No day or time is typed in the app.
 import { assert, assertEquals } from 'jsr:@std/assert';
 
-import { matchupWeekLine } from '../lib/game/weekLine.ts';
+import { heldLineProps, matchupWeekLine } from '../lib/game/weekLine.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { buildHomeViewModel } from '../lib/home/buildHomeViewModel.ts';
-import { scoringStartsLine } from '../lib/home/homeCopy.ts';
+import { cardMessage, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
 import { playoffRoundLabelForWeek } from '../lib/playoffs.ts';
 import { BEST_PERFORMANCE_WINS } from '../lib/shell/firstTimeTipPolicy.ts';
 import { formatLocalSpan } from '../lib/time/localTime.ts';
@@ -156,4 +156,23 @@ Deno.test('the times never break inside themselves (the W4 checklist, "Wrapping 
   assert(popup.includes('{keepTime(line)}') && popup.includes("lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}"));
   const card = src('components/home/ThisWeekCard.tsx');
   assert(card.includes('{keepTime(message)}') && card.includes("lineBreakStrategyIOS={preSeason ? 'push-out' : undefined}"));
+});
+
+// Both of these were right in the code and guarded by nothing (the Orchestrator's mutants, 2026-12-08).
+Deno.test('the card\'s one line: no line is NOT the Friday message (week 1\'s opening unread before the season)', () => {
+  assertEquals(cardMessage(undefined), SCORING_MESSAGE, 'a week being scored gives none of its own');
+  assertEquals(cardMessage(null), null, 'no line at all');
+  assertEquals(cardMessage('Scoring starts Sun 6:00 PM PT.'), 'Scoring starts Sun 6:00 PM PT.');
+  const card = Deno.readTextFileSync(new URL('../components/home/ThisWeekCard.tsx', import.meta.url));
+  assert(card.includes('const message = cardMessage(scoringMessage);'));
+  const code = card.split('\n').filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join('\n');
+  assert(!code.includes('SCORING_MESSAGE'), 'the card chooses no message of its own');
+});
+
+Deno.test('a line still waiting for its times is unseen AND unspoken; a read one is neither', () => {
+  assertEquals(heldLineProps(true), { style: { opacity: 0 }, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
+  assertEquals(heldLineProps(false), { style: undefined, accessibilityElementsHidden: false, importantForAccessibility: 'auto' });
+  const popup = Deno.readTextFileSync(new URL('../components/game/InfoPopup.tsx', import.meta.url));
+  assert(popup.includes('const held = !!(week?.held && w.picture === \'week\');'));
+  assert(popup.includes('<Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS='), 'nothing after the spread but the line break');
 });

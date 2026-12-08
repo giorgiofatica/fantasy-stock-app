@@ -27,3 +27,10 @@ export function matchupWeekLine(input: {
   const span = week?.weekStart && week.weekEnd ? formatLocalSpan(week.weekStart, week.weekEnd, zone) : null;
   return { text: weekWindowLine(span), held: false };
 }
+
+/** A held line keeps its height and is neither seen nor spoken: the Text props that say so. */
+export function heldLineProps(held: boolean) {
+  return held
+    ? { style: { opacity: 0 }, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' as const }
+    : { style: undefined, accessibilityElementsHidden: false, importantForAccessibility: 'auto' as const };
+}
