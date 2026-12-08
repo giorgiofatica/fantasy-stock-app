@@ -7,6 +7,7 @@
 // Decided 2026-12-08: B ("B since it opens on sunday").
 // The same file holds the follow-up, #call-week-picture-end: a London phone prints "Mon 2:00 AM to Sat 1:00 AM GMT", so there the
 // words end on Saturday. A ends on Friday; B adds a short "Sat" piece, drawn only when the line's own last day is Saturday.
+// Decided 2026-12-08: B ("it just needs to reflect the week window").
 // On today's hours both are the same picture. No new sentence; B adds the label "Sun". Review notes sit under the phones.
 (function () {
   const { Icon, ICON } = window.KSKit;
@@ -130,7 +131,7 @@
       </section>
     );
   }
-  // For the build: the Sunday piece follows the day the line itself prints (the phone's zone), never a typed schedule.
+  // For the build: both pieces follow the days the line itself prints (the phone's zone), never a typed schedule.
   window.KSWeekPicture = () => null;
   window.KSWeekPictureArchived = () => <CallWeekPicture archived decidedNote={<><b>Decided (2026-12-08):</b> “B since it opens on sunday”: the shorter “Sun” piece before Monday, shown when the first day the line prints is Sunday, in the phone’s own time zone. The label “Sun” is approved with it. A (Monday to Friday) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
 
@@ -164,5 +165,6 @@
       </section>
     );
   }
-  window.KSWeekPictureEnd = () => <CallWeekPictureEnd />;
+  window.KSWeekPictureEnd = () => null;
+  window.KSWeekPictureEndArchived = () => <CallWeekPictureEnd archived decidedNote={<><b>Decided (2026-12-08):</b> B, in your words: “so then if you are in london (even though for now its US only), then it would be mon to sat. it just needs to reflect the week window”. The shorter “Sat” piece after Friday, shown when the last day the line prints is Saturday, in the phone’s own time zone. The label “Sat” is approved with it. A (ends on Friday) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();

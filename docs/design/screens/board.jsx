@@ -396,7 +396,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-week-picture-end', 'The week picture on a London phone', () => window.KSWeekPictureEnd],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -408,6 +407,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
     { id: 'call-week-picture', title: 'The week picture when the week starts on Sunday', decision: '"B since it opens on sunday": a shorter "Sun" piece before Monday, when the first day the line prints is Sunday. A (Monday to Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureArchived },
     { id: 'call-hours-quotes', title: 'A price worked out from quotes', decision: '"A": no label; it looks like any live price. "From live buy and sell quotes" not approved. B (a label) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursQuotesArchived },
     { id: 'call-hours-waiting', title: 'A stock waiting for a price at night', decision: '"A": at the price, "Last trade 12:58 PM PT"; "Buying waits for a live price." under the button; the raced-tap refusal "WDFC has no live price right now." All approved as drawn. B (at the button) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursWaitingArchived },
