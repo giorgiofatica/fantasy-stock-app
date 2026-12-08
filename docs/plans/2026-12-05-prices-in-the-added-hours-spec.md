@@ -89,16 +89,41 @@ free plan are 8:00 PM to 4:00 AM Eastern, for heavily traded stocks only. Whethe
 enough to make the switch, or whether it waits for the full-market feed, is his to decide.
 It is part of choosing the day of the switch and is asked with it, not before.
 
-**The daily bar, from the 5:02 PM run** (one day, six stocks; a pointer, not a proof). An
-hour after the close `delayed_sip`'s daily bar for the day closed at a price its own later
-trades had left (AAPL: bar 349.46, trades at 4:47 PM 349.05), so it was not following
-after-hours prints. `iex`'s daily bar closed 1 to 22 cents from it. For five stocks that
-is `iex`'s own last regular print. For MSFT the `iex` bar's close, 458.79, is the price of
-an `iex` trade at 4:32 PM, 22 cents above `delayed_sip`'s 458.57: either a coincidence or
-the `iex` bar counting an after-hours print. `check-claims-open-price.mjs --close` for
-2026-12-07 is the check that says which; it is the Orchestrator's, and scoring reads this
-bar. For `closes` (section 3), `delayed_sip`'s daily bar is the candidate for the official
-close: free, every exchange, and its 15 minutes do not matter for a close.
+**The daily bar.** Two things were looked at, and they are different bars.
+
+*What scoring and claims read: the `iex` daily bar.* His run of
+`check-claims-open-price.mjs` on Tue 2026-12-08 (10:04 to 10:06 London; ten large stocks,
+`iex`, three dates each; outputs in `local/daily-bar-1207-open.txt` and
+`local/daily-bar-1207-close.txt`):
+- **Open** (11-18, 12-04, 12-07): 30 of 30 daily opens equal the open of the 9:30 AM bar.
+  One (GOOGL, 11-18) is ambiguous, an earlier bar having the same price. On 12-07, the
+  first day after the exchanges' start, all ten are the regular open and none is ambiguous.
+- **Close** (11-17, 12-04, 12-07): 29 of 30 daily closes equal the close of the last
+  regular bar. The strong test is NVDA on 11-17, which moved after hours on earnings: its
+  daily close is 155.49, the last regular bar, while its last after-hours trade was 158.30.
+  The after-hours move was not picked up.
+- **The one exception:** KO on 11-17, daily close 98.80, last regular bar 98.81, and 98.80
+  is a trade stamped in the 4:00 PM minute. One cent. The Orchestrator's reading, not
+  proven: a closing trade that landed just after 4:00:00 PM. AAPL and GOOGL on 12-04 also
+  had trades in that minute and their daily closes did not take them. The script's own
+  verdict line reads "took an AFTER-HOURS print" because of KO alone; it is not to be
+  quoted without this.
+- **MSFT on 12-07**, which the 5:02 PM price-age run had raised (its `iex` daily close,
+  458.79, was also the price of a 4:32 PM trade): the 3:59 PM bar closed at 458.79 too. The
+  daily close is the regular close; the later trade was at the same price. Marked
+  ambiguous by the script, and no longer a question.
+- **So:** nothing changes before the scoring of Fri 2026-12-11. Limits: one session since
+  the exchanges' start, ten large stocks, `iex` only.
+
+*A candidate for the official close: the `delayed_sip` daily bar.* From the 5:02 PM run
+(one day, six stocks; a pointer, not a proof): an hour after the close it closed at a
+price its own later trades had left (AAPL: bar 349.46, trades at 4:47 PM 349.05), so it
+was not following after-hours prints. `iex`'s daily bar closed 1 to 22 cents from it: the
+two are different markets' last prints, `iex` one small exchange and `delayed_sip` every
+exchange. For `closes` (section 3) `delayed_sip`'s daily bar is the candidate: free, every
+exchange, and its 15 minutes do not matter for a close. The check above says nothing
+about which source should supply the official close on the longer hours; that is decided
+here, with the server work, and is still open.
 
 ## 3. What the app receives (settled)
 
