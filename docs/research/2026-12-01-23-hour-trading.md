@@ -9,6 +9,8 @@ Requested by the Orchestrator (relaying Giorgio, with four additions from the Pl
 
 Marks: **Fact** = a source says it. **Inference** = my reading. **Not found** = I looked and did not find it (not proof it does not exist).
 
+**Update 2026-12-07:** the start held. Overnight trading began on 2026-12-06, per press ([Reuters via Yahoo](https://finance.yahoo.com/markets/stocks/articles/us-stocks-begin-23-hour-023034810.html), [Euronews](https://www.euronews.com/2026/12/07/us-stock-exchanges-take-major-step-toward-around-the-clock-trading), read 2026-12-07 by a reader subagent); no exchange or SIP go-live notice was read. What this report says about the start being unconfirmed is as of its own date.
+
 ## Short answer
 
 1. **Giorgio's premise is mostly right, with two corrections.** Overnight trading on US exchanges starts **Sunday 2026-12-06, 9:00 PM ET**, with a **one-hour pause 8:00-9:00 PM ET Monday to Thursday** and a weekend break from Friday 8:00 PM to Sunday 9:00 PM. But (a) of the NYSE group **only NYSE Arca** is extending; NYSE itself, NYSE American, NYSE Texas and NYSE National keep their hours. Nasdaq is extending (plus Cboe EDGX, MEMX and 24X, per Alpaca). (b) The start is **conditional**: the consolidated data feeds (SIPs) and Nasdaq's own readiness filing must clear first, and I found no confirmation of either as of 12-01.
