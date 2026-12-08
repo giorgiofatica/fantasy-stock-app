@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "fe2cdd82a09f43e440580abfbd568e5ec79844e4",
-    "commitShort": "fe2cdd82",
+    "commit": "78be2a111ccc12486f7558c1ec4393682eede376",
+    "commitShort": "78be2a11",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/hours-app-ws4",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-08T10:05:57Z",
+    "timestamp": "2026-12-08T10:15:43Z",
     "sourceHash": "sha256:98243c2807e56942387f7efd1b63324cfa56bfc6dc76bfa7c59fd115e21ab001",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 109.6,
+    "ageHours": 109.7,
     "ageDays": 4.6,
     "staleAfterDays": 14,
     "stale": false,
