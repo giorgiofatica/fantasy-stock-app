@@ -3051,10 +3051,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       the two picks above are two cases of one rule, not two exceptions: the picture
       shows the days the week window covers in the phone's own zone, worked out from the
       times the server gives, never typed.
-    - **Not drawn:** a phone far enough east that the week starts on Tuesday (Sydney on
-      today's hours). His rule covers it: the picture follows the local days there too.
-      How those pieces are drawn is the Design Lead's, and no drawing of it has been
-      shown to him. The app is for the United States only for now, so it can wait.
+    - **A week that starts on Tuesday** (the Design Lead's call under his rule,
+      2026-12-08; not a pick of his, and told to him the same day so he can object). It
+      is not only a far-east case: on today's hours a league in the United States prints
+      "Tue 6:30 AM to Fri 1:00 PM PT" in a week whose Monday is a market holiday, so
+      build 18 can show it. How it looks: one column for each day from the first day
+      printed to the last, weekdays full width, Saturday and Sunday shorter. That week
+      shows Tuesday to Friday, four columns, with no new shape and no new label. The
+      Design Lead checks a still of it at the gate.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
