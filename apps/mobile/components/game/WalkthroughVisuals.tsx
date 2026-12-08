@@ -92,8 +92,7 @@ function ClaimFills() {
 export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) {
   const { colors } = useTheme();
   const plus = <Dot bg={colors.accent} ink={colors.onAccent} glyph="+" />;
-  // A claim's "+" is the amber one (the claims app's own colour is not on main yet; the warn tone is its stand-in).
-  const claimPlus = <Dot bg={colors.warnText} ink={colors.surface} glyph="+" />;
+  const claimPlus = <Dot bg={colors.claim} ink={colors.onClaim} glyph="+" />;
   const minus = <Dot bg={colors.lossFill} ink={colors.onYou} glyph="−" />;
   const num = (n: string) => <Dot bg={colors.inset} ink={colors.text} glyph={n} />;
   const price = <V bold>$187.20</V>;

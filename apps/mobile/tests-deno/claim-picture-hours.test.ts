@@ -46,3 +46,11 @@ Deno.test('wiring: the picture reads the calendar and types no time; unknown lea
   assertEquals((src.match(/right=\{<ClaimFills \/>\}/g) ?? []).length, 2);
   assert(!/\d{1,2}:\d{2} [AP]M/.test(src), 'no typed clock time');
 });
+
+// Design Lead, 2026-12-08: the picture drew the claim's "+" in the warning tone, from before the app had a claim colour.
+Deno.test('the picture\'s "+" is the claim colour, as the "+" on the Stocks list is (claim and drop pictures share it)', () => {
+  const src = Deno.readTextFileSync(new URL('../components/game/WalkthroughVisuals.tsx', import.meta.url));
+  assert(src.includes('const claimPlus = <Dot bg={colors.claim} ink={colors.onClaim} glyph="+" />;'));
+  assert(!src.includes('warnText'), 'no stand-in tone left');
+  assertEquals((src.match(/lead=\{claimPlus\}/g) ?? []).length, 3, 'two claim rows and the drop picture\'s add');
+});
