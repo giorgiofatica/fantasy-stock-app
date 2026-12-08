@@ -6,5 +6,8 @@ const fixture = parseHoursFixture(raw);
 const launchedAt = Date.now();
 
 export const HOURS_KNOB = fixture
-  ? { calendar: hoursFixtureCalendar(fixture), read: () => Promise.resolve(hoursFixtureRow(fixture, Date.now() - launchedAt)) }
+  ? {
+      calendar: fixture.calendarFails ? null : hoursFixtureCalendar(fixture),
+      read: () => Promise.resolve(hoursFixtureRow(fixture, Date.now() - launchedAt)),
+    }
   : null;

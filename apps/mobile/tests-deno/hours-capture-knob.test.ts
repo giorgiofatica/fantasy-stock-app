@@ -14,6 +14,15 @@ Deno.test('the knob reads "schedule@instant", and nothing else', () => {
   for (const bad of [undefined, '', 'extended', 'night@2026-09-20T20:59:00Z', 'regular@soon']) assertEquals(parseHoursFixture(bad), null, String(bad));
 });
 
+Deno.test('"unread@instant": today\'s hours with a calendar read that FAILS, so the stills can show unknown times', () => {
+  const unread = parseHoursFixture('unread@2026-09-23T12:00:00-04:00')!;
+  assertEquals(unread, { schedule: 'regular', atMs: Date.parse('2026-09-23T16:00:00Z'), calendarFails: true });
+  assertEquals(hoursFixtureRow(unread, 0).status, 'open', 'the market row still answers');
+  const knob = Deno.readTextFileSync(new URL('../lib/market/hoursKnob.ts', import.meta.url));
+  // A failed read is null, the shape parseCalendarReply gives: no half calendar, nothing forced in a screen.
+  assert(knob.includes('calendar: fixture.calendarFails ? null : hoursFixtureCalendar(fixture),'));
+});
+
 Deno.test('its calendar and row: Sunday evening opens Monday under the longer hours, 9:30 under today\'s', () => {
   const extended = parseHoursFixture('extended@2026-09-20T20:59:00-04:00')!;
   const read = hoursFixtureCalendar(extended);

@@ -1,19 +1,24 @@
 /**
  * DEV captures only (lib/market/hoursKnob.ts gates it): a stand-in for the server's two market reads, so a simulator can show the
  * longer hours and a screen changing by itself at an open or a close. "schedule@instant": the app's market clock starts at that
- * instant when it launches. Mondays to Fridays, no holidays. Pure.
+ * instant when it launches. Mondays to Fridays, no holidays. "unread@instant" is today's hours with the calendar read failing,
+ * for the stills of unknown times. Pure.
  */
 import { etWallClockToUtcIso, standardWeekSessions, type MarketCalendarSession } from '../time/marketWeek';
 
 export interface HoursFixture {
   schedule: 'regular' | 'extended';
   atMs: number;
+  /** The market row answers; the calendar read fails. */
+  calendarFails?: true;
 }
 
 export function parseHoursFixture(raw: string | null | undefined): HoursFixture | null {
   const [schedule, instant] = (raw ?? '').split('@');
   const atMs = Date.parse(instant ?? '');
-  return (schedule === 'regular' || schedule === 'extended') && Number.isFinite(atMs) ? { schedule, atMs } : null;
+  if (!Number.isFinite(atMs)) return null;
+  if (schedule === 'unread') return { schedule: 'regular', atMs, calendarFails: true };
+  return schedule === 'regular' || schedule === 'extended' ? { schedule, atMs } : null;
 }
 
 const DAY_MS = 86_400_000;
