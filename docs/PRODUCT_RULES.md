@@ -3043,9 +3043,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         last day printed is Saturday, both in the phone's own zone, from the times the
         server gives. On the longer hours the two never show together.
       - His aside, a fact for planning: the app is for the United States only for now.
+    - **The rule is general: the picture follows the phone's local time** (2026-12-08,
+      minutes later, typed in the Planner's chat after the two picks were read back to
+      him: "if im in a place where it would mon to sat then it shows that, if im in a
+      place where the timezone amkes it sun to friday then that. it needs to be dynamic
+      to reflect the correct time depending on where you are in that local time"). So
+      the two picks above are two cases of one rule, not two exceptions: the picture
+      shows the days the week window covers in the phone's own zone, worked out from the
+      times the server gives, never typed.
     - **Not drawn:** a phone far enough east that the week starts on Tuesday (Sydney on
-      today's hours). By his words the picture would follow the week window there too;
-      that is the Planner's reading, and no drawing of it has been shown to him.
+      today's hours). His rule covers it: the picture follows the local days there too.
+      How those pieces are drawn is the Design Lead's, and no drawing of it has been
+      shown to him. The app is for the United States only for now, so it can wait.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
