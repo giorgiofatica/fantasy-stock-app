@@ -3006,6 +3006,59 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       times in the phone's own zone). The picture's typed "fills Mon 9:30 AM ET" becomes
       the same next-open label the app's other lines use, before build 18 is submitted.
       No new words. Listed in the hours plan, workstream 4.
+    - **On the longer hours the week picture starts with Sunday evening (B)** (2026-12-08;
+      typed in the Planner's chat on the Design Lead's board `#call-week-picture`, two
+      whole phones side by side: "B since it opens on sunday"). The first page of the
+      Matchup walkthrough says "Your week runs Sun 6:00 PM to Fri 5:00 PM PT." (his A of
+      12-05) over the week picture approved on 12-01, five pieces, Monday to Friday. B: a
+      shorter "Sun" piece before Monday, so the picture starts on the day the words say.
+      A (the picture as it is, Monday to Friday) was not picked. The Design Lead and the
+      Planner recommended B. One new label in the picture, approved with the pick: "Sun".
+      No new sentence.
+      - For the build: the "Sun" piece shows when the first day printed in the line is
+        Sunday, in the phone's own zone. It follows the times the server gives; it is not
+        tied to a typed schedule. On today's hours the picture is Monday to Friday, as it
+        is now.
+      - Told to him with the question: on a phone in London the same line reads "Mon
+        2:00 AM to Sat 1:00 AM GMT", so there the week starts on Monday and the picture
+        looks the same in A and in B, and ends a day before the words do. This pick
+        covers only the Sunday start. The Saturday end is its own question, asked next.
+    - **Where the week ends on Saturday, the picture ends with early Saturday (B)**
+      (2026-12-08; typed in the Planner's chat on the Design Lead's board
+      `#call-week-picture-end`, two whole phones side by side, a London phone on the
+      longer hours: "so then if you are in london (even though for now its US only), then
+      it would be mon to sat. it just needs to reflect the week window"). On that phone
+      the line reads "Your week runs Mon 2:00 AM to Sat 1:00 AM GMT." B: a shorter "Sat"
+      piece after Friday. A (the picture ends on Friday) was not picked. The Design Lead
+      and the Planner recommended B. One new label, approved with the pick: "Sat".
+      - How he came to it: he first wrote "im confused, i thought the week was sunday
+        afternoon to friday afternoon. please be clear about the new trading hours and
+        window", and was shown the one week on three clocks: it opens Sunday 9:00 PM
+        Eastern (6:00 PM Pacific, Monday 2:00 AM London) and closes Friday 8:00 PM Eastern
+        (5:00 PM Pacific, Saturday 1:00 AM London). The week is the same; only the day a
+        phone prints differs, because times follow the phone's zone.
+      - **His rule, in his words: "it just needs to reflect the week window".** The
+        picture shows the days the week line prints on that phone.
+      - For the build: "Sun" shows when the first day printed is Sunday, "Sat" when the
+        last day printed is Saturday, both in the phone's own zone, from the times the
+        server gives. On the longer hours the two never show together.
+      - His aside, a fact for planning: the app is for the United States only for now.
+    - **The rule is general: the picture follows the phone's local time** (2026-12-08,
+      minutes later, typed in the Planner's chat after the two picks were read back to
+      him: "if im in a place where it would mon to sat then it shows that, if im in a
+      place where the timezone amkes it sun to friday then that. it needs to be dynamic
+      to reflect the correct time depending on where you are in that local time"). So
+      the two picks above are two cases of one rule, not two exceptions: the picture
+      shows the days the week window covers in the phone's own zone, worked out from the
+      times the server gives, never typed.
+    - **A week that starts on Tuesday** (the Design Lead's call under his rule,
+      2026-12-08; not a pick of his, and told to him the same day so he can object). It
+      is not only a far-east case: on today's hours a league in the United States prints
+      "Tue 6:30 AM to Fri 1:00 PM PT" in a week whose Monday is a market holiday, so
+      build 18 can show it. How it looks: one column for each day from the first day
+      printed to the last, weekdays full width, Saturday and Sunday shorter. That week
+      shows Tuesday to Friday, four columns, with no new shape and no new label. The
+      Design Lead checks a still of it at the gate.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
