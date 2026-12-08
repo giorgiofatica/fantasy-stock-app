@@ -20619,7 +20619,9 @@ window.KS_REFS = {
       </section>
     );
   }
-  // For the build: both pieces follow the days the line itself prints (the phone's zone), never a typed schedule.
+  // For the build, one rule (Giorgio, 2026-12-08: "it needs to be dynamic to reflect the correct time depending on where you are in
+  // that local time"): one column per day from the first day the line prints to the last, in the phone's zone. Mon to Fri are full
+  // width, Sat and Sun 0.7. So a holiday Monday on today's hours gives Tue to Fri (by the rule; not drawn here).
   window.KSWeekPicture = () => null;
   window.KSWeekPictureArchived = () => <CallWeekPicture archived decidedNote={<><b>Decided (2026-12-08):</b> “B since it opens on sunday”: the shorter “Sun” piece before Monday, shown when the first day the line prints is Sunday, in the phone’s own time zone. The label “Sun” is approved with it. A (Monday to Friday) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
 
@@ -20654,7 +20656,7 @@ window.KS_REFS = {
     );
   }
   window.KSWeekPictureEnd = () => null;
-  window.KSWeekPictureEndArchived = () => <CallWeekPictureEnd archived decidedNote={<><b>Decided (2026-12-08):</b> B, in your words: “so then if you are in london (even though for now its US only), then it would be mon to sat. it just needs to reflect the week window”. The shorter “Sat” piece after Friday, shown when the last day the line prints is Saturday, in the phone’s own time zone. The label “Sat” is approved with it. A (ends on Friday) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
+  window.KSWeekPictureEndArchived = () => <CallWeekPictureEnd archived decidedNote={<><b>Decided (2026-12-08):</b> B, in your words: “so then if you are in london (even though for now its US only), then it would be mon to sat. it just needs to reflect the week window”. The shorter “Sat” piece after Friday, shown when the last day the line prints is Saturday, in the phone’s own time zone. The label “Sat” is approved with it. A (ends on Friday) not picked. Then, as one rule for both: “if im in a place where it would mon to sat then it shows that, if im in a place where the timezone amkes it sun to friday then that. it needs to be dynamic to reflect the correct time depending on where you are in that local time”. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();
 
 </script>
