@@ -396,6 +396,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-week-picture', 'The week picture when the week starts on Sunday', () => window.KSWeekPicture],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -643,6 +644,7 @@
           {window.KSHoursToday ? <window.KSHoursToday /> : null}
           {window.KSHoursWaiting ? <window.KSHoursWaiting /> : null}
           {window.KSHoursQuotes ? <window.KSHoursQuotes /> : null}
+          {window.KSWeekPicture ? <window.KSWeekPicture /> : null}
           {window.KSWalkSell ? <window.KSWalkSell /> : null}
           {window.KSClaimsApp ? <window.KSClaimsApp /> : null}
           {window.KSClaimsShort ? <window.KSClaimsShort /> : null}

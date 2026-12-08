@@ -64,7 +64,8 @@
       case 'sell': return <Box><Line lead={minus} sym="AMGN" right={<b className="dr-num" style={{ fontSize: 14, color: 'var(--c-text)' }}>$187.20</b>} /></Box>;
       // No 1/2 numbers (the Planner, 12-01): the line covers the picture, so it is hidden from VoiceOver; ordering your own
       // claims is taught on Claims itself.
-      case 'claim': return <Box><Line lead={claimPlus} sym="AMGN" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /><Line lead={claimPlus} sym="SHOP" right={muted(<NW>fills Mon 9:30 AM ET</NW>)} /></Box>;
+      // The fill time is the app's own next opening in the phone's zone (the Planner, 12-05; hours WS4), drawn as his phone shows it.
+      case 'claim': return <Box><Line lead={claimPlus} sym="AMGN" right={muted(<NW>fills Mon 6:30 AM PT</NW>)} /><Line lead={claimPlus} sym="SHOP" right={muted(<NW>fills Mon 6:30 AM PT</NW>)} /></Box>;
       case 'drop': return <Box><Line lead={claimPlus} sym="AMGN" /><Line lead={minus} sym="DIS" /></Box>;
       case 'budget': return <Box><div style={{ height: 14, borderRadius: 7, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', overflow: 'hidden' }}><div style={{ width: '72%', height: '100%', background: 'var(--c-accent)' }} /></div><div style={{ display: 'flex', gap: 6 }}><Chip>AMGN</Chip><Chip>DIS</Chip><Chip>KO</Chip><Chip>PYPL</Chip></div></Box>;
       case 'tiers': return <Box><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><Chip>$0–$100</Chip><Chip tone="var(--c-accent-tint)">$100–$200 · AMGN</Chip><Chip>$200+</Chip></div></Box>;
