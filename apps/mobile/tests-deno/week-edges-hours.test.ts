@@ -102,6 +102,26 @@ Deno.test('a switch in the middle of a season: a week already played keeps the w
   assertEquals(weekWindowOfRow(live, [], now), { weekStart: live.week_start, weekEnd: live.week_end });
 });
 
+// Copilot on #701: in winter, after a holiday Monday, the REAL regular-hours cut is Tuesday 14:30Z to Friday 21:00Z, the very
+// instants the schedule writes as nominal. Read as "never cut", that played week was redrawn under the hours in force.
+Deno.test('a switch: a played holiday-Monday week keeps its cut, though its instants look nominal', () => {
+  const now = new Date(at('2027-03-06', '12:00'));
+  for (const tuesday of ['2027-01-19', '2027-02-16']) {
+    const row = { week_start: at(tuesday, '09:30'), week_end: at(dayAfter(tuesday, 3), '16:00') };
+    assert(isNominalWeekWindow(row.week_start, row.week_end), 'the instants alone cannot tell');
+    assertEquals(weekWindowOfRow(row, extended, now), { weekStart: row.week_start, weekEnd: row.week_end }, tuesday);
+    assertEquals(weekWindowOfRow(row, regular, now), { weekStart: row.week_start, weekEnd: row.week_end }, tuesday);
+  }
+  // A full week, and a holiday-Monday week still ahead, are drawn from the calendar as before.
+  const full = { week_start: '2027-02-09T14:30:00Z', week_end: '2027-02-12T21:00:00Z' };
+  assertEquals(weekWindowOfRow(full, extended, now), { weekStart: at('2027-02-07', '21:00'), weekEnd: at('2027-02-12', '20:00') });
+  const ahead = { week_start: at('2027-02-16', '09:30'), week_end: at('2027-02-19', '16:00') };
+  assertEquals(weekWindowOfRow(ahead, extended, new Date(at('2027-02-10', '12:00'))), { weekStart: at('2027-02-15', '21:00'), weekEnd: at('2027-02-19', '20:00') });
+  // A holiday Monday and an early Friday close: the nominal 21:00Z is not that Friday's close, so it was never a cut.
+  const early = extended.filter((s) => s.sessionDate !== '2027-02-19').concat({ ...extended.find((s) => s.sessionDate === '2027-02-19')!, closeEt: '13:00:00' });
+  assert(weekWindowOfRow(ahead, early, now).weekStart !== ahead.week_start);
+});
+
 Deno.test('who reads which: week edges take the window, charts and closes take the sessions', () => {
   const source = (p: string) => Deno.readTextFileSync(new URL(`../${p}`, import.meta.url));
   for (const f of ['app/matchup-week.tsx', 'components/game/MatchupRoster.tsx', 'components/money/PortfolioScreen.tsx', 'components/money/StockSheetBody.tsx', 'components/money/PlayerPortfolioScreen.tsx']) {

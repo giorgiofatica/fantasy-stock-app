@@ -211,6 +211,37 @@ Deno.test('a server that keeps answering the same stale row is backed off, not l
   assert(MIN_GAP_MS >= 1000);
 });
 
+// Copilot on #701: the row itself was published, so Home and the league sheet (which read `status`) stayed Live after the close.
+for (const [name, start] of [['close', MON_CLOSE - 10_000], ['opening', MON_OPEN - 10_000]] as const) {
+  Deno.test(`a row already past its own ${name} when it arrives is evidence of nothing: unknown, retried, then right`, async () => {
+    const r = rig(start);
+    const stuck = serverRow(r.server());
+    r.answerWith(() => ({ ...stuck, as_of: iso(r.server()) }));
+    await r.watch.reread();
+    assertEquals(r.last()?.status, stuck.status, 'still good');
+    await r.advance(12_000);
+    assertEquals(r.last()?.status, 'unknown');
+    assertEquals([r.last()?.session_close_at, r.last()?.next_open_at], [null, null]);
+    await r.advance(60_000);
+    assertEquals(r.last()?.status, 'unknown');
+    assertEquals(r.timers.size, 1, 'it keeps asking');
+    r.answerWith(null);
+    await r.advance(RETRY_MS[RETRY_MS.length - 1] + 1000);
+    assertEquals(r.last()?.status, name === 'close' ? 'closed' : 'open', 'recovers by itself');
+  });
+}
+
+Deno.test('a slow first read that lands after the close never shows Live, and asks again at once', async () => {
+  const r = rig(MON_CLOSE - 5000);
+  const slow = r.watch.begin();
+  const asked = serverRow(r.server());
+  await r.advance(20_000);
+  slow.settle({ ...asked, as_of: iso(r.server()) } as never);
+  assertEquals(r.last()?.status, 'unknown');
+  await r.advance(RETRY_MS[0] + 100);
+  assertEquals(r.last()?.status, 'closed');
+});
+
 Deno.test('the full league read feeds the same watch: its older market row never overwrites a newer one', async () => {
   const r = rig(MON_CLOSE - 60_000);
   const full = r.watch.begin(); // the full league read starts while open

@@ -13,7 +13,8 @@
  *
  * FAILURE. A failed read keeps a row that is still good. Once the row's boundary has passed it is evidence of nothing, so it
  * becomes 'unknown' (the gate reads "unavailable", Home reads closed): never open on a guess. Retries back off to one every five
- * minutes while the app is in front, and a server that keeps answering an already-passed boundary is backed off the same way.
+ * minutes while the app is in front. A row that ARRIVES already past its own boundary (a slow read, a server behind its own clock)
+ * is treated the same way: unknown, and asked for again with the same backoff.
  */
 
 export const BOUNDARY_MARGIN_MS = 1000;
@@ -89,7 +90,8 @@ export function createMarketWatch<R extends ClockRow>(io: MarketWatchIo<R>): Mar
   let issued = 0;
   let applied = 0;
   let failures = 0;
-  let unflipped = 0;
+  /** Answers in a row that were already past their own boundary. */
+  let arrivedPast = 0;
   let paused = false;
   let armed = false;
 
@@ -104,10 +106,10 @@ export function createMarketWatch<R extends ClockRow>(io: MarketWatchIo<R>): Mar
     if (paused) return;
     let wait: number | null = null;
     if (failures > 0) wait = retryDelay(failures);
+    else if (arrivedPast > 0) wait = retryDelay(arrivedPast);
     else {
       const at = boundaryMs(current);
       if (at !== null) wait = Math.min(MAX_WAIT_MS, Math.max(MIN_GAP_MS, at - serverNow(current, new Date(io.now())).getTime() + BOUNDARY_MARGIN_MS));
-      if (wait !== null && unflipped > 0) wait = Math.max(wait, retryDelay(unflipped));
     }
     if (wait === null) return;
     timer = io.setTimer(() => {
@@ -139,11 +141,11 @@ export function createMarketWatch<R extends ClockRow>(io: MarketWatchIo<R>): Mar
         if (!row) return failed();
         const next: WatchedRow<R> = { ...row, skew_ms: serverSkewMs(row.as_of, sentAt, receivedAtMs) };
         const at = boundaryMs(next);
-        const stillPast = at !== null && at === boundaryMs(current) && serverNow(next, new Date(io.now())).getTime() >= at;
-        unflipped = stillPast ? unflipped + 1 : 0;
+        const past = at !== null && serverNow(next, new Date(io.now())).getTime() >= at;
+        arrivedPast = past ? arrivedPast + 1 : 0;
         failures = 0;
-        current = next;
-        io.publish(next);
+        current = past ? unknownFrom(next) : next;
+        io.publish(current);
         schedule();
       },
     };
@@ -176,7 +178,7 @@ export function createMarketWatch<R extends ClockRow>(io: MarketWatchIo<R>): Mar
       armed = false;
       current = null;
       failures = 0;
-      unflipped = 0;
+      arrivedPast = 0;
       clear();
     },
   };

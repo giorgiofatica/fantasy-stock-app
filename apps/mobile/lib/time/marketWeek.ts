@@ -211,7 +211,8 @@ export function weekWindowKey(week: { weekStart: string | null; weekEnd: string 
 
 /**
  * Whether a stored matchups window is the NOMINAL one written at draft completion (_shared/schedule.ts weekWindow: Tuesday 14:30Z
- * to Friday 21:00Z), as the server's storedWindowIsNominal reads it. Those instants were never a cut.
+ * to Friday 21:00Z), as the server's storedWindowIsNominal reads it. The instants alone cannot say it was never a cut: see
+ * isRegularCut.
  */
 export function isNominalWeekWindow(startIso: string, endIso: string): boolean {
   const s = Date.parse(startIso);
@@ -220,6 +221,20 @@ export function isNominalWeekWindow(startIso: string, endIso: string): boolean {
   const start = new Date(s);
   const tuesday1430 = start.getUTCDay() === 2 && start.getUTCHours() === 14 && start.getUTCMinutes() === 30 && s % 60_000 === 0;
   return tuesday1430 && e - s === 3 * 86_400_000 + 6.5 * 3_600_000;
+}
+
+/**
+ * Whether a stored window is exactly its week's REGULAR sessions, first open to last close. In winter, after a holiday Monday,
+ * that is Tuesday 14:30Z to Friday 21:00Z: a real cut with the nominal window's instants. Read from open_et / close_et, which a
+ * change of hours never moves.
+ */
+function isRegularCut(row: { week_start: string; week_end: string }, sessions: readonly MarketCalendarSession[]): boolean {
+  const days = sessionsOfWeek(row.week_end, sessions);
+  if (days.length === 0) return false;
+  const last = days[days.length - 1];
+  const open = etWallClockToUtcIso(days[0].sessionDate, days[0].openEt);
+  const close = etWallClockToUtcIso(last.sessionDate, last.closeEt);
+  return !!open && !!close && Date.parse(open) === Date.parse(row.week_start) && Date.parse(close) === Date.parse(row.week_end);
 }
 
 /**
@@ -232,7 +247,8 @@ export function weekWindowOfRow(
   sessions: readonly MarketCalendarSession[],
   now: Date,
 ): { weekStart: string; weekEnd: string } {
-  if (Date.parse(row.week_end) <= now.getTime() && !isNominalWeekWindow(row.week_start, row.week_end)) {
+  const wasCut = !isNominalWeekWindow(row.week_start, row.week_end) || isRegularCut(row, sessions);
+  if (Date.parse(row.week_end) <= now.getTime() && wasCut) {
     return { weekStart: row.week_start, weekEnd: row.week_end };
   }
   const resolved = resolveWeekWindow(row.week_end, sessions);
