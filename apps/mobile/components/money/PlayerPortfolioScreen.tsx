@@ -47,7 +47,8 @@ import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { seasonEndCloses } from '@/lib/money/portfolioChart';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
-import { resolveWeekWindow, sessionsOfWeek, weekAnchor } from '@/lib/time/marketWeek';
+import { scoredWeekAt, sessionsOfWeek, weekWindowKey } from '@/lib/time/marketWeek';
+import { serverNow } from '@/lib/market/marketWatch';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { useCaptureAction } from '@/lib/money/captureScript';
@@ -132,7 +133,11 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
   const now = SEAM_ON && raw ? raw.now : new Date();
   const todayEt = etDateOf(now) ?? now.toISOString().slice(0, 10);
   const calendar = useMemo(() => raw?.marketCalendar ?? [], [raw]);
-  const scoredWeek = useMemo(() => resolveWeekWindow(weekAnchor(now, calendar), calendar), [calendar, todayEt]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A week opens on the server's instant, which on the longer hours is Sunday evening, with the ET date unchanged. So it is
+  // judged every render and the object is held until its edges change. A seam's raw.now is already on the server's clock.
+  const weekNow = SEAM_ON && raw ? raw.now : serverNow(market);
+  const judgedWeek = scoredWeekAt(weekNow, calendar);
+  const scoredWeek = useMemo(() => judgedWeek, [weekWindowKey(judgedWeek)]); // eslint-disable-line react-hooks/exhaustive-deps
   // Empty when the calendar did not answer: no session is invented.
   const sessions = useMemo(() => sessionsOfWeek(now.toISOString(), calendar), [calendar, todayEt]); // eslint-disable-line react-hooks/exhaustive-deps
 

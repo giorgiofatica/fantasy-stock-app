@@ -4,7 +4,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 
 import { weekOneRealStart } from '../lib/game/draftComplete.ts';
 import { stockWeek } from '../lib/game/playerCardModel.ts';
-import { etWallClockToUtcIso, isNominalWeekWindow, resolveWeekWindow, sessionsOfWeek, weekAnchor, weekWindowOfRow } from '../lib/time/marketWeek.ts';
+import { etWallClockToUtcIso, isNominalWeekWindow, resolveWeekWindow, scoredWeekAt, sessionsOfWeek, weekAnchor, weekWindowKey, weekWindowOfRow } from '../lib/time/marketWeek.ts';
 import { seasonStartInstant } from '../lib/weekStatus.ts';
 import { calendarFor, dayAfter, instantsAround, sessionDates, weekdayIndex, withoutWindows } from './hours-fixtures.ts';
 
@@ -109,11 +109,37 @@ Deno.test('who reads which: week edges take the window, charts and closes take t
     assert(!source(f).includes('weekSessions('), `${f} cuts its chart days out of a window`);
   }
   const team = source('components/money/PlayerPortfolioScreen.tsx');
-  assert(team.includes('resolveWeekWindow(weekAnchor(now, calendar), calendar)'));
   assert(team.includes('const snapshots = weekUnknown ? [] : memberSnapshots(snaps.rows);'), 'an unjudgeable week is a dash');
   assert(source('lib/home/buildHomeViewModel.ts').includes('weekWindowOfRow(m, marketCalendar, now)'));
 });
 
 Deno.test('a week with no snapshot rows and no trades reads unknown, never zero', () => {
   assertEquals(stockWeek('NVDA', [], [], 100), { gain: null, pct: null });
+});
+
+// A screen left open across the week's opening. On the longer hours that is Sunday 9 PM Eastern: the Eastern DATE does not
+// change until midnight and the calendar is the same object, so a memo held on those two kept last week's window.
+Deno.test('the scored week turns at the opening itself, with the Eastern date and the calendar unchanged', () => {
+  const key = (t: string, cal = extended) => weekWindowKey(scoredWeekAt(new Date(t), cal));
+  const before = at('2026-12-13', '20:59');
+  const after = at('2026-12-13', '21:01'); // both Sunday in New York
+  assertEquals(scoredWeekAt(new Date(before), extended), { weekStart: at('2026-12-06', '21:00'), weekEnd: at('2026-12-11', '20:00') });
+  assertEquals(scoredWeekAt(new Date(after), extended), { weekStart: at('2026-12-13', '21:00'), weekEnd: at('2026-12-18', '20:00') });
+  assert(key(before) !== key(after));
+  // Today's hours: nothing turns on Sunday evening.
+  assertEquals(key(before, regular), key(after, regular));
+});
+
+Deno.test('the key holds still while the week does, and tells no week from an unjudged one', () => {
+  const inWeek = [at('2026-12-13', '21:01'), at('2026-12-14', '12:00'), at('2026-12-16', '23:00'), at('2026-12-19', '12:00')];
+  assertEquals(new Set(inWeek.map((t) => weekWindowKey(scoredWeekAt(new Date(t), extended)))).size, 1);
+  assert(weekWindowKey(null) !== weekWindowKey({ weekStart: null, weekEnd: null }));
+});
+
+Deno.test('wiring: the team view judges its week on every render, on the server\'s clock, and holds it only by its edges', () => {
+  const team = Deno.readTextFileSync(new URL('../components/money/PlayerPortfolioScreen.tsx', import.meta.url));
+  // A seam's raw.now is already on the server's clock: the offset is never added to it.
+  assert(team.includes('const weekNow = SEAM_ON && raw ? raw.now : serverNow(market);'));
+  assert(team.includes('const judgedWeek = scoredWeekAt(weekNow, calendar);'));
+  assert(team.includes('const scoredWeek = useMemo(() => judgedWeek, [weekWindowKey(judgedWeek)]);'));
 });

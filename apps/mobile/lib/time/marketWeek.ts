@@ -199,6 +199,16 @@ export function weekAnchor(now: Date, sessions: readonly MarketCalendarSession[]
   return etWallClockToUtcIso(open.sessionDate, '12:00:00') ?? iso;
 }
 
+/** The week being scored at `now`, by its trading window: from the opening of its first day, even the evening before. */
+export function scoredWeekAt(now: Date, sessions: readonly MarketCalendarSession[]): { weekStart: string | null; weekEnd: string | null } | null {
+  return resolveWeekWindow(weekAnchor(now, sessions), sessions);
+}
+
+/** Changes only when a week's edges do: what a screen holds a scoredWeekAt answer on (never the date: a week opens inside one). */
+export function weekWindowKey(week: { weekStart: string | null; weekEnd: string | null } | null): string {
+  return week ? `${week.weekStart}|${week.weekEnd}` : 'none';
+}
+
 /**
  * Whether a stored matchups window is the NOMINAL one written at draft completion (_shared/schedule.ts weekWindow: Tuesday 14:30Z
  * to Friday 21:00Z), as the server's storedWindowIsNominal reads it. Those instants were never a cut.
