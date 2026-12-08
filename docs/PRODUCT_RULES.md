@@ -3006,6 +3006,25 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       times in the phone's own zone). The picture's typed "fills Mon 9:30 AM ET" becomes
       the same next-open label the app's other lines use, before build 18 is submitted.
       No new words. Listed in the hours plan, workstream 4.
+    - **On the longer hours the week picture starts with Sunday evening (B)** (2026-12-08;
+      typed in the Planner's chat on the Design Lead's board `#call-week-picture`, two
+      whole phones side by side: "B since it opens on sunday"). The first page of the
+      Matchup walkthrough says "Your week runs Sun 6:00 PM to Fri 5:00 PM PT." (his A of
+      12-05) over the week picture approved on 12-01, five pieces, Monday to Friday. B: a
+      shorter "Sun" piece before Monday, so the picture starts on the day the words say.
+      A (the picture as it is, Monday to Friday) was not picked. The Design Lead and the
+      Planner recommended B. One new label in the picture, approved with the pick: "Sun".
+      No new sentence.
+      - For the build: the "Sun" piece shows when the first day printed in the line is
+        Sunday, in the phone's own zone. It follows the times the server gives; it is not
+        tied to a typed schedule. On today's hours the picture is Monday to Friday, as it
+        is now.
+      - Told to him with the question: on a phone in London the same line reads "Mon
+        2:00 AM to Sat 1:00 AM GMT", so there the week starts on Monday and the picture
+        looks the same in A and in B, and ends a day before the words do. This pick
+        covers only the Sunday start. The Saturday end is its own question, asked next.
+      - **Not decided:** a phone far enough east that the week starts on Tuesday (Sydney
+        on today's hours). Not drawn, not asked.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
