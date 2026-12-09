@@ -5,7 +5,9 @@
 // needs both prices. The one call: A, the claim waits (still pending, keeps its place, fills the first moment both
 // stocks have a live price, at the latest the 6:30 AM PT open); B, the claim fails, as today's rule would.
 // B has no words at all: a claim that did not fill is simply gone from the list (Giorgio, 2026-11-23, "we dont need to
-// notify or have messages for claims that didnt go through"; ClaimsList.tsx). A uses approved words only, plus "by".
+// notify or have messages for claims that didnt go through"; ClaimsList.tsx). A's row keeps one grey line, only "by" new
+// (redrawn 12-09 after his "we're just filling the screen with so much text"; the no-live-price line is cut). A separate
+// keep/remove question under it: the PENDING label, which is on build 18's screen.
 // The Claims view is drawn as built (ClaimsList.tsx: waiver row, PENDING, rows capped at 1.3x; a claim past its
 // fill time is locked, so no Cancel and no grip). Times in the phone's zone. Review notes sit under the phones.
 (function () {
@@ -33,7 +35,7 @@
   const Disc = ({ sym }) => <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: 10.5, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>;
 
   // ── Stocks › Claims. v: 'before' (Saturday, the claim pending), 'a' (Sunday 6:10 PM PT, the claim waits), 'b' (it failed). ──
-  function Claims({ t = 'light', x = 1, v, grey, label }) {
+  function Claims({ t = 'light', x = 1, v, grey, label, bare }) {
     const pending = v !== 'b';
     const locked = v === 'a';
     return (
@@ -60,14 +62,13 @@
             </div>
             {pending ? (
               <div>
-                <span style={{ display: 'block', ...fs(12, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', paddingBottom: 6 }}>PENDING</span>
+                {bare ? null : <span style={{ display: 'block', ...fs(12, x), fontWeight: 800, letterSpacing: 1, color: 'var(--c-text-2)', paddingBottom: 6 }}>PENDING</span>}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0', borderBottom: '1px solid var(--c-border)' }}>
                   <b className="dr-num" style={{ ...fs(15, x), color: 'var(--c-text-2)', width: 16, textAlign: 'center' }}>1</b>
                   <Disc sym={BUY} />
                   <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3, letterSpacing: -0.1 }}>
                     <b style={{ ...fs(16, x), fontWeight: 800, color: 'var(--c-text)' }}>Buy {BUY}</b>
                     <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>Selling {SELL} · <NW>{locked ? 'fills by Mon 6:30 AM PT' : 'fills Sun 6:00 PM PT'}</NW></span>
-                    {locked ? <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>{BUY} has no live price right now.</span> : null}
                   </span>
                   {locked ? null : <span style={{ ...fs(16, x), fontWeight: 700, color: 'var(--c-accent)' }}>Cancel</span>}
                   {locked ? null : <span style={{ color: 'var(--c-text-2)', display: 'grid', width: 26, placeItems: 'center' }}><Icon d={GRIP} size={20} width={1.8} /></span>}
@@ -88,9 +89,8 @@
     <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
   );
   const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
-  const NOTE_BEFORE = `Saturday. The claim fills Sun 6:00 PM PT, and Cancel and the drag stay until then. This is today’s screen on the longer hours.`;
-  const NOTE_A = `Sunday 6:10 PM PT, ten minutes after the claims ran. ${SELL} has a live price; ${BUY} hasn’t traded yet. The claim keeps its place and fills the moment ${BUY} trades, at the latest at Monday’s open. No one in your league can buy ${BUY} before it fills.`;
-  const NOTE_B = `Sunday 6:10 PM PT. The claim is gone, with no message, as for any claim that didn’t go through. ${BUY} is not yours; once it trades, anyone in your league can buy it.`;
+  const NOTE_A = `Sunday 6:10 PM. ${BUY} hasn’t traded yet.`;
+  const NOTE_B = `Sunday 6:10 PM. The claim is gone.`;
 
   function CallClaimsWaiting({ archived = false, decidedNote }) {
     return (
@@ -103,34 +103,45 @@
           </div>
         </header>
         <ul className="b-inv__notes">
-          <li><b>Why you’re seeing this:</b> on the longer hours, claims fill on Sunday when trading first opens, 6:00 PM your time (your rule of Dec 5). A rarely traded stock often has no live price yet at that hour. A claim buys one stock and sells another, so it needs a price for both.</li>
-          <li><b>A · the claim waits:</b> it stays pending, keeps its place in the waiver order, and fills the first moment both stocks have a live price, at the latest at Monday’s open, 6:30 AM your time.</li>
-          <li><b>B · the claim fails:</b> as it would today. It is gone from the list with no message (your rule of Nov 23: no messages for claims that didn’t go through).</li>
-          <li><b>When this applies:</b> only once the longer hours are switched on. Until then nothing changes.</li>
-          <li><b>The Planner and the Design Lead recommend A.</b> In B you lose a stock you were first in line for, for a reason you can’t see.</li>
-          <li><b>New words:</b> one, in A: “by” in “fills by Mon 6:30 AM PT”. “{BUY} has no live price right now.” is your approved line from the buy screen, here in grey. B has none.</li>
+          <li><b>Why you’re seeing this:</b> once the longer hours are on, claims fill Sunday at 6:00 PM your time. A rarely traded stock may have no live price yet then, and a claim needs a price for both its stocks.</li>
+          <li><b>A · the claim waits:</b> it keeps its place and fills once both stocks have a live price, at the latest Monday 6:30 AM.</li>
+          <li><b>B · the claim fails:</b> it’s gone, with no message, as today.</li>
+          <li><b>The Planner and the Design Lead recommend A.</b> In B you lose a stock you were first in line for.</li>
+          <li><b>New words:</b> “by”, in “fills by Mon 6:30 AM PT”.</li>
           <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>
         <Sub>Light</Sub>
-        <div className="b-concepts b-concepts--three">{[
-          fig('p-l', 'The same in both · Saturday, the claim pending', <Claims v="before" label={`Stocks, Claims on Saturday: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />, NOTE_BEFORE),
-          fig('a-l', 'A · the claim waits', <Claims v="a" label={`A: Sunday 6:10 PM, the claim still pending, fills by Monday 6:30 AM PT, ${BUY} has no live price right now`} />, NOTE_A),
-          fig('b-l', 'B · the claim fails', <Claims v="b" label="B: Sunday 6:10 PM, no claims pending" />, NOTE_B),
-        ]}</div>
-        <Sub>Dark</Sub>
         <div className="b-concepts">{[
-          fig('a-d', 'A · Dark', <Claims t="dark" v="a" label="A, Dark" />),
-          fig('b-d', 'B · Dark', <Claims t="dark" v="b" label="B, Dark" />),
+          fig('a-l', 'A · the claim waits', <Claims v="a" label={`A: Sunday 6:10 PM, Buy ${BUY}, selling ${SELL}, fills by Monday 6:30 AM PT`} />, NOTE_A),
+          fig('b-l', 'B · the claim fails', <Claims v="b" label="B: Sunday 6:10 PM, no claims pending" />, NOTE_B),
         ]}</div>
         <Sub>Your text size</Sub>
         <div className="b-concepts">{[
           fig('a-x', 'A · your text size', <Claims x={AX5} v="a" label="A, largest text size" />),
           fig('b-x', 'B · your text size', <Claims x={AX5} v="b" label="B, largest text size" />),
         ]}</div>
+        <Sub>Dark</Sub>
+        <div className="b-concepts">{[
+          fig('a-d', 'A · Dark', <Claims t="dark" v="a" label="A, Dark" />),
+          fig('b-d', 'B · Dark', <Claims t="dark" v="b" label="B, Dark" />),
+        ]}</div>
         <Sub>The whole screen grey</Sub>
         <div className="b-concepts">{[
           fig('a-g', 'A · grey', <Claims v="a" grey label="A, greyscale" />),
           fig('b-g', 'B · grey', <Claims v="b" grey label="B, greyscale" />),
+        ]}</div>
+        <Sub>Separately: the “PENDING” label</Sub>
+        <ul className="b-inv__notes">
+          <li>Claims are all this view holds, and the tab already says “Claims 1”. The Design Lead would remove the label. It is on today’s screen, so nothing changes unless you say remove.</li>
+          <li><b>Answer with:</b> keep or remove.</li>
+        </ul>
+        <div className="b-concepts">{[
+          fig('k-l', 'Keep · as today', <Claims v="before" label={`Claims with the PENDING label: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />),
+          fig('r-l', 'Remove', <Claims v="before" bare label={`Claims without the PENDING label: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />),
+        ]}</div>
+        <div className="b-concepts">{[
+          fig('k-x', 'Keep · your text size', <Claims x={AX5} v="before" label="With the label, largest text size" />),
+          fig('r-x', 'Remove · your text size', <Claims x={AX5} v="before" bare label="Without the label, largest text size" />),
         ]}</div>
       </section>
     );
