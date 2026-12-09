@@ -356,3 +356,7 @@ Deno.test('wiring: the no-league state yields to a waiting invite', () => {
   assert(s.includes('headerOnly={inviteWaitingToJoin(invite)}'), 'it draws the header alone, as while the list loads');
   assert(src('components/shell/PhasePlaceholder.tsx').includes('if (headerOnly)'));
 });
+
+Deno.test('wiring: a fixture\'s Managers / Stakes / Season rows wait for the list too, so list_late shows the real pending state', () => {
+  assert(src('app/join-league.tsx').includes('fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague)'));
+});

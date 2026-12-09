@@ -568,7 +568,8 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, listSettled, onConti
   const { leagues, sheetLeagues } = useLeagueContext();
   const joined = leagueId ? leagues.find((l) => l.id === leagueId) : null;
   const members = leagueId ? sheetLeagues.find((l) => l.id === leagueId)?.membersJoined ?? null : null;
-  const rows = joined ? joinedFactRows(joined, members) : fixtureLeague ? fixtureJoinedRows(fixtureLeague) : [];
+  // A fixture's rows wait for the list too (`list_late`), so the pending state is the one a real join shows: no card until the list lands.
+  const rows = joined ? joinedFactRows(joined, members) : fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague) : [];
   const { reduced, duration, easing } = useMotion();
   const pop = useSharedValue(reduced ? 1 : 0.8);
   useEffect(() => {

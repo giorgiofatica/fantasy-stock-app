@@ -62,7 +62,7 @@ export const FIXTURE_NETWORK_MS = 900;
  */
 export const FIXTURE_DEADLINE_MS = 3000;
 /** How long the league list stays "late" behind "You're in" under `list_late`. */
-export const FIXTURE_LIST_LATE_MS = 4000;
+export const FIXTURE_LIST_LATE_MS = 8000;
 
 export function fixtureHangs(f: JoinFixture, call: 'preview' | 'join', attempt: number): boolean {
   if (attempt !== 0) return false;
