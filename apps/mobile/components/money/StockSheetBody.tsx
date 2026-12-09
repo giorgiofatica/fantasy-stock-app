@@ -60,6 +60,7 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { reviewPresentation } from '@/lib/money/reviewPresentation';
 import { canDismiss } from '@/lib/money/reviewMachine';
 import { decideTradeGate, type TradeGate } from '@/lib/money/tradeGate';
+import { serverNow } from '@/lib/market/marketWatch';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
 import { shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
@@ -259,11 +260,13 @@ export function StockSheetBody({
   // A season that is over is closed to buying and selling, whatever the market is doing (the one predicate,
   // isSeasonOver; the server refuses it too): the sheet's gate is closed with no open time, so Buy and Sell
   // are disabled before a review, never at the server.
-  const seasonOver = isSeasonOver(activeLeague, now, marketCalendar);
+  // The season checks read the server's clock (as the league switcher does); the gate takes the PHONE's and adds the offset itself.
+  const seasonNow = serverNow(market, now);
+  const seasonOver = isSeasonOver(activeLeague, seasonNow, marketCalendar);
   const gate = seasonOver ? SEASON_OVER_GATE : decideTradeGate(now, market);
   // The draft isn't done (the app's phase check): no trade can start, so Review is disabled before the tap, with the
   // existing "Trading opens after the draft." line. Not while there is no league (the dev fixtures), never guessed.
-  const seasonPhase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
+  const seasonPhase = activeLeague ? getSeasonPhase(activeLeague, seasonNow, marketCalendar) : null;
   const preDraft = seasonPhase === 'pre_draft' || seasonPhase === 'drafting';
   const opensLabel = !seasonOver && market?.next_open_at ? marketOpensLabel(market.next_open_at, zone) : null;
 
