@@ -1094,6 +1094,21 @@ building anything, and don't reopen a rule without him.
 - **Cash from sales** (2026-10-05, option A, budget-cap and price-tier leagues): a sale's cash
   shows as its own "Cash from sales" line, and the header value includes it, matching Home.
 - **Market-data credit line**: credit Alpaca on price surfaces.
+  - **On the stock sheet the credit sits with the chart, not under the button (B)**
+    (2026-12-09, typed in the Planner's chat on the Design Lead's board
+    `#call-credit-line`, two whole phones of the same state at his text size, AMD waiting
+    for a live price with the button greyed: A as today, both grey lines under the button;
+    B the Alpaca line under the chart's range row, only the reason under the button: "B").
+    - The words do not change ("Market data provided by Alpaca"), and the rule above
+      holds: the credit is still on the sheet.
+    - The credit scrolls with the chart and is no longer pinned at the bottom of the
+      sheet. Under the button there is one grey line at most: the reason it is greyed.
+    - It applies to the stock sheet for every reason the button is greyed (waiting for a
+      live price, market closed, the budget line), which is what the board stood for. It
+      follows his ruling of the same day against stacked small grey lines.
+    - This changes the 2026-12-05 waiting board, where both lines sat under the button.
+    - Told to him with the pick: not in build 18 unless he says so. He did not say so.
+      The Design Lead and the Planner leaned B.
 - **Live price on screen is preferred; a 15-minute-old price is acceptable if the terms
   require it** (2026-11-12). Shown the two side by side (A: the price on screen is live and
   is the price a buy fills at, as the app does today; B: the price on screen is about 15
