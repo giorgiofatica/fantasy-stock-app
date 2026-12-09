@@ -45,9 +45,9 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `app/forgot-password.tsx:138` | EmptyState | onAction | `backToSignIn` | route replace('/login') |  |
 | `app/forgot-password.tsx:140` | EmptyState | onSecondaryAction | `inline: () => { setSent(false); handleResetPassword(); }` | state setSent |  |
 | `app/forgot-password.tsx:171` | Button | onPress | `handleResetPassword` | fn handleResetPassword |  |
-| `app/join-league.tsx:513` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
-| `app/join-league.tsx:522` | Button | onPress | `find` | fn find | `!trimmed` |
-| `app/join-league.tsx:611` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
+| `app/join-league.tsx:530` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
+| `app/join-league.tsx:539` | Button | onPress | `find` | fn find | `!trimmed` |
+| `app/join-league.tsx:628` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
 | `app/league-settings.tsx:239` | LeaveLeagueRow | onPress | `inline: () => { setLeaveError(null); setLeaveOpen(true); }` | sheet setLeaveOpen(true) |  |
 | `app/league-settings.tsx:454` | SegmentedControl | onChange | `inline: (v) => setPickSeconds(Number(v))` | state setPickSeconds |  |
 | `app/league-settings.tsx:466` | SettingRow | onPress | `inline: isLocked \|\| dateLocked ? undefined : () => { setDateError(nu` | sheet setShowDatePicker(true) | `isLocked \|\| dateLocked` |
@@ -283,7 +283,7 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/UsernamePicker.tsx:274` | Button | onPress | `onContinue` | sheet setEmailJustConfirmed(false) | `!view.canContinue && buttonStatus === 'i` |
 | `components/shell/UsernamePicker.tsx:285` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/shell/onboarding/OnboardingPager.tsx:77` | Pressable | onPress | `onSkip` | prop onSkip (the caller's) |  |
-| `components/shell/onboarding/OnboardingPager.tsx:247` | Button | onPress | `onNext` | prop onNext (the caller's) |  |
+| `components/shell/onboarding/OnboardingPager.tsx:248` | Button | onPress | `onNext` | prop onNext (the caller's) |  |
 | `components/sp/Button.tsx:126` | PressableScale | ... | `spread {...rest}` | props of rest | `!a11y.pressable` |
 | `components/sp/Chip.tsx:39` | PressableScale | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| !onPress` |
 | `components/sp/EmptyState.tsx:80` | Button | onPress | `onAction` | prop onAction (the caller's) |  |

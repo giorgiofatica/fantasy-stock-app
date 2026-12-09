@@ -31,7 +31,8 @@ import { CAPTURE } from '@/lib/shell/captureDev';
 import { keepCode, keepDots, keepDotsIn, keepMoney } from '@/lib/game/keepDots';
 import { pushAskRouteFor } from '@/lib/shell/pushAsk';
 import {
-  FIXTURE_NETWORK_MS, fixtureJoinResponse, fixturePrefill, fixturePreviewResponse,
+  FIXTURE_DEADLINE_MS, FIXTURE_LIST_LATE_MS, FIXTURE_NETWORK_MS, fixtureHangs, fixtureJoinResponse, fixtureListLate, fixturePrefill,
+  fixturePreviewResponse,
 } from '@/lib/join/joinFixtureGate';
 import {
   JOIN_COPY, errorMessage, interpretJoin, interpretPreview, joinedView, previewView, refineBlock,
@@ -77,8 +78,14 @@ type Step = 'code' | 'preview' | 'joined';
 const PREVIEW_ROW_MAX_SCALE = 2;
 
 /** The two server calls. Kept inline (not in a lib) so the architecture map's call-site anchors stay on this screen. */
+// DEV fixtures only: how many times each call has been made, so the hang fixtures hang the FIRST attempt and answer the retry.
+const fixtureAttempts = { preview: 0, join: 0 };
+
 async function callPreview(code: string): Promise<{ data: unknown; error: unknown }> {
   if (JOIN_FIXTURE) {
+    if (fixtureHangs(JOIN_FIXTURE, 'preview', fixtureAttempts.preview++)) {
+      return invokeWithDeadline(() => new Promise(() => {}), FIXTURE_DEADLINE_MS); // the real deadline, a short one
+    }
     // `checking` holds the spinner forever (a capture of the loading frame).
     if (JOIN_FIXTURE === 'checking') return new Promise(() => {});
     if (JOIN_FIXTURE === 'typing') return fixturePreviewResponse('preview');
@@ -92,6 +99,9 @@ async function callPreview(code: string): Promise<{ data: unknown; error: unknow
 
 async function callJoin(code: string): Promise<{ data: unknown; error: unknown }> {
   if (JOIN_FIXTURE) {
+    if (fixtureHangs(JOIN_FIXTURE, 'join', fixtureAttempts.join++)) {
+      return invokeWithDeadline(() => new Promise(() => {}), FIXTURE_DEADLINE_MS);
+    }
     await new Promise((r) => setTimeout(r, FIXTURE_NETWORK_MS));
     return fixtureJoinResponse(JOIN_FIXTURE);
   }
@@ -391,6 +401,13 @@ export default function JoinLeagueScreen() {
     setJoinedName(outcome.leagueName);
     setJoinedId(JOIN_FIXTURE ? null : outcome.leagueId);
     setActionStatus('idle');
+    // DEV fixture `list_late`: the list behind "You're in" lands late, so "Go to the league" shows its spinner when tapped early.
+    if (JOIN_FIXTURE && fixtureListLate(JOIN_FIXTURE)) {
+      setListSettled(false);
+      setTimeout(() => {
+        if (mountedRef.current) setListSettled(true);
+      }, FIXTURE_LIST_LATE_MS);
+    }
     setStep('joined');
   }
 
