@@ -1991,6 +1991,29 @@ building anything, and don't reopen a rule without him.
       - NOT DECIDED: the question the board asked (does a claim on a stock with no live
         price wait, or fail) has no answer from him yet; and nothing in build 18's Claims
         view changes unless he picks a redraw.
+    - **The grip shows only with two or more pending claims; a claim is removed by a
+      swipe to the left, not by a "Cancel" button** (2026-12-09, typed in the Planner's
+      chat on the redraw of that board, which showed Saturday's row with "Cancel" and the
+      grip beside it). His words: "On that first one, there's the cancel and then the two
+      little lines to be able to shift it up and down. Those two lines to shift up and
+      down should only occur when there's multiple pending claims. If there's just one
+      pending claim, there shouldn't be it. And then we should give an option to where
+      instead of a cancel button, if you like swipe towards the left, there's like a
+      delete or a trash that will get rid of the claim or something like that."
+      - The grip is a rule as said: one pending claim, no grip.
+      - The swipe is his direction; what it shows (a word or a trash mark, its colour) is
+        the Design Lead's to draw and his to see before it is built. VoiceOver needs its
+        own way to remove a claim, since a swipe alone cannot be reached by it.
+      - Both change the Claims view that build 18 carries (#695). Whether they go into
+        build 18 is not said.
+    - **Both screens of the redraw read right to him** (the same message: "Option A looks
+      good. They both look good."): the pending row with one grey line, and "No claims
+      pending." when there is none. He did not see a choice between them: "I don't
+      understand why I'm choosing one or the other, because one of them is showing a
+      pending claim and one is showing no pending claims." So the rule itself (keep the
+      claim or fail it when its stock has no live price at the opening) is still NOT
+      DECIDED, and is asked in words, not as two screens. The word "by" was on the row he
+      saw; it is not recorded as approved until the rule is.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
