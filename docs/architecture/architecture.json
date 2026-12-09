@@ -2,21 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "43ad6d474fecc697b2e0f66b7d1517a45c59cea5",
-    "commitShort": "43ad6d47",
+    "commit": "afb62f481c1a7056466ddfbc63b197952ee5238b",
+    "commitShort": "afb62f48",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/home-waiting",
+    "branch": "orch/rt-lock",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T19:22:38Z",
-    "sourceHash": "sha256:fc06e472b9236d42cd41a218be83bad081835314d95f01df93196febbf5dc105",
+    "timestamp": "2026-12-09T19:50:02Z",
+    "sourceHash": "sha256:7a7102e70f2c14f221de97f5b063ec281c16117e67a7d95f25f1a84146dc944c",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T18:00:06Z",
-    "ageHours": 1.4,
+    "ageHours": 1.8,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -5497,10 +5497,11 @@
           "supabase/migrations/20260125000000_add_league_seasons.sql:68",
           "supabase/migrations/20261011000002_complete_league_season_unified_rank.sql:32",
           "supabase/migrations/20261015000000_complete_league_season_guarded.sql:102",
-          "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:14"
+          "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:14",
+          "supabase/migrations/20261226000000_record_trade_league_lock.sql:354"
         ],
-        "latestDefinition": "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql",
-        "redefinitions": 4
+        "latestDefinition": "supabase/migrations/20261226000000_record_trade_league_lock.sql",
+        "redefinitions": 5
       },
       "drift": [],
       "annotation": null,
@@ -5510,8 +5511,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql",
-        "line": 14
+        "path": "supabase/migrations/20261226000000_record_trade_league_lock.sql",
+        "line": 354
       }
     },
     {
@@ -10002,10 +10003,11 @@
           "supabase/migrations/20261102000000_record_trade_atomic.sql:157",
           "supabase/migrations/20261103000000_trades_slot_id.sql:101",
           "supabase/migrations/20261115000006_record_trade_season_guard.sql:24",
-          "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:51"
+          "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:51",
+          "supabase/migrations/20261226000000_record_trade_league_lock.sql:97"
         ],
-        "latestDefinition": "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql",
-        "redefinitions": 4
+        "latestDefinition": "supabase/migrations/20261226000000_record_trade_league_lock.sql",
+        "redefinitions": 5
       },
       "drift": [],
       "annotation": null,
@@ -10015,8 +10017,8 @@
       "sublabel": "service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql",
-        "line": 51
+        "path": "supabase/migrations/20261226000000_record_trade_league_lock.sql",
+        "line": 97
       }
     },
     {
@@ -20935,7 +20937,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261015000000_complete_league_season_guarded.sql:136",
-        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:56"
+        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:56",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:399"
       ]
     },
     {
@@ -20951,7 +20954,8 @@
         "supabase/migrations/20260125000000_add_league_seasons.sql:100",
         "supabase/migrations/20261011000002_complete_league_season_unified_rank.sql:68",
         "supabase/migrations/20261015000000_complete_league_season_guarded.sql:227",
-        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:147"
+        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:147",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:490"
       ]
     },
     {
@@ -20980,7 +20984,8 @@
         "supabase/migrations/20260125000000_add_league_seasons.sql:76",
         "supabase/migrations/20261011000002_complete_league_season_unified_rank.sql:40",
         "supabase/migrations/20261015000000_complete_league_season_guarded.sql:119",
-        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:31"
+        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:31",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:371"
       ]
     },
     {
@@ -20996,7 +21001,8 @@
         "supabase/migrations/20260125000000_add_league_seasons.sql:109",
         "supabase/migrations/20261011000002_complete_league_season_unified_rank.sql:77",
         "supabase/migrations/20261015000000_complete_league_season_guarded.sql:239",
-        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:159"
+        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:159",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:502"
       ]
     },
     {
@@ -21014,7 +21020,10 @@
         "supabase/migrations/20261015000000_complete_league_season_guarded.sql:175",
         "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:79",
         "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:86",
-        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:95"
+        "supabase/migrations/20261115000007_complete_league_season_trade_lock.sql:95",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:422",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:429",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:438"
       ]
     },
     {
@@ -24731,7 +24740,9 @@
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:130",
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:132",
         "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:173",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:175"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:175",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:226",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:228"
       ]
     },
     {
@@ -24753,7 +24764,10 @@
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:192",
         "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:203",
         "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:229",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:235"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:235",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:256",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:282",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:288"
       ]
     },
     {
@@ -24769,7 +24783,8 @@
         "supabase/migrations/20261102000000_record_trade_atomic.sql:223",
         "supabase/migrations/20261103000000_trades_slot_id.sql:173",
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:101",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:144"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:144",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:197"
       ]
     },
     {
@@ -24785,7 +24800,9 @@
         "supabase/migrations/20261102000000_record_trade_atomic.sql:214",
         "supabase/migrations/20261103000000_trades_slot_id.sql:164",
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:87",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:117"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:117",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:162",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:170"
       ]
     },
     {
@@ -24798,7 +24815,8 @@
       "payload": "SELECT matchups (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:137"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:137",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:190"
       ]
     },
     {
@@ -24818,7 +24836,9 @@
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:115",
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:117",
         "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:158",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:160"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:160",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:211",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:213"
       ]
     },
     {
@@ -24834,7 +24854,8 @@
         "supabase/migrations/20261102000000_record_trade_atomic.sql:300",
         "supabase/migrations/20261103000000_trades_slot_id.sql:270",
         "supabase/migrations/20261115000006_record_trade_season_guard.sql:198",
-        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:241"
+        "supabase/migrations/20261207000000_record_trade_season_end_by_date.sql:241",
+        "supabase/migrations/20261226000000_record_trade_league_lock.sql:294"
       ]
     },
     {
@@ -34480,7 +34501,8 @@
       "20261221500000_hours_app_reads.sql 3c89ef73da95be14",
       "20261223000000_push_tokens_time_zone.sql cc1b984af799964a",
       "20261224000000_claims_run_check_and_move.sql 526d5049b659a190",
-      "20261225000000_commit_claims_run_league_lock.sql 65642c99f15c47a9"
+      "20261225000000_commit_claims_run_league_lock.sql 65642c99f15c47a9",
+      "20261226000000_record_trade_league_lock.sql 91879eb63d68665e"
     ],
     "config": [
       "claims-run=false",
