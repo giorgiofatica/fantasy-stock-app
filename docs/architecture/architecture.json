@@ -2,31 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "899bdad15a10a6722feb0ec9f91147122c305082",
-    "commitShort": "899bdad1",
+    "commit": "4e1d7b8fba3f7fe76758255662582d78883e6d02",
+    "commitShort": "4e1d7b8f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/ob-ws2",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-09T17:47:52Z",
-    "sourceHash": "sha256:f0cb4ebf1a187263d9e24c012096a042a24cac57055bd1868088e3e865562ff3",
+    "branch": "orch/ccr-checks",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "docs/architecture/db-snapshot.json"
+      }
+    ],
+    "timestamp": "2026-12-09T18:00:56Z",
+    "sourceHash": "sha256:e731a91f18de4e4404ad9bfd342a3a112715aa0be659f6af7a4eede0638d241e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 8.3,
-    "ageDays": 0.3,
+    "capturedAt": "2026-12-09T18:00:06Z",
+    "ageHours": 0,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",
+    "hash": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 196,
-      "tables": 56,
-      "cronJobs": 20
+      "functions": 205,
+      "tables": 57,
+      "cronJobs": 22
     }
   },
   "layers": [
@@ -68,6 +73,34 @@
         "schedule": "* * * * *",
         "active": true,
         "username": "postgres",
+        "target": null,
+        "sendsApikey": false
+      },
+      "db": null,
+      "declared": {
+        "schedule": "* * * * *",
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:492"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.claims_move_unrun",
+      "label": "claims_move_unrun",
+      "sublabel": "* * * * *",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 492
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "* * * * *",
+        "active": true,
+        "username": "postgres",
         "target": "claims-run",
         "sendsApikey": true
       },
@@ -88,6 +121,34 @@
       "source": {
         "path": "supabase/migrations/20261211000001_schedule_claims_run.sql",
         "line": 23
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "* * * * *",
+        "active": true,
+        "username": "postgres",
+        "target": "claims-run",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "* * * * *",
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:504"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.claims_run_check",
+      "label": "claims_run_check",
+      "sublabel": "* * * * *",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 504
       }
     },
     {
@@ -2505,7 +2566,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:161"
@@ -2513,20 +2592,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_day_after",
-      "label": "_claims_day_after()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_day_after(p_close timestamp with time zone)",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -2536,7 +2607,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:180"
@@ -2544,20 +2633,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_move_league",
-      "label": "_claims_move_league()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_move_league(p_league_id uuid, p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_at timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -2567,7 +2648,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "immutable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:134"
@@ -2575,20 +2674,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_move_rule",
-      "label": "_claims_move_rule()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_move_rule(p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_league_ran boolean)",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -2598,7 +2689,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "immutable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:428"
@@ -2606,20 +2715,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_post_due",
-      "label": "_claims_post_due()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_post_due(p_last_post_at timestamp with time zone, p_now timestamp with time zone)",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -2629,7 +2730,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:406"
@@ -2637,20 +2756,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_repair_settle",
       "label": "_claims_repair_settle()",
-      "sublabel": "not in snapshot",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -2660,7 +2771,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:388"
@@ -2668,20 +2797,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg._claims_run_late_leagues",
-      "label": "_claims_run_late_leagues()",
-      "sublabel": "not in snapshot",
+      "label": "_claims_run_late_leagues(p_now timestamp with time zone)",
+      "sublabel": "owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -5077,7 +5198,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:273"
@@ -5085,20 +5224,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.claims_move_unrun",
-      "label": "claims_move_unrun()",
-      "sublabel": "not in snapshot",
+      "label": "claims_move_unrun(p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -5108,7 +5239,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:330"
@@ -5116,20 +5265,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.claims_move_unrun_league",
-      "label": "claims_move_unrun_league()",
-      "sublabel": "not in snapshot",
+      "label": "claims_move_unrun_league(p_league_id uuid, p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -5139,7 +5280,25 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql:442"
@@ -5147,20 +5306,12 @@
         "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.claims_run_check",
-      "label": "claims_run_check()",
-      "sublabel": "not in snapshot",
+      "label": "claims_run_check(p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -13611,19 +13762,31 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
       "declared": {
         "touchedBy": [
           "supabase/migrations/20261224000000_claims_run_check_and_move.sql"
         ],
         "rlsEnabled": true
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "tbl.repair_log",
       "label": "repair_log",
-      "sublabel": "not in snapshot",
+      "sublabel": "RLS · 0 policies",
       "kind": "table",
       "source": {
         "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
@@ -15947,6 +16110,18 @@
     }
   ],
   "edges": [
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.claims_run_check->fn.claims-run",
+      "from": "cron.claims_run_check",
+      "to": "fn.claims-run",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:504"
+      ]
+    },
     {
       "annotation": null,
       "verified": true,
@@ -31750,96 +31925,6 @@
   ],
   "drift": [
     {
-      "node": "pg._claims_day_after",
-      "label": "_claims_day_after()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._claims_move_league",
-      "label": "_claims_move_league()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._claims_move_rule",
-      "label": "_claims_move_rule()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._claims_post_due",
-      "label": "_claims_post_due()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._claims_repair_settle",
-      "label": "_claims_repair_settle()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg._claims_run_late_leagues",
-      "label": "_claims_run_late_leagues()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.claims_move_unrun",
-      "label": "claims_move_unrun()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.claims_move_unrun_league",
-      "label": "claims_move_unrun_league()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
-      "node": "pg.claims_run_check",
-      "label": "claims_run_check()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -32270,6 +32355,16 @@
       "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
     },
     {
+      "node": "tbl.repair_log",
+      "label": "repair_log",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
       "node": "tbl.signup_allowlist",
       "label": "signup_allowlist",
       "groupKey": "policies",
@@ -32362,7 +32457,7 @@
     },
     {
       "node": "pg._claims_day_after",
-      "label": "_claims_day_after()",
+      "label": "_claims_day_after(p_close timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:161",
       "outbound": [],
@@ -32370,7 +32465,7 @@
     },
     {
       "node": "pg._claims_move_league",
-      "label": "_claims_move_league()",
+      "label": "_claims_move_league(p_league_id uuid, p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_at timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:180",
       "outbound": [
@@ -32383,7 +32478,7 @@
     },
     {
       "node": "pg._claims_move_rule",
-      "label": "_claims_move_rule()",
+      "label": "_claims_move_rule(p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_league_ran boolean)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:134",
       "outbound": [],
@@ -32391,7 +32486,7 @@
     },
     {
       "node": "pg._claims_post_due",
-      "label": "_claims_post_due()",
+      "label": "_claims_post_due(p_last_post_at timestamp with time zone, p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:428",
       "outbound": [],
@@ -32409,7 +32504,7 @@
     },
     {
       "node": "pg._claims_run_late_leagues",
-      "label": "_claims_run_late_leagues()",
+      "label": "_claims_run_late_leagues(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:388",
       "outbound": [
@@ -32907,7 +33002,7 @@
     },
     {
       "node": "pg.claims_move_unrun",
-      "label": "claims_move_unrun()",
+      "label": "claims_move_unrun(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:273",
       "outbound": [
@@ -32918,7 +33013,7 @@
     },
     {
       "node": "pg.claims_move_unrun_league",
-      "label": "claims_move_unrun_league()",
+      "label": "claims_move_unrun_league(p_league_id uuid, p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:330",
       "outbound": [],
@@ -32926,7 +33021,7 @@
     },
     {
       "node": "pg.claims_run_check",
-      "label": "claims_run_check()",
+      "label": "claims_run_check(p_now timestamp with time zone)",
       "kind": "pg-function",
       "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:442",
       "outbound": [
@@ -33541,60 +33636,6 @@
   },
   "unverified": [
     {
-      "scope": "pg._claims_move_rule",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._claims_day_after",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._claims_move_league",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.claims_move_unrun",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.claims_move_unrun_league",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._claims_run_late_leagues",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._claims_repair_settle",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg._claims_post_due",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
-      "scope": "pg.claims_run_check",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -33602,12 +33643,6 @@
     },
     {
       "scope": "tbl.notification_log",
-      "claim": "table exists in prod",
-      "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot."
-    },
-    {
-      "scope": "tbl.repair_log",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
       "resolve": "Re-capture the snapshot."
@@ -33705,13 +33740,13 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 456,
-    "edges": 1074,
+    "nodes": 458,
+    "edges": 1075,
     "flows": 7,
-    "drift": 59,
-    "driftHigh": 9,
+    "drift": 51,
+    "driftHigh": 0,
     "deadCode": 94,
-    "unverified": 27
+    "unverified": 17
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -34478,6 +34513,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0"
+    "dbSnapshot": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659"
   }
 }
