@@ -4,8 +4,12 @@
 // Friday's chequered close and yours gets the "W". Pure (no React): every number, table and rule the scene
 // uses is here, so the tests read them directly and the component (IntroScene.tsx) only draws them.
 //
-// Nothing here is a timer on the phone: the pan follows the pager (a swipe drags it, Next runs it), and the
-// lines start drawing when a card LANDS. Reduce Motion never plays any of it: each card is its finished frame.
+// The scene is a function of ONE number, the pager position s (0 = card 1, 1 = card 2, 2 = card 3): how much of YOUR line is
+// drawn, where the camera is (it keeps your head at its end-of-card-1 screen x, so ONE line is followed, never left behind),
+// and the friend's appearance at the split and its line peeling away. A swipe scrubs s with the finger, Next runs it over
+// 0.75 s, going back runs it back, so a card always shows its finished frame. Only card 1's first arrival draws on a timer,
+// and the finish (ring, W, friend dims) plays when s lands on card 3. Reduce Motion never plays any of it.
+// (DL gate 2026-12-09: the first build panned one screen per card, which carried your head off the left at every page turn.)
 
 // ── The scene's own coordinates (the board's) ───────────────────────────────────────────────────────────────
 export const SCENE_W = 393;
@@ -36,19 +40,23 @@ export const FRIEND_PATH = 'M 460 204 C 520 228, 566 252, 620 244 S 692 272, 730
 export const YOU_SHARE = [0.3, 0.64, 1] as const;
 export const FRIEND_SHARE = [0, 0.4, 1] as const;
 
-// ── Timing (ms), after a card lands ─────────────────────────────────────────────────────────────────────────
-/** Next runs the pan over this long on this curve; a swipe is the finger's. Never a timer. */
+// ── Timing (ms) ─────────────────────────────────────────────────────────────────────────────────────────────
+/** Next runs the pager (and so the scene) over this long on this curve; a swipe is the finger's. Never a timer. */
 export const PAN_MS = 750;
 export const PAN_EASE = [0.3, 0.7, 0.2, 1] as const;
-/** The lines draw on after the card has settled: a beat, then this long. */
+/** Card 1's first arrival, the only thing on a timer: a beat, then your line draws 0 -> 30 % over this long. */
 export const DRAW_DELAY_MS = 400;
 export const DRAW_MS = 1900;
 export const CHIP_IN_DELAY_MS = 500;
 export const CHIP_MS = 300;
-export const DISC_MS = 350;
-export const FRIEND_IN_DELAY_MS = 200;
-export const FRIEND_IN_MS = 200;
-/** Card 3: the finish. The ring bursts, the W pops (overshoot), the friend dims, right after the lines land. */
+/** In pager pages: the stock chip turns into your initials over the first part of the turn to card 2. */
+export const CHIP_SWAP_S = 0.4;
+/** In pager pages: the friend's disc scales in over this much of the turn, starting AT the split. */
+export const FRIEND_APPEAR_S = 0.08;
+/** Card 3: the finish plays this long after s lands on it. The ring bursts, the W pops (overshoot), the friend dims. */
+export const FINISH_DELAY_MS = 100;
+/** The finish shows only when the pager is this close to card 3 (so a swipe back clears it with the finger). */
+export const FINISH_AT_S = 1.98;
 export const RING_MS = 1000;
 export const RING_SCALE = 2.6;
 export const RING_ALPHA = 0.55;
@@ -62,18 +70,14 @@ export const TITLE_SLIDE_PT = 44;
 /** A title is gone once its page is this far (in pages) from centre. */
 export const TITLE_FADE_AT = 0.55;
 
-// ── The finished frame of each card (Reduce Motion; going back; also where every play ends) ─────────────────
+// ── The timed parts, and the finished frame of each card (Reduce Motion; going back; where every play ends) ──
+// Everything else (your line, the camera, the friend, the chip's turn into your initials) is a function of the pager
+// position s, below.
 export interface IntroFrame {
-  /** Share of YOUR line drawn, 0…1. */
-  you: number;
-  /** Share of the FRIEND's line drawn, 0…1. */
-  friend: number;
-  /** 1 = the "NVDA" chip rides YOUR line's tip (card 1), 0 = your initials do. */
+  /** Card 1's first arrival: how much of YOUR line is drawn on its own, 0 -> YOU_SHARE[0] (share of the line's length). */
+  arrive: number;
+  /** 1 = the "NVDA" chip has popped in on card 1's line tip. */
   chip: number;
-  /** 1 = your initials disc is shown. */
-  disc: number;
-  /** 1 = the friend's head is shown. */
-  friendHead: number;
   /** The finish ring's progress: 0 = hidden (not started), (0, 1) = bursting, 1 = gone. */
   ring: number;
   /** The "W" badge's scale: W_FROM = hidden, 1 = settled. */
@@ -82,7 +86,7 @@ export interface IntroFrame {
   dim: number;
 }
 
-export const EMPTY_FRAME: IntroFrame = { you: 0, friend: 0, chip: 0, disc: 0, friendHead: 0, ring: 0, w: W_FROM, dim: 1 };
+export const EMPTY_FRAME: IntroFrame = { arrive: 0, chip: 0, ring: 0, w: W_FROM, dim: 1 };
 
 export function clampCard(card: number): number {
   return Math.min(CARDS - 1, Math.max(0, Math.round(card)));
@@ -91,25 +95,15 @@ export function clampCard(card: number): number {
 export function restFrame(card: number): IntroFrame {
   const c = clampCard(card);
   return {
-    you: YOU_SHARE[c],
-    friend: FRIEND_SHARE[c],
-    chip: c === 0 ? 1 : 0,
-    disc: c === 0 ? 0 : 1,
-    friendHead: c === 0 ? 0 : 1,
+    arrive: YOU_SHARE[0],
+    chip: 1,
     ring: 0,
     w: c === CARDS - 1 ? 1 : W_FROM,
     dim: c === CARDS - 1 ? DIM_TO : 1,
   };
 }
 
-/** How far the pitch has panned, in the scene's own points, for a pager position in pages (0…2). */
-export function panOffset(pages: number): number {
-  'worklet';
-  const p = Math.min(CARDS - 1, Math.max(0, pages));
-  return p * SCENE_W;
-}
-
-// ── What plays when a card lands ────────────────────────────────────────────────────────────────────────────
+// ── What plays ────────────────────────────────────────────────────────────────────────────────────────────────
 export interface Cue {
   prop: keyof IntroFrame;
   to: number;
@@ -125,40 +119,37 @@ export type Transition =
 
 /**
  * What the scene does when `to` becomes the settled card, coming from `from` (null = the first time it is shown).
- * Only forward moves play, and never under Reduce Motion: going back, a first show on a later card (a capture)
- * and Reduce Motion all show the card's finished frame at once ("going back shows that card's finished frame,
- * no replay").
+ * Two things play, both only forward and never under Reduce Motion: card 1's first arrival (your line draws, the chip
+ * pops in) and the finish when the pager lands on card 3. Going back, a first show on a later card (a capture) and
+ * Reduce Motion show the card's finished frame at once ("going back shows that card's finished frame, no replay").
  */
 export function planTransition(from: number | null, to: number, reduced: boolean): Transition {
   const end = restFrame(to);
   const target = clampCard(to);
   if (reduced) return { kind: 'rest', frame: end };
-  if (from === null ? target !== 0 : clampCard(from) >= target) return { kind: 'rest', frame: end };
-
-  const start = from === null ? EMPTY_FRAME : restFrame(from);
-  const cues: Cue[] = [];
-  const add = (cue: Cue) => {
-    if (start[cue.prop] !== cue.to) cues.push(cue);
-  };
-
-  add({ prop: 'you', to: end.you, delay: DRAW_DELAY_MS, duration: DRAW_MS });
-  add({ prop: 'friend', to: end.friend, delay: DRAW_DELAY_MS, duration: DRAW_MS });
-  if (target === 0) {
-    add({ prop: 'chip', to: 1, delay: CHIP_IN_DELAY_MS, duration: CHIP_MS });
-  } else {
-    // The stock is the player on card 1; on card 2 the chip becomes your initials and the friend joins.
-    add({ prop: 'chip', to: 0, delay: 0, duration: CHIP_MS });
-    add({ prop: 'disc', to: 1, delay: 0, duration: DISC_MS });
-    add({ prop: 'friendHead', to: 1, delay: FRIEND_IN_DELAY_MS, duration: FRIEND_IN_MS });
+  if (from === null) {
+    if (target !== 0) return { kind: 'rest', frame: end };
+    return {
+      kind: 'play',
+      start: EMPTY_FRAME,
+      cues: [
+        { prop: 'arrive', to: YOU_SHARE[0], delay: DRAW_DELAY_MS, duration: DRAW_MS },
+        { prop: 'chip', to: 1, delay: CHIP_IN_DELAY_MS, duration: CHIP_MS },
+      ],
+    };
   }
-  if (target === CARDS - 1) {
-    // Both heads reach the chequered line, then yours bursts, the W pops and the friend dims.
-    const finish = DRAW_DELAY_MS + DRAW_MS;
-    add({ prop: 'ring', to: 1, delay: finish, duration: RING_MS });
-    add({ prop: 'w', to: 1, delay: finish, duration: W_POP_MS, overshoot: W_OVERSHOOT });
-    add({ prop: 'dim', to: DIM_TO, delay: finish, duration: DIM_MS });
+  if (target === CARDS - 1 && clampCard(from) < target) {
+    return {
+      kind: 'play',
+      start: restFrame(from),
+      cues: [
+        { prop: 'ring', to: 1, delay: FINISH_DELAY_MS, duration: RING_MS },
+        { prop: 'w', to: 1, delay: FINISH_DELAY_MS, duration: W_POP_MS, overshoot: W_OVERSHOOT },
+        { prop: 'dim', to: DIM_TO, delay: FINISH_DELAY_MS, duration: DIM_MS },
+      ],
+    };
   }
-  return { kind: 'play', start, cues };
+  return { kind: 'rest', frame: end };
 }
 
 /** The ring's look at a progress: hidden at 0 (not started), then it grows and fades to nothing at 1. */
@@ -297,6 +288,69 @@ export function pointAt(table: LineTable, share: number): [number, number] {
 
 export const YOU_TABLE: LineTable = buildLineTable(YOU_PATH);
 export const FRIEND_TABLE: LineTable = buildLineTable(FRIEND_PATH);
+
+// ── The scene as a function of the pager position s (pages: 0 = card 1, 1 = card 2, 2 = card 3) ─────────────────
+function shareAtX(table: LineTable, x: number): number {
+  for (let i = 1; i < table.x.length; i++) {
+    if (table.x[i] >= x) {
+      const f = (x - table.x[i - 1]) / (table.x[i] - table.x[i - 1]);
+      return (i - 1 + f) / (table.x.length - 1);
+    }
+  }
+  return 1;
+}
+
+/** Where YOUR line stands as the friend's leaves it (x 460): the share of your line, and the pager position it is reached at. */
+export const SPLIT_SHARE = shareAtX(YOU_TABLE, 460);
+export const SPLIT_S = (SPLIT_SHARE - YOU_SHARE[0]) / (YOU_SHARE[1] - YOU_SHARE[0]);
+/** Your head's screen x at the end of card 1: the camera keeps it there for the whole scene. */
+export const HOME_X = pointAt(YOU_TABLE, YOU_SHARE[0])[0];
+
+/** YOUR line's drawn share at pager position s: 30 % -> 64 % -> 100 %, straight between the cards (on path length). */
+export function youShare(s: number): number {
+  'worklet';
+  const p = Math.min(CARDS - 1, Math.max(0, s));
+  if (p <= 1) return YOU_SHARE[0] + (YOU_SHARE[1] - YOU_SHARE[0]) * p;
+  return YOU_SHARE[1] + (YOU_SHARE[2] - YOU_SHARE[1]) * (p - 1);
+}
+
+/** What is actually drawn: the pager's share, less whatever of card 1's first arrival has not drawn yet. */
+export function youDrawn(s: number, arrive: number): number {
+  'worklet';
+  return Math.min(1, Math.max(0, arrive + youShare(s) - YOU_SHARE[0]));
+}
+
+/** How far the camera has moved, in scene points: it keeps YOUR head at its end-of-card-1 screen x. */
+export function cameraX(s: number): number {
+  'worklet';
+  return pointAt(YOU_TABLE, youShare(s))[0] - HOME_X;
+}
+
+/** The friend: hidden until YOUR head passes the split, then its disc scales in AT the split and its line peels away. */
+export function friendLook(s: number): { share: number; appear: number } {
+  'worklet';
+  const p = Math.min(CARDS - 1, Math.max(0, s));
+  let share = 0;
+  if (p > SPLIT_S) {
+    share =
+      p <= 1
+        ? (FRIEND_SHARE[1] * (p - SPLIT_S)) / (1 - SPLIT_S)
+        : FRIEND_SHARE[1] + (FRIEND_SHARE[2] - FRIEND_SHARE[1]) * (p - 1);
+  }
+  return { share, appear: Math.min(1, Math.max(0, (p - SPLIT_S) / FRIEND_APPEAR_S)) };
+}
+
+/** 0 = the stock chip on your line's tip, 1 = your initials disc: the chip turns into it as the page turns to card 2. */
+export function swapLook(s: number): number {
+  'worklet';
+  return Math.min(1, Math.max(0, s / CHIP_SWAP_S));
+}
+
+/** The finish (ring, W, the friend's dim) shows only at card 3, so a swipe back clears it with the finger. */
+export function finishShown(s: number): boolean {
+  'worklet';
+  return s >= FINISH_AT_S;
+}
 
 // ── The pitch's drawing: mown stripes, hash marks, the chequered finish ─────────────────────────────────────
 export interface Rect {

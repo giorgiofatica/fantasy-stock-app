@@ -12,6 +12,12 @@ import {
   DRAW_DELAY_MS,
   DRAW_MS,
   DIM_TO,
+  FINISH_AT_S,
+  FINISH_DELAY_MS,
+  FRIEND_APPEAR_S,
+  HOME_X,
+  SPLIT_S,
+  SPLIT_SHARE,
   EMPTY_FRAME,
   FINISH_X,
   FRIEND_PATH,
@@ -30,19 +36,24 @@ import {
   YOU_SHARE,
   YOU_TABLE,
   buildLineTable,
+  cameraX,
+  finishShown,
   finishSquares,
+  friendLook,
   fitSceneHeight,
   hashMarks,
   initials,
-  panOffset,
   parsePath,
   pitchBands,
   planTransition,
   pointAt,
   restFrame,
   ringLook,
+  swapLook,
   titleLook,
   wOpacity,
+  youDrawn,
+  youShare,
 } from '../components/shell/onboarding/introSceneLogic.ts';
 import { INTRO, ONBOARDING_CARDS } from '../components/shell/onboarding/sampleData.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -117,20 +128,99 @@ Deno.test('the split point is on your line, reached during card 2 (between the 3
   assert(fx > 460 && fx < FINISH_X && fy > 200 && fy < 320);
 });
 
-// ── What each card shows once settled (also the Reduce Motion frames) ────────────────────────────────────────
+// ── The scene is a function of ONE number: the pager position s ──────────────────────────────────────────────
 
-Deno.test('the finished frames: draws 30/64/100 % you and 0/40/100 % friend; stock on card 1, initials after; W only on card 3', () => {
+Deno.test('your line\'s share is 30 / 64 / 100 % at s = 0 / 1 / 2, straight between, and never outside the pager\'s range', () => {
   assertEquals([...YOU_SHARE], [0.3, 0.64, 1]);
   assertEquals([...FRIEND_SHARE], [0, 0.4, 1]);
+  assertEquals([youShare(0), youShare(1), youShare(2)], [0.3, 0.64, 1]);
+  assertAlmostEquals(youShare(0.5), 0.47);
+  assertAlmostEquals(youShare(1.5), 0.82);
+  assertEquals([youShare(-1), youShare(3)], [0.3, 1], 'an overscroll bounce changes nothing');
+  let last = -1;
+  for (let s = 0; s <= 2.0001; s += 0.05) {
+    assert(youShare(s) >= last, 'your line only ever grows with s');
+    last = youShare(s);
+  }
+});
+
+Deno.test('camera(s) keeps YOUR head at its end-of-card-1 screen x: 0 at s = 0, about 1 screen at s = 1, about 2 at s = 2', () => {
+  assertEquals(cameraX(0), 0);
+  assertAlmostEquals(cameraX(1), pointAt(YOU_TABLE, 0.64)[0] - HOME_X, 0.001);
+  assertAlmostEquals(cameraX(2), FINISH_X - HOME_X, 0.001);
+  assert(Math.abs(cameraX(1) - SCENE_W) < 20, `card 2 sits about one screen along (${cameraX(1)})`);
+  assert(Math.abs(cameraX(2) - 2 * SCENE_W) < 10, `card 3 sits about two screens along (${cameraX(2)})`);
+  // The point of the rule: at every s, your head's screen x is the same, so the line is never left behind.
+  for (let s = 0; s <= 2.0001; s += 0.05) {
+    const [hx] = pointAt(YOU_TABLE, youShare(s));
+    assertAlmostEquals(hx - cameraX(s), HOME_X, 0.001, `your head at s = ${s.toFixed(2)}`);
+  }
+  assertEquals([cameraX(-1), cameraX(5)], [cameraX(0), cameraX(2)]);
+  assertEquals(HOME_X, pointAt(YOU_TABLE, 0.3)[0]);
+});
+
+Deno.test('the camera never runs past the pitch (by a few blank points at most: the last band is unshaded): the finish line is on screen at card 3', () => {
+  for (let s = 0; s <= 2.0001; s += 0.05) {
+    assert(cameraX(s) >= 0 && cameraX(s) + SCENE_W <= PITCH_W + 8, `view at s = ${s.toFixed(2)}`);
+  }
+  assert(FINISH_X - cameraX(2) > 0 && FINISH_X - cameraX(2) < SCENE_W);
+});
+
+Deno.test('the friend is hidden until YOUR head passes the split (x 460), scales in AT the split and its line peels away: 40 % at s = 1, 100 % at s = 2', () => {
+  assertAlmostEquals(pointAt(YOU_TABLE, SPLIT_SHARE)[0], 460, 0.5, 'the split share is where your line stands at x 460');
+  assert(SPLIT_S > 0 && SPLIT_S < 1, `reached during card 2's turn (s = ${SPLIT_S})`);
+  assertAlmostEquals(youShare(SPLIT_S), SPLIT_SHARE, 1e-9);
+  // Hidden, with nothing drawn, before the split.
+  for (const s of [0, 0.1, SPLIT_S - 0.01, SPLIT_S]) assertEquals(friendLook(s), { share: 0, appear: 0 }, `s = ${s}`);
+  // Scales in over FRIEND_APPEAR_S, at the split.
+  assertAlmostEquals(friendLook(SPLIT_S + FRIEND_APPEAR_S / 2).appear, 0.5);
+  assertEquals(friendLook(SPLIT_S + FRIEND_APPEAR_S).appear, 1);
+  assertEquals(friendLook(SPLIT_S + FRIEND_APPEAR_S / 2).share > 0, true, 'its line peels away as it appears');
+  // Its tip starts exactly where your head is at the split.
+  const [fx, fy] = pointAt(FRIEND_TABLE, friendLook(SPLIT_S + 1e-6).share);
+  assertAlmostEquals(fx, 460, 1);
+  assertAlmostEquals(fy, 204, 1);
+  // The board's shares at the cards.
+  assertEquals(friendLook(1), { share: FRIEND_SHARE[1], appear: 1 });
+  assertEquals(friendLook(2), { share: FRIEND_SHARE[2], appear: 1 });
+  let last = -1;
+  for (let s = 0; s <= 2.0001; s += 0.05) {
+    assert(friendLook(s).share >= last, 'the friend\'s line only grows with s');
+    last = friendLook(s).share;
+  }
+  assertEquals([friendLook(-1).share, friendLook(9).share], [0, 1]);
+});
+
+Deno.test('the stock chip turns into your initials over the first part of the turn to card 2, and is whole at either end', () => {
+  assertEquals([swapLook(0), swapLook(1), swapLook(2), swapLook(-1)], [0, 1, 1, 0]);
+  assertAlmostEquals(swapLook(0.2), 0.5);
+  assert(swapLook(0.1) < swapLook(0.3));
+});
+
+Deno.test('what is drawn is the pager\'s share less whatever of card 1\'s arrival is still to draw', () => {
+  assertEquals(youDrawn(0, 0), 0, 'before the arrival: nothing');
+  assertAlmostEquals(youDrawn(0, 0.15), 0.15, 1e-9);
+  for (const [s, share] of [[0, 0.3], [1, 0.64], [2, 1]]) assertAlmostEquals(youDrawn(s, 0.3), share, 1e-9, 'once arrived it is the pager\'s share');
+  assertAlmostEquals(youDrawn(0.5, 0.2), 0.37, 1e-9, 'a swipe before the arrival ends stays continuous');
+  assertEquals(youDrawn(2, 5), 1, 'never past the whole line');
+});
+
+Deno.test('the finish (ring, W, the friend\'s dim) shows only when the pager is at card 3, so a swipe back clears it', () => {
+  assert(finishShown(2) && finishShown(FINISH_AT_S));
+  assertFalse(finishShown(1.9) || finishShown(1) || finishShown(0));
+});
+
+// ── What each card shows once settled (also the Reduce Motion frames) ────────────────────────────────────────
+
+Deno.test('the finished frames: nothing timed is left pending; the W and the dim are card 3 only; the ring is motion only', () => {
   const [a, b, c] = [0, 1, 2].map(restFrame);
-  assertEquals([a.you, a.friend, a.chip, a.disc, a.friendHead], [0.3, 0, 1, 0, 0]);
-  assertEquals([b.you, b.friend, b.chip, b.disc, b.friendHead], [0.64, 0.4, 0, 1, 1]);
-  assertEquals([c.you, c.friend, c.chip, c.disc, c.friendHead], [1, 1, 0, 1, 1]);
+  for (const f of [a, b, c]) assertEquals([f.arrive, f.chip, f.ring], [YOU_SHARE[0], 1, 0], 'arrival done, chip in, no ring');
   assertEquals([a.w, b.w, c.w], [W_FROM, W_FROM, 1], 'the W is card 3 only');
   assertEquals([a.dim, b.dim, c.dim], [1, 1, DIM_TO], 'the friend dims once yours has won');
-  for (const f of [a, b, c]) assertEquals(f.ring, 0, 'the burst is motion only: a finished frame has no ring');
   assertEquals(restFrame(-4), a);
   assertEquals(restFrame(9), c);
+  // With the pager at s = card, the finished frame IS the pager's: shares, camera and friend as in the table above.
+  [0, 1, 2].forEach((s, i) => assertAlmostEquals(youDrawn(s, a.arrive), [0.3, 0.64, 1][i], 1e-9));
 });
 
 Deno.test('Reduce Motion: every card is its finished frame, at once, forward or back, first show or not', () => {
@@ -139,65 +229,52 @@ Deno.test('Reduce Motion: every card is its finished frame, at once, forward or 
   }
 });
 
-Deno.test('going back, or opening on a later card, shows the finished frame with no replay', () => {
+Deno.test('going back, turning to card 2, or opening on a later card shows the finished frame with no replay', () => {
   assertEquals(planTransition(2, 1, false), { kind: 'rest', frame: restFrame(1) });
   assertEquals(planTransition(1, 0, false), { kind: 'rest', frame: restFrame(0) });
   assertEquals(planTransition(1, 1, false), { kind: 'rest', frame: restFrame(1) });
+  assertEquals(planTransition(0, 1, false), { kind: 'rest', frame: restFrame(1) }, 'card 2 is the pager\'s, not a timer');
+  assertEquals(planTransition(null, 1, false), { kind: 'rest', frame: restFrame(1) });
   assertEquals(planTransition(null, 2, false), { kind: 'rest', frame: restFrame(2) }, 'a capture opened on card 3');
+  assertEquals(planTransition(2, 2, false), { kind: 'rest', frame: restFrame(2) });
 });
 
-Deno.test('card 1 opens empty and draws your line, then the stock chip pops in', () => {
+Deno.test('card 1\'s first arrival is the only thing on a timer: your line draws 0 -> 30 %, then the stock chip pops in', () => {
   const t = planTransition(null, 0, false);
   assert(t.kind === 'play');
   assertEquals(t.start, EMPTY_FRAME);
-  const you = t.cues.find((c) => c.prop === 'you')!;
-  assertEquals([you.to, you.delay, you.duration], [0.3, DRAW_DELAY_MS, DRAW_MS]);
+  const arrive = t.cues.find((c) => c.prop === 'arrive')!;
+  assertEquals([arrive.to, arrive.delay, arrive.duration], [0.3, DRAW_DELAY_MS, DRAW_MS]);
   assert(t.cues.some((c) => c.prop === 'chip' && c.to === 1));
-  assertFalse(t.cues.some((c) => c.prop === 'friend' || c.prop === 'ring' || c.prop === 'w'), 'no friend, ring or W on card 1');
+  assertEquals(t.cues.length, 2, 'nothing else: no friend, ring or W on card 1');
 });
 
-Deno.test('card 2: the stock becomes your initials, the friend joins and both lines run on from where they were', () => {
-  const t = planTransition(0, 2 - 1, false);
-  assert(t.kind === 'play');
-  assertEquals(t.start, restFrame(0), 'it plays from card 1\'s finished frame');
-  const by = (p: string) => t.cues.find((c) => c.prop === p)!;
-  assertEquals(by('you').to, 0.64);
-  assertEquals(by('friend').to, 0.4);
-  assertEquals(by('chip').to, 0);
-  assertEquals(by('disc').to, 1);
-  assertEquals(by('friendHead').to, 1);
-  assertFalse(t.cues.some((c) => c.prop === 'ring' || c.prop === 'w'));
-});
-
-Deno.test('card 3: both reach the line, then yours bursts, the W pops past 1 and settles, the friend dims', () => {
-  const t = planTransition(1, 2, false);
-  assert(t.kind === 'play');
-  const by = (p: string) => t.cues.find((c) => c.prop === p)!;
-  assertEquals([by('you').to, by('friend').to], [1, 1]);
-  const landing = DRAW_DELAY_MS + DRAW_MS;
-  for (const p of ['ring', 'w', 'dim']) assertEquals(by(p).delay, landing, `${p} starts as the heads land`);
-  assertEquals(by('ring').to, 1);
-  assert(by('w').overshoot! > 1 && by('w').to === 1, 'the pop overshoots then settles at 1');
-  assertEquals(by('dim').to, DIM_TO);
-  // A cue never moves a property that is already there.
-  assertFalse(t.cues.some((c) => c.prop === 'disc' || c.prop === 'friendHead' || c.prop === 'chip'));
+Deno.test('landing on card 3 plays the finish: the ring bursts, the W pops past 1 and settles, the friend dims; the lines are already there', () => {
+  for (const from of [0, 1]) {
+    const t = planTransition(from, 2, false);
+    assert(t.kind === 'play');
+    assertEquals(t.start, restFrame(from));
+    assertEquals(t.cues.map((c) => c.prop).sort(), ['dim', 'ring', 'w']);
+    const by = (p: string) => t.cues.find((c) => c.prop === p)!;
+    for (const p of ['ring', 'w', 'dim']) assertEquals(by(p).delay, FINISH_DELAY_MS, `${p} starts as the pager lands`);
+    assertEquals(by('ring').to, 1);
+    assert(by('w').overshoot! > 1 && by('w').to === 1, 'the pop overshoots then settles at 1');
+    assertEquals(by('dim').to, DIM_TO);
+  }
 });
 
 Deno.test('every cue lands inside the card\'s stay: nothing waits on the motion (it is all after the settle, none is a gate)', () => {
-  for (const [from, to] of [[null, 0], [0, 1], [1, 2]] as const) {
+  for (const [from, to] of [[null, 0], [0, 2], [1, 2]] as const) {
     const t = planTransition(from, to, false);
     assert(t.kind === 'play');
     for (const c of t.cues) assert(c.delay + c.duration <= 4000, `${c.prop} ends by ${c.delay + c.duration} ms`);
   }
+  assert(FINISH_DELAY_MS < 500, 'the finish follows the landing closely');
 });
 
 // ── Pan, title, ring, W ──────────────────────────────────────────────────────────────────────────────────
 
-Deno.test('the pitch pans exactly one screen per page and never past the ends', () => {
-  assertEquals([panOffset(0), panOffset(1), panOffset(2)], [0, SCENE_W, 2 * SCENE_W]);
-  assertEquals(panOffset(0.5), SCENE_W / 2);
-  assertEquals(panOffset(-1), 0);
-  assertEquals(panOffset(5), 2 * SCENE_W);
+Deno.test('the pitch is three screens wide', () => {
   assertEquals(PITCH_W, 3 * SCENE_W);
 });
 
@@ -272,6 +349,9 @@ Deno.test('the scene is decorative, takes no touches, and plays only from the pl
   const s = src('components/shell/onboarding/IntroScene.tsx');
   assert(s.includes('pointerEvents="none"') && s.includes('accessibilityElementsHidden') && s.includes('importantForAccessibility="no-hide-descendants"'));
   assert(s.includes('planTransition(previous.current, card, motionless)'), 'what plays is decided by the pure plan');
+  assert(s.includes('translateX: -cameraX(pages.value)'), 'the camera is a function of the pager position');
+  assert(s.includes('youDrawn(pages.value, arrive.value)') && s.includes('friendLook(pages.value)'), 'your line and the friend follow the pager');
+  assertFalse(/panOffset/.test(s), 'the one-screen-per-card pan is gone');
   assert(s.includes('const motionless = reduced || !!still;'));
   assertFalse(/setTimeout|setInterval/.test(s));
 });

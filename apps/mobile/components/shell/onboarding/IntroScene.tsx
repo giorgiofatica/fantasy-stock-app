@@ -26,28 +26,34 @@ import {
   SCENE_W,
   YOU_PATH,
   YOU_TABLE,
+  W_FROM,
+  cameraX,
+  finishShown,
   finishSquares,
+  friendLook,
   hashMarks,
   initials,
-  panOffset,
   pitchBands,
   planTransition,
   pointAt,
-  restFrame,
   ringLook,
   sceneScale,
+  swapLook,
   wOpacity,
+  youDrawn,
   type Cue,
   type IntroFrame,
 } from '@/components/shell/onboarding/introSceneLogic';
 
-// The intro cards' one scene, "One line" (board #call-intro-cards, B; plan 2026-11-25 Part 4; the rules and the
-// numbers are in introSceneLogic.ts, which the tests read). One pitch three screens wide pans one screen per card, and the
-// pan FOLLOWS THE PAGER (`pan`, the pager's position in pages): a swipe drags it with the finger, Next runs it. Never
-// a timer. When a card lands, YOUR line draws on, the friend's splits off it on card 2, and on card 3 both reach the
-// chequered line, yours gets the ring and the "W". Reduce Motion (and `still`, the "How it works" thumbnails): the
-// card's finished frame, no pan, no drawing, no pop. Decorative: the card's line carries the meaning.
+// The intro cards' one scene, "One line" (board #call-intro-cards, B; plan 2026-11-25 Part 4; the rules and the numbers
+// are in introSceneLogic.ts, which the tests read). The scene is a function of ONE number, the pager position `pan` (in
+// pages, 0...2): how much of YOUR line is drawn, where the camera is (it keeps your head at its end-of-card-1 screen x, so
+// the one line is followed and never left behind), and the friend, which appears AT the split and peels away. A swipe
+// scrubs it with the finger, Next runs it, going back runs it back. Only card 1's first arrival draws on a timer, and the
+// finish (ring, "W", the friend dims) plays when the pager lands on card 3. Reduce Motion (and `still`, the "How it
+// works" thumbnails): the card's finished frame, nothing moves. Decorative: the card's line carries the meaning.
 
+/** The board's curve (Next's own), reused for the card 1 arrival's draw. */
 const EASE = Easing.bezier(...PAN_EASE);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 /** The line's glow: react-native-svg has no reliable blur, so it is a few wide, faint strokes under the line (soft, no hard edge). */
@@ -59,9 +65,9 @@ const GLOW = [
 ] as const;
 
 export interface IntroSceneProps {
-  /** The settled card (0…2): what the lines show when they have finished drawing. */
+  /** The settled card (0…2): the finished frame, and when the finish (card 3) plays. */
   card: number;
-  /** The pager's position in pages while it moves; absent = at rest on `card` (the pitch sits on that card's screen). */
+  /** The pager's position in pages (0…2), the finger's or Next's; absent = at rest on `card`. */
   pan?: SharedValue<number>;
   /** The room the scene gets; it scales from the board's 470 down to this. */
   height: number;
@@ -74,14 +80,11 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
   const { reduced } = useMotion();
   const motionless = reduced || !!still;
 
-  // The first frame: empty when the scene is about to play card 1, else the card's finished frame.
+  // The first frame: empty when the scene is about to play card 1's arrival, else the card's finished frame.
   const first = useRef(planTransition(null, card, motionless)).current;
   const initial: IntroFrame = first.kind === 'rest' ? first.frame : first.start;
-  const you = useSharedValue(initial.you);
-  const friend = useSharedValue(initial.friend);
+  const arrive = useSharedValue(initial.arrive);
   const chip = useSharedValue(initial.chip);
-  const disc = useSharedValue(initial.disc);
-  const friendHead = useSharedValue(initial.friendHead);
   const ring = useSharedValue(initial.ring);
   const w = useSharedValue(initial.w);
   const dim = useSharedValue(initial.dim);
@@ -90,45 +93,55 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
 
   const previous = useRef<number | null>(null);
   useEffect(() => {
-    const values: Record<keyof IntroFrame, SharedValue<number>> = { you, friend, chip, disc, friendHead, ring, w, dim };
+    const values: Record<keyof IntroFrame, SharedValue<number>> = { arrive, chip, ring, w, dim };
     const plan = planTransition(previous.current, card, motionless);
     previous.current = card;
     resting.value = card;
     if (plan.kind === 'rest') {
-      // Assigning a plain number replaces (cancels) any animation still running on the value.
+      // Assigning a plain number replaces (cancels) any animation still running on the value. Card 1's arrival is left to
+      // finish on its own unless nothing may move (it would otherwise snap a half-drawn line).
       (Object.keys(values) as (keyof IntroFrame)[]).forEach((k) => {
+        if ((k === 'arrive' || k === 'chip') && !motionless) return;
         values[k].value = plan.frame[k];
       });
       return;
     }
-    // Only forward moves play. A property with no cue keeps (or takes) its finished value; the others run from where they are.
-    const finished = restFrame(card);
-    const cued = new Set(plan.cues.map((c) => c.prop));
-    (Object.keys(values) as (keyof IntroFrame)[]).forEach((k) => {
-      if (!cued.has(k)) values[k].value = finished[k];
-    });
     plan.cues.forEach((cue) => run(values[cue.prop], cue));
-  }, [card, motionless, you, friend, chip, disc, friendHead, ring, w, dim, resting]);
+  }, [card, motionless, arrive, chip, ring, w, dim, resting]);
 
-  const pitch = useAnimatedStyle(() => ({ transform: [{ translateX: -panOffset(pages.value) }] }));
+  // One number drives the lines, the camera and the friend; the timed values are card 1's arrival and the finish.
+  const pitch = useAnimatedStyle(() => ({ transform: [{ translateX: -cameraX(pages.value) }] }));
   const youAnchor = useAnimatedStyle(() => {
-    const [x, y] = pointAt(YOU_TABLE, you.value);
+    const [x, y] = pointAt(YOU_TABLE, youDrawn(pages.value, arrive.value));
     return { transform: [{ translateX: x }, { translateY: y }] };
   });
   const friendAnchor = useAnimatedStyle(() => {
-    const [x, y] = pointAt(FRIEND_TABLE, friend.value);
-    return { opacity: friendHead.value, transform: [{ translateX: x }, { translateY: y }] };
+    const look = friendLook(pages.value);
+    const [x, y] = pointAt(FRIEND_TABLE, look.share);
+    return { opacity: look.appear, transform: [{ translateX: x }, { translateY: y }, { scale: 0.5 + 0.5 * look.appear }] };
   });
-  const youDraw = useAnimatedProps(() => ({ strokeDashoffset: YOU_TABLE.length * (1 - you.value) }));
-  const friendDraw = useAnimatedProps(() => ({ strokeDashoffset: FRIEND_TABLE.length * (1 - friend.value) }));
-  const chipStyle = useAnimatedStyle(() => ({ opacity: chip.value, transform: [{ scale: 0.6 + 0.4 * chip.value }] }));
-  const discStyle = useAnimatedStyle(() => ({ opacity: disc.value, transform: [{ scale: 0.6 + 0.4 * disc.value }] }));
+  const youDraw = useAnimatedProps(() => ({ strokeDashoffset: YOU_TABLE.length * (1 - youDrawn(pages.value, arrive.value)) }));
+  const friendDraw = useAnimatedProps(() => {
+    const look = friendLook(pages.value);
+    return { strokeDashoffset: FRIEND_TABLE.length * (1 - look.share), opacity: look.appear > 0 ? 1 : 0 };
+  });
+  const chipStyle = useAnimatedStyle(() => {
+    const o = chip.value * (1 - swapLook(pages.value));
+    return { opacity: o, transform: [{ scale: 0.6 + 0.4 * o }] };
+  });
+  const discStyle = useAnimatedStyle(() => {
+    const o = swapLook(pages.value);
+    return { opacity: o, transform: [{ scale: 0.6 + 0.4 * o }] };
+  });
   const ringStyle = useAnimatedStyle(() => {
-    const look = ringLook(ring.value);
+    const look = ringLook(finishShown(pages.value) ? ring.value : 0);
     return { opacity: look.opacity, transform: [{ scale: look.scale }] };
   });
-  const wStyle = useAnimatedStyle(() => ({ opacity: wOpacity(w.value), transform: [{ scale: w.value }] }));
-  const dimStyle = useAnimatedStyle(() => ({ opacity: dim.value }));
+  const wStyle = useAnimatedStyle(() => {
+    const scaleW = finishShown(pages.value) ? w.value : W_FROM;
+    return { opacity: wOpacity(scaleW), transform: [{ scale: scaleW }] };
+  });
+  const dimStyle = useAnimatedStyle(() => ({ opacity: finishShown(pages.value) ? dim.value : 1 }));
 
   const scale = sceneScale(height);
   const youLen = YOU_TABLE.length;
