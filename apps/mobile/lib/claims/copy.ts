@@ -20,7 +20,8 @@ export const CLAIM_COPY = {
   claimedNoTime: 'Claimed',
   pendingLabel: 'PENDING',
   noClaimsPending: 'No claims pending.',
-  cancel: 'Cancel',
+  /** The red block a pending claim is swiped left to, and VoiceOver's action (board #call-claims-swipe, Giorgio's new word, 2026-12-09). */
+  delete: 'Delete',
   pendingTitle: (symbol: string) => `Buy ${symbol}`,
   sellingLine: (symbol: string) => `Selling ${symbol}`,
   fromBudget: 'From your budget',
