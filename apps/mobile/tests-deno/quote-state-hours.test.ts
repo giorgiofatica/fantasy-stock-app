@@ -198,7 +198,7 @@ Deno.test('Last trade: the past-week line\'s size (callout), semibold, secondary
   const gain = Deno.readTextFileSync(new URL('../components/sp/gn/RangeGainLine.tsx', import.meta.url));
   const at = body.indexOf('{lastTrade ?');
   assert(at > 0);
-  const jsx = body.slice(at, body.indexOf('</View>', at));
+  const jsx = body.slice(at, body.indexOf('\n', at));
   assert(jsx.includes('variant="callout"'), 'the past-week line is a callout');
   assert(!jsx.includes('variant="caption"'), 'not the caption it was');
   assert(jsx.includes('tone="secondary"'));
@@ -218,13 +218,13 @@ Deno.test('the sheet: the "Sell all ..." line goes only while WAITING; a market-
   assertEquals(stockSheetModel({ ...BASE, ...held, waiting: false, gate: { open: false, opensLabel: 'Mon 6:30 AM PT' } }).sell.summary, kept, 'market closed, not waiting: kept');
 });
 
-Deno.test('Last trade: pulled tight to the price only at the normal text sizes, and never past the total that cut the price\'s digits on the sim', () => {
+Deno.test('Last trade: the price block\'s normal gap at every size, no negative margin (DL, 2026-12-09)', () => {
   const body = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
-  assert(body.includes('fontScale <= LAST_TRADE_PULL_MAX_FONT_SCALE ? styles.lastTradePull : undefined'), 'larger sizes keep the natural gaps');
-  const m = /lastTradePull: \{ marginTop: -(\d+), marginBottom: -(\d+) \}/.exec(body);
-  assert(m, 'the pulls are fixed numbers');
-  const [top, bottom] = [Number(m![1]), Number(m![2])];
-  assert(top + bottom <= 28, `top ${top} + bottom ${bottom}: past ~29 the price's digits were cut on the sim`);
-  assert(top > 0 && bottom > 0);
-  assertEquals(body.match(/\? styles\.lastTradePull/g)?.length, 1, 'one place');
+  assert(!/margin(Top|Bottom|Vertical)?:\s*-/.test(body), 'a fixed negative margin fights the font\'s line metrics: the "$" and the caps touched');
+  assert(!body.includes('lastTradePull'), 'no pull style');
+  assert(!body.includes('LAST_TRADE_PULL'), 'no size gate: the same layout at L and AX5');
+  const at = body.indexOf('{lastTrade ?');
+  const jsx = body.slice(at, body.indexOf('\n', at));
+  assert(!jsx.includes('<View'), 'the line is a direct child of the price block, so the block\'s own gap places it');
+  assert(/priceBlock: \{ gap: space\[1\] \}/.test(body), 'the price block keeps its normal gap');
 });

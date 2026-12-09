@@ -18,7 +18,7 @@
  */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { Skeleton } from '@/components/Skeleton';
@@ -62,9 +62,6 @@ import { canDismiss } from '@/lib/money/reviewMachine';
 import { decideTradeGate, type TradeGate } from '@/lib/money/tradeGate';
 import { serverNow } from '@/lib/market/marketWatch';
 import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine';
-
-/** The text sizes (fontScale) up to which "Last trade" is pulled tight to the price and the past-week line (see styles.lastTradePull). */
-const LAST_TRADE_PULL_MAX_FONT_SCALE = 1.15;
 import { lastTradeLine } from '@/lib/money/quoteState';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
@@ -266,7 +263,6 @@ export function StockSheetBody({
   // isSeasonOver; the server refuses it too): the sheet's gate is closed with no open time, so Buy and Sell
   // are disabled before a review, never at the server.
   // The season checks read the server's clock (as the league switcher does); the gate takes the PHONE's and adds the offset itself.
-  const { fontScale } = useWindowDimensions();
   const seasonNow = serverNow(market, now);
   const seasonOver = isSeasonOver(activeLeague, seasonNow, marketCalendar);
   const gate = seasonOver ? SEASON_OVER_GATE : decideTradeGate(now, market);
@@ -753,11 +749,7 @@ export function StockSheetBody({
               </View>
               {/* A stock waiting for a live price says so at the price (board #call-hours-waiting, "A"): the time of its last real trade,
                   in the phone's zone. Only a reply that said "waiting" draws it. */}
-              {lastTrade ? (
-                <View style={fontScale <= LAST_TRADE_PULL_MAX_FONT_SCALE ? styles.lastTradePull : undefined}>
-                  <Text variant="callout" maxFontSizeMultiplier={GAIN_LINE_MAX_SCALE} tone="secondary" style={styles.lastTrade}>{keepTime(lastTrade)}</Text>
-                </View>
-              ) : null}
+              {lastTrade ? <Text variant="callout" maxFontSizeMultiplier={GAIN_LINE_MAX_SCALE} tone="secondary" style={styles.lastTrade}>{keepTime(lastTrade)}</Text> : null}
             </>
           ) : (
             // C-5 (Design Lead gate, U-33): a way to retry, same as calendar_unavailable's.
@@ -879,11 +871,6 @@ const styles = StyleSheet.create({
   save: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], borderRadius: radius.pill },
   priceBlock: { gap: space[1] },
   // The one warning that the price is old: the past-week line's size, semibold, so it is not the smallest text in the block (DL P2, 2026-12-09).
-  // Glyph to glyph at Large (measured on the sim, 2026-12-09, by eye from the stills): about 2 pt under the price's baseline and about 6 pt above the past-week line
-  // (it was 15 and 25; the line to the past-week line lands at about 11, not 6: a bottom pull past ~19 cut the price's digits on the sim). The top pull takes back the price's line box under its baseline; the bottom pull most of the body's 16 pt stack gap. Together they stay under ~28:
-  // past that the price's digits were cut on the sim. They are fixed numbers, so they apply only at the normal text sizes
-  // (LAST_TRADE_PULL_MAX_FONT_SCALE): a larger size lays the price block out differently, and there the line keeps the natural gaps.
-  lastTradePull: { marginTop: -8, marginBottom: -17 },
   lastTrade: { fontWeight: '600' },
   noPrice: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   textButton: { minHeight: 44, justifyContent: 'center' },
