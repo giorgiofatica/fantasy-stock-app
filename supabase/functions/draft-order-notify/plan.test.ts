@@ -20,6 +20,8 @@ import {
   formatDraftDateTime,
   formatDraftTime,
   formatWeekdayTime,
+  namesATime,
+  PUSH_TIME_ZONE,
   isDebouncing,
   MAX_PUSH_ATTEMPTS,
   nextPushStatus,
@@ -38,7 +40,7 @@ Deno.test('ordinal: 1st 2nd 3rd 4th, the teens, and the twenties', () => {
 });
 
 Deno.test('formatDraftTime: plain ASCII space before AM/PM', () => {
-  assertEquals(formatDraftTime('2026-10-10T13:05:00Z'), '9:05 AM');
+  assertEquals(formatDraftTime('2026-10-10T13:05:00Z'), '9:05 AM ET');
 });
 
 Deno.test('nextPushStatus: definitive outcomes settle at once', () => {
@@ -108,17 +110,17 @@ Deno.test('unknown kind: no message, and the row settles as skipped (never retri
 // ---- draft auto-start pushes (20261111000000): the Design Lead's copy, verbatim ----
 
 Deno.test('ET formatting: time, weekday+time, full date; hourCycle h12 pinned; DST both ways; noon/midnight', () => {
-  assertEquals(formatDraftTime('2026-10-10T23:00:00Z'), '7:00 PM'); // EDT
-  assertEquals(formatDraftTime('2026-12-01T00:30:00Z'), '7:30 PM'); // EST
-  assertEquals(formatDraftTime('2026-10-10T16:00:00Z'), '12:00 PM'); // noon is 12, never 0 (h12, not h11)
-  assertEquals(formatDraftTime('2026-10-11T04:00:00Z'), '12:00 AM'); // midnight
-  assertEquals(formatWeekdayTime('2026-10-03T22:00:00Z'), 'Sat 6:00 PM');
-  assertEquals(formatDraftDateTime('2026-10-04T23:00:00Z'), 'Sun, Oct 4 · 7:00 PM');
+  assertEquals(formatDraftTime('2026-10-10T23:00:00Z'), '7:00 PM ET'); // EDT
+  assertEquals(formatDraftTime('2026-12-01T00:30:00Z'), '7:30 PM ET'); // EST
+  assertEquals(formatDraftTime('2026-10-10T16:00:00Z'), '12:00 PM ET'); // noon is 12, never 0 (h12, not h11)
+  assertEquals(formatDraftTime('2026-10-11T04:00:00Z'), '12:00 AM ET'); // midnight
+  assertEquals(formatWeekdayTime('2026-10-03T22:00:00Z'), 'Sat 6:00 PM ET');
+  assertEquals(formatDraftDateTime('2026-10-04T23:00:00Z'), 'Sun, Oct 4 · 7:00 PM ET');
   // 2026 switches: Mar 8 (spring forward) and Nov 1 (fall back), on either side.
-  assertEquals(formatDraftDateTime('2026-03-08T06:30:00Z'), 'Sun, Mar 8 · 1:30 AM'); // EST, before 2 AM
-  assertEquals(formatDraftDateTime('2026-03-08T07:30:00Z'), 'Sun, Mar 8 · 3:30 AM'); // EDT, the gap skipped
-  assertEquals(formatDraftDateTime('2026-11-01T05:30:00Z'), 'Sun, Nov 1 · 1:30 AM'); // EDT, first 1:30
-  assertEquals(formatDraftDateTime('2026-11-01T06:30:00Z'), 'Sun, Nov 1 · 1:30 AM'); // EST, the repeat
+  assertEquals(formatDraftDateTime('2026-03-08T06:30:00Z'), 'Sun, Mar 8 · 1:30 AM ET'); // EST, before 2 AM
+  assertEquals(formatDraftDateTime('2026-03-08T07:30:00Z'), 'Sun, Mar 8 · 3:30 AM ET'); // EDT, the gap skipped
+  assertEquals(formatDraftDateTime('2026-11-01T05:30:00Z'), 'Sun, Nov 1 · 1:30 AM ET'); // EDT, first 1:30
+  assertEquals(formatDraftDateTime('2026-11-01T06:30:00Z'), 'Sun, Nov 1 · 1:30 AM ET'); // EST, the repeat
   for (const s of [formatDraftTime('2026-10-10T23:00:00Z'), formatDraftDateTime('2026-10-04T23:00:00Z')]) {
     assertEquals(/[\u202f\u00a0]/.test(s), false, 'plain spaces only');
   }
@@ -459,4 +461,100 @@ Deno.test('kind lists: claim_won is the one claim kind and joins no existing lis
   // The existing deciders never word a claim notice.
   assertEquals(renewalNoticeMessage({ kind: 'claim_won' as never, leagueName: 'L', leagueId: CL_LEAGUE, detail: {} }), null);
   assertEquals(decideNotice(ctx({ kind: 'claim_won', is_member: true })), { send: false, outcome: 'superseded' });
+});
+
+// ===========================================================================
+// Local time W2: a push names a time in the RECIPIENT's zone; none stored (or an unknown one) says ET
+// ===========================================================================
+
+const zbody = (c: NoticeContext, zone?: string) => {
+  const d = decideNotice(c, zone);
+  return d.send ? d.message.body : `SKIP:${d.outcome}`;
+};
+
+Deno.test('local time: a push to a Pacific phone names a PT time; no zone on file names ET', () => {
+  // T = Sat 7:00 PM EDT = 4:00 PM PDT; the room opens an hour earlier.
+  assertEquals(zbody(ctx(), 'America/Los_Angeles'), 'The draft room is open. You pick 4th. The draft starts at 4:00 PM PT.');
+  assertEquals(zbody(ctx()), 'The draft room is open. You pick 4th. The draft starts at 7:00 PM ET.');
+  assertEquals(zbody(ctx(), 'America/New_York'), 'The draft room is open. You pick 4th. The draft starts at 7:00 PM ET.');
+});
+
+Deno.test('local time: an unknown or malformed zone falls back to ET (never throws, never names a made-up zone)', () => {
+  for (const bad of ['Mars/Olympus', '', 'not a zone', 'America/Los_Angeles; drop']) {
+    assertEquals(zbody(ctx(), bad), 'The draft room is open. You pick 4th. The draft starts at 7:00 PM ET.', JSON.stringify(bad));
+  }
+});
+
+Deno.test('local time: every time-naming kind follows the recipient (PT), and says ET without a zone', () => {
+  const PT = 'America/Los_Angeles';
+  const atRisk = ctx({ kind: 'draft_at_risk', is_commissioner: true, watch: blocked(sofia) });
+  assertEquals(zbody(atRisk, PT), "The draft room can't open yet: Sofia F. left the league. Fix it before Sat 3:00 PM PT, or the draft is postponed.");
+  assertEquals(zbody(atRisk), "The draft room can't open yet: Sofia F. left the league. Fix it before Sat 6:00 PM ET, or the draft is postponed.");
+  const reminder = ctx({ kind: 'draft_at_risk_reminder', is_commissioner: true, watch: blocked(sofia) });
+  assertEquals(zbody(reminder, PT), "One hour left to fix your league. If it isn't ready by 3:00 PM PT, the draft is postponed.");
+  const pp = { postponed_from: T, stage: 'room_open', reason: 'not_enough_members', blockers: [{ code: 'not_enough_members' }] };
+  const postponed = ctx({ kind: 'draft_postponed', draft_date: null, postponement: pp, watch: null, is_commissioner: true });
+  assertEquals(zbody(postponed, PT), "The draft is postponed: the league wasn't ready at 3:00 PM PT. Fix it, then pick a new time.");
+  const timeSet = ctx({ kind: 'draft_time_set', draft_date: '2026-10-04T23:00:00Z', watch: null, told_time_before: true });
+  assertEquals(zbody(timeSet, PT), 'The draft is now Sun, Oct 4 · 4:00 PM PT.');
+  assertEquals(zbody({ ...timeSet, told_time_before: false }, PT), 'The draft is set for Sun, Oct 4 · 4:00 PM PT.');
+  assertEquals(zbody({ ...timeSet, told_time_before: false }), 'The draft is set for Sun, Oct 4 · 7:00 PM ET.');
+});
+
+Deno.test('local time: a half-hour zone and a date crossing name the recipient\'s own label and day', () => {
+  // T = Sat 23:00Z: in Kolkata it is already Sunday 4:30 AM; the room (22:00Z) is Sunday 3:30 AM.
+  assertEquals(zbody(ctx(), 'Asia/Kolkata'), 'The draft room is open. You pick 4th. The draft starts at 4:30 AM GMT+5:30.');
+  const atRisk = ctx({ kind: 'draft_at_risk', is_commissioner: true, watch: blocked(sofia) });
+  assertEquals(zbody(atRisk, 'Asia/Kolkata'), "The draft room can't open yet: Sofia F. left the league. Fix it before Sun 3:30 AM GMT+5:30, or the draft is postponed.");
+  const timeSet = ctx({ kind: 'draft_time_set', draft_date: '2026-10-04T23:00:00Z', watch: null, told_time_before: true });
+  assertEquals(zbody(timeSet, 'Europe/London'), 'The draft is now Mon, Oct 5 · 12:00 AM GMT+1.'); // London is on BST, and it is already Monday there
+});
+
+Deno.test('local time: the kinds that name no time are the same for every zone', () => {
+  const started = ctx({ kind: 'draft_started', draft_status: 'in_progress', position: 2 });
+  assertEquals(zbody(started, 'America/Los_Angeles'), 'The draft has started. You pick 2nd.');
+  const pp = { postponed_from: T, stage: 'room_open', reason: 'x', blockers: [] };
+  const members = ctx({ kind: 'draft_postponed', draft_date: null, postponement: pp, watch: null });
+  assertEquals(zbody(members, 'America/Los_Angeles'), zbody(members));
+});
+
+Deno.test('local time: the zone follows the DST of the instant, in the recipient\'s own zone', () => {
+  // Late autumn: the draft is in PST (UTC-8) while the market is in EST (UTC-5).
+  const c = ctx({ kind: 'draft_time_set', draft_date: '2026-12-01T00:30:00Z', watch: null, told_time_before: true });
+  assertEquals(zbody(c, 'America/Los_Angeles'), 'The draft is now Mon, Nov 30 · 4:30 PM PT.');
+  assertEquals(zbody(c), 'The draft is now Mon, Nov 30 · 7:30 PM ET.');
+  // Arizona has no daylight saving: in October it reads MT while Denver is an hour ahead of it in clock time.
+  assertEquals(formatDraftTime('2026-10-10T23:00:00Z', 'America/Phoenix'), '4:00 PM MT');
+  assertEquals(formatDraftTime('2026-10-10T23:00:00Z', 'America/Denver'), '5:00 PM MT');
+});
+
+Deno.test('local time: an unreadable instant throws (the row retries) rather than sending a push with a hole in it', () => {
+  let threw = false;
+  try { formatDraftTime('not a date', 'America/Los_Angeles'); } catch (e) { threw = e instanceof RangeError; }
+  assertEquals(threw, true);
+});
+
+Deno.test('local time: the claim\'s trading day stays on the MARKET clock, whatever the recipient\'s zone', () => {
+  // 2026-11-25 04:59Z is still Nov 24 in New York (11:59 PM EST), though it is already Nov 25 in London and Kolkata.
+  assertEquals(easternDate(new Date('2026-11-25T04:59:00Z')), '2026-11-24');
+  assertEquals(easternDate(new Date('2026-11-25T05:00:00Z')), '2026-11-25');
+  assertEquals(PUSH_TIME_ZONE, 'America/New_York');
+});
+
+Deno.test('namesATime: exactly the kinds whose words carry a time', () => {
+  for (const k of ['draft_room_open', 'draft_at_risk', 'draft_at_risk_reminder', 'draft_postponed', 'draft_time_set', 'season_set']) {
+    assertEquals(namesATime(k), true, k);
+  }
+  for (const k of ['draft_started', 'claim_won', 'renewal_invite', 'renewal_reply', 'renewal_nudge', 'renewal_removed', 'nonsense']) {
+    assertEquals(namesATime(k), false, k);
+  }
+});
+
+Deno.test('local time: season_set to a Pacific recipient names PT; no zone names ET; the other renewal kinds ignore the zone', () => {
+  const season = { kind: 'season_set' as const, ...LEAGUE, detail: { season_number: 2, draft_date: '2026-10-21T00:00:00Z' } };
+  assertEquals(renewalNoticeMessage(season, 'America/Los_Angeles')?.body, 'Season 2 of Stock Scudetto is set. The draft is Tue, Oct 20 · 5:00 PM PT.');
+  assertEquals(renewalNoticeMessage(season)?.body, 'Season 2 of Stock Scudetto is set. The draft is Tue, Oct 20 · 8:00 PM ET.');
+  assertEquals(renewalNoticeMessage(season, 'Mars/Olympus')?.body, 'Season 2 of Stock Scudetto is set. The draft is Tue, Oct 20 · 8:00 PM ET.');
+  const invite = { kind: 'renewal_invite' as const, ...LEAGUE, detail: { season_number: 2, commissioner_name: 'Roberto B.' } };
+  assertEquals(renewalNoticeMessage(invite, 'America/Los_Angeles'), renewalNoticeMessage(invite));
 });

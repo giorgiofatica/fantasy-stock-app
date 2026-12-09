@@ -46,6 +46,7 @@ import {
   fairOrder,
   isDebouncing,
   MAX_PUSHES_PER_RUN,
+  namesATime,
   nextPushStatus,
   type NoticeContext,
   reclaimExhausted,
@@ -54,6 +55,7 @@ import {
   renewalNoticeMessage,
   STALE_SENDING_MS,
 } from './plan.ts';
+import { getRecipientZone as realGetRecipientZone, type RecipientZone } from './recipient-zone.ts';
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -74,6 +76,8 @@ export interface RunDeps {
   admin: Admin;
   sendExpoPush?: (token: string, msg: PushMessage, opts?: { timeoutMs?: number }) => Promise<PushSendResult>;
   getTargetToken?: typeof realGetTargetToken;
+  /** The recipient's stored zone (push_tokens.time_zone), for the kinds that name a time. */
+  getRecipientZone?: (admin: Admin, userId: string) => Promise<RecipientZone>;
   /** ms since epoch. One clock for the stale cutoff, the debounce and the claim stamp. */
   now?: () => number;
 }
@@ -86,6 +90,7 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
   const admin = deps.admin;
   const sendExpoPush = deps.sendExpoPush ?? realSendExpoPush;
   const getTargetToken = deps.getTargetToken ?? realGetTargetToken;
+  const getRecipientZone = deps.getRecipientZone ?? realGetRecipientZone;
   const now = deps.now ?? Date.now;
 
   // ---- 1. Open due rooms (creates the room-open notices) ---------------------
@@ -138,12 +143,16 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
       const rl = await leagueInfo(row.league_id);
       if (rl === undefined) return 'lookup_failed';
       if (rl === null) return 'not_in_order';   // league deleted (a cancelled renewal cascades here)
+      // The recipient's zone, only for the kind that names a time ('season_set'): a push to a Pacific phone names PT; with
+      // none on file it names ET (plan.ts namesATime, recipient-zone.ts).
+      const rz = namesATime(row.kind) ? await getRecipientZone(admin, row.user_id) : null;
+      if (rz?.lookupFailed) return 'lookup_failed';
       const message = renewalNoticeMessage({
         kind: row.kind as RenewalKind,
         leagueName: rl.name,
         leagueId: row.league_id,
         detail: row.detail ?? {},
-      });
+      }, rz?.zone);
       if (!message) return 'unknown_kind';
       const { token, enabled, lookupFailed } = await getTargetToken(admin, row.user_id);
       if (lookupFailed) return 'lookup_failed';
@@ -207,7 +216,11 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
     const { data: ctx, error: ctxErr } = await admin.rpc('draft_notice_context', { p_notice_id: row.id });
     if (ctxErr) return 'lookup_failed';
     if (!ctx) return 'not_in_order'; // league deleted since (cascade would normally remove the row)
-    const decision = decideNotice(ctx as NoticeContext);
+    // The recipient's zone, read only for the kinds whose words name a time (plan.ts namesATime). A failed read retries the
+    // row: it is never worded in ET on a guess.
+    const rz = namesATime(row.kind) ? await getRecipientZone(admin, row.user_id) : null;
+    if (rz?.lookupFailed) return 'lookup_failed';
+    const decision = decideNotice(ctx as NoticeContext, rz?.zone);
     if (!decision.send) return decision.outcome;
 
     const { token, enabled, lookupFailed } = await getTargetToken(admin, row.user_id);

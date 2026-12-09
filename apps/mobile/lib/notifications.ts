@@ -6,6 +6,8 @@ import { foregroundQuiet } from './foregroundQuiet';
 import { foregroundPushPlan } from './game/yourTurnPush';
 import { alertYourTurn } from './game/yourTurnAlert';
 import { deletePushToken, upsertPushToken } from './pushTokenStore';
+import { watchZoneForPush } from './pushZoneWatch';
+import { readDeviceTimeZone, readDeviceZoneRead, subscribeDeviceTimeZone } from './time/useDeviceTimeZone';
 
 // Configure how notifications are displayed when app is in foreground
 // Foreground banners stay quiet while the app already shows what they'd say
@@ -62,11 +64,34 @@ export async function registerForPushNotifications(prompt = true): Promise<strin
 }
 
 /**
- * Save the push token to the owner-scoped push_tokens table (F8: the only store; user_profiles.expo_push_token is dropped).
- * lib/pushTokenStore.ts checks the resolved { error } and logs its code.
+ * Save the push token to the owner-scoped push_tokens table (F8: the only store; user_profiles.expo_push_token is dropped),
+ * with the phone's time zone beside it (local time W2: a push names a time in the RECIPIENT's zone). The zone is read fresh
+ * here, so every save carries the zone the phone is in now. lib/pushTokenStore.ts checks the resolved { error } and logs its code.
  */
 export async function savePushToken(userId: string, token: string): Promise<boolean> {
-  return upsertPushToken(supabase, userId, token);
+  return upsertPushToken(supabase, userId, token, readDeviceZoneRead());
+}
+
+let stopZoneWatch: (() => void) | null = null;
+
+function stopPushZoneWatch(): void {
+  stopZoneWatch?.();
+  stopZoneWatch = null;
+}
+
+/**
+ * While a token is registered, a change of the phone's zone (read at every foreground, lib/time/useDeviceTimeZone.ts)
+ * re-saves it so pushes name the new zone. One watch at a time; sign-out stops it.
+ */
+function startPushZoneWatch(userId: string): void {
+  stopPushZoneWatch();
+  stopZoneWatch = watchZoneForPush({
+    subscribe: subscribeDeviceTimeZone,
+    readZone: readDeviceTimeZone,
+    resave: () => {
+      void registerForPushNotifications(false).then((token) => (token ? savePushToken(userId, token) : false));
+    },
+  });
 }
 
 /**
@@ -74,6 +99,7 @@ export async function savePushToken(userId: string, token: string): Promise<bool
  * logged (a token left behind is a live capability for a device the user just signed out of).
  */
 export async function removePushToken(userId: string): Promise<void> {
+  stopPushZoneWatch();
   await deletePushToken(supabase, userId);
 }
 
@@ -84,6 +110,7 @@ export async function setupPushNotifications(userId: string, prompt = true): Pro
   const token = await registerForPushNotifications(prompt);
   if (token) {
     await savePushToken(userId, token);
+    startPushZoneWatch(userId);
   }
 }
 
