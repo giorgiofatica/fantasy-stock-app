@@ -12,6 +12,7 @@ import { useLeagueContext } from '@/lib/LeagueContext';
 import { useSession } from '@/lib/SessionProvider';
 import { supabase } from '@/lib/supabase';
 
+import { parseQuoteFields, type QuoteFields } from './quoteState';
 import { planSheetRequests } from './sheetRequests';
 import { resolveSheetName } from './stockSheetApi';
 import { sheetInputsFromLedger } from './portfolioLedger';
@@ -20,7 +21,7 @@ import { usePortfolioLedger } from './usePortfolioLedger';
 import { MONEY_FIXTURE, MONEY_FIXTURE_CONFIG } from './devFixture';
 import { STRESS_CALLER, buildStressMarket } from './stressFixture';
 import { FIXTURE_LEAGUE_ID } from './fixtureMode';
-import { CAPTURE_LOSS, MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '../game/devSeam';
+import { CAPTURE_LOSS, CAPTURE_WAITING, CAPTURE_WAITING_AS_OF, MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '../game/devSeam';
 import { HOME_FIXTURE } from '../home/devFixture';
 import { seamQuote } from './portfolioSeam';
 import { seamSearchName } from '../game/seamFixtures';
@@ -31,6 +32,8 @@ const QUOTE_TTL_MS = 120_000;
 interface CachedQuote {
   price: number | null;
   prevClose: number | null;
+  /** The added-hours fields of the reply, or null when it carried none (a server that does not send them yet). */
+  fields: QuoteFields | null;
   at: number;
 }
 const quoteCache = new Map<string, CachedQuote>();
@@ -41,6 +44,8 @@ export interface StockSheetData {
   status: 'loading' | 'ready' | 'error';
   price: number | null;
   prevClose: number | null;
+  /** What the quote reply said about its price (waiting, the last trade's time, the official closes); null when it said nothing. */
+  quote: QuoteFields | null;
   companyName: string | null;
   facts: StockSheetFacts | null;
   leagueName: string | null;
@@ -51,7 +56,7 @@ export interface StockSheetData {
 }
 
 const EMPTY: StockSheetData = {
-  status: 'loading', price: null, prevClose: null, companyName: null, facts: null,
+  status: 'loading', price: null, prevClose: null, quote: null, companyName: null, facts: null,
   leagueName: null, requestCase: null, requestCount: null, refresh: () => {},
 };
 
@@ -96,6 +101,7 @@ export function useStockSheetData(symbol: string, knownName: string | null = nul
           status: 'ready',
           price: market.prices[sym] ?? null,
           prevClose: market.prevCloses[sym] ?? null,
+          quote: null,
           companyName: ledger.symbol_names[sym] ?? null,
           facts,
           leagueName,
@@ -113,6 +119,7 @@ export function useStockSheetData(symbol: string, knownName: string | null = nul
           status: 'ready',
           price: q?.price ?? null,
           prevClose: q?.prevClose ?? null,
+          quote: CAPTURE_WAITING ? { state: 'waiting', asOf: CAPTURE_WAITING_AS_OF, closes: [], tradable: false } : null,
           // A sheet opened without a name falls back to the search sample's (never "AMD" over "AMD").
           companyName: ledger.symbol_names[sym] ?? knownName ?? seamSearchName(sym),
           facts,
@@ -145,7 +152,7 @@ export function useStockSheetData(symbol: string, knownName: string | null = nul
           const d = data as { price?: unknown; prevClose?: unknown } | null;
           const price = typeof d?.price === 'number' && Number.isFinite(d.price) && d.price > 0 ? d.price : null;
           const prevClose = typeof d?.prevClose === 'number' && d.prevClose > 0 ? d.prevClose : null;
-          quote = { price, prevClose, at: Date.now() };
+          quote = { price, prevClose, fields: parseQuoteFields(data), at: Date.now() };
           quoteCache.set(sym, quote);
         }
       }
@@ -174,6 +181,7 @@ export function useStockSheetData(symbol: string, knownName: string | null = nul
         status: 'ready',
         price: quote?.price ?? null,
         prevClose: quote?.prevClose ?? null,
+        quote: quote?.fields ?? null,
         companyName,
         facts,
         leagueName,

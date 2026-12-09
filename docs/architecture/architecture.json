@@ -2,31 +2,31 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f9cb16f328e1e8f4019a76c5588883138fc5f0a5",
-    "commitShort": "f9cb16f3",
+    "commit": "9aee6fce8c600fe7319b8ca6bc0fcefb6bc381b0",
+    "commitShort": "9aee6fce",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/arch-check",
+    "branch": "orch/ccr-checks",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T11:45:10Z",
-    "sourceHash": "sha256:7fde64b795efef49d05ffce360f5b432ced619c434a1545487a19c313cbc8c80",
+    "timestamp": "2026-12-09T18:43:15Z",
+    "sourceHash": "sha256:9a4a1ad399de24ca6f7654295910f82736b59330eff4b79e949cd2f5b1b5c447",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 2.3,
-    "ageDays": 0.1,
+    "capturedAt": "2026-12-09T18:00:06Z",
+    "ageHours": 0.7,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",
+    "hash": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 196,
-      "tables": 56,
-      "cronJobs": 20
+      "functions": 205,
+      "tables": 57,
+      "cronJobs": 22
     }
   },
   "layers": [
@@ -68,6 +68,34 @@
         "schedule": "* * * * *",
         "active": true,
         "username": "postgres",
+        "target": null,
+        "sendsApikey": false
+      },
+      "db": null,
+      "declared": {
+        "schedule": "* * * * *",
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:492"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.claims_move_unrun",
+      "label": "claims_move_unrun",
+      "sublabel": "* * * * *",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 492
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "* * * * *",
+        "active": true,
+        "username": "postgres",
         "target": "claims-run",
         "sendsApikey": true
       },
@@ -88,6 +116,34 @@
       "source": {
         "path": "supabase/migrations/20261211000001_schedule_claims_run.sql",
         "line": 23
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "* * * * *",
+        "active": true,
+        "username": "postgres",
+        "target": "claims-run",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "* * * * *",
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:504"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.claims_run_check",
+      "label": "claims_run_check",
+      "sublabel": "* * * * *",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 504
       }
     },
     {
@@ -2506,6 +2562,252 @@
       "layer": "db",
       "facts": {},
       "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:161"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_day_after",
+      "label": "_claims_day_after(p_close timestamp with time zone)",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 161
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:180"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_move_league",
+      "label": "_claims_move_league(p_league_id uuid, p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_at timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 180
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "immutable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:134"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_move_rule",
+      "label": "_claims_move_rule(p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_league_ran boolean)",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 134
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "immutable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:428"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_post_due",
+      "label": "_claims_post_due(p_last_post_at timestamp with time zone, p_now timestamp with time zone)",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 428
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:406"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_repair_settle",
+      "label": "_claims_repair_settle()",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 406
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "stable"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:388"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg._claims_run_late_leagues",
+      "label": "_claims_run_late_leagues(p_now timestamp with time zone)",
+      "sublabel": "owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 388
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
         "securityDefiner": true,
         "searchPath": "public, pg_temp",
         "grants": [
@@ -3789,10 +4091,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:232"
+          "supabase/migrations/20261211000000_claims.sql:232",
+          "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:366"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -3802,8 +4105,8 @@
       "sublabel": "SECURITY DEFINER · owner only",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 232
+        "path": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "line": 366
       }
     },
     {
@@ -4899,6 +5202,129 @@
             "privileges": [
               "EXECUTE"
             ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:273"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.claims_move_unrun",
+      "label": "claims_move_unrun(p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 273
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:330"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.claims_move_unrun_league",
+      "label": "claims_move_unrun_league(p_league_id uuid, p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 330
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
+      "declared": {
+        "definedIn": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:442"
+        ],
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 1
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "pg.claims_run_check",
+      "label": "claims_run_check(p_now timestamp with time zone)",
+      "sublabel": "SECURITY DEFINER · owner only",
+      "kind": "pg-function",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 442
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "securityDefiner": true,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
           },
           {
             "role": "service_role",
@@ -4968,10 +5394,11 @@
       "declared": {
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:578",
-          "supabase/migrations/20261212300000_claims_order.sql:506"
+          "supabase/migrations/20261212300000_claims_order.sql:506",
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql:352"
         ],
-        "latestDefinition": "supabase/migrations/20261212300000_claims_order.sql",
-        "redefinitions": 2
+        "latestDefinition": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "redefinitions": 3
       },
       "drift": [],
       "annotation": null,
@@ -4981,8 +5408,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212300000_claims_order.sql",
-        "line": 506
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 352
       }
     },
     {
@@ -5018,10 +5445,11 @@
         "definedIn": [
           "supabase/migrations/20261211000000_claims.sql:649",
           "supabase/migrations/20261212300000_claims_order.sql:541",
-          "supabase/migrations/20261212500000_claims_order_fixes.sql:81"
+          "supabase/migrations/20261212500000_claims_order_fixes.sql:81",
+          "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:59"
         ],
-        "latestDefinition": "supabase/migrations/20261212500000_claims_order_fixes.sql",
-        "redefinitions": 3
+        "latestDefinition": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "redefinitions": 4
       },
       "drift": [],
       "annotation": null,
@@ -5031,8 +5459,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261212500000_claims_order_fixes.sql",
-        "line": 81
+        "path": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "line": 59
       }
     },
     {
@@ -9856,10 +10284,11 @@
       },
       "declared": {
         "definedIn": [
-          "supabase/migrations/20261211000000_claims.sql:911"
+          "supabase/migrations/20261211000000_claims.sql:911",
+          "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:410"
         ],
-        "latestDefinition": "supabase/migrations/20261211000000_claims.sql",
-        "redefinitions": 1
+        "latestDefinition": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "redefinitions": 2
       },
       "drift": [],
       "annotation": null,
@@ -9869,8 +10298,8 @@
       "sublabel": "SECURITY DEFINER · service_role",
       "kind": "pg-function",
       "source": {
-        "path": "supabase/migrations/20261211000000_claims.sql",
-        "line": 911
+        "path": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
+        "line": 410
       }
     },
     {
@@ -13335,6 +13764,40 @@
       },
       "declared": {
         "touchedBy": [
+          "supabase/migrations/20261224000000_claims_run_check_and_move.sql"
+        ],
+        "rlsEnabled": true
+      },
+      "drift": [
+        {
+          "field": "policies",
+          "declared": "n/a",
+          "live": "RLS on, ZERO policies",
+          "severity": "low",
+          "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+        }
+      ],
+      "annotation": null,
+      "verified": true,
+      "id": "tbl.repair_log",
+      "label": "repair_log",
+      "sublabel": "RLS · 0 policies",
+      "kind": "table",
+      "source": {
+        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql",
+        "line": 104
+      }
+    },
+    {
+      "layer": "db",
+      "facts": {},
+      "db": {
+        "rlsEnabled": true,
+        "rlsForced": false,
+        "policies": []
+      },
+      "declared": {
+        "touchedBy": [
           "supabase/migrations/20260815000000_signup_gate.sql"
         ],
         "rlsEnabled": true
@@ -15642,6 +16105,18 @@
     }
   ],
   "edges": [
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.claims_run_check->fn.claims-run",
+      "from": "cron.claims_run_check",
+      "to": "fn.claims-run",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:504"
+      ]
+    },
     {
       "annotation": null,
       "verified": true,
@@ -18269,6 +18744,100 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg._claims_move_league->tbl.claims",
+      "from": "pg._claims_move_league",
+      "to": "tbl.claims",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:195",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:207",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:223"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_move_league->tbl.claims_runs",
+      "from": "pg._claims_move_league",
+      "to": "tbl.claims_runs",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims_runs (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:214",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:247"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_move_league->tbl.leagues",
+      "from": "pg._claims_move_league",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:206"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_move_league->tbl.repair_log#insert",
+      "from": "pg._claims_move_league",
+      "to": "tbl.repair_log",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT repair_log (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:234"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_repair_settle->tbl.claims_runs",
+      "from": "pg._claims_repair_settle",
+      "to": "tbl.claims_runs",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims_runs (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:414"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_run_late_leagues->tbl.claims",
+      "from": "pg._claims_run_late_leagues",
+      "to": "tbl.claims",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:392"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._claims_run_late_leagues->tbl.claims_runs",
+      "from": "pg._claims_run_late_leagues",
+      "to": "tbl.claims_runs",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims_runs (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:396"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg._claims_season_end->tbl.matchups",
       "from": "pg._claims_season_end",
       "to": "tbl.matchups",
@@ -19272,7 +19841,8 @@
       "payload": "SELECT league_draft_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:251"
+        "supabase/migrations/20261211000000_claims.sql:251",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:390"
       ]
     },
     {
@@ -19285,7 +19855,21 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:249"
+        "supabase/migrations/20261211000000_claims.sql:249",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:388"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg._waiver_order_fill->tbl.leagues",
+      "from": "pg._waiver_order_fill",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:376"
       ]
     },
     {
@@ -19300,7 +19884,10 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:241",
         "supabase/migrations/20261211000000_claims.sql:250",
-        "supabase/migrations/20261211000000_claims.sql:256"
+        "supabase/migrations/20261211000000_claims.sql:256",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:380",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:389",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:395"
       ]
     },
     {
@@ -19313,7 +19900,8 @@
       "payload": "INSERT waiver_order_meta (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:261"
+        "supabase/migrations/20261211000000_claims.sql:261",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:400"
       ]
     },
     {
@@ -19326,7 +19914,8 @@
       "payload": "DELETE waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:256"
+        "supabase/migrations/20261211000000_claims.sql:256",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:395"
       ]
     },
     {
@@ -19339,7 +19928,8 @@
       "payload": "INSERT waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:257"
+        "supabase/migrations/20261211000000_claims.sql:257",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:396"
       ]
     },
     {
@@ -20048,6 +20638,45 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.pg.claims_move_unrun->tbl.claims",
+      "from": "pg.claims_move_unrun",
+      "to": "tbl.claims",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT claims (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:297"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.claims_move_unrun->tbl.repair_log#insert",
+      "from": "pg.claims_move_unrun",
+      "to": "tbl.repair_log",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT repair_log (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:313"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.claims_run_check->tbl.repair_log#insert",
+      "from": "pg.claims_run_check",
+      "to": "tbl.repair_log",
+      "protocol": "plpgsql-insert",
+      "payload": "INSERT repair_log (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:448"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.pg.claims_run_day->tbl.claims",
       "from": "pg.claims_run_day",
       "to": "tbl.claims",
@@ -20084,7 +20713,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:592",
-        "supabase/migrations/20261212300000_claims_order.sql:521"
+        "supabase/migrations/20261212300000_claims_order.sql:521",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:371"
       ]
     },
     {
@@ -20098,7 +20728,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:586",
-        "supabase/migrations/20261212300000_claims_order.sql:514"
+        "supabase/migrations/20261212300000_claims_order.sql:514",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:364"
       ]
     },
     {
@@ -20112,7 +20743,8 @@
       "derivedFrom": "sql-body",
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:596",
-        "supabase/migrations/20261212300000_claims_order.sql:525"
+        "supabase/migrations/20261212300000_claims_order.sql:525",
+        "supabase/migrations/20261224000000_claims_run_check_and_move.sql:375"
       ]
     },
     {
@@ -20141,7 +20773,14 @@
         "supabase/migrations/20261212500000_claims_order_fixes.sql:198",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:216",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:231",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:288"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:288",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:119",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:128",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:138",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:181",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:199",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:214",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:271"
       ]
     },
     {
@@ -20156,7 +20795,8 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:690",
         "supabase/migrations/20261212300000_claims_order.sql:584",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:124"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:124",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:107"
       ]
     },
     {
@@ -20171,7 +20811,8 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:879",
         "supabase/migrations/20261212300000_claims_order.sql:802",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:357"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:357",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:340"
       ]
     },
     {
@@ -20186,7 +20827,21 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:865",
         "supabase/migrations/20261212300000_claims_order.sql:788",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:343"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:343",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:326"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.pg.commit_claims_run->tbl.leagues",
+      "from": "pg.commit_claims_run",
+      "to": "tbl.leagues",
+      "protocol": "plpgsql-select",
+      "payload": "SELECT leagues (inside function body)",
+      "derivedFrom": "sql-body",
+      "callSites": [
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:101"
       ]
     },
     {
@@ -20207,7 +20862,10 @@
         "supabase/migrations/20261212300000_claims_order.sql:744",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:248",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:296",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:299"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:299",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:231",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:279",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:282"
       ]
     },
     {
@@ -20228,7 +20886,10 @@
         "supabase/migrations/20261212300000_claims_order.sql:797",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:163",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:286",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:352"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:352",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:146",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:269",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:335"
       ]
     },
     {
@@ -20243,7 +20904,8 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:874",
         "supabase/migrations/20261212300000_claims_order.sql:797",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:352"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:352",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:335"
       ]
     },
     {
@@ -20258,7 +20920,8 @@
       "callSites": [
         "supabase/migrations/20261211000000_claims.sql:875",
         "supabase/migrations/20261212300000_claims_order.sql:798",
-        "supabase/migrations/20261212500000_claims_order_fixes.sql:353"
+        "supabase/migrations/20261212500000_claims_order_fixes.sql:353",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:336"
       ]
     },
     {
@@ -24426,7 +25089,8 @@
       "payload": "SELECT league_draft_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:948"
+        "supabase/migrations/20261211000000_claims.sql:948",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:450"
       ]
     },
     {
@@ -24439,7 +25103,8 @@
       "payload": "SELECT league_members (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:945"
+        "supabase/migrations/20261211000000_claims.sql:945",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:447"
       ]
     },
     {
@@ -24452,7 +25117,9 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:922"
+        "supabase/migrations/20261211000000_claims.sql:922",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:421",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:429"
       ]
     },
     {
@@ -24465,7 +25132,8 @@
       "payload": "SELECT matchups (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:934"
+        "supabase/migrations/20261211000000_claims.sql:934",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:436"
       ]
     },
     {
@@ -24478,7 +25146,8 @@
       "payload": "SELECT waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:951"
+        "supabase/migrations/20261211000000_claims.sql:951",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:453"
       ]
     },
     {
@@ -24491,7 +25160,8 @@
       "payload": "SELECT waiver_order_meta (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:935"
+        "supabase/migrations/20261211000000_claims.sql:935",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:437"
       ]
     },
     {
@@ -24504,7 +25174,8 @@
       "payload": "INSERT waiver_order_meta (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:954"
+        "supabase/migrations/20261211000000_claims.sql:954",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:456"
       ]
     },
     {
@@ -24517,7 +25188,8 @@
       "payload": "DELETE waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:951"
+        "supabase/migrations/20261211000000_claims.sql:951",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:453"
       ]
     },
     {
@@ -24530,7 +25202,8 @@
       "payload": "INSERT waiver_order (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261211000000_claims.sql:952"
+        "supabase/migrations/20261211000000_claims.sql:952",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:454"
       ]
     },
     {
@@ -27987,7 +28660,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:190"
+        "apps/mobile/lib/game/seamCalls.ts:196"
       ]
     },
     {
@@ -28000,7 +28673,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:184"
+        "apps/mobile/lib/game/seamCalls.ts:190"
       ]
     },
     {
@@ -28013,7 +28686,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:150"
+        "apps/mobile/lib/game/seamCalls.ts:156"
       ]
     },
     {
@@ -28755,7 +29428,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:97"
+        "apps/mobile/app/join-league.tsx:110"
       ]
     },
     {
@@ -28767,7 +29440,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:88"
+        "apps/mobile/app/join-league.tsx:99"
       ]
     },
     {
@@ -28857,7 +29530,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_summary')",
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:205"
+        "apps/mobile/lib/LeagueContext.tsx:206"
       ]
     },
     {
@@ -28896,8 +29569,8 @@
         "league_id"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:206",
-        "apps/mobile/lib/LeagueContext.tsx:404"
+        "apps/mobile/lib/LeagueContext.tsx:207",
+        "apps/mobile/lib/LeagueContext.tsx:407"
       ]
     },
     {
@@ -28912,7 +29585,7 @@
         "id, champion_user_id, completed_at"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:208"
+        "apps/mobile/lib/LeagueContext.tsx:209"
       ]
     },
     {
@@ -28927,7 +29600,7 @@
         "*"
       ],
       "callSites": [
-        "apps/mobile/lib/LeagueContext.tsx:416"
+        "apps/mobile/lib/LeagueContext.tsx:419"
       ]
     },
     {
@@ -29014,7 +29687,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:73"
+        "apps/mobile/app/matchup-week.tsx:75"
       ],
       "via": [
         "useRosterData"
@@ -29032,7 +29705,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:73"
+        "apps/mobile/app/matchup-week.tsx:75"
       ],
       "via": [
         "useRosterData"
@@ -29050,7 +29723,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:73"
+        "apps/mobile/app/matchup-week.tsx:75"
       ],
       "via": [
         "useRosterData"
@@ -29068,7 +29741,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/matchup-week.tsx:73"
+        "apps/mobile/app/matchup-week.tsx:75"
       ],
       "via": [
         "useRosterData"
@@ -29102,7 +29775,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129"
       ],
       "via": [
         "useRosterData"
@@ -29120,7 +29793,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129"
       ],
       "via": [
         "useRosterData"
@@ -29138,7 +29811,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129"
       ],
       "via": [
         "useRosterData"
@@ -29156,7 +29829,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129"
       ],
       "via": [
         "useRosterData"
@@ -29174,7 +29847,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:115"
+        "apps/mobile/components/money/PortfolioScreen.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29192,7 +29865,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:115"
+        "apps/mobile/components/money/PortfolioScreen.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29210,7 +29883,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:115"
+        "apps/mobile/components/money/PortfolioScreen.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29228,7 +29901,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:115"
+        "apps/mobile/components/money/PortfolioScreen.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29280,7 +29953,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/StockSheetBody.tsx:324"
+        "apps/mobile/components/money/StockSheetBody.tsx:329"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -29334,7 +30007,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('symbol-name')",
       "callSites": [
-        "apps/mobile/lib/money/useStockSheetData.ts:155"
+        "apps/mobile/lib/money/useStockSheetData.ts:162"
       ]
     },
     {
@@ -29346,7 +30019,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('ticker-quotes')",
       "callSites": [
-        "apps/mobile/lib/money/useStockSheetData.ts:139"
+        "apps/mobile/lib/money/useStockSheetData.ts:146"
       ]
     },
     {
@@ -30451,7 +31124,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('invite-preview')",
       "callSites": [
-        "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:717"
+        "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:718"
       ]
     },
     {
@@ -30637,7 +31310,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:88"
+            "apps/mobile/app/join-league.tsx:99"
           ]
         },
         {
@@ -30653,7 +31326,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:97"
+            "apps/mobile/app/join-league.tsx:110"
           ]
         },
         {
@@ -31018,7 +31691,7 @@
           "edge": "e.ui.money.useStockSheetData->fn.ticker-quotes",
           "detail": "Live quote for display before confirming. Advisory only — the fill price is re-derived server-side.",
           "files": [
-            "apps/mobile/lib/money/useStockSheetData.ts:139"
+            "apps/mobile/lib/money/useStockSheetData.ts:146"
           ]
         },
         {
@@ -31190,7 +31863,7 @@
           ],
           "detail": "ticker-quotes — batch prices for the ticker strip.",
           "files": [
-            "apps/mobile/lib/money/useStockSheetData.ts:139",
+            "apps/mobile/lib/money/useStockSheetData.ts:146",
             "apps/mobile/lib/stocks/useRowQuotes.ts:17",
             "apps/mobile/lib/useStockPrices.ts:32",
             "apps/web/src/Ticker.jsx:28"
@@ -31205,7 +31878,7 @@
           ],
           "detail": "symbol-name — display name resolution.",
           "files": [
-            "apps/mobile/lib/money/useStockSheetData.ts:155",
+            "apps/mobile/lib/money/useStockSheetData.ts:162",
             "apps/mobile/lib/useStockNames.ts:13",
             "apps/web/src/components/TradeModal.jsx:82"
           ]
@@ -31677,6 +32350,16 @@
       "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
     },
     {
+      "node": "tbl.repair_log",
+      "label": "repair_log",
+      "groupKey": "policies",
+      "field": "policies",
+      "declared": "n/a",
+      "live": "RLS on, ZERO policies",
+      "severity": "low",
+      "note": "RLS with no policies denies all access except to roles that bypass RLS (service_role, table owner). This is the correct shape for a service-role-only table — confirm that is the intent."
+    },
+    {
       "node": "tbl.signup_allowlist",
       "label": "signup_allowlist",
       "groupKey": "policies",
@@ -31764,6 +32447,64 @@
       "outbound": [
         "tbl.account_deletions",
         "tbl.account_deletions"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_day_after",
+      "label": "_claims_day_after(p_close timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:161",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_move_league",
+      "label": "_claims_move_league(p_league_id uuid, p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_at timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:180",
+      "outbound": [
+        "tbl.claims",
+        "tbl.claims_runs",
+        "tbl.leagues",
+        "tbl.repair_log"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_move_rule",
+      "label": "_claims_move_rule(p_status text, p_trading_day date, p_next_trading_day date, p_day_after date, p_league_ran boolean)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:134",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_post_due",
+      "label": "_claims_post_due(p_last_post_at timestamp with time zone, p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:428",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_repair_settle",
+      "label": "_claims_repair_settle()",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:406",
+      "outbound": [
+        "tbl.claims_runs"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg._claims_run_late_leagues",
+      "label": "_claims_run_late_leagues(p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:388",
+      "outbound": [
+        "tbl.claims",
+        "tbl.claims_runs"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -32088,10 +32829,11 @@
       "node": "pg._waiver_order_fill",
       "label": "_waiver_order_fill(p_league_id uuid)",
       "kind": "pg-function",
-      "source": "supabase/migrations/20261211000000_claims.sql:232",
+      "source": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:366",
       "outbound": [
         "tbl.league_draft_order",
         "tbl.league_members",
+        "tbl.leagues",
         "tbl.waiver_order",
         "tbl.waiver_order_meta",
         "tbl.waiver_order",
@@ -32251,6 +32993,35 @@
       "kind": "pg-function",
       "source": "supabase/migrations/20261202000000_draft_turn_lease_and_escalation_claim.sql:121",
       "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.claims_move_unrun",
+      "label": "claims_move_unrun(p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:273",
+      "outbound": [
+        "tbl.claims",
+        "tbl.repair_log"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.claims_move_unrun_league",
+      "label": "claims_move_unrun_league(p_league_id uuid, p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:330",
+      "outbound": [],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
+      "node": "pg.claims_run_check",
+      "label": "claims_run_check(p_now timestamp with time zone)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261224000000_claims_run_check_and_move.sql:442",
+      "outbound": [
+        "tbl.repair_log"
+      ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
@@ -32785,7 +33556,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 179,
+        "line": 185,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -32793,7 +33564,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 187,
+        "line": 193,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -32801,7 +33572,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 141,
+        "line": 147,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -32809,7 +33580,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 111,
+        "line": 117,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -32817,7 +33588,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 193,
+        "line": 199,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -32833,7 +33604,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 147,
+        "line": 153,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -32964,12 +33735,12 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 446,
-    "edges": 1062,
+    "nodes": 458,
+    "edges": 1075,
     "flows": 7,
-    "drift": 50,
+    "drift": 51,
     "driftHigh": 0,
-    "deadCode": 85,
+    "deadCode": 94,
     "unverified": 17
   },
   "sourceIndex": {
@@ -33000,15 +33771,15 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:88 -> preview-league",
-      "apps/mobile/app/join-league.tsx:97 -> join-league",
+      "apps/mobile/app/join-league.tsx:110 -> join-league",
+      "apps/mobile/app/join-league.tsx:99 -> preview-league",
       "apps/mobile/app/league-settings.tsx:305 -> draft-control (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/money/ClaimComposer.tsx:137 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/components/money/ClaimComposer.tsx:167 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/StockSheetBody.tsx:324 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:329 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",
@@ -33025,8 +33796,8 @@
       "apps/mobile/lib/money/recordTrade.ts:35 -> record-trade",
       "apps/mobile/lib/money/recordTrade.ts:78 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
-      "apps/mobile/lib/money/useStockSheetData.ts:139 -> ticker-quotes",
-      "apps/mobile/lib/money/useStockSheetData.ts:155 -> symbol-name",
+      "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
+      "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",
       "apps/mobile/lib/money/useTradeSubmit.ts:36 -> record-trade (via callRecordTrade)",
       "apps/mobile/lib/stocks/useRowPrices.ts:26 -> quote (via seamInvoke)",
       "apps/mobile/lib/stocks/useRowQuotes.ts:17 -> ticker-quotes (via seamInvoke)",
@@ -33035,7 +33806,7 @@
       "apps/mobile/lib/useStockPrices.ts:32 -> ticker-quotes",
       "apps/mobile/lib/useSymbolSearch.ts:85 -> symbols-search",
       "apps/mobile/tests-deno/claims-copilot-695.test.ts:306 -> record-trade",
-      "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:717 -> invite-preview",
+      "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:718 -> invite-preview",
       "apps/web/src/Ticker.jsx:28 -> ticker-quotes",
       "apps/web/src/components/DraftControls.jsx:66 -> symbols-search",
       "apps/web/src/components/TradeModal.jsx:122 -> symbols-search",
@@ -33061,7 +33832,7 @@
       "apps/mobile/components/home/RunItBackCard.tsx:22 -> renew_league (via seamRpc)",
       "apps/mobile/lib/LeagueContext.tsx:177 -> trading_window_status",
       "apps/mobile/lib/LeagueContext.tsx:186 -> trading_calendar_windows",
-      "apps/mobile/lib/LeagueContext.tsx:205 -> get_home_summary",
+      "apps/mobile/lib/LeagueContext.tsx:206 -> get_home_summary",
       "apps/mobile/lib/account/accountApi.ts:56 -> create_takeover_invite (via seamRpc)",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:42 -> get_league_display_names",
       "apps/mobile/lib/account/deletedLabelStore.ts:15 -> deleted_manager_label",
@@ -33199,22 +33970,22 @@
       "apps/mobile/app/league-settings.tsx:335 -> leagues.update (via seamUpdateLeague)",
       "apps/mobile/app/league-settings.tsx:357 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
       "apps/mobile/app/league-settings.tsx:357 -> league_draft_slots.insert (via seamSaveLeagueSlots)",
-      "apps/mobile/app/matchup-week.tsx:73 -> categories.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:73 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:73 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/matchup-week.tsx:73 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:128 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:115 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:115 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:115 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:115 -> trades.select (via useRosterData)",
-      "apps/mobile/lib/LeagueContext.tsx:206 -> league_members.select",
-      "apps/mobile/lib/LeagueContext.tsx:208 -> league_seasons.select",
-      "apps/mobile/lib/LeagueContext.tsx:404 -> league_members.select",
-      "apps/mobile/lib/LeagueContext.tsx:416 -> leagues.select",
+      "apps/mobile/app/matchup-week.tsx:75 -> categories.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:75 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:75 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/matchup-week.tsx:75 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:129 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:117 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:117 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:117 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:117 -> trades.select (via useRosterData)",
+      "apps/mobile/lib/LeagueContext.tsx:207 -> league_members.select",
+      "apps/mobile/lib/LeagueContext.tsx:209 -> league_seasons.select",
+      "apps/mobile/lib/LeagueContext.tsx:407 -> league_members.select",
+      "apps/mobile/lib/LeagueContext.tsx:419 -> leagues.select",
       "apps/mobile/lib/SessionProvider.tsx:206 -> user_profiles.select",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:33 -> league_members.select",
       "apps/mobile/lib/account/deleteLeaguesApi.ts:38 -> leagues.select",
@@ -33228,9 +33999,9 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:84 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:150 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:184 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:190 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:156 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:190 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:196 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
@@ -33707,7 +34478,9 @@
       "20261220000001_weekly_cron_window_firings.sql 4a820e95cc1ebe4f",
       "20261221000000_personal_invites.sql 44f53b2e240ad6c9",
       "20261221500000_hours_app_reads.sql 3c89ef73da95be14",
-      "20261223000000_push_tokens_time_zone.sql cc1b984af799964a"
+      "20261223000000_push_tokens_time_zone.sql cc1b984af799964a",
+      "20261224000000_claims_run_check_and_move.sql 526d5049b659a190",
+      "20261225000000_commit_claims_run_league_lock.sql 65642c99f15c47a9"
     ],
     "config": [
       "claims-run=false",
@@ -33735,6 +34508,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0"
+    "dbSnapshot": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659"
   }
 }

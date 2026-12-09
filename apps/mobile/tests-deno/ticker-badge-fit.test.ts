@@ -133,8 +133,9 @@ Deno.test('every round ticker badge is the shared TickerBadge, used once per hos
 
 Deno.test('no hand-made copy is left: `ticker.tile` text appears only in the badge and in known non-badges', () => {
   // The non-badges, each read and ruled out (2026-11-19): DraftTile (a rectangular draft tile), InfoVisuals (the
-  // info popups' rectangular chips and rows), design-gallery (the type ramp sample), sp/Text (the type primitive).
-  const allowed = new Set([BADGE, 'components/sp/gn/DraftTile.tsx', 'components/game/InfoVisuals.tsx', 'app/design-gallery.tsx', 'components/sp/Text.tsx']);
+  // info popups' rectangular chips and rows), design-gallery (the type ramp sample), sp/Text (the type primitive), IntroScene (2026-12-09: the friend head's two
+  // initials in the intro cards' scene, which scales as a picture with the scene and shows no ticker).
+  const allowed = new Set([BADGE, 'components/sp/gn/DraftTile.tsx', 'components/game/InfoVisuals.tsx', 'app/design-gallery.tsx', 'components/sp/Text.tsx', 'components/shell/onboarding/IntroScene.tsx']);
   const found: string[] = [];
   const walk = (dir: URL, rel: string) => {
     for (const e of Deno.readDirSync(dir)) {

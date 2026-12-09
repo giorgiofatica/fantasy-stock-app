@@ -8,6 +8,7 @@ import { MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '@/lib
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { seamPortfolioLeague } from '@/lib/money/portfolioSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
+import { serverNow } from '@/lib/market/marketWatch';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 
 import { claimOn, claimedLine, type ClaimMarket } from './claims';
@@ -37,14 +38,16 @@ export function useClaimRows(): ClaimRows {
   const mode = useClaimMode(leagueId, stakeMode);
   const claimMarket: ClaimMarket | null = SEAM_ON && SEAM_MARKET_CLOSED ? { next_open_at: SEAM_NEXT_OPEN_AT, next_trading_day: SEAM_RUN_DATE } : market;
   const nextOpenAt = claimMarket?.next_open_at ?? null;
-  // The phone's clock, like every season check here: the gate below moves it onto the server's clock itself, once.
+  // The phone's clock for the trade gate, which moves it onto the server's clock itself, once. The season checks take the server's
+  // clock directly, as the league switcher does (never the gate's input: it would count the offset twice).
   const now = new Date();
-  const phase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
+  const seasonNow = serverNow(market, now);
+  const phase = activeLeague ? getSeasonPhase(activeLeague, seasonNow, marketCalendar) : null;
   // The trade gate's own reading: unknown hours, or a "closed" row whose next open has passed (stale), is never claim time.
   const gate = decideTradeGate(now, market);
   const time = isClaimTime({
     marketClosed: SEAM_ON && SEAM_MARKET_CLOSED ? true : !gate.open && gate.reason === 'closed' && !gate.stale,
-    seasonOver: isSeasonOver(activeLeague, now, marketCalendar),
+    seasonOver: isSeasonOver(activeLeague, seasonNow, marketCalendar),
     preDraft: phase === 'pre_draft' || phase === 'drafting',
     mode,
     nextOpenAt,

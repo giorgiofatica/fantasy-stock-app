@@ -6,6 +6,7 @@ import { radius, space } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import type { HiddenPicture } from '@/lib/game/walkthroughs';
+import { weekPictureDays } from '@/lib/game/weekPicture';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { serverNow } from '@/lib/market/marketWatch';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
@@ -89,8 +90,9 @@ function ClaimFills() {
   );
 }
 
-export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) {
+export function WalkthroughPictureView({ picture, weekWindow = null }: { picture: HiddenPicture; weekWindow?: { weekStart: string; weekEnd: string } | null }) {
   const { colors } = useTheme();
+  const zone = useDeviceTimeZone(); // the week's days are read in the phone's zone, as the line's times are
   const plus = <Dot bg={colors.accent} ink={colors.onAccent} glyph="+" />;
   const claimPlus = <Dot bg={colors.claim} ink={colors.onClaim} glyph="+" />;
   const minus = <Dot bg={colors.lossFill} ink={colors.onYou} glyph="−" />;
@@ -135,11 +137,11 @@ export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) 
     case 'week':
       return wrap(
         <View style={styles.cols}>
-          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => (
-            <View key={d} style={styles.col}>
+          {weekPictureDays(weekWindow, zone).map((d) => (
+            <View key={d.label} style={[styles.col, { flex: d.weight }]}>
               <View style={[styles.day, { backgroundColor: colors.accent }]} />
-              <Text variant="caption" maxFontSizeMultiplier={VIS} style={styles.bold}>
-                {d}
+              <Text variant="caption" maxFontSizeMultiplier={VIS} numberOfLines={1} style={styles.bold}>
+                {d.label}
               </Text>
             </View>
           ))}

@@ -39,6 +39,12 @@ export const COPY = {
   costsMoreThanBudget: (symbol: string) => `${symbol} costs more than your remaining budget.`,
   notDraftableSymbol: (symbol: string) => `${symbol} isn't in this league's list of stocks.`,
   notHeldSymbol: (symbol: string) => `You don't hold ${symbol} anymore.`,
+  // The added hours (Giorgio, 2026-12-05, board #call-hours-waiting, "A"): a stock waiting for a live price says so at the price and
+  // under its greyed button; when it loses its price between the screen and the tap, the server refuses and the sheet says so.
+  lastTrade: (time: string) => `Last trade ${time}`,
+  buyingWaits: 'Buying waits for a live price.',
+  sellingWaits: 'Selling waits for a live price.',
+  noLivePrice: (symbol: string) => `${symbol} has no live price right now.`,
   cantPriceSymbol: (symbol: string) => `We can't price ${symbol} right now. Try again shortly.`,
   priceNotUsable: (symbol: string) => `${symbol}'s price isn't usable right now. Try again shortly.`,
   leagueNotFound: "This league isn't available anymore.",

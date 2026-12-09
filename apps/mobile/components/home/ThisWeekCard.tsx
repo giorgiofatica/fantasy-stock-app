@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/Skeleton';
 import { keepName } from '@/lib/account/keepName';
 import { keepMoney, keepTime, keepWeek } from '@/lib/game/keepDots';
 import { scoreTone } from '@/lib/home/scoreTone';
-import { THIS_WEEK_TAG, YOU_LABEL, vsOpponentLabel, leadLabel, LIVE_CHIP, thisWeekAccessibilityLabel, cardMessage, sideUnpricedCaption } from '@/lib/home/homeCopy';
+import { THIS_WEEK_TAG, YOU_LABEL, vsOpponentLabel, leadLabel, LIVE_CHIP, thisWeekAccessibilityLabel, cardMessage, cardBodyShown, sideUnpricedCaption } from '@/lib/home/homeCopy';
 import { THIS_WEEK_HREF, OPENS_MATCHUP_HINT } from '@/lib/home/calmHome';
 
 // Stockpile — <ThisWeekCard> (Phase 3b-2, board "Home", key screen 1). Reuses
@@ -123,6 +123,7 @@ export function ThisWeekCard({
 
   const captionA11y = [youCaption, oppCaption].filter(Boolean).join('. ');
   const message = cardMessage(scoringMessage);
+  const bodyShown = cardBodyShown({ bare: scoring || preSeason, message });
   const a11yLabel = scoring || preSeason
     ? [`Week ${week}.`, message].filter(Boolean).join(' ')
     : `${thisWeekAccessibilityLabel(week, isLive, youText, opponentName, oppText, `${gap.toString()}${leadSuffix ? ` ${leadSuffix}` : ''}`, ahead, rightLabel, resultLine)}${captionA11y ? `. ${captionA11y}` : ''}`;
@@ -215,6 +216,7 @@ export function ThisWeekCard({
         </View>
       </View>
 
+      {bodyShown ? (
       <View style={[styles.body, styles.padded]}>
         {!scoring && !preSeason ? <TugBar you={you.gain} opponent={opponent.gain} opponentName={opponentName} height={TUG_HEIGHT} /> : null}
 
@@ -251,6 +253,7 @@ export function ThisWeekCard({
           </Text>
         ) : null}
       </View>
+      ) : null}
     </Card>
     </PressableScale>
   );

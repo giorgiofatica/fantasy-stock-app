@@ -38,7 +38,7 @@ export function sheetForMarket(
   leagues: (NonNullable<SheetFacts> & { id: string })[],
   market: { status: string } | null,
   calendar: MarketCalendarSession[],
-  now: Date,
+  seasonNow: Date,
 ): SheetLeague[] {
   if (!market) return sheet;
   const marketOpen = market.status === 'open';
@@ -46,7 +46,7 @@ export function sheetForMarket(
   const next = sheet.map((row) => {
     const league = leagues.find((l) => l.id === row.id);
     if (!league) return row;
-    const seasonPhase = getSeasonPhase(league, now, calendar);
+    const seasonPhase = getSeasonPhase(league, seasonNow, calendar);
     const seasonLabel = getSeasonLabel(seasonPhase, league, calendar);
     if (row.marketOpen === marketOpen && row.seasonPhase === seasonPhase && row.seasonLabel === seasonLabel) return row;
     changed = true;

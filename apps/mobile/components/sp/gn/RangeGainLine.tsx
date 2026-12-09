@@ -23,7 +23,7 @@ import { rangeGainText, type ChartRange, type RangeGain } from '@/lib/chart/char
 // same component Portfolio's "today" and a manager's portfolio draw. Capped at 1.3x like Portfolio's
 // hero lines, so it never outgrows the value above it at the large sizes.
 
-const GAIN_LINE_MAX_SCALE = 1.3;
+export const GAIN_LINE_MAX_SCALE = 1.3;
 
 /** The app's dash for a figure that cannot be worked out (Schedule's, the player card's week gain): never a blank, which reads
  * as a rendering fault (the Planner, 2026-11-19). */

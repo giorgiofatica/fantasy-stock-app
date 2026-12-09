@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { ComponentType, useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
-  interpolate,
+  Easing,
   interpolateColor,
   runOnJS,
   scrollTo,
@@ -12,53 +12,57 @@ import Animated, {
   useAnimatedRef,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { radius, space } from '@/constants/tokens';
+import { space } from '@/constants/tokens';
 import { Button } from '@/components/sp/Button';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
+import { IntroScene } from '@/components/shell/onboarding/IntroScene';
+import { PAN_EASE, PAN_MS, SCENE_TITLE_GAP, allLinesMeasured, fitSceneHeight, titleLook } from '@/components/shell/onboarding/introSceneLogic';
 import { ONBOARDING_CARDS } from '@/components/shell/onboarding/sampleData';
 import { CAPTURE } from '@/lib/shell/captureDev';
-import { FinalVignette, RosterVignette, VersusVignette, type VignetteProps } from '@/components/shell/onboarding/Vignettes';
 
 // Phase 3b-1 — Onboarding ×3 (spec row 6, S1). Giorgio's three lines,
 // verbatim; skippable; shown once (the caller stores that).
 //
-// Full motion: a paging scroll. Cards slide + fade (`slow`, settle, for
-// [Next]); decorative backdrop shapes move at 0.2× and 0.6× of the card —
-// parallax on decoration only, never on data (§4); the dots stretch with
-// the scroll. Each vignette plays once when its card settles.
-// Reduce Motion: one card at a time that crossfades (`quick`) on [Next] or
-// a swipe; no parallax; vignettes show their final frame.
+// "One line" (Giorgio, 2026-12-09: "B, put it in build 18"; board #call-intro-cards, B): ONE chart line runs
+// through all three cards (IntroScene.tsx, rules and numbers in introSceneLogic.ts). The scene fills the width under
+// Skip, no box, and its pitch pans one screen per card, FOLLOWING THIS PAGER: a swipe drags it with the finger,
+// [Next] runs it over 0.75 s on cubic-bezier(.3,.7,.2,1) (the board's), never a timer. Each card's line fades and
+// slides in with its page. [Next] and Skip are live from the first frame: nothing waits on the motion, and a swipe
+// or a tap mid-draw just moves on (the next card's own draw starts when it lands).
+// Reduce Motion: one card at a time that crossfades (`quick`) on [Next] or a swipe; no pan, no drawing, no pop:
+// the scene shows each card's finished frame.
 //
-// Game Night (W4 Onboarding): the art panel is the page's own `bg` inside a 1pt `rim` (the
-// vignettes inside it are real screen pieces, the draft tile and the Scoreboard, so they sit on
-// the page as they do in the app: tiles and cards one lightness step up, never on an `inset`
-// that would invert the depth). Each card's line is a heading (`display`, 800), wrapping at every
-// size and capped with the art panel shortened at accessibility sizes, so nothing truncates.
+// The scene's height fits above the card line (introSceneLogic.ts fitSceneHeight): 470pt when the line and footer leave
+// the room, shrinking toward the 330 the board shows at the largest text size, so the line never truncates. Each
+// card's line is a heading (`display`, 800), wrapping at every size, capped by its own variant.
 
-const VIGNETTES: ComponentType<VignetteProps>[] = [RosterVignette, VersusVignette, FinalVignette];
 const LAST = ONBOARDING_CARDS.length - 1;
-const ART_HEIGHT = 340;
-/** At accessibility sizes the line grows, so the art's FLOOR drops; the art still grows to fit its
- * vignette (a stacked Scoreboard at XXXL), never clipping it. */
-const ART_HEIGHT_LARGE_TEXT = 260;
 /** Skip's Dynamic Type ceiling. The card line keeps `display`'s own (1.6×): a LOWER explicit cap on
  * a multi-line Text laid out at one size and drew at another at XXXL ("Friday's close wir", W4
  * Onboarding), so the line is never capped below its variant. */
 const LINE_MAX_SCALE = 1.3;
+/** The board's curve for [Next]'s pan (introSceneLogic.ts PAN_EASE). */
+const PAN_EASING = Easing.bezier(...PAN_EASE);
 
-function artHeight(fontScale: number): number {
-  return fontScale >= 1.35 ? ART_HEIGHT_LARGE_TEXT : ART_HEIGHT;
+/** What the pagers need to put the scene above the line: the room measured, and each line's height reported. */
+interface SceneFit {
+  height: number;
+  /** False until the room and the lines have been measured (nothing is drawn before: no frame at the wrong height). */
+  ready: boolean;
+  onBodyLayout: (height: number) => void;
+  onTitleLayout: (card: number, height: number) => void;
 }
 
 export interface OnboardingPagerProps {
-  /** [Get started] on the last card. */
+  /** [Next] on the last card: onto the screen after the cards. */
   onFinish: () => void;
   /** "Skip" — jumps to the same destination. */
   onSkip: () => void;
@@ -70,6 +74,22 @@ export function OnboardingPager({ onFinish, onSkip }: OnboardingPagerProps) {
   const insets = useSafeAreaInsets();
   // DEV captures only (lib/shell/captureKnobs.ts): open on a given card.
   const [index, setIndex] = useState(CAPTURE.onboardingCard ?? 0);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [titleHeights, setTitleHeights] = useState<number[]>([]);
+  const titleHeight = Math.max(0, ...titleHeights);
+  const fit: SceneFit = {
+    height: fitSceneHeight(bodyHeight, titleHeight),
+    ready: bodyHeight > 0 && allLinesMeasured(titleHeights, ONBOARDING_CARDS.length),
+    onBodyLayout: setBodyHeight,
+    onTitleLayout: (card, height) =>
+      setTitleHeights((prev) => {
+        if (prev[card] === height) return prev;
+        const next = [...prev];
+        for (let i = 0; i < ONBOARDING_CARDS.length; i++) next[i] = next[i] ?? 0;
+        next[card] = height;
+        return next;
+      }),
+  };
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, space[5]) }]}>
@@ -81,9 +101,9 @@ export function OnboardingPager({ onFinish, onSkip }: OnboardingPagerProps) {
         </Pressable>
       </View>
       {reduced ? (
-        <CrossfadePager index={index} setIndex={setIndex} onFinish={onFinish} />
+        <CrossfadePager index={index} setIndex={setIndex} onFinish={onFinish} fit={fit} />
       ) : (
-        <SlidingPager index={index} setIndex={setIndex} onFinish={onFinish} />
+        <SlidingPager index={index} setIndex={setIndex} onFinish={onFinish} fit={fit} />
       )}
     </View>
   );
@@ -93,13 +113,13 @@ interface PagerProps {
   index: number;
   setIndex: (i: number) => void;
   onFinish: () => void;
+  fit: SceneFit;
 }
 
 // ── Full motion ──────────────────────────────────────────────────────────
 
-function SlidingPager({ index, setIndex, onFinish }: PagerProps) {
+function SlidingPager({ index, setIndex, onFinish, fit }: PagerProps) {
   const { width } = useWindowDimensions();
-  const { duration, easing } = useMotion();
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
   // Opens on `index` (0 except under a DEV capture knob).
   const [startX] = useState(index * width);
@@ -110,13 +130,16 @@ function SlidingPager({ index, setIndex, onFinish }: PagerProps) {
     scrollX.value = e.contentOffset.x;
   });
 
-  // [Next] drives the scroll on the UI thread so it runs at the `slow` token.
+  // [Next] drives the scroll on the UI thread, over the board's 0.75 s.
   useAnimatedReaction(
     () => driven.value,
     (x) => {
       if (x >= 0) scrollTo(scrollRef, x, 0, false);
     }
   );
+
+  // The scene's pan, in pages: the finger's, or [Next]'s own value (so the pitch moves in the same frame as the cards).
+  const pages = useDerivedValue(() => (driven.value >= 0 ? driven.value : scrollX.value) / width, [width]);
 
   const settle = (i: number) => setIndex(i);
 
@@ -127,7 +150,7 @@ function SlidingPager({ index, setIndex, onFinish }: PagerProps) {
     }
     const target = (index + 1) * width;
     driven.value = scrollX.value;
-    driven.value = withTiming(target, { duration: duration.slow, easing: easing.settle }, (done) => {
+    driven.value = withTiming(target, { duration: PAN_MS, easing: PAN_EASING }, (done) => {
       if (!done) return;
       driven.value = -1;
       runOnJS(settle)(index + 1);
@@ -136,59 +159,55 @@ function SlidingPager({ index, setIndex, onFinish }: PagerProps) {
 
   return (
     <>
-      <Animated.ScrollView
-        ref={scrollRef}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        contentOffset={{ x: startX, y: 0 }}
-        onMomentumScrollEnd={(e) => settle(Math.round(e.nativeEvent.contentOffset.x / width))}
-        style={styles.pager}
-      >
-        {ONBOARDING_CARDS.map((line, i) => (
-          <SlidingCard key={line} index={i} width={width} scrollX={scrollX} line={line} active={i === index} />
-        ))}
-      </Animated.ScrollView>
+      <View style={[styles.pager, { opacity: fit.ready ? 1 : 0 }]} onLayout={(e) => fit.onBodyLayout(e.nativeEvent.layout.height)}>
+        <View pointerEvents="none" style={styles.scene}>
+          <IntroScene card={index} pan={pages} height={fit.height} />
+        </View>
+        <Animated.ScrollView
+          ref={scrollRef}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentOffset={{ x: startX, y: 0 }}
+          onMomentumScrollEnd={(e) => settle(Math.round(e.nativeEvent.contentOffset.x / width))}
+          style={styles.pager}
+        >
+          {ONBOARDING_CARDS.map((line, i) => (
+            <SlidingCard key={line} index={i} width={width} scrollX={scrollX} line={line} fit={fit} />
+          ))}
+        </Animated.ScrollView>
+      </View>
       <Footer index={index} progress={scrollX} width={width} onNext={next} />
     </>
   );
 }
 
-function SlidingCard({ index, width, scrollX, line, active }: { index: number; width: number; scrollX: SharedValue<number>; line: string; active: boolean }) {
-  const Vignette = VIGNETTES[index];
-  const { colors } = useTheme();
-  const { fontScale } = useWindowDimensions();
-
-  // Distance of this card from centre, in cards (−1 … 1).
-  const fadeStyle = useAnimatedStyle(() => {
-    const d = (scrollX.value - index * width) / width;
-    return { opacity: interpolate(Math.abs(d), [0, 1], [1, 0.35], 'clamp') };
+function SlidingCard({ index, width, scrollX, line, fit }: { index: number; width: number; scrollX: SharedValue<number>; line: string; fit: SceneFit }) {
+  // The line fades and slides in with its page (introSceneLogic.ts titleLook): d = how far this page is from centre.
+  const titleStyle = useAnimatedStyle(() => {
+    const look = titleLook((scrollX.value - index * width) / width);
+    return { opacity: look.opacity, transform: [{ translateX: look.translateX }] };
   });
-  // Decorative layers lag the card: 0.2× and 0.6× of its movement.
-  const far = useAnimatedStyle(() => ({ transform: [{ translateX: (scrollX.value - index * width) * 0.8 }] }));
-  const near = useAnimatedStyle(() => ({ transform: [{ translateX: (scrollX.value - index * width) * 0.4 }] }));
 
   return (
-    <Animated.View style={[styles.card, { width }, fadeStyle]} accessibilityLabel={`Card ${index + 1} of ${ONBOARDING_CARDS.length}`}>
-      <View style={[styles.art, { minHeight: artHeight(fontScale), backgroundColor: colors.bg, borderColor: colors.rim }]}>
-        <Animated.View pointerEvents="none" style={[styles.decoFar, { backgroundColor: colors.accentWash }, far]} />
-        <Animated.View pointerEvents="none" style={[styles.decoNear, { borderColor: colors.rim }, near]} />
-        <Vignette active={active} />
-      </View>
-      <Text variant="display" numberOfLines={0} accessibilityRole="header">
-        {line}
-      </Text>
-    </Animated.View>
+    <View style={[styles.card, { width }]} accessibilityLabel={`Card ${index + 1} of ${ONBOARDING_CARDS.length}`}>
+      {/* The scene is drawn behind the pager (one pitch for all three cards); this card only leaves its room. */}
+      <View style={{ height: fit.height + SCENE_TITLE_GAP }} />
+      <Animated.View style={titleStyle} onLayout={(e) => fit.onTitleLayout(index, e.nativeEvent.layout.height)}>
+        <Text variant="display" numberOfLines={0} accessibilityRole="header">
+          {line}
+        </Text>
+      </Animated.View>
+    </View>
   );
 }
 
 // ── Reduce Motion ────────────────────────────────────────────────────────
 
-function CrossfadePager({ index, setIndex, onFinish }: PagerProps) {
-  const { width, fontScale } = useWindowDimensions();
-  const { colors } = useTheme();
+function CrossfadePager({ index, setIndex, onFinish, fit }: PagerProps) {
+  const { width } = useWindowDimensions();
   const { duration } = useMotion();
   const opacity = useSharedValue(1);
   const dots = useSharedValue(index * width);
@@ -215,20 +234,36 @@ function CrossfadePager({ index, setIndex, onFinish }: PagerProps) {
     });
 
   const fade = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  const Vignette = VIGNETTES[index];
+  // The same room the sliding pager leaves, measured the same way (every line is laid out hidden to report its height).
+  const hidden = useMemo(() => ONBOARDING_CARDS.map((line, i) => ({ line, i })), []);
 
   return (
     <>
-      <GestureDetector gesture={swipe}>
-        <Animated.View style={[styles.pager, styles.card, { width }, fade]} accessibilityLabel={`Card ${index + 1} of ${ONBOARDING_CARDS.length}`}>
-          <View style={[styles.art, { minHeight: artHeight(fontScale), backgroundColor: colors.bg, borderColor: colors.rim }]}>
-            <Vignette active />
+      <View style={[styles.pager, { opacity: fit.ready ? 1 : 0 }]} onLayout={(e) => fit.onBodyLayout(e.nativeEvent.layout.height)}>
+        <GestureDetector gesture={swipe}>
+          <Animated.View style={[styles.pager, styles.card, { width }, fade]} accessibilityLabel={`Card ${index + 1} of ${ONBOARDING_CARDS.length}`}>
+            {/* No pan, no drawing, no pop: the scene is this card's finished frame, crossfaded with the card. */}
+            <View pointerEvents="none" style={styles.scene}>
+              <IntroScene card={index} height={fit.height} still />
+            </View>
+            <View style={{ height: fit.height + SCENE_TITLE_GAP }} />
+            <Text variant="display" numberOfLines={0} accessibilityRole="header">
+              {ONBOARDING_CARDS[index]}
+            </Text>
+          </Animated.View>
+        </GestureDetector>
+        {/* Measuring only: EVERY line (the shown one too), invisible and out of the way, so the scene's room is the same on every card
+            and counts the tallest line even when that is the card on screen. */}
+        {hidden.map(({ line, i }) => (
+          <View key={line} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.measure, { width }]}>
+            <View style={styles.measureLine} onLayout={(e) => fit.onTitleLayout(i, e.nativeEvent.layout.height)}>
+              <Text variant="display" numberOfLines={0}>
+                {line}
+              </Text>
+            </View>
           </View>
-          <Text variant="display" numberOfLines={0} accessibilityRole="header">
-            {ONBOARDING_CARDS[index]}
-          </Text>
-        </Animated.View>
-      </GestureDetector>
+        ))}
+      </View>
       <Footer index={index} progress={dots} width={width} onNext={() => go(index + 1)} />
     </>
   );
@@ -244,7 +279,8 @@ function Footer({ index, progress, width, onNext }: { index: number; progress: S
           <Dot key={line} index={i} progress={progress} width={width} />
         ))}
       </View>
-      <Button label={index >= LAST ? 'Get started' : 'Next'} onPress={onNext} />
+      {/* "We can use the word next" (Giorgio, 2026-12-09): every card says Next, so the screen after the cards is the only "Get started". */}
+      <Button label="Next" onPress={onNext} />
     </View>
   );
 }
@@ -281,36 +317,26 @@ const styles = StyleSheet.create({
   pager: {
     flex: 1,
   },
+  // The scene's layer: the full width under Skip, behind the cards.
+  scene: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+  },
   card: {
     paddingHorizontal: space[6],
-    paddingTop: space[5],
-    gap: space[7],
   },
-  art: {
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: space[4],
-    overflow: 'hidden',
-  },
-  decoFar: {
+  // A line laid out only to be measured (Reduce Motion).
+  measure: {
     position: 'absolute',
-    width: 320,
-    height: 320,
-    borderRadius: 160,
-    top: -90,
-    right: -120,
+    left: 0,
+    top: 0,
+    opacity: 0,
+    paddingHorizontal: space[6],
   },
-  decoNear: {
-    position: 'absolute',
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    borderWidth: 18,
-    // Kept in the corner, clear of the vignette's own lines ("You win Week 6", the leads-by line).
-    bottom: -120,
-    left: -100,
+  measureLine: {
+    alignSelf: 'stretch',
   },
   footer: {
     paddingHorizontal: space[6],

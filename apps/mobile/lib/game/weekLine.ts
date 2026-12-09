@@ -10,6 +10,8 @@ import { nextOrdinaryWeek, resolveWeekWindow, type MarketCalendarSession } from 
 export interface HeldLine {
   text: string;
   held: boolean;
+  /** The window the line prints, for the picture beside it (one calculation); null while held, or when the times cannot be read. */
+  window: { weekStart: string; weekEnd: string } | null;
 }
 
 export function matchupWeekLine(input: {
@@ -22,10 +24,12 @@ export function matchupWeekLine(input: {
 }): HeldLine {
   const { anchor, calendar, now, zone, loading } = input;
   // Any two instants give a line of the same shape, so nothing jumps when the real one lands.
-  if (loading) return { text: weekWindowLine(formatLocalSpan(now, now, zone)), held: true };
+  if (loading) return { text: weekWindowLine(formatLocalSpan(now, now, zone)), held: true, window: null };
   const week = anchor ? resolveWeekWindow(anchor, calendar) : nextOrdinaryWeek(now, calendar);
-  const span = week?.weekStart && week.weekEnd ? formatLocalSpan(week.weekStart, week.weekEnd, zone) : null;
-  return { text: weekWindowLine(span), held: false };
+  const start = week?.weekStart ?? null;
+  const end = week?.weekEnd ?? null;
+  const span = start && end ? formatLocalSpan(start, end, zone) : null;
+  return { text: weekWindowLine(span), held: false, window: span && start && end ? { weekStart: start, weekEnd: end } : null };
 }
 
 /** A held line keeps its height and is neither seen nor spoken: the Text props that say so. */

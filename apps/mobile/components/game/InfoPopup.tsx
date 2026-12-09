@@ -183,7 +183,10 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
               {w.lines.map((line) => (
                 <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
               ))}
-              <WalkthroughPicture picture={w.picture} />
+              {/* The week's picture reads the same window as the line, so it too waits, unseen, until the times are read. */}
+              <View style={held ? styles.heldPicture : undefined}>
+                <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} />
+              </View>
             </View>
           );
         });
@@ -296,7 +299,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
  * A walkthrough page's picture. A format picture is Create league's own, with its approved spoken description (PICTURE_INFO); every
  * other picture is drawn for the eye and hidden from VoiceOver, because the page's line already says what it shows. No new words.
  */
-function WalkthroughPicture({ picture }: { picture: WalkthroughPictureKind }) {
+function WalkthroughPicture({ picture, weekWindow }: { picture: WalkthroughPictureKind; weekWindow?: HeldLine['window'] }) {
   const { colors } = useTheme();
   const info = pictureInfo(picture);
   if (info) {
@@ -308,7 +311,7 @@ function WalkthroughPicture({ picture }: { picture: WalkthroughPictureKind }) {
   }
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <WalkthroughPictureView picture={picture as HiddenPicture} />
+      <WalkthroughPictureView picture={picture as HiddenPicture} weekWindow={weekWindow ?? null} />
     </View>
   );
 }
@@ -382,6 +385,7 @@ const styles = StyleSheet.create({
   title: {
     paddingRight: 36,
   },
+  heldPicture: { opacity: 0 },
   picture: {
     borderRadius: radius.lg,
     padding: space[5],

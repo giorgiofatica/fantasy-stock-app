@@ -11,6 +11,11 @@
  *   full        five pending (the composer's 6th-claim panel)
  *   noactivity  Activity is empty and there is no report
  *   sunday      the newest report's claims filled Sunday evening (the longer hours)
+ *   one         a single pending claim (no grip; the swipe board's first phone)
+ *   lockedrow   the FIRST claim reads as locked (its run's open has passed): no swipe, no grip (the screen's check, not the server's)
+ *   peekreset   forget on launch that the swipe's one-time peek has played, so a capture sees it once (it then plays once, as on a phone)
+ *   holdslow    the press-and-hold lift waits 1500 ms, not 250: the simulator tool's touches can stall past 250 ms before they move, and a
+ *               stalled swipe would lift the row. For captures of the swipe only; a real finger moves at once.
  */
 import type { ReadResult } from '../stocks/seamStocks';
 
@@ -21,11 +26,15 @@ export interface ClaimsKnob {
   full: boolean;
   noActivity: boolean;
   sunday: boolean;
+  one: boolean;
+  lockedRow: boolean;
+  peekReset: boolean;
+  holdSlow: boolean;
 }
 
 export function parseClaimsKnob(raw: string | null | undefined): ClaimsKnob {
   const on = new Set((raw ?? '').split(',').map((x) => x.trim()));
-  return { empty: on.has('empty'), fail: on.has('fail'), locked: on.has('locked'), full: on.has('full'), noActivity: on.has('noactivity'), sunday: on.has('sunday') };
+  return { empty: on.has('empty'), fail: on.has('fail'), locked: on.has('locked'), full: on.has('full'), noActivity: on.has('noactivity'), sunday: on.has('sunday'), one: on.has('one'), lockedRow: on.has('lockedrow'), peekReset: on.has('peekreset'), holdSlow: on.has('holdslow') };
 }
 
 export const SEAM_RUN_DATE = '2026-11-23';
@@ -35,7 +44,7 @@ type Claim = { symbol: string; sell_symbol: string | null; run_date: string; cla
 
 const seed = (knob: ClaimsKnob): Claim[] => {
   if (knob.empty) return [];
-  const base: [string, string | null][] = [['AMGN', 'NVDA'], ['SHOP', 'NVDA'], ['LOW', null]];
+  const base: [string, string | null][] = knob.one ? [['AMGN', 'NVDA']] : [['AMGN', 'NVDA'], ['SHOP', 'NVDA'], ['LOW', null]];
   if (knob.full) base.push(['TGT', null], ['INTC', null]);
   return base.map(([symbol, sell], i) => ({ symbol, sell_symbol: sell, run_date: SEAM_RUN_DATE, claim_order: i + 1 }));
 };
