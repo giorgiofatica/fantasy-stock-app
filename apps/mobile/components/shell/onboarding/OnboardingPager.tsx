@@ -244,7 +244,8 @@ function Footer({ index, progress, width, onNext }: { index: number; progress: S
           <Dot key={line} index={i} progress={progress} width={width} />
         ))}
       </View>
-      <Button label={index >= LAST ? 'Get started' : 'Next'} onPress={onNext} />
+      {/* "We can use the word next" (Giorgio, 2026-12-09): every card says Next, so the screen after the cards is the only "Get started". */}
+      <Button label="Next" onPress={onNext} />
     </View>
   );
 }

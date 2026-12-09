@@ -167,6 +167,20 @@ export function shouldClearOnDismiss(current: { code: string | null; triedJoin: 
 }
 
 /**
+ * Whether an invite is WAITING to be joined, for the screens that would otherwise say "No leagues yet" (plan 2026-11-25,
+ * "Settled during the build" 2): between "Keep" and the join screen sliding over Home, the league list is empty and read, so
+ * Home's no-league state showed for the length of the slide, to someone who is about to be in a league.
+ *
+ * Waiting = a stored invite that has not been tried. An invite that was dismissed or refused is CLEARED (shouldClearOnDismiss,
+ * the sequence's own fate), and one whose join was attempted stays only after the attempt may have landed (`triedJoin`: a
+ * transport failure kept it): all of those reach "No leagues yet" as before. Not-yet-loaded storage is not "waiting": the
+ * layout holds the splash until the invite store has loaded.
+ */
+export function inviteWaitingToJoin(invite: { loaded: boolean; code: string | null; triedJoin: boolean }): boolean {
+  return invite.loaded && invite.code !== null && !invite.triedJoin;
+}
+
+/**
  * Whether an auth change must drop the pending invite: the signed-in person CHANGED or SIGNED OUT, from any phase
  * (the username gate included), so person B on the same phone never auto-joins person A's pending league. A first
  * sign-in (nobody before) keeps it: that is the invited friend arriving.

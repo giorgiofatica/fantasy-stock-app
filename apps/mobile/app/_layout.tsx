@@ -31,6 +31,7 @@ import { pendingRoute, type AuthPhase } from '@/lib/shell/pendingRoute';
 import { getLiveSession } from '@/lib/auth/liveSession';
 import { inviteJoinRoute, inviteOwnerAction, shouldAutoOpenInvite, shouldClearInviteOnAuthChange, signedInAtArrivalFrom } from '@/lib/invite/autoJoin';
 import { pendingInvite as inviteStore, useInviteSnapshot } from '@/lib/invite/pendingInviteStore';
+import { useSavedChoiceLoaded } from '@/lib/shell/savedChoiceStore';
 import { ShellOverlayProvider } from '@/components/shell/ShellOverlay';
 import { MoneyHostProvider } from '@/components/money/MoneyHost';
 import { useMotion } from '@/components/sp/motion';
@@ -78,6 +79,8 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
   // imported as `inviteStore` so this name stays W4's.
   const pendingInvite = useArrivalInvite();
   const invite = useInviteSnapshot();
+  // The saved cold-install choice (lib/shell/savedChoice.ts), read back into pendingRoute before any auth phase is reported.
+  const choiceLoaded = useSavedChoiceLoaded();
 
   // A session on this phone means it is past the cards: a restored session at launch or any sign-in marks them seen,
   // so an install signed in before the cards existed never meets them on its first sign-out
@@ -148,7 +151,7 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
   // it resolves would flash the wrong one.
   // The stored invite is read before the first screen is chosen too: a person who tapped an invite link and
   // relaunched must not see the sign-in form flash before the invite does (W3).
-  const phaseKnown = shownPhase !== 'unknown' && onboardingSeen !== null && invite.loaded;
+  const phaseKnown = shownPhase !== 'unknown' && onboardingSeen !== null && invite.loaded && choiceLoaded;
   useEffect(() => {
     if (fontsLoaded && themeReady && phaseKnown) {
       // hideAsync REJECTS when no native splash is up (every JS reload after the first launch:
@@ -166,6 +169,7 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
   const lastPhase = useRef<AuthPhase>('unknown');
   useEffect(() => {
     if (shownPhase === lastPhase.current) return;
+    if (!choiceLoaded) return; // the saved choice is restored first, so the replay at 'ready' can see it
     lastPhase.current = shownPhase;
     // While a password-recovery link is being exchanged (or its form is open) the link is KEPT, not replayed:
     // supabase-js emits SIGNED_IN inside the exchange, and a pushed screen would land on top of the reset form.
@@ -174,7 +178,7 @@ function RootLayoutNav({ fontsLoaded }: { fontsLoaded: boolean }) {
       const t = setTimeout(() => router.push(target as never), 0);
       return () => clearTimeout(t);
     }
-  }, [shownPhase]);
+  }, [shownPhase, choiceLoaded]);
 
   // An invite belongs to the person who tapped it: when the signed-in person CHANGES or signs out (from any phase,
   // the username gate included), it is dropped, so person B on the same phone never auto-joins A's pending league.
