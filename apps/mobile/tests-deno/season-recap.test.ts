@@ -240,7 +240,7 @@ Deno.test("a card opened from the recap's detail is the finished-season card (#5
   const rows = season.map((m) => ({ ...m, week_end: `2026-0${Math.min(m.week_number, 9)}-1${m.week_number % 10}T20:00:00Z` }));
   assertEquals(seasonEndEt(rows, null), '2026-05-15');
   const screen = SOURCES['app/matchup-week.tsx'];
-  assert(screen.includes("const seasonEnd = recapState.status === 'ready' && isSeasonOver(lg, new Date(), marketCalendar) ? seasonEndEt(recapState.matchups, completedAt) : null;"));
+  assert(screen.includes("const seasonEnd = recapState.status === 'ready' && isSeasonOver(lg, seasonNow, marketCalendar) ? seasonEndEt(recapState.matchups, completedAt) : null;"));
   assert(screen.includes('seasonEnd={seasonEnd}'));
   assert(SOURCES['components/game/FinishedWeek.tsx'].includes('seasonEnd={seasonEnd}'));
   const roster = SOURCES['components/game/MatchupRoster.tsx'];

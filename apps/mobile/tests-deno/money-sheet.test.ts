@@ -202,7 +202,7 @@ Deno.test('a finished season wins over pre-draft (no control, no line); a drafte
 
 Deno.test('the sheet body derives preDraft from the app\'s phase check (pre_draft / drafting), never with no league', () => {
   const s = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
-  if (!s.includes('const seasonPhase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;')) throw new Error('phase check');
+  if (!s.includes('const seasonPhase = activeLeague ? getSeasonPhase(activeLeague, seasonNow, marketCalendar) : null;')) throw new Error('phase check');
   if (!s.includes("const preDraft = seasonPhase === 'pre_draft' || seasonPhase === 'drafting';")) throw new Error('pre_draft / drafting');
   if (!s.includes('gate: { open: gate.open, opensLabel, seasonOver, preDraft },')) throw new Error('the model is told');
   if (!s.includes('disabled={!(canReview && gate.open)}')) throw new Error('Review stays disabled by the model');
@@ -228,7 +228,7 @@ Deno.test('a live league is unchanged: open enables Buy, a closed market keeps i
 
 Deno.test('the sheet body feeds the model the one predicate (isSeasonOver), never its own season_status check', () => {
   const s = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
-  if (!s.includes('const seasonOver = isSeasonOver(activeLeague, now, marketCalendar);')) throw new Error('isSeasonOver is the predicate');
+  if (!s.includes('const seasonOver = isSeasonOver(activeLeague, seasonNow, marketCalendar);')) throw new Error('isSeasonOver is the predicate');
   if (!s.includes('const gate = seasonOver ? SEASON_OVER_GATE : decideTradeGate(now, market);')) throw new Error('a finished season is a closed gate');
   if (!s.includes('gate: { open: gate.open, opensLabel, seasonOver, preDraft },')) throw new Error('the model is told');
   if (/season_status ===/.test(s)) throw new Error('no season_status check');

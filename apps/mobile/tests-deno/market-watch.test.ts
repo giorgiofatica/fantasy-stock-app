@@ -321,7 +321,7 @@ Deno.test('every caller gives the trade gate the phone\'s clock, never one alrea
 });
 
 // On Stocks the "+" (useClaimRows), the list around it and the stock sheet it opens must agree about whether the season is over,
-// so all of them read the same clock: the phone's, as before this change.
+// so all of them read the same clock: the SERVER's (hours WS4 part 2, item 5; season-clock-server.test.ts guards every site).
 Deno.test('the season checks beside the claim "+" read the same clock as the screen and the sheet', () => {
   const root = new URL('..', import.meta.url).pathname;
   for (const file of ['lib/claims/useClaimRows.ts', 'components/stocks/StocksScreen.tsx', 'components/money/StockSheetBody.tsx']) {
@@ -329,7 +329,7 @@ Deno.test('the season checks beside the claim "+" read the same clock as the scr
     const calls = [...src.matchAll(/(?:isSeasonOver|getSeasonPhase)\(\s*\w+,\s*(new Date\(\)|\w+)\s*,/g)];
     assert(calls.length > 0, `${file}: no season check found`);
     for (const [, arg] of calls) {
-      assert(arg === 'new Date()' || new RegExp(`const ${arg} = (new Date\\(\\)|useNow\\()`).test(src), `${file}: "${arg}" is not the phone's clock`);
+      assert(arg === 'seasonNow' && /const seasonNow = serverNow\(market/.test(src), `${file}: "${arg}" is not the server's clock`);
     }
   }
 });
