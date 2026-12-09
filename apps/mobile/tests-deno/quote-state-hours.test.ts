@@ -80,7 +80,7 @@ Deno.test('the sheet: a waiting stock greys Review buy under "Buying waits for a
   const sell = stockSheetModel({ ...BASE, waiting: true, held: { quantity: 2 } });
   assertEquals(sell.sell.enabled, false);
   assertEquals(sell.sell.reason, 'Selling waits for a live price.');
-  assert(sell.sell.summary !== null, 'the sale still sums at the last trade');
+  assertEquals(sell.sell.summary, null, 'no "Sell all ... ≈ $" while waiting: it prices a sale that cannot happen, repeats Your position, and is a third grey line');
   // Not waiting, or a reply that never said: today's sheet, unchanged.
   assertEquals(stockSheetModel({ ...BASE, waiting: false }).buy.enabled, true);
   assertEquals(stockSheetModel({ ...BASE }).buy.enabled, true);
@@ -207,4 +207,13 @@ Deno.test('Last trade: the past-week line\'s size (callout), semibold, secondary
   assert(/export const GAIN_LINE_MAX_SCALE = 1\.3;/.test(gain), 'one cap, shared');
   assert(body.includes("lastTrade: { fontWeight: '600'"), 'semibold');
   assert(body.includes("import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine'") || body.includes("GAIN_LINE_MAX_SCALE") , 'imported from the gain line');
+});
+
+Deno.test('the sheet: the "Sell all ..." line goes only while WAITING; a market-closed or open held stock keeps it, as on main', () => {
+  const held = { held: { quantity: 2 } };
+  const kept = 'Sell all 2 sh ≈ $482.60';
+  assertEquals(stockSheetModel({ ...BASE, ...held, waiting: true }).sell.summary, null);
+  assertEquals(stockSheetModel({ ...BASE, ...held, waiting: true, gate: { open: false, opensLabel: 'Sun 6:00 PM PT' } }).sell.summary, null, 'waiting and closed: still waiting');
+  assertEquals(stockSheetModel({ ...BASE, ...held }).sell.summary, kept);
+  assertEquals(stockSheetModel({ ...BASE, ...held, waiting: false, gate: { open: false, opensLabel: 'Mon 6:30 AM PT' } }).sell.summary, kept, 'market closed, not waiting: kept');
 });

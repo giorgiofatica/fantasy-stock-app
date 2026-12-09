@@ -169,7 +169,8 @@ export function stockSheetModel(input: StockSheetInput): StockSheetModel {
     sellReason = COPY.notHeld;
   } else {
     sellReason = closedReason ?? (waiting ? COPY.sellingWaits : null) ?? priceReason;
-    if (priced) {
+    // Not while waiting: it would price a sale that cannot happen at a stale price, repeat Your position's Value, and be a third grey line (DL, 2026-12-09).
+    if (priced && !waiting) {
       const qty = input.held!.quantity;
       sellSummary = COPY.sellAll(formatShares(qty), formatMoney(cents(qty * input.price!)));
     }
