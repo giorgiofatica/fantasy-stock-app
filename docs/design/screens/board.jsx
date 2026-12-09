@@ -396,6 +396,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-credit-line', 'Where the Alpaca line sits', () => window.KSCreditLine],
     ['call-claims-swipe', 'Swipe left to remove a claim', () => window.KSClaimsSwipe],
     ['call-intro-cards', 'The three intro cards, two directions', () => window.KSIntroCards],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
@@ -651,6 +652,7 @@
           {window.KSHoursWaiting ? <window.KSHoursWaiting /> : null}
           {window.KSHoursQuotes ? <window.KSHoursQuotes /> : null}
           {window.KSClaimsSwipe ? <window.KSClaimsSwipe /> : null}
+          {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
