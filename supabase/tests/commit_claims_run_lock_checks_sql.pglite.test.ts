@@ -9,7 +9,7 @@
  *
  *   deno test --frozen --allow-read --allow-env supabase/tests/commit_claims_run_lock_checks_sql.pglite.test.ts
  */
-import { assertEquals } from 'jsr:@std/assert';
+import { assert, assertEquals } from 'jsr:@std/assert';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { loadChain, migrationFiles } from './full_chain.ts';
 
@@ -55,5 +55,29 @@ Deno.test({
     ], 'D: both waiver-order holders take the league first; ACLs unchanged');
 
     assertEquals(c, [{ version: '20261225000000' }], 'C: the migration is recorded');
+
+    // A body whose league lock comes AFTER the other locks, with a comment above them saying "for key share": B must
+    // not be satisfied by the prose (Copilot on #712). The change is rolled back.
+    const def = (await db.query<Row>(`select pg_get_functiondef('public.commit_claims_run(uuid, date, jsonb)'::regprocedure) d`)).rows[0].d as string;
+    const LOCK = 'perform 1 from public.leagues l where l.id = p_league_id for key share;';
+    const WAIVER = "perform pg_advisory_xact_lock(hashtextextended('waiver-order:' || p_league_id::text, 0));";
+    assert(def.includes(LOCK) && def.includes(WAIVER), 'the decoy needs both statements to move');
+    const decoy = def.replace(LOCK, '-- the league row is taken for key share first').replace(WAIVER, `${WAIVER}\n  ${LOCK}`);
+    await db.exec('begin');
+    await db.exec(decoy);
+    // deno-lint-ignore no-explicit-any
+    const again = ((await db.exec(sql)) as any[]).map((r) => r.rows as Row[]);
+    await db.exec('rollback');
+    assertEquals(again[2], [{ all_found: true, in_order: false }], 'B: a comment cannot stand in for the league lock');
+
+    // The same decoy for D, on _waiver_order_fill: its league lock moved after 'waiver-order:', a comment above it.
+    const fill = (await db.query<Row>(`select pg_get_functiondef('public._waiver_order_fill(uuid)'::regprocedure) d`)).rows[0].d as string;
+    assert(fill.includes(LOCK) && fill.includes(WAIVER), 'the D decoy needs both statements to move');
+    await db.exec('begin');
+    await db.exec(fill.replace(LOCK, '-- the league row is taken for key share first').replace(WAIVER, `${WAIVER}\n  ${LOCK}`));
+    // deno-lint-ignore no-explicit-any
+    const againD = ((await db.exec(sql)) as any[]).map((r) => r.rows as Row[]);
+    await db.exec('rollback');
+    assertEquals(againD[3].map((r: Row) => [r.proname, r.league_first]), [['_waiver_order_fill', false], ['reset_due_waiver_orders', true]], 'D: a comment cannot stand in either');
   },
 });
