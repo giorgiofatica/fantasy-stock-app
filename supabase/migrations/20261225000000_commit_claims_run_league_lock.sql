@@ -1,9 +1,11 @@
--- commit_claims_run takes the league row (FOR KEY SHARE) before it locks any claim.
+-- commit_claims_run takes the league row (FOR KEY SHARE) FIRST, before any other lock.
 --
 -- Body: 20261212500000_claims_order_fixes.sql's commit_claims_run, copied byte for byte, plus ONE
--- statement (and its comment), marked "20261225000000", right after the two advisory locks.
+-- statement (and its comment), marked "20261225000000", right before the two advisory locks.
+-- The commit's lock order is now: the league row, 'claims-run:', 'waiver-order:', the pending
+-- claims by id, then (inside record_trade_atomic) 'record-trade:' and the trades.
 --
--- Why (the #705 review finding, Copilot on _claims_move_league, applied here too): every commit
+-- Cycle 1, scrub_deleted_manager (the #705 review finding, Copilot on _claims_move_league): every commit
 -- writes rows with a foreign key to public.leagues AFTER it locks the league's pending claims:
 -- claims_runs (always), league_notifications (each won claim) and trades (record_trade_atomic, each
 -- step). Each of those inserts takes FOR KEY SHARE on the league row through the foreign key, so
@@ -20,10 +22,21 @@
 --                                         delete from claims where user = M and pending
 --                                           -> waits for C, held by A: DEADLOCK (40P01)
 -- Postgres aborts one of them after deadlock_timeout: the run fails, or the account deletion does.
--- With the league taken first, A waits for B holding only its advisory locks (scrub takes neither),
--- B finishes (C is gone), and A's due-set CAS answers claims_changed; or A holds the key share and
--- B's FOR UPDATE waits until A commits. FOR KEY SHARE, not FOR SHARE: it does not block the plain
--- UPDATEs of leagues (FOR NO KEY UPDATE) the rest of the app makes, only FOR UPDATE and DELETE.
+--
+-- Cycle 2, finalize_league_draft: it locks the league FOR UPDATE, then _waiver_order_fill takes the
+-- advisory 'waiver-order:L' (also on its already_finalized path). The commit held 'waiver-order:L'
+-- when its first foreign-key write asked for the key share, so:
+--   A (commit) holds waiver-order:L, waits for the key share on L;
+--   F (finalize) holds L FOR UPDATE, waits for waiver-order:L: DEADLOCK.
+--
+-- With the league taken first, the commit holds NOTHING while it waits for the league: B or F
+-- finishes, then A goes on (A's due-set CAS answers claims_changed if B deleted a claim). Or A holds
+-- the key share and B's / F's FOR UPDATE waits until A commits. Nothing that holds 'claims-run:L' or
+-- 'waiver-order:L' (the commit, _waiver_order_fill, reset_due_waiver_orders, claims_run_state, #705's
+-- _claims_move_league) later asks for the league FOR UPDATE, FOR NO KEY UPDATE or DELETE, so taking
+-- the league ahead of them adds no cycle. complete_league_season takes the league FOR UPDATE and THEN
+-- 'record-trade:L', the same order as here. FOR KEY SHARE, not FOR SHARE: it does not block the
+-- plain UPDATEs of leagues (FOR NO KEY UPDATE) the rest of the app makes, only FOR UPDATE and DELETE.
 -- take_over_team also takes the league FOR UPDATE (_takeover_check, p_lock) before it updates claims,
 -- but it only touches the seat's own claims, and a deleted seat has no pending ones (scrub deletes
 -- them in the transaction that marks the seat deleted, and the insert trigger refuses a deleted
@@ -78,14 +91,14 @@ begin
     raise exception 'commit_claims_run requires READ COMMITTED, got %', current_setting('transaction_isolation');
   end if;
 
+  -- 20261225000000: the league row FIRST, before any other lock. scrub_deleted_manager (then the
+  -- pending claims) and finalize_league_draft (then 'waiver-order:') lock the league FOR UPDATE and
+  -- then want what this commit holds; every write below takes this key share through its foreign key.
+  perform 1 from public.leagues l where l.id = p_league_id for key share;
+
   -- Locks, always in this order: the run, the order, then (inside record_trade_atomic) the trades.
   perform pg_advisory_xact_lock(hashtextextended('claims-run:' || p_league_id::text, 0));
   perform pg_advisory_xact_lock(hashtextextended('waiver-order:' || p_league_id::text, 0));
-
-  -- 20261225000000: the league row next, before any claim (scrub_deleted_manager and take_over_team
-  -- lock the league FOR UPDATE, then claims; every write below takes this same key share through its
-  -- foreign key, so taking it here only moves it ahead of the claims lock).
-  perform 1 from public.leagues l where l.id = p_league_id for key share;
 
   if exists (select 1 from public.claims_runs r where r.league_id = p_league_id and r.run_date = p_run_date) then
     return jsonb_build_object('ok', false, 'reason', 'already_ran');

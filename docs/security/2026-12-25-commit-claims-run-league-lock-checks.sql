@@ -1,5 +1,5 @@
 -- Post-push checks for 20261225000000_commit_claims_run_league_lock.sql (commit_claims_run takes the
--- league row FOR KEY SHARE before it locks any claim). Run in the Supabase SQL editor AFTER the real
+-- league row FOR KEY SHARE first, before any other lock). Run in the Supabase SQL editor AFTER the real
 -- `supabase db push`; submit each statement on its own. All are read-only.
 
 -- A. The ACL survived the CREATE OR REPLACE (CLAUDE.md: proacl, never the migration's word).
@@ -23,12 +23,12 @@ SELECT 'commit_claims_run missing', NULL, NULL, NULL
  WHERE NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                     WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run');
 
--- B. The live body is the new one, and its locks run in order: the run, the order, the league row,
---    then the claims. EXPECT one row: league_lock t, in_order t.
+-- B. The live body is the new one, and its locks run in order: the league row FIRST, then the run,
+--    the order, then the claims. EXPECT one row: league_lock t, in_order t.
 SELECT position('for key share' in prosrc) > 0 AS league_lock,
-       position('''claims-run:''' in prosrc) < position('''waiver-order:''' in prosrc)
-       AND position('''waiver-order:''' in prosrc) < position('for key share' in prosrc)
-       AND position('for key share' in prosrc) < position('order by c.id' in prosrc) AS in_order
+       position('for key share' in prosrc) < position('pg_advisory_xact_lock' in prosrc)
+       AND position('''claims-run:''' in prosrc) < position('''waiver-order:''' in prosrc)
+       AND position('''waiver-order:''' in prosrc) < position('order by c.id' in prosrc) AS in_order
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run';
 
