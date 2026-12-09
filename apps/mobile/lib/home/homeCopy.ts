@@ -123,6 +123,13 @@ export function cardMessage(given: string | null | undefined): string | null {
   return given === undefined ? SCORING_MESSAGE : given;
 }
 
+/** Whether the week card draws its body. A card that shows no score (`bare`: scoring or before the season) holds only the line above;
+ * with none, the empty body would still cost the card's gap, so it ends 28 pt under the header instead of its own 16. A card with
+ * scores always has its tug bar or footer row. */
+export function cardBodyShown(card: { bare: boolean; message: string | null }): boolean {
+  return !card.bare || card.message !== null;
+}
+
 // ── State 4: week final, scored — NOT on the board. new-flagged. ───────────
 export const SCORED_CHIP = 'Final'; // giorgio (approved 2026-10-04)
 export function scoredResultLine(result: WeekResult, week: number, opponentName?: string): string {

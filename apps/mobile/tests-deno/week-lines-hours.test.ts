@@ -5,7 +5,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { heldLineProps, matchupWeekLine } from '../lib/game/weekLine.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { buildHomeViewModel } from '../lib/home/buildHomeViewModel.ts';
-import { cardMessage, preSeasonStartsLabel, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
+import { cardBodyShown, cardMessage, preSeasonStartsLabel, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
 import { playoffRoundLabelForWeek } from '../lib/playoffs.ts';
 import { BEST_PERFORMANCE_WINS } from '../lib/shell/firstTimeTipPolicy.ts';
 import { formatLocalSpan } from '../lib/time/localTime.ts';
@@ -203,4 +203,16 @@ Deno.test('a line still waiting for its times is unseen AND unspoken; a read one
   const popup = Deno.readTextFileSync(new URL('../components/game/InfoPopup.tsx', import.meta.url));
   assert(popup.includes('const held = !!(week?.held && w.picture === \'week\');'));
   assert(popup.includes('<Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS='), 'nothing after the spread but the line break');
+});
+
+Deno.test('a week card with no line draws no body at all, so it ends at its own 16 pt padding, not 28 (the empty footer\'s gap)', () => {
+  // Before the season or while scoring, the body holds only the message. With none, an empty container still cost the card's 12 pt gap.
+  assertEquals(cardBodyShown({ bare: true, message: null }), false);
+  assertEquals(cardBodyShown({ bare: true, message: 'Scoring starts Sun 6:00 PM PT.' }), true);
+  assertEquals(cardBodyShown({ bare: true, message: SCORING_MESSAGE }), true);
+  // A live or scored card always has its tug bar or footer row, whatever else is missing.
+  assertEquals(cardBodyShown({ bare: false, message: null }), true);
+  const card = Deno.readTextFileSync(new URL('../components/home/ThisWeekCard.tsx', import.meta.url));
+  assert(card.includes('cardBodyShown({ bare: scoring || preSeason, message })'), 'the card asks the rule');
+  assert(card.includes('{bodyShown ? ('), 'and draws the body only when it says so');
 });
