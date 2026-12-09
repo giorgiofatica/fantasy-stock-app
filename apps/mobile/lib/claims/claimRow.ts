@@ -77,6 +77,14 @@ export function shouldPeek(seen: boolean | null, pendingCount: number, firstLock
   return seen === false && pendingCount >= 1 && !firstLocked && !reducedMotion;
 }
 
+/**
+ * Which row peeks: the FIRST row that can be swiped (PR #708 review). A locked claim never moves, so when the first claim is
+ * locked and a later one is not, the later one peeks; none when every claim is locked. Returns its index, or -1.
+ */
+export function peekRowIndex(locked: readonly boolean[]): number {
+  return locked.findIndex((l) => !l);
+}
+
 /** What a finished delete leaves: 'gone' (the server took it), or 'restore' (refused, failed, or never sent): the row comes back. */
 export function afterDelete(result: boolean | null): 'gone' | 'restore' {
   return result === true ? 'gone' : 'restore';

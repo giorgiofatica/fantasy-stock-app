@@ -62,7 +62,7 @@ import {
   PEEK_WIDTH,
   rowActions,
   rowNumbers,
-  shouldPeek,
+  peekRowIndex, shouldPeek,
   showGrip,
   type RowAction,
 } from '@/lib/claims/claimRow';
@@ -201,7 +201,8 @@ function DragList({
   const numbers = rowNumbers(preview, removing);
   const { reduced } = useMotion();
   const [peekSeen, markPeekSeen] = usePeekSeen();
-  const peekSymbol = claims.length > 0 && shouldPeek(peekSeen, claims.length, lockedOf(claims[0]), reduced) ? claims[0].symbol : null;
+  const peekAt = peekRowIndex(claims.map(lockedOf));
+  const peekSymbol = shouldPeek(peekSeen, claims.length, peekAt < 0, reduced) ? claims[peekAt].symbol : null;
 
   // The gesture callbacks are created once per row and read the latest list through this ref.
   const latest = useRef({ symbols, heightList, onReorder });

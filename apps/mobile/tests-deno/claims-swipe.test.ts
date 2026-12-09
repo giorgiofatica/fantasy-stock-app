@@ -15,6 +15,7 @@ import {
   PEEK_WIDTH,
   rowActions,
   rowNumbers,
+  peekRowIndex,
   shouldPeek,
   showGrip,
 } from '../lib/claims/claimRow.ts';
@@ -64,6 +65,19 @@ Deno.test('the peek plays once: only on a flag READ as unseen, a swipeable first
   assertEquals(shouldPeek(false, 0, false, false), false, 'no claim, no row');
   assertEquals(shouldPeek(false, 1, true, false), false, 'a locked row does not move');
   assertEquals(shouldPeek(false, 1, false, true), false, 'Reduce Motion');
+});
+
+Deno.test('the peek goes to the FIRST swipeable row: a locked first claim hands it to the next unlocked one; all locked, none', () => {
+  assertEquals(peekRowIndex([false, false]), 0);
+  assertEquals(peekRowIndex([true, false, false]), 1, 'the first claim is locked: the second peeks');
+  assertEquals(peekRowIndex([true, true]), -1, 'every claim locked: no peek');
+  assertEquals(peekRowIndex([]), -1);
+});
+
+Deno.test('ClaimsList picks the peek row with peekRowIndex over every claim, never claims[0] by position', () => {
+  const src = SOURCES['components/stocks/ClaimsList.tsx'];
+  assert(src.includes('peekRowIndex(claims.map(lockedOf))'), 'the peek row comes from peekRowIndex');
+  assert(!/shouldPeek\([^)]*claims\[0\]/.test(src), 'no hard-coded first row');
 });
 
 Deno.test('a full swipe is past half the row; the red block is exactly as wide as the row has moved, never wider than the row', () => {
