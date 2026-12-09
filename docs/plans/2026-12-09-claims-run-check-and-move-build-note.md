@@ -156,6 +156,33 @@ worker for Part B proposes where a notice to one account lives before it builds.
 whole session, every pending claim is pending for the next session by the end of the
 day, no manager was sent anything, and nothing was bought or sold.
 
+## Settled during the build (Part A, 2026-12-09)
+
+Four changes from the text above, proposed by the worker, accepted by the Orchestrator
+and agreed by the Planner. Where they differ from a section above, these stand.
+
+1. **A third kind of row, `claims_move_failed`.** When the move cannot repair a league,
+   it writes this row with "worked" false, outside the part of the work that is rolled
+   back, so the failure leaves a trace that lasts. A refusal with no record is the fault
+   this plan exists to remove. Part B's notice to him counts it.
+2. **The check's "due" is `run_date` on or before the trading day**, not equal to it.
+   While the move's cron works the two are the same. If that cron is down, a league left
+   holding claims from an earlier day is still seen as late.
+3. **The check's post runs on its own**, so a post that fails never undoes the
+   `claims_run_late` row written in the same minute.
+4. **A `claims_moved` row is written with "worked" true.** The move is the repair, and
+   it happened.
+
+`claims_run_state` could write, so the fallback was not needed: Part A is one migration
+and no deploy.
+
+**Left for later, found by the reviewer, not new:** `take_over_team` and
+`scrub_deleted_manager` touch a league's claims in the order the table holds them, not by
+id, so either can deadlock with the move, as each already can with `commit_claims_run`.
+Postgres ends one side and the cron runs again a minute later, so nothing is lost. It is
+a tidy-up for whoever next changes those two functions: lock the pending claims by id
+first, as every other writer does.
+
 ## Model and reviewers
 
 Opus, with `supabase-reviewer` and `security-reviewer` (the plan's table). It is the
