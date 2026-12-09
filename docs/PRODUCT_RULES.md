@@ -1681,6 +1681,14 @@ building anything, and don't reopen a rule without him.
     - For the build: the server sends the two most recent official closes, each with
       its date, picked by date. The board drew Home; a stock's own "today" follows the
       same rule.
+    - **Sunday evening on the longer hours** (the Design Lead's ruling at the part 2
+      gate, 2026-12-09; not a pick of his, owed to him in the next copy summary). After
+      trading opens (6:00 PM Pacific) Home shows "+$8.40 since the close" alone, counted
+      from Friday's close, with no "today" figure: Friday's change is not "today" on a
+      Sunday. Before the window opens on Saturday and Sunday, no figures. Without this a
+      Pacific phone would show no movement all Sunday night while a London phone, where
+      it is already Monday, would; that breaks his rule that the screen follows the week
+      window wherever the phone is. No new words.
   - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
     in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
     phones side by side and a third picture of what is the same in both, a rarely
@@ -1699,6 +1707,14 @@ building anything, and don't reopen a rule without him.
       price shown is the current one, so an older price is marked where it is read.
     - For the build: the server sends "waiting" as a state of its own, with the last
       trade's price and time; no threshold is shown on screen.
+    - **When the last trade was on an earlier day** (the Design Lead's ruling at the
+      part 2 gate, 2026-12-09; not a pick of his, owed to him in the next copy
+      summary). "Last trade 12:58 PM PT" on a Sunday evening would read as today when
+      the trade was Friday's, against his rule that an older price is marked where it
+      is read. So: a trade today reads as approved; within 6 days, "Last trade Fri 12:58
+      PM PT" (the app's own day-and-time form, as in "fills Mon 6:30 AM PT"); older,
+      "Last trade Mon, Nov 30" (the Claims report's date form, no time). Approved words
+      in a changed shape; no new words.
   - **A price worked out from quotes at night gets no label (A)** (2026-12-05; typed in
     the Planner's chat on the Design Lead's board `#call-hours-quotes`, two whole
     phones side by side, a heavily traded stock's sheet at 11:00 PM Pacific: "A"). A:
