@@ -24,11 +24,18 @@ SELECT 'commit_claims_run missing', NULL, NULL, NULL
                     WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run');
 
 -- B. The live body is the new one, and its locks run in order: the league row FIRST, then the run,
---    the order, then the claims. EXPECT one row: league_lock t, in_order t.
-SELECT position('for key share' in prosrc) > 0 AS league_lock,
-       position('for key share' in prosrc) < position('pg_advisory_xact_lock' in prosrc)
-       AND position('''claims-run:''' in prosrc) < position('''waiver-order:''' in prosrc)
-       AND position('''waiver-order:''' in prosrc) < position('order by c.id' in prosrc) AS in_order
+--    the order, then the claims. EXPECT one row: all_found t, in_order t.
+--    prosrc KEEPS comments, and the comment above the locks quotes 'waiver-order:'. So every marker here
+--    is a whole statement's text, never a bare name a comment could also quote (a bare-name version of
+--    this check read in_order = false on the correct prod body, 2026-12-09).
+--    supabase/tests/commit_claims_run_lock_checks_sql.pglite.test.ts runs this whole file on the chain.
+SELECT position('for key share' in prosrc) > 0
+       AND position('hashtextextended(''claims-run:''' in prosrc) > 0
+       AND position('hashtextextended(''waiver-order:''' in prosrc) > 0
+       AND position('perform 1 from public.claims c' in prosrc) > 0 AS all_found,
+       position('for key share' in prosrc) < position('hashtextextended(''claims-run:''' in prosrc)
+       AND position('hashtextextended(''claims-run:''' in prosrc) < position('hashtextextended(''waiver-order:''' in prosrc)
+       AND position('hashtextextended(''waiver-order:''' in prosrc) < position('perform 1 from public.claims c' in prosrc) AS in_order
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run';
 
