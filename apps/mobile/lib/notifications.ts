@@ -96,6 +96,14 @@ export async function removePushToken(userId: string): Promise<void> {
 }
 
 /**
+ * The account was deleted (lib/account/endSession.ts): the server already scrubbed push_tokens, so no delete call; stop the
+ * zone watch and drop any save not yet sent, so nothing re-saves the token for an account that is gone.
+ */
+export function endPushSession(): void {
+  pushSession.end();
+}
+
+/**
  * Register and save push token for a user
  */
 export async function setupPushNotifications(userId: string, prompt = true): Promise<void> {
