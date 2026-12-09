@@ -30,7 +30,7 @@
  *   - PARTIAL STATE: a commit refused at its SECOND step writes NOTHING (the first claim's sale and
  *     buy roll back; no claims_runs row; every claim still pending) and the re-plan on fresh reads
  *     then commits whole; a cancel between plan and commit is claims_changed; a reset between them is
- *     order_changed; a missed day's claim fails missed_run (onMissedDay); bad plans are refused;
+ *     order_changed; a missed day's claim is moved by the run's read (20261224000000), and the commit still writes a missed_run a plan sends (onMissedDay, now a guard); bad plans are refused;
  *   - the hold: true only while open < 10 min, claims due, and no row; it lifts by the row, by the
  *     clock (open + 10 min), and is false with no claims or a closed market;
  *   - the weekly reset: reverse standings after a fully scored week; a half-scored week does not
@@ -537,7 +537,7 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       assertEquals((await one(`select count(*)::int n from trades where league_id = $1`, [L])).n, tradesBefore + 2);
     });
 
-    await t.step('the commit refuses a changed order and bad plans; a missed day fails missed_run (plan.ts onMissedDay)', async () => {
+    await t.step('the commit refuses a changed order and bad plans; a missed day is moved by the read, and a missed_run outcome is still written (plan.ts onMissedDay)', async () => {
       await q(`delete from claims_runs where league_id = $1`, [L]);
       await marketClosed();
       const run = await tomorrow();
@@ -566,10 +566,22 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
       // A buy naming a sale that is not its claimant's own sell in this league.
       const foreignSale = (await one(`select id::text from trades where action = 'sell' and user_id::text <> $1 limit 1`, [C])).id;
       assertEquals((await bad((p) => { p.steps[0].funded_by = foreignSale; })).detail, 'funded_by_not_own_sale');
-      // A missed day: the claim is due BEFORE the run date. What happens to it is decided in ONE place
-      // (plan.ts onMissedDay, today: failed missed_run); the commit writes what the plan says.
+      // A missed day: the claim is due BEFORE the run date. Since 20261224000000 the run's read moves it
+      // to the next trading day first (claims_move_unrun_league), so the run is never handed a missed
+      // claim and no path writes missed_run.
       await q(`update claims set run_date = run_date - 3 where league_id = $1 and status = 'pending'`, [L]);
-      const missed = await makePlan(L, run, {});
+      const read = await state(L, run);
+      assertEquals(read.claims.map((c) => [c.symbol, c.run_date]), [['XC', run]], 'the read moved it to the next trading day');
+      // plan.ts onMissedDay stays as a guard nothing reaches; if a plan ever carries its outcome, the
+      // commit writes what the plan says. The claim is fed to the real resolver as if still dated 3 days back.
+      const ld = await ledgerOf(L);
+      const pr = planLeague({
+        runDate: run, sessionOpenMs: Date.now() - 60_000, nowMs: Date.now(), seasonEnd: null,
+        ...ld, claims: read.claims.map((c) => ({ ...c, run_date: '2000-01-01' })), order: read.order,
+        prices: new Map(), draftable: new Set(SYMS.filter(([, d]) => d).map(([s]) => s)), eligibility: new Map(),
+      });
+      assert(pr.kind === 'plan');
+      const missed = pr.plan;
       assertEquals(missed.outcomes.map((o) => o.reason), ['missed_run']);
       assertEquals(await commit(L, run, missed), { ok: true, won: 0, lost: 0, failed: 0, missed: 1, void: 0 });
       assertEquals((await one(`select status, reason from claims where league_id = $1 and symbol = 'XC'`, [L])), { status: 'failed', reason: 'missed_run' });
