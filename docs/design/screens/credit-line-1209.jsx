@@ -109,6 +109,6 @@
       </section>
     );
   }
-  window.KSCreditLine = () => <CallCreditLine />;
-  window.KSCreditLineArchived = () => null;
+  window.KSCreditLine = () => null;
+  window.KSCreditLineArchived = () => <CallCreditLine archived decidedNote={<><b>Decided (2026-12-09), not for build 18:</b> “B”: “Market data provided by Alpaca” sits with the chart, under the 1W…YTD row; only the reason stays under a greyed button, and at large text sizes the credit scrolls with the chart. Applies to every stock sheet. A (as today) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();
