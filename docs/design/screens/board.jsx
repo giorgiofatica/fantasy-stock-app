@@ -400,7 +400,7 @@
     ['call-claims-swipe', 'Swipe left to remove a claim', () => window.KSClaimsSwipe],
     ['call-intro-cards', 'The three intro cards, two directions', () => window.KSIntroCards],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
-    ['call-claims-waiting', 'A claim on a stock with no live price yet', () => window.KSClaimsWaiting],
+    ['call-pending-label', 'Keep or remove the “PENDING” label', () => window.KSPendingLabel],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -412,6 +412,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-claims-waiting', title: 'A claim on a stock with no live price yet', decision: '"yes that\'s the rule": the claim waits and fills the minute a real price appears, at the latest the Monday 6:30 AM PT open; one grey line, "Selling KO · fills by Mon 6:30 AM PT" ("by" approved). B (fails) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsWaitingArchived },
     { id: 'call-one-get-started', title: 'One “Get started”', decision: '"A", "We can use the word next": the last intro card\'s button says "Next"; the next screen keeps its "Get started" heading. B (drop the heading) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSOneGetStartedArchived },
     { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
     { id: 'call-week-picture', title: 'The week picture when the week starts on Sunday', decision: '"B since it opens on sunday": a shorter "Sun" piece before Monday, when the first day the line prints is Sunday. A (Monday to Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureArchived },
@@ -657,6 +658,7 @@
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
+          {window.KSPendingLabel ? <window.KSPendingLabel /> : null}
           {window.KSWeekPictureEnd ? <window.KSWeekPictureEnd /> : null}
           {window.KSWeekPicture ? <window.KSWeekPicture /> : null}
           {window.KSWalkSell ? <window.KSWalkSell /> : null}

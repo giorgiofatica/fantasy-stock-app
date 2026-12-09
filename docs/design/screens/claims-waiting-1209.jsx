@@ -35,9 +35,12 @@
   const Disc = ({ sym }) => <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: 20, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: 10.5, fontWeight: 800, color: 'var(--c-text)' }}>{sym}</span>;
 
   // ── Stocks › Claims. v: 'before' (Saturday, the claim pending), 'a' (Sunday 6:10 PM PT, the claim waits), 'b' (it failed). ──
+  // Flip to true once he says yes to #call-claims-swipe: the PENDING pair is then shot on the new row (one claim: no Cancel, no grip).
+  const NEW_ROW = false;
   function Claims({ t = 'light', x = 1, v, grey, label, bare }) {
     const pending = v !== 'b';
     const locked = v === 'a';
+    const bareRow = locked || (v === 'before' && NEW_ROW);
     return (
       <Th t={t}>
         <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
@@ -70,8 +73,8 @@
                     <b style={{ ...fs(16, x), fontWeight: 800, color: 'var(--c-text)' }}>Buy {BUY}</b>
                     <span style={{ ...fs(13, x), color: 'var(--c-text-2)' }}>Selling {SELL} · <NW>{locked ? 'fills by Mon 6:30 AM PT' : 'fills Sun 6:00 PM PT'}</NW></span>
                   </span>
-                  {locked ? null : <span style={{ ...fs(16, x), fontWeight: 700, color: 'var(--c-accent)' }}>Cancel</span>}
-                  {locked ? null : <span style={{ color: 'var(--c-text-2)', display: 'grid', width: 26, placeItems: 'center' }}><Icon d={GRIP} size={20} width={1.8} /></span>}
+                  {bareRow ? null : <span style={{ ...fs(16, x), fontWeight: 700, color: 'var(--c-accent)' }}>Cancel</span>}
+                  {bareRow ? null : <span style={{ color: 'var(--c-text-2)', display: 'grid', width: 26, placeItems: 'center' }}><Icon d={GRIP} size={20} width={1.8} /></span>}
                 </div>
               </div>
             ) : (
@@ -130,13 +133,25 @@
           fig('a-g', 'A · grey', <Claims v="a" grey label="A, greyscale" />),
           fig('b-g', 'B · grey', <Claims v="b" grey label="B, greyscale" />),
         ]}</div>
-        <Sub>Separately: the “PENDING” label</Sub>
+      </section>
+    );
+  }
+  function CallPendingLabel({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-pending-label" aria-labelledby="call-pending-label-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Claims</span>
+          <div>
+            <h2 id="call-pending-label-h">{archived ? 'Decided: the “PENDING” label' : 'Your call: keep or remove the “PENDING” label'}</h2>
+            <p className="b-job">Stocks › Claims, a claim waiting to fill.</p>
+          </div>
+        </header>
         <ul className="b-inv__notes">
           <li>Claims are all this view holds, and the tab already says “Claims 1”. The Design Lead would remove the label. It is on today’s screen, so nothing changes unless you say remove.</li>
-          <li><b>Answer with:</b> keep or remove.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> keep or remove.</>}</li>
         </ul>
         <div className="b-concepts">{[
-          fig('k-l', 'Keep · as today', <Claims v="before" label={`Claims with the PENDING label: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />),
+          fig('k-l', NEW_ROW ? 'Keep' : 'Keep · as today', <Claims v="before" label={`Claims with the PENDING label: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />),
           fig('r-l', 'Remove', <Claims v="before" bare label={`Claims without the PENDING label: Buy ${BUY}, selling ${SELL}, fills Sunday 6:00 PM PT`} />),
         ]}</div>
         <div className="b-concepts">{[
@@ -146,6 +161,8 @@
       </section>
     );
   }
-  window.KSClaimsWaiting = () => <CallClaimsWaiting />;
-  window.KSClaimsWaitingArchived = () => null;
+  window.KSClaimsWaiting = () => null;
+  window.KSClaimsWaitingArchived = () => <CallClaimsWaiting archived decidedNote={<><b>Decided (2026-12-09):</b> A, the claim waits: “yes that’s the rule”. It fills the minute a real price appears, at the latest the Monday 6:30 AM PT open. The look is the one-line row, “Selling KO · fills by Mon 6:30 AM PT” (“by” approved). B (the claim fails) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
+  window.KSPendingLabel = () => <CallPendingLabel />;
+  window.KSPendingLabelArchived = () => null;
 })();
