@@ -144,6 +144,23 @@ prices.
 
 `quote` (batch) adds `states: { SYM: state }` and `as_of: { SYM: iso }` beside `prices`.
 
+**PROPOSED, NOT DECIDED (the Orchestrator's worker, 2026-12-09; for the Planner and Giorgio): `quote` (batch) also adds
+`closes: { SYM: [{ date, close }, ...] }`**, the same two-newest-first official closes the single `quote` returns, by the same
+rule (picked by date from daily bars, never the supplier's "previous daily bar"). Why: the paragraph below says Home works
+"today" and "since the close" out from `closes` and `price`, but the batch read, which is the one Home makes, would not carry
+`closes`. Home today prices both closes from `historical-bars`, which stays on `iex` (section 8): a different source from the
+one the `closes` above are meant to come from. So on the longer hours "today" could be priced at one market's last regular print
+and the live price (`delayed_sip` or the quotes) measured against it from another, and the two would not agree to the cent.
+Reading `closes` from the batch puts one source behind both ends. Cost: the batch reply grows by two numbers a symbol, and the
+server reads the daily bars it already reads for the single `quote`. Without it, Home keeps using `historical-bars` for the
+closes, which is what it does now; nothing breaks, only the source differs.
+
+**The question Giorgio decides, in one sentence:** *"On the longer hours, should Home's 'today' and 'since the close' be worked
+out from the same official close the stock sheet shows (the batch `quote` carries it), or from the chart's price history, which
+is one small exchange's close and can differ by a few cents?"* It rides on the open question of section 2, which feed's daily
+bar is the official close (`delayed_sip` is the candidate). **It is a contract change, and section 3 is the contract the app's
+build 18 is built to: if he says yes, it must be in the app before build 18 is submitted, or it means another build.**
+
 - `waiting` always carries a price (the last real trade) and its time. A stock with no
   trade at all inside the look-back answers `no_price` as today.
 - With `regular` in force every stock answers `state: 'live_trade'` and the same `price`,
@@ -152,6 +169,9 @@ prices.
 - "today" and "since the close" (his pick B) are worked out in the app from `closes` and
   `price`, under the trading day `trading_window_status` gives. `prevClose` and
   `changePercent` stay for builds already out.
+- **A `waiting` stock's `price` is its last real trade and can be hours old.** The app never counts it in "since the close":
+  it names the stock as unpriced, as it does a stock with no price at all (Home does this from the batch `states`, built
+  2026-12-09). "today" is fixed at the official close and does not read `price`, so a waiting stock's day figure stays.
 
 ## 4. How the state is decided
 

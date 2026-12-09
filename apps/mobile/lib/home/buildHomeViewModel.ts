@@ -24,6 +24,7 @@ import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type Market
 import { etDateParts } from '../time/etParts';
 import { buildSeasonTiles, type SeasonTile } from './yourSeason';
 import { serverVerdict, weekResult, type WeekResult } from '../game/weekResult';
+import type { QuoteState } from '../money/quoteState';
 
 export interface HomeLedgerRow {
   symbol: string;
@@ -85,6 +86,10 @@ export interface HomeViewModelInput {
   market: MarketInfo;
   data: GetHomeLeagueResult;
   quote: (symbol: string) => number | null;
+  /** The batch `quote`'s state per symbol (`states`, price spec section 3); null when the server sent none for it. Read only for "since
+   * the close" on the longer hours: a `waiting` stock's price is its last trade, so it is left out there and named unpriced. Optional:
+   * an older server, a fixture, or a caller with no states reads every quote as it always did. */
+  quoteState?: (symbol: string) => QuoteState | null;
   /** Ascending, per symbol — used for the live week's chart granularity
    * and for `prevClose` (the last close strictly before `now`'s date). */
   bars: BarsBySymbol;
@@ -488,6 +493,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
       drafts: data.my_ledger.drafts.filter((d) => d.symbol?.toUpperCase() !== SKIP_SYMBOL).map((d) => ({ symbol: d.symbol, quantity: d.quantity })),
       trades: toLiveTrades(data.my_ledger.trades),
       quote,
+      isWaiting: input.quoteState ? (sym) => input.quoteState!(sym) === 'waiting' : undefined,
       closeOn: (sym, date) => barCloseOn(bars, sym, date),
       closeBefore: (sym, date) => barCloseBefore(bars, sym, date),
     });

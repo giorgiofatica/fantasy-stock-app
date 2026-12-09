@@ -240,3 +240,78 @@ Deno.test('the second figure is spoken after today, or alone when there is no to
   assert(hero.includes('const sinceText = sinceClose != null'), 'the amount is drawn whenever the view model has one');
   assert(!hero.includes('today != null && sinceClose != null'));
 });
+
+// ── waiting stocks (Copilot on #710; spec section 3) ─────────────────────────────────────────────────────────────────────────────
+// A `waiting` stock carries its LAST trade as `price`. That trade can be hours old, so it must never be the "now" end of "since the
+// close": the stock is named in `unpriced` instead. "today" is fixed at the official close and never reads a live price, so a waiting
+// stock's day figure is still right and stays.
+
+const waitingOf = (...syms: string[]) => (s: string) => syms.includes(s);
+
+Deno.test('afterCloseFigures: a waiting stock is left out of "since the close" and named unpriced, not counted at its last trade', () => {
+  const f = afterCloseFigures({
+    mode, drafts: [{ symbol: 'AAPL', quantity: 10 }, { symbol: 'TSLA', quantity: 4 }], trades: [],
+    quote: (s) => LIVE[s] ?? null, closeOn, closeBefore, isWaiting: waitingOf('TSLA'),
+  });
+  assertEquals(f.since.total, 10 * (112 - 110), 'only AAPL counts');
+  assertEquals(f.since.unpriced, ['TSLA']);
+  assertEquals(f.today.total, 10 * 10 + 4 * 15, 'the day\'s figure is the close against the close: a stale last trade never enters it');
+});
+
+Deno.test('afterCloseFigures: every held stock waiting means no figure, never $0', () => {
+  const f = afterCloseFigures({
+    mode, drafts: [{ symbol: 'AAPL', quantity: 10 }], trades: [], quote: (s) => LIVE[s] ?? null, closeOn, closeBefore, isWaiting: waitingOf('AAPL'),
+  });
+  assertEquals(f.since.total, null);
+  assertEquals(f.since.unpriced, ['AAPL']);
+});
+
+Deno.test('afterCloseFigures: a night buy of a waiting stock is unpriced too (the trade path, not only the held path)', () => {
+  const f = afterCloseFigures({
+    mode, drafts: [{ symbol: 'AAPL', quantity: 10 }], trades: [trade('NVDA', 'buy', 5, 50, MON, '22:00')],
+    quote: (s) => LIVE[s] ?? null, closeOn, closeBefore, isWaiting: waitingOf('NVDA'),
+  });
+  assertEquals(f.since.total, 20);
+  assertEquals(f.since.unpriced, ['NVDA']);
+});
+
+Deno.test('afterCloseFigures: with no state read (isWaiting absent) nothing changes', () => {
+  const f = afterCloseFigures({ mode, drafts: [{ symbol: 'AAPL', quantity: 10 }], trades: [], quote: (s) => LIVE[s] ?? null, closeOn, closeBefore });
+  assertEquals(f.since.total, 20);
+});
+
+const withStates = (now: Date, quoteState: (s: string) => string | null) => buildHomeViewModel({ ...homeInput(now), quoteState } as never).hero!;
+
+Deno.test('Home on the longer hours: a waiting stock is out of "since the close" and named in unpricedToday', () => {
+  const hero = withStates(at(MON, '23:00'), (s) => (s === 'AAPL' ? 'waiting' : 'live_trade'));
+  assertEquals(hero.sinceClose, null, 'the only holding is waiting: no figure, not a stale one');
+  assertEquals(hero.today, 100, 'today is fixed at the close and still shows');
+  assertEquals(hero.unpricedToday, ['AAPL']);
+});
+
+Deno.test('Home on the longer hours: live and from-quotes stocks count as before', () => {
+  for (const state of ['live_trade', 'from_quotes']) {
+    const hero = withStates(at(MON, '23:00'), () => state);
+    assertEquals([hero.today, hero.sinceClose, hero.unpricedToday], [100, 20, []], state);
+  }
+});
+
+Deno.test('Home on the longer hours, Sunday evening: a waiting stock leaves "since the close" alone empty', () => {
+  const hero = buildHomeViewModel({ ...homeInput(at('2026-12-06', '22:00')), bars: barsFriSat, quoteState: () => 'waiting' } as never).hero!;
+  assertEquals([hero.today, hero.sinceClose], [null, null]);
+  assertEquals(hero.unpricedToday, ['AAPL']);
+});
+
+Deno.test('under today\'s hours and in a regular session the state is not read: Home\'s one "today" is unchanged', () => {
+  const during = withStates(at('2026-12-08', '11:00'), () => 'waiting');
+  assertEquals(during.today, 10 * (112 - 110));
+  assertEquals(during.unpricedToday, []);
+  const todays = buildHomeViewModel({ ...homeInput(at(MON, '17:00'), regular), quoteState: () => 'waiting' } as never).hero!;
+  assertEquals(todays.today, 10 * (112 - 100));
+});
+
+Deno.test('wiring: the hook reads the batch `states` and hands them to the view model', () => {
+  const src = Deno.readTextFileSync(new URL('../lib/home/useHomeLeague.ts', import.meta.url));
+  assert(src.includes('parseQuoteStates'));
+  assert(src.includes('quoteState'));
+});

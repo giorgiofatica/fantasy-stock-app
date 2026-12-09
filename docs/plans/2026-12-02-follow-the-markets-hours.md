@@ -246,6 +246,20 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
     before any server sends those fields, and its lines stay hidden until one does.
     Section 3 is therefore the contract both sides build to: a change to it after build
     18 is submitted means another app build.
+- **App preconditions for putting `extended` in force** (raised by Copilot on #710, 2026-12-09; the Orchestrator's worker).
+  Home's "today" and "since the close" for the longer hours are built and dormant: they run only when the calendar's window is
+  longer than the session, so nothing shows until the switch. Two things must be true before it is made:
+  1. **The official close has one source.** Home prices the close from `historical-bars`, which stays on `iex`
+     (`apps/mobile/lib/home/buildHomeViewModel.ts`, `barCloseOn` / `barCloseBefore`). The price spec's section 3 says "today"
+     comes from `closes` (the official daily closes), and which feed supplies those is still open (spec section 2, "a candidate
+     for the official close"). The batch `quote` Home reads adds only `states` and `as_of`, so Home cannot read `closes`.
+     The proposed fix is `closes` per symbol on the batch `quote` (spec section 3, PROPOSED), then Home reads them from it. It
+     needs Giorgio's yes and an app change before build 18 is submitted; if the answer is no, the `iex` close stays and the
+     switch is made knowing the two ends of "since the close" come from different markets.
+  2. **A waiting stock never feeds "since the close".** Built and tested 2026-12-09 on `fix/home-since-close-waiting`: Home reads
+     the batch `states` and leaves a `waiting` stock out of "since the close", naming it as unpriced. This holds only once the
+     server sends `states`; until then every quote counts, as today. Check it by data on the day of the switch: a stock the
+     server calls `waiting` must not move the second figure.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then

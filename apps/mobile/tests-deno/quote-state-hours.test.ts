@@ -233,3 +233,14 @@ Deno.test('Last trade: the price block\'s normal gap at every size, no negative 
   assert(!jsx.includes('<View'), 'the line is a direct child of the price block, so the block\'s own gap places it');
   assert(/priceBlock: \{ gap: space\[1\] \}/.test(body), 'the price block keeps its normal gap');
 });
+
+// ── the batch read's `states` (spec section 3): { SYM: state } beside `prices` ────────────────────────────────────────────────────
+import { parseQuoteStates } from '../lib/money/quoteState.ts';
+
+Deno.test('parseQuoteStates: recognised states by symbol; anything else is left out, never guessed', () => {
+  assertEquals(parseQuoteStates({ AAPL: 'waiting', TSLA: 'live_trade', NVDA: 'from_quotes', X: 'bogus', Y: 3, Z: null }), { AAPL: 'waiting', TSLA: 'live_trade', NVDA: 'from_quotes' });
+});
+
+Deno.test('parseQuoteStates: no map (an older server), or not an object, reads as empty', () => {
+  for (const raw of [undefined, null, 'waiting', 7, [], ['waiting']]) assertEquals(parseQuoteStates(raw), {}, String(raw));
+});
