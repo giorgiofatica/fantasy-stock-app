@@ -87,3 +87,9 @@ Deno.test('serverNow is the phone clock plus the offset, and the phone clock for
   assertEquals(serverNow({}, phone).toISOString(), phone.toISOString());
   assertEquals(serverNow(null, phone).toISOString(), phone.toISOString());
 });
+
+Deno.test('the league switcher\'s first read takes its offset from the market row\'s own as_of, against the middle of that request', () => {
+  const src = SOURCES['lib/LeagueContext.tsx'];
+  assert(src.includes('const marketSentAt = Date.now();'), 'the request\'s start');
+  assert(src.includes('serverNow({ skew_ms: serverSkewMs(marketRow?.as_of, marketSentAt, marketReceivedAt) })'), 'a row with no as_of is the phone clock, never an invented offset');
+});
