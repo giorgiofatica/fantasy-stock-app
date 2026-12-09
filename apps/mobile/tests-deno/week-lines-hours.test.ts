@@ -96,7 +96,7 @@ Deno.test('while still loading the line holds its place unseen; it never shows t
   const held = matchupWeekLine({ anchor: null, calendar: regular, now: at('2026-12-02', '12:00'), zone: PT, loading: true });
   assertEquals(held.held, true);
   assert(held.text.startsWith('Your week runs ') && held.text.endsWith(' Best performance wins.'), 'the same shape, so the same height');
-  assertEquals(matchupWeekLine({ anchor: null, calendar: [], now: new Date(0), zone: PT, loading: false }), { text: BEST_PERFORMANCE_WINS, held: false });
+  assertEquals(matchupWeekLine({ anchor: null, calendar: [], now: new Date(0), zone: PT, loading: false }), { text: BEST_PERFORMANCE_WINS, held: false, window: null });
 });
 
 Deno.test('Matchup walkthrough page 1 is the line it is given', () => {
