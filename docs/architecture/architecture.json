@@ -2,38 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "8f4605d9d7beabcb20cf7b00416e697960a3b3cb",
-    "commitShort": "8f4605d9",
+    "commit": "39b058866df4d9ec314673c835ae33586180c0c2",
+    "commitShort": "39b05886",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/rt-lock",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/buildHomeViewModel.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/sinceClose.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/useHomeLeague.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/quoteState.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/quote-state-hours.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/since-close-hours.test.ts"
-      }
-    ],
-    "timestamp": "2026-12-09T19:36:55Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T19:37:01Z",
     "sourceHash": "sha256:b1978dc4eaa550b8d7ee71b8801257e1425b0816d4a0b0e18bb377ba3ab612c1",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
