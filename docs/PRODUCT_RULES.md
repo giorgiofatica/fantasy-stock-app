@@ -2030,6 +2030,20 @@ building anything, and don't reopen a rule without him.
       claim or fail it when its stock has no live price at the opening) is still NOT
       DECIDED, and is asked in words, not as two screens. The word "by" was on the row he
       saw; it is not recorded as approved until the rule is.
+    - **Claims are processed when the market opens, at the live price** (2026-12-09,
+      typed in the Planner's chat when asked that rule in words). His words: "What do you
+      mean WDFC hasn't traded yet? If the market opens at 6 p.m., that is when all claims
+      should be processed. Since this is simulated and there's no buying and selling of
+      actual commodities, like there should be no reason for there to be a delay. There
+      should be the live price right as it opens, and then the claim should be processed.
+      It should be that simple."
+      - It restates his 2026-11-23 words ("It has to be automatic at markets open"). For
+        a stock that is trading at the opening this is the rule and nothing waits.
+      - Answered to him the same day: the game is simulated but its prices are real, and
+        at the Sunday evening opening a rarely traded stock can have no trade and no
+        usable quote for hours (measured on weeknights, 2026-12-03 and 2026-12-07). NOT
+        DECIDED: what the claim does then (fill at Friday's last trade, wait for a real
+        price, or fail).
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
