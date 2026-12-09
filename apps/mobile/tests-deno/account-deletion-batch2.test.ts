@@ -28,6 +28,7 @@ function deps(over: Partial<EndSessionDeps> = {}) {
     signOutLocal: () => { log.push('signOut'); return Promise.resolve({ error: null }); },
     removeItem: (k) => { log.push(`remove:${k}`); return Promise.resolve(); },
     forceSignedOut: () => { log.push('forced'); },
+    endPushSession: () => { log.push('endPush'); },
     clearPendingTakeover: () => { log.push('clearTakeover'); return Promise.resolve(); },
     clearPendingInvite: () => { log.push('clearInvite'); return Promise.resolve(); },
     clearPendingRoute: () => { log.push('clearRoute'); },
@@ -70,6 +71,16 @@ Deno.test('end session: the leaver\'s pending takeover, pending invite, per-user
   const { d, log } = deps({ userId: null });
   await endSessionCore(d);
   assertFalse(log.some((l) => l.startsWith('remove:sp.activeLeague')), 'no league key without a user id');
+});
+
+Deno.test('end session: the push session ends FIRST, before signOut, whatever signOut does (PR #703)', async () => {
+  for (const out of [{ error: null }, { error: { message: 'x' } }]) {
+    const { d, log } = deps({ signOutLocal: () => { log.push('signOut'); return Promise.resolve(out); } });
+    await endSessionCore(d);
+    assertEquals(log.indexOf('endPush'), 0, 'endPush is the first step');
+    assert(log.indexOf('signOut') > 0);
+  }
+  assert(src('lib/account/endSession.ts').includes('endPushSession,'), 'deletion binds the real push session');
 });
 
 Deno.test('end session: one failing step never stops the rest (best effort)', async () => {

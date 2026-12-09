@@ -80,7 +80,9 @@ Deno.test({
       assertEquals(cols.r, 'TABLE(run_date date)');
     });
 
-    const applied = await applyFrom(db, VERSION);
+    // Only THIS migration: a later one (e.g. 20261223000000, push_tokens.time_zone) is not this test's business, and an
+    // open-ended apply made the assertion below fail for every migration added after it.
+    const applied = await applyFrom(db, VERSION, { untilBefore: `${Number(VERSION) + 1}` });
     assertEquals(applied, [`${VERSION}_hours_app_reads.sql`]);
 
     await t.step('A: authenticated and service_role may execute the windows, anon and public may not', async () => {

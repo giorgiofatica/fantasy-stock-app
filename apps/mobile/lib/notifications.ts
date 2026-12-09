@@ -6,6 +6,9 @@ import { foregroundQuiet } from './foregroundQuiet';
 import { foregroundPushPlan } from './game/yourTurnPush';
 import { alertYourTurn } from './game/yourTurnAlert';
 import { deletePushToken, upsertPushToken } from './pushTokenStore';
+import { watchZoneForPush } from './pushZoneWatch';
+import { createPushSession } from './pushSession';
+import { readDeviceTimeZone, readDeviceZoneRead, subscribeDeviceTimeZone } from './time/useDeviceTimeZone';
 
 // Configure how notifications are displayed when app is in foreground
 // Foreground banners stay quiet while the app already shows what they'd say
@@ -62,29 +65,49 @@ export async function registerForPushNotifications(prompt = true): Promise<strin
 }
 
 /**
- * Save the push token to the owner-scoped push_tokens table (F8: the only store; user_profiles.expo_push_token is dropped).
- * lib/pushTokenStore.ts checks the resolved { error } and logs its code.
+ * Save the push token to the owner-scoped push_tokens table (F8: the only store; user_profiles.expo_push_token is dropped),
+ * with the phone's time zone beside it (local time W2: a push names a time in the RECIPIENT's zone). The zone is read fresh
+ * here, so every save carries the zone the phone is in now. lib/pushTokenStore.ts checks the resolved { error } and logs its code.
  */
 export async function savePushToken(userId: string, token: string): Promise<boolean> {
-  return upsertPushToken(supabase, userId, token);
+  return upsertPushToken(supabase, userId, token, readDeviceZoneRead());
 }
+
+/**
+ * Setup, the zone re-save and sign-out share one ordered session (lib/pushSession.ts): sign-out starts a new generation,
+ * a write from an older one is never sent, and the delete waits for writes already sent, so a setup or re-save still in
+ * flight at sign-out cannot put the token back after it was deleted.
+ */
+const pushSession = createPushSession({
+  register: registerForPushNotifications,
+  save: savePushToken,
+  remove: (userId) => deletePushToken(supabase, userId),
+  // While a token is registered, a change of the phone's zone (read at every foreground, lib/time/useDeviceTimeZone.ts)
+  // re-saves it so pushes name the new zone. The re-save never raises the permission prompt (register(false)).
+  watch: (resave) => watchZoneForPush({ subscribe: subscribeDeviceTimeZone, readZone: readDeviceTimeZone, resave }),
+});
 
 /**
  * Remove the push token when the user logs out. Best-effort: sign-out proceeds whatever happens here, but a failed delete is
  * logged (a token left behind is a live capability for a device the user just signed out of).
  */
 export async function removePushToken(userId: string): Promise<void> {
-  await deletePushToken(supabase, userId);
+  await pushSession.signOut(userId);
+}
+
+/**
+ * The account was deleted (lib/account/endSession.ts): the server already scrubbed push_tokens, so no delete call; stop the
+ * zone watch and drop any save not yet sent, so nothing re-saves the token for an account that is gone.
+ */
+export function endPushSession(): void {
+  pushSession.end();
 }
 
 /**
  * Register and save push token for a user
  */
 export async function setupPushNotifications(userId: string, prompt = true): Promise<void> {
-  const token = await registerForPushNotifications(prompt);
-  if (token) {
-    await savePushToken(userId, token);
-  }
+  await pushSession.setup(userId, prompt);
 }
 
 /**
