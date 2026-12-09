@@ -191,3 +191,20 @@ Deno.test('the sheet: the two lines never repeat each other, and each is drawn i
   assertEquals(body.match(/\{lastTrade \?/g)?.length, 1, 'the time is drawn once, under the price');
   assertEquals(body.match(/action\.reason \?/g)?.length, 2, 'the reason: once beside Claim, once under Review, never both (they are exclusive branches)');
 });
+
+// ── "Last trade" is the one warning that the price is old: it reads like the past-week line, not smaller than it (DL P2, 2026-12-09) ──
+Deno.test('Last trade: the past-week line\'s size (callout), semibold, secondary, capped the same way; tight under the price', () => {
+  const body = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
+  const gain = Deno.readTextFileSync(new URL('../components/sp/gn/RangeGainLine.tsx', import.meta.url));
+  const at = body.indexOf('{lastTrade ?');
+  assert(at > 0);
+  const jsx = body.slice(at, body.indexOf('\n', at));
+  assert(jsx.includes('variant="callout"'), 'the past-week line is a callout');
+  assert(!jsx.includes('variant="caption"'), 'not the caption it was');
+  assert(jsx.includes('tone="secondary"'));
+  assert(jsx.includes('style={styles.lastTrade}'));
+  assert(jsx.includes('maxFontSizeMultiplier={GAIN_LINE_MAX_SCALE}'), 'capped like the past-week line');
+  assert(/export const GAIN_LINE_MAX_SCALE = 1\.3;/.test(gain), 'one cap, shared');
+  assert(body.includes("lastTrade: { fontWeight: '600'"), 'semibold');
+  assert(body.includes("import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine'") || body.includes("GAIN_LINE_MAX_SCALE") , 'imported from the gain line');
+});

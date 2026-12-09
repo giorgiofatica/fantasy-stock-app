@@ -61,6 +61,7 @@ import { reviewPresentation } from '@/lib/money/reviewPresentation';
 import { canDismiss } from '@/lib/money/reviewMachine';
 import { decideTradeGate, type TradeGate } from '@/lib/money/tradeGate';
 import { serverNow } from '@/lib/market/marketWatch';
+import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine';
 import { lastTradeLine } from '@/lib/money/quoteState';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
@@ -748,7 +749,7 @@ export function StockSheetBody({
               </View>
               {/* A stock waiting for a live price says so at the price (board #call-hours-waiting, "A"): the time of its last real trade,
                   in the phone's zone. Only a reply that said "waiting" draws it. */}
-              {lastTrade ? <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary">{keepTime(lastTrade)}</Text> : null}
+              {lastTrade ? <Text variant="callout" maxFontSizeMultiplier={GAIN_LINE_MAX_SCALE} tone="secondary" style={styles.lastTrade}>{keepTime(lastTrade)}</Text> : null}
             </>
           ) : (
             // C-5 (Design Lead gate, U-33): a way to retry, same as calendar_unavailable's.
@@ -869,6 +870,8 @@ const styles = StyleSheet.create({
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   save: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[4], borderRadius: radius.pill },
   priceBlock: { gap: space[1] },
+  // The one warning that the price is old: the past-week line's size, semibold, so it is not the smallest text in the block (DL P2, 2026-12-09).
+  lastTrade: { fontWeight: '600' },
   noPrice: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   textButton: { minHeight: 44, justifyContent: 'center' },
   panel: { borderRadius: radius.lg, paddingVertical: space[4], paddingHorizontal: 14, gap: space[4] },
