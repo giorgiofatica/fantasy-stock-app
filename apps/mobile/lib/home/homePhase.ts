@@ -115,7 +115,8 @@ export type PhaseResult =
   | ({ kind: 'complete' } & BaseResult)
   | ({ kind: 'pre_draft'; waiting: boolean } & BaseResult)
   | ({ kind: 'drafting' } & BaseResult)
-  /** `seasonStartsAt` is `league.leagueStartDate` verbatim -- the CALLER
+  /** `seasonStartsAt` is `league.leagueStartDate` verbatim here -- buildHomeViewModel REPLACES it with the calendar's real
+   * opening (null when unreadable, so the label says "soon") before anyone prints it. The CALLER
    * (buildHomeViewModel) is responsible for it already being the REAL
    * market-open instant, not schedule.ts's nominal one (B3, Design Lead,
    * 2026-09-30: the board's "Season starts Mon 9:30 AM ET" must never be

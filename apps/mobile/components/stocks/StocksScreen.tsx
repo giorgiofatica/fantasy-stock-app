@@ -63,6 +63,7 @@ import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { COPY } from '@/lib/money/moneyCopy';
 import { useMoneyStockSearch } from '@/lib/money/useMoneyStockSearch';
 import { useCaptureAction } from '@/lib/money/captureScript';
+import { serverNow } from '@/lib/market/marketWatch';
 import { isSeasonOver } from '@/lib/weekStatus';
 import type { ShapedSearchResult } from '@/lib/symbolSearch';
 import { SEAM_LAST_SESSION, SEAM_STOCK_CATEGORIES } from '@/lib/stocks/seamStocks';
@@ -107,6 +108,7 @@ const PLUS_DISC = 26;
 export function StocksScreen() {
   const { colors } = useTheme();
   const { activeLeague, marketCalendar, market } = useLeagueContext();
+  const seasonNow = serverNow(market); // every season check reads the server's clock
   const leagueId = activeLeague?.id ?? null;
   const list = useStocksList(leagueId);
   // First visit (plan 2026-12-01): opens once the list has loaded, never over a stock sheet (a buy or claim in progress).
@@ -206,7 +208,7 @@ export function StocksScreen() {
           allowUndraftable={!!activeLeague?.allow_undraftable}
           control={control}
           dispatchControl={dispatchControl}
-          seasonOver={isSeasonOver(activeLeague, new Date(), marketCalendar)}
+          seasonOver={isSeasonOver(activeLeague, seasonNow, marketCalendar)}
         />
       </BarsRefresh>
       {walkthrough.popup}

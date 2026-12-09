@@ -16,7 +16,8 @@
 
 import { homePhase, type HomePhaseInput, type MatchupRow, type PhaseResult, type MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
-import { todayChange, todayHasSession, type TodayPosition } from './todayChange';
+import { todayChange, todayHasSession, type TodayChangeResult, type TodayPosition } from './todayChange';
+import { afterCloseFigures, closeMode } from './sinceClose';
 import { teamValue, type StakeMode } from './teamValue';
 import { seasonGain } from './seasonGain';
 import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type MarketCalendarSession } from '../time/marketWeek';
@@ -100,6 +101,8 @@ export interface HeroViewModel {
   seasonGainDollars: number;
   seasonGainPct: number;
   today: number | null;
+  /** The longer hours only: the change since the regular close, after it and before the next open (sinceClose.ts); null otherwise. */
+  sinceClose: number | null;
   unpricedValue: string[];
   unpricedToday: string[];
   cashWentNegative: boolean;
@@ -279,6 +282,18 @@ function etDateOnly(date: Date): string {
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
 }
 
+/** The official close of the daily bar dated exactly `date`; null when there is none (an older bar never stands in). */
+function barCloseOn(bars: BarsBySymbol, symbol: string, date: string): number | null {
+  const bar = bars[symbol]?.find((b) => b.date === date);
+  return bar && bar.close > 0 ? bar.close : null;
+}
+
+/** The last daily close strictly before `date`. */
+function barCloseBefore(bars: BarsBySymbol, symbol: string, date: string): number | null {
+  const before = (bars[symbol] ?? []).filter((b) => b.date < date && b.close > 0);
+  return before.length ? before[before.length - 1].close : null;
+}
+
 /** Yesterday's close for `symbol`: the latest bar strictly before `now`'s
  * ET calendar date (see etDateOnly's doc — the market's day, not UTC's). */
 function prevCloseFor(bars: BarsBySymbol, symbol: string, now: Date): number | null {
@@ -309,7 +324,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // schedule.ts that gives matchup rows their nominal, fixed-UTC
   // timestamps (B1) — resolved here, at the same seam, so the board's
   // "Season starts Mon 9:30 AM ET" is never B1's bug in a new place.
-  // Falls back to the nominal value when the calendar has no coverage.
+  // Falls back to the nominal value when the calendar has no coverage (the phase test needs a date; the label does not use it: see below).
   const realLeagueStartDate = meta.leagueStartDate
     ? (resolveWeekWindow(meta.leagueStartDate, marketCalendar)?.weekStart ?? meta.leagueStartDate)
     : null;
@@ -317,7 +332,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   const weekOneAnchor = meta.leagueStartDate ?? data.matchups.find((m) => m.week_number === 1)?.week_end ?? null;
   const scoringStartsAt = weekOneAnchor ? resolveWeekWindow(weekOneAnchor, marketCalendar)?.weekStart ?? null : null;
 
-  const phase = homePhase(
+  const decided = homePhase(
     {
       league: {
         draftStatus: meta.draftStatus, leagueStartDate: realLeagueStartDate,
@@ -330,6 +345,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     },
     input.playoffRoundLabelForWeek,
   );
+  // "Season starts ..." is the calendar's real opening or nothing ("Season starts soon"), never the stored nominal date the phase
+  // test above still has to read (homePhase needs a start date, so realLeagueStartDate keeps its fallback). One value, the one
+  // "Scoring starts ..." reads: Home's hero and Matchup both print phase.seasonStartsAt.
+  const phase: PhaseResult = decided.kind === 'pre_season' ? { ...decided, seasonStartsAt: scoringStartsAt } : decided;
 
   // Only build the money views once the season has real matchup weeks to
   // reason about (states 6/7/8 have no hero/this-week card at all).
@@ -455,12 +474,36 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     }
     return Array.from(qty.entries()).map(([symbol, quantityBeforeToday]) => ({ symbol, quantityBeforeToday }));
   })();
-  const today = todayChange(positionsBeforeToday, todaysTrades, quote, (sym) => prevCloseFor(bars, sym, now), isTradingDay);
+  // On the longer hours, between a regular close and the next open, "today" is fixed at that close and a second figure counts from it
+  // (sinceClose.ts); in a regular session, and on today's hours, there is only the one "today", as before.
+  // On a day with no session (a weekend, a holiday): no figures until the week's window is open; once it is, "since the close" alone
+  // (no "today": there was no session today), counting from the last close (Giorgio, 2026-12-09).
+  const rawMode = closeMode(now, marketCalendar);
+  const mode = rawMode && (isTradingDay || rawMode.windowOpen) ? rawMode : null;
+  let today: TodayChangeResult;
+  let sinceClose: number | null = null;
+  if (mode) {
+    const figures = afterCloseFigures({
+      mode,
+      drafts: data.my_ledger.drafts.filter((d) => d.symbol?.toUpperCase() !== SKIP_SYMBOL).map((d) => ({ symbol: d.symbol, quantity: d.quantity })),
+      trades: toLiveTrades(data.my_ledger.trades),
+      quote,
+      closeOn: (sym, date) => barCloseOn(bars, sym, date),
+      closeBefore: (sym, date) => barCloseBefore(bars, sym, date),
+    });
+    today = isTradingDay
+      ? { total: figures.today.total, unpriced: [...new Set([...figures.today.unpriced, ...figures.since.unpriced])] }
+      : { total: null, unpriced: figures.since.unpriced };
+    sinceClose = figures.since.total;
+  } else {
+    today = todayChange(positionsBeforeToday, todaysTrades, quote, (sym) => prevCloseFor(bars, sym, now), isTradingDay);
+  }
 
   const hero: HeroViewModel = {
     value: stake.value,
     seasonGainDollars, seasonGainPct,
     today: today.total,
+    sinceClose,
     unpricedValue: stake.unpriced,
     unpricedToday: today.unpriced,
     cashWentNegative: stake.cashWentNegative,

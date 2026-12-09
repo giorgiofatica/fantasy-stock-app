@@ -100,7 +100,8 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
   // season's last day when the season is over (this league's matchups only, never a stale league's).
   const home = useHomeLeague(MONEY_FIXTURE ? null : activeLeague?.id ?? null);
   const raw = home.raw;
-  const finished = isSeasonOver(activeLeague, new Date(), marketCalendar);
+  const seasonNow = serverNow(market); // every season check reads the server's clock
+  const finished = isSeasonOver(activeLeague, seasonNow, marketCalendar);
   const leagueRaw = raw && raw.leagueId === activeLeagueId ? raw : null;
   const completedAt = sheetLeagues.find((l) => l.id === activeLeagueId)?.seasonCompletedAt ?? null;
   // The season's last day from a LEAGUE-WIDE read of the matchups, never Home's (the caller's own games only: a

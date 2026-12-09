@@ -497,7 +497,7 @@ Deno.test('B3: pre-season seasonStartsAt is the REAL Monday open, not schedule.t
   if (vm.phase.kind === 'pre_season') assertEquals(vm.phase.seasonStartsAt, '2026-08-03T13:30:00.000Z');
 });
 
-Deno.test('B3: without the market calendar, seasonStartsAt falls back to the nominal leagueStartDate -- never a crash', () => {
+Deno.test('B3 (hours WS4 part 2): without the market calendar, seasonStartsAt is null ("Season starts soon"), never the nominal leagueStartDate, and the phase still holds -- never a crash', () => {
   const { data, meta, quote, bars } = buildFixtureInput();
   const preSeasonMeta = { ...meta, leagueStartDate: '2026-08-04T14:30:00.000Z' };
   const now = new Date('2026-08-01T12:00:00.000Z');
@@ -505,8 +505,8 @@ Deno.test('B3: without the market calendar, seasonStartsAt falls back to the nom
     now, meta: preSeasonMeta, market: { status: 'closed', reason: 'weekend', nextOpenAt: null },
     data, quote, bars, playoffRoundLabelForWeek, marketCalendar: [],
   });
-  assertEquals(vm.phase.kind, 'pre_season');
-  if (vm.phase.kind === 'pre_season') assertEquals(vm.phase.seasonStartsAt, '2026-08-04T14:30:00.000Z');
+  assertEquals(vm.phase.kind, 'pre_season', 'the phase test still reads the stored start date');
+  if (vm.phase.kind === 'pre_season') assertEquals(vm.phase.seasonStartsAt, null, 'the nominal Tuesday 14:30Z is never a time to print');
 });
 
 Deno.test('server parity: the live score is independent of marketCalendar -- liveWeekScore never re-filters data.current_week by the resolved window', () => {

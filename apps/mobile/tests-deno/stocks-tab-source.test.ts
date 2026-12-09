@@ -78,7 +78,7 @@ Deno.test('the "+" is accent while a buy can start, and the claim\'s OWN colour 
 });
 
 Deno.test('E3: the "+" is behind the ONE predicate (showsBuyPlus(seasonOver)), seasonOver is isSeasonOver, and a plus-less row keeps a chevron', () => {
-  assertMatch(screen, /seasonOver=\{isSeasonOver\(activeLeague, new Date\(\), marketCalendar\)\}/);
+  assertMatch(screen, /seasonOver=\{isSeasonOver\(activeLeague, seasonNow, marketCalendar\)\}/);
   assertMatch(screen, /const plus = showsBuyPlus\(seasonOver\);/);
   assertMatch(screen, /\{plus && !claimedLine \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{`\$\{claimTime \? CLAIM_COPY\.claim : 'Buy'\} \$\{row\.symbol\}`\}/);
   // A stock you claimed has no "+" but keeps the empty slot (it must not look available: PRODUCT_RULES, 2026-11-23).
