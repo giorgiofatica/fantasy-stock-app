@@ -38,6 +38,10 @@ Deno.test('waiting is never tradable, whatever tradable says; the others are tra
 Deno.test('as_of must be an instant; closes are read newest first, whole or not at all', () => {
   assertEquals(parseQuoteFields(reply())?.asOf, '2026-12-08T20:58:00Z');
   assertEquals(parseQuoteFields(reply({ as_of: 'yesterday' }))?.asOf, null);
+  for (const bad of ['2026-12-08', '2026-12-08T20:58', '2026-12-08 20:58:00Z', 'Tue, 08 Dec 2026 20:58:00 GMT']) {
+    assertEquals(parseQuoteFields(reply({ as_of: bad }))?.asOf, null, `not an instant: ${bad}`);
+  }
+  for (const ok of ['2026-12-08T20:58:00.123Z', '2026-12-08T15:58:00-05:00', '2026-12-08T20:58Z']) assertEquals(parseQuoteFields(reply({ as_of: ok }))?.asOf, ok);
   assertEquals(parseQuoteFields(reply({ as_of: undefined }))?.asOf, null);
   assertEquals(parseQuoteFields(reply())?.closes, CLOSES);
   assertEquals(parseQuoteFields(reply({ closes: [CLOSES[0]] }))?.closes, [CLOSES[0]], 'a stock with one close has one');

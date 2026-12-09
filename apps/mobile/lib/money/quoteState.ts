@@ -30,6 +30,8 @@ export interface QuoteFields {
 
 const STATES: readonly string[] = ['live_trade', 'from_quotes', 'waiting'];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// An instant: a date AND a time AND a zone. Date.parse also takes "2026-12-08" (as midnight UTC), which would draw a made-up time.
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 /** The closes list whole, newest first, or []: a half-read list is never used (it would fix a figure on a guess). */
 function parseCloses(raw: unknown): OfficialClose[] {
@@ -50,7 +52,7 @@ export function parseQuoteFields(body: unknown): QuoteFields | null {
   if (!d || typeof d !== 'object') return null;
   const state = typeof d.state === 'string' && STATES.includes(d.state) ? (d.state as QuoteState) : null;
   if (state === null) return null;
-  const asOf = typeof d.as_of === 'string' && Number.isFinite(Date.parse(d.as_of)) ? d.as_of : null;
+  const asOf = typeof d.as_of === 'string' && INSTANT.test(d.as_of) && Number.isFinite(Date.parse(d.as_of)) ? d.as_of : null;
   // A waiting stock is never tradable, whatever the field says; the others are unless the server holds one back.
   const tradable = state !== 'waiting' && d.tradable !== false;
   return { state, asOf, closes: parseCloses(d.closes), tradable };
