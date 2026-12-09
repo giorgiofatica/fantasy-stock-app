@@ -2,114 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "64f253fd86eefae55425760ff6d9aaeb8c3ae3cb",
-    "commitShort": "64f253fd",
+    "commit": "23d31f43efa8c6645f1a4a403fe765779e5c298b",
+    "commitShort": "23d31f43",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ob-ws2",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/account/endSession.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/account/endSessionCore.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/notifications.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/pushSession.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/pushTokenStore.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/pushZoneWatch.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/time/localTime.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/time/useDeviceTimeZone.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/account-deletion-batch2.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/push-session.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/push-token-store.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/push-zone-watch.test.ts"
-      },
-      {
-        "code": "UU",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "scripts/gen-architecture.mjs"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/local-time.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/local-time.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/renewal-copy.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/renewal-copy.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/plan.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/draft-order-notify/recipient-zone.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/draft-order-notify/recipient-zone.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/run.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/draft-order-notify/run.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261223000000_push_tokens_time_zone.sql"
-      }
-    ],
-    "timestamp": "2026-12-09T14:41:16Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T14:45:19Z",
     "sourceHash": "sha256:fc995b22489fc1645c36536940b30f80903d8453665ed92f6f7be907d6adcdce",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -117,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 5.2,
+    "ageHours": 5.3,
     "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
