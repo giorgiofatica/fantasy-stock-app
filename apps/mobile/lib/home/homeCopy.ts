@@ -18,12 +18,15 @@ import { ordinal } from './ordinal';
 import { byResult, type WeekResult } from '../game/weekResult';
 import { tiedWeekLine } from '../game/finalBanner';
 import { formatLocalTime } from '../time/localTime';
+import { sinceCloseLabel } from './sinceClose';
 
 
 // ── D1 hero (Concept A, decided 2026-09-29) — board, verbatim ─────────────
 // "+$343.59 · +2.86% season gain · +$121.26 today"
 export const HERO_SEASON_GAIN_LABEL = 'season gain'; // board
 export const HERO_TODAY_LABEL = 'today'; // board
+/** The second figure on the longer hours, after the regular close (Giorgio, 2026-12-05, "B"): one phrase, owned by sinceClose.ts. */
+export const HERO_SINCE_CLOSE_LABEL = sinceCloseLabel;
 /** The chart's zero-baseline label (S4, Design Lead, 2026-09-30) — board
  * verbatim: `<text ...>$0</text>` at the dashed zero line, screens.jsx's
  * GainChart. Always the literal string, never formatMoney(0): the axis
@@ -121,6 +124,13 @@ export const SCORING_MESSAGE = "Results post a few minutes after Friday's close.
 /** The week card's line where it shows no score: the caller's; none at all for null; the Friday message only when none was given. */
 export function cardMessage(given: string | null | undefined): string | null {
   return given === undefined ? SCORING_MESSAGE : given;
+}
+
+/** Whether the week card draws its body. A card that shows no score (`bare`: scoring or before the season) holds only the line above;
+ * with none, the empty body would still cost the card's gap, so it ends 28 pt under the header instead of its own 16. A card with
+ * scores always has its tug bar or footer row. */
+export function cardBodyShown(card: { bare: boolean; message: string | null }): boolean {
+  return !card.bare || card.message !== null;
 }
 
 // ── State 4: week final, scored — NOT on the board. new-flagged. ───────────
@@ -405,12 +415,15 @@ export function heroAccessibilityLabel(
   gainSpoken: string,
   todayText: string | null,
   caption: string | null,
+  /** The longer hours' second figure ("+$8.40"), spoken after today's. */
+  sinceText: string | null = null,
 ): string {
   const parts = [
     `Your team, ${valueText}.`,
     `${gainSpoken} ${HERO_SEASON_GAIN_LABEL}.`,
   ];
   if (todayText) parts.push(`${todayText} ${HERO_TODAY_LABEL}.`);
+  if (sinceText) parts.push(`${sinceText} ${HERO_SINCE_CLOSE_LABEL}.`);
   if (caption) parts.push(caption);
   return parts.join(' ');
 }

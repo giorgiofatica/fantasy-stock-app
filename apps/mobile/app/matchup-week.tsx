@@ -23,6 +23,7 @@ import { lastWeekClose } from '@/lib/game/matchupRoster';
 import { sessionsOfWeek } from '@/lib/time/marketWeek';
 import { teamHref, teamLinkLabel } from '@/lib/game/teamLink';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
+import { serverNow } from '@/lib/market/marketWatch';
 import { isSeasonOver } from '@/lib/weekStatus';
 import { seasonEndEt } from '@/lib/money/seasonEnd';
 
@@ -58,7 +59,8 @@ export default function MatchupWeekScreen() {
 function WeekBody({ league, week, a, b }: { league: string; week: number; a: string; b: string }) {
   const { user } = useAuth();
   const router = useRouter();
-  const { leagues, sheetLeagues, marketCalendar } = useLeagueContext();
+  const { leagues, sheetLeagues, marketCalendar, market } = useLeagueContext();
+  const seasonNow = serverNow(market); // every season check reads the server's clock
   const lg = leagues.find((l) => l.id === league) ?? null;
   // Names (the standings) and the clock, bars and calendar: Home's one fetch (useMatchup).
   const m = useMatchup(league);
@@ -76,7 +78,7 @@ function WeekBody({ league, week, a, b }: { league: string; week: number; a: str
   // last day, read from THIS league-wide read (the latest week_end, the Final included), never the
   // caller-scoped list; completed_at only as the fallback.
   const completedAt = sheetLeagues.find((l) => l.id === league)?.seasonCompletedAt ?? null;
-  const seasonEnd = recapState.status === 'ready' && isSeasonOver(lg, new Date(), marketCalendar) ? seasonEndEt(recapState.matchups, completedAt) : null;
+  const seasonEnd = recapState.status === 'ready' && isSeasonOver(lg, seasonNow, marketCalendar) ? seasonEndEt(recapState.matchups, completedAt) : null;
   const rawInputs = m.raw;
 
   // The week's own Friday closes laid into Home's bars, so the order and the rows' prices are

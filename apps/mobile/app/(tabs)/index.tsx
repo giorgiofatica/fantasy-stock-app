@@ -369,6 +369,7 @@ function HomeBody({
       seasonGainDollars={heroVm.seasonGainDollars}
       seasonGainPct={heroVm.seasonGainPct}
       today={heroVm.today}
+      sinceClose={heroVm.sinceClose}
       unpricedValue={heroVm.unpricedValue}
       unpricedToday={heroVm.unpricedToday}
       preSeasonLabel={phase.kind === 'pre_season' ? preSeasonStartsLabel(phase.seasonStartsAt, zone) : null}

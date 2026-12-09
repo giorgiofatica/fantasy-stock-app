@@ -12,6 +12,7 @@ import { LoadFailure } from '@/components/money/LoadFailure';
 import { useStockSheet } from '@/components/money/MoneyHost';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
+import { serverNow } from '@/lib/market/marketWatch';
 import { isSeasonOver } from '@/lib/weekStatus';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 import type { LineupRow } from '@/lib/game/lineupLedger';
@@ -98,6 +99,7 @@ type Side = 'me' | 'opp';
 export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null, onCardBusy }: MatchupRosterProps) {
   const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { market, activeLeague, marketCalendar } = useLeagueContext();
+  const seasonNow = serverNow(market); // every season check reads the server's clock
   const stockSheet = useStockSheet();
   const [selected, setSelected] = useState<{ side: Side; symbol: string } | null>(null);
   // The card stays mounted while it leaves, with the stock it was showing.
@@ -217,7 +219,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
     if (owner && !owner.isYou) {
       // No watchlist exists in the app yet, so there's nothing to save to: Save is not drawn.
       ownership = { owner: { name: owner.name, crestId: owner.crestId ?? null }, save: null };
-    } else if (card.data.held > 0 && !isSeasonOver(activeLeague, new Date(), marketCalendar)) {
+    } else if (card.data.held > 0 && !isSeasonOver(activeLeague, seasonNow, marketCalendar)) {
       // A season that is over is closed to trading: the card has no Sell (the server refuses it too).
       ownership = {
         owner: 'you',
