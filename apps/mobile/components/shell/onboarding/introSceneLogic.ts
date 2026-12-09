@@ -23,6 +23,8 @@ export const CHECK = 8;
 
 /** The room between the scene and the title under it. */
 export const SCENE_TITLE_GAP = 22;
+/** The room kept between the card line's last line and the dots under it (at the largest text size the line used to touch them). */
+export const SCENE_FOOTER_GAP = 16;
 /** Never smaller than this, however long the title is (the title gets the room before the scene does). */
 export const SCENE_MIN_H = 240;
 
@@ -191,7 +193,7 @@ export function titleLook(d: number): { opacity: number; translateX: number } {
  */
 export function fitSceneHeight(bodyHeight: number, titleHeight: number): number {
   if (!(bodyHeight > 0) || !(titleHeight > 0)) return SCENE_H;
-  const room = bodyHeight - titleHeight - SCENE_TITLE_GAP;
+  const room = bodyHeight - titleHeight - SCENE_TITLE_GAP - SCENE_FOOTER_GAP;
   return Math.round(Math.min(SCENE_H, Math.max(SCENE_MIN_H, room)));
 }
 

@@ -19,6 +19,7 @@ import {
   FRIEND_TABLE,
   PITCH_BANDS,
   PITCH_W,
+  SCENE_FOOTER_GAP,
   SCENE_H,
   SCENE_MIN_H,
   SCENE_TITLE_GAP,
@@ -225,7 +226,8 @@ Deno.test('scene height: 470 when there is room, shrinking as the line grows, ne
   assertEquals(fitSceneHeight(0, 0), SCENE_H);
   assertEquals(fitSceneHeight(700, 0), SCENE_H, 'the line is not measured yet');
   assertEquals(fitSceneHeight(900, 80), SCENE_H, 'a roomy body');
-  assertEquals(fitSceneHeight(560, 110), 560 - 110 - SCENE_TITLE_GAP);
+  assertEquals(fitSceneHeight(560, 110), 560 - 110 - SCENE_TITLE_GAP - SCENE_FOOTER_GAP);
+  assertEquals(fitSceneHeight(659, 230), 659 - 230 - SCENE_TITLE_GAP - SCENE_FOOTER_GAP, 'AX5 on the 874pt phone: the 4-line title keeps a gap above the dots');
   assertEquals(fitSceneHeight(300, 250), SCENE_MIN_H, 'the line takes the room first, down to the floor');
   // AX5 on the 874pt phone: a ~330pt scene is what the board shows (title ~ 5 lines of 58pt)
   const ax5 = fitSceneHeight(874 - 59 - 44 - 120, 290);

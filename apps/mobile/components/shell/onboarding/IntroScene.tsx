@@ -50,6 +50,13 @@ import {
 
 const EASE = Easing.bezier(...PAN_EASE);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+/** The line's glow: react-native-svg has no reliable blur, so it is a few wide, faint strokes under the line (soft, no hard edge). */
+const GLOW = [
+  { width: 30, opacity: 0.035 },
+  { width: 24, opacity: 0.045 },
+  { width: 18, opacity: 0.06 },
+  { width: 12, opacity: 0.08 },
+] as const;
 
 export interface IntroSceneProps {
   /** The settled card (0…2): what the lines show when they have finished drawing. */
@@ -134,7 +141,7 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
       importantForAccessibility="no-hide-descendants"
       style={[styles.clip, { height }]}
     >
-      <View style={[styles.box, { transform: [{ scale }], transformOrigin: 'top' }]}>
+      <View style={[styles.box, still ? styles.boxClip : null, { transform: [{ scale }], transformOrigin: 'top' }]}>
         <Animated.View style={[styles.pitch, pitch]}>
           <Svg width={PITCH_W} height={SCENE_H} viewBox={`0 0 ${PITCH_W} ${SCENE_H}`}>
             {pitchBands().map((b, i) => (
@@ -150,8 +157,9 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
               <Rect key={`c${i}`} x={s.x} y={s.y} width={s.w} height={s.h} fill={colors.text} opacity={0.85} />
             ))}
             <AnimatedPath d={FRIEND_PATH} fill="none" stroke={colors.opp} strokeWidth={4} strokeLinecap="round" strokeDasharray={`${friendLen} ${friendLen}`} animatedProps={friendDraw} />
-            <AnimatedPath d={YOU_PATH} fill="none" stroke={colors.you} strokeWidth={22} strokeLinecap="round" opacity={0.07} strokeDasharray={`${youLen} ${youLen}`} animatedProps={youDraw} />
-            <AnimatedPath d={YOU_PATH} fill="none" stroke={colors.you} strokeWidth={13} strokeLinecap="round" opacity={0.11} strokeDasharray={`${youLen} ${youLen}`} animatedProps={youDraw} />
+            {GLOW.map((g) => (
+              <AnimatedPath key={g.width} d={YOU_PATH} fill="none" stroke={colors.you} strokeWidth={g.width} strokeLinecap="round" opacity={g.opacity} strokeDasharray={`${youLen} ${youLen}`} animatedProps={youDraw} />
+            ))}
             <AnimatedPath d={YOU_PATH} fill="none" stroke={colors.you} strokeWidth={6} strokeLinecap="round" strokeDasharray={`${youLen} ${youLen}`} animatedProps={youDraw} />
           </Svg>
 
@@ -216,7 +224,10 @@ const styles = StyleSheet.create({
     width: SCENE_W,
     height: SCENE_H,
     alignSelf: 'center',
-    // One card's screen: the neighbours' pitch never shows past it (the "How it works" thumbnails).
+  },
+  // One card's screen: the neighbours' pitch never shows past it (the "How it works" thumbnails). On a card the pitch runs on to the
+  // screen's edge when the scene is scaled down for a large text size, as on the board.
+  boxClip: {
     overflow: 'hidden',
   },
   pitch: {
