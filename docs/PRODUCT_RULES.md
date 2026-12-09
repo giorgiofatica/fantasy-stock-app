@@ -2039,6 +2039,12 @@ building anything, and don't reopen a rule without him.
         recording of the built row, at his text size too, not from stills.
       - VoiceOver (the Design Lead's build note, not on the board): the row has a
         "Delete" action beside "Move up" and "Move down".
+    - **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
+      Planner's chat on the Design Lead's board `#call-pending-label`, two whole phones of
+      the same screen at his text size, one claim on the new row: A keeps the label, B
+      removes it: "A"). The Design Lead and the Planner recommended B (the view only ever
+      holds pending claims and the tab already reads "Claims 1"). Not picked. No change
+      to the build.
     - **Both screens of the redraw read right to him** (the same message: "Option A looks
       good. They both look good."): the pending row with one grey line, and "No claims
       pending." when there is none. He did not see a choice between them: "I don't
