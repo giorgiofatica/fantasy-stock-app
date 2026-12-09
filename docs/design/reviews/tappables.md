@@ -47,7 +47,7 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `app/forgot-password.tsx:171` | Button | onPress | `handleResetPassword` | fn handleResetPassword |  |
 | `app/join-league.tsx:530` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
 | `app/join-league.tsx:539` | Button | onPress | `find` | fn find | `!trimmed` |
-| `app/join-league.tsx:628` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
+| `app/join-league.tsx:629` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
 | `app/league-settings.tsx:239` | LeaveLeagueRow | onPress | `inline: () => { setLeaveError(null); setLeaveOpen(true); }` | sheet setLeaveOpen(true) |  |
 | `app/league-settings.tsx:454` | SegmentedControl | onChange | `inline: (v) => setPickSeconds(Number(v))` | state setPickSeconds |  |
 | `app/league-settings.tsx:466` | SettingRow | onPress | `inline: isLocked \|\| dateLocked ? undefined : () => { setDateError(nu` | sheet setShowDatePicker(true) | `isLocked \|\| dateLocked` |

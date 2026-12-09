@@ -2,42 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d3adb1d51bfd3c7b6de8495b3c14a278d341cecb",
-    "commitShort": "d3adb1d5",
+    "commit": "02ff75cafd2840ee161943d0030b4e9b6adb00a5",
+    "commitShort": "02ff75ca",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/onboarding-finish-ws2",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/invite/inviteWaitingSeed.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/invite/pendingInviteStore.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/shell/captureDev.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/shell/captureKnobs.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/invite-waiting-seed.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/onboarding-game-night.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      }
-    ],
-    "timestamp": "2026-12-09T10:12:06Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T10:29:42Z",
     "sourceHash": "sha256:4fc2d6b55c91abf64e85d9d3b7346f54c0002e12be14f484e4628741ac8f2f48",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -45,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 0.8,
+    "ageHours": 1,
     "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,

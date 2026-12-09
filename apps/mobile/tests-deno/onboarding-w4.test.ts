@@ -426,7 +426,7 @@ Deno.test('You\'re in: the facts come from the member\'s league list after the j
   const join = code(SOURCES['app/join-league.tsx']);
   const joined = join.slice(join.indexOf('function Joined('), join.indexOf('const styles = StyleSheet.create'));
   assert(joined.includes('useLeagueContext()') && joined.includes('joinedFactRows(joined, members)'));
-  assert(joined.includes('fixtureLeague ? fixtureJoinedRows(fixtureLeague)'), 'only a fixture falls back to the preview');
+  assert(joined.includes('fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague)'), 'only a fixture falls back to the preview (once the list has settled)');
   assert(join.includes('fixtureLeague={JOIN_FIXTURE ? league : null}'), 'a real join never passes the preview');
   assert(join.includes('setJoinedId(JOIN_FIXTURE ? null : outcome.leagueId)'));
 });
