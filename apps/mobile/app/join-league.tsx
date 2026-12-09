@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 
 import { radius, space, type } from '@/constants/tokens';
@@ -26,6 +26,8 @@ import { inviteScreenMode, shouldClearOnDismiss, staleRunExit } from '@/lib/invi
 import { activeLeagueNow, activeLeagueOnContinue, completeInviteJoin, runInvitePreviewOnly, runInviteJoin, type InviteJoinDeps, type InviteJoinResult, type InviteTapResult } from '@/lib/invite/inviteJoin';
 import { pendingInvite } from '@/lib/invite/pendingInviteStore';
 import { invokeWithDeadline, shouldOpenLeague, waitForList } from '@/lib/invite/joinDeadlines';
+import { joinedRowsMotion } from '@/lib/invite/joinRowsMotion';
+import { noticeToAnnounce } from '@/lib/shell/announceNotice';
 import { JOIN_FIXTURE } from '@/lib/join/devFixture';
 import { CAPTURE } from '@/lib/shell/captureDev';
 import { keepCode, keepDots, keepDotsIn, keepMoney } from '@/lib/game/keepDots';
@@ -459,6 +461,16 @@ export default function JoinLeagueScreen() {
   // true after the invite is cleared (inviteMode is fixed at mount), so a refusal keeps its wording.
   const view = league ? previewView(league, block, zone, { invited }) : null;
 
+  // A notice (the join's timeout or refusal) can appear under the fold at the largest text size: say it aloud as it arrives, once.
+  // The panel's own text stays where it is; nothing here scrolls (the scaffold is the same instance across the failure).
+  const notice = step === 'preview' ? actionError ?? view?.message ?? null : null;
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    const say = noticeToAnnounce(announced.current, notice);
+    announced.current = notice;
+    if (say) AccessibilityInfo.announceForAccessibility(say);
+  }, [notice]);
+
   // Invite mode while the preview and the join run: nothing to read yet, so no words (no new copy).
   if (inviteMode && step === 'code' && findStatus === 'loading') {
     return (
@@ -571,6 +583,7 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, listSettled, onConti
   // A fixture's rows wait for the list too (`list_late`), so the pending state is the one a real join shows: no card until the list lands.
   const rows = joined ? joinedFactRows(joined, members) : fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague) : [];
   const { reduced, duration, easing } = useMotion();
+  const rowsMotion = joinedRowsMotion(reduced);
   const pop = useSharedValue(reduced ? 1 : 0.8);
   useEffect(() => {
     pop.value = reduced ? 1 : withTiming(1, { duration: duration.slow, easing: easing.settle });
@@ -612,6 +625,9 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, listSettled, onConti
           {keepDotsIn(v.body, v.when ?? '')}
         </Text>
         {rows.length > 0 ? (
+          // The rows arrive after the card (the league list is read after the join): they fade in over a short beat and the
+          // button below glides with them, never jumps (lib/invite/joinRowsMotion.ts; Reduce Motion: they just appear).
+          <Animated.View entering={rowsMotion ? FadeIn.duration(rowsMotion.enterMs) : undefined} style={styles.joinedRows}>
           <Card style={[styles.rows, styles.joinedRows]}>
             {rows.map((row) => (
               <View key={row.label} accessible accessibilityLabel={`${row.label}, ${row.value}`} style={styles.row}>
@@ -624,10 +640,11 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, listSettled, onConti
               </View>
             ))}
           </Card>
+          </Animated.View>
         ) : null}
-        <View style={styles.centerButton}>
+        <Animated.View layout={rowsMotion ? LinearTransition.duration(rowsMotion.glideMs) : undefined} style={styles.centerButton}>
           <Button label="Go to the league" status={tapped && !listSettled ? 'loading' : 'idle'} onPress={() => setTapped(true)} />
-        </View>
+        </Animated.View>
       </View>
     </AuthScaffold>
   );

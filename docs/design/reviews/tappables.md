@@ -45,9 +45,9 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `app/forgot-password.tsx:138` | EmptyState | onAction | `backToSignIn` | route replace('/login') |  |
 | `app/forgot-password.tsx:140` | EmptyState | onSecondaryAction | `inline: () => { setSent(false); handleResetPassword(); }` | state setSent |  |
 | `app/forgot-password.tsx:171` | Button | onPress | `handleResetPassword` | fn handleResetPassword |  |
-| `app/join-league.tsx:530` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
-| `app/join-league.tsx:539` | Button | onPress | `find` | fn find | `!trimmed` |
-| `app/join-league.tsx:629` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
+| `app/join-league.tsx:542` | Button | onPress | `primary.onPress` | prop primary.onPress | `view.action === 'join_disabled'` |
+| `app/join-league.tsx:551` | Button | onPress | `find` | fn find | `!trimmed` |
+| `app/join-league.tsx:646` | Button | onPress | `inline: () => setTapped(true)` | state setTapped |  |
 | `app/league-settings.tsx:239` | LeaveLeagueRow | onPress | `inline: () => { setLeaveError(null); setLeaveOpen(true); }` | sheet setLeaveOpen(true) |  |
 | `app/league-settings.tsx:454` | SegmentedControl | onChange | `inline: (v) => setPickSeconds(Number(v))` | state setPickSeconds |  |
 | `app/league-settings.tsx:466` | SettingRow | onPress | `inline: isLocked \|\| dateLocked ? undefined : () => { setDateError(nu` | sheet setShowDatePicker(true) | `isLocked \|\| dateLocked` |
@@ -249,8 +249,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/NoLeagueState.tsx:37` | PhasePlaceholder | onSecondaryAction | `inline: () => router.push('/join-league')` | route push('/join-league') |  |
 | `components/shell/NoLeagueState.tsx:52` | PhasePlaceholder | onAction | `onRefresh` | prop onRefresh (the caller's) |  |
 | `components/shell/PasswordReveal.tsx:25` | Pressable | onPress | `reveal.toggle` | prop reveal.toggle |  |
-| `components/shell/PhasePlaceholder.tsx:58` | EmptyState | onAction | `onAction` | prop onAction (the caller's) |  |
-| `components/shell/PhasePlaceholder.tsx:60` | EmptyState | onSecondaryAction | `onSecondaryAction` | prop onSecondaryAction (the caller's) |  |
+| `components/shell/PhasePlaceholder.tsx:59` | EmptyState | onAction | `onAction` | prop onAction (the caller's) |  |
+| `components/shell/PhasePlaceholder.tsx:61` | EmptyState | onSecondaryAction | `onSecondaryAction` | prop onSecondaryAction (the caller's) |  |
 | `components/shell/ProfileView.tsx:73` | Row | onPress | `onCrests` | prop onCrests (the caller's) |  |
 | `components/shell/ProfileView.tsx:77` | Row | onPress | `onUsername` | prop onUsername (the caller's) |  |
 | `components/shell/ProfileView.tsx:81` | Row | onPress | `onChangePassword` | prop onChangePassword (the caller's) |  |

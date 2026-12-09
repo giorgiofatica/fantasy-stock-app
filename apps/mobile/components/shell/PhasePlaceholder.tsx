@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ReactNode, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { space } from '@/constants/tokens';
 import { EmptyState, type EmptyStateIconProps } from '@/components/sp/EmptyState';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
+import { waitingSpinnerDelayMs } from '@/lib/invite/waitingSpinner';
 
 // Phase 3b-1 — the honest placeholder for a tab whose real screen belongs to
 // a later phase (spec row 16: Matchup → 3c, League → 3c, Portfolio → 3e,
@@ -67,6 +68,7 @@ export function PhasePlaceholder({
     return (
       <View style={[styles.screen, { backgroundColor: colors.bg }]}>
         <ShellHeader title={title} showAvatar />
+        <WaitingSpinner />
       </View>
     );
   }
@@ -82,7 +84,31 @@ export function PhasePlaceholder({
   );
 }
 
+/** The header-only state's spinner: nothing at first, then (after lib/invite/waitingSpinner.ts's delay) the app's centred spinner, no
+ * words. It mounts with the header-only state and unmounts with it, so it is gone the moment the invite sheet or "You're in" takes over. */
+function WaitingSpinner() {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const delay = waitingSpinnerDelayMs(0);
+    if (delay === null) return;
+    const id = setTimeout(() => setShown(true), delay);
+    return () => clearTimeout(id);
+  }, []);
+  if (!shown) return null;
+  return (
+    <View style={styles.waiting} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <ActivityIndicator />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  waiting: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: space[10],
+  },
   screen: {
     flex: 1,
   },

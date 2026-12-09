@@ -2,22 +2,51 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "02ff75cafd2840ee161943d0030b4e9b6adb00a5",
-    "commitShort": "02ff75ca",
+    "commit": "cd717fe36431ae318cf65f4059840287c1ce19a1",
+    "commitShort": "cd717fe3",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/onboarding-finish-ws2",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-09T10:29:42Z",
-    "sourceHash": "sha256:4fc2d6b55c91abf64e85d9d3b7346f54c0002e12be14f484e4628741ac8f2f48",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/app/join-league.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/PhasePlaceholder.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/invite/joinRowsMotion.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/invite/waitingSpinner.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/shell/announceNotice.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/ws2-followups.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-09T11:08:19Z",
+    "sourceHash": "sha256:ff69e76b8b24cdd0ae710bf73d2a6b009988c6f74974f985cfbd133d412b3176",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 1,
-    "ageDays": 0,
+    "ageHours": 1.7,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",
@@ -28737,7 +28766,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:108"
+        "apps/mobile/app/join-league.tsx:110"
       ]
     },
     {
@@ -28749,7 +28778,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:97"
+        "apps/mobile/app/join-league.tsx:99"
       ]
     },
     {
@@ -30618,7 +30647,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:97"
+            "apps/mobile/app/join-league.tsx:99"
           ]
         },
         {
@@ -30634,7 +30663,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:108"
+            "apps/mobile/app/join-league.tsx:110"
           ]
         },
         {
@@ -32981,8 +33010,8 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:108 -> join-league",
-      "apps/mobile/app/join-league.tsx:97 -> preview-league",
+      "apps/mobile/app/join-league.tsx:110 -> join-league",
+      "apps/mobile/app/join-league.tsx:99 -> preview-league",
       "apps/mobile/app/league-settings.tsx:305 -> draft-control (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
