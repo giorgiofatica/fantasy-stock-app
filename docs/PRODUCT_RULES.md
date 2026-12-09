@@ -2950,6 +2950,26 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     - NOT DECIDED: what the three cards become, whether their titles stay, and whether
       the redo is in build 18. The Design Lead draws directions, judged moving and at his
       text size; the Planner brings them to him with the build question as one ask.
+      **[SINCE, the same day: decided, see the next point.]**
+  - **The three cards become "One line" (B), in build 18** (2026-12-09, typed in the
+    Planner's chat on the Design Lead's board `#call-intro-cards`, shown as a video of
+    both directions moving side by side and a picture of each card at rest: A · Stage,
+    B · One line, or neither). His words: "B, put it in build 18".
+    - B: one chart line runs through all three cards. On the first it draws across the
+      screen with a stock's ticker at its head; on the second it splits into two lines,
+      you and a friend; on the third the two race to Friday's close, a chequered finish
+      line, where yours ends higher and gets a "W".
+    - Not picked: A · Stage (stock cards dealt like a hand, two heads with "VS" between
+      them, a number that rolls up).
+    - New mark, shown to him on the board: the "W" badge. "VS" belonged to A and is not
+      used.
+    - The three titles on the board were today's ("Fantasy football, but with stocks." /
+      "Draft real stocks. Face one friend each week." / "Best performance by Friday's
+      close wins."), and the last button read "Next". He asked for no change to them.
+    - This replaces the 2026-10-14 scenes (B, the real screens). What stands is
+      unchanged: cold install only, Skip remembered, "How it works" in Profile.
+    - The Design Lead and the Planner recommended B. Build note:
+      `docs/plans/2026-11-25-onboarding-finish-and-feel.md`, Part 4.
 - **Email confirmation:** "Apple and Google sign-ins are already verified, but if you just do
   email and password, you have to confirm your email. I think that way we can block fake
   addresses. I think it's still good for security's sake." The confirmation link must bring an
