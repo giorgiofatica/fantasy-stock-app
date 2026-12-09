@@ -185,18 +185,58 @@ Deno.test('Home with the Monday close unread never lets an older bar stand in fo
   assertEquals(hero.today, null);
 });
 
-Deno.test('Home on a day with no session (a Saturday on the longer hours): no today and no second figure', () => {
-  // Bars for the Friday just closed and the day before, so the figures COULD be drawn: only the missing session stops them.
-  const bars = { AAPL: [{ date: '2026-12-10', close: 101 }, { date: '2026-12-11', close: 103 }] };
-  const hero = buildHomeViewModel({ ...homeInput(at('2026-12-12', '12:00')), bars } as never).hero!;
+// A day with no session (Giorgio, 2026-12-09): no figures on Saturday, and on Sunday until the week's window opens; once it is OPEN
+// (Pacific Sunday 6:00 PM, 9:00 PM New York, on the longer hours) "since the close" ALONE, counting from Friday's close, and no "today".
+const barsFriSat = { AAPL: [{ date: '2026-12-03', close: 99 }, { date: FRI, close: 100 }] };
+const homeAt = (now: Date) => buildHomeViewModel({ ...homeInput(now), bars: barsFriSat } as never).hero!;
+
+Deno.test('Saturday on the longer hours: no figures, though the bars could price them', () => {
+  for (const t of ['00:30', '12:00', '23:30']) {
+    const hero = homeAt(at('2026-12-05', t));
+    assertEquals([hero.today, hero.sinceClose], [null, null], t);
+  }
+});
+
+Deno.test('Sunday before the window opens (9:00 PM New York): no figures', () => {
+  for (const t of ['00:00', '12:00', '20:59']) {
+    const hero = homeAt(at('2026-12-06', t));
+    assertEquals([hero.today, hero.sinceClose], [null, null], t);
+  }
+});
+
+Deno.test('Sunday once the window is open: since the close alone, from Friday\'s close, and no today', () => {
+  for (const t of ['21:00', '22:00', '23:59']) {
+    const hero = homeAt(at('2026-12-06', t));
+    assertEquals(hero.today, null, `${t}: no today`);
+    assertEquals(hero.sinceClose, 10 * (112 - 100), `${t}: live against Friday's close`);
+  }
+});
+
+Deno.test('the same Sunday evening on a London clock is Monday there: the same figure (the market\'s day, not the phone\'s)', () => {
+  // 22:00 New York Sunday = 3:00 AM Monday in London = 7:00 PM Sunday in Pacific. The view model never reads the phone zone.
+  const hero = homeAt(new Date('2026-12-07T03:00:00Z'));
+  assertEquals([hero.today, hero.sinceClose], [null, 120]);
+});
+
+Deno.test('on today\'s hours a weekend has no figures at all: there is no window past the session', () => {
+  const hero = buildHomeViewModel({ ...homeInput(at('2026-12-06', '22:00'), regular), bars: barsFriSat } as never).hero!;
   assertEquals([hero.today, hero.sinceClose], [null, null]);
 });
 
-Deno.test('the second figure is never spoken or drawn without today', () => {
-  assertEquals(heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', null, null, '+$8.40'), 'Your team, $1,000.00. +$5.00, +0.50% season gain.');
+Deno.test('the window\'s own edge: open from the first instant, not a minute before', () => {
+  const mode = (t: string) => closeMode(at('2026-12-06', t), extended)?.windowOpen;
+  assertEquals(mode('20:59'), false);
+  assertEquals(mode('21:00'), true);
+});
+
+Deno.test('the second figure is spoken after today, or alone when there is no today', () => {
+  assertEquals(heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', null, null, '+$8.40'), 'Your team, $1,000.00. +$5.00, +0.50% season gain. +$8.40 since the close.');
   assertEquals(
     heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', '+$96.10', null, '+$8.40'),
     'Your team, $1,000.00. +$5.00, +0.50% season gain. +$96.10 today. +$8.40 since the close.',
   );
-  assert(Deno.readTextFileSync(new URL('../components/home/HomeHero.tsx', import.meta.url)).includes('const sinceText = today != null && sinceClose != null'));
+  assertEquals(heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', '+$96.10', null, null), 'Your team, $1,000.00. +$5.00, +0.50% season gain. +$96.10 today.');
+  const hero = Deno.readTextFileSync(new URL('../components/home/HomeHero.tsx', import.meta.url));
+  assert(hero.includes('const sinceText = sinceClose != null'), 'the amount is drawn whenever the view model has one');
+  assert(!hero.includes('today != null && sinceClose != null'));
 });

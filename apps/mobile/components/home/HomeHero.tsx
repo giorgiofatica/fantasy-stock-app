@@ -116,7 +116,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
   const gainDollarsText = formatMoney(seasonGainDollars, { sign: 'always' });
   const gainPctText = formatPercent(seasonGainPct, { sign: 'always' });
   const todayText = today != null ? formatMoney(today, { sign: 'always' }) : null;
-  const sinceText = today != null && sinceClose != null ? formatMoney(sinceClose, { sign: 'always' }) : null;
+  const sinceText = sinceClose != null ? formatMoney(sinceClose, { sign: 'always' }) : null;
   const sinceColor = sinceClose == null ? colors.text2 : isZeroMoney(sinceClose) ? colors.zero : sinceClose > 0 ? colors.gain : colors.loss;
   // The amount keeps its first word ("+$8.40 since"); the rest ("the close") may wrap, as on the board.
   const [sinceFirst, ...sinceRest] = HERO_SINCE_CLOSE_LABEL.split(' ');
@@ -213,6 +213,19 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                 ) : (
                   <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
                 )}
+              </>
+            ) : sinceText ? (
+              <>
+                {/* A day with no session once the week's window is open: "since the close" alone, no "today". */}
+                <View style={[styles.unit, { columnGap: gap }]}>
+                  <Text variant="callout" tone="secondary">{HERO_SEASON_GAIN_LABEL}</Text>
+                  <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
+                </View>
+                <View style={[styles.unit, { columnGap: gap }]}>
+                  <RollingMoney text={sinceText} size="callout" color={sinceColor} rollKey={leagueId} fontWeight="700" />
+                  <Text variant="callout" tone="secondary">{sinceFirst}</Text>
+                </View>
+                {sinceRest.length ? <Text variant="callout" tone="secondary">{sinceRest.join(' ')}</Text> : null}
               </>
             ) : (
               <Text variant="callout" tone="secondary">{HERO_SEASON_GAIN_LABEL}</Text>

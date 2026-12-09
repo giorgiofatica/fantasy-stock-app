@@ -11,6 +11,7 @@ import { refusalCopy } from '../lib/money/refusals.ts';
 import { stockSheetModel, type StockSheetInput } from '../lib/money/stockSheetModel.ts';
 
 const CLOSES = [{ date: '2026-12-08', close: 211.4 }, { date: '2026-12-07', close: 208.1 }];
+const SAME_DAY = new Date('2026-12-08T22:00:00Z'); // 2:00 PM PT, the day of the 12:58 PM PT trade
 const reply = (over: Record<string, unknown> = {}) => ({ symbol: 'WDFC', price: 241.3, source: 'delayed_sip', state: 'waiting', as_of: '2026-12-08T20:58:00Z', closes: CLOSES, tradable: false, ...over });
 
 Deno.test('a reply without the new fields is read as today: no state, nothing inferred from a price', () => {
@@ -51,12 +52,12 @@ Deno.test('as_of must be an instant; closes are read newest first, whole or not 
 
 Deno.test('"Last trade 12:58 PM PT": only a waiting stock, only with a readable time, in the phone zone', () => {
   const waiting = parseQuoteFields(reply({ as_of: '2026-12-08T20:58:00Z' }));
-  assertEquals(lastTradeLine(waiting, 'America/Los_Angeles'), 'Last trade 12:58 PM PT');
-  assertEquals(lastTradeLine(waiting, 'Europe/London'), 'Last trade 8:58 PM GMT');
-  assertEquals(lastTradeLine(parseQuoteFields(reply({ state: 'from_quotes' })), 'America/Los_Angeles'), null, 'a price from quotes gets no label');
-  assertEquals(lastTradeLine(parseQuoteFields(reply({ state: 'live_trade' })), 'America/Los_Angeles'), null);
-  assertEquals(lastTradeLine(parseQuoteFields(reply({ as_of: 'soon' })), 'America/Los_Angeles'), null, 'no time, no line: never a typed one');
-  assertEquals(lastTradeLine(null, 'America/Los_Angeles'), null, 'a reply without the fields draws none');
+  assertEquals(lastTradeLine(waiting, 'America/Los_Angeles', SAME_DAY), 'Last trade 12:58 PM PT');
+  assertEquals(lastTradeLine(waiting, 'Europe/London', SAME_DAY), 'Last trade 8:58 PM GMT');
+  assertEquals(lastTradeLine(parseQuoteFields(reply({ state: 'from_quotes' })), 'America/Los_Angeles', SAME_DAY), null, 'a price from quotes gets no label');
+  assertEquals(lastTradeLine(parseQuoteFields(reply({ state: 'live_trade' })), 'America/Los_Angeles', SAME_DAY), null);
+  assertEquals(lastTradeLine(parseQuoteFields(reply({ as_of: 'soon' })), 'America/Los_Angeles', SAME_DAY), null, 'no time, no line: never a typed one');
+  assertEquals(lastTradeLine(null, 'America/Los_Angeles', SAME_DAY), null, 'a reply without the fields draws none');
 });
 
 Deno.test('the approved words, to the letter', () => {
@@ -114,6 +115,79 @@ Deno.test('wiring: the sheet reads the fields from ticker-quotes and draws the l
   assert(data.includes('parseQuoteFields(data)'), 'the single quote reply is parsed once, here');
   const body = src('components/money/StockSheetBody.tsx');
   assert(body.includes('waiting: data.quote?.state === \'waiting\''), 'the model is told only what the reply said');
-  assert(body.includes('lastTradeLine(data.quote, zone)'), 'the time is the reply\'s, in the phone zone');
+  assert(body.includes('lastTradeLine(data.quote, zone, seasonNow)'), 'the time is the reply\'s, in the phone zone');
   assert(!/Last trade \d/.test(body), 'no typed time');
+});
+
+// ── "Last trade" by age, in the phone's zone (Giorgio's pick, 2026-12-09) ─────────────────────────────────────────────────────────
+const PT = 'America/Los_Angeles';
+const trade = (asOf: string) => parseQuoteFields(reply({ as_of: asOf }));
+const line = (asOf: string, zone: string, now: string) => lastTradeLine(trade(asOf), zone, new Date(now));
+
+Deno.test('Last trade: the same day is the time; the last six days add the weekday; older is the date, no time', () => {
+  const asOf = '2026-12-08T20:58:00Z'; // Tue 12:58 PM PT
+  assertEquals(line(asOf, PT, '2026-12-08T22:00:00Z'), 'Last trade 12:58 PM PT');
+  assertEquals(line(asOf, PT, '2026-12-09T22:00:00Z'), 'Last trade Tue 12:58 PM PT', 'yesterday');
+  assertEquals(line(asOf, PT, '2026-12-14T22:00:00Z'), 'Last trade Tue 12:58 PM PT', 'six days on');
+  assertEquals(line(asOf, PT, '2026-12-15T22:00:00Z'), 'Last trade Tue, Dec 8', 'seven days on: the Claims report\'s date form');
+});
+
+Deno.test('Last trade: the age is counted in calendar days in the phone zone, not in hours', () => {
+  const asOf = '2026-12-08T20:58:00Z'; // Tue Dec 8, 12:58 PM PT
+  assertEquals(line(asOf, PT, '2026-12-15T07:59:00Z'), 'Last trade Tue 12:58 PM PT', 'Mon Dec 14, 11:59 PM PT: six days');
+  assertEquals(line(asOf, PT, '2026-12-15T08:01:00Z'), 'Last trade Tue, Dec 8', 'Tue Dec 15, 12:01 AM PT: seven days, though only 6 d 11 h later');
+});
+
+Deno.test('Last trade: midnight in the phone zone ends "the same day"', () => {
+  assertEquals(line('2026-12-09T07:59:00Z', PT, '2026-12-09T08:01:00Z'), 'Last trade Tue 11:59 PM PT', 'a minute before midnight, two minutes ago');
+  assertEquals(line('2026-12-09T08:00:00Z', PT, '2026-12-09T08:01:00Z'), 'Last trade 12:00 AM PT', 'exactly midnight is the new day');
+});
+
+Deno.test('Last trade: a London phone counts London\'s days and prints London\'s time', () => {
+  // The same two instants: Tue 3:30 PM and 4:30 PM in Pacific (one day), Tue 11:30 PM and Wed 12:30 AM in London (two days).
+  assertEquals(line('2026-12-08T23:30:00Z', PT, '2026-12-09T00:30:00Z'), 'Last trade 3:30 PM PT');
+  assertEquals(line('2026-12-08T23:30:00Z', 'Europe/London', '2026-12-09T00:30:00Z'), 'Last trade Tue 11:30 PM GMT');
+  // An old trade is named by the phone's own date: Mon Nov 30 in Pacific is already Tue Dec 1 in London.
+  assertEquals(line('2026-12-01T03:00:00Z', PT, '2026-12-09T22:00:00Z'), 'Last trade Mon, Nov 30');
+  assertEquals(line('2026-12-01T03:00:00Z', 'Europe/London', '2026-12-09T22:00:00Z'), 'Last trade Tue, Dec 1');
+});
+
+Deno.test('Last trade: a time ahead of the clock, or a clock that cannot be read, draws the time alone', () => {
+  assertEquals(line('2026-12-08T20:58:00Z', PT, '2026-12-08T20:00:00Z'), 'Last trade 12:58 PM PT', 'skew: the trade is a little in the future');
+  assertEquals(lastTradeLine(trade('2026-12-08T20:58:00Z'), PT, new Date(NaN)), 'Last trade 12:58 PM PT');
+});
+
+// ── One reason only (Design Lead, 2026-12-09): the waiting sheet keeps exactly two grey lines in two places ───────────────────────────
+Deno.test('the sheet: a waiting stock carries ONE reason under the button, whatever else is true, and never the market note beside it', () => {
+  const grid: Partial<StockSheetInput>[] = [
+    {},
+    { held: { quantity: 2 } },
+    { gate: { open: false, opensLabel: 'Sun 6:00 PM PT' }, lastCloseLabel: 'Fri 1:00 PM PT' },
+    { gate: { open: false }, lastCloseLabel: 'Fri 1:00 PM PT' },
+    { gate: { open: true, preDraft: true }, lastCloseLabel: 'Fri 1:00 PM PT' },
+    { owner: { kind: 'other', name: 'Ana', isBot: false } },
+    { rosterFull: true },
+    { noProceeds: true },
+    { notDraftable: true },
+    { budgetLeft: 10 },
+    { held: { quantity: 2 }, budgetLeft: 10, rosterFull: true },
+  ];
+  for (const over of grid) {
+    const m = stockSheetModel({ ...BASE, waiting: true, ...over });
+    for (const [name, reason] of [['buy', m.buy.reason], ['sell', m.sell.reason]] as const) {
+      const waits = reason !== null && /waits for a live price/.test(reason);
+      assert(!waits || !/budget|owns|full|invested|held|closed|opens/i.test(reason), `${name}: "${reason}" mixes the waiting line with another reason`);
+    }
+    assertEquals(m.marketNote, null, `a waiting stock draws no market note beside its reason (${JSON.stringify(over)})`);
+  }
+  // Not waiting: the market note is as it was.
+  assertEquals(stockSheetModel({ ...BASE, gate: { open: false, opensLabel: 'Mon 6:30 AM PT' }, lastCloseLabel: 'Fri 1:00 PM PT' }).marketNote, 'Prices show Fri 1:00 PM PT.');
+});
+
+Deno.test('the sheet: the two lines never repeat each other, and each is drawn in one place only', () => {
+  assert(!/waits/i.test(lastTradeLine(parseQuoteFields(reply()), 'America/Los_Angeles', SAME_DAY)!));
+  assert(!/last trade/i.test(waitLine('buy')) && !/last trade/i.test(waitLine('sell')));
+  const body = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
+  assertEquals(body.match(/\{lastTrade \?/g)?.length, 1, 'the time is drawn once, under the price');
+  assertEquals(body.match(/action\.reason \?/g)?.length, 2, 'the reason: once beside Claim, once under Review, never both (they are exclusive branches)');
 });

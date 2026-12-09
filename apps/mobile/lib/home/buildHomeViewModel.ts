@@ -476,7 +476,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   })();
   // On the longer hours, between a regular close and the next open, "today" is fixed at that close and a second figure counts from it
   // (sinceClose.ts); in a regular session, and on today's hours, there is only the one "today", as before.
-  const mode = isTradingDay ? closeMode(now, marketCalendar) : null;
+  // On a day with no session (a weekend, a holiday): no figures until the week's window is open; once it is, "since the close" alone
+  // (no "today": there was no session today), counting from the last close (Giorgio, 2026-12-09).
+  const rawMode = closeMode(now, marketCalendar);
+  const mode = rawMode && (isTradingDay || rawMode.windowOpen) ? rawMode : null;
   let today: TodayChangeResult;
   let sinceClose: number | null = null;
   if (mode) {
@@ -488,7 +491,9 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
       closeOn: (sym, date) => barCloseOn(bars, sym, date),
       closeBefore: (sym, date) => barCloseBefore(bars, sym, date),
     });
-    today = { total: figures.today.total, unpriced: [...new Set([...figures.today.unpriced, ...figures.since.unpriced])] };
+    today = isTradingDay
+      ? { total: figures.today.total, unpriced: [...new Set([...figures.today.unpriced, ...figures.since.unpriced])] }
+      : { total: null, unpriced: figures.since.unpriced };
     sinceClose = figures.since.total;
   } else {
     today = todayChange(positionsBeforeToday, todaysTrades, quote, (sym) => prevCloseFor(bars, sym, now), isTradingDay);

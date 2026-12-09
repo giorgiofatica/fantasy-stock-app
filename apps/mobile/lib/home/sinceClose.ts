@@ -24,6 +24,9 @@ export interface CloseMode {
   /** The close before it (the day's own "today" counts from there); null when the calendar has no earlier session. */
   previousCloseAt: string | null;
   previousCloseDate: string | null;
+  /** True once the next session's window has opened: the longer hours' trading before the regular open. On a day with no session this is
+   * what lets "since the close" show (alone); before it, a no-session day has no figures. */
+  windowOpen: boolean;
 }
 
 interface Regular {
@@ -70,6 +73,7 @@ export function closeMode(now: Date, sessions: readonly MarketCalendarSession[])
     closeDate: days[last].date,
     previousCloseAt: before?.closeIso ?? null,
     previousCloseDate: before?.date ?? null,
+    windowOpen: Date.parse(opensAt) <= t,
   };
 }
 

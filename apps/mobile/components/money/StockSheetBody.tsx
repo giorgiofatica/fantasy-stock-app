@@ -666,7 +666,7 @@ export function StockSheetBody({
   const action = selected === 'buy' ? model.buy : model.sell;
   const canReview = selected === 'sell' ? model.sell.enabled : model.buy.enabled;
   const reviewLabel = selected === 'sell' ? COPY.reviewSell : COPY.reviewBuy;
-  const lastTrade = lastTradeLine(data.quote, zone);
+  const lastTrade = lastTradeLine(data.quote, zone, seasonNow);
   const ownerLine = `${model.ownershipLine}${model.ownerBadge ? ` · ${model.ownerBadge}` : ''}`;
   // The pre-review blocks that get the warn panel (the board: owned by another manager; W4:
   // over the budget, a full roster). Every other reason is the caption beside the button.

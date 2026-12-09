@@ -186,7 +186,8 @@ export function stockSheetModel(input: StockSheetInput): StockSheetModel {
   }
 
   // (Not for a season that is over: the market may be open, and the note would say the prices are old.)
-  const marketNote = !input.gate.open && !input.gate.seasonOver && !preDraft && input.lastCloseLabel ? COPY.pricesShowClose(input.lastCloseLabel) : null;
+  // (Nor for a waiting stock: its sheet keeps exactly two grey lines, the last trade under the price and one reason under the button, Design Lead 2026-12-09.)
+  const marketNote = !input.gate.open && !input.gate.seasonOver && !preDraft && !waiting && input.lastCloseLabel ? COPY.pricesShowClose(input.lastCloseLabel) : null;
 
   const todayChange =
     priced && input.prevClose !== null && input.prevClose > 0

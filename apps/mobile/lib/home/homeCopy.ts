@@ -423,7 +423,7 @@ export function heroAccessibilityLabel(
     `${gainSpoken} ${HERO_SEASON_GAIN_LABEL}.`,
   ];
   if (todayText) parts.push(`${todayText} ${HERO_TODAY_LABEL}.`);
-  if (todayText && sinceText) parts.push(`${sinceText} ${HERO_SINCE_CLOSE_LABEL}.`);
+  if (sinceText) parts.push(`${sinceText} ${HERO_SINCE_CLOSE_LABEL}.`);
   if (caption) parts.push(caption);
   return parts.join(' ');
 }

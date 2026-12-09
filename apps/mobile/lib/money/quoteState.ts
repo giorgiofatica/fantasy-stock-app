@@ -7,7 +7,8 @@
  * carries them (the server does not send them yet; PRODUCT_RULES, Trading, 2026-12-07).
  */
 import { COPY } from './moneyCopy';
-import { formatLocalTime } from '../time/localTime';
+import { dayLabel } from '../activity/activity';
+import { formatLocalTime, localIsoDate } from '../time/localTime';
 
 export type QuoteState = 'live_trade' | 'from_quotes' | 'waiting';
 
@@ -55,10 +56,25 @@ export function parseQuoteFields(body: unknown): QuoteFields | null {
   return { state, asOf, closes: parseCloses(d.closes), tradable };
 }
 
-/** "Last trade 12:58 PM PT" under the price of a WAITING stock, in the phone's zone. Null for any other state or an unreadable time. */
-export function lastTradeLine(fields: QuoteFields | null, zone: string): string | null {
+const DAY_MS = 86_400_000;
+const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
+
+/**
+ * "Last trade ..." under the price of a WAITING stock, by how old the trade is, counted in calendar days in the phone's zone
+ * (Giorgio, 2026-12-09): the same day is the time ("Last trade 12:58 PM PT"); the last six days add the weekday ("Last trade Fri
+ * 12:58 PM PT", the app's own day-and-time form); older is the date alone ("Last trade Mon, Nov 30", the Claims report's form).
+ * A trade ahead of the clock, or a clock that cannot be read, draws the time alone. Null for any other state or an unreadable time.
+ */
+export function lastTradeLine(fields: QuoteFields | null, zone: string, now: Date): string | null {
   if (!fields || fields.state !== 'waiting' || !fields.asOf) return null;
-  const time = formatLocalTime(fields.asOf, zone);
+  const tradeDay = localIsoDate(fields.asOf, zone);
+  const today = localIsoDate(now, zone);
+  const age = tradeDay && today ? dayNumber(today) - dayNumber(tradeDay) : 0;
+  if (age >= 7) {
+    const date = tradeDay ? dayLabel(tradeDay) : null;
+    if (date) return COPY.lastTrade(date);
+  }
+  const time = formatLocalTime(fields.asOf, zone, { weekday: age >= 1 });
   return time ? COPY.lastTrade(time) : null;
 }
 
