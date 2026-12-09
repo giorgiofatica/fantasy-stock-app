@@ -252,18 +252,17 @@ function CrossfadePager({ index, setIndex, onFinish, fit }: PagerProps) {
             </Text>
           </Animated.View>
         </GestureDetector>
-        {/* Measuring only: the other lines, invisible and out of the way, so the scene's room is the same on every card. */}
-        {hidden
-          .filter(({ i }) => i !== index)
-          .map(({ line, i }) => (
-            <View key={line} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.measure, { width }]}>
-              <View style={styles.measureLine} onLayout={(e) => fit.onTitleLayout(i, e.nativeEvent.layout.height)}>
-                <Text variant="display" numberOfLines={0}>
-                  {line}
-                </Text>
-              </View>
+        {/* Measuring only: EVERY line (the shown one too), invisible and out of the way, so the scene's room is the same on every card
+            and counts the tallest line even when that is the card on screen. */}
+        {hidden.map(({ line, i }) => (
+          <View key={line} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.measure, { width }]}>
+            <View style={styles.measureLine} onLayout={(e) => fit.onTitleLayout(i, e.nativeEvent.layout.height)}>
+              <Text variant="display" numberOfLines={0}>
+                {line}
+              </Text>
             </View>
-          ))}
+          </View>
+        ))}
       </View>
       <Footer index={index} progress={dots} width={width} onNext={() => go(index + 1)} />
     </>

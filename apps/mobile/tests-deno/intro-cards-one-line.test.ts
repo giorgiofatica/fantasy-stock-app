@@ -393,3 +393,9 @@ Deno.test('How it works draws the same scene at each card\'s finished frame, in 
   const h = Number(/height: (\d+) \} as const/.exec(sheet)![1]);
   assert(h >= 96 && Math.round((SCENE_W * h) / SCENE_H) <= 120, 'one card\'s screen fits the thumbnail');
 });
+
+Deno.test('Reduce Motion pager: every line is measured, the card on screen too (Copilot on #711)', () => {
+  const s = src('components/shell/onboarding/OnboardingPager.tsx');
+  assert(s.includes('{hidden.map(({ line, i }) => ('), 'all three lines are laid out hidden to report their height');
+  assertFalse(s.includes('i !== index'), 'the shown card is not left out, or a tall shown line would get too little room');
+});
