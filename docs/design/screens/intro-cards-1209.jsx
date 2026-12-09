@@ -24,9 +24,19 @@
 //   cubic-bezier(.3,.7,.2,1). Never a timer on the phone.
 // - The lines: YOU (var(--c-you), a soft blurred glow under it) and FRIEND (var(--c-opp)), the paths YOU/FRIEND below. After a
 //   card lands, each line draws on to its share for that card over 1.9 s: YOU 30% / 64% / 100%, FRIEND 0% / 40% / 100%
-//   (FRIEND starts where YOU is at the end of card 1). A head rides each line's tip: card 1 an "NVDA" chip that turns into
+//   (FRIEND leaves YOUR line at x 460, which YOU reaches during card 2, between its 30% and 64% stops: the split happens on card 2, as drawn). A head rides each line's tip: card 1 an "NVDA" chip that turns into
 //   your initials disc on card 2; the friend's disc appears on card 2. Head positions come from a precomputed table of
 //   points along each path (no runtime path measuring, no new library: Reanimated + react-native-svg animatedProps).
+// - CORRECTION (DL gate, 2026-12-09, from the first build's recording; rules over the timers above and over the board's own
+//   animation): panning one full screen per card carries YOUR head off the left at every page turn, so card 2 opened on an
+//   empty pitch with the friend's disc alone at the split, before your line reached it. The idea of B is ONE line the camera
+//   follows. So the scene is a function of one number, the pager position s (0 = card 1, 1 = card 2, 2 = card 3):
+//   YOU's drawn share d(s) runs 30% -> 64% -> 100% (linear between cards on path length); the camera keeps YOUR head at the
+//   screen x it has at the end of card 1 (camera(s) = headX(d(s)) - headX(30%), which lands near 2 screens at s = 2);
+//   FRIEND stays hidden until YOUR head passes the split (x 460), then its disc scales in AT the split and its line peels
+//   away behind it, reaching 40% at s = 1 and 100% at s = 2. A swipe scrubs s with the finger; Next runs s to the next
+//   card over 0.75 s; going back runs it back (so a card always shows its finished frame). Only card 1's first arrival
+//   draws on a timer (0 -> 30%, 1.9 s). The finish (ring, W, dim) plays when s lands on 2 and clears if it leaves.
 // - Card 3: both reach the chequered line at Friday's close (x 1104). Your head gets a ring burst (1 s, to 2.6x, fading)
 //   and the "W" badge pops (0.5 s, overshoot to 1.15x); the friend dims to 40% over 0.5 s on a solid disc so no line shows
 //   through it. "W" is the one new mark; "VS" is not used.
