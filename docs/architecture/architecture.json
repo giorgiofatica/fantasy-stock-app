@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7b5c5fad6fbf6101b9fd2dd54cdb47fe0c7e687f",
-    "commitShort": "7b5c5fad",
+    "commit": "2e281630511709156e4fb988a315e68bbda31f97",
+    "commitShort": "2e281630",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/local-time-w2",
+    "branch": "orch/pr703-fix",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T10:07:50Z",
-    "sourceHash": "sha256:010ca4059b3a930cda9b8343a926b4fa221e9fde47bf219d38f75f9d7db2b7d8",
+    "timestamp": "2026-12-09T10:58:13Z",
+    "sourceHash": "sha256:29b701029ed824db4478a1652397ea508ca6fc938b96525f8b1777b4787c7d29",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 0.7,
-    "ageDays": 0,
+    "ageHours": 1.5,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",
@@ -16277,7 +16277,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('draft_notice_context')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:216"
+        "supabase/functions/draft-order-notify/run.ts:217"
       ]
     },
     {
@@ -16289,7 +16289,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('finalize_due_draft_orders')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:103"
+        "supabase/functions/draft-order-notify/run.ts:104"
       ]
     },
     {
@@ -16301,7 +16301,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('open_due_draft_rooms')",
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:99"
+        "supabase/functions/draft-order-notify/run.ts:100"
       ]
     },
     {
@@ -16316,7 +16316,7 @@
         "id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:174"
+        "supabase/functions/draft-order-notify/run.ts:175"
       ]
     },
     {
@@ -16331,7 +16331,7 @@
         "user_id, hidden_at, deleted_at"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:193"
+        "supabase/functions/draft-order-notify/run.ts:194"
       ]
     },
     {
@@ -16346,7 +16346,7 @@
         "id, league_id, user_id, kind, created_at, subject_user_id, detail, push_status, push_attempts"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:109"
+        "supabase/functions/draft-order-notify/run.ts:110"
       ]
     },
     {
@@ -16359,8 +16359,8 @@
       "payload": ".from('league_notifications').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:243",
-        "supabase/functions/draft-order-notify/run.ts:273"
+        "supabase/functions/draft-order-notify/run.ts:244",
+        "supabase/functions/draft-order-notify/run.ts:274"
       ]
     },
     {
@@ -16375,7 +16375,7 @@
         "name"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:130"
+        "supabase/functions/draft-order-notify/run.ts:131"
       ]
     },
     {
@@ -16405,7 +16405,7 @@
         "id, league_id, user_id, symbol, action, price"
       ],
       "callSites": [
-        "supabase/functions/draft-order-notify/run.ts:182"
+        "supabase/functions/draft-order-notify/run.ts:183"
       ]
     },
     {
@@ -33152,9 +33152,9 @@
       "supabase/functions/draft-control/index.ts:120 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:123 -> check_and_bump_rate_limit",
       "supabase/functions/draft-control/index.ts:332 -> confirm_league_roster",
-      "supabase/functions/draft-order-notify/run.ts:103 -> finalize_due_draft_orders",
-      "supabase/functions/draft-order-notify/run.ts:216 -> draft_notice_context",
-      "supabase/functions/draft-order-notify/run.ts:99 -> open_due_draft_rooms",
+      "supabase/functions/draft-order-notify/run.ts:100 -> open_due_draft_rooms",
+      "supabase/functions/draft-order-notify/run.ts:104 -> finalize_due_draft_orders",
+      "supabase/functions/draft-order-notify/run.ts:217 -> draft_notice_context",
       "supabase/functions/invite-preview/index.ts:39 -> invite_preview_lookup",
       "supabase/functions/join-league/index.ts:131 -> takeover_preview",
       "supabase/functions/join-league/index.ts:152 -> take_over_team",
@@ -33385,13 +33385,13 @@
       "supabase/functions/draft-control/index.ts:227 -> draft_postponements.select",
       "supabase/functions/draft-control/index.ts:363 -> league_members.insert",
       "supabase/functions/draft-order-notify/recipient-zone.ts:48 -> push_tokens.select",
-      "supabase/functions/draft-order-notify/run.ts:109 -> league_notifications.select",
-      "supabase/functions/draft-order-notify/run.ts:130 -> leagues.select",
-      "supabase/functions/draft-order-notify/run.ts:174 -> claims.select",
-      "supabase/functions/draft-order-notify/run.ts:182 -> trades.select",
-      "supabase/functions/draft-order-notify/run.ts:193 -> league_members.select",
-      "supabase/functions/draft-order-notify/run.ts:243 -> league_notifications.update",
-      "supabase/functions/draft-order-notify/run.ts:273 -> league_notifications.update",
+      "supabase/functions/draft-order-notify/run.ts:110 -> league_notifications.select",
+      "supabase/functions/draft-order-notify/run.ts:131 -> leagues.select",
+      "supabase/functions/draft-order-notify/run.ts:175 -> claims.select",
+      "supabase/functions/draft-order-notify/run.ts:183 -> trades.select",
+      "supabase/functions/draft-order-notify/run.ts:194 -> league_members.select",
+      "supabase/functions/draft-order-notify/run.ts:244 -> league_notifications.update",
+      "supabase/functions/draft-order-notify/run.ts:274 -> league_notifications.update",
       "supabase/functions/enrich-symbols/batch.ts:181 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:195 -> symbols.select",
       "supabase/functions/enrich-symbols/batch.ts:232 -> category_rules.select",
