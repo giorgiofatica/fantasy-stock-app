@@ -1,5 +1,8 @@
 -- commit_claims_run takes the league row (FOR KEY SHARE) FIRST, before any other lock.
 --
+-- PUSH ORDER: apply AFTER #705's 20261224000000_claims_run_check_and_move. `supabase db push` refuses a
+-- pending file older than the latest applied one, so pushing this first would strand 20261224000000.
+--
 -- Body: 20261212500000_claims_order_fixes.sql's commit_claims_run, copied byte for byte, plus ONE
 -- statement (and its comment), marked "20261225000000", right before the two advisory locks.
 -- The commit's lock order is now: the league row, 'claims-run:', 'waiver-order:', the pending
