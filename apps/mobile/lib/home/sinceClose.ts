@@ -94,6 +94,12 @@ export interface AfterCloseInput {
   trades: readonly LiveTrade[];
   /** The live price, null when unknown. */
   quote: (symbol: string) => number | null;
+  /**
+   * Whether the server calls this stock `waiting` (price spec, section 3). A waiting stock's `price` is its LAST trade, which can be
+   * hours old, so "since the close" never counts it: the stock is named in `unpriced`, like one with no price. Absent: no state is
+   * known and every quote counts, as before. "today" is unaffected: it is fixed at the official close and never reads a live price.
+   */
+  isWaiting?: (symbol: string) => boolean;
   /** The official close of the daily bar dated exactly `date`, or null: never an older bar standing in. */
   closeOn: (symbol: string, date: string) => number | null;
   /** The last official close strictly before `date`, or null. */
@@ -106,7 +112,8 @@ export interface AfterCloseInput {
  * no close or no price is named in `unpriced`, never counted as zero; when nothing could be priced the total is null.
  */
 export function afterCloseFigures(input: AfterCloseInput): { today: TodayChangeResult; since: TodayChangeResult } {
-  const { mode, drafts, trades, quote, closeOn, closeBefore } = input;
+  const { mode, drafts, trades, closeOn, closeBefore, isWaiting } = input;
+  const quote = isWaiting ? (symbol: string) => (isWaiting(symbol) ? null : input.quote(symbol)) : input.quote;
   const closeMs = Date.parse(mode.closeAt);
   const prevMs = mode.previousCloseAt ? Date.parse(mode.previousCloseAt) : null;
 

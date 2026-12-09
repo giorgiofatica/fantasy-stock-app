@@ -39,6 +39,7 @@ import { HOURS_KNOB } from '../market/hoursKnob';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { seatify } from '../game/seamAccountDeletion';
+import { parseQuoteStates, type QuoteState } from '../money/quoteState';
 import { crestifyFixture } from '../crests/devCrestFixture';
 import { applySeasonVariant, parseSeasonFixture, scheduleAhead, withServerResults } from './seasonFixture';
 import {
@@ -705,11 +706,16 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     ].filter((s) => s?.toUpperCase() !== 'SKIP')));
 
     let quotePrices: Record<string, number> = {};
+    // The batch's `states` (price spec section 3), when the server sends them: Home's "since the close" leaves a waiting stock out.
+    let quoteStates: Record<string, QuoteState> = {};
     if (symbols.length > 0) {
       const { data: quoteData, error: quoteError } = await supabase.functions.invoke('quote', { body: { symbols } });
       requestCount += 1;
       if (quoteError) console.warn('[home] quote failed', quoteError.message);
-      else quotePrices = quoteData?.prices ?? {};
+      else {
+        quotePrices = quoteData?.prices ?? {};
+        quoteStates = parseQuoteStates(quoteData?.states);
+      }
     }
 
     let bars: BarsBySymbol = {};
@@ -758,6 +764,7 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     const vm = buildHomeViewModel({
       now, meta, market: toMarketInfo(market), data,
       quote: (sym: string) => quotePrices[sym] ?? null,
+      quoteState: (sym: string) => quoteStates[sym] ?? null,
       bars, playoffRoundLabelForWeek, marketCalendar,
     });
 

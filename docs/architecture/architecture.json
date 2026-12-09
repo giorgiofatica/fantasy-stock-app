@@ -2,21 +2,46 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "27a442b1b511e05149ca5aeddf71ac86de2719f1",
-    "commitShort": "27a442b1",
+    "commit": "f9509953d45c38a89fd6264fc5c059d5cc6e7a49",
+    "commitShort": "f9509953",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/hours-ws4p2",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-09T17:58:42Z",
-    "sourceHash": "sha256:173656abd4f1dbf84507137e121383940e4b9226b80aef1d3c36c7b0ab999508",
+    "branch": "fix/home-since-close-waiting",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/buildHomeViewModel.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/sinceClose.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/home/useHomeLeague.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/quoteState.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/quote-state-hours.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/since-close-hours.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-09T18:31:00Z",
+    "sourceHash": "sha256:470492261dc31871f2608c0fa69b188ce446b3bf2be0c3a92d073b679e8d9121",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 8.5,
+    "ageHours": 9.1,
     "ageDays": 0.4,
     "staleAfterDays": 14,
     "stale": false,
@@ -29167,7 +29192,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:726"
+        "apps/mobile/lib/home/useHomeLeague.ts:732"
       ]
     },
     {
@@ -29179,7 +29204,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:709"
+        "apps/mobile/lib/home/useHomeLeague.ts:712"
       ]
     },
     {
@@ -29191,7 +29216,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:682"
+        "apps/mobile/lib/home/useHomeLeague.ts:683"
       ]
     },
     {
@@ -31674,7 +31699,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:709",
+            "apps/mobile/lib/home/useHomeLeague.ts:712",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -31738,7 +31763,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:726",
+            "apps/mobile/lib/home/useHomeLeague.ts:732",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -33758,8 +33783,8 @@
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:709 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:726 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:712 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:732 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -33833,7 +33858,7 @@
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:682 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:683 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",

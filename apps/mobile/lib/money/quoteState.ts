@@ -58,6 +58,19 @@ export function parseQuoteFields(body: unknown): QuoteFields | null {
   return { state, asOf, closes: parseCloses(d.closes), tradable };
 }
 
+/**
+ * The batch `quote`'s `states: { SYM: state }` (spec section 3) by symbol. A symbol whose value is not a recognised state is left out,
+ * and so is a body that is not a plain object (an older server sends none): a missing state is never read as `waiting` or as live.
+ */
+export function parseQuoteStates(raw: unknown): Record<string, QuoteState> {
+  const out: Record<string, QuoteState> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [sym, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string' && STATES.includes(v)) out[sym] = v as QuoteState;
+  }
+  return out;
+}
+
 const DAY_MS = 86_400_000;
 const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
 
