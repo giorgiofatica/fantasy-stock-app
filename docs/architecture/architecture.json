@@ -2,25 +2,25 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "afb62f481c1a7056466ddfbc63b197952ee5238b",
-    "commitShort": "afb62f48",
+    "commit": "b4f1b0160f36c6efc5bcd6694a3f66c13f2a150e",
+    "commitShort": "b4f1b016",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/rt-lock",
+    "branch": "chore/db-snapshot-1209b",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T19:50:02Z",
-    "sourceHash": "sha256:7a7102e70f2c14f221de97f5b063ec281c16117e67a7d95f25f1a84146dc944c",
+    "timestamp": "2026-12-09T21:13:18Z",
+    "sourceHash": "sha256:de8c79b953109287ff1b25b4f8721e1362b6e431778fae9eb4fd7d9e8bd4d3ca",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-09T18:00:06Z",
-    "ageHours": 1.8,
-    "ageDays": 0.1,
+    "capturedAt": "2026-12-09T21:12:31Z",
+    "ageHours": 0,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659",
+    "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
@@ -34530,6 +34530,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:54672c1316599a25cc0501579e0cdee99a7635287380ed0f493adc983dbe1659"
+    "dbSnapshot": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725"
   }
 }
