@@ -5,6 +5,12 @@
 // - At rest: no Cancel. One claim: no grip. Two or more: the grip at the right, as today.
 // - Swiped left: the row slides 88 pt and shows a red block with a trash mark and "Delete" (NEW word, his). A tap on it,
 //   or a full swipe, removes the claim at once, as Cancel does today; the rows below close up and renumber.
+// - Build (DL, under his 12-09 yes, "the trash icon needs to be centered and the whole operation needs to be formatted and
+//   work cleanly"): the red block is always exactly as wide as the row has moved (it grows from the right edge, it is never a
+//   fixed panel uncovered), full row height, its top and bottom meeting the row's dividers; the trash mark (22) and "Delete"
+//   (12, semibold, capped 1.3x) are ONE group centred in the block both ways, at every width; the row's own content moves
+//   with the finger, 1:1, and settles open at 88 pt or shut with the system spring; a full swipe past half the row deletes;
+//   the rows below close up over 250 ms; one light haptic at the delete threshold. Gated on a recording at L and AX5.
 // - The first time a claim is in the list, the row peeks once: it slides 64 pt, shows the trash mark, and springs back. No
 //   words. Never again after that (kept on the phone, like the intro cards' Skip).
 // - A claim past its fill time (locked) does not move when swiped, and has no grip, as it has no Cancel today.
@@ -24,7 +30,7 @@
   const TRASH = 'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6';
   const NW = ({ children }) => <span style={{ whiteSpace: 'nowrap' }}>{children}</span>;
   const CLAIMS = [['WDFC', 'KO'], ['AMGN', 'DIS']];
-  const CSS = `@keyframes cs-peek { 0%, 18% { transform: translateX(0); } 30% { transform: translateX(-64px); } 40% { transform: translateX(-64px); } 52%, 100% { transform: translateX(0); } }`;
+  const CSS = `@keyframes cs-peek { 0%, 18% { transform: translateX(0); } 30% { transform: translateX(-64px); } 40% { transform: translateX(-64px); } 52%, 100% { transform: translateX(0); } } @keyframes cs-peek-w { 0%, 18% { width: 0; } 30% { width: 64px; } 40% { width: 64px; } 52%, 100% { width: 0; } }`;
 
   function Phone({ t = 'light', x = 1, grey, label, n = 1, swiped = -1, peek }) {
     const rowH = Math.round(68 * k(x, 1.3)) + (x > 1 ? 18 : 0);
@@ -34,10 +40,10 @@
       return (
         <div key={sym} style={{ position: 'relative', overflow: 'hidden', borderBottom: '1px solid var(--c-border)' }}>
           {/* the action under the row */}
-          <div style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 88, background: 'var(--c-danger)', color: '#fff' }}>
-            <span style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: 64, display: 'grid', justifyItems: 'center', alignContent: 'center', gap: 4 }}>
-              <Icon d={TRASH} size={22} width={2} />
-              <b style={{ ...fs(12, x), fontWeight: 700 }}>Delete</b>
+          <div style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: open ? 88 : 0, overflow: 'hidden', background: 'var(--c-danger)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(peek ? { animation: 'cs-peek-w 3.2s cubic-bezier(.3,.7,.2,1) infinite' } : {}) }}>
+            <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: '0 0 auto' }}>
+              <span style={{ display: 'block', width: 22, height: 22 }}><Icon d={TRASH} size={22} width={2} /></span>
+              <b style={{ display: 'block', ...fs(12, x, 1.3, 1.2), fontWeight: 700, textAlign: 'center' }}>Delete</b>
             </span>
           </div>
           <div style={{ position: 'relative', minHeight: rowH, background: 'var(--c-bg)', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 0', transform: open ? 'translateX(-88px)' : 'none', ...(peek ? { animation: 'cs-peek 3.2s cubic-bezier(.3,.7,.2,1) infinite' } : {}) }}>
@@ -138,6 +144,6 @@
       </section>
     );
   }
-  window.KSClaimsSwipe = () => <CallClaimsSwipe />;
-  window.KSClaimsSwipeArchived = () => null;
+  window.KSClaimsSwipe = () => null;
+  window.KSClaimsSwipeArchived = () => <CallClaimsSwipe archived decidedNote={<><b>Decided (2026-12-09), for build 18:</b> “yes, put it in build 18. but the swipe should be more clean, i know that is a mockup bu the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly”. Drawn again with the mark and word as one centred group in a block as wide as the swipe. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();

@@ -36,7 +36,7 @@
 
   // ── Stocks › Claims. v: 'before' (Saturday, the claim pending), 'a' (Sunday 6:10 PM PT, the claim waits), 'b' (it failed). ──
   // Flip to true once he says yes to #call-claims-swipe: the PENDING pair is then shot on the new row (one claim: no Cancel, no grip).
-  const NEW_ROW = false;
+  const NEW_ROW = true; // his yes to #call-claims-swipe, 2026-12-09
   function Claims({ t = 'light', x = 1, v, grey, label, bare }) {
     const pending = v !== 'b';
     const locked = v === 'a';
