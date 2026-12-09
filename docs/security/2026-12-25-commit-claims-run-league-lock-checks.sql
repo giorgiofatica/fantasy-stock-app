@@ -1,0 +1,36 @@
+-- Post-push checks for 20261225000000_commit_claims_run_league_lock.sql (commit_claims_run takes the
+-- league row FOR KEY SHARE before it locks any claim). Run in the Supabase SQL editor AFTER the real
+-- `supabase db push`; submit each statement on its own. All are read-only.
+
+-- A. The ACL survived the CREATE OR REPLACE (CLAUDE.md: proacl, never the migration's word).
+--    EXPECT one row: prosecdef t, proconfig {"search_path=public, pg_temp"},
+--    proacl {postgres=X/postgres,service_role=X/postgres}. No anon, no authenticated, no PUBLIC ("=") entry.
+SELECT proname, prosecdef, proconfig, proacl
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public' AND proname = 'commit_claims_run';
+
+-- A2. The same, as an assertion. EXPECT zero rows.
+SELECT p.proname, p.proacl::text AS got, p.prosecdef, p.proconfig
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run'
+   AND (p.proacl::text IS DISTINCT FROM '{postgres=X/postgres,service_role=X/postgres}'
+        OR p.prosecdef IS NOT TRUE
+        OR p.proconfig::text IS DISTINCT FROM '{"search_path=public, pg_temp"}'
+        OR (SELECT count(*) FROM pg_proc p2 JOIN pg_namespace n2 ON n2.oid = p2.pronamespace
+             WHERE n2.nspname = 'public' AND p2.proname = 'commit_claims_run') <> 1)
+UNION ALL
+SELECT 'commit_claims_run missing', NULL, NULL, NULL
+ WHERE NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                    WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run');
+
+-- B. The live body is the new one, and its locks run in order: the run, the order, the league row,
+--    then the claims. EXPECT one row: league_lock t, in_order t.
+SELECT position('for key share' in prosrc) > 0 AS league_lock,
+       position('''claims-run:''' in prosrc) < position('''waiver-order:''' in prosrc)
+       AND position('''waiver-order:''' in prosrc) < position('for key share' in prosrc)
+       AND position('for key share' in prosrc) < position('order by c.id' in prosrc) AS in_order
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run';
+
+-- C. The migration is recorded (schema_migrations is the deploy truth). EXPECT one row.
+SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261225000000';
