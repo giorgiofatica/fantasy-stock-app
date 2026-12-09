@@ -2041,9 +2041,27 @@ building anything, and don't reopen a rule without him.
         a stock that is trading at the opening this is the rule and nothing waits.
       - Answered to him the same day: the game is simulated but its prices are real, and
         at the Sunday evening opening a rarely traded stock can have no trade and no
-        usable quote for hours (measured on weeknights, 2026-12-03 and 2026-12-07). NOT
-        DECIDED: what the claim does then (fill at Friday's last trade, wait for a real
-        price, or fail).
+        usable quote for hours (measured on weeknights, 2026-12-03 and 2026-12-07).
+      - He then asked: "they shouldnt sit for hours, also if we know certain stocks are
+        being claimed, cant we focus on pulling those prices?" Answered: the run already
+        asks for the claimed stocks, every minute; what is missing is a trade in the real
+        market, not our asking. The free price plan sees only part of the night market,
+        which belongs with the supplier decision he has parked.
+    - **A claim whose stock has no real price at the opening waits, and fills the minute
+      one appears** (2026-12-09, the Planner's chat). Shown the rule in words ("Claims are
+      processed the moment the market opens. A claim whose stock has no real price yet is
+      retried every minute, and fills the minute a price appears." For most stocks that
+      is the opening exactly; for a quiet one, "whenever real trading in it starts, and
+      never later than the Monday 6:30 AM open"), his words: "yes that's the rule".
+      - Not picked, both told to him the same day: filling the claim at Friday's last
+        trade (simplest, but a claim then buys at Friday's price after weekend news, and
+        it cuts against his 2026-11-18 rule on a day-old price), and cancelling it.
+      - The look of that claim is the row he saw and called good ("Option A looks good"):
+        one grey line, "Selling KO · fills by Mon 6:30 AM PT". New word on it: "by".
+      - This settles section 6 of
+        `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`. It is server work for
+        the longer hours; nothing in build 18 changes, and nothing is built until that
+        spec's build points are designed.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
