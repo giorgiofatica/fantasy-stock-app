@@ -45,6 +45,7 @@ import {
   finishShown,
   finishSquares,
   friendLook,
+  allLinesMeasured,
   fitSceneHeight,
   hashMarks,
   initials,
@@ -398,4 +399,14 @@ Deno.test('Reduce Motion pager: every line is measured, the card on screen too (
   const s = src('components/shell/onboarding/OnboardingPager.tsx');
   assert(s.includes('{hidden.map(({ line, i }) => ('), 'all three lines are laid out hidden to report their height');
   assertFalse(s.includes('i !== index'), 'the shown card is not left out, or a tall shown line would get too little room');
+});
+
+Deno.test('the pager shows once EVERY line is measured, not after the first (Copilot on #711)', () => {
+  assertFalse(allLinesMeasured([], 3), 'nothing measured');
+  assertFalse(allLinesMeasured([92, 0, 0], 3), 'one line reported; the others are placeholders');
+  assertFalse(allLinesMeasured([92, 138], 3), 'two of three');
+  assertFalse(allLinesMeasured([92, Number.NaN, 138], 3));
+  assert(allLinesMeasured([92, 138, 46], 3), 'all three');
+  const s = src('components/shell/onboarding/OnboardingPager.tsx');
+  assert(s.includes('ready: bodyHeight > 0 && allLinesMeasured(titleHeights, ONBOARDING_CARDS.length)'), 'the pager waits on it');
 });

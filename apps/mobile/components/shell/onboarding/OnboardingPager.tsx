@@ -24,7 +24,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
 import { IntroScene } from '@/components/shell/onboarding/IntroScene';
-import { PAN_EASE, PAN_MS, SCENE_TITLE_GAP, fitSceneHeight, titleLook } from '@/components/shell/onboarding/introSceneLogic';
+import { PAN_EASE, PAN_MS, SCENE_TITLE_GAP, allLinesMeasured, fitSceneHeight, titleLook } from '@/components/shell/onboarding/introSceneLogic';
 import { ONBOARDING_CARDS } from '@/components/shell/onboarding/sampleData';
 import { CAPTURE } from '@/lib/shell/captureDev';
 
@@ -79,7 +79,7 @@ export function OnboardingPager({ onFinish, onSkip }: OnboardingPagerProps) {
   const titleHeight = Math.max(0, ...titleHeights);
   const fit: SceneFit = {
     height: fitSceneHeight(bodyHeight, titleHeight),
-    ready: bodyHeight > 0 && titleHeights.length === ONBOARDING_CARDS.length,
+    ready: bodyHeight > 0 && allLinesMeasured(titleHeights, ONBOARDING_CARDS.length),
     onBodyLayout: setBodyHeight,
     onTitleLayout: (card, height) =>
       setTitleHeights((prev) => {

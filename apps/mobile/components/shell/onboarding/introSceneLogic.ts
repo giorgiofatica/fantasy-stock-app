@@ -188,6 +188,16 @@ export function fitSceneHeight(bodyHeight: number, titleHeight: number): number 
   return Math.round(Math.min(SCENE_H, Math.max(SCENE_MIN_H, room)));
 }
 
+/**
+ * The pager shows only once EVERY card line has reported a height: one measured line must not reveal a scene sized for the
+ * others' unmeasured 0s (it would jump when the tallest line reports). A laid-out line is never 0 pt tall.
+ */
+export function allLinesMeasured(heights: readonly number[], count: number): boolean {
+  if (heights.length !== count) return false;
+  for (let i = 0; i < count; i++) if (!(heights[i] > 0)) return false;
+  return true;
+}
+
 export function sceneScale(height: number): number {
   return height / SCENE_H;
 }
