@@ -2,18 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "28e1d163a662fb1eacd6fb47b9763233759c40fb",
-    "commitShort": "28e1d163",
+    "commit": "99dc2f6f1045586324aa649d364b0eed3358628e",
+    "commitShort": "99dc2f6f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ccr-lock",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql"
-      }
-    ],
-    "timestamp": "2026-12-09T17:11:48Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T17:11:54Z",
     "sourceHash": "sha256:082a3cb072b0be5fc0f72deef6069cb28ceccc786daa8f84c29ca9bc4c5d0bdb",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
