@@ -81,7 +81,8 @@ Deno.test({
     });
 
     const applied = await applyFrom(db, VERSION);
-    assertEquals(applied, [`${VERSION}_hours_app_reads.sql`]);
+    // This file first; later migrations (claims_run_check_and_move) apply after it and touch neither read.
+    assertEquals(applied[0], `${VERSION}_hours_app_reads.sql`);
 
     await t.step('A: authenticated and service_role may execute the windows, anon and public may not', async () => {
       const f = await aclOf('trading_calendar_windows');
