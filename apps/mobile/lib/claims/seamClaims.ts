@@ -10,6 +10,7 @@
  *   locked      a cancel or a reorder answers claim_locked
  *   full        five pending (the composer's 6th-claim panel)
  *   noactivity  Activity is empty and there is no report
+ *   sunday      the newest report's claims filled Sunday evening (the longer hours)
  */
 import type { ReadResult } from '../stocks/seamStocks';
 
@@ -19,14 +20,15 @@ export interface ClaimsKnob {
   locked: boolean;
   full: boolean;
   noActivity: boolean;
+  sunday: boolean;
 }
 
 export function parseClaimsKnob(raw: string | null | undefined): ClaimsKnob {
   const on = new Set((raw ?? '').split(',').map((x) => x.trim()));
-  return { empty: on.has('empty'), fail: on.has('fail'), locked: on.has('locked'), full: on.has('full'), noActivity: on.has('noactivity') };
+  return { empty: on.has('empty'), fail: on.has('fail'), locked: on.has('locked'), full: on.has('full'), noActivity: on.has('noactivity'), sunday: on.has('sunday') };
 }
 
-const SEAM_RUN_DATE = '2026-11-23';
+export const SEAM_RUN_DATE = '2026-11-23';
 /** The open the `marketclosed` capture's claims fill at (Mon Nov 23, 9:30 ET). */
 export const SEAM_NEXT_OPEN_AT = '2026-11-23T14:30:00.000Z';
 type Claim = { symbol: string; sell_symbol: string | null; run_date: string; claim_order: number };
@@ -90,7 +92,7 @@ export function seamClaimsRpc(name: string, args: Record<string, unknown>, knob:
       ]);
     }
     case 'get_claims_report_days':
-      return knob.fail ? fail() : ok(knob.noActivity ? [] : [{ run_date: SEAM_RUN_DATE }, { run_date: '2026-11-19' }]);
+      return knob.fail ? fail() : ok(knob.noActivity ? [] : [{ run_date: SEAM_RUN_DATE, ...(knob.sunday ? { filled_at: '2026-11-23T02:00:00.000Z' } : null) }, { run_date: '2026-11-19' }]);
     case 'get_claims_report': {
       if (knob.fail) return fail();
       const fill = (served: number, position: number, user: string, sym: string, price: number, sell: string | null, sellPrice: number | null) => ({ served, position, user_id: user, symbol: sym, quantity: 1, price, sell_symbol: sell, sell_quantity: sell ? 1 : null, sell_price: sellPrice });

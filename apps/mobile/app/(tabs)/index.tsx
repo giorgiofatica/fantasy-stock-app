@@ -34,7 +34,7 @@ import { HomeLeagueTransition } from '@/components/home/HomeLeagueTransition';
 import type { PhaseResult } from '@/lib/home/homePhase';
 import {
   MARKET_CLOSED_CHIP, SCORING_CHIP, SCORED_CHIP, LIVE_CHIP, endsAtLabel, marketClosedAt, marketResumesAt,
-  PRE_SEASON_CAPTION, PRE_SEASON_TAG, PRE_SEASON_CHIP, preSeasonStartsLabel, BYE_MESSAGE, byeNextWeekLabel,
+  scoringStartsLine, PRE_SEASON_TAG, PRE_SEASON_CHIP, preSeasonStartsLabel, BYE_MESSAGE, byeNextWeekLabel,
   byeToRoundLabel, eliminatedLabel, SEE_THE_BRACKET, scoredResultLine, nextWeekStartsLabel,
   MISSED_PLAYOFFS_MESSAGE, THIS_WEEK_TAG, heroWeekOrRoundLabel, playoffPendingLine,
   standingsThroughWeek,
@@ -277,7 +277,7 @@ function HomeBody({
         tag={PRE_SEASON_TAG}
         liveChipLabel={PRE_SEASON_CHIP}
         preSeason
-        scoringMessage={PRE_SEASON_CAPTION}
+        scoringMessage={scoringStartsLine(viewModel.scoringStartsAt, zone)}
       />
     );
   } else if (phase.kind === 'bye') {

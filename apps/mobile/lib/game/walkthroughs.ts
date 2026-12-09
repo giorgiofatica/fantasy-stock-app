@@ -18,7 +18,7 @@
  */
 import { LINE_CAP, LINE_EQUAL, LINE_MATCHUP, LINE_TIERS, type InfoKey } from './infoPopups';
 import { COPY } from '../money/moneyCopy';
-import { TIPS, tipVisible, type TipStored } from '../shell/firstTimeTipPolicy';
+import { BEST_PERFORMANCE_WINS, TIPS, tipVisible, type TipStored } from '../shell/firstTimeTipPolicy';
 
 export type WalkthroughScreen = 'stocks' | 'draft' | 'matchup' | 'portfolio';
 
@@ -97,9 +97,8 @@ export const NEW_LINES = {
   saleTiers: 'A sale frees its slot for another stock in that range.',
 } as const;
 
-/** The approved lines reused as they stand (PRODUCT_RULES): the week line and the out-of-time line (the two tips that fold in),
- * and the Equal stakes sale line (the sell review's own, moneyCopy). */
-const WEEK_LINE = TIPS.weekWindow.text;
+/** The approved lines reused as they stand (PRODUCT_RULES): the out-of-time line (a tip that folds in) and the Equal stakes sale
+ * line (the sell review's own, moneyCopy). The other tip, the week line, carries the week's times, so it is passed in. */
 const OUT_OF_TIME_LINE = TIPS.outOfTime.text;
 const SALE_EQUAL_LINE = COPY.aSlotHoldsOneStock;
 
@@ -125,8 +124,8 @@ const DRAFT: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPage
   equal: [p('equal', LINE_EQUAL), p('clock', OUT_OF_TIME_LINE)],
 };
 
-/** Matchup: one version, the same in every format. Page 1 is the week line (the tip that folds in). */
-const MATCHUP: readonly WalkthroughPage[] = [p('week', WEEK_LINE), p('match', LINE_MATCHUP)];
+/** Matchup: one version, the same in every format. Page 1 is the week line (the tip that folds in), with that week's times. */
+const matchupPages = (weekLine: string): readonly WalkthroughPage[] => [p('week', weekLine), p('match', LINE_MATCHUP)];
 
 /** Portfolio: page 1 is what a sale does in your format (it differs); page 2 is only about when you can sell. Category slots do not change it. */
 // Page 2's picture is the SELL mark: the buy row with the red "−" in place of the "+" (Giorgio picked B, 2026-12-05). It was the
@@ -217,11 +216,11 @@ export function infoPlan(
 }
 
 /** The pages of a version, or [] when the pair does not exist (Matchup has 'all' only; Portfolio has no 'tiers-cat'). */
-export function walkthroughPages(screen: WalkthroughScreen, version: WalkthroughVersion | null): readonly WalkthroughPage[] {
+export function walkthroughPages(screen: WalkthroughScreen, version: WalkthroughVersion | null, weekLine: string = BEST_PERFORMANCE_WINS): readonly WalkthroughPage[] {
   if (version === null) return [];
   switch (screen) {
     case 'matchup':
-      return version === 'all' ? MATCHUP : [];
+      return version === 'all' ? matchupPages(weekLine) : [];
     case 'stocks':
       return version === 'all' ? [] : STOCKS[version];
     case 'draft':

@@ -118,6 +118,11 @@ export function marketResumesAt(resumesAtIso: string | null, zone: string): stri
 export const SCORING_CHIP = 'Scoring…'; // board
 export const SCORING_MESSAGE = "Results post a few minutes after Friday's close."; // board
 
+/** The week card's line where it shows no score: the caller's; none at all for null; the Friday message only when none was given. */
+export function cardMessage(given: string | null | undefined): string | null {
+  return given === undefined ? SCORING_MESSAGE : given;
+}
+
 // ── State 4: week final, scored — NOT on the board. new-flagged. ───────────
 export const SCORED_CHIP = 'Final'; // giorgio (approved 2026-10-04)
 export function scoredResultLine(result: WeekResult, week: number, opponentName?: string): string {
@@ -142,9 +147,13 @@ export function nextWeekStartsLabel(week: number, when: string | null, zone: str
 }
 
 // ── State 5: before the season — board, verbatim ───────────────────────────
-export const PRE_SEASON_SCORING_STARTS = "Scoring starts at Monday's open."; // board
 // Rule 12 (the sweep, "Swept the same way"): "No leader yet." is cut (0 to 0 says it); the time stays.
-export const PRE_SEASON_CAPTION = PRE_SEASON_SCORING_STARTS;
+/** "Scoring starts Sun 6:00 PM PT." (Giorgio, 2026-12-05, "A"): week 1's first opening as the server gives it, in the phone's
+ * zone. Null when it cannot be read: the line is then not drawn. */
+export function scoringStartsLine(opensAt: string | null, zone: string): string | null {
+  const when = opensAt ? weekdayTime(opensAt, zone) : null;
+  return when ? `Scoring starts ${when}.` : null;
+}
 export const PRE_SEASON_TAG = 'Week 1'; // board
 export const PRE_SEASON_CHIP = 'Pre-season'; // board
 /** "Season starts Mon 6:30 AM PT" (board, in the phone's zone) from the REAL market-open

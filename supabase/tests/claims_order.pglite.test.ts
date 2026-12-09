@@ -626,8 +626,8 @@ async function suite(t: Deno.TestContext) {
     // The real runs: L1 and L2 each filled at least one claim on their run day.
     const runL1 = (await one(`select run_date::text d from claims_runs where league_id = $1`, [L1])).d;
     assertEquals(await days(B, L1), [runL1]);
-    // Exactly the columns asked for: the day, nothing else.
-    assertEquals(Object.keys((await as('authenticated', B, () => q(`select * from public.get_claims_report_days($1)`, [L1])))[0]), ['run_date']);
+    // Exactly the columns asked for: the day and its first fill (20261221500000), nothing else (no counts, no ids).
+    assertEquals(Object.keys((await as('authenticated', B, () => q(`select * from public.get_claims_report_days($1)`, [L1])))[0]), ['run_date', 'filled_at']);
     // A run day where nothing filled (lost, failed, void, all three by hand as the owner): NOT listed,
     // since listing it would tell the league that someone claimed and did not get it.
     const settle = (lg: string, user: string, sym: string, status: string, extra = '') =>

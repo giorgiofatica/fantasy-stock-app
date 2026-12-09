@@ -6,6 +6,11 @@ import { radius, space } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import type { HiddenPicture } from '@/lib/game/walkthroughs';
+import { useLeagueContext } from '@/lib/LeagueContext';
+import { serverNow } from '@/lib/market/marketWatch';
+import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
+import { nextOpening } from '@/lib/time/marketWeek';
+import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 
 // The walkthroughs' own pictures (the Design Lead's board, docs/design/screens/walkthroughs-1201.jsx, `Pic`): small, built
 // from the app's own pieces (a stock row, a "+", chips, bars), example names and numbers only. The four FORMAT pictures
@@ -71,18 +76,25 @@ function Bar({ share }: { share: number }) {
   );
 }
 
+/** When a claim made now would fill: the next opening on the server's calendar, in the phone's zone. Nothing when unknown. */
+function ClaimFills() {
+  const { market, marketCalendar } = useLeagueContext();
+  const zone = useDeviceTimeZone();
+  const opens = marketOpensLabel(nextOpening(serverNow(market), marketCalendar), zone);
+  if (!opens) return null;
+  return (
+    <Text variant="caption" tone="secondary" maxFontSizeMultiplier={VIS} numberOfLines={1}>
+      fills {opens}
+    </Text>
+  );
+}
+
 export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) {
   const { colors } = useTheme();
   const plus = <Dot bg={colors.accent} ink={colors.onAccent} glyph="+" />;
-  // A claim's "+" is the amber one (the claims app's own colour is not on main yet; the warn tone is its stand-in).
-  const claimPlus = <Dot bg={colors.warnText} ink={colors.surface} glyph="+" />;
+  const claimPlus = <Dot bg={colors.claim} ink={colors.onClaim} glyph="+" />;
   const minus = <Dot bg={colors.lossFill} ink={colors.onYou} glyph="−" />;
   const num = (n: string) => <Dot bg={colors.inset} ink={colors.text} glyph={n} />;
-  const fills = (
-    <Text variant="caption" tone="secondary" maxFontSizeMultiplier={VIS} numberOfLines={1}>
-      fills Mon 9:30 AM ET
-    </Text>
-  );
   const price = <V bold>$187.20</V>;
   const wrap = (children: ReactNode) => <View style={[styles.box, { backgroundColor: colors.inset }]}>{children}</View>;
 
@@ -97,8 +109,8 @@ export function WalkthroughPictureView({ picture }: { picture: HiddenPicture }) 
       // claims fill in waiver order, so the picture adds nothing the line lacks.
       return wrap(
         <>
-          <Row lead={claimPlus} sym="AMGN" right={fills} />
-          <Row lead={claimPlus} sym="SHOP" right={fills} />
+          <Row lead={claimPlus} sym="AMGN" right={<ClaimFills />} />
+          <Row lead={claimPlus} sym="SHOP" right={<ClaimFills />} />
         </>,
       );
     case 'drop':

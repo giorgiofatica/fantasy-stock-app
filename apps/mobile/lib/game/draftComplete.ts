@@ -61,7 +61,10 @@ export function matchupSegmentFromParam(param: string | string[] | undefined): '
  * calendar; null when the calendar doesn't cover that week (never the nominal). */
 export function weekOneRealStart(nominalWeekStart: string | null | undefined, sessions: MarketCalendarSession[]): string | null {
   if (!nominalWeekStart) return null;
-  return resolveWeekWindow(nominalWeekStart, sessions)?.weekStart ?? null;
+  // A day later is inside the same week for the nominal Tuesday and for a stored cut that opens on a Sunday evening.
+  const anchor = Date.parse(nominalWeekStart) + 86_400_000;
+  if (!Number.isFinite(anchor)) return null;
+  return resolveWeekWindow(new Date(anchor).toISOString(), sessions)?.weekStart ?? null;
 }
 
 export interface WeekOneRow {

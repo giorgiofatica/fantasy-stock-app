@@ -41,14 +41,14 @@ import { useHomeLeague } from '@/lib/home/useHomeLeague';
 import { useRosterData } from '@/lib/game/useRosterData';
 import { useMemberSnapshots } from '@/lib/game/useMemberSnapshots';
 import { memberSnapshots, memberTrades } from '@/lib/game/memberWeek';
-import { cardSlotPill, etDateOf, weekSessions } from '@/lib/game/matchupRoster';
+import { cardSlotPill, etDateOf } from '@/lib/game/matchupRoster';
 import { cardWeekGain, openingOf, playerCardData, stockWeek } from '@/lib/game/playerCardModel';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { seasonEndCloses } from '@/lib/money/portfolioChart';
-import { mondayOf } from '@/lib/money/portfolioChart';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
-import { resolveWeekWindow, standardWeekSessions } from '@/lib/time/marketWeek';
+import { scoredWeekAt, sessionsOfWeek, weekWindowKey } from '@/lib/time/marketWeek';
+import { serverNow } from '@/lib/market/marketWatch';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { useCaptureAction } from '@/lib/money/captureScript';
@@ -133,11 +133,13 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
   const now = SEAM_ON && raw ? raw.now : new Date();
   const todayEt = etDateOf(now) ?? now.toISOString().slice(0, 10);
   const calendar = useMemo(() => raw?.marketCalendar ?? [], [raw]);
-  const window = useMemo(() => resolveWeekWindow(now.toISOString(), calendar), [calendar, todayEt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const sessions = useMemo(() => {
-    const fromCalendar = window ? weekSessions(window.weekStart, window.weekEnd, calendar) : [];
-    return fromCalendar.length ? fromCalendar : standardWeekSessions(`${mondayOf(todayEt)}T16:00:00Z`);
-  }, [window, calendar, todayEt]);
+  // A week opens on the server's instant, which on the longer hours is Sunday evening, with the ET date unchanged. So it is
+  // judged every render and the object is held until its edges change. A seam's raw.now is already on the server's clock.
+  const weekNow = SEAM_ON && raw ? raw.now : serverNow(market);
+  const judgedWeek = scoredWeekAt(weekNow, calendar);
+  const scoredWeek = useMemo(() => judgedWeek, [weekWindowKey(judgedWeek)]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Empty when the calendar did not answer: no session is invented.
+  const sessions = useMemo(() => sessionsOfWeek(now.toISOString(), calendar), [calendar, todayEt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ledger = data.ledger;
   // A card can be whole when the ledger names how they got the stock, the stock has a price,
@@ -155,8 +157,11 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
     if (!shown || !ledger || !raw || snaps.status !== 'ready') return null;
     const price = priceOf(shown);
     if (price == null) return null;
-    const snapshots = memberSnapshots(snaps.rows);
-    const trades = window ? memberTrades(ledger.activity, userId, window.weekStart, window.weekEnd) : [];
+    // The week's trades are those inside its trading window. A window the server could not judge is an unknown week.
+    // With no snapshot rows and no trades the card's week reads "–" (stockWeek), never a figure over part of a week.
+    const weekUnknown = !!scoredWeek && (!scoredWeek.weekStart || !scoredWeek.weekEnd);
+    const snapshots = weekUnknown ? [] : memberSnapshots(snaps.rows);
+    const trades = scoredWeek?.weekStart && scoredWeek.weekEnd ? memberTrades(ledger.activity, userId, scoredWeek.weekStart, scoredWeek.weekEnd) : [];
     const cardData = playerCardData({
       symbol: shown,
       company: ledger.symbol_names[shown] ?? '',
@@ -176,7 +181,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
     const slotId = roster.slots.bySide[userId]?.[shown] ?? null;
     return { data: cardData, pill: cardSlotPill(roster.slots.slots.find((s) => s.id === slotId) ?? null) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, ledger, raw, snaps.status, snaps.rows, data.prices, data.bars, finished, endEt, window, roster.slots, userId, activeLeague?.league_type]);
+  }, [shown, ledger, raw, snaps.status, snaps.rows, data.prices, data.bars, finished, endEt, scoredWeek, roster.slots, userId, activeLeague?.league_type]);
 
   function pillFor(symbol: string) {
     const slotId = roster.slots.bySide[userId]?.[symbol] ?? null;

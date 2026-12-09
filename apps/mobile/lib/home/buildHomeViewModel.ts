@@ -16,10 +16,10 @@
 
 import { homePhase, type HomePhaseInput, type MatchupRow, type PhaseResult, type MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
-import { todayChange, type TodayPosition } from './todayChange';
+import { todayChange, todayHasSession, type TodayPosition } from './todayChange';
 import { teamValue, type StakeMode } from './teamValue';
 import { seasonGain } from './seasonGain';
-import { resolveWeekWindow, lastSessionCloseBefore, type MarketCalendarSession } from '../time/marketWeek';
+import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type MarketCalendarSession } from '../time/marketWeek';
 import { etDateParts } from '../time/etParts';
 import { buildSeasonTiles, type SeasonTile } from './yourSeason';
 import { serverVerdict, weekResult, type WeekResult } from '../game/weekResult';
@@ -143,6 +143,9 @@ export interface HomeViewModel {
    * once BOTH gains are posted. A half-posted week is absent here, so the strip shows it
    * as "not scored yet", never a Bye, a W or an L. */
   weeklyResults: WeeklyResult[];
+  /** Week 1's first opening as the server's calendar gives it, for "Scoring starts ..."; null when it cannot be read (never the
+   * stored nominal instant). */
+  scoringStartsAt: string | null;
   /** Home's "Your season" strip: one tile per week that has a row for me (lib/home/yourSeason). */
   seasonTiles: SeasonTile[];
 }
@@ -178,26 +181,26 @@ function rawMatchupFor(data: GetHomeLeagueResult, week: number): GetHomeLeagueRe
  * Monday-open/Friday-close a person sees (wrong by an hour every summer,
  * wrong by a full trading day every Monday). `m.week_end`'s own ET
  * calendar date still reliably identifies WHICH real week this is (see
- * marketWeek.ts's doc), so `resolveWeekWindow` looks up that week's actual
- * session bounds from the market calendar and this is the one place a raw
+ * marketWeek.ts's doc), so `weekWindowOfRow` looks up that week's actual
+ * trading window from the market calendar (a week already over keeps its stored, scored window) and this is the one place a raw
  * matchups row becomes a MatchupRow -- homePhase.ts and homeCopy.ts never
  * see the nominal timestamps at all, and neither needs to know this
  * lookup happened. Falls back to the nominal values when the calendar has
  * no coverage for that week (never a fabricated guess), matching
  * market_session_status's own "unknown, not invented" discipline.
  */
-function matchupRowFor(data: GetHomeLeagueResult, meta: HomeLeagueMeta, week: number, marketCalendar: MarketCalendarSession[]): MatchupRow | null {
+function matchupRowFor(data: GetHomeLeagueResult, meta: HomeLeagueMeta, week: number, marketCalendar: MarketCalendarSession[], now: Date): MatchupRow | null {
   const m = rawMatchupFor(data, week);
   if (!m) return null;
   const isMe1 = m.team1_user_id === meta.myUserId;
   const myGain = isMe1 ? m.team1_gain : m.team2_gain;
   const oppGain = isMe1 ? m.team2_gain : m.team1_gain;
   const hasOpponent = isMe1 ? !!m.team2_user_id : !!m.team1_user_id;
-  const resolved = resolveWeekWindow(m.week_end, marketCalendar);
+  const cut = weekWindowOfRow(m, marketCalendar, now);
   return {
     week: m.week_number,
-    weekStart: resolved?.weekStart ?? m.week_start,
-    weekEnd: resolved?.weekEnd ?? m.week_end,
+    weekStart: cut.weekStart,
+    weekEnd: cut.weekEnd,
     isPlayoff: m.is_playoff,
     myGain, opponentGain: oppGain, hasOpponent,
     verdict: serverVerdict(m, meta.myUserId),
@@ -290,12 +293,12 @@ function prevCloseFor(bars: BarsBySymbol, symbol: string, now: Date): number | n
 export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   const { now, meta, market, data, quote, bars, marketCalendar } = input;
 
-  const current = matchupRowFor(data, meta, meta.currentWeek, marketCalendar);
-  const previous = matchupRowFor(data, meta, meta.currentWeek - 1, marketCalendar);
+  const current = matchupRowFor(data, meta, meta.currentWeek, marketCalendar, now);
+  const previous = matchupRowFor(data, meta, meta.currentWeek - 1, marketCalendar, now);
   // S2 (Design Lead, 2026-09-30): read straight from the schedule, not
   // from the current/previous grace-period swap -- see homePhase.ts's own
   // doc on this field for why a bye needs it read this way.
-  const nextWeekStart = matchupRowFor(data, meta, meta.currentWeek + 1, marketCalendar)?.weekStart ?? null;
+  const nextWeekStart = matchupRowFor(data, meta, meta.currentWeek + 1, marketCalendar, now)?.weekStart ?? null;
   // R2 (Design Lead, 2026-09-30): the actual last-closed session, for
   // live_closed's "…at {weekday}'s close" -- see homePhase.ts's own doc
   // on this field for why `weekEnd` (always Friday) was wrong mid-week.
@@ -310,6 +313,9 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   const realLeagueStartDate = meta.leagueStartDate
     ? (resolveWeekWindow(meta.leagueStartDate, marketCalendar)?.weekStart ?? meta.leagueStartDate)
     : null;
+
+  const weekOneAnchor = meta.leagueStartDate ?? data.matchups.find((m) => m.week_number === 1)?.week_end ?? null;
+  const scoringStartsAt = weekOneAnchor ? resolveWeekWindow(weekOneAnchor, marketCalendar)?.weekStart ?? null : null;
 
   const phase = homePhase(
     {
@@ -329,7 +335,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // reason about (states 6/7/8 have no hero/this-week card at all).
   const inSeason = !['pre_draft', 'drafting', 'complete'].includes(phase.kind);
   if (!inSeason) {
-    return { phase, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [] };
+    return { phase, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [], scoringStartsAt };
   }
 
   // The week THIS card is actually about — 'scored' can point at the
@@ -342,7 +348,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // stored gain — never a live recompute, which is exactly the case the
   // spec wants for a scored week anyway.
   const relevantWeek = 'week' in phase ? phase.week : meta.currentWeek;
-  const relevantRow = relevantWeek === meta.currentWeek ? current : matchupRowFor(data, meta, relevantWeek, marketCalendar);
+  const relevantRow = relevantWeek === meta.currentWeek ? current : matchupRowFor(data, meta, relevantWeek, marketCalendar, now);
   const relevantIsCurrent = relevantWeek === meta.currentWeek;
 
   const myCurrentSnapshots = toLiveSnapshots(data.current_week.my_snapshots);
@@ -431,10 +437,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
 
   const { gain: seasonGainDollars, pct: seasonGainPct } = seasonGain(scoredWeeklyGains, currentWeekLiveGain, stake.stake);
 
-  const isTradingDay = !['weekend', 'holiday', 'no_coverage'].includes(market.reason);
   // ET, not UTC (code review, 2026-09-29): the market's day, not the
   // server's — see etDateOnly's own doc for the after-20:00-ET bug this fixes.
   const todaysDateStr = etDateOnly(now);
+  const isTradingDay = todayHasSession(todaysDateStr, market, marketCalendar);
   const todaysTrades = toLiveTrades(data.my_ledger.trades).filter((t) => etDateOnly(t.createdAt) === todaysDateStr);
   // Net position before today's trades, from the full ledger minus today's activity.
   const positionsBeforeToday: TodayPosition[] = (() => {
@@ -460,5 +466,5 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     cashWentNegative: stake.cashWentNegative,
   };
 
-  return { phase, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles };
+  return { phase, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles, scoringStartsAt };
 }

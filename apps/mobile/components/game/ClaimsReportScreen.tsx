@@ -22,7 +22,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { space } from '@/constants/tokens';
-import { dayCardMaxHeight, dayLabel, otherReportDays, readFor, reportCards, reportDay, reportState, type ReportRow } from '@/lib/activity/activity';
+import { dayCardMaxHeight, otherReportDays, readFor, reportCards, reportDateLabel, reportDay, reportState, type ReportDays, type ReportRow } from '@/lib/activity/activity';
 import { readReport, readReportDays } from '@/lib/activity/activityApi';
 import { useManagerNames } from '@/lib/activity/useManagerNames';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -53,9 +53,10 @@ export function ClaimsReportScreen() {
 
   // Every read carries the league it was made for and is shown only for the league on screen (a switch never shows the last league's fills).
   // days: undefined = reading, null = the read failed.
-  const [daysRead, setDaysRead] = useState<{ leagueId: string; days: string[] | null } | null>(null);
+  const [daysRead, setDaysRead] = useState<{ leagueId: string; read: ReportDays | null } | null>(null);
   const forLeague = readFor(daysRead, leagueId);
-  const days: string[] | null | undefined = forLeague ? forLeague.days : undefined;
+  const days: string[] | null | undefined = forLeague ? (forLeague.read?.days ?? null) : undefined;
+  const filledOn = forLeague?.read?.filledOn ?? {};
   const [picked, setPicked] = useState<string | null>(null);
   const [report, setReport] = useState<{ leagueId: string; day: string; rows: ReportRow[] | null } | null>(null);
   // The open day list: where the date sits on screen (window coordinates) when it was opened, so the card grows from exactly there.
@@ -70,7 +71,7 @@ export function ClaimsReportScreen() {
     if (!leagueId) return;
     let live = true;
     void readReportDays(leagueId).then((d) => {
-      if (live) setDaysRead({ leagueId, days: d });
+      if (live) setDaysRead({ leagueId, read: d });
     });
     return () => {
       live = false;
@@ -135,14 +136,14 @@ export function ClaimsReportScreen() {
             ref={dateRef}
             collapsable={false}
             accessibilityRole="button"
-            accessibilityLabel={dayLabel(day) ?? day}
+            accessibilityLabel={reportDateLabel(filledOn, day) ?? day}
             accessibilityState={{ disabled: (days?.length ?? 0) < 2, expanded: open !== null }}
             disabled={(days?.length ?? 0) < 2}
             onPress={openDays}
             style={[styles.picker, open ? styles.hidden : null]}
             testID="claims-report-day"
           >
-            <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{dayLabel(day)}</Text>
+            <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{reportDateLabel(filledOn, day)}</Text>
             {(days?.length ?? 0) > 1 ? <Icon name="chevronDown" size="caption" tone="accent" /> : null}
           </Pressable>
         ) : null}
@@ -151,7 +152,7 @@ export function ClaimsReportScreen() {
       {/* The open day list: a light dim behind, and a card whose FIRST ROW is the date, where the date was; only report days beneath it. */}
       {open && day ? (
         <>
-          <Pressable accessibilityLabel={dayLabel(day) ?? day} accessibilityRole="button" onPress={() => setOpen(null)} style={[StyleSheet.absoluteFill, { backgroundColor: DIM }]} testID="claims-report-dim" />
+          <Pressable accessibilityLabel={reportDateLabel(filledOn, day) ?? day} accessibilityRole="button" onPress={() => setOpen(null)} style={[StyleSheet.absoluteFill, { backgroundColor: DIM }]} testID="claims-report-dim" />
           <View
             accessibilityViewIsModal
             style={[
@@ -159,8 +160,8 @@ export function ClaimsReportScreen() {
               { backgroundColor: colors.surface, borderColor: colors.rim, top: open.y - CARD_BLEED_Y, maxHeight: dayCardMaxHeight(windowHeight, open.y - CARD_BLEED_Y, insets.bottom, CARD_BOTTOM_MARGIN, CARD_MIN_HEIGHT), right: Math.max(0, windowWidth - (open.x + open.w)) - CARD_BLEED_X, width: Math.min(CARD_WIDTH * Math.min(fontScale, 1.5), windowWidth - 24) },
             ]}
           >
-            <Pressable accessibilityRole="button" accessibilityLabel={dayLabel(day) ?? day} accessibilityState={{ expanded: true }} onPress={() => setOpen(null)} style={styles.cardDate}>
-              <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{dayLabel(day)}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={reportDateLabel(filledOn, day) ?? day} accessibilityState={{ expanded: true }} onPress={() => setOpen(null)} style={styles.cardDate}>
+              <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={TEXT_MAX_SCALE} style={styles.extraBold}>{reportDateLabel(filledOn, day)}</Text>
               <Icon name="chevronUp" size="caption" tone="accent" />
             </Pressable>
             {/* The server names every day a claim filled, with no limit: the days scroll inside the card (it is capped to the room below the date). */}
@@ -176,7 +177,7 @@ export function ClaimsReportScreen() {
                   style={[styles.cardDay, { borderTopColor: colors.border }]}
                   testID={`claims-report-day-${d}`}
                 >
-                  <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE}>{dayLabel(d)}</Text>
+                  <Text variant="body" maxFontSizeMultiplier={TEXT_MAX_SCALE}>{reportDateLabel(filledOn, d)}</Text>
                 </Pressable>
               ))}
             </ScrollView>

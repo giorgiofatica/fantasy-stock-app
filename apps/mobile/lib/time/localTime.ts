@@ -226,6 +226,21 @@ export function formatLocalTime(instant: Date | number | string, zone: string, o
   return opts.weekday ? `${WEEKDAYS_SHORT[p.weekday]} ${time}` : time;
 }
 
+/**
+ * "Mon 6:30 AM to Fri 1:00 PM PT": two instants as one span, the label once at the end. A span whose ends carry different labels
+ * (the phone's clocks changed in between) names both. Null unless both ends can be read.
+ */
+export function formatLocalSpan(from: Date | number | string, to: Date | number | string, zone: string): string | null {
+  const z = displayZone(zone);
+  const a = zonedParts(from, z);
+  const b = zonedParts(to, z);
+  if (!a || !b) return null;
+  const fromLabel = zoneLabel(z, from);
+  const toLabel = zoneLabel(z, to);
+  const start = `${WEEKDAYS_SHORT[a.weekday]} ${clock(a)}${fromLabel === toLabel ? '' : ` ${fromLabel}`}`;
+  return `${start} to ${WEEKDAYS_SHORT[b.weekday]} ${clock(b)} ${toLabel}`;
+}
+
 export interface LocalDateOptions {
   /** 'short' "Sat", 'long' "Saturday", or none. Default 'short'. */
   weekday?: 'short' | 'long' | 'none';

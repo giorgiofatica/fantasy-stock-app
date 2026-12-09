@@ -39,6 +39,11 @@ export interface MarketCalendarSession {
   openEt: string;
   /** HH:MM:SS, ET wall-clock, no timezone (market_calendar.close_et). */
   closeEt: string;
+  /** The day's trading WINDOW under the schedule in force (trading_calendar_windows): the scored week opens at its first
+   * day's start and closes at its last day's end. null: the server could not judge this day. Absent only in fixtures and
+   * tests, which mean the regular session; the live read always sets both (lib/market/calendarRead.ts). */
+  opensAt?: string | null;
+  closesAt?: string | null;
 }
 
 /** The ET calendar date (YYYY-MM-DD) of an instant, DST-aware -- null if
@@ -102,33 +107,152 @@ export function etWallClockToUtcIso(dateStr: string, timeStr: string): string | 
 }
 
 /**
- * The real trading-session window for the ISO week (Mon-Fri,
- * America/New_York) containing `anchorIso` -- ANY date within that week,
- * not necessarily a Friday (see mondayOfIsoWeek's doc). `sessions` need
- * only cover that week -- callers pass whatever range they already
- * fetched. Null when the calendar has no session that week at all
- * (outside the refreshed coverage window, or a truly empty range) --
- * never a fabricated guess; the caller falls back to the nominal value,
- * the same "unknown, not invented" discipline market_session_status
- * already uses.
+ * The instant a trading day's WINDOW opens (and, below, closes), or null when the server could not judge it. A session without
+ * the field (fixtures, tests) is its regular session; the live read always sets both (lib/market/calendarRead.ts), so real data
+ * never falls back from an unknown window to the regular times.
+ */
+export function windowOpensAt(s: MarketCalendarSession): string | null {
+  if (s.opensAt !== undefined) return s.opensAt;
+  return /^\d{2}:\d{2}/.test(s.openEt) ? etWallClockToUtcIso(s.sessionDate, s.openEt) : null;
+}
+
+export function windowClosesAt(s: MarketCalendarSession): string | null {
+  if (s.closesAt !== undefined) return s.closesAt;
+  return /^\d{2}:\d{2}/.test(s.closeEt) ? etWallClockToUtcIso(s.sessionDate, s.closeEt) : null;
+}
+
+/**
+ * The trading days of the ISO week (Mon-Fri, America/New_York) containing `anchorIso`, in order: ANY date within that week, not
+ * necessarily a Friday (see mondayOfIsoWeek's doc). For what is about REGULAR sessions (charts, closes, "at Friday's close").
+ * Empty when the calendar has none that week.
+ */
+export function sessionsOfWeek(anchorIso: string, sessions: readonly MarketCalendarSession[]): MarketCalendarSession[] {
+  const mondayDate = mondayOfIsoWeek(anchorIso);
+  if (!mondayDate) return [];
+  const fridayDate = addDaysToDateStr(mondayDate, 4);
+  return sessions
+    .filter((s) => s.sessionDate >= mondayDate && s.sessionDate <= fridayDate)
+    .sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
+}
+
+/**
+ * The SCORED week of the ISO week containing `anchorIso`: from its first trading day's window opening to its last day's window
+ * close (the same cut the weekly jobs make, 20261220000000). `sessions` need only cover that week. Each end is judged on its own
+ * and is null when the server could not judge that day. Null when the calendar has no day that week at all: never a fabricated
+ * guess; the caller falls back, the same "unknown, not invented" discipline the market status uses.
  */
 export function resolveWeekWindow(
   anchorIso: string,
-  sessions: MarketCalendarSession[],
-): { weekStart: string; weekEnd: string } | null {
-  const mondayDate = mondayOfIsoWeek(anchorIso);
-  if (!mondayDate) return null;
-  const fridayDate = addDaysToDateStr(mondayDate, 4);
-  const inWeek = sessions
-    .filter((s) => s.sessionDate >= mondayDate && s.sessionDate <= fridayDate)
-    .sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
+  sessions: readonly MarketCalendarSession[],
+): { weekStart: string | null; weekEnd: string | null } | null {
+  const inWeek = sessionsOfWeek(anchorIso, sessions);
   if (inWeek.length === 0) return null;
-  const first = inWeek[0];
-  const last = inWeek[inWeek.length - 1];
-  const weekStart = etWallClockToUtcIso(first.sessionDate, first.openEt);
-  const weekEnd = etWallClockToUtcIso(last.sessionDate, last.closeEt);
-  if (!weekStart || !weekEnd) return null;
-  return { weekStart, weekEnd };
+  return { weekStart: windowOpensAt(inWeek[0]), weekEnd: windowClosesAt(inWeek[inWeek.length - 1]) };
+}
+
+/**
+ * The first window to open after `now`: when a claim made now would fill. Null past the calendar, and null when a day on the way
+ * there could not be judged (never skipped past to a later one).
+ */
+export function nextOpening(now: Date, sessions: readonly MarketCalendarSession[]): string | null {
+  const today = etDateOnlyOf(now.toISOString());
+  for (const s of [...sessions].sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : 1))) {
+    if (today && s.sessionDate < today) continue;
+    const opens = windowOpensAt(s);
+    if (!opens) return null;
+    if (Date.parse(opens) > now.getTime()) return opens;
+  }
+  return null;
+}
+
+/**
+ * The next ORDINARY week that has not opened yet: Monday to Friday all on the calendar, every window judged, no half day. For
+ * words about "your week" before a league has a week 1 (an undrafted league), where a holiday or half-day week would name the
+ * wrong times. A week with any unreadable day is skipped, never patched. Null when the calendar holds none.
+ */
+export function nextOrdinaryWeek(now: Date, sessions: readonly MarketCalendarSession[]): { weekStart: string; weekEnd: string } | null {
+  const mondays = [...new Set(sessions.map((s) => mondayOfIsoWeek(`${s.sessionDate}T17:00:00Z`)))].filter((m): m is string => !!m).sort();
+  for (const monday of mondays) {
+    const days = sessionsOfWeek(`${monday}T17:00:00Z`, sessions);
+    if (new Set(days.map((s) => s.sessionDate)).size !== 5) continue;
+    if (!days.every((s) => windowOpensAt(s) && windowClosesAt(s) && s.closeEt >= '16:00')) continue;
+    const weekStart = windowOpensAt(days[0])!;
+    if (Date.parse(weekStart) <= now.getTime()) continue;
+    return { weekStart, weekEnd: windowClosesAt(days[days.length - 1])! };
+  }
+  return null;
+}
+
+/**
+ * The anchor for "the week we are in": `now`, unless the window open right now belongs to another date (Sunday evening's window is
+ * Monday's, so it is already the new week).
+ */
+export function weekAnchor(now: Date, sessions: readonly MarketCalendarSession[]): string {
+  const t = now.getTime();
+  const open = sessions.find((s) => {
+    const from = windowOpensAt(s);
+    const to = windowClosesAt(s);
+    return !!from && !!to && t >= Date.parse(from) && t < Date.parse(to);
+  });
+  const iso = now.toISOString();
+  if (!open || open.sessionDate === etDateOnlyOf(iso)) return iso;
+  return etWallClockToUtcIso(open.sessionDate, '12:00:00') ?? iso;
+}
+
+/** The week being scored at `now`, by its trading window: from the opening of its first day, even the evening before. */
+export function scoredWeekAt(now: Date, sessions: readonly MarketCalendarSession[]): { weekStart: string | null; weekEnd: string | null } | null {
+  return resolveWeekWindow(weekAnchor(now, sessions), sessions);
+}
+
+/** Changes only when a week's edges do: what a screen holds a scoredWeekAt answer on (never the date: a week opens inside one). */
+export function weekWindowKey(week: { weekStart: string | null; weekEnd: string | null } | null): string {
+  return week ? `${week.weekStart}|${week.weekEnd}` : 'none';
+}
+
+/**
+ * Whether a stored matchups window is the NOMINAL one written at draft completion (_shared/schedule.ts weekWindow: Tuesday 14:30Z
+ * to Friday 21:00Z), as the server's storedWindowIsNominal reads it. The instants alone cannot say it was never a cut: see
+ * isRegularCut.
+ */
+export function isNominalWeekWindow(startIso: string, endIso: string): boolean {
+  const s = Date.parse(startIso);
+  const e = Date.parse(endIso);
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return false;
+  const start = new Date(s);
+  const tuesday1430 = start.getUTCDay() === 2 && start.getUTCHours() === 14 && start.getUTCMinutes() === 30 && s % 60_000 === 0;
+  return tuesday1430 && e - s === 3 * 86_400_000 + 6.5 * 3_600_000;
+}
+
+/**
+ * Whether a stored window is exactly its week's REGULAR sessions, first open to last close. In winter, after a holiday Monday,
+ * that is Tuesday 14:30Z to Friday 21:00Z: a real cut with the nominal window's instants. Read from open_et / close_et, which a
+ * change of hours never moves.
+ */
+function isRegularCut(row: { week_start: string; week_end: string }, sessions: readonly MarketCalendarSession[]): boolean {
+  const days = sessionsOfWeek(row.week_end, sessions);
+  if (days.length === 0) return false;
+  const last = days[days.length - 1];
+  const open = etWallClockToUtcIso(days[0].sessionDate, days[0].openEt);
+  const close = etWallClockToUtcIso(last.sessionDate, last.closeEt);
+  return !!open && !!close && Date.parse(open) === Date.parse(row.week_start) && Date.parse(close) === Date.parse(row.week_end);
+}
+
+/**
+ * A matchups row's week as the app shows it. A week ALREADY OVER keeps the window it was scored on (the stored one, rewritten to
+ * the real cut by the weekly jobs), so a change of hours never redraws it; a week being played or still ahead is read from the
+ * calendar, and the stored instants remain the fallback where the calendar cannot say.
+ */
+export function weekWindowOfRow(
+  row: { week_start: string; week_end: string },
+  sessions: readonly MarketCalendarSession[],
+  now: Date,
+): { weekStart: string; weekEnd: string } {
+  const wasCut = !isNominalWeekWindow(row.week_start, row.week_end) || isRegularCut(row, sessions);
+  if (Date.parse(row.week_end) <= now.getTime() && wasCut) {
+    return { weekStart: row.week_start, weekEnd: row.week_end };
+  }
+  const resolved = resolveWeekWindow(row.week_end, sessions);
+  return { weekStart: resolved?.weekStart ?? row.week_start, weekEnd: resolved?.weekEnd ?? row.week_end };
 }
 
 /**

@@ -18,6 +18,7 @@ import { useInfoPopup } from '@/components/game/InfoPopup';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { supabase } from '@/lib/supabase';
 import type { TipStored } from '@/lib/shell/firstTimeTipPolicy';
+import type { HeldLine } from '@/lib/game/weekLine';
 import {
   WALKTHROUGH_TITLE,
   infoPlan,
@@ -115,7 +116,7 @@ export function useReportedGates(initial: Partial<WalkthroughGates>) {
 }
 
 /** What a screen mounts: `info` for its ShellHeader (undefined when this league has no version to show), and `popup` to render once. */
-export function useWalkthrough(screen: WalkthroughScreen, gatesIn: Partial<WalkthroughGates>, live?: MutableRefObject<Partial<WalkthroughGates>>) {
+export function useWalkthrough(screen: WalkthroughScreen, gatesIn: Partial<WalkthroughGates>, live?: MutableRefObject<Partial<WalkthroughGates>>, week?: HeldLine) {
   const { loaded = false, busy = false, myTurn = false } = gatesIn;
   const { activeLeague } = useLeagueContext();
   const stakeMode = activeLeague?.stake_mode ?? null;
@@ -127,7 +128,7 @@ export function useWalkthrough(screen: WalkthroughScreen, gatesIn: Partial<Walkt
   const key = version ? walkthroughKey(screen, version) : null;
   if (key) load(key);
   const stored = useSyncExternalStore(subscribe, () => (key ? values.get(key) : undefined));
-  const { openWalkthrough, popup, visible } = useInfoPopup();
+  const { openWalkthrough, popup, visible } = useInfoPopup(week);
 
   const gate = walkthroughGate({ stored, version, loaded, focused, busy: busy || visible, myTurn });
   // What the screen's children reported, as of this render: a new report is a new object, so the decision below is asked again.

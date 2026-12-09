@@ -33,7 +33,9 @@ import {
   type HomeViewModel,
 } from './buildHomeViewModel';
 import type { MarketInfo } from './homePhase';
+import { serverNow } from '../market/marketWatch';
 import { standardWeekSessions, type MarketCalendarSession } from '../time/marketWeek';
+import { HOURS_KNOB } from '../market/hoursKnob';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { seatify } from '../game/seamAccountDeletion';
@@ -90,9 +92,9 @@ export interface UseHomeLeagueResult {
   refresh: () => Promise<void>;
 }
 
-function toMarketInfo(row: { status: string; reason: string; next_open_at: string | null } | null): MarketInfo {
+function toMarketInfo(row: { status: string; reason: string; next_open_at: string | null; trading_day?: string | null; next_trading_day?: string | null } | null): MarketInfo {
   if (!row) return { status: 'unknown', reason: 'no_coverage', nextOpenAt: null };
-  return { status: row.status as MarketInfo['status'], reason: row.reason, nextOpenAt: row.next_open_at };
+  return { status: row.status as MarketInfo['status'], reason: row.reason, nextOpenAt: row.next_open_at, tradingDay: row.trading_day ?? null, nextTradingDay: row.next_trading_day ?? null };
 }
 
 /** The dev fixture's data, in get_home_league's own shape, so the same
@@ -453,7 +455,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   // S1 (Design Lead, 2026-09-30): "today" must never show a fabricated
   // number. States with no live game happening right now -- results
   // already posted, no matchup this week, or the bracket still deciding
-  // my next opponent -- get a non-trading reason so isTradingDay hides
+  // my next opponent -- say today holds no session, which hides
   // the hero's "today" segment entirely, instead of showing "$0.00" or
   // the whole week's gain mislabeled as one day (found in the capture
   // pass: 'bye', with no matchup at all, showed "+$213.60 today"). Only
@@ -474,7 +476,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
     // claim the market "resumes" at a time already in the past.
     ? { status: 'closed', reason: 'after_hours', nextOpenAt: '2026-09-25T13:30:00.000Z' }
     : noLiveGameToday
-      ? { status: 'closed', reason: 'weekend', nextOpenAt: null }
+      ? { status: 'closed', reason: 'weekend', nextOpenAt: null, sessionToday: false }
       : { status: 'open', reason: 'regular_session', nextOpenAt: null };
 
   // Finished-season Portfolio's frozen proof (CAPTURE_SEASON_LATER, capture only): the season is over,
@@ -607,7 +609,11 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   // every distinct week this fixture's matchups touch, so captures also
   // exercise the real resolveWeekWindow path rather than falling back to
   // the (known-wrong) nominal timestamps for lack of any calendar rows.
-  const marketCalendar: MarketCalendarSession[] = matchups.flatMap((m) => standardWeekSessions(m.week_end));
+  // Also the week the season starts in and the week ahead, so the pre-season and pre-draft captures have real times to name.
+  const calendarAnchors = [...matchups.map((m) => m.week_end), leagueStartDate, new Date(now.getTime() + 7 * 86_400_000).toISOString()];
+  const marketCalendar: MarketCalendarSession[] = [
+    ...new Map(calendarAnchors.flatMap((a) => standardWeekSessions(a)).map((s) => [s.sessionDate, s])).values(),
+  ];
 
   Object.assign(bars, matchupExtras.bars);
   return { data, meta, market, now, quote, bars, marketCalendar };
@@ -630,10 +636,14 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
   // AFTER a newer request for league B started, silently overwriting B's
   // view with A's data. Every setter below checks this before writing.
   const requestedLeagueRef = useRef<string | null>(null);
+  // The market row changes under a read in flight (the open, the close): a read older than one already shown is dropped.
+  const fetchSeqRef = useRef(0);
+  const shownSeqRef = useRef(0);
 
   const fetchLive = useCallback(async () => {
     requestedLeagueRef.current = leagueId;
-    const isStale = () => requestedLeagueRef.current !== leagueId;
+    const seq = ++fetchSeqRef.current;
+    const isStale = () => requestedLeagueRef.current !== leagueId || seq < shownSeqRef.current;
 
     if (!leagueId || !user?.id) {
       if (!isStale()) setStatus('no-league');
@@ -644,14 +654,16 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     // live Thursday), so get_home_league, the quotes and the bars are all fixtures (3c).
     const homeFixture = HOME_FIXTURE ?? (SEAM_ON ? 'live_open' : null);
     if (homeFixture) {
-      const { data, meta, market: fixtureMarket, now: fixtureNow, quote, bars, marketCalendar: fixtureMarketCalendar } = fixtureHomeLeague(homeFixture);
+      const { data, meta, quote, bars, ...own } = fixtureHomeLeague(homeFixture);
+      // The hours capture knob: the market, clock and calendar are the app's own (the knob stands in for the server there).
+      const clock = HOURS_KNOB ? { market: toMarketInfo(market), now: serverNow(market), marketCalendar } : own;
       const vm = buildHomeViewModel({
-        now: fixtureNow, meta, market: fixtureMarket,
-        data, quote, bars, playoffRoundLabelForWeek, marketCalendar: fixtureMarketCalendar,
+        now: clock.now, meta, market: clock.market,
+        data, quote, bars, playoffRoundLabelForWeek, marketCalendar: clock.marketCalendar,
       });
       if (!isStale()) {
         setViewModel(vm);
-        setRaw({ leagueId, data, quote, bars, marketCalendar: fixtureMarketCalendar, now: fixtureNow });
+        setRaw({ leagueId, data, quote, bars, marketCalendar: clock.marketCalendar, now: clock.now });
         setStatus('ready');
       }
       return;
@@ -741,16 +753,20 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
       draftOrderWaiting: false,
     };
 
+    // The server's clock, not the phone's: the week starts and ends when the server says it does.
+    const now = serverNow(market);
     const vm = buildHomeViewModel({
-      now: new Date(), meta, market: toMarketInfo(market), data,
+      now, meta, market: toMarketInfo(market), data,
       quote: (sym: string) => quotePrices[sym] ?? null,
       bars, playoffRoundLabelForWeek, marketCalendar,
     });
 
-    const rawInputs: HomeRawInputs = { leagueId, data, quote: (sym: string) => quotePrices[sym] ?? null, bars, marketCalendar, now: new Date() };
+    const rawInputs: HomeRawInputs = { leagueId, data, quote: (sym: string) => quotePrices[sym] ?? null, bars, marketCalendar, now };
+    if (seq < shownSeqRef.current) return;
     cacheRef.current.set(leagueId, vm);
     rawCacheRef.current.set(leagueId, rawInputs);
     if (isStale()) return; // a newer league switch has already superseded this response
+    shownSeqRef.current = seq;
     setViewModel(vm);
     setRaw(rawInputs);
     setSummary(summary);

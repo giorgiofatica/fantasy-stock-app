@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
 import { useAuth } from './useAuth';
@@ -12,6 +13,10 @@ import type { ShellFixture } from './shell/devFixture';
 import { SEAM_ON } from './game/devSeam';
 import { pickLeagueFixture } from './game/devSeamGate';
 import { useCaptureAction } from './money/captureScript';
+import { createMarketWatch, serverNow, type MarketTicket } from './market/marketWatch';
+import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead, rereadCounts, fullReadCounts } from './market/calendarRead';
+import { HOURS_KNOB } from './market/hoursKnob';
+import { sameMarketFacts, sheetForMarket } from './market/marketFacts';
 
 // The shell fixture, or the board's leagues under the capture seam (3c). Narrowest point:
 // only this fetch branch reads it, and the seam is off outside a dev build.
@@ -98,18 +103,16 @@ interface LeagueContextType {
    * SheetLeague's narrower fields).
    */
   homeSummaryByLeague: Map<string, HomeSummaryRow>;
-  /** market_session_status()'s row (Phase 3b-2 homePhase's MarketInfo) —
-   * same call the sheet's marketOpen flag already makes, exposed in full
-   * rather than collapsed to a boolean. Null only while still loading or
-   * on a failed read (never fabricated as "open"). */
+  /** trading_window_status()'s row (Phase 3b-2 homePhase's MarketInfo), kept
+   * current by lib/market/marketWatch.ts: read again at the row's own close or
+   * next opening and on return to the app. Null while loading and until a
+   * first read succeeds; 'unknown' once a stale row cannot be refreshed
+   * (never fabricated as "open"). */
   market: MarketRow | null;
-  /** public.market_calendar rows (20261005000002) — B1 (Design Lead,
-   * 2026-09-30): the real Monday-open/Friday-close session bounds
-   * buildHomeViewModel needs to reinterpret schedule.ts's fixed-UTC,
-   * nominal-Tuesday matchups.week_start/week_end. Empty (never
+  /** Every trading day with its regular session and its trading window
+   * (trading_calendar_windows, lib/market/calendarRead.ts). Empty (never
    * fabricated) on a failed read or while still loading — every caller
-   * already falls back to the nominal timestamp when it can't resolve a
-   * week from this list. */
+   * already falls back when it can't resolve a week from this list. */
   marketCalendar: MarketCalendarSession[];
   refresh: () => Promise<void>;
 }
@@ -150,7 +153,7 @@ export interface HomeSummaryRow {
   team2_gain: number | string | null;
 }
 
-// market_session_status()'s row (20261005000002).
+// trading_window_status()'s row (20261218000000): the old status columns, then the schedule and the trading days.
 export interface MarketRow {
   status: 'open' | 'closed' | 'unknown';
   reason: string;
@@ -160,6 +163,30 @@ export interface MarketRow {
   next_open_et: string | null;
   coverage_through: string | null;
   as_of: string;
+  schedule?: string | null;
+  /** The trading day the open window belongs to (a Sunday-evening window is Monday's). */
+  trading_day?: string | null;
+  /** The trading day `next_open_at` opens. */
+  next_trading_day?: string | null;
+  /** Server clock minus phone clock, stamped by the watch. */
+  skew_ms?: number;
+}
+
+/** supabase-js resolves a Postgres error as { error } rather than throwing, so the error IS the failed read. */
+async function readMarketRow(): Promise<MarketRow | null> {
+  const { data, error } = await supabase.rpc('trading_window_status');
+  if (error) {
+    console.warn('[leagues] trading_window_status failed', error.message);
+    return null;
+  }
+  return (data as MarketRow[] | null)?.[0] ?? null;
+}
+
+async function readCalendar(): Promise<CalendarRead | null> {
+  const reply = await supabase.rpc('trading_calendar_windows', {}, { count: 'exact' }).gte('session_date', calendarSince(new Date())).order('session_date');
+  const read = parseCalendarReply(reply);
+  if (!read) console.warn('[leagues] trading_calendar_windows failed', reply.error?.message ?? 'reply was incomplete or malformed');
+  return read;
 }
 
 /**
@@ -169,18 +196,19 @@ export interface MarketRow {
  * checked; an unknown fact renders as an empty meta line, never an invented
  * rank or count (lib/shell/leagueSheet.ts).
  */
-async function fetchSheetFacts(userId: string, leagueData: League[]) {
+async function fetchSheetFacts(userId: string, leagueData: League[], ticket: MarketTicket<MarketRow>) {
   const ids = leagueData.map((l) => l.id);
   const seasonIds = leagueData.map((l) => l.current_season_id).filter((id): id is string => !!id);
 
-  const [summary, members, seasons, market, calendar] = await Promise.all([
+  let marketReceivedAt = 0;
+  const [summary, members, seasons, marketRow, calendar] = await Promise.all([
     supabase.rpc('get_home_summary'),
     supabase.from('league_members').select('league_id').in('league_id', ids),
     seasonIds.length
       ? supabase.from('league_seasons').select('id, champion_user_id, completed_at').in('id', seasonIds)
       : Promise.resolve({ data: [] as { id: string; champion_user_id: string | null; completed_at: string | null }[], error: null }),
-    supabase.rpc('market_session_status'),
-    supabase.from('market_calendar').select('session_date, open_et, close_et'),
+    readMarketRow().finally(() => { marketReceivedAt = Date.now(); }),
+    readCalendar(),
   ]);
 
   const summaryByLeague = new Map<string, HomeSummaryRow>();
@@ -204,19 +232,12 @@ async function fetchSheetFacts(userId: string, leagueData: League[]) {
 
   // 'unknown' (calendar gap) or a failed read shows the league as Closed:
   // claiming "Live" without evidence the market is open would be the lie.
-  if (market.error) console.warn('[leagues] market_session_status failed', market.error.message);
-  const marketRow = (!market.error ? (market.data as MarketRow[] | null)?.[0] : null) ?? null;
   const marketOpen = marketRow?.status === 'open';
 
   // B1: an empty array (never fabricated rows) on a failed read — every
-  // caller already falls back to the nominal matchups timestamp when it
-  // can't resolve a week from this list (marketWeek.ts's resolveWeekWindow).
-  if (calendar.error) console.warn('[leagues] market_calendar failed', calendar.error.message);
-  const marketCalendar: MarketCalendarSession[] = calendar.error
-    ? []
-    : ((calendar.data ?? []) as { session_date: string; open_et: string; close_et: string }[]).map((row) => ({
-        sessionDate: row.session_date, openEt: row.open_et, closeEt: row.close_et,
-      }));
+  // caller already falls back when it can't resolve a week from this list
+  // (marketWeek.ts's resolveWeekWindow).
+  const marketCalendar: MarketCalendarSession[] = calendar?.sessions ?? [];
 
   const sheet = leagueData.map<SheetLeague>((league) => {
     // U1: the phase boundary is T0 (week 1's first calendar open), so pass
@@ -248,7 +269,8 @@ async function fetchSheetFacts(userId: string, leagueData: League[]) {
     };
   });
 
-  return { sheet, summaryByLeague, market: marketRow, marketCalendar };
+  // The caller settles the market row with its other state, once it knows this read is still the current one.
+  return { sheet, summaryByLeague, calendar, settleMarket: () => ticket.settle(marketRow, marketReceivedAt) };
 }
 
 async function readStoredActiveLeague(userId: string): Promise<string | null> {
@@ -278,6 +300,53 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
   // or after sign-out, drops its results instead of writing them.
   const reads = useRef(createReadSequence());
   const userId = user?.id ?? null;
+
+  // What the calendar in hand holds, readable from the watch's callbacks; `epoch` drops a re-read overtaken by a newer one.
+  const calendarHeld = useRef({ count: 0, schedule: null as string | null, epoch: 0 });
+  const applyCalendar = useCallback((read: CalendarRead | null) => {
+    calendarHeld.current = { count: read?.sessions.length ?? 0, schedule: read?.schedule ?? null, epoch: calendarHeld.current.epoch + 1 };
+    setMarketCalendar(read?.sessions ?? []);
+  }, []);
+  // One watch for the provider's life (lib/market/marketWatch.ts): the market-only read at the close and the next opening.
+  const [watch] = useState(() =>
+    createMarketWatch<MarketRow>({
+      read: HOURS_KNOB ? HOURS_KNOB.read : readMarketRow,
+      publish: (row) => {
+        setMarket((prev) => (sameMarketFacts(prev, row) ? prev : row));
+        if (!needsCalendarRead(row, calendarHeld.current)) return;
+        const { epoch } = calendarHeld.current;
+        // A failed re-read keeps what is held; the next market read asks again.
+        void readCalendar().then((read) => {
+          if (rereadCounts(read, epoch, calendarHeld.current.epoch)) applyCalendar(read);
+        });
+      },
+      now: Date.now,
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),
+    }),
+  );
+  // No leagues to show, or signed out: no timer, no read in flight counts, and no calendar re-read lands.
+  const stopWatching = useCallback(() => {
+    watch.reset();
+    calendarHeld.current = { count: 0, schedule: null, epoch: calendarHeld.current.epoch + 1 };
+  }, [watch]);
+
+  useEffect(() => {
+    let away = false;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        away = true;
+        watch.pause();
+      } else if (state === 'active' && away) {
+        away = false;
+        void watch.resume();
+      }
+    });
+    return () => {
+      sub.remove();
+      watch.reset();
+    };
+  }, [watch]);
 
   // Spec gate 6: the active league persists across relaunch, per user.
   const setActiveLeagueId = useCallback(
@@ -316,7 +385,13 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       setSheetLeagues(fixture.sheet);
       // A normal Mon–Fri calendar for this week and the next two, so fixture captures
       // resolve week starts the real way (resolveWeekWindow), never the nominal time.
-      setMarketCalendar([0, 7, 14].flatMap((d) => standardWeekSessions(new Date(Date.now() + d * 86_400_000).toISOString())));
+      if (HOURS_KNOB) {
+        // DEV capture: its own calendar, and the real watch reading its stand-in market.
+        applyCalendar(HOURS_KNOB.calendar);
+        void watch.reread();
+      } else {
+        setMarketCalendar([0, 7, 14].flatMap((d) => standardWeekSessions(new Date(Date.now() + d * 86_400_000).toISOString())));
+      }
       const resolved = resolveActiveLeagueId(activeRef.current ?? FIXTURE_ACTIVE_LEAGUE ?? stored, fixture.sheet);
       if (resolved !== activeRef.current) setActiveLeagueId(resolved);
       setLoading(false);
@@ -353,6 +428,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       setLeagues([]);
       setSheetLeagues([]);
       setHomeSummaryByLeague(new Map());
+      stopWatching();
       setMarket(null);
       setMarketCalendar([]);
       setLoadFailed(read.kind === 'failed');
@@ -362,15 +438,17 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
     if (read.missing > 0) console.warn(`[leagues] ${read.missing} of your leagues didn't come back from the read`);
 
     const list = read.leagues;
-    const [facts, stored] = await Promise.all([fetchSheetFacts(userId, list), readStoredActiveLeague(userId)]);
+    const calendarAskedAt = calendarHeld.current.epoch;
+    const [facts, stored] = await Promise.all([fetchSheetFacts(userId, list, watch.begin()), readStoredActiveLeague(userId)]);
     if (stale()) return;
     const { sheet } = facts;
 
     setLeagues(list);
     setSheetLeagues(sheet);
     setHomeSummaryByLeague(facts.summaryByLeague);
-    setMarket(facts.market);
-    setMarketCalendar(facts.marketCalendar);
+    // The calendar first: the market row's publish checks what is held.
+    if (fullReadCounts(calendarAskedAt, calendarHeld.current)) applyCalendar(facts.calendar);
+    facts.settleMarket();
 
     // In-session choice first, then the persisted one, then the first live
     // league (lib/shell/activeLeague.ts). A league the user has left falls
@@ -379,7 +457,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
     if (resolved !== activeRef.current) setActiveLeagueId(resolved);
 
     setLoading(false);
-  }, [userId, setActiveLeagueId]);
+  }, [userId, setActiveLeagueId, watch, applyCalendar, stopWatching]);
 
   // DEV capture script only (a no-op without the seam and a script): the re-read Try again runs.
   useCaptureAction('retry', () => { void fetchLeagues(); });
@@ -391,6 +469,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
       setLeagues([]);
       setSheetLeagues([]);
       setHomeSummaryByLeague(new Map());
+      stopWatching();
       setMarket(null);
       setMarketCalendar([]);
       setLoadFailed(false);
@@ -401,7 +480,13 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
     }
 
     fetchLeagues();
-  }, [userId, fetchLeagues]);
+  }, [userId, fetchLeagues, stopWatching]);
+
+  // Live or closed, and a season that has started, follow the market row without a reload (server's clock, not the phone's).
+  const shownSheet = useMemo(
+    () => sheetForMarket(sheetLeagues, leagues, market, marketCalendar, serverNow(market)),
+    [sheetLeagues, leagues, market, marketCalendar],
+  );
 
   const activeLeague = leagues.find((l) => l.id === activeLeagueId) || null;
 
@@ -414,7 +499,7 @@ export function LeagueProvider({ children }: { children: React.ReactNode }) {
         activeLeagueId,
         setActiveLeagueId,
         activeLeague,
-        sheetLeagues,
+        sheetLeagues: shownSheet,
         homeSummaryByLeague,
         market,
         marketCalendar,

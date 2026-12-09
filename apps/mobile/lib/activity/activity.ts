@@ -8,6 +8,7 @@
  */
 import { displayZone, zoneLabel, zonedParts } from '../time/localTime';
 import { ordinal } from '../home/ordinal';
+import { etDateParts } from '../time/etParts';
 
 export const ACTIVITY_PAGE = 50;
 
@@ -153,6 +154,28 @@ export function parseReportDays(data: unknown): string[] | null {
   return out;
 }
 
+export interface ReportDays {
+  /** The server's run_date for each day with a fill, newest first: the key one day's report is asked for by. */
+  days: string[];
+  /** The date each of those days' claims filled on, where the server said: for the LABEL only. */
+  filledOn: Record<string, string>;
+}
+
+/**
+ * Which calendar names a fill: the MARKET's (Eastern), like "at Friday's close" (Orchestrator, 2026-12-07). This is the one place
+ * that chooses. A trading day's window may open the evening before it, so Monday's claims can fill, and read, on Sunday.
+ */
+function marketDateOf(instant: unknown): string | null {
+  if (typeof instant !== 'string' || !Number.isFinite(Date.parse(instant))) return null;
+  const p = etDateParts(new Date(instant));
+  return p ? `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}` : null;
+}
+
+/** "Sun, Dec 6": the day the claims filled, or the run date itself when the server did not say. */
+export function reportDateLabel(filledOn: Record<string, string>, runDate: string): string | null {
+  return dayLabel(filledOn[runDate] ?? runDate);
+}
+
 export interface ReportRow {
   userId: string;
   /** The place in the waiver order the manager was served from; null if the server had none. */
@@ -231,7 +254,16 @@ export interface Reply {
 /** One Activity page, or null when the read FAILED (an `error`, or a body that is not a page). An empty page is `[]`, never null. */
 export const readActivityReply = (r: Reply): ActivityRow[] | null => (r.error ? null : parseActivity(r.data));
 /** The days that have a report, or null when the read FAILED. No day yet is `[]`, never null. */
-export const readReportDaysReply = (r: Reply): string[] | null => (r.error ? null : parseReportDays(r.data));
+export function readReportDaysReply(r: Reply): ReportDays | null {
+  const days = r.error ? null : parseReportDays(r.data);
+  if (!days) return null;
+  const filledOn: Record<string, string> = {};
+  for (const raw of r.data as { run_date: string; filled_at?: unknown }[]) {
+    const date = marketDateOf(raw.filled_at);
+    if (date) filledOn[raw.run_date] = date;
+  }
+  return { days, filledOn };
+}
 /** One day's report, or null when the read FAILED. */
 export const readReportReply = (r: Reply): ReportRow[] | null => (r.error ? null : parseReport(r.data));
 

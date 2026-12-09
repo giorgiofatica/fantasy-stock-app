@@ -3,7 +3,7 @@
  * gate); a manager who has left reads nothing. Through the capture seam; an `error` or an unreadable reply is a failed read.
  */
 import { seamRpc } from '../game/seamCalls';
-import { activityArgs, readActivityReply, readReportDaysReply, readReportReply, type ActivityRow, type ReportRow } from './activity';
+import { activityArgs, readActivityReply, readReportDaysReply, readReportReply, type ActivityRow, type ReportDays, type ReportRow } from './activity';
 
 export async function readActivityPage(leagueId: string, cursor: ActivityRow | null): Promise<ActivityRow[] | null> {
   try {
@@ -13,7 +13,7 @@ export async function readActivityPage(leagueId: string, cursor: ActivityRow | n
   }
 }
 
-export async function readReportDays(leagueId: string): Promise<string[] | null> {
+export async function readReportDays(leagueId: string): Promise<ReportDays | null> {
   try {
     return readReportDaysReply(await seamRpc('get_claims_report_days', { p_league_id: leagueId }));
   } catch {

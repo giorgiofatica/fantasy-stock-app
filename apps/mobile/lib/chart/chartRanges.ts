@@ -120,20 +120,14 @@ export function asChartRange(value: string | undefined): ChartRange | null {
   return (CHART_RANGES as readonly string[]).includes(value ?? '') ? (value as ChartRange) : null;
 }
 
-function isWeekdayIso(iso: string): boolean {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return dow >= 1 && dow <= 5;
-}
-
 /**
  * Whether today's session has opened, so the live value is 1W's last point: a point only on a
- * session day that has opened (with no calendar to ask, a weekday). On a weekend, a holiday or
- * before the open, the window ends on the last close.
+ * session day that has opened. On a weekend, a holiday, before the open, or with no calendar to
+ * ask (never a made-up weekday), the window ends on the last close.
  */
 export function todaySessionOpen(sessions: readonly MarketCalendarSession[], todayEt: string, now: Date): boolean {
   const today = sessions.find((s) => s.sessionDate === todayEt);
-  if (!today) return sessions.length === 0 && isWeekdayIso(todayEt);
+  if (!today) return false;
   const openIso = etWallClockToUtcIso(today.sessionDate, today.openEt);
   return openIso != null && now.getTime() >= new Date(openIso).getTime();
 }

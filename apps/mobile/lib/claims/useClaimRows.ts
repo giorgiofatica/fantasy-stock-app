@@ -10,9 +10,9 @@ import { seamPortfolioLeague } from '@/lib/money/portfolioSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 
-import { claimOn, claimedLine } from './claims';
+import { claimOn, claimedLine, type ClaimMarket } from './claims';
 import { isClaimTime, type ClaimMode } from './composer';
-import { SEAM_NEXT_OPEN_AT } from './seamClaims';
+import { SEAM_NEXT_OPEN_AT, SEAM_RUN_DATE } from './seamClaims';
 import { useClaimMode, useClaims, type UseClaims } from './useClaims';
 
 export interface ClaimRows {
@@ -20,6 +20,8 @@ export interface ClaimRows {
   time: boolean;
   mode: ClaimMode;
   nextOpenAt: string | null;
+  /** The market row as the claim lines read it (which instant opens which trading day). */
+  market: ClaimMarket | null;
   /** "Claimed · fills Mon 6:30 AM PT" (the phone's zone) for your pending claim on this stock, else null. */
   lineFor: (symbol: string) => string | null;
   claims: UseClaims;
@@ -33,7 +35,9 @@ export function useClaimRows(): ClaimRows {
   // The capture seam's league plays Portfolio's stake mode, as the stock sheet does.
   const stakeMode = SEAM_ON ? seamPortfolioLeague(PORTFOLIO_STAKE_VARIANT, MATCHUP_FIXTURE_VARIANT).stake_mode : activeLeague?.stake_mode;
   const mode = useClaimMode(leagueId, stakeMode);
-  const nextOpenAt = SEAM_ON && SEAM_MARKET_CLOSED ? SEAM_NEXT_OPEN_AT : (market?.next_open_at ?? null);
+  const claimMarket: ClaimMarket | null = SEAM_ON && SEAM_MARKET_CLOSED ? { next_open_at: SEAM_NEXT_OPEN_AT, next_trading_day: SEAM_RUN_DATE } : market;
+  const nextOpenAt = claimMarket?.next_open_at ?? null;
+  // The phone's clock, like every season check here: the gate below moves it onto the server's clock itself, once.
   const now = new Date();
   const phase = activeLeague ? getSeasonPhase(activeLeague, now, marketCalendar) : null;
   // The trade gate's own reading: unknown hours, or a "closed" row whose next open has passed (stale), is never claim time.
@@ -47,7 +51,7 @@ export function useClaimRows(): ClaimRows {
   });
   const lineFor = (symbol: string) => {
     const claim = claimOn(claims.state.claims, symbol);
-    return claim ? claimedLine(claim, marketCalendar, nextOpenAt, zone) : null;
+    return claim ? claimedLine(claim, marketCalendar, claimMarket, zone) : null;
   };
-  return { time, mode, nextOpenAt, lineFor, claims };
+  return { time, mode, nextOpenAt, market: claimMarket, lineFor, claims };
 }

@@ -54,6 +54,9 @@ const ALL = [NY, CHI, DEN, PHX, LA, ANC, HNL, LON, KOL];
 
 // ── A. the label ───────────────────────────────────────────────────────────
 
+// The third argument is the market row (trading_window_status); under regular hours its trading day is the opening's Eastern date.
+const nx = (iso: string) => ({ next_open_at: iso, next_trading_day: new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }) });
+
 Deno.test('A. a US zone reads ET / CT / MT / PT / AKT / HT, in winter and in summer (never EST, EDT, PST ...)', () => {
   const winter = '2026-01-15T17:00:00Z';
   const summer = '2026-07-15T17:00:00Z';
@@ -561,8 +564,8 @@ Deno.test('H. claims: "fills Mon 6:30 AM PT" from the run instant, or the calend
   assertEquals(fillLabel('2026-11-23', cal, null, NY), 'Mon 9:30 AM ET');
   assertEquals(fillLabel('2026-11-23', cal, null, LA), 'Mon 6:30 AM PT');
   assertEquals(fillLabel('2026-11-23', cal, null, KOL), 'Mon 8:00 PM GMT+5:30');
-  assertEquals(fillLabel('2026-11-23', [], '2026-11-23T14:30:00Z', LA), 'Mon 6:30 AM PT');
-  assertEquals(fillLabel('2026-11-23', [], '2026-11-24T14:30:00Z', LA), null, 'a next open on another run date is not this claim\'s');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-23T14:30:00Z'), LA), 'Mon 6:30 AM PT');
+  assertEquals(fillLabel('2026-11-23', [], nx('2026-11-24T14:30:00Z'), LA), null, 'a next open on another run date is not this claim\'s');
   assertEquals(fillLabel('2026-11-23', [], null, LA), null);
   assertEquals(fillLabel('garbage', cal, null, LA), null);
   const claim = { symbol: 'AMGN', sellSymbol: null, runDate: '2026-11-23' } as unknown as PendingClaim;
@@ -601,10 +604,8 @@ const DISPLAY_FILES = [
 Deno.test('I. no display file reads New York or prints a literal ET / EST / EDT: the zone comes from the phone', () => {
   for (const f of DISPLAY_FILES) {
     const code = stripComments(SOURCES[f]);
-    // claims.ts keeps etDateOfInstant: the claim's RUN DATE is the market's date (logic), compared and never printed.
     // homeCopy.ts keeps marketClosedAt: "at Friday's close" names the market's SESSION day (a trading day, not a clock time).
-    const allowNy = f === 'lib/claims/claims.ts' ? code.replace(/export function etDateOfInstant[\s\S]*?\n}\n/, '')
-      : f === 'lib/home/homeCopy.ts' ? code.replace(/export function marketClosedAt[\s\S]*?\n}\n/, '') : code;
+    const allowNy = f === 'lib/home/homeCopy.ts' ? code.replace(/export function marketClosedAt[\s\S]*?\n}\n/, '') : code;
     assert(!/America\/New_York/.test(allowNy), `${f} names New York`);
     assert(!/[`'"] ?ET[`'" .,)]|\bET\}|\bET`|[ `]ET\.`/.test(code.replace(/ETF/g, '')), `${f} prints a literal ET`);
     assert(!/\bE[SD]T\b/.test(code), `${f} prints EST/EDT`);
@@ -639,7 +640,7 @@ Deno.test('I. the call sites pass the zone through (the words each screen prints
   has('components/home/PreDraftCard.tsx', 'countdownCopy(view.countdown, startsAt, serverNow, zone)');
   has('components/game/DraftDateSheet.tsx', 'pickerLine(shown, nowMs, zone)');
   has('components/money/TradeHistoryScreen.tsx', 'historyItems(ledger.ledger.activity, callerId, filter, zone)');
-  has('components/stocks/ClaimsList.tsx', 'fillLabel(c.runDate, marketCalendar, rows.nextOpenAt, zone)');
+  has('components/stocks/ClaimsList.tsx', 'fillLabel(c.runDate, marketCalendar, rows.market, zone)');
   has('components/shell/LeagueSheetRow.tsx', 'chipLabelFor(league, zone)');
   has('components/game/ActivityList.tsx', 'groupActivity(activity.rows, zone)');
   has('lib/game/useDraftAutoStart.ts', 'deadlineLabel(roomOpensAtMs(ds.startsAt), serverNow, zone)');
