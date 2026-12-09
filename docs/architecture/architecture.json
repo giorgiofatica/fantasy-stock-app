@@ -2,21 +2,78 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "79a4cc7236221a064fcc72368c1d6ed0881e9229",
-    "commitShort": "79a4cc72",
+    "commit": "f1f2fc7de3d28591010efc615dba8e274f03322c",
+    "commitShort": "f1f2fc7d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/db-snapshot-1209",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-09T09:30:09Z",
-    "sourceHash": "sha256:1742bfb09190bd3f2bfe10409a76271ca3293146a5b34f44273b4f6c67e32689",
+    "branch": "feat/onboarding-finish-ws2",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/app/_layout.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/get-started.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/app/join-league.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/NoLeagueState.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/shell/PhasePlaceholder.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/invite/autoJoin.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/invite/joinDeadlines.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/shell/pendingRoute.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/shell/savedChoice.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/shell/savedChoiceStore.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/join-deadlines.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/saved-choice.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      }
+    ],
+    "timestamp": "2026-12-09T09:58:01Z",
+    "sourceHash": "sha256:aa6ca9e749914f746842a4ed9e7240a55a33fde8c417bffbcaef37225a62a661",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 0.1,
+    "ageHours": 0.5,
     "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
@@ -28737,7 +28794,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('join-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:97"
+        "apps/mobile/app/join-league.tsx:98"
       ]
     },
     {
@@ -28749,7 +28806,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('preview-league')",
       "callSites": [
-        "apps/mobile/app/join-league.tsx:88"
+        "apps/mobile/app/join-league.tsx:90"
       ]
     },
     {
@@ -30432,7 +30489,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('invite-preview')",
       "callSites": [
-        "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:717"
+        "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:718"
       ]
     },
     {
@@ -30618,7 +30675,7 @@
           "edge": "e.ui.join-league->fn.preview-league",
           "detail": "Screen posts the code for a display-only preview. Rate-limited per-user and per-IP.",
           "files": [
-            "apps/mobile/app/join-league.tsx:88"
+            "apps/mobile/app/join-league.tsx:90"
           ]
         },
         {
@@ -30634,7 +30691,7 @@
           "edge": "e.ui.join-league->fn.join-league",
           "detail": "On confirm, the join is performed server-side. The caller identity is the in-code getUser() (verify_jwt=false since Phase 4b; the gateway check never proved a user, the anon key passed it).",
           "files": [
-            "apps/mobile/app/join-league.tsx:97"
+            "apps/mobile/app/join-league.tsx:98"
           ]
         },
         {
@@ -32981,8 +33038,8 @@
       "validate-and-record-pick[]"
     ],
     "invokes": [
-      "apps/mobile/app/join-league.tsx:88 -> preview-league",
-      "apps/mobile/app/join-league.tsx:97 -> join-league",
+      "apps/mobile/app/join-league.tsx:90 -> preview-league",
+      "apps/mobile/app/join-league.tsx:98 -> join-league",
       "apps/mobile/app/league-settings.tsx:305 -> draft-control (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
@@ -33016,7 +33073,7 @@
       "apps/mobile/lib/useStockPrices.ts:32 -> ticker-quotes",
       "apps/mobile/lib/useSymbolSearch.ts:85 -> symbols-search",
       "apps/mobile/tests-deno/claims-copilot-695.test.ts:306 -> record-trade",
-      "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:717 -> invite-preview",
+      "apps/mobile/tests-deno/onboarding-w3-invite-links.test.ts:718 -> invite-preview",
       "apps/web/src/Ticker.jsx:28 -> ticker-quotes",
       "apps/web/src/components/DraftControls.jsx:66 -> symbols-search",
       "apps/web/src/components/TradeModal.jsx:122 -> symbols-search",

@@ -3,6 +3,8 @@ import { router } from 'expo-router';
 
 import { Icon } from '@/components/sp/Icon';
 import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
+import { inviteWaitingToJoin } from '@/lib/invite/autoJoin';
+import { useInviteSnapshot } from '@/lib/invite/pendingInviteStore';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { LEAGUES_LOAD_FAILED, leagueFallback } from '@/lib/game/leagueView';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
@@ -20,9 +22,13 @@ export const NO_LEAGUE_COPY = {
 } as const;
 
 export function NoLeagueState({ title, onRefresh }: { title: string; onRefresh?: () => Promise<void> }) {
+  // Someone arriving by an invite is about to be in a league: while it waits to be joined, the header alone (the same as while
+  // the list loads), never "No leagues yet" for the length of the join screen sliding in (lib/invite/autoJoin.ts).
+  const invite = useInviteSnapshot();
   return (
     <PhasePlaceholder
       title={title}
+      headerOnly={inviteWaitingToJoin(invite)}
       icon={() => <Icon name="trophy" size="title" tone="text2" />}
       heading={NO_LEAGUE_COPY.heading}
       actionLabel={NO_LEAGUE_COPY.create}

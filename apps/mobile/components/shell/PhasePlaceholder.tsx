@@ -30,6 +30,8 @@ export interface PhasePlaceholderProps {
   /** Drawn INSIDE a tab's own scroll content (Home's and Matchup's failed or not-started body): just the message, with no
    * bar and no scroll view of its own, because the tab already has both (a second bar would sit under the first). */
   embedded?: boolean;
+  /** The header alone, no body: the same look as Home while its list loads. For NoLeagueState while an invite waits to be joined. */
+  headerOnly?: boolean;
 }
 
 export function PhasePlaceholder({
@@ -43,6 +45,7 @@ export function PhasePlaceholder({
   onSecondaryAction,
   onRefresh,
   embedded = false,
+  headerOnly = false,
 }: PhasePlaceholderProps) {
   const { colors } = useTheme();
 
@@ -59,6 +62,14 @@ export function PhasePlaceholder({
   );
 
   if (embedded) return <View style={styles.embedded}>{body}</View>;
+
+  if (headerOnly) {
+    return (
+      <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+        <ShellHeader title={title} showAvatar />
+      </View>
+    );
+  }
 
   return (
     // The same top bar as every tab (the league pill, your avatar; no phase chip), scrolling away with the page
