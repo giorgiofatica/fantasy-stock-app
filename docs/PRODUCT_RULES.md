@@ -1973,6 +1973,24 @@ building anything, and don't reopen a rule without him.
       recommended it too. Not picked. The Claims list keeps the Stocks tab's own card:
       "Stocks didn't load", "Check your connection, then try again.", "Try again". No new
       words, no change to the build.
+    - **A claim's row does not stack small grey lines** (2026-12-09, typed in the
+      Planner's chat on seeing the board `#call-claims-waiting`, which drew a claim that
+      waits for a live price with two grey lines under "Buy WDFC": "Selling KO · fills by
+      Mon 6:30 AM PT" and "WDFC has no live price right now."). His words: "Okay, so this
+      is another thing. Once again, we have like the pending and then the list. Do we need
+      3 separate tiny text things, right? Do we need selling KO, filled by Monday,
+      whatever, has no price for the library price right now? Do we need all that? Like,
+      seriously. Because once again, we're having this issue where we're just filling the
+      screen with so much text."
+      - It joins his standing rules: no heading with a grey explainer under it
+        (2026-11-10), and words only when he cannot do something (2026-12-01).
+      - The Planner's answer, given to him the same day: no. "WDFC has no live price right
+        now." is an explainer and is cut from the row. The row keeps one grey line, as it
+        has today. The Design Lead redraws, and looks at whether the "PENDING" label
+        earns its place when pending claims are all the view holds.
+      - NOT DECIDED: the question the board asked (does a claim on a stock with no live
+        price wait, or fail) has no answer from him yet; and nothing in build 18's Claims
+        view changes unless he picks a redraw.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
