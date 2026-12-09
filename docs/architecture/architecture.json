@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "27a442b1b511e05149ca5aeddf71ac86de2719f1",
-    "commitShort": "27a442b1",
+    "commit": "03dd7c82ec0c93829f04efbbc5d8ef38b6d5d739",
+    "commitShort": "03dd7c82",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/hours-ws4p2",
+    "branch": "orch/intro-cards",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T17:58:42Z",
+    "timestamp": "2026-12-09T18:28:10Z",
     "sourceHash": "sha256:173656abd4f1dbf84507137e121383940e4b9226b80aef1d3c36c7b0ab999508",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 8.5,
+    "ageHours": 9,
     "ageDays": 0.4,
     "staleAfterDays": 14,
     "stale": false,

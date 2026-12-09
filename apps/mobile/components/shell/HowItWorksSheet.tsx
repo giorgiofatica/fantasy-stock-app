@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import type { ComponentType } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,20 +7,18 @@ import { Icon } from '@/components/sp/Icon';
 import { Sheet, SheetBody } from '@/components/sp/Sheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { FinalVignette, RosterVignette, VersusVignette, type VignetteProps } from '@/components/shell/onboarding/Vignettes';
+import { IntroScene } from '@/components/shell/onboarding/IntroScene';
+import { SCENE_H, SCENE_W } from '@/components/shell/onboarding/introSceneLogic';
 import { ONBOARDING_CARDS } from '@/components/shell/onboarding/sampleData';
 
 // Onboarding W4 — "How it works" in Profile (board #1.3 frame 8): the three onboarding cards,
 // still, for anyone who skipped them or wants them again. Each row is the card's own line (Giorgio's
-// words, unchanged) beside a thumbnail of its scene, the SAME scene components the cards use
-// (their final frame, no motion). The thumbnails are decorative: the line carries the meaning.
+// words, unchanged) beside a thumbnail of its scene: the SAME scene the cards use ("One line",
+// IntroScene.tsx), at that card's finished frame, no motion. The thumbnails are decorative: the
+// line carries the meaning.
 
-const SCENES: ComponentType<VignetteProps>[] = [RosterVignette, VersusVignette, FinalVignette];
-/** The scene's own layout width (the cards' art panel on a 17e) scaled into the thumbnail. */
-const SCENE_WIDTH = 308;
-/** 96pt tall and 0.34x: the FINAL scene's winner line sat on the 88pt thumbnail's rounded edge and was clipped. */
-const THUMB = { width: 120, height: 96 } as const;
-const SCALE = 0.34;
+/** The scene is drawn at the thumbnail's own height; it scales from the board's SCENE_H and shows one card's screen. */
+const THUMB = { width: Math.round((SCENE_W * 124) / SCENE_H), height: 124 } as const;
 
 export function HowItWorksSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { colors } = useTheme();
@@ -41,7 +38,6 @@ export function HowItWorksSheet({ visible, onClose }: { visible: boolean; onClos
           </Pressable>
         </View>
         {ONBOARDING_CARDS.map((line, i) => {
-          const Scene = SCENES[i];
           return (
             <View key={line} style={styles.row}>
               <View
@@ -50,9 +46,7 @@ export function HowItWorksSheet({ visible, onClose }: { visible: boolean; onClos
                 pointerEvents="none"
                 style={[styles.thumb, THUMB, { backgroundColor: colors.inset }]}
               >
-                <View style={{ width: SCENE_WIDTH, transform: [{ scale: SCALE }] }}>
-                  <Scene active still />
-                </View>
+                <IntroScene card={i} height={THUMB.height} still />
               </View>
               <Text variant="headline" numberOfLines={0} maxFontSizeMultiplier={1.4} style={styles.line}>
                 {line}
