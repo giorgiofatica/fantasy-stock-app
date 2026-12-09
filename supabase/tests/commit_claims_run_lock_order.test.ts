@@ -60,3 +60,35 @@ Deno.test('commit_claims_run locks: the league row, then the run, the order, the
   // Only one league lock, and never a stronger one (FOR KEY SHARE does not block plain UPDATEs of leagues).
   assertEquals(b.match(/from public\.leagues\b[^;]*for (key share|share|update|no key update)/g)?.length, 1);
 });
+
+// PR #707 review: every holder of 'waiver-order:' takes the league row first. _waiver_order_fill (via claims_run_state)
+// and reset_due_waiver_orders insert waiver_order_meta after the advisory lock, and that foreign key takes the key share
+// on the league, the reverse of finalize_league_draft's league FOR UPDATE -> 'waiver-order:'.
+function latestBody(fn: string): { file: string; body: string } {
+  const def = `create or replace function public.${fn}(`;
+  const files = [...Deno.readDirSync(DIR)].filter((e) => e.isFile && /^\d{14}_.*\.sql$/.test(e.name)).map((e) => e.name).sort();
+  let found: { file: string; body: string } | null = null;
+  for (const file of files) {
+    const sql = Deno.readTextFileSync(new URL(file, DIR));
+    const start = sql.lastIndexOf(def);
+    if (start < 0) continue;
+    const open = sql.indexOf('$$', start);
+    found = { file, body: sql.slice(open, sql.indexOf('$$', open + 2)).replace(/--.*$/gm, '') };
+  }
+  assert(found, `no migration defines ${fn}`);
+  return found;
+}
+
+for (const [fn, id] of [['_waiver_order_fill', 'p_league_id'], ['reset_due_waiver_orders', 'v_l.id']] as const) {
+  Deno.test(`${fn}: the league key share comes before 'waiver-order:' and before the waiver_order_meta write`, () => {
+    const { file, body: b } = latestBody(fn);
+    assert(file >= '20261225000000', `latest ${fn} is in ${file}`);
+    const league = b.indexOf(`perform 1 from public.leagues l where l.id = ${id} for key share;`);
+    const order = b.indexOf("pg_advisory_xact_lock(hashtextextended('waiver-order:'");
+    const meta = b.indexOf('insert into public.waiver_order_meta');
+    assert(league >= 0 && order >= 0 && meta >= 0, `present: league ${league}, order ${order}, meta ${meta}`);
+    assert(league < order && order < meta, 'order: league < waiver order < meta write');
+    assertEquals(b.search(/pg_advisory_xact_lock|for (key share|share|update|no key update)\b/), b.indexOf('for key share', league),
+      'the league key share is the first lock taken');
+  });
+}

@@ -29,11 +29,17 @@
 --   A (commit) holds waiver-order:L, waits for the key share on L;
 --   F (finalize) holds L FOR UPDATE, waits for waiver-order:L: DEADLOCK.
 --
+-- Cycle 2 has two more members (PR #707 review, Copilot): _waiver_order_fill (from claims_run_state, outside
+-- finalize) and reset_due_waiver_orders both hold 'waiver-order:L' and then insert waiver_order_meta, whose
+-- foreign key takes the key share on L. Both are re-created below with the same league-first statement.
+-- Every holder of 'waiver-order:L' now takes the league row before it.
+--
 -- With the league taken first, the commit holds NOTHING while it waits for the league: B or F
 -- finishes, then A goes on (A's due-set CAS answers claims_changed if B deleted a claim). Or A holds
 -- the key share and B's / F's FOR UPDATE waits until A commits. Nothing that holds 'claims-run:L' or
 -- 'waiver-order:L' (the commit, _waiver_order_fill, reset_due_waiver_orders, claims_run_state, #705's
--- _claims_move_league) later asks for the league FOR UPDATE, FOR NO KEY UPDATE or DELETE, so taking
+-- _claims_move_league) later asks for the league FOR UPDATE, FOR NO KEY UPDATE or DELETE (their only later
+-- league lock is a foreign key's key share, which is why each now takes it FIRST), so taking
 -- the league ahead of them adds no cycle. complete_league_season takes the league FOR UPDATE and THEN
 -- 'record-trade:L', the same order as here. FOR KEY SHARE, not FOR SHARE: it does not block the
 -- plain UPDATEs of leagues (FOR NO KEY UPDATE) the rest of the app makes, only FOR UPDATE and DELETE.
@@ -350,3 +356,118 @@ $$;
 
 revoke all on function public.commit_claims_run(uuid, date, jsonb) from public, anon, authenticated, service_role;
 grant execute on function public.commit_claims_run(uuid, date, jsonb) to service_role;
+
+-- _waiver_order_fill and reset_due_waiver_orders (PR #707 review) -------------------------------------
+-- Bodies: 20261211000000_claims.sql's, byte for byte, plus the league-first statement and its comment.
+
+create or replace function public._waiver_order_fill(p_league_id uuid)
+returns integer
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_want text[];
+  v_have text[];
+begin
+  -- 20261225000000: the league row FIRST (PR #707 review). The waiver_order_meta insert below takes the key
+  -- share through its foreign key, and finalize_league_draft holds the league FOR UPDATE before calling here.
+  -- From claims_run_state (no league lock held) the old order was waiver-order -> league: a cycle with finalize.
+  -- Under finalize this is the same transaction's own row lock, so it never waits.
+  perform 1 from public.leagues l where l.id = p_league_id for key share;
+  perform pg_advisory_xact_lock(hashtextextended('waiver-order:' || p_league_id::text, 0));
+
+  select coalesce(array_agg(w.user_id order by w.position), '{}') into v_have
+    from public.waiver_order w where w.league_id = p_league_id;
+
+  select coalesce(array_agg(x.uid order by x.k1, x.k2, x.k3 collate "C"), '{}') into v_want
+    from (
+      select m.user_id as uid,
+             case when w.position is not null then 0 else 1 end as k1,
+             coalesce(w.position, -coalesce(o.position, -2147483647)) as k2,
+             m.user_id as k3
+        from public.league_members m
+        left join public.waiver_order w on w.league_id = m.league_id and w.user_id = m.user_id
+        left join public.league_draft_order o on o.league_id = m.league_id and o.user_id = m.user_id
+       where m.league_id = p_league_id
+    ) x;
+
+  if v_want is distinct from v_have then
+    delete from public.waiver_order where league_id = p_league_id;
+    insert into public.waiver_order (league_id, user_id, position)
+    select p_league_id, u, i::int from unnest(v_want) with ordinality as t(u, i);
+  end if;
+
+  insert into public.waiver_order_meta (league_id) values (p_league_id) on conflict (league_id) do nothing;
+  return cardinality(v_want);
+end;
+$$;
+
+create or replace function public.reset_due_waiver_orders()
+returns jsonb
+language plpgsql
+volatile
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_l      record;
+  v_w      integer;
+  v_done   integer;
+  v_order  text[];
+  v_reset  integer := 0;
+  v_failed jsonb := '[]'::jsonb;
+begin
+  for v_l in
+    select l.id, l.num_weeks from public.leagues l
+     where l.draft_status = 'completed' and l.season_status is distinct from 'completed'
+       and l.league_type = 'matchup'
+     order by l.id
+  loop
+    begin
+      -- 20261225000000: the league row FIRST (PR #707 review): the waiver_order_meta upsert below takes the key
+      -- share through its foreign key, and finalize_league_draft holds the league FOR UPDATE, then wants waiver-order.
+      perform 1 from public.leagues l where l.id = v_l.id for key share;
+      perform pg_advisory_xact_lock(hashtextextended('waiver-order:' || v_l.id::text, 0));
+      -- The first week with ANY game not fully scored; W is the week before it (or the last week).
+      select coalesce(min(m.week_number) filter (
+                        where m.team1_gain is null
+                           or (m.team2_user_id is not null and m.team2_gain is null)) - 1,
+                      max(m.week_number))
+        into v_w from public.matchups m where m.league_id = v_l.id;
+      select coalesce(max(wm.reset_through_week), 0) into v_done from public.waiver_order_meta wm where wm.league_id = v_l.id;
+      if v_w is null or v_w <= v_done then
+        continue;
+      end if;
+      select coalesce(array_agg(x.uid order by x.k1, x.k2, x.k3 collate "C"), '{}') into v_order
+        from (
+          select m.user_id as uid,
+                 case when r.rank is not null then 0 else 1 end as k1,
+                 coalesce(-r.rank, -coalesce(o.position, -2147483647)) as k2,
+                 m.user_id as k3
+            from public.league_members m
+            left join public.league_standings_ranked(v_l.id, least(v_w, coalesce(v_l.num_weeks, v_w))) r
+              on r.user_id = m.user_id
+            left join public.league_draft_order o on o.league_id = m.league_id and o.user_id = m.user_id
+           where m.league_id = v_l.id
+        ) x;
+      delete from public.waiver_order where league_id = v_l.id;
+      insert into public.waiver_order (league_id, user_id, position)
+      select v_l.id, u, i::int from unnest(v_order) with ordinality as t(u, i);
+      insert into public.waiver_order_meta (league_id, reset_through_week, updated_at)
+      values (v_l.id, v_w, now())
+      on conflict (league_id) do update set reset_through_week = excluded.reset_through_week, updated_at = now();
+      v_reset := v_reset + 1;
+    exception when others then
+      v_failed := v_failed || jsonb_build_object('league_id', v_l.id, 'error', sqlerrm);
+    end;
+  end loop;
+  return jsonb_build_object('reset', v_reset, 'failed', v_failed);
+end;
+$$;
+
+-- CREATE OR REPLACE keeps the ACL; restated as 20261211000000 states it (fill: no one; reset: service_role).
+revoke all on function public._waiver_order_fill(uuid)      from public, anon, authenticated, service_role;
+revoke all on function public.reset_due_waiver_orders()     from public, anon, authenticated, service_role;
+grant execute on function public.reset_due_waiver_orders()  to service_role;

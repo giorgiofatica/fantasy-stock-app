@@ -32,5 +32,16 @@ SELECT position('for key share' in prosrc) > 0 AS league_lock,
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run';
 
+-- D. _waiver_order_fill and reset_due_waiver_orders (PR #707 review): the league key share comes before
+--    'waiver-order:', and the ACLs are unchanged. EXPECT two rows, both league_first t;
+--    _waiver_order_fill proacl {postgres=X/postgres}; reset_due_waiver_orders {postgres=X/postgres,service_role=X/postgres}.
+SELECT proname,
+       position('for key share' in prosrc) > 0
+       AND position('for key share' in prosrc) < position('pg_advisory_xact_lock' in prosrc) AS league_first,
+       proacl
+  FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+ WHERE n.nspname = 'public' AND proname IN ('_waiver_order_fill', 'reset_due_waiver_orders')
+ ORDER BY proname;
+
 -- C. The migration is recorded (schema_migrations is the deploy truth). EXPECT one row.
 SELECT version FROM supabase_migrations.schema_migrations WHERE version = '20261225000000';
