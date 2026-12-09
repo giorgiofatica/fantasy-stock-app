@@ -24,7 +24,7 @@
 //   cubic-bezier(.3,.7,.2,1). Never a timer on the phone.
 // - The lines: YOU (var(--c-you), a soft blurred glow under it) and FRIEND (var(--c-opp)), the paths YOU/FRIEND below. After a
 //   card lands, each line draws on to its share for that card over 1.9 s: YOU 30% / 64% / 100%, FRIEND 0% / 40% / 100%
-//   (FRIEND starts where YOU is at the end of card 1). A head rides each line's tip: card 1 an "NVDA" chip that turns into
+//   (FRIEND leaves YOUR line at x 460, which YOU reaches during card 2, between its 30% and 64% stops: the split happens on card 2, as drawn). A head rides each line's tip: card 1 an "NVDA" chip that turns into
 //   your initials disc on card 2; the friend's disc appears on card 2. Head positions come from a precomputed table of
 //   points along each path (no runtime path measuring, no new library: Reanimated + react-native-svg animatedProps).
 // - Card 3: both reach the chequered line at Friday's close (x 1104). Your head gets a ring burst (1 s, to 2.6x, fading)
