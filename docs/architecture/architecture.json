@@ -2,18 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4e1d7b8fba3f7fe76758255662582d78883e6d02",
-    "commitShort": "4e1d7b8f",
+    "commit": "502e1ac4a7096d3ecf8140ce658848f4ac2ebf2b",
+    "commitShort": "502e1ac4",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ccr-checks",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      }
-    ],
-    "timestamp": "2026-12-09T18:00:56Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T18:13:00Z",
     "sourceHash": "sha256:e731a91f18de4e4404ad9bfd342a3a112715aa0be659f6af7a4eede0638d241e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -21,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T18:00:06Z",
-    "ageHours": 0,
+    "ageHours": 0.2,
     "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
