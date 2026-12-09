@@ -186,7 +186,9 @@ Deno.test('Home with the Monday close unread never lets an older bar stand in fo
 });
 
 Deno.test('Home on a day with no session (a Saturday on the longer hours): no today and no second figure', () => {
-  const hero = home(at('2026-12-12', '12:00')).hero!;
+  // Bars for the Friday just closed and the day before, so the figures COULD be drawn: only the missing session stops them.
+  const bars = { AAPL: [{ date: '2026-12-10', close: 101 }, { date: '2026-12-11', close: 103 }] };
+  const hero = buildHomeViewModel({ ...homeInput(at('2026-12-12', '12:00')), bars } as never).hero!;
   assertEquals([hero.today, hero.sinceClose], [null, null]);
 });
 
