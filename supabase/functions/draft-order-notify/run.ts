@@ -47,6 +47,7 @@ import {
   isDebouncing,
   MAX_PUSHES_PER_RUN,
   namesATime,
+  noticeNamesATime,
   nextPushStatus,
   type NoticeContext,
   reclaimExhausted,
@@ -216,9 +217,9 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
     const { data: ctx, error: ctxErr } = await admin.rpc('draft_notice_context', { p_notice_id: row.id });
     if (ctxErr) return 'lookup_failed';
     if (!ctx) return 'not_in_order'; // league deleted since (cascade would normally remove the row)
-    // The recipient's zone, read only for the kinds whose words name a time (plan.ts namesATime). A failed read retries the
-    // row: it is never worded in ET on a guess.
-    const rz = namesATime(row.kind) ? await getRecipientZone(admin, row.user_id) : null;
+    // The recipient's zone, read only when THIS recipient's words name a time (plan.ts noticeNamesATime: a member's
+    // 'draft_postponed' has none). A failed read retries the row: it is never worded in ET on a guess.
+    const rz = noticeNamesATime(ctx as NoticeContext) ? await getRecipientZone(admin, row.user_id) : null;
     if (rz?.lookupFailed) return 'lookup_failed';
     const decision = decideNotice(ctx as NoticeContext, rz?.zone);
     if (!decision.send) return decision.outcome;

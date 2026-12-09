@@ -7,6 +7,7 @@ import { foregroundPushPlan } from './game/yourTurnPush';
 import { alertYourTurn } from './game/yourTurnAlert';
 import { deletePushToken, upsertPushToken } from './pushTokenStore';
 import { watchZoneForPush } from './pushZoneWatch';
+import { createPushSession } from './pushSession';
 import { readDeviceTimeZone, readDeviceZoneRead, subscribeDeviceTimeZone } from './time/useDeviceTimeZone';
 
 // Configure how notifications are displayed when app is in foreground
@@ -72,46 +73,33 @@ export async function savePushToken(userId: string, token: string): Promise<bool
   return upsertPushToken(supabase, userId, token, readDeviceZoneRead());
 }
 
-let stopZoneWatch: (() => void) | null = null;
-
-function stopPushZoneWatch(): void {
-  stopZoneWatch?.();
-  stopZoneWatch = null;
-}
-
 /**
- * While a token is registered, a change of the phone's zone (read at every foreground, lib/time/useDeviceTimeZone.ts)
- * re-saves it so pushes name the new zone. One watch at a time; sign-out stops it.
+ * Setup, the zone re-save and sign-out share one ordered session (lib/pushSession.ts): sign-out starts a new generation,
+ * a write from an older one is never sent, and the delete waits for writes already sent, so a setup or re-save still in
+ * flight at sign-out cannot put the token back after it was deleted.
  */
-function startPushZoneWatch(userId: string): void {
-  stopPushZoneWatch();
-  stopZoneWatch = watchZoneForPush({
-    subscribe: subscribeDeviceTimeZone,
-    readZone: readDeviceTimeZone,
-    resave: () => {
-      void registerForPushNotifications(false).then((token) => (token ? savePushToken(userId, token) : false));
-    },
-  });
-}
+const pushSession = createPushSession({
+  register: registerForPushNotifications,
+  save: savePushToken,
+  remove: (userId) => deletePushToken(supabase, userId),
+  // While a token is registered, a change of the phone's zone (read at every foreground, lib/time/useDeviceTimeZone.ts)
+  // re-saves it so pushes name the new zone. The re-save never raises the permission prompt (register(false)).
+  watch: (resave) => watchZoneForPush({ subscribe: subscribeDeviceTimeZone, readZone: readDeviceTimeZone, resave }),
+});
 
 /**
  * Remove the push token when the user logs out. Best-effort: sign-out proceeds whatever happens here, but a failed delete is
  * logged (a token left behind is a live capability for a device the user just signed out of).
  */
 export async function removePushToken(userId: string): Promise<void> {
-  stopPushZoneWatch();
-  await deletePushToken(supabase, userId);
+  await pushSession.signOut(userId);
 }
 
 /**
  * Register and save push token for a user
  */
 export async function setupPushNotifications(userId: string, prompt = true): Promise<void> {
-  const token = await registerForPushNotifications(prompt);
-  if (token) {
-    await savePushToken(userId, token);
-    startPushZoneWatch(userId);
-  }
+  await pushSession.setup(userId, prompt);
 }
 
 /**

@@ -106,8 +106,8 @@ export function formatDraftDateTime(iso: string, zone: string = MARKET_ZONE): st
 
 /** The notice kinds whose words name a time, so the only ones that need the recipient's zone read (run.ts reads it for these
  * and no other: one fewer round trip per row, inside MAX_ROW_HOLD_ESTIMATE_MS). 'draft_started' and 'claim_won' name none;
- * renewal kinds other than 'season_set' name none. 'draft_postponed' names one only in the commissioner's variant, but the
- * zone is read before the variant is known. */
+ * renewal kinds other than 'season_set' name none. 'draft_postponed' names one only in the commissioner's variant: see
+ * noticeNamesATime, which run.ts uses for the generic notices once the context says who the recipient is. */
 export const ZONED_KINDS: readonly string[] = [
   'draft_room_open',
   'draft_at_risk',
@@ -120,6 +120,14 @@ export const ZONED_KINDS: readonly string[] = [
 /** Does this notice's push name a time (so the recipient's zone matters)? */
 export function namesATime(kind: string): boolean {
   return ZONED_KINDS.includes(kind);
+}
+
+/** For a notice whose context is known: does the message THIS recipient gets name a time? 'draft_postponed' tells the
+ * commissioner when the league was judged ("wasn't ready at 7:00 PM ET") and tells a member only that the draft moved, so a
+ * member's notice needs no zone, and a failed zone read must not hold back a push that has no time in it (PR #703 review). */
+export function noticeNamesATime(ctx: Pick<NoticeContext, 'kind' | 'is_commissioner'>): boolean {
+  if (ctx.kind === 'draft_postponed') return !!ctx.is_commissioner;
+  return namesATime(ctx.kind);
 }
 
 /** Run it back notice kinds (20261115000001). Copy: _shared/renewal-copy.ts, the

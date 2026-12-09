@@ -717,6 +717,49 @@ Deno.test('a failed zone read retries the row: nothing is sent, and it is never 
   assertEquals(r.outcomes, { retry_lookup_failed: 1 });
 });
 
+/** A draft_postponed notice (judged at the room time, an hour before DRAFT_AT); `commissioner` picks the variant. */
+function addPostponed(db: FakeDb, id: string, commissioner: boolean) {
+  db.tables.league_notifications.push({
+    id, league_id: LEAGUE, user_id: USER, kind: 'draft_postponed', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null, detail: null, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  db.ctx.set(id, {
+    kind: 'draft_postponed', league_id: LEAGUE, user_id: USER, created_at: new Date(T0).toISOString(), league_name: 'League A',
+    draft_status: 'not_started', draft_date: null, draft_order_mode: 'random', is_member: true, is_commissioner: commissioner,
+    commissioner_name: 'Gio', position: null, watch: null,
+    postponement: { stage: 'room', postponed_from: DRAFT_AT },
+  });
+}
+
+Deno.test('draft_postponed: a failed zone read never holds back a MEMBER\'s push (no time in it); the commissioner\'s retries', async () => {
+  for (const commissioner of [false, true]) {
+    const db = new FakeDb();
+    addPostponed(db, 'p1', commissioner);
+    addZoneRow(db, 'America/Los_Angeles');
+    const reads: string[] = [];
+    db.readFault = (table) => { reads.push(table); return table === 'push_tokens' ? { code: 'XX000', message: 'boom' } : null; };
+    const x = expo();
+    const r = await quiet(() => runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 }));
+    if (commissioner) {
+      assertEquals([x.sent.length, db.row('p1').push_status], [0, 'pending']);
+      assertEquals(r.outcomes, { retry_lookup_failed: 1 });
+    } else {
+      assertEquals(x.sent.map((s) => s.msg.body), ['The draft is postponed. Gio will pick a new time.']);
+      assertEquals(db.row('p1').push_status, 'sent');
+      assertEquals(reads.includes('push_tokens'), false, 'the member\'s zone is never read');
+    }
+  }
+});
+
+Deno.test('draft_postponed to a Pacific commissioner names the judged time in PT', async () => {
+  const db = new FakeDb();
+  addPostponed(db, 'p1', true);
+  addZoneRow(db, 'America/Los_Angeles');
+  const x = expo();
+  await quiet(() => runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 }));
+  assertEquals(x.sent.map((s) => s.msg.body), ["The draft is postponed: the league wasn't ready at 3:00 PM PT. Fix it, then pick a new time."]);
+});
+
 Deno.test('the column not existing yet (function deployed before db push) reads as ET, not as a failure', async () => {
   for (const code of ['42703', 'PGRST204']) {
     const r = await roomOpenBody((db) => {

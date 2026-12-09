@@ -21,6 +21,7 @@ import {
   formatDraftTime,
   formatWeekdayTime,
   namesATime,
+  noticeNamesATime,
   PUSH_TIME_ZONE,
   isDebouncing,
   MAX_PUSH_ATTEMPTS,
@@ -548,6 +549,15 @@ Deno.test('namesATime: exactly the kinds whose words carry a time', () => {
   for (const k of ['draft_started', 'claim_won', 'renewal_invite', 'renewal_reply', 'renewal_nudge', 'renewal_removed', 'nonsense']) {
     assertEquals(namesATime(k), false, k);
   }
+});
+
+Deno.test('noticeNamesATime: a member\'s postponed notice names no time; the commissioner\'s does; other kinds follow namesATime', () => {
+  assertEquals(noticeNamesATime({ kind: 'draft_postponed', is_commissioner: false }), false);
+  assertEquals(noticeNamesATime({ kind: 'draft_postponed', is_commissioner: true }), true);
+  for (const k of ['draft_room_open', 'draft_at_risk', 'draft_at_risk_reminder', 'draft_time_set']) {
+    for (const c of [true, false]) assertEquals(noticeNamesATime({ kind: k, is_commissioner: c }), true, `${k} ${c}`);
+  }
+  for (const c of [true, false]) assertEquals(noticeNamesATime({ kind: 'draft_started', is_commissioner: c }), false);
 });
 
 Deno.test('local time: season_set to a Pacific recipient names PT; no zone names ET; the other renewal kinds ignore the zone', () => {

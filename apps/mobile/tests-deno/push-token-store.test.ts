@@ -112,7 +112,7 @@ Deno.test('the real token path is the only one: no code in notifications.ts or t
   // notifications.ts goes through the store, with the real client, and swallows nothing itself
   const n = code(SOURCES['lib/notifications.ts']);
   assert(n.includes('return upsertPushToken(supabase, userId, token, readDeviceZoneRead());'), 'every save carries the zone read now');
-  assert(n.includes('await deletePushToken(supabase, userId);'));
+  assert(n.includes('remove: (userId) => deletePushToken(supabase, userId),'), 'sign-out deletes through the store');
   assert(!/catch\s*\{\s*\}/.test(n), 'no empty catch left in notifications.ts');
 });
 
@@ -188,7 +188,11 @@ Deno.test('the retry that also fails is a failure (false, one constant line); an
 
 Deno.test('notifications.ts reads the zone fresh on every save and watches it while a token is registered; sign-out stops the watch', () => {
   const n = code(SOURCES['lib/notifications.ts']);
-  assert(n.includes('startPushZoneWatch(userId);'), 'a registered token starts the watch');
-  assert(/removePushToken[\s\S]*?stopPushZoneWatch\(\);[\s\S]*?deletePushToken/.test(n), 'sign-out stops the watch first');
-  assert(n.includes('registerForPushNotifications(false)'), 'the re-save never raises the permission prompt');
+  // The ORDER (sign-out stops the watch, waits for writes already sent, then deletes) is tested on lib/pushSession.ts itself.
+  assert(n.includes('const pushSession = createPushSession({'), 'setup, re-save and sign-out share one ordered session');
+  assert(n.includes('save: savePushToken,') && n.includes('register: registerForPushNotifications,'));
+  assert(n.includes('watch: (resave) => watchZoneForPush({ subscribe: subscribeDeviceTimeZone, readZone: readDeviceTimeZone, resave }),'));
+  assert(n.includes('await pushSession.signOut(userId);') && n.includes('await pushSession.setup(userId, prompt);'));
+  assert(!/savePushToken\(userId, token\)/.test(n), 'no save outside the session (a stray one could outlive sign-out)');
+  assert(code(SOURCES['lib/pushSession.ts']).includes('deps.register(false)'), 'the re-save never raises the permission prompt');
 });
