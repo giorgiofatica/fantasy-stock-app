@@ -2,8 +2,9 @@
 
 **Status:** DRAFT by the Planner, 2026-12-05. Not approved to build. What the app receives
 (section 3) is settled by Giorgio's picks of 2026-12-03 and 2026-12-05. The numbers in
-section 4, the claims rule in section 6 and the two stretches in section 9 are open.
-No worker starts on the server work here until he has seen sections 6 and 9.
+section 4 and the two stretches in section 9 are open. The claims rule in section 6 was
+decided by him on 2026-12-09. No worker starts on the server work here until the numbers
+are confirmed, he has seen section 9, and the build points listed in section 6 are designed.
 
 **The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
 screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
@@ -202,27 +203,62 @@ sale, after the market gate as now.
   trade. A draft does not wait for a live price: nothing is bought from another manager and
   every manager drafts at the same moment. **This is the Planner's reading; say so if not.**
 
-## 6. Claims at an opening outside the regular hours (OPEN, his to pick)
+## 6. Claims at an opening outside the regular hours (DECIDED 2026-12-09)
 
 Today a claim is priced at the open from the first one-minute bar on `iex`, with a short
 fall-back, and fails as `no_price` after the hold (`claims-run/open-price.ts`,
 `claims-run/plan.ts:86-89, 292-296`). At Sunday 9:00 PM `iex` has nothing, so every claim
 would fail. That cannot ship.
 
-A claim buys one stock and sells another, so it needs a price for both.
+**His rule** (PRODUCT_RULES, Trading; typed in the Planner's chat, 2026-12-09):
 
-- Settled by his rulings: claims run when trading first opens; a stock with a live quote
-  is priced from it, the same price a buy at that moment would get.
-- **Open: a claim where either stock is waiting when the hold ends.** Three ways:
-  - **Carry it.** The claim stays pending, in its waiver order, and runs at the first
-    moment both stocks have a live price, at the latest the 9:30 open. Until it runs, live
-    buying of the claimed stock in that league stays held, or a manager could buy ahead of
-    the order.
-  - **Fail it** as `no_price`, as today's rule would. The manager first in the order loses
-    the stock for a reason they could not see.
-  - **Fill it at the last real trade.** Simple, and it lets a claim buy at Friday's price
-    after weekend news, which is the hole the off-hours gate closed.
-- The Planner recommends carrying it. It goes to him as a picture before this is built.
+- "If the market opens at 6 p.m., that is when all claims should be processed ... There
+  should be the live price right as it opens, and then the claim should be processed. It
+  should be that simple."
+- Asked what happens to a claim whose stock has no real price yet, and shown the rule
+  "Claims are processed the moment the market opens. A claim whose stock has no real
+  price yet is retried every minute, and fills the minute a price appears ... never later
+  than the Monday 6:30 AM open" (Pacific): "yes that's the rule".
+
+So:
+
+- A claim runs when trading opens. A stock with a live price (section 4) is priced from
+  it, the same price a buy at that moment would get.
+- A claim buys one stock and may sell another, so it needs a live price for each. A claim
+  where either is waiting **stays pending and keeps its place in the waiver order**. It is
+  tried again every minute and runs at the first minute both have a live price.
+- The latest is the next regular open (9:30 AM Eastern). There it is treated as every
+  claim at a regular open is today (the hold, the fall-back, then today's ending).
+- Not picked: failing the claim at the opening; filling it at the last real trade.
+- No manager is told anything while it waits. Its row keeps one grey line (his ruling of
+  the same day against stacked grey lines): "Selling KO · fills by Mon 6:30 AM PT", the
+  row he was shown and called good. New word, shown to him on that row: "by".
+
+**What this changes in the build, and must be designed before a worker starts** (the
+Planner's list; none of it is a question for him):
+
+1. **A league can no longer be "run" once a day.** Today `claims_runs` holds one row per
+   league and trading day, and a league with a row is never run again that day. With a
+   waiting claim, the league's other claims run at the opening and that one runs later
+   the same day. The run needs a per-claim notion of done, or a second kind of pass that
+   takes only the waiting claims.
+2. **The order is the order at the opening.** A claim that waits does not lose its turn
+   to a claim placed later, and two managers waiting on the same stock are settled in
+   that order when the price arrives. The weekly reset of the order must not land in
+   between; if it can, say which order wins before building.
+3. **Nobody buys the stock ahead of the claim.** While a stock has no live price nobody
+   can buy it anyway (section 5 refuses). At the first live price the waiting claims go
+   first: `record-trade` refuses a live buy of a stock that has a waiting claim in that
+   league until that claim has run. The refusal uses words that exist (the hold's).
+4. **A manager's other claims.** A later claim of the same manager that depends on the
+   waiting one (the same sale, the slot it would free, the budget) waits with it rather
+   than running out of turn.
+5. **Cancel.** A waiting claim is past its opening, so it is locked, as the row shows (no
+   Cancel). If that should change, it is a question for him, with a drawing.
+6. **The check that the run happened** (`docs/plans/2026-12-09-claims-run-check-and-move-build-note.md`)
+   must not count a league as late when all it still holds is waiting claims.
+7. **The week's last day.** A claim still waiting when the window closes on Friday moves
+   to the next opening, as an unrun claim does.
 
 ## 7. The week's first and last price
 
