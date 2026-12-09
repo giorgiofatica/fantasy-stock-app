@@ -8,7 +8,7 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { pickDeviceZone } from './deviceZone';
+import { pickDeviceZone, type DeviceZoneRead } from './deviceZone';
 
 type LocalizationModule = typeof import('expo-localization');
 
@@ -25,7 +25,7 @@ function loadLocalization(): LocalizationModule | null {
   return localization;
 }
 
-function readZone(): string {
+function readZoneFull(): DeviceZoneRead {
   let calendarZone: string | null = null;
   try {
     calendarZone = loadLocalization()?.getCalendars()[0]?.timeZone ?? null;
@@ -40,7 +40,20 @@ function readZone(): string {
   }
   const read = pickDeviceZone(calendarZone, intlZone);
   if (__DEV__ && read.disagree) console.warn(`[time zone] calendar says ${calendarZone}, Intl says ${intlZone}; using ${read.zone}`);
-  return read.zone;
+  return read;
+}
+
+function readZone(): string {
+  return readZoneFull().zone;
+}
+
+/**
+ * The phone's zone AND where it came from, read fresh (no store change, no listener fired). The push-token write needs the
+ * source: a 'fallback' read (neither the calendar nor Intl gave a usable zone) is "America/New_York" only because the app
+ * must show something, so it is NOT stored as the phone's zone (lib/pushTokenStore.ts pushTokenRow).
+ */
+export function readDeviceZoneRead(): DeviceZoneRead {
+  return readZoneFull();
 }
 
 let current: string | null = null;
@@ -77,6 +90,9 @@ function getSnapshot(): string {
   if (current === null) current = readZone();
   return current;
 }
+
+/** The zone's change feed for code outside React (the push-token re-save, lib/pushZoneWatch.ts): fires after a foreground read finds a new zone. */
+export { subscribe as subscribeDeviceTimeZone };
 
 /** The phone's current zone ("America/Los_Angeles"), or America/New_York when it cannot be read. */
 export function useDeviceTimeZone(): string {

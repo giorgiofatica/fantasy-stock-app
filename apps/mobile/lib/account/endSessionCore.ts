@@ -22,6 +22,8 @@ export interface EndSessionDeps extends LeaverStateDeps {
   signOutLocal(): Promise<{ error?: unknown } | undefined | void>;
   /** Publish "signed out" to the app (the session provider's state and the live session), for when signOut could not. */
   forceSignedOut(): void;
+  /** Stop the push token's zone watch and drop unsent saves (lib/pushSession.ts end): the server scrubbed the token. */
+  endPushSession(): void;
   signOutOfGoogle(): Promise<void>;
   removeItem(key: string): Promise<void>;
   /** The deleted user's id, for the per-user active-league key; null when unknown. */
@@ -34,6 +36,8 @@ export interface EndSessionResult {
 }
 
 export async function endSessionCore(deps: EndSessionDeps): Promise<EndSessionResult> {
+  // FIRST, before the session goes: nothing may re-save this account's push token after the server scrubbed it.
+  deps.endPushSession();
   let failed = false;
   try {
     const r = await deps.signOutLocal();

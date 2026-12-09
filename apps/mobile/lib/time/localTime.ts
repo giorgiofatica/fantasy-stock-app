@@ -24,7 +24,7 @@
 export const MARKET_ZONE = 'America/New_York';
 
 /** IANA zone (and the old US/* and Indiana aliases a phone may still report) → the short generic name the app prints. */
-const US_ZONE_LABELS: Readonly<Record<string, string>> = {
+export const US_ZONE_LABELS: Readonly<Record<string, string>> = {
   // Eastern
   'America/New_York': 'ET',
   'America/Detroit': 'ET',
