@@ -340,10 +340,29 @@ export function friendLook(s: number): { share: number; appear: number } {
   return { share, appear: Math.min(1, Math.max(0, (p - SPLIT_S) / FRIEND_APPEAR_S)) };
 }
 
-/** 0 = the stock chip on your line's tip, 1 = your initials disc: the chip turns into it as the page turns to card 2. */
-export function swapLook(s: number): number {
+/** The head's two shapes, outer size in points (the inner fill is 8 smaller): the "NVDA" chip, then your initials disc. */
+export const CHIP_SIZE = { w: 84, h: 46 } as const;
+export const DISC_SIZE = { w: 56, h: 56 } as const;
+/** Inside the swap span (0 -> 1): the chip's label fades out over the first part, the shape reaches the disc's size by here... */
+export const SWAP_SHAPE_DONE = 0.6;
+/** ...and the label is gone by here, strictly before the initials start to fade in (at SWAP_SHAPE_DONE), so they never overlap. */
+export const SWAP_LABEL_GONE = 0.4;
+
+/**
+ * The stock chip on card 1 becomes your initials disc over the first CHIP_SWAP_S of a page (a function of s, so a scrub
+ * runs it both ways): the chip shrinks to the disc's size while its "NVDA" fades out, THEN the initials fade in. The two
+ * labels are never on screen together.
+ */
+export function chipLook(s: number): { w: number; h: number; label: number; initials: number } {
   'worklet';
-  return Math.min(1, Math.max(0, s / CHIP_SWAP_S));
+  const u = Math.min(1, Math.max(0, s / CHIP_SWAP_S));
+  const shape = Math.min(1, u / SWAP_SHAPE_DONE);
+  return {
+    w: CHIP_SIZE.w + (DISC_SIZE.w - CHIP_SIZE.w) * shape,
+    h: CHIP_SIZE.h + (DISC_SIZE.h - CHIP_SIZE.h) * shape,
+    label: 1 - Math.min(1, u / SWAP_LABEL_GONE),
+    initials: Math.min(1, Math.max(0, (u - SWAP_SHAPE_DONE) / (1 - SWAP_SHAPE_DONE))),
+  };
 }
 
 /** The finish (ring, W, the friend's dim) shows only at card 3, so a swipe back clears it with the finger. */

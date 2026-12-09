@@ -28,6 +28,7 @@ import {
   YOU_TABLE,
   W_FROM,
   cameraX,
+  chipLook,
   finishShown,
   finishSquares,
   friendLook,
@@ -38,7 +39,6 @@ import {
   pointAt,
   ringLook,
   sceneScale,
-  swapLook,
   wOpacity,
   youDrawn,
   type Cue,
@@ -125,14 +125,26 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
     const look = friendLook(pages.value);
     return { strokeDashoffset: FRIEND_TABLE.length * (1 - look.share), opacity: look.appear > 0 ? 1 : 0 };
   });
-  const chipStyle = useAnimatedStyle(() => {
-    const o = chip.value * (1 - swapLook(pages.value));
-    return { opacity: o, transform: [{ scale: 0.6 + 0.4 * o }] };
+  // Your head is ONE shape that is the "NVDA" chip on card 1 and your initials disc after: it shrinks to the disc's size while
+  // the label fades out, THEN the initials fade in (chipLook; a function of the pager, so a scrub runs it both ways).
+  const headOuter = useAnimatedStyle(() => {
+    const look = chipLook(pages.value);
+    return {
+      width: look.w,
+      height: look.h,
+      left: -look.w / 2,
+      top: -look.h / 2,
+      borderRadius: look.h / 2,
+      opacity: chip.value,
+      transform: [{ scale: 0.6 + 0.4 * chip.value }],
+    };
   });
-  const discStyle = useAnimatedStyle(() => {
-    const o = swapLook(pages.value);
-    return { opacity: o, transform: [{ scale: 0.6 + 0.4 * o }] };
+  const headInner = useAnimatedStyle(() => {
+    const look = chipLook(pages.value);
+    return { width: look.w - 8, height: look.h - 8, borderRadius: (look.h - 8) / 2 };
   });
+  const labelStyle = useAnimatedStyle(() => ({ opacity: chipLook(pages.value).label }));
+  const initialsStyle = useAnimatedStyle(() => ({ opacity: chipLook(pages.value).initials }));
   const ringStyle = useAnimatedStyle(() => {
     const look = ringLook(finishShown(pages.value) ? ring.value : 0);
     return { opacity: look.opacity, transform: [{ scale: look.scale }] };
@@ -189,19 +201,19 @@ export function IntroScene({ card, pan, height, still }: IntroSceneProps) {
 
           <Animated.View style={[styles.anchor, youAnchor]}>
             <Animated.View style={[styles.ring, { borderColor: colors.gain }, ringStyle]} />
-            <Animated.View style={[styles.chipOuter, { backgroundColor: colors.bg, shadowColor: colors.you }, chipStyle]}>
-              <View style={[styles.chip, { backgroundColor: colors.you }]}>
-                <Text variant="ticker" color={colors.onYou} maxFontSizeMultiplier={1}>
-                  {INTRO.ticker}
-                </Text>
-              </View>
-            </Animated.View>
-            <Animated.View style={[styles.youOuter, { backgroundColor: colors.bg, shadowColor: colors.you }, discStyle]}>
-              <View style={[styles.youDisc, { backgroundColor: colors.you }]}>
-                <Text variant="ticker" color={colors.onYou} maxFontSizeMultiplier={1}>
-                  {initials(INTRO.you)}
-                </Text>
-              </View>
+            <Animated.View style={[styles.headOuter, { backgroundColor: colors.bg, shadowColor: colors.you }, headOuter]}>
+              <Animated.View style={[styles.headInner, { backgroundColor: colors.you }, headInner]}>
+                <Animated.View style={[styles.headLabel, labelStyle]}>
+                  <Text variant="ticker" color={colors.onYou} maxFontSizeMultiplier={1}>
+                    {INTRO.ticker}
+                  </Text>
+                </Animated.View>
+                <Animated.View style={[styles.headLabel, initialsStyle]}>
+                  <Text variant="ticker" color={colors.onYou} maxFontSizeMultiplier={1}>
+                    {initials(INTRO.you)}
+                  </Text>
+                </Animated.View>
+              </Animated.View>
             </Animated.View>
             <Animated.View style={[styles.wOuter, { backgroundColor: colors.bg }, wStyle]}>
               <View style={[styles.wBadge, { backgroundColor: colors.gain }]}>
@@ -267,43 +279,25 @@ const styles = StyleSheet.create({
     borderRadius: 30,
     borderWidth: 6,
   },
-  chipOuter: {
+  // Your head, one shape: its size, position and radius are animated (chipLook); the shadow and fill are the chip's and the disc's.
+  headOuter: {
     position: 'absolute',
-    left: -42,
-    top: -23,
-    width: 84,
-    height: 46,
-    borderRadius: 23,
     alignItems: 'center',
     justifyContent: 'center',
     shadowOpacity: 0.4,
     shadowRadius: 11,
     shadowOffset: { width: 0, height: 6 },
   },
-  chip: {
-    width: 76,
-    height: 38,
-    borderRadius: 19,
+  headInner: {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  youOuter: {
+  headLabel: {
     position: 'absolute',
-    left: -28,
-    top: -28,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOpacity: 0.4,
-    shadowRadius: 11,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  youDisc: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

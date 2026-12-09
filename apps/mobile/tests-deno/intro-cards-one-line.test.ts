@@ -9,6 +9,11 @@
 import { assert, assertAlmostEquals, assertEquals, assertFalse } from 'jsr:@std/assert';
 import {
   CARDS,
+  CHIP_SIZE,
+  CHIP_SWAP_S,
+  DISC_SIZE,
+  SWAP_LABEL_GONE,
+  SWAP_SHAPE_DONE,
   DRAW_DELAY_MS,
   DRAW_MS,
   DIM_TO,
@@ -49,7 +54,7 @@ import {
   pointAt,
   restFrame,
   ringLook,
-  swapLook,
+  chipLook,
   titleLook,
   wOpacity,
   youDrawn,
@@ -191,10 +196,34 @@ Deno.test('the friend is hidden until YOUR head passes the split (x 460), scales
   assertEquals([friendLook(-1).share, friendLook(9).share], [0, 1]);
 });
 
-Deno.test('the stock chip turns into your initials over the first part of the turn to card 2, and is whole at either end', () => {
-  assertEquals([swapLook(0), swapLook(1), swapLook(2), swapLook(-1)], [0, 1, 1, 0]);
-  assertAlmostEquals(swapLook(0.2), 0.5);
-  assert(swapLook(0.1) < swapLook(0.3));
+Deno.test('the stock chip becomes your initials without a blur: the chip shrinks to the disc while "NVDA" fades out, THEN the initials fade in', () => {
+  assertEquals(chipLook(0), { w: CHIP_SIZE.w, h: CHIP_SIZE.h, label: 1, initials: 0 }, 'card 1: the whole chip, no initials');
+  assertEquals(chipLook(-1), chipLook(0));
+  for (const s of [CHIP_SWAP_S, 1, 2, 9]) assertEquals(chipLook(s), { w: DISC_SIZE.w, h: DISC_SIZE.h, label: 0, initials: 1 }, `s = ${s}: the finished disc`);
+  // The two labels are never on screen together, anywhere in the span (and past it).
+  for (let s = -0.1; s <= 2.0001; s += 0.01) {
+    const l = chipLook(s);
+    assert(l.label === 0 || l.initials === 0, `at s = ${s.toFixed(2)} NVDA ${l.label} and the initials ${l.initials} overlap`);
+  }
+  // The label is gone strictly before the initials start, with a beat between.
+  assert(SWAP_LABEL_GONE < SWAP_SHAPE_DONE);
+  const goneAt = SWAP_LABEL_GONE * CHIP_SWAP_S;
+  const startAt = SWAP_SHAPE_DONE * CHIP_SWAP_S;
+  assertEquals(chipLook(goneAt).label, 0);
+  assertEquals(chipLook(goneAt).initials, 0, 'the label is at 0 before the initials rise above 0');
+  assertEquals(chipLook(startAt).initials, 0);
+  assert(chipLook(startAt + 0.02).initials > 0);
+  assert(chipLook(goneAt - 0.01).label > 0);
+  // The chip reaches the disc's size by the end of the span (here: at SWAP_SHAPE_DONE, before the initials appear).
+  assertEquals([chipLook(startAt).w, chipLook(startAt).h], [DISC_SIZE.w, DISC_SIZE.h]);
+  assert(chipLook(startAt / 2).w < CHIP_SIZE.w && chipLook(startAt / 2).w > DISC_SIZE.w, 'mid-way it is between the two shapes');
+  // It is a function of s: running s back runs the change back, to the same frames.
+  assertEquals(chipLook(0.17), chipLook(0.17));
+  let lastW = Infinity;
+  for (let s = 0; s <= CHIP_SWAP_S + 0.0001; s += 0.01) {
+    assert(chipLook(s).w <= lastW + 1e-9, 'the chip only shrinks as s grows');
+    lastW = chipLook(s).w;
+  }
 });
 
 Deno.test('what is drawn is the pager\'s share less whatever of card 1\'s arrival is still to draw', () => {
@@ -351,6 +380,7 @@ Deno.test('the scene is decorative, takes no touches, and plays only from the pl
   assert(s.includes('planTransition(previous.current, card, motionless)'), 'what plays is decided by the pure plan');
   assert(s.includes('translateX: -cameraX(pages.value)'), 'the camera is a function of the pager position');
   assert(s.includes('youDrawn(pages.value, arrive.value)') && s.includes('friendLook(pages.value)'), 'your line and the friend follow the pager');
+  assert(s.includes('chipLook(pages.value)'), 'the chip becomes the disc from the pager position');
   assertFalse(/panOffset/.test(s), 'the one-screen-per-card pan is gone');
   assert(s.includes('const motionless = reduced || !!still;'));
   assertFalse(/setTimeout|setInterval/.test(s));
