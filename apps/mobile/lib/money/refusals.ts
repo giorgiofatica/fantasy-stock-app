@@ -46,6 +46,9 @@ export function refusalCopy(reason: string, ctx: RefusalContext): RefusalCopy {
       return { message: symbol ? COPY.notDraftableSymbol(symbol) : COPY.notDraftable, next: 'pick_stock' };
     case 'no_price':
       return { message: symbol ? COPY.cantPriceSymbol(symbol) : COPY.noPrice, retryable: true };
+    case 'no_live_price':
+      // The added hours (price spec, section 5): a stock with no live price at the tap. Retryable: the review re-reads its price.
+      return { message: symbol ? COPY.noLivePrice(symbol) : COPY.noPrice, retryable: true };
     case 'rate_limited':
       // Waiting is the step (the table): no button.
       return { message: COPY.rateLimited };

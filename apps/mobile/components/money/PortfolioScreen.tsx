@@ -49,6 +49,7 @@ import { usePortfolioData } from '@/lib/money/usePortfolioData';
 import { usePortfolioLedger } from '@/lib/money/usePortfolioLedger';
 import { dailyValues, DEFAULT_PORTFOLIO_RANGE, draftValueOf, drawsALine, finishedPortfolioSeries, sinceTheDraftGain, PORTFOLIO_RANGES, portfolioGreyedRanges, portfolioRangeChoice, portfolioRangePick, portfolioSeries, seasonEndCloses, type PortfolioRange, type PortfolioRangePick } from '@/lib/money/portfolioChart';
 import { useSeasonEnd } from '@/lib/money/useSeasonEnd';
+import { serverNow } from '@/lib/market/marketWatch';
 import { isSeasonOver } from '@/lib/weekStatus';
 import { PhaseChip } from '@/components/sp/PhaseChip';
 import { asChartRange, rangeGain, selectableRange } from '@/lib/chart/chartRanges';
@@ -106,7 +107,8 @@ export function PortfolioScreen() {
   // from a LEAGUE-WIDE read of the matchups (useSeasonEnd). Home's `matchups` are the CALLER's games only, so a
   // manager eliminated before the final would freeze early: it is never the source. While the read is in flight
   // or if it failed the day is unknown (null) and nothing is frozen to a wrong date.
-  const finished = isSeasonOver(activeLeague, new Date(), marketCalendar);
+  const seasonNow = serverNow(market); // every season check reads the server's clock
+  const finished = isSeasonOver(activeLeague, seasonNow, marketCalendar);
   const completedAt = sheetLeagues.find((l) => l.id === activeLeagueId)?.seasonCompletedAt ?? null;
   const leagueRaw = home.raw && home.raw.leagueId === activeLeagueId ? home.raw : null;
   const seasonEnd = useSeasonEnd(activeLeagueId, finished, completedAt, SEAM_ON || MONEY_FIXTURE ? { rows: leagueRaw?.data.matchups ?? null } : null);
