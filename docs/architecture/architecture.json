@@ -2,21 +2,58 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "2ab53379cf4d86c1000301f686fc98cb1c1feb98",
-    "commitShort": "2ab53379",
+    "commit": "6365bf8580f9c9cd7ab3e6f212374303d8e4fb30",
+    "commitShort": "6365bf85",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ob-ws2",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-09T17:32:05Z",
-    "sourceHash": "sha256:6f1a2387705ec32e903080fd7197ee1a2f33d9a96ea419f6dfc9d2e2c825f3f4",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/icon.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/lib/claims/claimRow.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/copy.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/seamClaims.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/seamCalls.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/tests-deno/claims-swipe.test.ts"
+      },
+      {
+        "code": "UU",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sp-icon.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-09T17:47:45Z",
+    "sourceHash": "sha256:f0cb4ebf1a187263d9e24c012096a042a24cac57055bd1868088e3e865562ff3",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 8.1,
+    "ageHours": 8.3,
     "ageDays": 0.3,
     "staleAfterDays": 14,
     "stale": false,
@@ -28490,7 +28527,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:190"
+        "apps/mobile/lib/game/seamCalls.ts:196"
       ]
     },
     {
@@ -28503,7 +28540,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:184"
+        "apps/mobile/lib/game/seamCalls.ts:190"
       ]
     },
     {
@@ -28516,7 +28553,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:150"
+        "apps/mobile/lib/game/seamCalls.ts:156"
       ]
     },
     {
@@ -33466,7 +33503,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 179,
+        "line": 185,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -33474,7 +33511,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 187,
+        "line": 193,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -33482,7 +33519,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 141,
+        "line": 147,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -33490,7 +33527,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 111,
+        "line": 117,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -33498,7 +33535,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 193,
+        "line": 199,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -33514,7 +33551,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 147,
+        "line": 153,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -33969,9 +34006,9 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:84 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:150 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:184 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:190 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:156 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:190 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:196 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",
