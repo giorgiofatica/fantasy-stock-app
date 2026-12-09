@@ -10,7 +10,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { initialUsernameState, usernameReducer, usernameView, type UsernameState } from '../lib/shell/usernameMachine.ts';
 import { createNextDisabled, leagueNameError, stakesStepError, CREATE_STEPS } from '../lib/game/createLeagueSteps.ts';
 import { PRICE_TIERS_NEED_A_SLOT } from '../lib/game/slotBuilderCopy.ts';
-import { FINAL, ONBOARDING_CARDS, ROSTER_PICKS, VERSUS, versusSides } from '../components/shell/onboarding/sampleData.ts';
+import { ONBOARDING_CARDS } from '../components/shell/onboarding/sampleData.ts';
 import { CATEGORIES, scoreboardModel } from '../components/sp/logic/gameNight.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -78,29 +78,10 @@ Deno.test('create-league.tsx disables its footer through createNextDisabled only
   assert(!s.includes("step === 'league' && !state.name.trim()"), 'the old silent name gate is gone');
 });
 
-// ── Onboarding vignettes: the app's own pieces ───────────────────────────────────
+// ── Onboarding cards: the pager's own rules (the scene is "One line", intro-cards-one-line.test.ts) ──
 
-Deno.test('onboarding: every roster pick carries one of the 11 categories (the draft tile line)', () => {
-  assertEquals(ROSTER_PICKS.length, 6);
-  for (const p of ROSTER_PICKS) assert(CATEGORIES[p.category], `${p.ticker} has a category`);
+Deno.test('onboarding: three cards, and the pager keeps its rules (the art is the page, lines wrap, Skip is a 44pt target)', () => {
   assertEquals(ONBOARDING_CARDS.length, 3);
-});
-
-Deno.test('onboarding: versus is a lead change, said by the Scoreboard line', () => {
-  const before = versusSides('before');
-  const after = versusSides('after');
-  assertEquals(scoreboardModel(before.you, before.opponent, false).line, 'Gianluigi B. leads by $37.66');
-  assertEquals(scoreboardModel(after.you, after.opponent, false).line, 'Roberto B. leads by $123.16');
-  assertEquals(before.you.name, VERSUS.you.name);
-  assert(FINAL.you > FINAL.opp, 'the final is a win, as "You win Week 6" says');
-});
-
-Deno.test('onboarding vignettes are built from Game Night pieces, not Game Day ones (source)', () => {
-  const s = src('components/shell/onboarding/Vignettes.tsx');
-  for (const gone of ['TugBar', 'Chyron', 'ScoreDigits', "'VS'", '>VS<']) assert(!s.includes(gone), `no ${gone}`);
-  assert(s.includes("import { DraftTile, Scoreboard } from '@/components/sp/gn';"));
-  assert(s.includes('<DraftTile pick={index + 1} state="picked"'));
-  assert(s.includes('<Scoreboard you={you} opponent={opponent} />'));
   const pager = src('components/shell/onboarding/OnboardingPager.tsx');
   assert(!pager.includes('colors.inset'), 'the art panel is the page, not an inset');
   assert(!pager.includes('numberOfLines={3}'), 'the card line wraps, never truncates');
@@ -265,7 +246,6 @@ Deno.test('Profile: rows and the version line never outgrow the username heading
 import { inviteShareDraftTime } from '../lib/game/leagueSettingsEntry.ts';
 import { leaveWindow } from '../lib/game/leaveLeague.ts';
 import { keepHyphens, WORD_JOINER } from '../lib/game/keepDots.ts';
-import { fittedTotalPt, lineUnderTotalsCap } from '../components/sp/logic/gameNight.ts';
 import { getAuthErrorMessage } from '../lib/authErrors.ts';
 import { type } from '../constants/tokens/type.ts';
 
@@ -303,22 +283,6 @@ Deno.test('SetupScaffold: subtitle ≤ 2×, the top row ≤ 1.6×, both under th
   const title = type.display.fontSize * (type.display.maxScale ?? 1);
   assert(type.body.fontSize * 2 < title);
   assert(type.callout.fontSize * 1.6 < type.body.fontSize * 2, 'the top row stays under the subtitle');
-});
-
-Deno.test('onboarding card 3: "You win Week 6" never outranks the totals (cap from their FITTED size)', () => {
-  const totals = ['+$351.77', '−$38.88'];
-  // The vignette's real width: the art panel inside the gutter, border and padding (17e 308pt,
-  // 17 Pro 320pt).
-  for (const [width, scale] of [[308, 1], [308, 1.35], [308, 2], [320, 1.35], [320, 3]]) {
-    const inner = width / 2 - 40;
-    const totalPt = 32 * Math.min(scale, 1.2);
-    const cap = lineUnderTotalsCap({ totals, totalPt, innerWidth: inner, linePt: 17 });
-    const fitted = Math.min(...totals.map((t) => fittedTotalPt(t, totalPt, inner)));
-    const drawn = 17 * Math.min(scale, cap);
-    assert(drawn <= fitted, `width ${width} scale ${scale}: ${drawn} ≤ ${fitted}`);
-  }
-  const v = src('components/shell/onboarding/Vignettes.tsx');
-  assert(v.includes('<Text variant="headline" maxFontSizeMultiplier={winnerCap}'));
 });
 
 Deno.test('auth errors never show the server\'s own words: an unmapped error is the generic line', () => {
