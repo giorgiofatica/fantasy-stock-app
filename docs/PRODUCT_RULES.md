@@ -3052,7 +3052,8 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       shows the days the week window covers in the phone's own zone, worked out from the
       times the server gives, never typed.
     - **A week that starts on Tuesday** (the Design Lead's call under his rule,
-      2026-12-08; not a pick of his, and told to him the same day so he can object). It
+      2026-12-08; told to him in the Planner's chat in words, with no drawing, so he
+      could object: "thats fine"). It
       is not only a far-east case: on today's hours a league in the United States prints
       "Tue 6:30 AM to Fri 1:00 PM PT" in a week whose Monday is a market holiday, so
       build 18 can show it. How it looks: one column for each day from the first day

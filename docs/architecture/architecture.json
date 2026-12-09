@@ -2,25 +2,25 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "78be2a111ccc12486f7558c1ec4393682eede376",
-    "commitShort": "78be2a11",
+    "commit": "79a4cc7236221a064fcc72368c1d6ed0881e9229",
+    "commitShort": "79a4cc72",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/hours-app-ws4",
+    "branch": "docs/db-snapshot-1209",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-08T10:15:43Z",
-    "sourceHash": "sha256:98243c2807e56942387f7efd1b63324cfa56bfc6dc76bfa7c59fd115e21ab001",
+    "timestamp": "2026-12-09T09:30:09Z",
+    "sourceHash": "sha256:1742bfb09190bd3f2bfe10409a76271ca3293146a5b34f44273b4f6c67e32689",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 109.7,
-    "ageDays": 4.6,
+    "capturedAt": "2026-12-09T09:27:02Z",
+    "ageHours": 0.1,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6",
+    "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
@@ -10860,14 +10860,21 @@
             "privileges": [
               "EXECUTE"
             ]
+          },
+          {
+            "role": "authenticated",
+            "privileges": [
+              "EXECUTE"
+            ]
           }
         ],
         "grantsRaw": [
           "postgres=X/postgres",
-          "service_role=X/postgres"
+          "service_role=X/postgres",
+          "authenticated=X/postgres"
         ],
         "anonCallable": false,
-        "authenticatedCallable": false,
+        "authenticatedCallable": true,
         "owner": "postgres",
         "volatility": "stable"
       },
@@ -10878,12 +10885,20 @@
         "latestDefinition": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
         "redefinitions": 1
       },
-      "drift": [],
+      "drift": [
+        {
+          "field": "grants",
+          "declared": "n/a",
+          "live": "postgres=X/postgres, service_role=X/postgres, authenticated=X/postgres",
+          "severity": "low",
+          "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+        }
+      ],
       "annotation": null,
       "verified": true,
       "id": "pg.trading_calendar_windows",
       "label": "trading_calendar_windows()",
-      "sublabel": "service_role",
+      "sublabel": "service_role, authenticated",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261220000000_trading_calendar_windows.sql",
@@ -31353,6 +31368,16 @@
       "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
     },
     {
+      "node": "pg.trading_calendar_windows",
+      "label": "trading_calendar_windows()",
+      "groupKey": "grants",
+      "field": "grants",
+      "declared": "n/a",
+      "live": "postgres=X/postgres, service_role=X/postgres, authenticated=X/postgres",
+      "severity": "low",
+      "note": "SECURITY INVOKER, so it runs with the caller's own privileges and RLS applies — broad EXECUTE here is low risk. Listed for inventory completeness."
+    },
+    {
       "node": "pg.trading_window_bounds",
       "label": "trading_window_bounds(p_day date)",
       "groupKey": "grants",
@@ -32923,7 +32948,7 @@
     "nodes": 446,
     "edges": 1061,
     "flows": 7,
-    "drift": 49,
+    "drift": 50,
     "driftHigh": 0,
     "deadCode": 85,
     "unverified": 17
@@ -33688,6 +33713,6 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:0c48bfdd266b9d6ca97fdb1e84c2bc334c644261526daa0f2a6047b536eea8a6"
+    "dbSnapshot": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0"
   }
 }
