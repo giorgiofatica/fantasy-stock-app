@@ -9,6 +9,7 @@
  *   cd apps/mobile/tests-deno && deno test join-deadlines.test.ts
  */
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
+import { errorMessage, JOIN_COPY, previewView } from '../lib/join/joinPreview.ts';
 import {
   FUNCTION_CALL_DEADLINE_MS,
   invokeWithDeadline,
@@ -151,6 +152,92 @@ Deno.test('a join that never answers ends as a join error: the invite is KEPT, t
   const result = await run;
   assertEquals(result?.kind, 'join_error');
   assertEquals(cleared, 0);
+});
+
+// ── what the screen does at a timeout, and the stale-answer guard ──────────
+
+/** A request the test answers by hand, after the deadline has already fired. */
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+Deno.test('a preview timeout lands on the screen as the existing unreachable line under the field, with Find league as the retry', () => {
+  // showInviteResult: 'lookup_error' -> setFieldError(errorMessage(error)) and the find button goes back to idle.
+  const line = errorMessage('unreachable');
+  assertEquals(line, JOIN_COPY.unreachable);
+  assert(line.length > 0, 'a real sentence, never a silent no-op');
+  const s = src('app/join-league.tsx');
+  assert(/case 'lookup_error':\s*setFieldError\(errorMessage\(result\.error\)\)/.test(s));
+  assert(/setFindStatus\('idle'\);\s*setActionStatus\('idle'\);\s*switch \(result\.kind\)/.test(s), 'the spinner is released BEFORE the result is drawn');
+});
+
+Deno.test('a join timeout lands on the preview card: the unreachable line, and the Join button still there as the retry', () => {
+  const view = previewView(LEAGUE as never, null, 'America/New_York', { invited: true });
+  assertEquals(view.action, 'join');
+  assertEquals(view.message, null);
+  assert(errorMessage('unreachable').length > 0);
+  const s = src('app/join-league.tsx');
+  assert(/case 'join_error':[\s\S]{0,200}setActionError\(errorMessage\(result\.error\)\)[\s\S]{0,80}setStep\('preview'\)/.test(s));
+});
+
+Deno.test('STALE GUARD: a preview answer that arrives AFTER the deadline changes nothing (no join, no mark, no clear)', async () => {
+  const c = fakeTimers();
+  const late = deferred<{ data: unknown; error: unknown }>();
+  const calls: string[] = [];
+  const deps: InviteJoinDeps = {
+    preview: () => invokeWithDeadline(() => late.promise, FUNCTION_CALL_DEADLINE_MS, c.timers),
+    join: () => { calls.push('join'); return Promise.resolve({ data: null, error: null }); },
+    triedJoin: () => false,
+    markTried: () => { calls.push('markTried'); return Promise.resolve(); },
+    clear: () => { calls.push('clear'); return Promise.resolve(); },
+    isCurrent: () => true,
+  };
+  const run = runInviteJoin(deps, 'ABC123');
+  c.fire();
+  const result = await run;
+  assertEquals(result?.kind, 'lookup_error'); // the recovered state
+  // The real, joinable answer finally comes in:
+  late.resolve({ data: { found: true, joinable: true, league: { name: 'Stock Scudetto' } }, error: null });
+  await tick();
+  await tick();
+  assertEquals(calls, [], 'nothing ran behind the recovered state: the person taps Find league to try again');
+});
+
+Deno.test('STALE GUARD: a join answer that arrives AFTER the deadline does not clear the invite or flip join_error to joined', async () => {
+  const c = fakeTimers();
+  const late = deferred<{ data: unknown; error: unknown }>();
+  const calls: string[] = [];
+  const deps: InviteJoinDeps = {
+    preview: () => Promise.resolve({ data: null, error: null }),
+    join: () => invokeWithDeadline(() => late.promise, FUNCTION_CALL_DEADLINE_MS, c.timers),
+    triedJoin: () => true,
+    markTried: () => Promise.resolve(),
+    clear: () => { calls.push('clear'); return Promise.resolve(); },
+    isCurrent: () => true,
+  };
+  const run = completeInviteJoin(deps, 'ABC123', LEAGUE, 'join');
+  c.fire();
+  assertEquals((await run)?.kind, 'join_error');
+  late.resolve({ data: { ok: true, league: { id: 'L1', name: 'Stock Scudetto' } }, error: null });
+  await tick();
+  await tick();
+  assertEquals(calls, [], 'the invite stays for the Join retry, which reads "already a member" and says You are in');
+});
+
+Deno.test('STALE GUARD: a list read that lands after its deadline cannot re-open the wait or re-fire the button', async () => {
+  const c = fakeTimers();
+  const late = deferred<void>();
+  const p = waitForList(() => late.promise, 10, c.timers);
+  c.fire();
+  assertEquals(await p, 'late');
+  late.resolve();
+  await tick();
+  assertEquals(await p, 'late', 'a settled wait never changes its answer');
+  // The screen opens the league at most once, however the tap and the settle interleave (wiring below).
+  assert(/opened\.current \|\| !shouldOpenLeague/.test(src('app/join-league.tsx')));
+  assert(/if \(mountedRef\.current\) setListSettled\(true\)/.test(src('app/join-league.tsx')), 'a list that lands after the screen is gone touches no state');
 });
 
 Deno.test('the retry after a timed-out join answers "already a member" and reads as "You\'re in", never a silent open', async () => {
