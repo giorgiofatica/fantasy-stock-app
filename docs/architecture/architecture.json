@@ -2,50 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "6365bf8580f9c9cd7ab3e6f212374303d8e4fb30",
-    "commitShort": "6365bf85",
+    "commit": "899bdad15a10a6722feb0ec9f91147122c305082",
+    "commitShort": "899bdad1",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ob-ws2",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/icon.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/lib/claims/claimRow.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/copy.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/seamClaims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/seamCalls.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/claims-swipe.test.ts"
-      },
-      {
-        "code": "UU",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sp-icon.test.ts"
-      }
-    ],
-    "timestamp": "2026-12-09T17:47:45Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T17:47:52Z",
     "sourceHash": "sha256:f0cb4ebf1a187263d9e24c012096a042a24cac57055bd1868088e3e865562ff3",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
