@@ -6,7 +6,7 @@
  *     the claim at once, and the rows below close up and renumber. No undo.
  *   - The grip, and the press-and-hold drag, only with TWO OR MORE pending claims.
  *   - A locked claim (its run's open has passed: the server refuses a cancel) does not move when swiped, and has no grip.
- *   - The first time a claim is in the list, the row peeks once (no words), remembered on the phone.
+ *   - The first time a claim is in the list, the row peeks once (the block as the swipe shows it), remembered on the phone.
  *   - VoiceOver: "Delete" beside "Move up" / "Move down".
  *
  * The geometry helpers are worklets (they run on the UI thread inside the swipe); the 'worklet' directive is a plain string to Deno.

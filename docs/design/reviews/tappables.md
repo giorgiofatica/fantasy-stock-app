@@ -298,11 +298,11 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/sp/gn/Scoreboard.tsx:163` | PressableScale | onPress | `open.onPress` | prop open.onPress |  |
 | `components/sp/gn/Scoreboard.tsx:174` | PressableScale | onPress | `open.onPress` | prop open.onPress |  |
 | `components/sp/gn/SegmentTabs.tsx:53` | Pressable | onPress | `inline: () => { if (selected) return; Haptics.selectionAsync().catch` | fn onChange |  |
-| `components/stocks/ClaimsList.tsx:107` | LoadFailure | onRetry | `reload` | fn reload (from a hook or import) |  |
-| `components/stocks/ClaimsList.tsx:115` | Pressable | onPress | `inline: () => setShowOrder(true)` | sheet setShowOrder(true) |  |
-| `components/stocks/ClaimsList.tsx:503` | SwipeActions | onPress | `inline: () => deleteRef.current()` | fn deleteRef.current |  |
-| `components/stocks/ClaimsList.tsx:579` | DeleteBlock | onPress | `onPress` | prop onPress (the caller's) |  |
-| `components/stocks/ClaimsList.tsx:600` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `!onPress` |
+| `components/stocks/ClaimsList.tsx:112` | LoadFailure | onRetry | `reload` | fn reload (from a hook or import) |  |
+| `components/stocks/ClaimsList.tsx:120` | Pressable | onPress | `inline: () => setShowOrder(true)` | sheet setShowOrder(true) |  |
+| `components/stocks/ClaimsList.tsx:510` | SwipeActions | onPress | `inline: () => deleteRef.current()` | fn deleteRef.current |  |
+| `components/stocks/ClaimsList.tsx:586` | DeleteBlock | onPress | `onPress` | prop onPress (the caller's) |  |
+| `components/stocks/ClaimsList.tsx:607` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `!onPress` |
 | `components/stocks/MoversList.tsx:67` | LoadFailure | onRetry | `inline: () => void movers.reload()` | fn movers.reload |  |
 | `components/stocks/MoversList.tsx:192` | Pressable | onPress | `onPlus` | prop onPlus (the caller's) |  |
 | `components/stocks/MoversList.tsx:203` | PressableScale | onPress | `onOpen` | prop onOpen (the caller's) |  |

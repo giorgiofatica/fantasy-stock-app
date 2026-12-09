@@ -158,7 +158,11 @@ Deno.test('ClaimsList: no Cancel button, the swipe is gesture-handler\'s Reanima
   assertEquals(CLAIM_COPY.delete, 'Delete');
   assert(code.includes("name=\"trash\""), 'the trash mark');
   assert(code.includes('deleteGroupTopPad('), 'the block\'s group is optically centred');
-  assert(code.includes('<DeleteBlock width={peekWidth} rowWidth={rowWidth} word={false} />'), 'the one-time peek shows the trash mark alone, no words');
+  assert(code.includes('<DeleteBlock width={peekWidth} rowWidth={rowWidth} />'), 'the one-time peek draws the same block as the swipe: trash mark and "Delete"');
+  assert(!code.includes('word={false}'), 'the peek has no word-less variant');
+  // The row stays under the thumb: the swipe's activation distance (which iOS takes off the row's travel) is small and shared with the lift's give-up.
+  assert(/SWIPE_TAKES_OVER_PT = 5\b/.test(code), 'a small shared activation distance');
+  assert(code.includes('dragOffsetFromLeftEdge={SWIPE_TAKES_OVER_PT}') && code.includes('dragOffsetFromRightEdge={SWIPE_TAKES_OVER_PT}'), 'the swipe activates at that distance');
 });
 
 Deno.test('ClaimsList: the press-and-hold waits for its hold on iOS (a distance no finger reaches), and a sideways move fails it to the swipe', () => {

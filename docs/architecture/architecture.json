@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "8d5fc57d7dcfcbd3871953ecff4dd3e8acc0b9d2",
-    "commitShort": "8d5fc57d",
+    "commit": "a204d1afc328a7863b9d248245d715e36923499a",
+    "commitShort": "a204d1af",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-swipe-delete",
     "dirty": true,
@@ -18,18 +18,10 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/claims/seamClaims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/seamCalls.ts"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/tests-deno/claims-swipe.test.ts"
       }
     ],
-    "timestamp": "2026-12-09T12:40:31Z",
+    "timestamp": "2026-12-09T14:27:02Z",
     "sourceHash": "sha256:eea28786f40be47b0fc818f72398f37c0bf8a844492660809f4a523f5684dfa2",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -37,8 +29,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 3.2,
-    "ageDays": 0.1,
+    "ageHours": 5,
+    "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:bbfa0f0f0ae740ccb1419716a1b8f3617c2ce4a95d97bd3a79d4de4bb9e696b0",

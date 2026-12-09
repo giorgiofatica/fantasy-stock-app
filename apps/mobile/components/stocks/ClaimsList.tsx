@@ -9,7 +9,7 @@
  *
  * NO CANCEL BUTTON (board #call-claims-swipe, Giorgio 2026-12-09, build 18): swipe a row left and a red block with a trash mark and
  * "Delete" follows it out; a tap on the block, or a full swipe, removes the claim at once, the rows below close up and renumber. No
- * undo. The first time a claim is here the row peeks once, with no words (remembered on the phone). A locked claim does not move.
+ * undo. The first time a claim is here the row peeks once, showing the block as the swipe will (remembered on the phone), with no hint line. A locked claim does not move.
  * VoiceOver: "Delete" beside "Move up" / "Move down". The rules are pure, in lib/claims/claimRow.ts. A delete or a reorder refused
  * because that day's run has started brings the row back and shows the refusal in the panel.
  *
@@ -83,8 +83,13 @@ const EMPTY_TEXT_MAX_SCALE = 1.6;
 /** How long a finger holds a row before it lifts. */
 // The `holdslow` capture knob (seam only) lengthens it, so a stalled simulator touch is still a swipe, not a lift.
 const HOLD_MS = SEAM_CLAIM_HOLD_SLOW ? 1500 : 250;
-/** Sideways travel at which the swipe takes the touch and the lift gives up (gesture-handler's swipe activates at 10 pt). */
-const SWIPE_TAKES_OVER_PT = 10;
+/**
+ * Sideways travel at which the swipe takes the touch and the lift gives up. gesture-handler's swipe activates at this travel and, on iOS,
+ * zeroes the pan's translation there (RNPanHandler.m: `setTranslation:0` on custom-criteria activation), so the row trails the finger by
+ * exactly this much (its default, 10 pt, plus the step that crossed it). Kept small so the row stays under the thumb; kept above a
+ * vertical scroll's own sideways drift (a few pt) so the swipe does not steal a scroll.
+ */
+const SWIPE_TAKES_OVER_PT = 5;
 const HOLD_ONLY_DISTANCE = 10_000;
 
 export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null; rows: ClaimRows; reads: number }) {
@@ -344,7 +349,7 @@ function dragGesture(holdMs: number, enabled: boolean, cb: { current: DragCallba
       if (started && !success) cb.current.onCancelDrag();
       started = false;
     });
-  // The press-and-hold: a sideways move belongs to the row's swipe (it activates at the same 10 pt), never to a lift, so a slow swipe
+  // The press-and-hold: a sideways move belongs to the row's swipe (it activates at the same distance), never to a lift, so a slow swipe
   // that lingers past the hold time is still a swipe. (The grip is a handle, not a row: it lifts at once, whichever way it is dragged.)
   // iOS only keeps a pan waiting for its hold when some activation criterion is set (without one, UIKit's own pan begins after ~10 pt and
   // the lift would not wait). A distance no finger reaches is that criterion: the hold alone lifts.
@@ -490,12 +495,14 @@ function ClaimRow({
         style={[styles.clip, { borderBottomColor: lifted ? 'transparent' : colors.border }, lifted ? styles.unclipped : null, closeUpStyle]}
       >
         {/* The peek's block, behind the swipe (whose own actions stay hidden while its translation is at rest). */}
-        <DeleteBlock width={peekWidth} rowWidth={rowWidth} word={false} />
+        <DeleteBlock width={peekWidth} rowWidth={rowWidth} />
         <View onLayout={(e) => (rowHeight.value = e.nativeEvent.layout.height)}>
           <ReanimatedSwipeable
             ref={swipe}
             enabled={swipeOn}
             friction={1}
+            dragOffsetFromLeftEdge={SWIPE_TAKES_OVER_PT}
+            dragOffsetFromRightEdge={SWIPE_TAKES_OVER_PT}
             overshootRight
             rightThreshold={DELETE_OPEN_WIDTH / 2}
             containerStyle={lifted ? styles.unclipped : null}
@@ -583,9 +590,9 @@ function SwipeActions({
 
 /**
  * The red block: the trash mark over "Delete" as ONE group, centred both ways in the part showing, at every width (his condition).
- * `word` false is the one-time peek: the trash mark alone (the board's build note: "shows the trash mark ... No words").
+ * The one-time peek draws the same block at 64 pt, so it previews exactly what the swipe uncovers (the build note's "No words" means no hint line).
  */
-function DeleteBlock({ width, rowWidth, onPress, word = true }: { width: SharedValue<number>; rowWidth: SharedValue<number>; onPress?: () => void; word?: boolean }) {
+function DeleteBlock({ width, rowWidth, onPress }: { width: SharedValue<number>; rowWidth: SharedValue<number>; onPress?: () => void }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const blockStyle = useAnimatedStyle(() => ({
@@ -604,9 +611,9 @@ function DeleteBlock({ width, rowWidth, onPress, word = true }: { width: SharedV
         importantForAccessibility="no-hide-descendants"
         testID={onPress ? 'claim-delete' : undefined}
       >
-        <Animated.View style={[styles.group, word ? { paddingTop: deleteGroupTopPad(fontScale, DELETE_TEXT_MAX_SCALE) } : null, groupStyle]}>
+        <Animated.View style={[styles.group, { paddingTop: deleteGroupTopPad(fontScale, DELETE_TEXT_MAX_SCALE) }, groupStyle]}>
           <Icon name="trash" size="body" pt={TRASH_PT} tone="onYou" />
-          {word ? <Text variant="caption" color={colors.onYou} maxFontSizeMultiplier={DELETE_TEXT_MAX_SCALE} numberOfLines={1} style={styles.semibold}>{CLAIM_COPY.delete}</Text> : null}
+          <Text variant="caption" color={colors.onYou} maxFontSizeMultiplier={DELETE_TEXT_MAX_SCALE} numberOfLines={1} style={styles.semibold}>{CLAIM_COPY.delete}</Text>
         </Animated.View>
       </Pressable>
     </Animated.View>
