@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9e822880e27ccd68df6d70696d44e17d55b4a8cc",
-    "commitShort": "9e822880",
+    "commit": "8d5fc57d7dcfcbd3871953ecff4dd3e8acc0b9d2",
+    "commitShort": "8d5fc57d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-swipe-delete",
     "dirty": true,
@@ -11,6 +11,10 @@
       {
         "code": "M",
         "path": "apps/mobile/components/stocks/ClaimsList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/claimRow.ts"
       },
       {
         "code": "M",
@@ -25,15 +29,15 @@
         "path": "apps/mobile/tests-deno/claims-swipe.test.ts"
       }
     ],
-    "timestamp": "2026-12-09T10:52:58Z",
-    "sourceHash": "sha256:b14d77117a80db674d7ec0d140a5e5b20d251360341cca32b5e48e4c5247f312",
+    "timestamp": "2026-12-09T12:40:31Z",
+    "sourceHash": "sha256:eea28786f40be47b0fc818f72398f37c0bf8a844492660809f4a523f5684dfa2",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 1.4,
+    "ageHours": 3.2,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -27986,7 +27990,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:194"
+        "apps/mobile/lib/game/seamCalls.ts:196"
       ]
     },
     {
@@ -27999,7 +28003,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:188"
+        "apps/mobile/lib/game/seamCalls.ts:190"
       ]
     },
     {
@@ -28012,7 +28016,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:154"
+        "apps/mobile/lib/game/seamCalls.ts:156"
       ]
     },
     {
@@ -32783,7 +32787,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 183,
+        "line": 185,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -32791,7 +32795,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 191,
+        "line": 193,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -32799,7 +32803,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 145,
+        "line": 147,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -32807,7 +32811,7 @@
         "surface": "client",
         "name": "seamRpc",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 115,
+        "line": 117,
         "kind": "forwarder:rpc",
         "detail": "argument 0 is the RPC name"
       },
@@ -32815,7 +32819,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 197,
+        "line": 199,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -32831,7 +32835,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 151,
+        "line": 153,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -33226,9 +33230,9 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:84 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:154 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:188 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:194 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:156 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:190 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:196 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:58 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> trades.select",

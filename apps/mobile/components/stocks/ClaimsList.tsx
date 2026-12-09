@@ -18,7 +18,7 @@
  */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, {
@@ -55,6 +55,7 @@ import {
   afterDelete,
   canSwipeDelete,
   deleteBlockWidth,
+  deleteGroupTopPad,
   DELETE_OPEN_WIDTH,
   isFullSwipe,
   PEEK_SEEN_KEY,
@@ -73,14 +74,18 @@ import { useSession } from '@/lib/SessionProvider';
 import { keepDots, keepTime } from '@/lib/game/keepDots';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { SEAM_ME } from '@/lib/game/seamTables';
-import { SEAM_CLAIM_LOCKED_ROW, SEAM_CLAIM_PEEK_RESET } from '@/lib/game/seamCalls';
+import { SEAM_CLAIM_HOLD_SLOW, SEAM_CLAIM_LOCKED_ROW, SEAM_CLAIM_PEEK_RESET } from '@/lib/game/seamCalls';
 import { ordinal } from '@/lib/home/ordinal';
 import { COPY } from '@/lib/money/moneyCopy';
 import { ROW_TEXT_MAX_SCALE } from '@/lib/stocks/stocksList';
 
 const EMPTY_TEXT_MAX_SCALE = 1.6;
 /** How long a finger holds a row before it lifts. */
-const HOLD_MS = 250;
+// The `holdslow` capture knob (seam only) lengthens it, so a stalled simulator touch is still a swipe, not a lift.
+const HOLD_MS = SEAM_CLAIM_HOLD_SLOW ? 1500 : 250;
+/** Sideways travel at which the swipe takes the touch and the lift gives up (gesture-handler's swipe activates at 10 pt). */
+const SWIPE_TAKES_OVER_PT = 10;
+const HOLD_ONLY_DISTANCE = 10_000;
 
 export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null; rows: ClaimRows; reads: number }) {
   const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
@@ -339,7 +344,13 @@ function dragGesture(holdMs: number, enabled: boolean, cb: { current: DragCallba
       if (started && !success) cb.current.onCancelDrag();
       started = false;
     });
-  pan = holdMs > 0 ? pan.activateAfterLongPress(holdMs) : pan.minDistance(0);
+  // The press-and-hold: a sideways move belongs to the row's swipe (it activates at the same 10 pt), never to a lift, so a slow swipe
+  // that lingers past the hold time is still a swipe. (The grip is a handle, not a row: it lifts at once, whichever way it is dragged.)
+  // iOS only keeps a pan waiting for its hold when some activation criterion is set (without one, UIKit's own pan begins after ~10 pt and
+  // the lift would not wait). A distance no finger reaches is that criterion: the hold alone lifts.
+  pan = holdMs > 0
+    ? pan.activateAfterLongPress(holdMs).minDistance(HOLD_ONLY_DISTANCE).failOffsetX([-SWIPE_TAKES_OVER_PT, SWIPE_TAKES_OVER_PT])
+    : pan.minDistance(0);
   return pan;
 }
 
@@ -479,7 +490,7 @@ function ClaimRow({
         style={[styles.clip, { borderBottomColor: lifted ? 'transparent' : colors.border }, lifted ? styles.unclipped : null, closeUpStyle]}
       >
         {/* The peek's block, behind the swipe (whose own actions stay hidden while its translation is at rest). */}
-        <DeleteBlock width={peekWidth} rowWidth={rowWidth} />
+        <DeleteBlock width={peekWidth} rowWidth={rowWidth} word={false} />
         <View onLayout={(e) => (rowHeight.value = e.nativeEvent.layout.height)}>
           <ReanimatedSwipeable
             ref={swipe}
@@ -570,9 +581,13 @@ function SwipeActions({
   );
 }
 
-/** The red block: the trash mark over "Delete" as ONE group, centred both ways in the part showing, at every width (his condition). */
-function DeleteBlock({ width, rowWidth, onPress }: { width: SharedValue<number>; rowWidth: SharedValue<number>; onPress?: () => void }) {
+/**
+ * The red block: the trash mark over "Delete" as ONE group, centred both ways in the part showing, at every width (his condition).
+ * `word` false is the one-time peek: the trash mark alone (the board's build note: "shows the trash mark ... No words").
+ */
+function DeleteBlock({ width, rowWidth, onPress, word = true }: { width: SharedValue<number>; rowWidth: SharedValue<number>; onPress?: () => void; word?: boolean }) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const blockStyle = useAnimatedStyle(() => ({
     opacity: rowWidth.value > 0 && width.value > 0 ? 1 : 0,
     transform: [{ translateX: rowWidth.value - width.value }],
@@ -589,9 +604,9 @@ function DeleteBlock({ width, rowWidth, onPress }: { width: SharedValue<number>;
         importantForAccessibility="no-hide-descendants"
         testID={onPress ? 'claim-delete' : undefined}
       >
-        <Animated.View style={[styles.group, groupStyle]}>
+        <Animated.View style={[styles.group, word ? { paddingTop: deleteGroupTopPad(fontScale, DELETE_TEXT_MAX_SCALE) } : null, groupStyle]}>
           <Icon name="trash" size="body" pt={TRASH_PT} tone="onYou" />
-          <Text variant="caption" color={colors.onYou} maxFontSizeMultiplier={DELETE_TEXT_MAX_SCALE} numberOfLines={1} style={styles.semibold}>{CLAIM_COPY.delete}</Text>
+          {word ? <Text variant="caption" color={colors.onYou} maxFontSizeMultiplier={DELETE_TEXT_MAX_SCALE} numberOfLines={1} style={styles.semibold}>{CLAIM_COPY.delete}</Text> : null}
         </Animated.View>
       </Pressable>
     </Animated.View>

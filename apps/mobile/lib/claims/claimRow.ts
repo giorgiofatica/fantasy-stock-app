@@ -19,6 +19,19 @@ export const PEEK_WIDTH = 64;
 /** The phone remembers the peek played under this key (AsyncStorage), for every league and every person on it. */
 export const PEEK_SEEN_KEY = 'claims:swipe-peek-seen:v1';
 
+/** "Delete" is 12 pt (the board's size) before the phone's text size scales it. */
+export const DELETE_TEXT_PT = 12;
+/**
+ * Top padding for the red block's trash-and-word group, so the group READS as centred. The word has no descender, so its ink ends at the
+ * baseline while its line box runs on below it (about 0.115 of the text size): the group's ink sits half that above the block's middle
+ * (measured on the recordings: 1.0 pt at the large size, 2.0 pt at the largest accessibility size). Padding the top by twice that moves
+ * the middle back. `fontScale` is the phone's text scale, `maxScale` the cap the word is held to.
+ */
+export function deleteGroupTopPad(fontScale: number, maxScale: number): number {
+  const scale = Math.min(Math.max(fontScale, 1), maxScale);
+  return Math.round(2 * 0.115 * DELETE_TEXT_PT * scale * 10) / 10;
+}
+
 /** The grip shows, and the row can be held and dragged, only with two or more pending claims, and never on a locked one. */
 export function showGrip(pendingCount: number, locked: boolean): boolean {
   return pendingCount >= 2 && !locked;

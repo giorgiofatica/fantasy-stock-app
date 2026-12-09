@@ -59,6 +59,8 @@ const CLAIMS_KNOB = parseClaimsKnob(CLAIMS_FIXTURE);
 export const SEAM_CLAIM_LOCKED_ROW = CLAIMS_KNOB.lockedRow;
 /** The `peekreset` capture knob: forget at launch that the swipe's one-time peek has played (false without the seam). */
 export const SEAM_CLAIM_PEEK_RESET = CLAIMS_KNOB.peekReset;
+/** The `holdslow` capture knob: the claims row's press-and-hold lift waits 1500 ms (false without the seam). */
+export const SEAM_CLAIM_HOLD_SLOW = CLAIMS_KNOB.holdSlow;
 
 /** The error a read answers with when EXPO_PUBLIC_CAPTURE_FAIL_ONCE names it (its first call only). */
 const FAIL_ONCE_ERROR = { message: 'fixture: this read fails once (EXPO_PUBLIC_CAPTURE_FAIL_ONCE)', details: '', hint: '', code: 'FIXTURE', name: 'PostgrestError' };

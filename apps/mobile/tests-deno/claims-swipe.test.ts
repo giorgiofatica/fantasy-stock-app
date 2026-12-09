@@ -9,6 +9,7 @@ import {
   afterDelete,
   canSwipeDelete,
   deleteBlockWidth,
+  deleteGroupTopPad,
   DELETE_OPEN_WIDTH,
   isFullSwipe,
   PEEK_WIDTH,
@@ -135,6 +136,13 @@ Deno.test('a delete while another write is in flight is never sent, and the row 
   await first;
 });
 
+Deno.test('the red block\'s group is padded so the trash and the word read as centred, more at a larger text size, never past the cap', () => {
+  assertEquals(deleteGroupTopPad(1, 1.3), 2.8);
+  assert(deleteGroupTopPad(1.3, 1.3) > deleteGroupTopPad(1, 1.3), 'a larger word has more empty space under it');
+  assertEquals(deleteGroupTopPad(3.1, 1.3), deleteGroupTopPad(1.3, 1.3), 'the word is capped, so the padding stops where it stops');
+  assertEquals(deleteGroupTopPad(0.8, 1.3), deleteGroupTopPad(1, 1.3), 'a smaller text size is never padded below the base size');
+});
+
 // ── The wiring ─────────────────────────────────────────────────────────────
 
 Deno.test('ClaimsList: no Cancel button, the swipe is gesture-handler\'s ReanimatedSwipeable, and every rule above is the one it reads', () => {
@@ -149,6 +157,17 @@ Deno.test('ClaimsList: no Cancel button, the swipe is gesture-handler\'s Reanima
   assert(code.includes('CLAIM_COPY.delete'), 'the word is "Delete", from the copy file');
   assertEquals(CLAIM_COPY.delete, 'Delete');
   assert(code.includes("name=\"trash\""), 'the trash mark');
+  assert(code.includes('deleteGroupTopPad('), 'the block\'s group is optically centred');
+  assert(code.includes('<DeleteBlock width={peekWidth} rowWidth={rowWidth} word={false} />'), 'the one-time peek shows the trash mark alone, no words');
+});
+
+Deno.test('ClaimsList: the press-and-hold waits for its hold on iOS (a distance no finger reaches), and a sideways move fails it to the swipe', () => {
+  const code = SOURCES['components/stocks/ClaimsList.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  // Without an activation criterion UIKit's own pan begins after ~10 pt and the lift never waits for its hold: a swipe lifted the row.
+  assert(code.includes('.activateAfterLongPress(holdMs).minDistance(HOLD_ONLY_DISTANCE).failOffsetX('), 'hold + unreachable distance + sideways fail');
+  assert(/HOLD_ONLY_DISTANCE = 10_?000/.test(code));
+  // The grip is a handle: it lifts at once, and never fails to a sideways move.
+  assert(code.includes('pan.minDistance(0)'));
 });
 
 // ── The capture seam's states (so each recording state is reachable without a server) ────
@@ -165,6 +184,8 @@ Deno.test('capture knobs: `one` seeds a single claim, `lockedrow` and `peekreset
   assertEquals(parseClaimsKnob('lockedrow,peekreset').peekReset, true);
   assertEquals(parseClaimsKnob('').lockedRow, false);
   assertEquals(parseClaimsKnob('').peekReset, false);
+  assertEquals(parseClaimsKnob('holdslow').holdSlow, true);
+  assertEquals(parseClaimsKnob('').holdSlow, false);
   const knob = parseClaimsKnob('');
   assertEquals(seamClaimsRpc('cancel_claim', { p_symbol: 'AMGN' }, knob, 'me')?.data, { ok: true, cancelled: true, pending: 2 });
   assertEquals((seamPendingClaims(knob).data as { symbol: string; claim_order: number }[]).map((c) => `${c.claim_order}${c.symbol}`), ['1SHOP', '2LOW']);
