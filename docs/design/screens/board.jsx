@@ -396,6 +396,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
     ['call-wt-matchup', 'The Matchup walkthrough', () => window.KSWtMatchup],
@@ -407,6 +408,12 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
+    { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
+    { id: 'call-pending-label', title: 'The “PENDING” label on Claims', decision: '"A": keep it, as today. Remove not picked; no change to the build.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSPendingLabelArchived },
+    { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
+    { id: 'call-claims-waiting', title: 'A claim on a stock with no live price yet', decision: '"yes that\'s the rule": the claim waits and fills the minute a real price appears, at the latest the Monday 6:30 AM PT open; one grey line, "Selling KO · fills by Mon 6:30 AM PT" ("by" approved). B (fails) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsWaitingArchived },
+    { id: 'call-one-get-started', title: 'One “Get started”', decision: '"A", "We can use the word next": the last intro card\'s button says "Next"; the next screen keeps its "Get started" heading. B (drop the heading) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSOneGetStartedArchived },
     { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
     { id: 'call-week-picture', title: 'The week picture when the week starts on Sunday', decision: '"B since it opens on sunday": a shorter "Sun" piece before Monday, when the first day the line prints is Sunday. A (Monday to Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureArchived },
     { id: 'call-hours-quotes', title: 'A price worked out from quotes', decision: '"A": no label; it looks like any live price. "From live buy and sell quotes" not approved. B (a label) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursQuotesArchived },
@@ -645,6 +652,13 @@
           {window.KSHoursToday ? <window.KSHoursToday /> : null}
           {window.KSHoursWaiting ? <window.KSHoursWaiting /> : null}
           {window.KSHoursQuotes ? <window.KSHoursQuotes /> : null}
+          {window.KSClaimsSwipe ? <window.KSClaimsSwipe /> : null}
+          {window.KSCreditLine ? <window.KSCreditLine /> : null}
+          {window.KSIntroCards ? <window.KSIntroCards /> : null}
+          {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
+          {window.KSOpenMail ? <window.KSOpenMail /> : null}
+          {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
+          {window.KSPendingLabel ? <window.KSPendingLabel /> : null}
           {window.KSWeekPictureEnd ? <window.KSWeekPictureEnd /> : null}
           {window.KSWeekPicture ? <window.KSWeekPicture /> : null}
           {window.KSWalkSell ? <window.KSWalkSell /> : null}
