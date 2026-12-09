@@ -397,7 +397,6 @@
   // back to mounting the whole calls block.
   const OPEN = [
     ['call-credit-line', 'Where the Alpaca line sits', () => window.KSCreditLine],
-    ['call-intro-cards', 'The three intro cards, two directions', () => window.KSIntroCards],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -410,6 +409,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
     { id: 'call-pending-label', title: 'The “PENDING” label on Claims', decision: '"A": keep it, as today. Remove not picked; no change to the build.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSPendingLabelArchived },
     { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
     { id: 'call-claims-waiting', title: 'A claim on a stock with no live price yet', decision: '"yes that\'s the rule": the claim waits and fills the minute a real price appears, at the latest the Monday 6:30 AM PT open; one grey line, "Selling KO · fills by Mon 6:30 AM PT" ("by" approved). B (fails) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsWaitingArchived },

@@ -16,6 +16,24 @@
 // Both: the titles as today; NEW marks only: a "W" badge (both) and "VS" (A). Tickers/initials are sample data; build with what the app has (Reanimated + react-native-svg, both in
 // package.json), no new library. The board turns the pages itself every 4 s; on the phone it is Next or a swipe, and
 // every card's button is live from the first frame (nothing waits on the motion).
+//
+// ── BUILD (B picked, build 18, 2026-12-09: "B, put it in build 18"). This header rules where the plan note differs. ──
+// - Scene: full bleed under Skip, no box. Scene space 393 x 470 pt; at large text sizes the scene scales down (330 pt tall at AX5)
+//   and the title gets the room. The pitch is three screens wide (stripes + hash marks, the tokens drawn here); it PANS one
+//   screen per card, and the pan follows the pager: a swipe drags it with the finger, Next runs it over 0.75 s on
+//   cubic-bezier(.3,.7,.2,1). Never a timer on the phone.
+// - The lines: YOU (var(--c-you), a soft blurred glow under it) and FRIEND (var(--c-opp)), the paths YOU/FRIEND below. After a
+//   card lands, each line draws on to its share for that card over 1.9 s: YOU 30% / 64% / 100%, FRIEND 0% / 40% / 100%
+//   (FRIEND starts where YOU is at the end of card 1). A head rides each line's tip: card 1 an "NVDA" chip that turns into
+//   your initials disc on card 2; the friend's disc appears on card 2. Head positions come from a precomputed table of
+//   points along each path (no runtime path measuring, no new library: Reanimated + react-native-svg animatedProps).
+// - Card 3: both reach the chequered line at Friday's close (x 1104). Your head gets a ring burst (1 s, to 2.6x, fading)
+//   and the "W" badge pops (0.5 s, overshoot to 1.15x); the friend dims to 40% over 0.5 s on a solid disc so no line shows
+//   through it. "W" is the one new mark; "VS" is not used.
+// - Titles: the three as today, a 0.45 s fade + 44 pt slide in with the page. Dots and Next as today; Next and Skip are
+//   live from the first frame, nothing waits on the motion. Going back shows that card's finished frame (no replay).
+// - Reduce Motion: no pan, no drawing, no pop: each card is its finished frame (stills 11-13), cross-faded.
+// - Gate: a recording at L and AX5, Light and Dark, and once with Reduce Motion.
 (function () {
   const { Fit } = window.KSGN;
   const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
@@ -246,6 +264,6 @@
       </section>
     );
   }
-  window.KSIntroCards = () => <CallIntroCards />;
-  window.KSIntroCardsArchived = () => null;
+  window.KSIntroCards = () => null;
+  window.KSIntroCardsArchived = () => <CallIntroCards archived decidedNote={<><b>Decided (2026-12-09), for build 18:</b> “B, put it in build 18”: One line. A (Stage) not picked. “W” is the one new mark; “VS” is not used. Build notes in this board’s file header. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();
