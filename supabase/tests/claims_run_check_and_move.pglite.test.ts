@@ -345,6 +345,54 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     assertEquals((await logRows()).find((r: Row) => r.league_id === L2).detail, { to: '2027-02-10', claims: 1 });
   });
 
+  await t.step('5. the day after T: abutting windows (open at T\'s close: T+1) and gapped ones (closed: next_trading_day)', async () => {
+    await reset();
+    const dayAfter = async (close: string) => (await one(`select public._claims_day_after($1::timestamptz)::text d`, [close])).d;
+    const statusAt = async (at: string) =>
+      one(`select status, trading_day::text t, next_trading_day::text n from trading_window_status($1::timestamptz)`, [at]);
+    // Tuesday 02-09's close under each schedule; Friday 02-12's close (the next trading day Tuesday).
+    const tueClose = { regular: '2027-02-09T21:00:00Z', evening: '2027-02-10T01:00:00Z' };
+    const friClose = { regular: '2027-02-12T21:00:00Z', evening: '2027-02-13T01:00:00Z' };
+
+    // GAPPED, regular: closed at the close instant, so the closed branch: next_trading_day.
+    assertEquals(await statusAt(tueClose.regular), { status: 'closed', t: null, n: '2027-02-10' });
+    assertEquals(await dayAfter(tueClose.regular), '2027-02-10');
+    assertEquals(await dayAfter(friClose.regular), '2027-02-16', 'over the weekend and Presidents Day');
+    // GAPPED, extended: Tuesday closes 20:00, Wednesday opens 21:00.
+    await setSchedule('extended');
+    try {
+      assertEquals(await statusAt(tueClose.evening), { status: 'closed', t: null, n: '2027-02-10' });
+      assertEquals(await dayAfter(tueClose.evening), '2027-02-10');
+    } finally {
+      await setSchedule('regular');
+    }
+
+    // ABUTTING, a made-up schedule: day D's window is D-1 20:00 .. D 20:00, so Tuesday's window ends at
+    // the very instant Wednesday's begins. At Tuesday's close the status is OPEN, trading day Wednesday,
+    // and next_trading_day is null: only the open branch gives the day after.
+    await q(`insert into trading_schedules (name, follows_scored_day, open_prev_day_et, close_et, early_close_et, price_ready)
+             values ('abutting', false, '20:00', '20:00', '17:00', true)`);
+    await q(`update trading_schedule_in_force set schedule = 'abutting'`);
+    try {
+      const b = await one(`select (select closes_at from trading_window_bounds('2027-02-09')) = (select opens_at from trading_window_bounds('2027-02-10')) abut`);
+      assertEquals(b.abut, true, 'the fixture really abuts');
+      assertEquals(await statusAt(tueClose.evening), { status: 'open', t: '2027-02-10', n: null });
+      assertEquals(await dayAfter(tueClose.evening), '2027-02-10');
+      // Friday's close still has a gap (no Saturday row): closed, to Tuesday past the holiday.
+      assertEquals(await dayAfter(friClose.evening), '2027-02-16');
+      // End to end: Tuesday 10:00 ET is inside Tuesday's window; a league that ran Tuesday has an older
+      // claim, which goes to the day after, Wednesday.
+      await claim(L1, A, 'XA', '2027-02-05');
+      await q(`insert into claims_runs (league_id, run_date) values ($1, '2027-02-09')`, [L1]);
+      assertEquals((await statusAt(AT.tue0209_1000)).t, '2027-02-09');
+      assertEquals((await move(AT.tue0209_1000)).moved, 1);
+      assertEquals((await claimsOf(L1)).map((c: Row) => c.run_date), ['2027-02-10']);
+    } finally {
+      await q(`update trading_schedule_in_force set schedule = 'regular'`);
+      await q(`delete from trading_schedules where name = 'abutting'`);
+    }
+  });
+
   await t.step('6. a claim dated T while T is open is never moved, by either caller, run or not', async () => {
     await reset();
     await claim(L1, A, 'XA', '2027-02-09');
