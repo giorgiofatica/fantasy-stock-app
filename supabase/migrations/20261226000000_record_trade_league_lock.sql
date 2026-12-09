@@ -75,12 +75,18 @@
 --
 -- HUMAN ACTIONS (Giorgio):
 --   1. PUSH ORDER: after 20261225000000 (applied 2026-12-09). Nothing pending is older.
---   2. TIMING: safe while the market is open. CREATE OR REPLACE FUNCTION takes no lock
---      a caller waits on: a trade already running finishes on the old body, the next
---      call gets the new one. Each new body is correct alone (the complete_league_season
---      change is a comment), so the order of the two replacements does not matter.
---      Preferred, not required: outside Fri 21:15Z-22:15Z and the Saturday heal, when
---      complete_league_season runs.
+--   2. TIMING: push OUTSIDE Fri 21:15Z-22:15Z and the Saturday heal, the only times
+--      complete_league_season runs (bar a manual call; make none during the push). The
+--      market may be open. Why the window matters: CREATE OR REPLACE does not wait for
+--      callers, so a trade already running when the push commits finishes on the OLD
+--      body, still in the old order (advisory key, then the league key share at its
+--      INSERT). For those milliseconds today's cycle is still possible against a
+--      completion that starts then. Outside the completion windows nothing starts one.
+--      No NEW cycle exists across the two bodies: old and new record_trade_atomic calls
+--      meet only on key shares, which never block each other. If the old cycle did fire,
+--      it is today's failure (Copilot on #715): one side gets 40P01, the heal retries the
+--      completion, the trade can be retried. The complete_league_season change is a
+--      comment, so the order of the two replacements does not matter.
 --   3. From the deploy checkout only (CLAUDE.md): refresh local/deploy to origin/main,
 --      `supabase db push --dry-run` (EXPECT exactly 20261226000000), then `supabase db push`.
 --   4. POST-PUSH CHECKS: docs/security/2026-12-26-record-trade-league-lock-checks.sql in
