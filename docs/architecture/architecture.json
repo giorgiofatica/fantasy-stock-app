@@ -2,18 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b671f37b20108ed56827198462bcec69e85b473e",
-    "commitShort": "b671f37b",
+    "commit": "dc55adfd58a973b410f0bfc92455578b62d3787a",
+    "commitShort": "dc55adfd",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/claims-swipe",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql"
-      }
-    ],
-    "timestamp": "2026-12-09T17:31:19Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T17:31:26Z",
     "sourceHash": "sha256:c6eb22c70219026e3323d1bad6b24827c4b3b73a9cd13d264a808a38d0ee0704",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
