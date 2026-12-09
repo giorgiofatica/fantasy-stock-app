@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "35f65718b131ba9b4a402c9c7859573b02134614",
-    "commitShort": "35f65718",
+    "commit": "e2fe4d8610325d7b2bde5dbe70096bd27bdd7453",
+    "commitShort": "e2fe4d86",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/hours-app-ws4-part2",
     "dirty": true,
@@ -14,22 +14,18 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/gn/RangeGainLine.tsx"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/tests-deno/quote-state-hours.test.ts"
       }
     ],
-    "timestamp": "2026-12-09T10:51:32Z",
-    "sourceHash": "sha256:b2cec49035b39bbb0ece9cb8ffe73e3d0a834c858b19afd9fcaf4d6f29a4c361",
+    "timestamp": "2026-12-09T11:38:54Z",
+    "sourceHash": "sha256:16c93fe09cbfc8f31e4ff4ee11209de3def503da24f6e56757c491c7714e384b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-03T20:32:04Z",
-    "ageHours": 134.3,
+    "ageHours": 135.1,
     "ageDays": 5.6,
     "staleAfterDays": 14,
     "stale": false,
@@ -29260,7 +29256,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/StockSheetBody.tsx:329"
+        "apps/mobile/components/money/StockSheetBody.tsx:333"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -32977,7 +32973,7 @@
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/money/ClaimComposer.tsx:137 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/components/money/ClaimComposer.tsx:167 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/StockSheetBody.tsx:329 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:333 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:83 -> quote (via seamInvoke)",

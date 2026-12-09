@@ -198,7 +198,7 @@ Deno.test('Last trade: the past-week line\'s size (callout), semibold, secondary
   const gain = Deno.readTextFileSync(new URL('../components/sp/gn/RangeGainLine.tsx', import.meta.url));
   const at = body.indexOf('{lastTrade ?');
   assert(at > 0);
-  const jsx = body.slice(at, body.indexOf('\n', at));
+  const jsx = body.slice(at, body.indexOf('</View>', at));
   assert(jsx.includes('variant="callout"'), 'the past-week line is a callout');
   assert(!jsx.includes('variant="caption"'), 'not the caption it was');
   assert(jsx.includes('tone="secondary"'));
@@ -216,4 +216,15 @@ Deno.test('the sheet: the "Sell all ..." line goes only while WAITING; a market-
   assertEquals(stockSheetModel({ ...BASE, ...held, waiting: true, gate: { open: false, opensLabel: 'Sun 6:00 PM PT' } }).sell.summary, null, 'waiting and closed: still waiting');
   assertEquals(stockSheetModel({ ...BASE, ...held }).sell.summary, kept);
   assertEquals(stockSheetModel({ ...BASE, ...held, waiting: false, gate: { open: false, opensLabel: 'Mon 6:30 AM PT' } }).sell.summary, kept, 'market closed, not waiting: kept');
+});
+
+Deno.test('Last trade: pulled tight to the price only at the normal text sizes, and never past the total that cut the price\'s digits on the sim', () => {
+  const body = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
+  assert(body.includes('fontScale <= LAST_TRADE_PULL_MAX_FONT_SCALE ? styles.lastTradePull : undefined'), 'larger sizes keep the natural gaps');
+  const m = /lastTradePull: \{ marginTop: -(\d+), marginBottom: -(\d+) \}/.exec(body);
+  assert(m, 'the pulls are fixed numbers');
+  const [top, bottom] = [Number(m![1]), Number(m![2])];
+  assert(top + bottom <= 28, `top ${top} + bottom ${bottom}: past ~29 the price's digits were cut on the sim`);
+  assert(top > 0 && bottom > 0);
+  assertEquals(body.match(/\? styles\.lastTradePull/g)?.length, 1, 'one place');
 });
