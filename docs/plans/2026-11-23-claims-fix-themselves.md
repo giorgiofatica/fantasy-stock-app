@@ -400,3 +400,14 @@ assigns migration ranges after the latest applied.
      cleared; with the day's count unreadable no drop is applied; a single drop
      on an ordinary day is applied at once; a run cut off before its end leaves no drop
      and no mark.
+
+2. **Workstream 2, re-read against the trading window** (the Planner, 2026-12-09; a build
+   detail under the approved plan, not a ruling of his). The plan's "the next open", "the
+   close" and "a few minutes after each open" were written before claims moved onto
+   instants (`20261219000000`). The build note is
+   `docs/plans/2026-12-09-claims-run-check-and-move-build-note.md`. In short: the work is
+   split, with the move, the check and the log first, in the database only, with no
+   function deploy; the notice to him and the two other kinds of log row come after local
+   time W2, since both touch `draft-order-notify`. The move's target is read from
+   `trading_window_status`, so a run date that became a holiday still moves. After it, no
+   path writes `missed_run`.
