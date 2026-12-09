@@ -1222,6 +1222,22 @@ function build() {
 const { doc, sourceIndex, sourceHash } = build();
 
 if (CHECK_ONLY) {
+  // Self-check (PR #706 review): the guarantee that an edit INSIDE a migration makes the map stale is enforced HERE, by
+  // the `--check` CI already runs on every PR, not only by scripts/gen-architecture.check.test.mjs. The migration index is
+  // recomputed independently from the files on disk; if the index the build produced does not fingerprint every file's
+  // content (a regression back to file names, a dropped file, a digest over something else), --check fails outright.
+  {
+    const mdir = join(ROOT, 'supabase/migrations');
+    const want = existsSync(mdir)
+      ? readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort().map((f) =>
+          `${f} ${createHash('sha256').update(read(join(mdir, f)).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16)}`)
+      : [];
+    if (JSON.stringify(sourceIndex.migrations) !== JSON.stringify(want)) {
+      console.error('self-check FAILED: sourceIndex.migrations does not fingerprint each migration file\'s CONTENT, so an edit');
+      console.error('inside a migration would leave this check green over a stale map. Fix scanMigrations() in this script.');
+      process.exit(1);
+    }
+  }
   if (!existsSync(OUT_JSON)) {
     console.error('architecture.json does not exist.\n\nRun: node scripts/gen-architecture.mjs');
     process.exit(1);
