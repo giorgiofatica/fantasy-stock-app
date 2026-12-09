@@ -61,6 +61,8 @@ export interface StockSheetInput {
   noProceeds?: boolean;
   /** The opener says this stock cannot be bought in this league (notDraftableHere: is_draftable false AND the league has not allowed undraftable stocks). */
   notDraftable?: boolean;
+  /** The quote reply said this stock is WAITING for a live price (added hours; quoteState.ts). Unset for a reply without the field: today's sheet. */
+  waiting?: boolean;
 }
 
 /** True only when the league is fixed-notional AND its preview was read AND it named no sale proceeds (`sources` null = not read). */
@@ -85,7 +87,7 @@ export interface StockSheetModel {
   /** blockedBy names WHY buy is disabled, so the sheet can show the right
    * pre-review block (E-3, 3e UX audit): 'owned' gets a warn card and a
    * visible disabled Review buy, the others keep the plain caption. */
-  buy: ActionState & { blockedBy: 'closed' | 'price' | 'owned' | 'held' | 'full' | 'budget' | 'not_draftable' | null };
+  buy: ActionState & { blockedBy: 'closed' | 'price' | 'waiting' | 'owned' | 'held' | 'full' | 'budget' | 'not_draftable' | null };
   sell: ActionState & { summary: string | null };
   /** False in a finished season: the sheet draws no Buy | Sell segment, no Review button and no reason line. */
   controlsShown: boolean;
@@ -116,6 +118,7 @@ export function stockSheetModel(input: StockSheetInput): StockSheetModel {
         : COPY.tradingHoursUnavailable;
 
   const priceReason = priced ? null : COPY.noPrice;
+  const waiting = !!input.waiting && !input.gate.seasonOver;
 
   // Buy: the first failing rule explains the disabled state.
   const seasonOver = !!input.gate.seasonOver;
@@ -152,13 +155,20 @@ export function stockSheetModel(input: StockSheetInput): StockSheetModel {
     buyBlockedBy = 'budget';
   }
 
+  // A stock waiting for a live price (it has one, its last trade): the reason that is left once nothing else blocks the buy, so a
+  // stock another manager owns, a full roster or a budget that cannot afford it still say THEIR line, never "waits".
+  if (buyReason === null && waiting) {
+    buyReason = COPY.buyingWaits;
+    buyBlockedBy = 'waiting';
+  }
+
   // Sell: only a holding can be sold, and it needs the market and a price.
   let sellReason: string | null = null;
   let sellSummary: string | null = null;
   if (!held) {
     sellReason = COPY.notHeld;
   } else {
-    sellReason = closedReason ?? priceReason;
+    sellReason = closedReason ?? (waiting ? COPY.sellingWaits : null) ?? priceReason;
     if (priced) {
       const qty = input.held!.quantity;
       sellSummary = COPY.sellAll(formatShares(qty), formatMoney(cents(qty * input.price!)));

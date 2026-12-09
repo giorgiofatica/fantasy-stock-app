@@ -61,6 +61,7 @@ import { reviewPresentation } from '@/lib/money/reviewPresentation';
 import { canDismiss } from '@/lib/money/reviewMachine';
 import { decideTradeGate, type TradeGate } from '@/lib/money/tradeGate';
 import { serverNow } from '@/lib/market/marketWatch';
+import { lastTradeLine } from '@/lib/money/quoteState';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
 import { shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
@@ -533,6 +534,7 @@ export function StockSheetBody({
     budgetLeft,
     rosterFull,
     noProceeds: noProceedsKnown(sheetLeague?.stake_mode, proceeds?.sources ?? null),
+    waiting: data.quote?.state === 'waiting',
   });
 
   // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
@@ -664,6 +666,7 @@ export function StockSheetBody({
   const action = selected === 'buy' ? model.buy : model.sell;
   const canReview = selected === 'sell' ? model.sell.enabled : model.buy.enabled;
   const reviewLabel = selected === 'sell' ? COPY.reviewSell : COPY.reviewBuy;
+  const lastTrade = lastTradeLine(data.quote, zone);
   const ownerLine = `${model.ownershipLine}${model.ownerBadge ? ` · ${model.ownerBadge}` : ''}`;
   // The pre-review blocks that get the warn panel (the board: owned by another manager; W4:
   // over the budget, a full roster). Every other reason is the caption beside the button.
@@ -739,9 +742,14 @@ export function StockSheetBody({
         {/* The price: the sheet's standout, in `money` (44/500, §9C rule 5). */}
         <View style={styles.priceBlock}>
           {data.price != null ? (
-            <View accessible accessibilityLabel={`Price, ${formatMoney(data.price)}`}>
-              <RollingMoney text={formatMoney(data.price)} size="money" rollKey={symbol} />
-            </View>
+            <>
+              <View accessible accessibilityLabel={`Price, ${formatMoney(data.price)}`}>
+                <RollingMoney text={formatMoney(data.price)} size="money" rollKey={symbol} />
+              </View>
+              {/* A stock waiting for a live price says so at the price (board #call-hours-waiting, "A"): the time of its last real trade,
+                  in the phone's zone. Only a reply that said "waiting" draws it. */}
+              {lastTrade ? <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary">{keepTime(lastTrade)}</Text> : null}
+            </>
           ) : (
             // C-5 (Design Lead gate, U-33): a way to retry, same as calendar_unavailable's.
             <View style={styles.noPrice}>
