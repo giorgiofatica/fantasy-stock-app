@@ -2837,6 +2837,25 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   screens** (2026-10-14, board `#call-ob-cards`): the draft squares with their category lines,
   the Matchup scoreboard with the lead changing, and FINAL with the real scoreboard; not the
   2026-09-29 "VS" and tug-bar scenes.
+  - **The last card's button reads "Next" (A)** (2026-12-09, typed in the Orchestrator's
+    chat on the board `#call-one-get-started`, relayed to the Planner the same day: "We
+    can use the word next"). The Get started screen keeps its heading. This is the "one
+    Get started, not two" fix of the onboarding finish-and-feel plan (Part 1).
+  - **He rejects the three cards as they look today; they are to be redone**
+    (2026-12-09, the Orchestrator's chat, relayed the same day). On seeing the third card
+    (FINAL with the real scoreboard, "Best performance by Friday's close wins.") in that
+    board's still, his words: "I seriously hope that's not what the onboarding window
+    looks like above it. I hope that was just an example of choosing next to get started,
+    because what's above it is so bland and so bad and so bleh." The Orchestrator told him
+    it is today's real third card, with its animation frozen in the still.
+    - This reverses the 2026-10-14 pick of the scenes (B, the real screens) as far as
+      their look goes. It joins "Captivating, not bland" (2026-10-12) and, from the same
+      day, no stacks of small grey text.
+    - What stands: the cards show only on a cold install, Skip is remembered, "How it
+      works" lives in Profile.
+    - NOT DECIDED: what the three cards become, whether their titles stay, and whether
+      the redo is in build 18. The Design Lead draws directions, judged moving and at his
+      text size; the Planner brings them to him with the build question as one ask.
 - **Email confirmation:** "Apple and Google sign-ins are already verified, but if you just do
   email and password, you have to confirm your email. I think that way we can block fake
   addresses. I think it's still good for security's sake." The confirmation link must bring an
