@@ -2,58 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ac37cc0acb539e582a29abd47dc05b05059d9241",
-    "commitShort": "ac37cc0a",
+    "commit": "9aee6fce8c600fe7319b8ca6bc0fcefb6bc381b0",
+    "commitShort": "9aee6fce",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ccr-checks",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/HowItWorksSheet.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/shell/onboarding/IntroScene.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/components/shell/onboarding/introSceneLogic.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/onboarding/OnboardingPager.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/shell/onboarding/sampleData.ts"
-      },
-      {
-        "code": "D",
-        "path": "apps/mobile/components/shell/onboarding/Vignettes.tsx"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/intro-cards-one-line.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/onboarding-game-night.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/onboarding-w4.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/ticker-badge-fit.test.ts"
-      }
-    ],
-    "timestamp": "2026-12-09T18:43:09Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T18:43:15Z",
     "sourceHash": "sha256:9a4a1ad399de24ca6f7654295910f82736b59330eff4b79e949cd2f5b1b5c447",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
