@@ -24,11 +24,14 @@
 --                                        one league, errors raised (the run's read calls it).
 --   public._claims_run_late_leagues(now) THE CHECK'S RULE: the leagues whose run is late right now.
 --   public._claims_repair_settle()       a late row's `worked` set true once its run is recorded.
---   public.claims_run_check(now)         the check: settles, then logs each late league once; returns
---                                        how many it logged NEW (the cron posts to claims-run if > 0).
+--   public._claims_post_due(last, now)   THE POST'S RULE: due when never posted, or 5+ minutes since.
+--   public.claims_run_check(now)         the check: settles, logs each late league once, then marks
+--                                        each league still late and due a post; returns how many were
+--                                        due (the cron posts to claims-run if > 0).
 --   cron claims_move_unrun               every minute, database only (no post).
---   cron claims_run_check                every minute; posts to claims-run in the minute it first logs
---                                        (the post in its own subtransaction: a failed post never
+--   cron claims_run_check                every minute; posts to claims-run when a late league is due:
+--                                        its first late minute, then every 5 minutes while it stays
+--                                        late (the post in its own subtransaction: a failed post never
 --                                        rolls back the late row).
 -- WHAT IT RE-CREATES
 --   public.claims_run_state(league, date) 20261212300000's body, plus ONE line: the move for its league
@@ -69,10 +72,16 @@
 --   live trading lifts at 10), the league has a pending claim due (run_date <= the trading day: the
 --   run's own due test, claims_run_day; with the move working every such claim already carries the
 --   day), and it has no claims_runs row for that day. One `claims_run_late` row per league and day.
---   In a minute in which it logged a NEW row, the cron posts to claims-run once, as the claims_run cron
---   does: the key from vault.decrypted_secrets ('cron_apikey'), never a literal; timeout_milliseconds
---   180000 (cron_timeouts guard). The every-minute claims_run cron already calls the run again; this
---   post is for the day that cron is unscheduled or inactive. `worked`: null until known; true once a
+--   The cron posts to claims-run when a league is due a post: in the minute its row is first logged,
+--   then again every 5 minutes for as long as it stays late (still on _claims_run_late_leagues for that
+--   same day, so a day passed by never posts again), because pg_net reports success on enqueue and one
+--   post that 401s or 5xxs would otherwise be the only one that day. 5 minutes, not every minute: a
+--   slow claims-run must not stack posts behind it (pg_net head-of-line blocking). Each post is counted
+--   on the late row: detail.posts and detail.last_post_at (the minute it was due; a post that raised
+--   is counted too, its WARNING is the trace). The post goes as the claims_run cron's does: the key
+--   from vault.decrypted_secrets ('cron_apikey'), never a literal; timeout_milliseconds 180000
+--   (cron_timeouts guard). The every-minute claims_run cron already calls the run again; this post is
+--   for the day that cron is unscheduled or inactive. `worked`: null until known; true once a
 --   claims_runs row for that league and day exists (settled by the check every minute); false when the
 --   move takes the league's claims past that day.
 --   KNOWN, tied to the price spec (docs/plans/2026-12-05-prices-in-the-added-hours-spec.md section 6):
@@ -409,8 +418,22 @@ begin
 end;
 $$;
 
--- claims_run_check(now) -> how many late leagues it logged NEW in this call (0 on every later minute
--- of the same day). The cron posts to claims-run when this is above 0.
+-- _claims_post_due(last_post_at, now) -> a late league is due a post: never posted, or the last post
+-- 5 minutes ago or more.
+create or replace function public._claims_post_due(p_last_post_at timestamptz, p_now timestamptz)
+returns boolean
+language sql
+immutable
+security invoker
+set search_path = public, pg_temp
+as $$
+  select p_last_post_at is null or p_now >= p_last_post_at + interval '5 minutes'
+$$;
+
+-- claims_run_check(now) -> how many late leagues are due a post in this call: each league in its first
+-- late minute, then every 5 minutes while it stays late (0 in between, and 0 once its run is recorded or
+-- its day has passed). Each one due has detail.posts and detail.last_post_at bumped. The cron posts to
+-- claims-run when this is above 0.
 create or replace function public.claims_run_check(p_now timestamptz default now())
 returns integer
 language plpgsql
@@ -427,6 +450,15 @@ begin
     from public._claims_run_late_leagues(p_now) l
    order by l.league_id
   on conflict (kind, league_id, trading_day) do nothing;
+  -- The rows due a post: unsettled, STILL late now for that same day (the join), and due by the rule.
+  update public.repair_log g
+     set detail = g.detail || jsonb_build_object(
+                    'last_post_at', p_now,
+                    'posts', coalesce((g.detail ->> 'posts')::integer, 0) + 1)
+    from public._claims_run_late_leagues(p_now) l
+   where g.kind = 'claims_run_late' and g.worked is null
+     and g.league_id = l.league_id and g.trading_day = l.trading_day
+     and public._claims_post_due((g.detail ->> 'last_post_at')::timestamptz, p_now);
   get diagnostics v_n = row_count;
   return v_n;
 end;
@@ -441,6 +473,7 @@ revoke all on function public.claims_move_unrun(timestamptz)                    
 revoke all on function public.claims_move_unrun_league(uuid, timestamptz)                   from public, anon, authenticated, service_role;
 revoke all on function public._claims_run_late_leagues(timestamptz)                         from public, anon, authenticated, service_role;
 revoke all on function public._claims_repair_settle()                                       from public, anon, authenticated, service_role;
+revoke all on function public._claims_post_due(timestamptz, timestamptz)                    from public, anon, authenticated, service_role;
 revoke all on function public.claims_run_check(timestamptz)                                 from public, anon, authenticated, service_role;
 -- claims_run_state(uuid, date): CREATE OR REPLACE keeps its ACL (service_role only); checked by proacl.
 
@@ -457,8 +490,8 @@ select cron.schedule(
   $$ select public.claims_move_unrun(); $$
 );
 
--- The check, every minute. It posts to claims-run only in the minute it logs a NEW late league. The
--- post sits in its own subtransaction: if it raises (a missing vault key, a pg_net error), the late
+-- The check, every minute. It posts to claims-run when a late league is due a post (its first late
+-- minute, then every 5 minutes while it stays late). The post sits in its own subtransaction: if it raises (a missing vault key, a pg_net error), the late
 -- row the check just wrote is KEPT, and the failure is a WARNING, not a rolled-back record.
 select cron.unschedule('claims_run_check')
  where exists (select 1 from cron.job where jobname = 'claims_run_check');

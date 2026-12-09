@@ -14,19 +14,19 @@
 -- whole migration chain, so the expected output below is tested, not hoped for.
 -- ============================================================================
 
--- 1. Grants. Expected: exactly nine rows. The eight new functions each
+-- 1. Grants. Expected: exactly ten rows. The nine new functions each
 --      proacl = {postgres=X/postgres}       (no anon=, authenticated=, service_role=, no bare =X)
 --    and claims_run_state, re-created, still
 --      proacl = {postgres=X/postgres,service_role=X/postgres}
 --    prosecdef: true for _claims_move_league, _claims_repair_settle, claims_move_unrun,
---    claims_move_unrun_league, claims_run_check, claims_run_state; false for the three pure reads.
+--    claims_move_unrun_league, claims_run_check, claims_run_state; false for the four pure reads.
 --    Every row's proconfig = {"search_path=public, pg_temp"}.
 SELECT proname, proacl, prosecdef, provolatile, proconfig
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
    AND proname IN ('_claims_move_rule', '_claims_day_after', '_claims_move_league', 'claims_move_unrun',
                    'claims_move_unrun_league', '_claims_run_late_leagues', '_claims_repair_settle',
-                   'claims_run_check', 'claims_run_state')
+                   '_claims_post_due', 'claims_run_check', 'claims_run_state')
  ORDER BY proname;
 
 -- 2. The log table. Expected: one row, rls = true, policies = 0, api_grants = 0
@@ -61,11 +61,14 @@ SELECT jobname, schedule, active,
 --    a claims_run_late row with worked = true is a late run that then happened; worked = false is
 --    a day whose claims were moved on; claims_moved rows are always worked = true. A
 --    claims_move_failed row (always worked = false; detail.error says why) is a league the move
---    could not repair: look at it the same day.
+--    could not repair: look at it the same day. posts (claims_run_late only): the posts to
+--    claims-run, one in the first late minute and one every 5 minutes while still late; more than
+--    one per league means the first post did not get the run done.
 SELECT kind, trading_day, count(*) AS leagues,
        count(*) FILTER (WHERE worked) AS worked_true,
        count(*) FILTER (WHERE NOT worked) AS worked_false,
-       count(*) FILTER (WHERE worked IS NULL) AS worked_unknown
+       count(*) FILTER (WHERE worked IS NULL) AS worked_unknown,
+       sum((detail ->> 'posts')::integer) AS posts
   FROM public.repair_log
  GROUP BY kind, trading_day
  ORDER BY trading_day DESC, kind;
@@ -149,9 +152,9 @@ begin
   j := public.claims_move_unrun(now());
   n := public.claims_run_check(now());
   pass := jsonb_typeof(j -> 'failed') = 'array' and jsonb_array_length(j -> 'failed') = 0;
-  -- (n, the leagues newly logged late, is reported, not judged: D judges lateness.)
+  -- (n, the late leagues due a post this minute, is reported, not judged: D judges lateness.)
   out := out || E'\n  E  the move and the check run, no league failed: '
-             || case when pass then 'PASS (moved ' || (j ->> 'moved') || ', newly late ' || n || ')' else 'FAIL (' || j::text || ')' end;
+             || case when pass then 'PASS (moved ' || (j ->> 'moved') || ', due a post ' || n || ')' else 'FAIL (' || j::text || ')' end;
   ok_all := ok_all and pass;
 
   -- F. The run's read moves its league first (the body names the move before the order fill).

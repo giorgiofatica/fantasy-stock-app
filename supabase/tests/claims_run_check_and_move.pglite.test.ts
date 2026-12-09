@@ -189,7 +189,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
   // ---- 11. grants (first, before anything could change them) ----------------------------------------
   await t.step('11. grants: every new function is the owner\'s only; claims_run_state unchanged; the log closed', async () => {
     const definer = ['_claims_move_league', '_claims_repair_settle', 'claims_move_unrun', 'claims_move_unrun_league', 'claims_run_check'];
-    const invoker = ['_claims_move_rule', '_claims_day_after', '_claims_run_late_leagues'];
+    const invoker = ['_claims_move_rule', '_claims_day_after', '_claims_run_late_leagues', '_claims_post_due'];
     for (const name of [...definer, ...invoker]) {
       const f = await aclOf(name);
       assert(f, name);
@@ -197,6 +197,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
       assertEquals([f.prosecdef, f.cfg], [definer.includes(name), '{"search_path=public, pg_temp"}'], name);
     }
     assertEquals((await aclOf('_claims_move_rule')).provolatile, 'i');
+    assertEquals((await aclOf('_claims_post_due')).provolatile, 'i');
     for (const role of ['anon', 'authenticated', 'service_role'] as const) {
       for (const call of [`select public.claims_move_unrun()`, `select public.claims_run_check()`,
                           `select public.claims_move_unrun_league('${L1}')`, `select count(*) from public.repair_log`]) {
@@ -517,7 +518,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
   });
 
   // ---- 10. the check ---------------------------------------------------------------------------------
-  await t.step('10. the check: late at 15 minutes, not 14; once per league and day; never with a run; worked both ways', async () => {
+  await t.step('10. the check: late at 15 minutes, not 14; one row per league and day; never with a run; worked both ways', async () => {
     await reset();
     await claim(L1, A, 'XA', '2027-02-09'); // due, no run: late
     await claim(L2, A, 'XA', '2027-02-09'); // due, ran
@@ -527,7 +528,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     assertEquals(await check(AT.tue0209_0944), 0);
     assertEquals(await logRows(), []);
     assertEquals(await check(AT.tue0209_0945), 2);
-    for (const at of [AT.tue0209_0946, AT.tue0209_1000, AT.tue0209_1030]) assertEquals(await check(at), 0, at);
+    for (const at of [AT.tue0209_0946, '2027-02-09T14:49:00Z']) assertEquals(await check(at), 0, `${at}: not due a post yet`);
     assertEquals((await logRows()).map((r: Row) => [r.kind, r.league_id, r.day, r.worked, r.happened]), [
       ['claims_run_late', L1, '2027-02-09', null, '2027-02-09T14:45:00+00:00'],
       ['claims_run_late', L4, '2027-02-09', null, '2027-02-09T14:45:00+00:00'],
@@ -536,7 +537,8 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     // alone keeps a league off the list, is resolved too, as its run would have.)
     await q(`update claims set status = 'failed', reason = 'test', pending_slot = null, resolved_at = now() where league_id in ($1, $2)`, [L1, L2]);
     await q(`insert into claims_runs (league_id, run_date) values ($1, '2027-02-09')`, [L1]);
-    assertEquals(await check('2027-02-09T15:31:00Z'), 0);
+    // L1 is settled; L4, still late and last posted at 9:45, is due its next post: 1.
+    assertEquals(await check('2027-02-09T15:31:00Z'), 1);
     // L4's never does: the move at the close takes its claim on, and the late row is settled false.
     assertEquals((await move(AT.tue0209_1605)).moved, 1);
     assertEquals(await check(AT.tue0209_1605), 0, 'closed: no check');
@@ -578,7 +580,55 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     assertEquals((await logRows()).find((r: Row) => r.kind === 'claims_run_late').worked, true);
   });
 
-  await t.step('10. the cron posts to claims-run once, in the minute it first logs, with the key from the vault', async () => {
+  await t.step('10. a late league is due a post in its first minute, then every 5 minutes while still late; never once run or past', async () => {
+    await reset();
+    const lateRow = async (lg: string, day: string) =>
+      one(`select worked, (detail ->> 'posts')::int posts, (detail ->> 'last_post_at')::timestamptz::text last
+             from repair_log where kind = 'claims_run_late' and league_id = $1 and trading_day = $2`, [lg, day]);
+    const due = async (last: string | null, now: string) =>
+      (await one(`select public._claims_post_due($1::timestamptz, $2::timestamptz) d`, [last, now])).d;
+    // The rule alone: never posted, or 5 minutes or more since.
+    assertEquals(await due(null, '2027-02-09T14:45:00Z'), true);
+    assertEquals(await due('2027-02-09T14:45:00Z', '2027-02-09T14:49:59Z'), false);
+    assertEquals(await due('2027-02-09T14:45:00Z', '2027-02-09T14:50:00Z'), true);
+
+    await claim(L1, A, 'XA', '2027-02-09');
+    assertEquals(await check(AT.tue0209_0945), 1, 'its first late minute');
+    assertEquals(await lateRow(L1, '2027-02-09'), { worked: null, posts: 1, last: '2027-02-09 14:45:00+00' });
+    for (const m of ['46', '47', '48', '49']) assertEquals(await check(`2027-02-09T14:${m}:00Z`), 0, `9:${m}`);
+    assertEquals(await check('2027-02-09T14:50:00Z'), 1, '+5 minutes, still unrun: due again');
+    assertEquals(await lateRow(L1, '2027-02-09'), { worked: null, posts: 2, last: '2027-02-09 14:50:00+00' });
+    assertEquals(await check('2027-02-09T14:54:00Z'), 0);
+
+    // The run lands: settled worked = true, and 0 from then on, however long after.
+    await q(`update claims set status = 'failed', reason = 'test', pending_slot = null, resolved_at = now() where league_id = $1`, [L1]);
+    await q(`insert into claims_runs (league_id, run_date) values ($1, '2027-02-09')`, [L1]);
+    for (const at of ['2027-02-09T14:55:00Z', AT.tue0209_1030, '2027-02-09T20:55:00Z']) assertEquals(await check(at), 0, at);
+    assertEquals(await lateRow(L1, '2027-02-09'), { worked: true, posts: 2, last: '2027-02-09 14:50:00+00' });
+
+    // A PAST day: L2 was late Monday and its claim left by another path (no run, no move), so Monday's
+    // row is never settled. L2 is late again on Tuesday: Tuesday's row posts, Monday's never again.
+    await claim(L2, A, 'XA', '2027-02-08');
+    assertEquals(await check('2027-02-08T14:45:00Z'), 1);
+    await q(`update claims set status = 'failed', reason = 'test', pending_slot = null, resolved_at = now() where league_id = $1`, [L2]);
+    assertEquals(await check('2027-02-08T14:50:00Z'), 0, 'its claim gone: no longer late');
+    await claim(L2, B, 'XB', '2027-02-09');
+    assertEquals(await check(AT.tue0209_0945), 1, 'Tuesday\'s row only');
+    assertEquals(await check(AT.tue0209_1030), 1, 'Tuesday\'s row only, due again');
+    assertEquals(await lateRow(L2, '2027-02-08'), { worked: null, posts: 1, last: '2027-02-08 14:45:00+00' });
+    assertEquals(await lateRow(L2, '2027-02-09'), { worked: null, posts: 2, last: '2027-02-09 15:30:00+00' });
+    await q(`update claims set status = 'failed', reason = 'test', pending_slot = null, resolved_at = now() where league_id = $1`, [L2]);
+    await q(`insert into claims_runs (league_id, run_date) values ($1, '2027-02-09')`, [L2]);
+    // ... and a past day whose claims the move took on is settled false and never posted again either.
+    await claim(L3, B, 'XB', '2027-02-09');
+    assertEquals(await check('2027-02-09T20:55:00Z'), 1);
+    assertEquals((await move(AT.tue0209_1605)).moved, 1);
+    assertEquals((await claimsOf(L3)).map((c: Row) => c.run_date), ['2027-02-10']);
+    assertEquals(await check('2027-02-10T14:44:00Z'), 0, 'Wednesday before its 15 minutes: Tuesday never re-posts');
+    assertEquals(await lateRow(L3, '2027-02-09'), { worked: false, posts: 1, last: '2027-02-09 20:55:00+00' });
+  });
+
+  await t.step('10. the cron posts to claims-run in the first late minute and every 5 minutes after, with the key from the vault', async () => {
     await reset();
     await db.exec(`create table if not exists pg_temp_posts (url text, headers jsonb, timeout int);
                    delete from pg_temp_posts;
@@ -589,12 +639,13 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     const cmd = (await one(`select command from cron.job where jobname = 'claims_run_check'`)).command as string;
     await claim(L1, A, 'XA', '2027-02-09');
     const posts = async () => (await one(`select count(*)::int n from pg_temp_posts`)).n as number;
-    for (const [at, want] of [[AT.tue0209_0944, 0], [AT.tue0209_0945, 1], [AT.tue0209_0946, 1], [AT.tue0209_1030, 1]] as const) {
+    for (const [at, want] of [[AT.tue0209_0944, 0], [AT.tue0209_0945, 1], [AT.tue0209_0946, 1], ['2027-02-09T14:49:00Z', 1],
+                              ['2027-02-09T14:50:00Z', 2], ['2027-02-09T14:51:00Z', 2]] as const) {
       clock.set(at);
       await db.exec(cmd);
       assertEquals(await posts(), want, at);
     }
-    const p = await one(`select * from pg_temp_posts`);
+    const p = await one(`select * from pg_temp_posts limit 1`);
     assertEquals([p.url, p.headers.apikey, p.timeout], ['https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/claims-run', 'test-key-not-a-secret', 180000]);
     await db.exec(`drop table pg_temp_posts`);
 
@@ -631,7 +682,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     const selects = stripComments(sql.slice(0, doAt)).split(/;\s*\n/).map((x) => x.trim()).filter(Boolean);
     assertEquals(selects.length, 4);
     const grants = await q(selects[0]);
-    assertEquals(grants.length, 9);
+    assertEquals(grants.length, 10);
     for (const g of grants) {
       const want = g.proname === 'claims_run_state' ? ['postgres=X/postgres', 'service_role=X/postgres'] : ['postgres=X/postgres'];
       assertEquals(g.proacl, want, g.proname);
@@ -656,7 +707,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     assert(r.message.startsWith('CLAIMS RUN CHECK AND MOVE EFFECT TEST: FAIL'), r.message);
     assert(/C  no pending claim dated before 2027-02-10: FAIL \(1 claims\)/.test(r.message), r.message);
     for (const k of ['A', 'B', 'D', 'E', 'F']) assert(new RegExp(`\\n  ${k}  .*: PASS`).test(r.message), `${k}: ${r.message}`);
-    assert(r.message.includes('PASS (moved 1, newly late 0)'), r.message);
+    assert(r.message.includes('PASS (moved 1, due a post 0)'), r.message);
     assertEquals(await claimsOf(L1), before, 'rolled back');
     assertEquals(await logRows(), []);
 
