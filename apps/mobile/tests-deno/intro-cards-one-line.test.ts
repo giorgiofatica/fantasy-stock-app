@@ -329,6 +329,7 @@ Deno.test('the ring is hidden until the finish, grows to 2.6x and fades out; the
 // ── Fitting above the card line (AX5 holds) ────────────────────────────────────────────────────────────────
 
 Deno.test('scene height: 470 when there is room, shrinking as the line grows, never under the floor; unmeasured = full', () => {
+  assertEquals(SCENE_FOOTER_GAP, 16, 'the DL\'s gap above the dots (a four-line title touched them at AX5)');
   assertEquals(fitSceneHeight(0, 0), SCENE_H);
   assertEquals(fitSceneHeight(700, 0), SCENE_H, 'the line is not measured yet');
   assertEquals(fitSceneHeight(900, 80), SCENE_H, 'a roomy body');
