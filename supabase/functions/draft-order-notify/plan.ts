@@ -4,6 +4,7 @@ import {
   renewalReplyBody,
   seasonSetBody,
 } from '../_shared/renewal-copy.ts';
+import { formatLocalDate, formatLocalTime, MARKET_ZONE } from '../_shared/local-time.ts';
 
 /**
  * Pure decisions for draft-order-notify — no DB, no network, hermetically
@@ -50,7 +51,8 @@ export const EDGE_WALL_CLOCK_MAX_MS = 400 * 1000;
 /** A generous per-row hold, from the claim's push_attempted_at stamp to the
  * settle landing: 8 DB round trips at most (claim, then draft_notice_context or
  * the league lookup, or for claim_won the claims row, its buy and the seat, then
- * up to 3 token reads, settle) at a pessimistic 5 s each, plus the 4 s Expo cap
+ * up to 3 token reads, settle; a time-naming kind adds ONE push_tokens zone
+ * read in their place, so 7 on that path: local time W2) at a pessimistic 5 s each, plus the 4 s Expo cap
  * = 44 s. Typical is under 1 s. A floor STALE_SENDING_MS must clear, not a
  * timeout anything enforces. */
 export const MAX_ROW_HOLD_ESTIMATE_MS = 8 * 5_000 + 4_000;
@@ -66,51 +68,66 @@ export function ordinal(n: number): string {
   }
 }
 
-/** The app's time convention: no per-user time zone is stored, so draft
- * times in pushes are Eastern (as lib/marketHours.ts), labeled "ET". */
-export const PUSH_TIME_ZONE = 'America/New_York';
+/** The market's zone. The claim's trading day (easternDate) is MARKET logic, never display: it stays Eastern for every
+ * recipient. (Display times use the recipient's zone, below.) */
+export const PUSH_TIME_ZONE = MARKET_ZONE;
 
 /**
- * Eastern parts, assembled by hand from formatToParts with hourCycle 'h12'
- * PINNED: an hour formatted without hour12/hourCycle can come back tagged as
- * "literal" on Hermes (memory: hermes-intl-formattoparts), and ICU may put a
- * narrow no-break space before AM/PM. Building the string from named parts
- * makes both irrelevant, here and in any client that copies this.
+ * Times in a push, in the RECIPIENT's zone (local time W2; plan docs/plans/2026-11-10-local-time-zone.md decision 6): each
+ * returns the time ending in its zone label ("7:00 PM ET", "4:00 PM PT", "5:30 AM GMT+5:30"). `zone` is the recipient's
+ * stored zone, read by ./recipient-zone.ts; the default is Eastern ("ET"), the push before local times and the push to a phone
+ * with no zone on file. An unknown zone formats as Eastern too (_shared/local-time.ts displayZone). An unreadable instant
+ * THROWS RangeError, as Intl did before local times: run.ts catches it, the row retries and settles 'failed', and no push ever
+ * goes out with a hole where the time should be. The formatting itself is _shared/local-time.ts: h23 pinned, named parts,
+ * ASCII spaces (Hermes rule, memory: hermes-intl-formattoparts).
  */
-function etParts(iso: string) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: PUSH_TIME_ZONE,
-    hourCycle: 'h12',
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).formatToParts(new Date(iso));
-  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
-  return {
-    weekday: get('weekday'),
-    month: get('month'),
-    day: get('day'),
-    time: `${get('hour')}:${get('minute')} ${get('dayPeriod').toUpperCase()}`,
-  };
+
+function mustRead(text: string | null): string {
+  if (text === null) throw new RangeError('Invalid time value');
+  return text;
 }
 
-/** "7:00 PM" — time only, Eastern. */
-export function formatDraftTime(iso: string): string {
-  return etParts(iso).time;
+/** "7:00 PM ET": time only. */
+export function formatDraftTime(iso: string, zone: string = MARKET_ZONE): string {
+  return mustRead(formatLocalTime(iso, zone));
 }
 
-/** "Sat 6:00 PM" — weekday and time, Eastern (the at-risk deadline). */
-export function formatWeekdayTime(iso: string): string {
-  const p = etParts(iso);
-  return `${p.weekday} ${p.time}`;
+/** "Sat 6:00 PM ET": weekday and time (the at-risk deadline). */
+export function formatWeekdayTime(iso: string, zone: string = MARKET_ZONE): string {
+  return mustRead(formatLocalTime(iso, zone, { weekday: true }));
 }
 
-/** "Sun, Oct 4 · 7:00 PM" — the full draft time, Eastern (the time-set push). */
-export function formatDraftDateTime(iso: string): string {
-  const p = etParts(iso);
-  return `${p.weekday}, ${p.month} ${p.day} · ${p.time}`;
+/** "Sun, Oct 4 · 7:00 PM ET": the full draft time (the time-set push). */
+export function formatDraftDateTime(iso: string, zone: string = MARKET_ZONE): string {
+  const date = formatLocalDate(iso, zone);
+  const time = formatLocalTime(iso, zone);
+  return mustRead(date && time ? `${date} · ${time}` : null);
+}
+
+/** The notice kinds whose words name a time, so the only ones that need the recipient's zone read (run.ts reads it for these
+ * and no other: one fewer round trip per row, inside MAX_ROW_HOLD_ESTIMATE_MS). 'draft_started' and 'claim_won' name none;
+ * renewal kinds other than 'season_set' name none. 'draft_postponed' names one only in the commissioner's variant: see
+ * noticeNamesATime, which run.ts uses for the generic notices once the context says who the recipient is. */
+export const ZONED_KINDS: readonly string[] = [
+  'draft_room_open',
+  'draft_at_risk',
+  'draft_at_risk_reminder',
+  'draft_postponed',
+  'draft_time_set',
+  'season_set',
+];
+
+/** Does this notice's push name a time (so the recipient's zone matters)? */
+export function namesATime(kind: string): boolean {
+  return ZONED_KINDS.includes(kind);
+}
+
+/** For a notice whose context is known: does the message THIS recipient gets name a time? 'draft_postponed' tells the
+ * commissioner when the league was judged ("wasn't ready at 7:00 PM ET") and tells a member only that the draft moved, so a
+ * member's notice needs no zone, and a failed zone read must not hold back a push that has no time in it (PR #703 review). */
+export function noticeNamesATime(ctx: Pick<NoticeContext, 'kind' | 'is_commissioner'>): boolean {
+  if (ctx.kind === 'draft_postponed') return !!ctx.is_commissioner;
+  return namesATime(ctx.kind);
 }
 
 /** Run it back notice kinds (20261115000001). Copy: _shared/renewal-copy.ts, the
@@ -130,9 +147,9 @@ export interface RenewalNotice {
 }
 
 /** The push for a renewal notice, built SERVER-SIDE from the stored detail only.
- * Every string comes from _shared/renewal-copy.ts. Returns null for an unknown
+ * Every string comes from _shared/renewal-copy.ts; `zone` is the recipient's (only 'season_set' names a time). Returns null for an unknown
  * kind (the caller settles that row as skipped). */
-export function renewalNoticeMessage(n: RenewalNotice) {
+export function renewalNoticeMessage(n: RenewalNotice, zone: string = MARKET_ZONE) {
   const d = n.detail;
   const season = Number(d.season_number) || 0;
   const data = { type: n.kind, screen: 'league', league_id: n.leagueId };
@@ -171,6 +188,7 @@ export function renewalNoticeMessage(n: RenewalNotice) {
           league: n.leagueName,
           season,
           draftDate: typeof d.draft_date === 'string' ? d.draft_date : null,
+          zone,
         }),
         data,
       };
@@ -470,8 +488,9 @@ export type NoticeDecision =
  * What to send for one notice — or why not. Every "why not" re-checks that the
  * event still holds, so nobody is told something that stopped being true
  * between the event and the send (a fixed league, a new time, a started draft).
+ * Every time in the words is in `zone`, the RECIPIENT's, and ends in its label.
  */
-export function decideNotice(ctx: NoticeContext): NoticeDecision {
+export function decideNotice(ctx: NoticeContext, zone: string = MARKET_ZONE): NoticeDecision {
   const title = pushTitle(ctx.league_name);
   const data = { type: ctx.kind, screen: 'draft', league_id: ctx.league_id };
   const send = (body: string): NoticeDecision => ({ send: true, message: { title, body, data } });
@@ -487,7 +506,7 @@ export function decideNotice(ctx: NoticeContext): NoticeDecision {
       }
       if (ctx.position == null) return { send: false, outcome: 'not_in_order' };
       return send(
-        `The draft room is open. You pick ${ordinal(Number(ctx.position))}. The draft starts at ${formatDraftTime(ctx.draft_date!)} ET.`,
+        `The draft room is open. You pick ${ordinal(Number(ctx.position))}. The draft starts at ${formatDraftTime(ctx.draft_date!, zone)}.`,
       );
     }
     case 'draft_started': {
@@ -503,10 +522,10 @@ export function decideNotice(ctx: NoticeContext): NoticeDecision {
       }
       const room = roomTime(ctx.draft_date!);
       if (ctx.kind === 'draft_at_risk_reminder') {
-        return send(`One hour left to fix your league. If it isn't ready by ${formatDraftTime(room)} ET, the draft is postponed.`);
+        return send(`One hour left to fix your league. If it isn't ready by ${formatDraftTime(room, zone)}, the draft is postponed.`);
       }
       return send(
-        `The draft room can't open yet: ${blockerReason(ctx.watch!.blockers)}. Fix it before ${formatWeekdayTime(room)} ET, or the draft is postponed.`,
+        `The draft room can't open yet: ${blockerReason(ctx.watch!.blockers)}. Fix it before ${formatWeekdayTime(room, zone)}, or the draft is postponed.`,
       );
     }
     case 'draft_postponed': {
@@ -516,7 +535,7 @@ export function decideNotice(ctx: NoticeContext): NoticeDecision {
         const judged = ctx.postponement.stage === 'start'
           ? ctx.postponement.postponed_from
           : roomTime(ctx.postponement.postponed_from);
-        return send(`The draft is postponed: the league wasn't ready at ${formatDraftTime(judged)} ET. Fix it, then pick a new time.`);
+        return send(`The draft is postponed: the league wasn't ready at ${formatDraftTime(judged, zone)}. Fix it, then pick a new time.`);
       }
       const who = ctx.commissioner_name ?? 'The commissioner'; // board: the members' fallback name
       return send(`The draft is postponed. ${who} will pick a new time.`);
@@ -525,10 +544,10 @@ export function decideNotice(ctx: NoticeContext): NoticeDecision {
       // Worded from the CURRENT time (the debounce coalesces edits); nothing if
       // it was cleared, postponed or started since.
       if (!notStarted || ctx.postponement || !ctx.draft_date) return { send: false, outcome: 'superseded' };
-      const when = formatDraftDateTime(ctx.draft_date);
+      const when = formatDraftDateTime(ctx.draft_date, zone);
       // Design Lead (proposed form): "The draft is now {Sun, Oct 4 · 7:00 PM ET}."
       // NEW COPY (first-set variant, flagged): "The draft is set for {…}."
-      return send(ctx.told_time_before ? `The draft is now ${when} ET.` : `The draft is set for ${when} ET.`);
+      return send(ctx.told_time_before ? `The draft is now ${when}.` : `The draft is set for ${when}.`);
     }
     default:
       return { send: false, outcome: 'superseded' };

@@ -12,19 +12,59 @@ interface ErrorLike {
   code?: string | null;
 }
 
+/** What the phone knows of its own zone (lib/time/deviceZone.ts DeviceZoneRead, restated so this file imports nothing). */
+export interface PushZone {
+  zone: string;
+  /** 'fallback' = neither the calendar nor Intl gave a usable zone; `zone` is then only the market's, not the phone's. */
+  source: 'calendar' | 'intl' | 'fallback';
+}
+
+export interface PushTokenRow {
+  user_id: string;
+  token: string;
+  updated_at: string;
+  /** Present ONLY when the phone's zone was read. Absent, the upsert leaves a stored zone alone (see pushTokenRow). */
+  time_zone?: string;
+}
+
 export interface PushTokenClient {
   from(table: 'push_tokens'): {
-    upsert(row: { user_id: string; token: string; updated_at: string }, options: { onConflict: string }): PromiseLike<{ error: ErrorLike | null }>;
+    upsert(row: PushTokenRow, options: { onConflict: string }): PromiseLike<{ error: ErrorLike | null }>;
     delete(): { eq(column: 'user_id', value: string): PromiseLike<{ error: ErrorLike | null }> };
   };
 }
 
 const codeOf = (e: ErrorLike | null | undefined): string => e?.code || 'unknown';
 
-/** Upsert this user's token. False (after one constant log line) when the write failed or threw. */
-export async function upsertPushToken(client: PushTokenClient, userId: string, token: string): Promise<boolean> {
+/**
+ * The row to upsert. `time_zone` is a key of the row ONLY when the phone's zone was actually read (calendar or Intl): an
+ * unreadable zone omits the key instead of sending null or the market's zone, because the upsert (INSERT ... ON CONFLICT DO
+ * UPDATE) sets only the columns in the payload, so an omitted key leaves a good stored zone untouched. Builds before this one
+ * never send the key at all, which is the same contract (supabase/tests/push_tokens_time_zone.pglite.test.ts). Pure.
+ */
+export function pushTokenRow(userId: string, token: string, nowIso: string, zone: PushZone | null | undefined): PushTokenRow {
+  const row: PushTokenRow = { user_id: userId, token, updated_at: nowIso };
+  if (zone && zone.source !== 'fallback' && typeof zone.zone === 'string' && zone.zone.length > 0) row.time_zone = zone.zone;
+  return row;
+}
+
+/** Postgres check_violation: the zone string failed push_tokens_time_zone_shape (a malformed name; should be never). */
+const CHECK_VIOLATION = '23514';
+
+/**
+ * Upsert this user's token (with the phone's zone when it was read). False (after one constant log line) when the write
+ * failed or threw. A zone the database refuses as malformed (23514) must not cost the TOKEN: the write is retried ONCE
+ * without the zone, which leaves any stored zone alone and, worst case, leaves pushes naming ET.
+ */
+export async function upsertPushToken(client: PushTokenClient, userId: string, token: string, zone?: PushZone | null): Promise<boolean> {
   try {
-    const { error } = await client.from('push_tokens').upsert({ user_id: userId, token, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+    const nowIso = new Date().toISOString();
+    const row = pushTokenRow(userId, token, nowIso, zone);
+    let { error } = await client.from('push_tokens').upsert(row, { onConflict: 'user_id' });
+    if (error && row.time_zone !== undefined && error.code === CHECK_VIOLATION) {
+      console.warn('[push] the time zone was refused; saving the token without it:', CHECK_VIOLATION);
+      ({ error } = await client.from('push_tokens').upsert(pushTokenRow(userId, token, nowIso, null), { onConflict: 'user_id' }));
+    }
     if (error) {
       console.error('[push] saving the push token failed:', codeOf(error));
       return false;

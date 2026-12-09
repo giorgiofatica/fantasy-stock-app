@@ -145,6 +145,45 @@ has any is a question for him below.
 at his text size, so motion is judged by watching it, not from stills. Each moment comes as
 two versions side by side.
 
+## Part 4: the three cards, redone (added 2026-12-09, in build 18)
+
+On 2026-12-09 he rejected the three cold-install cards as they look today ("so bland and
+so bad and so bleh") and picked their replacement the same day on the Design Lead's board
+`#call-intro-cards` (branch `design/claims-waiting-text-1209`): "B, put it in build 18".
+PRODUCT_RULES, Onboarding, holds his words.
+
+**What is built: B · One line.** One chart line carries through all three cards.
+
+1. Card 1: the line draws across the screen, a stock's ticker at its head.
+2. Card 2: the same line splits into two, you and a friend, each with its head.
+3. Card 3: the two race to Friday's close, a chequered finish line. Yours ends higher and
+   gets a "W" badge (the one new mark).
+
+**What does not change:** the three titles, "Skip", the dots, the last button ("Next",
+Part 1), who sees the cards (a cold install only), and that Skip is remembered. No step
+and no tap is added.
+
+**For the worker.**
+
+- The board file's header carries the Design Lead's build notes, and the stills in
+  `local/design-review/intro-cards-1209/` are the reference: 11 to 13 are the three cards
+  at rest, which are also the Reduce Motion end states; 00 to 07 are frames mid-movement
+  in Light, at his text size, in Dark and in grey.
+- It is built with what the app has: Reanimated and react-native-svg. No new library.
+- The cards live in `apps/mobile/components/shell/onboarding/` (`OnboardingPager.tsx`,
+  `Vignettes.tsx`, `sampleData.ts`). The October scenes in `Vignettes.tsx` are replaced,
+  not kept beside the new ones.
+- The line is one movement across the three cards, so a swipe between cards moves along
+  the same line and does not restart a scene. A person who swipes or taps "Next" before a
+  card's movement ends is never made to wait for it.
+- The guardrails of Part 3 hold: nothing here adds time before a person can act; with
+  Reduce Motion on, each card shows its resting frame at once; both themes; readable in
+  grey (the two lines differ by weight and by their heads, not only by colour).
+
+**Gate.** The Design Lead judges a recording of the built cards, not stills: at standard
+text size and at his (the largest accessibility size), in both themes, and once with
+Reduce Motion on.
+
 ## Words
 
 New, for his yes: "Open Mail". Nothing else in this plan adds a word; if a moving board
@@ -165,9 +204,11 @@ needs one, it is listed on the board.
 **In:** the timing of the three waits and the 30-second budget; the saved choice on a cold
 install; one "Get started"; "Open Mail"; the four moments; touch.
 
+**In, added 2026-12-09:** the look of the cold install's three cards (Part 4).
+
 **Out:** launch prep (its own list); crests and their reveal (their own plan); the web
-join page; any change to what is asked of a new person or in what order; the cold install's
-three cards, which were drawn and approved in October; showing league facts before sign-in
+join page; any change to what is asked of a new person or in what order; showing league
+facts before sign-in
 (ruled out on 2026-10-14 so that a link shows only the league's name and the inviter).
 
 ## Risks
@@ -193,6 +234,7 @@ After Part 3 of the Stocks tab. The Orchestrator sets the order against build 18
 | 2 | The saved cold-install choice; one "Get started"; "Open Mail" | Sonnet, Design Lead gate | none (in the next build) |
 | 3 | Moving boards for the four moments, two versions each | Design Lead | his picks |
 | 4 | Build the picked moments, with touch; time each in the build | Sonnet, Design Lead gate | none (in the next build) |
+| 5 | The three cards redone as "One line" (Part 4) | Sonnet, Design Lead gate on a recording | none (in build 18) |
 
 ## Done means
 

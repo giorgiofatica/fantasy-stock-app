@@ -334,7 +334,7 @@ function scanFunctionBodies(knownTables) {
 
 function scanMigrations() {
   const dir = join(ROOT, 'supabase/migrations');
-  if (!existsSync(dir)) return { files: [], tables: {}, functions: {}, policies: {}, rlsEnabled: new Set(), cron: {}, triggers: [], triggerFunctions: new Set() };
+  if (!existsSync(dir)) return { files: [], contentHashes: [], tables: {}, functions: {}, policies: {}, rlsEnabled: new Set(), cron: {}, triggers: [], triggerFunctions: new Set() };
   const files = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
   const tables = {};
   const functions = {};
@@ -351,8 +351,17 @@ function scanMigrations() {
     bag[key].firstSeen ||= file;
   };
 
+  // One `<file> <digest>` entry per migration, hashed over the file's CONTENT. The index
+  // used to hold file NAMES only, so an edit inside an existing (not yet applied)
+  // migration, e.g. a review fix that adds a function, left sourceHash identical and
+  // `--check` said "current" over a map that lacked the function (PR #705, 2026-12-09).
+  // CRLF is normalised so a Windows checkout hashes like a Unix one; the digest is cut to
+  // 16 hex chars because it only has to make a changed file show up as a +/- line.
+  const contentHashes = [];
+
   for (const f of files) {
     const raw = read(join(dir, f));
+    contentHashes.push(`${f} ${sha(raw.replace(/\r\n/g, '\n')).slice('sha256:'.length, 'sha256:'.length + 16)}`);
     const sql = stripSqlComments(raw);
     const r = `supabase/migrations/${f}`;
     for (const { m, line } of scan(sql, /create\s+table\s+(?:if\s+not\s+exists\s+)?(?:public\.)?"?([a-z_][a-z0-9_]*)"?/i))
@@ -401,7 +410,7 @@ function scanMigrations() {
     return posCmp(lastDrop, { file: t.file, line: t.line }) < 0;
   });
 
-  return { files, tables, functions, functionDrops, droppedFunctions, policies, rlsEnabled, cron, triggers: liveTriggers, triggerFunctions };
+  return { files, contentHashes, tables, functions, functionDrops, droppedFunctions, policies, rlsEnabled, cron, triggers: liveTriggers, triggerFunctions };
 }
 
 // ---------------------------------------------------------------------------
@@ -1108,7 +1117,7 @@ function build() {
     // The blind spots are part of what the map CLAIMS, so a change in them makes it stale.
     wrappers: callSiteScan.wrappers.map((w) => `${w.name} ${w.kind} ${w.file}`).sort(),
     unattributed: callSiteScan.unattributed.map((u) => `${u.file}:${u.line} ${u.kind} ${u.reason}`).sort(),
-    migrations: migrations.files,
+    migrations: migrations.contentHashes,
     config: Object.entries(config).map(([k, v]) => `${k}=${v.verifyJwt}`).sort(),
     dbSnapshot: snapshot.hash,
   };
@@ -1213,6 +1222,22 @@ function build() {
 const { doc, sourceIndex, sourceHash } = build();
 
 if (CHECK_ONLY) {
+  // Self-check (PR #706 review): the guarantee that an edit INSIDE a migration makes the map stale is enforced HERE, by
+  // the `--check` CI already runs on every PR, not only by scripts/gen-architecture.check.test.mjs. The migration index is
+  // recomputed independently from the files on disk; if the index the build produced does not fingerprint every file's
+  // content (a regression back to file names, a dropped file, a digest over something else), --check fails outright.
+  {
+    const mdir = join(ROOT, 'supabase/migrations');
+    const want = existsSync(mdir)
+      ? readdirSync(mdir).filter((f) => f.endsWith('.sql')).sort().map((f) =>
+          `${f} ${createHash('sha256').update(read(join(mdir, f)).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16)}`)
+      : [];
+    if (JSON.stringify(sourceIndex.migrations) !== JSON.stringify(want)) {
+      console.error('self-check FAILED: sourceIndex.migrations does not fingerprint each migration file\'s CONTENT, so an edit');
+      console.error('inside a migration would leave this check green over a stale map. Fix scanMigrations() in this script.');
+      process.exit(1);
+    }
+  }
   if (!existsSync(OUT_JSON)) {
     console.error('architecture.json does not exist.\n\nRun: node scripts/gen-architecture.mjs');
     process.exit(1);
