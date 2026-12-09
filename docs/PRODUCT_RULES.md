@@ -2021,7 +2021,24 @@ building anything, and don't reopen a rule without him.
         the Design Lead's to draw and his to see before it is built. VoiceOver needs its
         own way to remove a claim, since a swipe alone cannot be reached by it.
       - Both change the Claims view that build 18 carries (#695). Whether they go into
-        build 18 is not said.
+        build 18 is not said. **[SINCE, the same day: yes, see the next point.]**
+    - **The swipe as drawn, in build 18** (2026-12-09, typed in the Planner's chat on the
+      Design Lead's board `#call-claims-swipe`, shown as one picture of four whole phones:
+      one claim, swiped, two claims, the first swiped; and told in words of the one-time
+      peek, no undo, and that a locked claim does not move). His words: "yes, put it in
+      build 18. but the swipe should be more clean, i know that is a mockup bu the trash
+      icon needs to be centered and the whole operation needs to be formatted and work
+      cleanly".
+      - Approved with it: a claim's row has no "Cancel" button; a swipe to the left shows
+        a red block with a trash mark and the word "Delete" (new word, his own); a tap on
+        it or a full swipe removes the claim at once; the rows below close up and
+        renumber; the first time a claim is in the list the row peeks once, with no
+        words; a locked claim does not move; no undo.
+      - His condition, which the gate holds the build to: the trash mark is centred in
+        its block, and the swipe is laid out and moves cleanly. It is judged from a
+        recording of the built row, at his text size too, not from stills.
+      - VoiceOver (the Design Lead's build note, not on the board): the row has a
+        "Delete" action beside "Move up" and "Move down".
     - **Both screens of the redraw read right to him** (the same message: "Option A looks
       good. They both look good."): the pending row with one grey line, and "No claims
       pending." when there is none. He did not see a choice between them: "I don't
