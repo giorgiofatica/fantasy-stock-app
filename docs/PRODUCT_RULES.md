@@ -1094,6 +1094,21 @@ building anything, and don't reopen a rule without him.
 - **Cash from sales** (2026-10-05, option A, budget-cap and price-tier leagues): a sale's cash
   shows as its own "Cash from sales" line, and the header value includes it, matching Home.
 - **Market-data credit line**: credit Alpaca on price surfaces.
+  - **On the stock sheet the credit sits with the chart, not under the button (B)**
+    (2026-12-09, typed in the Planner's chat on the Design Lead's board
+    `#call-credit-line`, two whole phones of the same state at his text size, AMD waiting
+    for a live price with the button greyed: A as today, both grey lines under the button;
+    B the Alpaca line under the chart's range row, only the reason under the button: "B").
+    - The words do not change ("Market data provided by Alpaca"), and the rule above
+      holds: the credit is still on the sheet.
+    - The credit scrolls with the chart and is no longer pinned at the bottom of the
+      sheet. Under the button there is one grey line at most: the reason it is greyed.
+    - It applies to the stock sheet for every reason the button is greyed (waiting for a
+      live price, market closed, the budget line), which is what the board stood for. It
+      follows his ruling of the same day against stacked small grey lines.
+    - This changes the 2026-12-05 waiting board, where both lines sat under the button.
+    - Told to him with the pick: not in build 18 unless he says so. He did not say so.
+      The Design Lead and the Planner leaned B.
 - **Live price on screen is preferred; a 15-minute-old price is acceptable if the terms
   require it** (2026-11-12). Shown the two side by side (A: the price on screen is live and
   is the price a buy fills at, as the app does today; B: the price on screen is about 15
@@ -1681,6 +1696,14 @@ building anything, and don't reopen a rule without him.
     - For the build: the server sends the two most recent official closes, each with
       its date, picked by date. The board drew Home; a stock's own "today" follows the
       same rule.
+    - **Sunday evening on the longer hours** (the Design Lead's ruling at the part 2
+      gate, 2026-12-09; not a pick of his, owed to him in the next copy summary). After
+      trading opens (6:00 PM Pacific) Home shows "+$8.40 since the close" alone, counted
+      from Friday's close, with no "today" figure: Friday's change is not "today" on a
+      Sunday. Before the window opens on Saturday and Sunday, no figures. Without this a
+      Pacific phone would show no movement all Sunday night while a London phone, where
+      it is already Monday, would; that breaks his rule that the screen follows the week
+      window wherever the phone is. No new words.
   - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
     in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
     phones side by side and a third picture of what is the same in both, a rarely
@@ -1699,6 +1722,14 @@ building anything, and don't reopen a rule without him.
       price shown is the current one, so an older price is marked where it is read.
     - For the build: the server sends "waiting" as a state of its own, with the last
       trade's price and time; no threshold is shown on screen.
+    - **When the last trade was on an earlier day** (the Design Lead's ruling at the
+      part 2 gate, 2026-12-09; not a pick of his, owed to him in the next copy
+      summary). "Last trade 12:58 PM PT" on a Sunday evening would read as today when
+      the trade was Friday's, against his rule that an older price is marked where it
+      is read. So: a trade today reads as approved; within 6 days, "Last trade Fri 12:58
+      PM PT" (the app's own day-and-time form, as in "fills Mon 6:30 AM PT"); older,
+      "Last trade Mon, Nov 30" (the Claims report's date form, no time). Approved words
+      in a changed shape; no new words.
   - **A price worked out from quotes at night gets no label (A)** (2026-12-05; typed in
     the Planner's chat on the Design Lead's board `#call-hours-quotes`, two whole
     phones side by side, a heavily traded stock's sheet at 11:00 PM Pacific: "A"). A:
@@ -1973,6 +2004,102 @@ building anything, and don't reopen a rule without him.
       recommended it too. Not picked. The Claims list keeps the Stocks tab's own card:
       "Stocks didn't load", "Check your connection, then try again.", "Try again". No new
       words, no change to the build.
+    - **A claim's row does not stack small grey lines** (2026-12-09, typed in the
+      Planner's chat on seeing the board `#call-claims-waiting`, which drew a claim that
+      waits for a live price with two grey lines under "Buy WDFC": "Selling KO · fills by
+      Mon 6:30 AM PT" and "WDFC has no live price right now."). His words: "Okay, so this
+      is another thing. Once again, we have like the pending and then the list. Do we need
+      3 separate tiny text things, right? Do we need selling KO, filled by Monday,
+      whatever, has no price for the library price right now? Do we need all that? Like,
+      seriously. Because once again, we're having this issue where we're just filling the
+      screen with so much text."
+      - It joins his standing rules: no heading with a grey explainer under it
+        (2026-11-10), and words only when he cannot do something (2026-12-01).
+      - The Planner's answer, given to him the same day: no. "WDFC has no live price right
+        now." is an explainer and is cut from the row. The row keeps one grey line, as it
+        has today. The Design Lead redraws, and looks at whether the "PENDING" label
+        earns its place when pending claims are all the view holds.
+      - NOT DECIDED: the question the board asked (does a claim on a stock with no live
+        price wait, or fail) has no answer from him yet; and nothing in build 18's Claims
+        view changes unless he picks a redraw.
+    - **The grip shows only with two or more pending claims; a claim is removed by a
+      swipe to the left, not by a "Cancel" button** (2026-12-09, typed in the Planner's
+      chat on the redraw of that board, which showed Saturday's row with "Cancel" and the
+      grip beside it). His words: "On that first one, there's the cancel and then the two
+      little lines to be able to shift it up and down. Those two lines to shift up and
+      down should only occur when there's multiple pending claims. If there's just one
+      pending claim, there shouldn't be it. And then we should give an option to where
+      instead of a cancel button, if you like swipe towards the left, there's like a
+      delete or a trash that will get rid of the claim or something like that."
+      - The grip is a rule as said: one pending claim, no grip.
+      - The swipe is his direction; what it shows (a word or a trash mark, its colour) is
+        the Design Lead's to draw and his to see before it is built. VoiceOver needs its
+        own way to remove a claim, since a swipe alone cannot be reached by it.
+      - Both change the Claims view that build 18 carries (#695). Whether they go into
+        build 18 is not said. **[SINCE, the same day: yes, see the next point.]**
+    - **The swipe as drawn, in build 18** (2026-12-09, typed in the Planner's chat on the
+      Design Lead's board `#call-claims-swipe`, shown as one picture of four whole phones:
+      one claim, swiped, two claims, the first swiped; and told in words of the one-time
+      peek, no undo, and that a locked claim does not move). His words: "yes, put it in
+      build 18. but the swipe should be more clean, i know that is a mockup bu the trash
+      icon needs to be centered and the whole operation needs to be formatted and work
+      cleanly".
+      - Approved with it: a claim's row has no "Cancel" button; a swipe to the left shows
+        a red block with a trash mark and the word "Delete" (new word, his own); a tap on
+        it or a full swipe removes the claim at once; the rows below close up and
+        renumber; the first time a claim is in the list the row peeks once, with no
+        words; a locked claim does not move; no undo.
+      - His condition, which the gate holds the build to: the trash mark is centred in
+        its block, and the swipe is laid out and moves cleanly. It is judged from a
+        recording of the built row, at his text size too, not from stills.
+      - VoiceOver (the Design Lead's build note, not on the board): the row has a
+        "Delete" action beside "Move up" and "Move down".
+    - **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
+      Planner's chat on the Design Lead's board `#call-pending-label`, two whole phones of
+      the same screen at his text size, one claim on the new row: A keeps the label, B
+      removes it: "A"). The Design Lead and the Planner recommended B (the view only ever
+      holds pending claims and the tab already reads "Claims 1"). Not picked. No change
+      to the build.
+    - **Both screens of the redraw read right to him** (the same message: "Option A looks
+      good. They both look good."): the pending row with one grey line, and "No claims
+      pending." when there is none. He did not see a choice between them: "I don't
+      understand why I'm choosing one or the other, because one of them is showing a
+      pending claim and one is showing no pending claims." So the rule itself (keep the
+      claim or fail it when its stock has no live price at the opening) is still NOT
+      DECIDED, and is asked in words, not as two screens. The word "by" was on the row he
+      saw; it is not recorded as approved until the rule is.
+    - **Claims are processed when the market opens, at the live price** (2026-12-09,
+      typed in the Planner's chat when asked that rule in words). His words: "What do you
+      mean WDFC hasn't traded yet? If the market opens at 6 p.m., that is when all claims
+      should be processed. Since this is simulated and there's no buying and selling of
+      actual commodities, like there should be no reason for there to be a delay. There
+      should be the live price right as it opens, and then the claim should be processed.
+      It should be that simple."
+      - It restates his 2026-11-23 words ("It has to be automatic at markets open"). For
+        a stock that is trading at the opening this is the rule and nothing waits.
+      - Answered to him the same day: the game is simulated but its prices are real, and
+        at the Sunday evening opening a rarely traded stock can have no trade and no
+        usable quote for hours (measured on weeknights, 2026-12-03 and 2026-12-07).
+      - He then asked: "they shouldnt sit for hours, also if we know certain stocks are
+        being claimed, cant we focus on pulling those prices?" Answered: the run already
+        asks for the claimed stocks, every minute; what is missing is a trade in the real
+        market, not our asking. The free price plan sees only part of the night market,
+        which belongs with the supplier decision he has parked.
+    - **A claim whose stock has no real price at the opening waits, and fills the minute
+      one appears** (2026-12-09, the Planner's chat). Shown the rule in words ("Claims are
+      processed the moment the market opens. A claim whose stock has no real price yet is
+      retried every minute, and fills the minute a price appears." For most stocks that
+      is the opening exactly; for a quiet one, "whenever real trading in it starts, and
+      never later than the Monday 6:30 AM open"), his words: "yes that's the rule".
+      - Not picked, both told to him the same day: filling the claim at Friday's last
+        trade (simplest, but a claim then buys at Friday's price after weekend news, and
+        it cuts against his 2026-11-18 rule on a day-old price), and cancelling it.
+      - The look of that claim is the row he saw and called good ("Option A looks good"):
+        one grey line, "Selling KO · fills by Mon 6:30 AM PT". New word on it: "by".
+      - This settles section 6 of
+        `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`. It is server work for
+        the longer hours; nothing in build 18 changes, and nothing is built until that
+        spec's build points are designed.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
@@ -2819,6 +2946,45 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   screens** (2026-10-14, board `#call-ob-cards`): the draft squares with their category lines,
   the Matchup scoreboard with the lead changing, and FINAL with the real scoreboard; not the
   2026-09-29 "VS" and tug-bar scenes.
+  - **The last card's button reads "Next" (A)** (2026-12-09, typed in the Orchestrator's
+    chat on the board `#call-one-get-started`, relayed to the Planner the same day: "We
+    can use the word next"). The Get started screen keeps its heading. This is the "one
+    Get started, not two" fix of the onboarding finish-and-feel plan (Part 1).
+  - **He rejects the three cards as they look today; they are to be redone**
+    (2026-12-09, the Orchestrator's chat, relayed the same day). On seeing the third card
+    (FINAL with the real scoreboard, "Best performance by Friday's close wins.") in that
+    board's still, his words: "I seriously hope that's not what the onboarding window
+    looks like above it. I hope that was just an example of choosing next to get started,
+    because what's above it is so bland and so bad and so bleh." The Orchestrator told him
+    it is today's real third card, with its animation frozen in the still.
+    - This reverses the 2026-10-14 pick of the scenes (B, the real screens) as far as
+      their look goes. It joins "Captivating, not bland" (2026-10-12) and, from the same
+      day, no stacks of small grey text.
+    - What stands: the cards show only on a cold install, Skip is remembered, "How it
+      works" lives in Profile.
+    - NOT DECIDED: what the three cards become, whether their titles stay, and whether
+      the redo is in build 18. The Design Lead draws directions, judged moving and at his
+      text size; the Planner brings them to him with the build question as one ask.
+      **[SINCE, the same day: decided, see the next point.]**
+  - **The three cards become "One line" (B), in build 18** (2026-12-09, typed in the
+    Planner's chat on the Design Lead's board `#call-intro-cards`, shown as a video of
+    both directions moving side by side and a picture of each card at rest: A · Stage,
+    B · One line, or neither). His words: "B, put it in build 18".
+    - B: one chart line runs through all three cards. On the first it draws across the
+      screen with a stock's ticker at its head; on the second it splits into two lines,
+      you and a friend; on the third the two race to Friday's close, a chequered finish
+      line, where yours ends higher and gets a "W".
+    - Not picked: A · Stage (stock cards dealt like a hand, two heads with "VS" between
+      them, a number that rolls up).
+    - New mark, shown to him on the board: the "W" badge. "VS" belonged to A and is not
+      used.
+    - The three titles on the board were today's ("Fantasy football, but with stocks." /
+      "Draft real stocks. Face one friend each week." / "Best performance by Friday's
+      close wins."), and the last button read "Next". He asked for no change to them.
+    - This replaces the 2026-10-14 scenes (B, the real screens). What stands is
+      unchanged: cold install only, Skip remembered, "How it works" in Profile.
+    - The Design Lead and the Planner recommended B. Build note:
+      `docs/plans/2026-11-25-onboarding-finish-and-feel.md`, Part 4.
 - **Email confirmation:** "Apple and Google sign-ins are already verified, but if you just do
   email and password, you have to confirm your email. I think that way we can block fake
   addresses. I think it's still good for security's sake." The confirmation link must bring an
@@ -3052,7 +3218,8 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       shows the days the week window covers in the phone's own zone, worked out from the
       times the server gives, never typed.
     - **A week that starts on Tuesday** (the Design Lead's call under his rule,
-      2026-12-08; not a pick of his, and told to him the same day so he can object). It
+      2026-12-08; told to him in the Planner's chat in words, with no drawing, so he
+      could object: "thats fine"). It
       is not only a far-east case: on today's hours a league in the United States prints
       "Tue 6:30 AM to Fri 1:00 PM PT" in a week whose Monday is a market holiday, so
       build 18 can show it. How it looks: one column for each day from the first day

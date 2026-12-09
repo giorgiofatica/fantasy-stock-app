@@ -17,11 +17,9 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "account_deletions",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -46,11 +44,9 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "app_config",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -65,14 +61,11 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "auto_pick_price_failures",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -95,11 +88,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -122,11 +113,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -147,8 +136,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -202,39 +190,31 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "claims_runs",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "crest_award_requests",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "crest_backfill",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -248,11 +228,9 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "crest_holdings",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -266,25 +244,20 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "crest_league_runs",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "crests",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -318,8 +291,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -334,11 +306,9 @@
                 "service_role=rm/postgres"
             ],
             "name": "draft_postponements",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -367,8 +337,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -406,8 +375,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -437,11 +405,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -463,11 +429,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -475,14 +439,11 @@
                 "service_role=rm/postgres"
             ],
             "name": "draft_start_watch",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -490,14 +451,11 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "draft_turn_leases",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -505,14 +463,11 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "draft_turn_outages",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -535,8 +490,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -554,14 +508,11 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "invite_preview_limits",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -583,8 +534,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -613,8 +563,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -682,8 +631,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -701,11 +649,9 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "league_invite_credits",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -749,8 +695,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -772,11 +717,9 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "league_member_invites",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -816,8 +759,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -878,11 +820,9 @@
                 "service_role=r/postgres"
             ],
             "name": "league_renewal_responses",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -923,8 +863,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -966,22 +905,18 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "league_seat_takeovers",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1011,11 +946,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1068,8 +1001,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1146,8 +1078,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1176,8 +1107,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1211,8 +1141,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1283,11 +1212,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1297,14 +1224,11 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "rate_limit_counters",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1314,11 +1238,9 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "signup_allowlist",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1333,11 +1255,9 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "splits",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1380,8 +1300,7 @@
                 ]
             },
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1414,22 +1333,18 @@
                 ]
             },
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "takeover_guess_limits",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1437,11 +1352,9 @@
                 "service_role=arwdDxtm/postgres"
             ],
             "name": "top_movers",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1479,8 +1392,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1525,8 +1437,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1559,8 +1470,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1609,8 +1519,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1638,8 +1547,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1653,14 +1561,11 @@
                 "postgres=arwdDxtm/postgres"
             ],
             "name": "waiver_order_meta",
-            "policies": [
-            ],
+            "policies": [],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         },
         {
             "acl": [
@@ -1702,8 +1607,7 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
             "checkConstraints": [
                 {
@@ -1741,11 +1645,9 @@
                 }
             ],
             "rlsForced": false,
-            "columnAcls": {
-            },
+            "columnAcls": {},
             "rlsEnabled": true,
-            "checkConstraints": [
-            ]
+            "checkConstraints": []
         }
     ],
     "_comment": "Hand-captured from prod. Regenerate with docs/architecture/db-snapshot.sql. Not generated by gen-architecture.mjs.",
@@ -4612,7 +4514,8 @@
         {
             "acl": [
                 "postgres=X/postgres",
-                "service_role=X/postgres"
+                "service_role=X/postgres",
+                "authenticated=X/postgres"
             ],
             "args": "",
             "name": "trading_calendar_windows",
@@ -4753,8 +4656,7 @@
             "args": "",
             "name": "update_user_profiles_updated_at",
             "owner": "postgres",
-            "proconfig": [
-            ],
+            "proconfig": [],
             "searchPath": null,
             "volatility": "volatile",
             "securityDefiner": false
@@ -4817,7 +4719,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-12-03T20:32:04Z",
+    "capturedAt": "2026-12-09T09:27:02Z",
     "publications": [
         {
             "table": "drafts",
@@ -5083,8 +4985,7 @@
             "publication": "supabase_realtime_messages_publication"
         }
     ],
-    "storageBuckets": [
-    ],
+    "storageBuckets": [],
     "postgresVersion": "17.4",
     "defaultPrivileges": [
         {

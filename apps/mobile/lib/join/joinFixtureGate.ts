@@ -27,11 +27,14 @@ export type JoinFixture =
   | 'left'        // the optional left_league reason (flag a)
   | 'offline'     // no connection
   | 'rate_limited'
-  | 'join_race';  // joinable at the preview, then the league fills before Join
+  | 'join_race'   // joinable at the preview, then the league fills before Join
+  | 'preview_hangs' // the FIRST preview never answers (until the short fixture deadline), then every retry answers
+  | 'join_hangs'    // the FIRST join never answers (until the short fixture deadline), then the retry joins
+  | 'list_late';    // the join answers at once; the league list behind "You're in" lands late (Go to the league spins)
 
 export const JOIN_FIXTURES: readonly JoinFixture[] = [
   'typing', 'checking', 'bad', 'preview', 'full', 'drafted', 'drafting', 'member', 'expired',
-  'season_over', 'left', 'offline', 'rate_limited', 'join_race',
+  'season_over', 'left', 'offline', 'rate_limited', 'join_race', 'preview_hangs', 'join_hangs', 'list_late',
 ];
 
 /**
@@ -51,6 +54,25 @@ export function fixturePrefill(f: JoinFixture): string {
 
 /** Long enough to see the loading state in a capture. */
 export const FIXTURE_NETWORK_MS = 900;
+
+/**
+ * The hang fixtures show the RECOVERED states of workstream 2's time limits (lib/invite/joinDeadlines.ts). A hang is a request
+ * that never answers, so it runs through the REAL deadline code with a short fixture deadline instead of the 15 s one: the
+ * timeout, the existing error screen and the retry are the real ones. `attempt` counts from 0; only the first attempt hangs.
+ */
+export const FIXTURE_DEADLINE_MS = 3000;
+/** How long the league list stays "late" behind "You're in" under `list_late`. */
+export const FIXTURE_LIST_LATE_MS = 8000;
+
+export function fixtureHangs(f: JoinFixture, call: 'preview' | 'join', attempt: number): boolean {
+  if (attempt !== 0) return false;
+  return (f === 'preview_hangs' && call === 'preview') || (f === 'join_hangs' && call === 'join');
+}
+
+/** Whether the list behind "You're in" lands late (the Go button then spins until it does). */
+export function fixtureListLate(f: JoinFixture): boolean {
+  return f === 'list_late';
+}
 
 /** A supabase-js-shaped failure (FunctionsHttpError / FunctionsFetchError) for the error fixtures. */
 export type FixtureInvokeError = { name: string; context?: { status: number } };

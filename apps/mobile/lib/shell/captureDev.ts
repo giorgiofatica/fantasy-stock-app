@@ -15,6 +15,7 @@ export const CAPTURE = parseCaptureKnobs(__DEV__, {
   pushAsk: process.env.EXPO_PUBLIC_PUSH_ASK,
   confirmed: process.env.EXPO_PUBLIC_CONFIRMED,
   invite: process.env.EXPO_PUBLIC_INVITE_FIXTURE,
+  inviteWaiting: process.env.EXPO_PUBLIC_INVITE_WAITING,
   createSeason: process.env.EXPO_PUBLIC_CREATE_SEASON,
 });
 

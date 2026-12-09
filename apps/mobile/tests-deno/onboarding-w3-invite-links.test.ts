@@ -683,8 +683,9 @@ Deno.test('wiring: the root layout opens the join once, behind the recovery hold
   assert(s.includes('const route = inviteJoinRoute(invite);') && s.includes('router.push(route as never)'));
   assert(s.includes('shouldClearInviteOnAuthChange(lastUserId.current, userId)') && s.includes('inviteStore.clear(seen)'));
   assert(s.includes('!onboardingSeen && !pendingRoute.peek() && !invite.code'));
-  // the stored invite is read before the first screen is chosen (no sign-in flash for someone with an invite)
-  assert(s.includes("onboardingSeen !== null && invite.loaded;"));
+  // the stored invite (and, since the saved cold-install choice, that choice) is read before the first screen is chosen
+  // (no sign-in flash for someone with an invite)
+  assert(s.includes("onboardingSeen !== null && invite.loaded && choiceLoaded;"));
   // the timer has NO cleanup: marking the code opened re-runs the effect, which would cancel it
   const effect = s.slice(s.indexOf('shouldAutoOpenInvite({'), s.indexOf('holdTick]);'));
   assertFalse(/return\s*\(\)\s*=>\s*clearTimeout/.test(effect));

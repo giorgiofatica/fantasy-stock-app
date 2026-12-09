@@ -15,6 +15,8 @@
  *   EXPO_PUBLIC_USERNAME_PREFILL=<name>    the username picker starts with this typed in
  *   EXPO_PUBLIC_PUSH_ASK=1                 the notifications ask is due (a simulator has no push token)
  *   EXPO_PUBLIC_INVITE_FIXTURE=<state>     the signed-out invite arrival (found|solo|full|drafting|over|loading|not_found|unavailable)
+ *   EXPO_PUBLIC_INVITE_WAITING=1           a stored, untried invite waits (with SHELL_FIXTURE=no-leagues: Home signed in, no leagues,
+ *                                          header alone; lib/invite/inviteWaitingSeed.ts). Memory only, nothing is fetched
  *   EXPO_PUBLIC_CONFIRMED=chip|notice      the username screen shows the EMAIL CONFIRMED chip / Sign in shows
  *                                          the confirm-failed line (no email link can be opened on a simulator)
  */
@@ -34,6 +36,8 @@ export interface CaptureKnobs {
   pushAsk: boolean;
   confirmed: 'chip' | 'notice' | null;
   invite: InviteFixtureKind | null;
+  /** Seed a stored, untried invite (lib/invite/inviteWaitingSeed.ts). */
+  inviteWaiting: boolean;
   /** Create league's starting Season values; null = the usual defaults. */
   createSeason: CreateSeasonFixture | null;
 }
@@ -44,7 +48,7 @@ export interface CreateSeasonFixture {
   playoffTeams: number;
 }
 
-export const NO_KNOBS: CaptureKnobs = { onboardingCard: null, create: null, joinAuto: null, signupPaused: false, usernamePrefill: null, pushAsk: false, confirmed: null, invite: null, createSeason: null };
+export const NO_KNOBS: CaptureKnobs = { onboardingCard: null, create: null, joinAuto: null, signupPaused: false, usernamePrefill: null, pushAsk: false, confirmed: null, invite: null, inviteWaiting: false, createSeason: null };
 
 /** "16,15,16": a size create offers, at least one round robin of weeks, 2..size playoff teams. Anything else is ignored. */
 export function parseCreateSeason(raw: string | undefined): CreateSeasonFixture | null {
@@ -64,6 +68,7 @@ export interface CaptureEnv {
   pushAsk?: string;
   confirmed?: string;
   invite?: string;
+  inviteWaiting?: string;
   createSeason?: string;
 }
 
@@ -83,6 +88,7 @@ export function parseCaptureKnobs(isDev: boolean, env: CaptureEnv): CaptureKnobs
     pushAsk: env.pushAsk === '1',
     invite: (INVITE_FIXTURES as readonly string[]).includes(env.invite ?? '') ? (env.invite as InviteFixtureKind) : null,
     confirmed: env.confirmed === 'chip' || env.confirmed === 'notice' ? env.confirmed : null,
+    inviteWaiting: env.inviteWaiting === '1',
     createSeason: parseCreateSeason(env.createSeason),
   };
 }
