@@ -2,18 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "0482b8e813e6095d357d0d7a30b140a8e0c8e0e9",
-    "commitShort": "0482b8e8",
+    "commit": "198a63834638771a8d2dc4aab020f04a5b0b1317",
+    "commitShort": "198a6383",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/ob-ws2",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261224000000_claims_run_check_and_move.sql"
-      }
-    ],
-    "timestamp": "2026-12-09T17:12:32Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-09T17:12:39Z",
     "sourceHash": "sha256:2b475eb39370b53f684e17321ec93b98e506c3a9e00840dba70d64dc5c8f2453",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
