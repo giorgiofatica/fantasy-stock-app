@@ -73,6 +73,7 @@ import { useSession } from '@/lib/SessionProvider';
 import { keepDots, keepTime } from '@/lib/game/keepDots';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { SEAM_ME } from '@/lib/game/seamTables';
+import { SEAM_CLAIM_LOCKED_ROW, SEAM_CLAIM_PEEK_RESET } from '@/lib/game/seamCalls';
 import { ordinal } from '@/lib/home/ordinal';
 import { COPY } from '@/lib/money/moneyCopy';
 import { ROW_TEXT_MAX_SCALE } from '@/lib/stocks/stocksList';
@@ -135,7 +136,8 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
           <DragList
             claims={state.claims}
             busy={state.busy}
-            lockedOf={(c) => claimLocked(c, marketCalendar, serverNow(market, now), rows.market)}
+            // The capture seam's `lockedrow` knob shows the first claim as locked (SEAM_ON only; false in a release build).
+            lockedOf={(c) => (SEAM_CLAIM_LOCKED_ROW && c.symbol === state.claims[0]?.symbol) || claimLocked(c, marketCalendar, serverNow(market, now), rows.market)}
             subFor={(c) => {
               // A claim with no drop (an open spot, a free slot, an Equal stakes freed slot) says only when it fills; in a budget league its pay is the budget.
               const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : budgetLeague ? CLAIM_COPY.fromBudget : null;
@@ -281,6 +283,8 @@ function DragList({
 
 /** The stored flag, read once per app session: null until read (the peek never plays on a guess). */
 let peekSeenCache: boolean | null = null;
+// The `peekreset` capture knob: forget the stored flag once at launch, so the peek plays once for a recording.
+if (SEAM_CLAIM_PEEK_RESET) AsyncStorage.removeItem(PEEK_SEEN_KEY).catch(() => {});
 
 function usePeekSeen(): [boolean | null, () => void] {
   const [seen, setSeen] = useState<boolean | null>(peekSeenCache);

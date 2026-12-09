@@ -55,6 +55,10 @@ import { saveLeagueSlots, type SlotDraft } from '../categoryData';
 /** The claim screens' captures (lib/claims/seamClaims.ts). Seam only. */
 const CLAIMS_FIXTURE = SEAM_ON ? process.env.EXPO_PUBLIC_CLAIMS_FIXTURE : undefined;
 const CLAIMS_KNOB = parseClaimsKnob(CLAIMS_FIXTURE);
+/** The `lockedrow` capture knob: the first claim reads as locked on screen (false without the seam). */
+export const SEAM_CLAIM_LOCKED_ROW = CLAIMS_KNOB.lockedRow;
+/** The `peekreset` capture knob: forget at launch that the swipe's one-time peek has played (false without the seam). */
+export const SEAM_CLAIM_PEEK_RESET = CLAIMS_KNOB.peekReset;
 
 /** The error a read answers with when EXPO_PUBLIC_CAPTURE_FAIL_ONCE names it (its first call only). */
 const FAIL_ONCE_ERROR = { message: 'fixture: this read fails once (EXPO_PUBLIC_CAPTURE_FAIL_ONCE)', details: '', hint: '', code: 'FIXTURE', name: 'PostgrestError' };

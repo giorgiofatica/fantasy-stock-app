@@ -150,3 +150,32 @@ Deno.test('ClaimsList: no Cancel button, the swipe is gesture-handler\'s Reanima
   assertEquals(CLAIM_COPY.delete, 'Delete');
   assert(code.includes("name=\"trash\""), 'the trash mark');
 });
+
+// ── The capture seam's states (so each recording state is reachable without a server) ────
+
+import { parseClaimsKnob, resetSeamClaims, seamClaimsRpc, seamPendingClaims } from '../lib/claims/seamClaims.ts';
+
+Deno.test('capture knobs: `one` seeds a single claim, `lockedrow` and `peekreset` are screen switches, and a seam delete renumbers', () => {
+  resetSeamClaims();
+  const symbols = (raw: string) => (seamPendingClaims(parseClaimsKnob(raw)).data as { symbol: string }[]).map((c) => c.symbol);
+  assertEquals(symbols('one'), ['AMGN']);
+  resetSeamClaims();
+  assertEquals(symbols(''), ['AMGN', 'SHOP', 'LOW']);
+  assertEquals(parseClaimsKnob('lockedrow,peekreset').lockedRow, true);
+  assertEquals(parseClaimsKnob('lockedrow,peekreset').peekReset, true);
+  assertEquals(parseClaimsKnob('').lockedRow, false);
+  assertEquals(parseClaimsKnob('').peekReset, false);
+  const knob = parseClaimsKnob('');
+  assertEquals(seamClaimsRpc('cancel_claim', { p_symbol: 'AMGN' }, knob, 'me')?.data, { ok: true, cancelled: true, pending: 2 });
+  assertEquals((seamPendingClaims(knob).data as { symbol: string; claim_order: number }[]).map((c) => `${c.claim_order}${c.symbol}`), ['1SHOP', '2LOW']);
+  // `locked` is the SERVER's refusal (a delete that raced the run): the row must come back.
+  resetSeamClaims();
+  assertEquals((seamClaimsRpc('cancel_claim', { p_symbol: 'AMGN' }, parseClaimsKnob('locked'), 'me')?.data as { reason: string }).reason, 'claim_locked');
+  resetSeamClaims();
+});
+
+Deno.test('ClaimsList reads the lockedrow and peekreset seam knobs only through the seam exports', () => {
+  const code = SOURCES['components/stocks/ClaimsList.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(code.includes('SEAM_CLAIM_LOCKED_ROW') && code.includes('SEAM_CLAIM_PEEK_RESET'));
+  assert(!code.includes('process.env'), 'no env read in the screen');
+});
