@@ -205,8 +205,8 @@
     );
   }
 
-  window.KSOneGetStarted = () => <CallOneGetStarted />;
-  window.KSOneGetStartedArchived = () => null;
+  window.KSOneGetStarted = () => null;
+  window.KSOneGetStartedArchived = () => <CallOneGetStarted archived decidedNote={<><b>Decided (2026-12-09):</b> “A”, “We can use the word next”. The last intro card’s button says “Next”, as the first two do; the next screen keeps its “Get started” heading. B (drop the heading) not picked. Seeing card 3 here he also rejected the intro cards themselves (“so bland and so bad and so bleh”); their redo is new scope, framed by the Planner, and the button rule carries over to it.</>} />;
   window.KSOpenMail = () => <CallOpenMail />;
   window.KSOpenMailArchived = () => null;
 })();

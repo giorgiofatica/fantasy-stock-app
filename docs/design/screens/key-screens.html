@@ -21022,8 +21022,8 @@ window.KS_REFS = {
     );
   }
 
-  window.KSOneGetStarted = () => <CallOneGetStarted />;
-  window.KSOneGetStartedArchived = () => null;
+  window.KSOneGetStarted = () => null;
+  window.KSOneGetStartedArchived = () => <CallOneGetStarted archived decidedNote={<><b>Decided (2026-12-09):</b> “A”, “We can use the word next”. The last intro card’s button says “Next”, as the first two do; the next screen keeps its “Get started” heading. B (drop the heading) not picked. Seeing card 3 here he also rejected the intro cards themselves (“so bland and so bad and so bleh”); their redo is new scope, framed by the Planner, and the button rule carries over to it.</>} />;
   window.KSOpenMail = () => <CallOpenMail />;
   window.KSOpenMailArchived = () => null;
 })();
@@ -22484,7 +22484,6 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-one-get-started', 'One “Get started”', () => window.KSOneGetStarted],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-claims-waiting', 'A claim on a stock with no live price yet', () => window.KSClaimsWaiting],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
@@ -22498,6 +22497,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-one-get-started', title: 'One “Get started”', decision: '"A", "We can use the word next": the last intro card\'s button says "Next"; the next screen keeps its "Get started" heading. B (drop the heading) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSOneGetStartedArchived },
     { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
     { id: 'call-week-picture', title: 'The week picture when the week starts on Sunday', decision: '"B since it opens on sunday": a shorter "Sun" piece before Monday, when the first day the line prints is Sunday. A (Monday to Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureArchived },
     { id: 'call-hours-quotes', title: 'A price worked out from quotes', decision: '"A": no label; it looks like any live price. "From live buy and sell quotes" not approved. B (a label) not picked.', date: '2026-12-05', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSHoursQuotesArchived },
