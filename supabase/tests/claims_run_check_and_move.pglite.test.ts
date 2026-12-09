@@ -113,7 +113,7 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
   await db.exec(`set timezone = 'UTC'`);
   const stateBefore = await aclOf('claims_run_state');
   const stateBodyBefore = (await one(`select prosrc from pg_proc where proname = 'claims_run_state'`)).prosrc as string;
-  const applied = await applyFrom(db, VERSION);
+  const applied = await applyFrom(db, VERSION, { untilBefore: `${Number(VERSION) + 1}` });
   assertEquals(applied, [FILE]);
 
   // ---- the calendar: Jan to Mar 2027, weekdays, Presidents Day (Feb 15) and Good Friday off -------
