@@ -634,3 +634,181 @@ Deno.test('claim_won alongside the existing kinds: each kind delivered as before
   assertEquals(r.outcomes, { sent: 3 });
   for (const id of ['n1', 'r1', 'c1']) assertEquals(db.row(id).push_status, 'sent', id);
 });
+
+// ---------------------------------------------------------------------------
+// 6. Local time W2: a push names a time in the RECIPIENT's zone (push_tokens.time_zone)
+//    DONE MEANS: "A push to a Pacific phone names a PT time; with no zone stored it names ET."
+// ---------------------------------------------------------------------------
+// The draft is Nov 11 7:00 PM EST (2026-11-12T00:00Z) = 4:00 PM PST.
+const DRAFT_AT = '2026-11-12T00:00:00.000Z';
+
+/** A draft_room_open notice: its words name the draft's start time. */
+function addRoomOpen(db: FakeDb, id: string, user = USER) {
+  db.tables.league_notifications.push({
+    id, league_id: LEAGUE, user_id: user, kind: 'draft_room_open', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null, detail: null, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  db.ctx.set(id, {
+    kind: 'draft_room_open', league_id: LEAGUE, user_id: user, created_at: new Date(T0).toISOString(), league_name: 'League A',
+    draft_status: 'not_started', draft_date: DRAFT_AT, draft_order_mode: 'random', is_member: true, is_commissioner: false,
+    commissioner_name: 'Gio', position: 3,
+    watch: { draft_date: DRAFT_AT, blocked: false, blockers: [], room_opened_at: new Date(T0 - 60_000).toISOString() },
+    postponement: null,
+  });
+}
+
+/** The push_tokens row the zone is read from (the token itself comes from the injected getTargetToken). */
+function addZoneRow(db: FakeDb, timeZone: unknown, user = USER) {
+  (db.tables.push_tokens ??= []).push({ user_id: user, token: 'ExponentPushToken[test]', time_zone: timeZone });
+}
+
+async function roomOpenBody(setup: (db: FakeDb) => void): Promise<{ body: string | undefined; status: unknown; sent: number; outcomes: unknown }> {
+  const db = new FakeDb();
+  addRoomOpen(db, 'n1');
+  setup(db);
+  const x = expo();
+  const r = await quiet(() => runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 }));
+  return { body: x.sent[0]?.msg.body, status: db.row('n1').push_status, sent: x.sent.length, outcomes: r.outcomes };
+}
+
+Deno.test('a push to a Pacific phone names a PT time', async () => {
+  const r = await roomOpenBody((db) => addZoneRow(db, 'America/Los_Angeles'));
+  assertEquals(r.body, 'The draft room is open. You pick 3rd. The draft starts at 4:00 PM PT.');
+  assertEquals([r.status, r.sent], ['sent', 1]);
+});
+
+Deno.test('with no zone stored the push names ET: no push_tokens row, or the column is NULL', async () => {
+  const none = await roomOpenBody(() => {});
+  assertEquals(none.body, 'The draft room is open. You pick 3rd. The draft starts at 7:00 PM ET.');
+  const nul = await roomOpenBody((db) => addZoneRow(db, null));
+  assertEquals(nul.body, 'The draft room is open. You pick 3rd. The draft starts at 7:00 PM ET.');
+  assertEquals([none.status, nul.status], ['sent', 'sent']);
+});
+
+Deno.test('an invalid or unknown stored zone falls back to ET and the push still goes out', async () => {
+  for (const bad of ['Mars/Olympus', 'not a zone', '', 7, 'America/Los_Angeles; drop table push_tokens']) {
+    const r = await roomOpenBody((db) => addZoneRow(db, bad));
+    assertEquals(r.body, 'The draft room is open. You pick 3rd. The draft starts at 7:00 PM ET.', JSON.stringify(bad));
+    assertEquals(r.status, 'sent', JSON.stringify(bad));
+  }
+});
+
+Deno.test('each recipient gets their OWN zone: two players in one league, one push each', async () => {
+  const db = new FakeDb();
+  const OTHER = '00000000-0000-0000-0000-0000000000u2';
+  addRoomOpen(db, 'n1');
+  addRoomOpen(db, 'n2', OTHER);
+  addZoneRow(db, 'America/Los_Angeles');
+  addZoneRow(db, 'Europe/London', OTHER);
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent.map((s) => s.msg.body).sort(), [
+    'The draft room is open. You pick 3rd. The draft starts at 12:00 AM GMT.',
+    'The draft room is open. You pick 3rd. The draft starts at 4:00 PM PT.',
+  ]);
+});
+
+Deno.test('a failed zone read retries the row: nothing is sent, and it is never worded as ET on a guess', async () => {
+  const r = await roomOpenBody((db) => {
+    addZoneRow(db, 'America/Los_Angeles');
+    db.readFault = (table) => (table === 'push_tokens' ? { code: 'XX000', message: 'boom' } : null);
+  });
+  assertEquals([r.sent, r.status], [0, 'pending']);
+  assertEquals(r.outcomes, { retry_lookup_failed: 1 });
+});
+
+/** A draft_postponed notice (judged at the room time, an hour before DRAFT_AT); `commissioner` picks the variant. */
+function addPostponed(db: FakeDb, id: string, commissioner: boolean) {
+  db.tables.league_notifications.push({
+    id, league_id: LEAGUE, user_id: USER, kind: 'draft_postponed', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null, detail: null, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  db.ctx.set(id, {
+    kind: 'draft_postponed', league_id: LEAGUE, user_id: USER, created_at: new Date(T0).toISOString(), league_name: 'League A',
+    draft_status: 'not_started', draft_date: null, draft_order_mode: 'random', is_member: true, is_commissioner: commissioner,
+    commissioner_name: 'Gio', position: null, watch: null,
+    postponement: { stage: 'room', postponed_from: DRAFT_AT },
+  });
+}
+
+Deno.test('draft_postponed: a failed zone read never holds back a MEMBER\'s push (no time in it); the commissioner\'s retries', async () => {
+  for (const commissioner of [false, true]) {
+    const db = new FakeDb();
+    addPostponed(db, 'p1', commissioner);
+    addZoneRow(db, 'America/Los_Angeles');
+    const reads: string[] = [];
+    db.readFault = (table) => { reads.push(table); return table === 'push_tokens' ? { code: 'XX000', message: 'boom' } : null; };
+    const x = expo();
+    const r = await quiet(() => runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 }));
+    if (commissioner) {
+      assertEquals([x.sent.length, db.row('p1').push_status], [0, 'pending']);
+      assertEquals(r.outcomes, { retry_lookup_failed: 1 });
+    } else {
+      assertEquals(x.sent.map((s) => s.msg.body), ['The draft is postponed. Gio will pick a new time.']);
+      assertEquals(db.row('p1').push_status, 'sent');
+      assertEquals(reads.includes('push_tokens'), false, 'the member\'s zone is never read');
+    }
+  }
+});
+
+Deno.test('draft_postponed to a Pacific commissioner names the judged time in PT', async () => {
+  const db = new FakeDb();
+  addPostponed(db, 'p1', true);
+  addZoneRow(db, 'America/Los_Angeles');
+  const x = expo();
+  await quiet(() => runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 }));
+  assertEquals(x.sent.map((s) => s.msg.body), ["The draft is postponed: the league wasn't ready at 3:00 PM PT. Fix it, then pick a new time."]);
+});
+
+Deno.test('the column not existing yet (function deployed before db push) reads as ET, not as a failure', async () => {
+  for (const code of ['42703', 'PGRST204']) {
+    const r = await roomOpenBody((db) => {
+      db.readFault = (table) => (table === 'push_tokens' ? { code, message: 'column push_tokens.time_zone does not exist' } : null);
+    });
+    assertEquals(r.body, 'The draft room is open. You pick 3rd. The draft starts at 7:00 PM ET.', code);
+    assertEquals(r.status, 'sent', code);
+  }
+});
+
+Deno.test('the zone is read ONLY for the kinds that name a time (draft_started and the other renewal kinds never read it)', async () => {
+  let reads = 0;
+  const spy = (_admin: unknown, _user: string) => { reads++; return Promise.resolve({ zone: 'America/Los_Angeles', lookupFailed: false }); };
+  const db = new FakeDb();
+  addDraftStarted(db, 's1');
+  addRenewal(db, 'r1');
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, getRecipientZone: spy, now: () => T0 });
+  assertEquals([x.sent.length, reads], [2, 0]);
+  addRoomOpen(db, 'n1');
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, getRecipientZone: spy, now: () => T0 });
+  assertEquals([x.sent.length, reads], [3, 1]);
+});
+
+Deno.test('season_set (a renewal kind that names a time) follows the recipient too', async () => {
+  const db = new FakeDb();
+  db.tables.leagues.push({ id: LEAGUE, name: 'League A' });
+  db.tables.league_notifications.push({
+    id: 'r9', league_id: LEAGUE, user_id: USER, kind: 'season_set', created_at: new Date(T0 - 60_000).toISOString(),
+    subject_user_id: null, detail: { season_number: 2, draft_date: DRAFT_AT }, push_status: 'pending', push_attempts: 0, push_attempted_at: null,
+  });
+  addZoneRow(db, 'America/Los_Angeles');
+  const x = expo();
+  await runDraftOrderNotify({ admin: db, sendExpoPush: x.fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(x.sent[0].msg.body, 'Season 2 of League A is set. The draft is Wed, Nov 11 · 4:00 PM PT.');
+});
+
+Deno.test('the zone read selects ONLY time_zone, for the recipient\'s own row', async () => {
+  const seen: { table: string; cols: string | undefined }[] = [];
+  const db = new FakeDb();
+  const from = db.from.bind(db);
+  db.from = (t: string) => {
+    const q = from(t);
+    const sel = q.select.bind(q);
+    q.select = (cols?: string) => { seen.push({ table: t, cols }); return sel(cols); };
+    return q;
+  };
+  addRoomOpen(db, 'n1');
+  addZoneRow(db, 'America/Los_Angeles');
+  await runDraftOrderNotify({ admin: db, sendExpoPush: expo().fn, getTargetToken: tokenOk, now: () => T0 });
+  assertEquals(seen.filter((s) => s.table === 'push_tokens'), [{ table: 'push_tokens', cols: 'time_zone' }]);
+});

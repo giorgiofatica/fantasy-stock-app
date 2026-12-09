@@ -10,10 +10,7 @@
  * verbatim on 2026-10-05.
  */
 
-/** America/New_York, pinned: the app's Eastern convention (lib/marketHours.ts).
- * hourCycle is pinned to h12 with an explicit dayPeriod, because an hour without
- * it is tagged as a literal by Hermes (memory: hermes-intl-formattoparts). */
-export const COPY_TIME_ZONE = 'America/New_York';
+import { formatLocalDate, formatLocalTime, MARKET_ZONE } from './local-time.ts';
 
 /** "{commissioner} is running it back. Are you in for Season 2?" */
 export function renewalInviteBody(i: { commissioner: string; season: number }): string {
@@ -42,28 +39,19 @@ export function renewalRemovedBody(i: { commissioner: string; season: number; le
 }
 
 /** APPROVED (Giorgio, 2026-10-05): "Season 2 of {league} is set. The draft is {Sat, Jan 23 · 7:00 PM ET}."
- * The date is shown only when stored; a TBD date drops the second sentence. */
-export function seasonSetBody(i: { league: string; season: number; draftDate: string | null }): string {
+ * The date is shown only when stored (and readable); a TBD date drops the second sentence.
+ * The time is the RECIPIENT's: `zone` is their stored zone (Eastern, "ET", when none is on file; local time W2). */
+export function seasonSetBody(i: { league: string; season: number; draftDate: string | null; zone?: string }): string {
   const head = `Season ${i.season} of ${i.league} is set.`;
-  if (!i.draftDate) return head;
-  return `${head} The draft is ${formatDraftWhen(i.draftDate)}.`;
+  const when = i.draftDate ? formatDraftWhen(i.draftDate, i.zone) : null;
+  return when ? `${head} The draft is ${when}.` : head;
 }
 
-/** "Sat, Jan 23 · 7:00 PM ET", in America/New_York, assembled from parts so the
- * separators are ours and not the locale's. */
-export function formatDraftWhen(iso: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: COPY_TIME_ZONE,
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-    hourCycle: 'h12',
-  }).formatToParts(new Date(iso));
-  const get = (t: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === t)?.value ?? '';
-  const clean = (v: string) => v.replace(/[  ]/g, ' ');
-  return `${get('weekday')}, ${get('month')} ${get('day')} · ${clean(get('hour'))}:${get('minute')} ${get('dayPeriod')} ET`
-    .replace(/\s+/g, ' ');
+/** "Sat, Jan 23 · 7:00 PM ET" (or "... 4:00 PM PT"): the date and time in `zone`, always ending in the zone's label, assembled
+ * from named parts by _shared/local-time.ts so the separators are ours and not the locale's (ASCII spaces, h23 pinned, the
+ * label table). Default: Eastern. Null when the instant cannot be read. */
+export function formatDraftWhen(iso: string, zone: string = MARKET_ZONE): string | null {
+  const date = formatLocalDate(iso, zone);
+  const time = formatLocalTime(iso, zone);
+  return date && time ? `${date} · ${time}` : null;
 }
