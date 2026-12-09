@@ -86,3 +86,10 @@ Deno.test('the picture draws the window the week line prints, and holds still wh
   const line = matchupWeekLine({ anchor: null, calendar: extended, now: at('2026-12-02', '12:00'), zone: PT, loading: true });
   assertEquals(line.window, null, 'while the line is held there is no window to draw');
 });
+
+Deno.test('the edge of "a week": seven calendar days are drawn, eight are unreadable (Mon to Fri)', () => {
+  assertEquals(weekPictureDays({ weekStart: '2026-12-06T21:00:00Z', weekEnd: '2026-12-12T21:00:00Z' }, PT).length, 7);
+  const eight = weekPictureDays({ weekStart: '2026-12-06T21:00:00Z', weekEnd: '2026-12-13T21:00:00Z' }, PT);
+  assertEquals(eight.length, 5);
+  assertEquals(eight.map((d) => d.label), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+});

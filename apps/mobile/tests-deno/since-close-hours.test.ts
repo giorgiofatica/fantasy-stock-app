@@ -8,6 +8,7 @@ import { buildHomeViewModel } from '../lib/home/buildHomeViewModel.ts';
 import { playoffRoundLabelForWeek } from '../lib/playoffs.ts';
 import { etWallClockToUtcIso } from '../lib/time/marketWeek.ts';
 import { calendarFor } from './hours-fixtures.ts';
+import { heroAccessibilityLabel } from '../lib/home/homeCopy.ts';
 
 const regular = calendarFor('regular');
 const extended = calendarFor('extended');
@@ -127,7 +128,7 @@ Deno.test('the words: "since the close" is the approved phrase, nothing else', (
 
 // ── Home: the view model ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const home = (now: Date, calendar = extended, withBars = true) => buildHomeViewModel({
+const homeInput = (now: Date, calendar = extended, withBars = true) => ({
   now,
   meta: { myUserId: 'me', draftStatus: 'completed', leagueStartDate: '2026-11-02T14:30:00Z', seasonStatus: 'active', currentWeek: 6, numWeeks: 14, playoffTeams: 6, stakeMode: 'fixed_notional', notionalPerSlot: 1000, numRounds: 1, draftOrderWaiting: false },
   market: { status: 'open', reason: 'extended', nextOpenAt: null },
@@ -149,6 +150,7 @@ const home = (now: Date, calendar = extended, withBars = true) => buildHomeViewM
   playoffRoundLabelForWeek,
   marketCalendar: calendar,
 } as unknown as Parameters<typeof buildHomeViewModel>[0]);
+const home = (now: Date, calendar = extended, withBars = true) => buildHomeViewModel(homeInput(now, calendar, withBars));
 
 Deno.test('Home on the longer hours at 11:00 PM Monday: today fixed at the close, and since the close', () => {
   const hero = home(at(MON, '23:00')).hero!;
@@ -175,4 +177,24 @@ Deno.test('wiring: Home draws the figure only from the view model, and the label
   const src = (f: string) => Deno.readTextFileSync(new URL(`../${f}`, import.meta.url));
   assert(src('components/home/HomeHero.tsx').includes('sinceClose'));
   assert(src('app/(tabs)/index.tsx').includes('sinceClose={heroVm.sinceClose}'));
+});
+
+Deno.test('Home with the Monday close unread never lets an older bar stand in for it', () => {
+  const hero = buildHomeViewModel({ ...homeInput(at(MON, '23:00')), bars: { AAPL: [{ date: '2026-12-03', close: 99 }, { date: FRI, close: 100 }] } } as never).hero!;
+  assertEquals(hero.sinceClose, null, 'Friday\'s close is not Monday\'s');
+  assertEquals(hero.today, null);
+});
+
+Deno.test('Home on a day with no session (a Saturday on the longer hours): no today and no second figure', () => {
+  const hero = home(at('2026-12-12', '12:00')).hero!;
+  assertEquals([hero.today, hero.sinceClose], [null, null]);
+});
+
+Deno.test('the second figure is never spoken or drawn without today', () => {
+  assertEquals(heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', null, null, '+$8.40'), 'Your team, $1,000.00. +$5.00, +0.50% season gain.');
+  assertEquals(
+    heroAccessibilityLabel('$1,000.00', '+$5.00, +0.50%', '+$96.10', null, '+$8.40'),
+    'Your team, $1,000.00. +$5.00, +0.50% season gain. +$96.10 today. +$8.40 since the close.',
+  );
+  assert(Deno.readTextFileSync(new URL('../components/home/HomeHero.tsx', import.meta.url)).includes('const sinceText = today != null && sinceClose != null'));
 });
