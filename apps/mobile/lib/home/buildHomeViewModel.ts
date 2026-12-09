@@ -309,7 +309,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // schedule.ts that gives matchup rows their nominal, fixed-UTC
   // timestamps (B1) — resolved here, at the same seam, so the board's
   // "Season starts Mon 9:30 AM ET" is never B1's bug in a new place.
-  // Falls back to the nominal value when the calendar has no coverage.
+  // Falls back to the nominal value when the calendar has no coverage (the phase test needs a date; the label does not use it: see below).
   const realLeagueStartDate = meta.leagueStartDate
     ? (resolveWeekWindow(meta.leagueStartDate, marketCalendar)?.weekStart ?? meta.leagueStartDate)
     : null;
@@ -317,7 +317,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   const weekOneAnchor = meta.leagueStartDate ?? data.matchups.find((m) => m.week_number === 1)?.week_end ?? null;
   const scoringStartsAt = weekOneAnchor ? resolveWeekWindow(weekOneAnchor, marketCalendar)?.weekStart ?? null : null;
 
-  const phase = homePhase(
+  const decided = homePhase(
     {
       league: {
         draftStatus: meta.draftStatus, leagueStartDate: realLeagueStartDate,
@@ -330,6 +330,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     },
     input.playoffRoundLabelForWeek,
   );
+  // "Season starts ..." is the calendar's real opening or nothing ("Season starts soon"), never the stored nominal date the phase
+  // test above still has to read (homePhase needs a start date, so realLeagueStartDate keeps its fallback). One value, the one
+  // "Scoring starts ..." reads: Home's hero and Matchup both print phase.seasonStartsAt.
+  const phase: PhaseResult = decided.kind === 'pre_season' ? { ...decided, seasonStartsAt: scoringStartsAt } : decided;
 
   // Only build the money views once the season has real matchup weeks to
   // reason about (states 6/7/8 have no hero/this-week card at all).

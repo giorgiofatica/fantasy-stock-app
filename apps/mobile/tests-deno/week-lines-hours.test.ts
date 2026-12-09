@@ -5,7 +5,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { heldLineProps, matchupWeekLine } from '../lib/game/weekLine.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { buildHomeViewModel } from '../lib/home/buildHomeViewModel.ts';
-import { cardMessage, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
+import { cardMessage, preSeasonStartsLabel, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
 import { playoffRoundLabelForWeek } from '../lib/playoffs.ts';
 import { BEST_PERFORMANCE_WINS } from '../lib/shell/firstTimeTipPolicy.ts';
 import { formatLocalSpan } from '../lib/time/localTime.ts';
@@ -129,8 +129,36 @@ Deno.test('the view model hands Home week 1\'s real opening, never the stored no
   assertEquals(vm(regular).phase.kind, 'pre_season');
   assertEquals(vm(regular).scoringStartsAt, etWallClockToUtcIso('2027-01-19', '09:30:00'));
   assertEquals(vm(extended).scoringStartsAt, etWallClockToUtcIso('2027-01-18', '21:00:00'), 'a holiday Monday: Tuesday\'s window opens Monday evening');
-  assertEquals(vm([]).scoringStartsAt, null, 'no calendar: no time, though "Season starts" keeps its own fallback');
+  assertEquals(vm([]).scoringStartsAt, null, 'no calendar: no time');
+  assertEquals(vm([]).phase.kind, 'pre_season', 'the phase still reads the stored start date, which is never nulled');
   assertEquals(vm(regular, null).scoringStartsAt, etWallClockToUtcIso('2027-01-19', '09:30:00'), 'no start date: week 1\'s own row anchors it');
+});
+
+Deno.test('"Season starts" never falls back to the stored nominal date: unreadable calendar says "Season starts soon"', () => {
+  const vm = (calendar: MarketCalendarSession[]) => buildHomeViewModel({
+    now: at('2027-01-12', '12:00'),
+    meta: { myUserId: 'me', draftStatus: 'completed', leagueStartDate: '2027-01-19T14:30:00Z', seasonStatus: 'regular', currentWeek: 1, numWeeks: 10, playoffTeams: 4, draftOrderWaiting: false },
+    market: { status: 'closed', reason: 'after_hours', nextOpenAt: null },
+    data: {
+      my_ledger: { drafts: [], trades: [] },
+      current_week: { week_number: 1, my_snapshots: [], my_trades: [], opponent_snapshots: [], opponent_trades: [] },
+      matchups: [{ week_number: 1, week_start: '2027-01-19T14:30:00Z', week_end: '2027-01-22T21:00:00Z', is_playoff: false, team1_user_id: 'me', team2_user_id: 'you', team1_gain: null, team2_gain: null }],
+      standings: [],
+    },
+    quote: () => null,
+    bars: {},
+    playoffRoundLabelForWeek,
+    marketCalendar: calendar,
+  } as unknown as Parameters<typeof buildHomeViewModel>[0]);
+  const label = (calendar: MarketCalendarSession[], zone = PT) => {
+    const p = vm(calendar).phase;
+    return preSeasonStartsLabel(p.kind === 'pre_season' ? p.seasonStartsAt : 'not pre-season', zone);
+  };
+  assertEquals(label(regular), 'Season starts Tue 6:30 AM PT', 'a holiday Monday: Tuesday\'s open, the server\'s');
+  assertEquals(label(extended), 'Season starts Mon 6:00 PM PT');
+  assertEquals(label([]), 'Season starts soon', 'the stored 14:30Z would have printed Tue 6:30 AM PT');
+  const p = vm([]).phase;
+  assertEquals(p.kind === 'pre_season' ? p.seasonStartsAt : 'x', null);
 });
 
 Deno.test('wiring: the screens pass the server\'s times, and no day or time is typed', () => {
