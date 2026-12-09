@@ -203,6 +203,7 @@ Deno.test('Last trade: the past-week line\'s size (callout), semibold, secondary
   assert(!jsx.includes('variant="caption"'), 'not the caption it was');
   assert(jsx.includes('tone="secondary"'));
   assert(jsx.includes('style={styles.lastTrade}'));
+  assert(jsx.includes('{keepTime(lastTrade)}'), 'the clock never splits from its unit ("1:00 PM PT" stays together where the line wraps)');
   assert(jsx.includes('maxFontSizeMultiplier={GAIN_LINE_MAX_SCALE}'), 'capped like the past-week line');
   assert(/export const GAIN_LINE_MAX_SCALE = 1\.3;/.test(gain), 'one cap, shared');
   assert(body.includes("lastTrade: { fontWeight: '600'"), 'semibold');
