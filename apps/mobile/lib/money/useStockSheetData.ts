@@ -21,7 +21,7 @@ import { usePortfolioLedger } from './usePortfolioLedger';
 import { MONEY_FIXTURE, MONEY_FIXTURE_CONFIG } from './devFixture';
 import { STRESS_CALLER, buildStressMarket } from './stressFixture';
 import { FIXTURE_LEAGUE_ID } from './fixtureMode';
-import { CAPTURE_LOSS, MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '../game/devSeam';
+import { CAPTURE_LOSS, CAPTURE_WAITING, MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '../game/devSeam';
 import { HOME_FIXTURE } from '../home/devFixture';
 import { seamQuote } from './portfolioSeam';
 import { seamSearchName } from '../game/seamFixtures';
@@ -119,7 +119,7 @@ export function useStockSheetData(symbol: string, knownName: string | null = nul
           status: 'ready',
           price: q?.price ?? null,
           prevClose: q?.prevClose ?? null,
-          quote: null,
+          quote: CAPTURE_WAITING ? { state: 'waiting', asOf: '2026-09-23T19:58:00Z', closes: [], tradable: false } : null,
           // A sheet opened without a name falls back to the search sample's (never "AMD" over "AMD").
           companyName: ledger.symbol_names[sym] ?? knownName ?? seamSearchName(sym),
           facts,

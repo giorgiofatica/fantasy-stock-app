@@ -56,6 +56,10 @@ export const CAPTURE_DRAFT_TODAY: boolean = SEAM_ON && process.env.EXPO_PUBLIC_C
  * their row opens a team that loads (EXPO_PUBLIC_CAPTURE_TEAMS=1; the leaguemate team view). */
 export const CAPTURE_TEAMS: boolean = SEAM_ON && process.env.EXPO_PUBLIC_CAPTURE_TEAMS === '1';
 
+/** Capture only (EXPO_PUBLIC_CAPTURE_WAITING=1): every stock's quote reply says "waiting", the state the added hours put a rarely
+ * traded stock in, with a last trade at 12:58 PM PT (the stock sheet's waiting lines). Sets the REAL input, the reply's fields. */
+export const CAPTURE_WAITING: boolean = SEAM_ON && process.env.EXPO_PUBLIC_CAPTURE_WAITING === '1';
+
 /** Capture only: every price mirrored below its draft price — the loss stress (EXPO_PUBLIC_CAPTURE_LOSS=1). */
 export const CAPTURE_LOSS: boolean = SEAM_ON && process.env.EXPO_PUBLIC_CAPTURE_LOSS === '1';
 
