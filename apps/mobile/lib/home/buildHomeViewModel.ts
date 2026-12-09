@@ -16,7 +16,8 @@
 
 import { homePhase, type HomePhaseInput, type MatchupRow, type PhaseResult, type MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
-import { todayChange, todayHasSession, type TodayPosition } from './todayChange';
+import { todayChange, todayHasSession, type TodayChangeResult, type TodayPosition } from './todayChange';
+import { afterCloseFigures, closeMode } from './sinceClose';
 import { teamValue, type StakeMode } from './teamValue';
 import { seasonGain } from './seasonGain';
 import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type MarketCalendarSession } from '../time/marketWeek';
@@ -100,6 +101,8 @@ export interface HeroViewModel {
   seasonGainDollars: number;
   seasonGainPct: number;
   today: number | null;
+  /** The longer hours only: the change since the regular close, after it and before the next open (sinceClose.ts); null otherwise. */
+  sinceClose: number | null;
   unpricedValue: string[];
   unpricedToday: string[];
   cashWentNegative: boolean;
@@ -277,6 +280,18 @@ function etDateOnly(date: Date): string {
   const p = etDateParts(date);
   if (!p) return dateOnly(date.toISOString());
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+/** The official close of the daily bar dated exactly `date`; null when there is none (an older bar never stands in). */
+function barCloseOn(bars: BarsBySymbol, symbol: string, date: string): number | null {
+  const bar = bars[symbol]?.find((b) => b.date === date);
+  return bar && bar.close > 0 ? bar.close : null;
+}
+
+/** The last daily close strictly before `date`. */
+function barCloseBefore(bars: BarsBySymbol, symbol: string, date: string): number | null {
+  const before = (bars[symbol] ?? []).filter((b) => b.date < date && b.close > 0);
+  return before.length ? before[before.length - 1].close : null;
 }
 
 /** Yesterday's close for `symbol`: the latest bar strictly before `now`'s
@@ -459,12 +474,31 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     }
     return Array.from(qty.entries()).map(([symbol, quantityBeforeToday]) => ({ symbol, quantityBeforeToday }));
   })();
-  const today = todayChange(positionsBeforeToday, todaysTrades, quote, (sym) => prevCloseFor(bars, sym, now), isTradingDay);
+  // On the longer hours, between a regular close and the next open, "today" is fixed at that close and a second figure counts from it
+  // (sinceClose.ts); in a regular session, and on today's hours, there is only the one "today", as before.
+  const mode = isTradingDay ? closeMode(now, marketCalendar) : null;
+  let today: TodayChangeResult;
+  let sinceClose: number | null = null;
+  if (mode) {
+    const figures = afterCloseFigures({
+      mode,
+      drafts: data.my_ledger.drafts.filter((d) => d.symbol?.toUpperCase() !== SKIP_SYMBOL).map((d) => ({ symbol: d.symbol, quantity: d.quantity })),
+      trades: toLiveTrades(data.my_ledger.trades),
+      quote,
+      closeOn: (sym, date) => barCloseOn(bars, sym, date),
+      closeBefore: (sym, date) => barCloseBefore(bars, sym, date),
+    });
+    today = { total: figures.today.total, unpriced: [...new Set([...figures.today.unpriced, ...figures.since.unpriced])] };
+    sinceClose = figures.since.total;
+  } else {
+    today = todayChange(positionsBeforeToday, todaysTrades, quote, (sym) => prevCloseFor(bars, sym, now), isTradingDay);
+  }
 
   const hero: HeroViewModel = {
     value: stake.value,
     seasonGainDollars, seasonGainPct,
     today: today.total,
+    sinceClose,
     unpricedValue: stake.unpriced,
     unpricedToday: today.unpriced,
     cashWentNegative: stake.cashWentNegative,

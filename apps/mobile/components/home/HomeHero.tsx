@@ -12,7 +12,7 @@ import { Icon } from '@/components/sp/Icon';
 import { gainGap } from '@/components/sp/logic/gainGap';
 import { formatGainPair, formatMoney, formatPercent, GAIN_PAIR_CLOSE, GAIN_PAIR_OPEN, isZeroMoney } from '@/components/sp/logic/money';
 import { RollingMoney } from '@/components/home/RollingMoney';
-import { HERO_SEASON_GAIN_LABEL, HERO_TODAY_LABEL, heroAccessibilityLabel, heroUnpricedCaption } from '@/lib/home/homeCopy';
+import { HERO_SEASON_GAIN_LABEL, HERO_SINCE_CLOSE_LABEL, HERO_TODAY_LABEL, heroAccessibilityLabel, heroUnpricedCaption } from '@/lib/home/homeCopy';
 import { ordinal } from '@/lib/home/ordinal';
 import { heroLines, heroMetaLine } from '@/lib/home/calmHome';
 
@@ -54,6 +54,8 @@ export interface HomeHeroProps {
   seasonGainPct: number;
   /** Null hides the "today" segment entirely (a non-trading day). */
   today: number | null;
+  /** The longer hours only, after the regular close: the second figure, "+$8.40 since the close". Null draws nothing; never without `today`. */
+  sinceClose?: number | null;
   /** Symbols with no live price counted into `value`/`seasonGainDollars`
    * at cost, and into `today` at zero gain (see lib/plCoverage.ts). Drives
    * the caption under the gain row — Design Lead ruling, 2026-09-29. */
@@ -75,7 +77,7 @@ export interface HomeHeroProps {
 }
 
 
-export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, value, seasonGainDollars, seasonGainPct, today, unpricedValue, unpricedToday, preSeasonLabel, hasWeeks = true, skipEntrance = false }: HomeHeroProps) {
+export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, value, seasonGainDollars, seasonGainPct, today, sinceClose = null, unpricedValue, unpricedToday, preSeasonLabel, hasWeeks = true, skipEntrance = false }: HomeHeroProps) {
   const { colors } = useTheme();
   const { reduced, duration, easing, withTiming } = useMotion();
 
@@ -114,6 +116,10 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
   const gainDollarsText = formatMoney(seasonGainDollars, { sign: 'always' });
   const gainPctText = formatPercent(seasonGainPct, { sign: 'always' });
   const todayText = today != null ? formatMoney(today, { sign: 'always' }) : null;
+  const sinceText = today != null && sinceClose != null ? formatMoney(sinceClose, { sign: 'always' }) : null;
+  const sinceColor = sinceClose == null ? colors.text2 : isZeroMoney(sinceClose) ? colors.zero : sinceClose > 0 ? colors.gain : colors.loss;
+  // The amount keeps its first word ("+$8.40 since"); the rest ("the close") may wrap, as on the board.
+  const [sinceFirst, ...sinceRest] = HERO_SINCE_CLOSE_LABEL.split(' ');
 
   const caption = heroUnpricedCaption(unpricedValue, unpricedToday);
   const lines = heroLines(hasWeeks);
@@ -127,6 +133,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
         formatGainPair(seasonGainDollars, seasonGainPct).spoken,
         todayText,
         caption,
+        sinceText,
       );
 
   return (
@@ -191,7 +198,21 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                   <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
                 </View>
                 <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
-                <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                {sinceText ? (
+                  <>
+                    <View style={[styles.unit, { columnGap: gap }]}>
+                      <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                      <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
+                    </View>
+                    <View style={[styles.unit, { columnGap: gap }]}>
+                      <RollingMoney text={sinceText} size="callout" color={sinceColor} rollKey={leagueId} fontWeight="700" />
+                      <Text variant="callout" tone="secondary">{sinceFirst}</Text>
+                    </View>
+                    {sinceRest.length ? <Text variant="callout" tone="secondary">{sinceRest.join(' ')}</Text> : null}
+                  </>
+                ) : (
+                  <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                )}
               </>
             ) : (
               <Text variant="callout" tone="secondary">{HERO_SEASON_GAIN_LABEL}</Text>
