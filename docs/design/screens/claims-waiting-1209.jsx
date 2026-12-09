@@ -163,6 +163,6 @@
   }
   window.KSClaimsWaiting = () => null;
   window.KSClaimsWaitingArchived = () => <CallClaimsWaiting archived decidedNote={<><b>Decided (2026-12-09):</b> A, the claim waits: “yes that’s the rule”. It fills the minute a real price appears, at the latest the Monday 6:30 AM PT open. The look is the one-line row, “Selling KO · fills by Mon 6:30 AM PT” (“by” approved). B (the claim fails) not picked. Recorded in PRODUCT_RULES by the Planner.</>} />;
-  window.KSPendingLabel = () => <CallPendingLabel />;
-  window.KSPendingLabelArchived = () => null;
+  window.KSPendingLabel = () => null;
+  window.KSPendingLabelArchived = () => <CallPendingLabel archived decidedNote={<><b>Decided (2026-12-09):</b> “A”, keep the label, as today. Remove not picked. No change to the build. Recorded in PRODUCT_RULES by the Planner.</>} />;
 })();
