@@ -211,6 +211,11 @@ begin
 
   -- The commit's locks, in the commit's order: the run first, then every pending claim by id.
   perform pg_advisory_xact_lock(hashtextextended('claims-run:' || p_league_id::text, 0));
+  -- The league row BEFORE the claims (PR #705 review): repair_log's foreign key takes a key-share lock
+  -- on this league when the move is logged, and scrub_deleted_manager / take_over_team lock the league
+  -- row first and the claims after. Taking the league here, before any claim, gives every writer the
+  -- same order (league, then claims), so neither can hold one while waiting on the other.
+  perform 1 from public.leagues l where l.id = p_league_id for key share;
   perform 1 from public.claims c
    where c.league_id = p_league_id and c.status = 'pending'
    order by c.id
