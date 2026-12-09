@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "52c148dd2135083ff07b77cfa9785c30b294ad05",
-    "commitShort": "52c148dd",
+    "commit": "b95b9c76cbfd3f1ee8df4ecb37cf0b2172ef1bc6",
+    "commitShort": "b95b9c76",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/commit-claims-run-league-lock",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T11:56:45Z",
+    "timestamp": "2026-12-09T12:05:33Z",
     "sourceHash": "sha256:4ad62013a033c335a20298ba11b347e5cc51c37d5cd78822eba66f6f19ca1aab",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T09:27:02Z",
-    "ageHours": 2.5,
+    "ageHours": 2.6,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
@@ -5019,7 +5019,7 @@
           "supabase/migrations/20261211000000_claims.sql:649",
           "supabase/migrations/20261212300000_claims_order.sql:541",
           "supabase/migrations/20261212500000_claims_order_fixes.sql:81",
-          "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:37"
+          "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:50"
         ],
         "latestDefinition": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
         "redefinitions": 4
@@ -5033,7 +5033,7 @@
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql",
-        "line": 37
+        "line": 50
       }
     },
     {
@@ -20143,13 +20143,13 @@
         "supabase/migrations/20261212500000_claims_order_fixes.sql:216",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:231",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:288",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:106",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:116",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:159",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:177",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:192",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:249",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:97"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:110",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:119",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:129",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:172",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:190",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:205",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:262"
       ]
     },
     {
@@ -20165,7 +20165,7 @@
         "supabase/migrations/20261211000000_claims.sql:690",
         "supabase/migrations/20261212300000_claims_order.sql:584",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:124",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:85"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:98"
       ]
     },
     {
@@ -20181,7 +20181,7 @@
         "supabase/migrations/20261211000000_claims.sql:879",
         "supabase/migrations/20261212300000_claims_order.sql:802",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:357",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:318"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:331"
       ]
     },
     {
@@ -20197,7 +20197,7 @@
         "supabase/migrations/20261211000000_claims.sql:865",
         "supabase/migrations/20261212300000_claims_order.sql:788",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:343",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:304"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:317"
       ]
     },
     {
@@ -20210,7 +20210,7 @@
       "payload": "SELECT leagues (inside function body)",
       "derivedFrom": "sql-body",
       "callSites": [
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:83"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:92"
       ]
     },
     {
@@ -20232,9 +20232,9 @@
         "supabase/migrations/20261212500000_claims_order_fixes.sql:248",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:296",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:299",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:209",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:257",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:260"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:222",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:270",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:273"
       ]
     },
     {
@@ -20256,9 +20256,9 @@
         "supabase/migrations/20261212500000_claims_order_fixes.sql:163",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:286",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:352",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:124",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:247",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:313"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:137",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:260",
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:326"
       ]
     },
     {
@@ -20274,7 +20274,7 @@
         "supabase/migrations/20261211000000_claims.sql:874",
         "supabase/migrations/20261212300000_claims_order.sql:797",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:352",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:313"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:326"
       ]
     },
     {
@@ -20290,7 +20290,7 @@
         "supabase/migrations/20261211000000_claims.sql:875",
         "supabase/migrations/20261212300000_claims_order.sql:798",
         "supabase/migrations/20261212500000_claims_order_fixes.sql:353",
-        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:314"
+        "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:327"
       ]
     },
     {
