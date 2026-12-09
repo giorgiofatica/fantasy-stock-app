@@ -24,22 +24,31 @@ SELECT 'commit_claims_run missing', NULL, NULL, NULL
                     WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run');
 
 -- B. The live body is the new one, and its locks run in order: the league row FIRST, then the run,
---    the order, then the claims. EXPECT one row: league_lock t, in_order t.
-SELECT position('for key share' in prosrc) > 0 AS league_lock,
-       position('for key share' in prosrc) < position('pg_advisory_xact_lock' in prosrc)
-       AND position('''claims-run:''' in prosrc) < position('''waiver-order:''' in prosrc)
-       AND position('''waiver-order:''' in prosrc) < position('order by c.id' in prosrc) AS in_order
+--    the order, then the claims. EXPECT one row: all_found t, in_order t.
+--    prosrc KEEPS comments, and the comment above the locks quotes 'waiver-order:'. So every marker here
+--    is a whole statement's text, never a bare name a comment could also quote (a bare-name version of
+--    this check read in_order = false on the correct prod body, 2026-12-09).
+--    supabase/tests/commit_claims_run_lock_checks_sql.pglite.test.ts runs this whole file on the chain.
+SELECT position('perform 1 from public.leagues l where l.id = p_league_id for key share' in prosrc) > 0
+       AND position('hashtextextended(''claims-run:''' in prosrc) > 0
+       AND position('hashtextextended(''waiver-order:''' in prosrc) > 0
+       AND position('perform 1 from public.claims c' in prosrc) > 0 AS all_found,
+       position('perform 1 from public.leagues l where l.id = p_league_id for key share' in prosrc) < position('hashtextextended(''claims-run:''' in prosrc)
+       AND position('hashtextextended(''claims-run:''' in prosrc) < position('hashtextextended(''waiver-order:''' in prosrc)
+       AND position('hashtextextended(''waiver-order:''' in prosrc) < position('perform 1 from public.claims c' in prosrc) AS in_order
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND p.proname = 'commit_claims_run';
 
 -- D. _waiver_order_fill and reset_due_waiver_orders (PR #707 review): the league key share comes before
 --    'waiver-order:', and the ACLs are unchanged. EXPECT two rows, both league_first t;
 --    _waiver_order_fill proacl {postgres=X/postgres}; reset_due_waiver_orders {postgres=X/postgres,service_role=X/postgres}.
+--    The league lock is matched as its whole statement (the two functions name the id differently, hence the pattern),
+--    so neither a comment nor a FOR UPDATE on leagues can satisfy it.
 SELECT proname,
-       position('for key share' in prosrc) > 0
-       AND position('for key share' in prosrc) < position('pg_advisory_xact_lock' in prosrc) AS league_first,
+       m.lock IS NOT NULL AND position(m.lock in prosrc) < position('pg_advisory_xact_lock(hashtextextended(''waiver-order:''' in prosrc) AS league_first,
        proacl
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  CROSS JOIN LATERAL (SELECT (regexp_match(p.prosrc, 'perform 1 from public\.leagues l where l\.id = [a-z_.]+ for key share'))[1] AS lock) m
  WHERE n.nspname = 'public' AND proname IN ('_waiver_order_fill', 'reset_due_waiver_orders')
  ORDER BY proname;
 

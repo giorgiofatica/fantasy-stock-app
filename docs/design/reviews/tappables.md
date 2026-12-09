@@ -232,7 +232,7 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/GetStarted.tsx:43` | Choice | onPress | `onJoin` | prop onJoin (the caller's) |  |
 | `components/shell/GetStarted.tsx:45` | Pressable | onPress | `onSignIn` | prop onSignIn (the caller's) |  |
 | `components/shell/GetStarted.tsx:65` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
-| `components/shell/HowItWorksSheet.tsx:37` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/shell/HowItWorksSheet.tsx:34` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/shell/InviteArrival.tsx:41` | Button | onPress | `inline: () => router.push('/create-account')` | route push('/create-account') |  |
 | `components/shell/InviteArrival.tsx:46` | Pressable | onPress | `inline: () => router.push('/login')` | route push('/login') |  |
 | `components/shell/InviteArrival.tsx:80` | Pressable | onPress | `invite.retryPreview` | prop invite.retryPreview |  |
@@ -282,8 +282,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/UsernamePicker.tsx:268` | Button | onPress | `startEditing` | fn startEditing |  |
 | `components/shell/UsernamePicker.tsx:274` | Button | onPress | `onContinue` | sheet setEmailJustConfirmed(false) | `!view.canContinue && buttonStatus === 'i` |
 | `components/shell/UsernamePicker.tsx:285` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
-| `components/shell/onboarding/OnboardingPager.tsx:77` | Pressable | onPress | `onSkip` | prop onSkip (the caller's) |  |
-| `components/shell/onboarding/OnboardingPager.tsx:248` | Button | onPress | `onNext` | prop onNext (the caller's) |  |
+| `components/shell/onboarding/OnboardingPager.tsx:97` | Pressable | onPress | `onSkip` | prop onSkip (the caller's) |  |
+| `components/shell/onboarding/OnboardingPager.tsx:283` | Button | onPress | `onNext` | prop onNext (the caller's) |  |
 | `components/sp/Button.tsx:126` | PressableScale | ... | `spread {...rest}` | props of rest | `!a11y.pressable` |
 | `components/sp/Chip.tsx:39` | PressableScale | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| !onPress` |
 | `components/sp/EmptyState.tsx:80` | Button | onPress | `onAction` | prop onAction (the caller's) |  |

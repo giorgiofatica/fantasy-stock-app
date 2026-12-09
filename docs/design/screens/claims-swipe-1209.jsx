@@ -40,7 +40,7 @@
       return (
         <div key={sym} style={{ position: 'relative', overflow: 'hidden', borderBottom: '1px solid var(--c-border)' }}>
           {/* the action under the row */}
-          <div style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: open ? 88 : 0, overflow: 'hidden', background: 'var(--c-danger)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(peek ? { animation: 'cs-peek-w 3.2s cubic-bezier(.3,.7,.2,1) infinite' } : {}) }}>
+          <div style={{ position: 'absolute', top: 0, bottom: 0, right: 0, width: open ? 88 : 0, overflow: 'hidden', background: 'var(--c-loss-fill)', color: 'var(--c-on-you)', display: 'flex', alignItems: 'center', justifyContent: 'center', ...(peek ? { animation: 'cs-peek-w 3.2s cubic-bezier(.3,.7,.2,1) infinite' } : {}) }}>
             <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, flex: '0 0 auto' }}>
               <span style={{ display: 'block', width: 22, height: 22 }}><Icon d={TRASH} size={22} width={2} /></span>
               <b style={{ display: 'block', ...fs(12, x, 1.3, 1.2), fontWeight: 700, textAlign: 'center' }}>Delete</b>
