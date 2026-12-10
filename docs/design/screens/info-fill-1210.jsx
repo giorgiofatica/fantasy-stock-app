@@ -18,6 +18,9 @@
 //   the regular season"); Equal stakes = the three $1,000 bars (24 pt); Price tiers = three 52 pt slot rows; Budget cap = the
 //   total at 20 pt, a 28 pt bar, the 2 x 2 key, the amount left; Draft order = two rounds of 38 pt discs with a rule between;
 //   Playoff teams = the three-column bracket; Non-draftable = the dashed On box holding the Off box and its chips (14 pt).
+// - Seven pop-ups, not eight: Duration has no "i" while Duration is hidden (PRODUCT_RULES 2026-11-11, "Duration is hidden in
+//   Create league until it is built"; infoPopups.ts has no entry). When it returns it takes this same one-page card, its
+//   11-11 line verbatim and the 11-11 board's picture (info-i.jsx VisFinal) redrawn to fill, with a gate then.
 // - VoiceOver: the dialog keeps its name; the picture keeps its approved VO_* description (no "Page 1 of 2" any more).
 // - The largest text size: the card keeps its size; the words and the picture (at its natural height) scroll inside under
 //   the floating x and fade at the bottom.
