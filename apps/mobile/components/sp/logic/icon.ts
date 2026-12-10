@@ -4,6 +4,8 @@
 
 export type IconName =
   | 'chevronRight' | 'chevronLeft' | 'chevronDown' | 'chevronUp'
+  // The walkthrough pictures' "this pays for that" (the filled card, 2026-12-10): a chevron there read as a menu.
+  | 'arrowDown'
   | 'check' | 'circle' | 'info' | 'close' | 'search' | 'add' | 'remove' | 'share'
   // The rename pencil after a league's name in the sheet bar (components/shell/SheetBar.tsx): decorative, the title is the button.
   | 'edit'
@@ -43,6 +45,7 @@ export const ICON_GLYPHS: Record<IconName, string> = {
   chevronLeft: 'chevron-back',
   chevronDown: 'chevron-down',
   chevronUp: 'chevron-up',
+  arrowDown: 'arrow-down',
   check: 'checkmark',
   circle: 'ellipse-outline',
   info: 'information-circle-outline',

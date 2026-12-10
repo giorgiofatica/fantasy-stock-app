@@ -207,12 +207,12 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           // Still reading the week's times: the line keeps its height, unseen and unspoken.
           const held = !!(week?.held && w.picture === 'week');
           return (
-            <View key={i} style={styles.pageStack}>
+            <View key={i} style={[styles.pageStack, styles.pageStackSquare]}>
               {w.lines.map((line) => (
                 <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
               ))}
               {/* The week's picture reads the same window as the line, so it too waits, unseen, until the times are read. */}
-              <View style={held ? styles.heldPicture : undefined}>
+              <View style={[styles.grow, held && styles.heldPicture]}>
                 <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} />
               </View>
             </View>
@@ -302,9 +302,11 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
               onScroll={fixedSquare ? (e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y)) : undefined}
               scrollEventThrottle={16}
               showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}
+              // The square card's page fills the card when it is short (and scrolls when it is long).
+              contentContainerStyle={fixedSquare ? styles.grow : undefined}
             >
               <View
-                style={styles.pageContent}
+                style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}
                 onLayout={(e) => {
                   const h = Math.ceil(e.nativeEvent.layout.height);
                   setHeights((prev) => {
@@ -352,13 +354,13 @@ function WalkthroughPicture({ picture, weekWindow }: { picture: WalkthroughPictu
   const info = pictureInfo(picture);
   if (info) {
     return (
-      <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
-        <InfoPicture info={info} />
+      <View style={[styles.panel, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
+        <InfoPicture info={info} walkthrough />
       </View>
     );
   }
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={[styles.panel, { backgroundColor: colors.inset }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <WalkthroughPictureView picture={picture as HiddenPicture} weekWindow={weekWindow ?? null} />
     </View>
   );
@@ -432,7 +434,7 @@ const styles = StyleSheet.create({
   // The square card's title row: its centre stays level with the x, with less above and below.
   headerSquare: {
     paddingTop: space[5],
-    paddingBottom: space[4],
+    paddingBottom: space[3],
   },
   fade: {
     position: 'absolute',
@@ -451,6 +453,27 @@ const styles = StyleSheet.create({
     paddingRight: 36,
   },
   heldPicture: { opacity: 0 },
+  grow: {
+    flexGrow: 1,
+  },
+  // The square card (Giorgio, 2026-12-10: "there shouldnt be weird white space"): the words, then the picture's panel takes all
+  // the height left, down to the dots. At a large text size nothing is left over, so the panel keeps its own height and scrolls.
+  pageContentSquare: {
+    flexGrow: 1,
+    paddingBottom: 0,
+  },
+  pageStackSquare: {
+    flexGrow: 1,
+    gap: space[3],
+  },
+  panel: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    borderRadius: radius.xl,
+    padding: space[4],
+    gap: 10,
+    marginTop: space[2],
+  },
   picture: {
     borderRadius: radius.lg,
     padding: space[5],

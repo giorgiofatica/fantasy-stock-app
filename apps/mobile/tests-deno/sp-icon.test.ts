@@ -10,7 +10,7 @@ import {
 } from '../components/sp/logic/icon.ts';
 
 const NAMES: IconName[] = [
-  'chevronRight', 'chevronLeft', 'chevronDown', 'chevronUp', 'check', 'circle', 'info',
+  'chevronRight', 'chevronLeft', 'chevronDown', 'chevronUp', 'arrowDown', 'check', 'circle', 'info',
   'close', 'search', 'add', 'remove', 'share', 'trophy', 'lock', 'mail', 'alert', 'star', 'starFilled',
   'checkCircle', 'pending', 'bell', 'person', 'unlink', 'league', 'clock', 'offline', 'eye', 'eyeOff', 'edit',
   'tabHome', 'tabHomeSelected', 'tabMatchup', 'tabMatchupSelected', 'tabLeague', 'tabLeagueSelected', 'tabPortfolio', 'tabPortfolioSelected',
@@ -23,6 +23,7 @@ Deno.test('the name map is exhaustive and matches the spec table', () => {
   assertEquals(ICON_GLYPHS.chevronLeft, 'chevron-back');
   assertEquals(ICON_GLYPHS.chevronDown, 'chevron-down');
   assertEquals(ICON_GLYPHS.chevronUp, 'chevron-up');
+  assertEquals(ICON_GLYPHS.arrowDown, 'arrow-down');
   assertEquals(ICON_GLYPHS.check, 'checkmark');
   assertEquals(ICON_GLYPHS.circle, 'ellipse-outline');
   assertEquals(ICON_GLYPHS.info, 'information-circle-outline');

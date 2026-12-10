@@ -66,7 +66,12 @@ function Pair({ a, b }: { a: [string, string]; b: [string, string] | string }) {
   );
 }
 
-function MatchupPicture() {
+/** Drawn in a walkthrough's square card (true), or in an "i" pop-up (the default). */
+interface PictureProps {
+  walkthrough?: boolean;
+}
+
+function MatchupPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
   const row = (name: string, who: string, gain: string, win: boolean, you: boolean) => (
     <View style={styles.matchRow} key={who}>
@@ -78,6 +83,30 @@ function MatchupPicture() {
       <View style={styles.winMark}>{win ? <Strong variant="caption" color={colors.text}>W</Strong> : null}</View>
     </View>
   );
+  if (walkthrough) {
+    // Drawn tighter for the square card, without the two small headings (Giorgio, 2026-12-10: "yes, ok to drop the headings"):
+    // the score in one box and the bracket in one row.
+    return (
+      <View style={styles.stack10}>
+        <View style={[styles.scoreBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {row('You', 'Roberto B.', '+$24.10', true, true)}
+          {row('Marco R.', 'Marco R.', '−$8.30', false, false)}
+        </View>
+        <View style={styles.bracketRow}>
+          <View style={styles.pairBox}>
+            <Pair a={['1', 'You']} b={['4', 'Elena M.']} />
+          </View>
+          <View style={styles.pairBox}>
+            <Pair a={['2', 'Luca C.']} b={['3', 'Marco R.']} />
+          </View>
+          <Icon name="chevronRight" size="body" tone="text" />
+          <View style={[styles.finalChip, { backgroundColor: colors.accentTint }]}>
+            <Strong variant="caption">Final</Strong>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.stack10}>
       <V variant="tag" tone="secondary">Week 3</V>
@@ -101,7 +130,7 @@ function MatchupPicture() {
   );
 }
 
-function EqualPicture() {
+function EqualPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
   const tickers: ExampleTicker[] = ['F', 'NVDA', 'COST'];
   return (
@@ -114,7 +143,7 @@ function EqualPicture() {
             <View style={styles.grow} />
             <V tone="secondary" style={styles.tabular}>{`${exampleShares(t).toFixed(2)} shares`}</V>
           </View>
-          <View style={[styles.stakeBar, { backgroundColor: colors.accent }]}>
+          <View style={[styles.stakeBar, walkthrough && styles.stakeBarTall, { backgroundColor: colors.accent }]}>
             <V variant="caption" color={colors.onAccent} style={[styles.bold, styles.tabular]}>{`$${EXAMPLE_STAKE.toLocaleString('en-US')}`}</V>
           </View>
         </View>
@@ -123,7 +152,7 @@ function EqualPicture() {
   );
 }
 
-function TiersPicture() {
+function TiersPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
   const rows: [string, string, ExampleTicker][] = [
     ['Slot 1', 'Under $50', 'F'],
@@ -133,7 +162,7 @@ function TiersPicture() {
   return (
     <View style={styles.stack8}>
       {rows.map(([slot, range, t]) => (
-        <View key={slot} style={[styles.tierRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View key={slot} style={[styles.tierRow, walkthrough && styles.tierRowTight, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.tierLeft}>
             <Strong>{slot}</Strong>
             <V variant="caption" tone="secondary" style={styles.tabular}>{range}</V>
@@ -262,7 +291,7 @@ function DraftablePicture() {
   );
 }
 
-const PICTURES: Record<InfoKey, () => React.JSX.Element> = {
+const PICTURES: Record<InfoKey, (props: PictureProps) => React.JSX.Element> = {
   matchup: MatchupPicture,
   equal: EqualPicture,
   tiers: TiersPicture,
@@ -273,9 +302,9 @@ const PICTURES: Record<InfoKey, () => React.JSX.Element> = {
 };
 
 /** Page 2's picture for an option. The wrapper (the inset panel, the spoken description) is the popup's. */
-export function InfoPicture({ info }: { info: InfoKey }) {
+export function InfoPicture({ info, walkthrough }: { info: InfoKey; walkthrough?: boolean }) {
   const Picture = PICTURES[info];
-  return <Picture />;
+  return <Picture walkthrough={walkthrough} />;
 }
 
 const styles = StyleSheet.create({
@@ -298,6 +327,12 @@ const styles = StyleSheet.create({
   finalChip: { paddingHorizontal: space[4], paddingVertical: space[3], borderRadius: radius.md },
   tile: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], minWidth: 0 },
   stakeBar: { minHeight: 18, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: space[3] },
+  stakeBarTall: { minHeight: 24 },
+  // The walkthrough's matchup: the score in one box, two seed pairs side by side.
+  scoreBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: space[4], paddingVertical: space[3] },
+  pairBox: { flexGrow: 1, flexShrink: 1, minWidth: 100 },
+  // A tier league with category slots says two lines over this picture, so its rows give the height back.
+  tierRowTight: { paddingVertical: space[2] },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: space[3], borderRadius: radius.md, borderWidth: 1 },
   tierLeft: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   tierRight: { alignItems: 'flex-end' },

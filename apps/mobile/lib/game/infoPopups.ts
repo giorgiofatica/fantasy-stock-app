@@ -181,6 +181,9 @@ export function usesFixedSquare(kind: 'info' | 'walkthrough'): boolean {
   return kind === 'walkthrough';
 }
 
+/** A safety net for a screen too short for a full-width square (no iPhone is): the card never passes this share of its height. */
+export const SQUARE_MAX_SHARE = 0.55;
+
 /** The square card's box: as wide as the side margins leave, as tall as it is wide, centred. */
 export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth: number; screenHeight: number; gutter: number }): {
   width: number;
@@ -188,8 +191,8 @@ export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth
   top: number;
   left: number;
 } {
-  const side = screenWidth - gutter * 2;
-  return { width: side, height: side, top: Math.round((screenHeight - side) / 2), left: gutter };
+  const side = Math.min(screenWidth - gutter * 2, Math.round(screenHeight * SQUARE_MAX_SHARE));
+  return { width: side, height: side, top: Math.round((screenHeight - side) / 2), left: Math.round((screenWidth - side) / 2) };
 }
 
 /** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
