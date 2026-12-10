@@ -101,7 +101,8 @@ from #343 stands (a remount raises "Save Password?").
 
 ## Risks and edge cases
 
-- **Largest text (AX5), Giorgio's own size.** The window above the keyboard is ~130 pt; R3
+- **Largest text (AX5), Giorgio's own size when this was written (as of 2026-12-10 his
+  phone is at the default size).** The window above the keyboard is ~130 pt; R3
   must not undo #345's guarantee that the box being typed into is always visible. Both
   directions tested: L → AX5 live, and AX5 cold.
 - **Disabling scroll kills drag-to-dismiss** on screens that fit. Accepted (tap outside
