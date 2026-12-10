@@ -23,6 +23,21 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-10
+
+**Shipped**
+- **Build 18 (1.3.0) built from `main` `f1f11424`**, fingerprint `65a2fb5f…`, finished 10:29:02Z (`eas build:list`), and submitted to TestFlight by Giorgio (the Orchestrator's account). Nothing to the App Store. Not yet reported processed.
+
+**Merged**
+- #717 (the record through 12-09), #718 (Home reads the batch quote's official closes) and #719 ("Open Mail"). #718 and #719 are in build 18; none has a migration or a function change.
+
+**Decided** (`PRODUCT_RULES.md`)
+- Home and the stock sheet use the same official close.
+- "Open Mail" is the first button on the "Check your email" card.
+
+**Next**
+- The build 18 phone pass (checklist being drafted by the Planner), then Expo SDK 58, which answers Apple's ITMS-90725 warning.
+
 ## 2026-12-09
 
 (Times are UTC, which is London time in December. Prod steps are the Orchestrator's account of Giorgio's runs; I ran none of them. I read the merges and the snapshots.)

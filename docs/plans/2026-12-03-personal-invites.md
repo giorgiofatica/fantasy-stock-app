@@ -4,7 +4,7 @@
 both lines"). Written by the Planner the same day. The server (workstream 1) is merged,
 applied, deployed and checked (#685, #687, 2026-12-03). The app's Share is merged (#691,
 #692), in no build. The Recruiter switch is still held (Recorder, 2026-12-10; see
-`docs/STATUS.md` §1 and item 55). The server's
+`docs/STATUS.md` §1 and item 55). **[SINCE 2026-12-10: the app's Share is in build 18.]** The server's
 build spec (workstream 1) is written:
 [`2026-12-03-personal-invites-build-spec.md`](2026-12-03-personal-invites-build-spec.md).
 Three sentences below were corrected when it was written (marked "Corrected"); none changes
