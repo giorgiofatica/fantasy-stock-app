@@ -9,7 +9,7 @@ switch, the price source (workstream 3 and his decision 1), the app's words (dec
 Written by the Planner on 2026-12-02. Nothing was built when
 that was written. **[Recorder, 2026-12-10: the server work (#675, #680, #681) is live; the
 app's part is merged (#701, #710, #714), in no build; the switch is not made. See
-`docs/STATUS.md` item 54.]**
+`docs/STATUS.md` item 54.]** **[SINCE 2026-12-10: the app's part, with #718, is in build 18.]**
 
 **The rule that must never break** (his words, same day): "never be a case where our
 scoring does not take in the totality of the market hours." The scoring window and the

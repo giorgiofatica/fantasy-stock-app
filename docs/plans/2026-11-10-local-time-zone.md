@@ -1,6 +1,6 @@
 # Times in the player's own time zone
 
-Status: Approved (Giorgio, 2026-11-10). Built: the app's times (#698) and the push notices (#703) are merged; the server half of #703 is live since 2026-12-09; the app half is in no build (Recorder, 2026-12-10).
+Status: Approved (Giorgio, 2026-11-10). Built: the app's times (#698) and the push notices (#703) are merged; the server half of #703 is live since 2026-12-09; the app half is in no build (Recorder, 2026-12-10). **[SINCE 2026-12-10: in build 18 (`f1f11424`, submitted to TestFlight).]**
 Planner session: Planner (Fable 5.2) · Orchestrator hand-off: —
 
 ## Goal
