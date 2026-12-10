@@ -249,13 +249,17 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
 - **App preconditions for putting `extended` in force** (raised by Copilot on #710, 2026-12-09; the Orchestrator's worker).
   Home's "today" and "since the close" for the longer hours are built and dormant: they run only when the calendar's window is
   longer than the session, so nothing shows until the switch. Two things must be true before it is made:
-  1. **The official close has one source.** Home prices the close from `historical-bars`, which stays on `iex`
-     (`apps/mobile/lib/home/buildHomeViewModel.ts`, `barCloseOn` / `barCloseBefore`). The price spec's section 3 says "today"
-     comes from `closes` (the official daily closes), and which feed supplies those is still open (spec section 2, "a candidate
-     for the official close"). The batch `quote` Home reads adds only `states` and `as_of`, so Home cannot read `closes`.
-     The proposed fix is `closes` per symbol on the batch `quote` (spec section 3, PROPOSED), then Home reads them from it. It
-     needs Giorgio's yes and an app change before build 18 is submitted; if the answer is no, the `iex` close stays and the
-     switch is made knowing the two ends of "since the close" come from different markets.
+  1. **The official close has one source.** Giorgio said yes on 2026-12-10 (PRODUCT_RULES, Trading, "Home and the stock sheet
+     use the same official close"; spec section 3, DECIDED): the batch `quote` carries `closes: { SYM: [{ date, close }, ...] }`,
+     the same two newest-first official closes the single `quote` returns. **The app side is built (build 18,
+     `feat/home-official-closes`):** `useHomeLeague` parses the batch `closes` (`parseQuoteCloses`, malformed lists dropped
+     per symbol), and Home's after-close figures read them a symbol at a time: a symbol with a list reads only that list
+     (the close dated exactly that day, the newest strictly before it; a date the list lacks leaves the symbol unpriced, never
+     an older close or a bar standing in); a symbol with none reads `historical-bars` (`iex`) as before. Regular-hours "today"
+     is untouched. **What remains is the server:** `quote` (batch) sends `closes`, by the same rule as the single `quote`
+     (picked by date from daily bars), once the official-close feed is decided (spec section 2; `delayed_sip` is the
+     candidate). Until then every symbol keeps its bars, and the switch must not be made: check on the day by data that the
+     batch reply carries `closes` for held stocks and that Home's "today" matches the stock sheet's to the cent.
   2. **A waiting stock never feeds "since the close".** Built and tested 2026-12-09 on `fix/home-since-close-waiting`: Home reads
      the batch `states` and leaves a `waiting` stock out of "since the close", naming it as unpriced. This holds only once the
      server sends `states`; until then every quote counts, as today. Check it by data on the day of the switch: a stock the

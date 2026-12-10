@@ -13,6 +13,7 @@
 import { etWallClockToUtcIso, windowClosesAt, windowOpensAt, type MarketCalendarSession } from '../time/marketWeek';
 import { todayChange, type TodayChangeResult, type TodayPosition } from './todayChange';
 import type { LiveTrade } from './liveWeekScore';
+import type { OfficialClose } from '../money/quoteState';
 
 export const sinceCloseLabel = 'since the close'; // Giorgio, 2026-12-05 ("B")
 
@@ -86,6 +87,18 @@ export function positionsAt(drafts: readonly { symbol: string; quantity: number 
     qty.set(tr.symbol, (qty.get(tr.symbol) ?? 0) + (tr.action === 'buy' ? tr.quantity : -tr.quantity));
   }
   return Array.from(qty.entries()).map(([symbol, quantityBeforeToday]) => ({ symbol, quantityBeforeToday }));
+}
+
+/** The official close dated exactly `date` in one symbol's `closes` (the quote's list), or null: never an older close standing in. */
+export function officialCloseOn(closes: readonly OfficialClose[], date: string): number | null {
+  return closes.find((c) => c.date === date)?.close ?? null;
+}
+
+/** The newest official close strictly before `date` in one symbol's `closes`, or null. */
+export function officialCloseBefore(closes: readonly OfficialClose[], date: string): number | null {
+  let best: OfficialClose | null = null;
+  for (const c of closes) if (c.date < date && (best === null || c.date > best.date)) best = c;
+  return best?.close ?? null;
 }
 
 export interface AfterCloseInput {

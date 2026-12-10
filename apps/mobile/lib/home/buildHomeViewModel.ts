@@ -17,14 +17,14 @@
 import { homePhase, type HomePhaseInput, type MatchupRow, type PhaseResult, type MarketInfo } from './homePhase';
 import { liveWeekScore, type LiveSnapshot, type LiveTrade } from './liveWeekScore';
 import { todayChange, todayHasSession, type TodayChangeResult, type TodayPosition } from './todayChange';
-import { afterCloseFigures, closeMode } from './sinceClose';
+import { afterCloseFigures, closeMode, officialCloseBefore, officialCloseOn } from './sinceClose';
 import { teamValue, type StakeMode } from './teamValue';
 import { seasonGain } from './seasonGain';
 import { resolveWeekWindow, lastSessionCloseBefore, weekWindowOfRow, type MarketCalendarSession } from '../time/marketWeek';
 import { etDateParts } from '../time/etParts';
 import { buildSeasonTiles, type SeasonTile } from './yourSeason';
 import { serverVerdict, weekResult, type WeekResult } from '../game/weekResult';
-import type { QuoteState } from '../money/quoteState';
+import type { OfficialClose, QuoteState } from '../money/quoteState';
 
 export interface HomeLedgerRow {
   symbol: string;
@@ -90,6 +90,10 @@ export interface HomeViewModelInput {
    * the close" on the longer hours: a `waiting` stock's price is its last trade, so it is left out there and named unpriced. Optional:
    * an older server, a fixture, or a caller with no states reads every quote as it always did. */
   quoteState?: (symbol: string) => QuoteState | null;
+  /** The batch `quote`'s official closes per symbol (`closes`, price spec section 3; Giorgio, 2026-12-10, "yes"): the same two newest-first
+   * closes the stock sheet reads, so the two screens agree. Read only for "today" and "since the close" on the longer hours, and a symbol
+   * at a time: a symbol with a list reads only that list; one with null or [] (an older server, a malformed list) reads its bars as before. */
+  officialCloses?: (symbol: string) => readonly OfficialClose[] | null;
   /** Ascending, per symbol — used for the live week's chart granularity
    * and for `prevClose` (the last close strictly before `now`'s date). */
   bars: BarsBySymbol;
@@ -488,14 +492,27 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   let today: TodayChangeResult;
   let sinceClose: number | null = null;
   if (mode) {
+    // A symbol at a time (never "does any symbol have closes"): the reply's official closes when it carried a list for this symbol,
+    // the same ones the stock sheet reads; otherwise its bars, as before. A symbol read from its list never borrows a bar for a date
+    // the list lacks, which would put the two screens out of step again: it is named unpriced instead.
+    const official = (sym: string) => {
+      const list = input.officialCloses?.(sym);
+      return list && list.length > 0 ? list : null;
+    };
     const figures = afterCloseFigures({
       mode,
       drafts: data.my_ledger.drafts.filter((d) => d.symbol?.toUpperCase() !== SKIP_SYMBOL).map((d) => ({ symbol: d.symbol, quantity: d.quantity })),
       trades: toLiveTrades(data.my_ledger.trades),
       quote,
       isWaiting: input.quoteState ? (sym) => input.quoteState!(sym) === 'waiting' : undefined,
-      closeOn: (sym, date) => barCloseOn(bars, sym, date),
-      closeBefore: (sym, date) => barCloseBefore(bars, sym, date),
+      closeOn: (sym, date) => {
+        const list = official(sym);
+        return list ? officialCloseOn(list, date) : barCloseOn(bars, sym, date);
+      },
+      closeBefore: (sym, date) => {
+        const list = official(sym);
+        return list ? officialCloseBefore(list, date) : barCloseBefore(bars, sym, date);
+      },
     });
     today = isTradingDay
       ? { total: figures.today.total, unpriced: [...new Set([...figures.today.unpriced, ...figures.since.unpriced])] }

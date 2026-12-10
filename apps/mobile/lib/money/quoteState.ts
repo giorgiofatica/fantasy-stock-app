@@ -71,6 +71,21 @@ export function parseQuoteStates(raw: unknown): Record<string, QuoteState> {
   return out;
 }
 
+/**
+ * The batch `quote`'s `closes: { SYM: [{ date, close }, ...] }` (spec section 3, DECIDED 2026-12-10) by symbol: each list read by the
+ * single quote's rule (whole, newest first, or not at all). A symbol whose list is malformed or empty is left out, so Home prices it
+ * from its bars as before; a body that is not a plain object (every server before the price work) reads as empty. Never a zero close.
+ */
+export function parseQuoteCloses(raw: unknown): Record<string, OfficialClose[]> {
+  const out: Record<string, OfficialClose[]> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [sym, v] of Object.entries(raw as Record<string, unknown>)) {
+    const closes = parseCloses(v);
+    if (closes.length > 0) out[sym] = closes;
+  }
+  return out;
+}
+
 const DAY_MS = 86_400_000;
 const dayNumber = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS;
 
