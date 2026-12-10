@@ -122,6 +122,15 @@ Deno.test('pictures: Non-draftable\'s dashed box fills the panel, with 14 pt chi
   assert(/chipText: \{ fontSize: 14, lineHeight: 18 \}/.test(pics()));
 });
 
+// Seen on the simulator at 375 pt wide: the "Off" tag and the grey chips each wrapped, and the last chip was cut off.
+Deno.test('narrow phone: Non-draftable gives padding back, so its tag and its chips keep one line each', () => {
+  const d = picture('DraftablePicture');
+  assert(d.includes('function DraftablePicture({ snug }: PictureProps)'));
+  assert(d.includes('[styles.dashed, snug && styles.dashedSnug,'));
+  assert(d.includes('[styles.draftableInner, snug && styles.draftableInnerSnug,'));
+  assert(/dashedSnug: \{ padding: space\[3\] \}/.test(pics()) && /draftableInnerSnug: \{ padding: space\[3\] \}/.test(pics()));
+});
+
 Deno.test('the DEV capture knob names a popup only: there is no page to pick any more', () => {
   assertEquals(parseInfoFixture(true, 'matchup'), { info: 'matchup' });
   assertEquals(parseInfoFixture(true, 'matchup:2'), null);

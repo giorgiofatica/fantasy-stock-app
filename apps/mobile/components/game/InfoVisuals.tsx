@@ -261,7 +261,7 @@ function PlayoffsPicture() {
   );
 }
 
-function DraftablePicture() {
+function DraftablePicture({ snug }: PictureProps) {
   const { colors } = useTheme();
   const chip = (text: string, muted = false) => (
     <View key={text} style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -269,9 +269,9 @@ function DraftablePicture() {
     </View>
   );
   return (
-    <View style={[styles.dashed, { borderColor: colors.borderStrong }]}>
+    <View style={[styles.dashed, snug && styles.dashedSnug, { borderColor: colors.borderStrong }]}>
       <V variant="tag" tone="secondary">{keepDots('On · every US stock')}</V>
-      <View style={[styles.draftableInner, { backgroundColor: colors.accentTint }]}>
+      <View style={[styles.draftableInner, snug && styles.draftableInnerSnug, { backgroundColor: colors.accentTint }]}>
         <V variant="tag">{keepDots('Off · draftable stocks only')}</V>
         <View style={styles.chips}>{['AAPL', 'NVDA', 'COST', 'F'].map((t) => chip(t))}</View>
       </View>
@@ -349,6 +349,9 @@ const styles = StyleSheet.create({
   bracketTilesStacked: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dashed: { flexGrow: 1, justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderRadius: radius.lg, padding: 10, gap: space[3] },
   draftableInner: { borderRadius: radius.md, padding: 10, gap: space[3] },
+  // A card under 370 pt: at 375 pt wide the tag and the grey chips each wrapped by a few points.
+  dashedSnug: { padding: space[3] },
+  draftableInnerSnug: { padding: space[3] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 7, paddingVertical: 3 },
   chipText: { fontSize: 14, lineHeight: 18 },
