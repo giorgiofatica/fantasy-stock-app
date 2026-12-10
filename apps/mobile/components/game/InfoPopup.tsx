@@ -193,7 +193,7 @@ function PopupCard({ spec, onClose, week }: { spec: PopupSpec; onClose: () => vo
       ? [
           <View key="one" style={[styles.pageStack, tight && styles.pageStackTight]}>
             {/* The line grows the whole way (no cap): it is the part you read. */}
-            <Text variant="body" selectable={false}>{INFO_POPUPS[spec.info].line}</Text>
+            <Text variant="body" selectable={false} lineBreakStrategyIOS="push-out">{INFO_POPUPS[spec.info].line}</Text>
             {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
             <View style={[styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
               <InfoPicture info={spec.info} snug={snug} />

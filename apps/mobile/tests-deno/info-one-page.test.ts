@@ -38,6 +38,10 @@ Deno.test('one page: the line and then the picture, together, with its spoken de
   assert(page.includes('style={[styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }]}'), 'the walkthroughs\' panel: it takes the height left');
 });
 
+Deno.test('one page: the line never leaves one word alone at its end', () => {
+  assert(infoPages().includes('<Text variant="body" selectable={false} lineBreakStrategyIOS="push-out">{INFO_POPUPS[spec.info].line}</Text>'));
+});
+
 Deno.test('one page: no dots and no "Page 1 of N" for it; a walkthrough keeps both', () => {
   const src = popup();
   assert(src.includes('const paged = total > 1;'));
