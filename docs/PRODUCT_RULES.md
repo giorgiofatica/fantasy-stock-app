@@ -2998,6 +2998,20 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **Check your email** after an email sign-up: with an invite, "We sent a link to {email}. Tap
     it to finish joining {league}." with "Didn't receive it? Send again"; with no invite, "We sent
     a link to {email}. Tap it to finish creating your account."
+    - **"Open Mail" is the card's first button (A)** (2026-12-10, typed in the
+      Orchestrator's chat on the Design Lead's board `#call-open-mail`, relayed to the
+      Planner the same day. Asked: "Answer with A or B, and yes or no to the words 'Open
+      Mail'". His answer: "A").
+      - A: "Open Mail" is the first button on the card, with "Didn't receive it? Send
+        again" under it. The card's repeated "Back to sign in" button goes; the one at
+        the top left stays. On a phone without Mail the button is not shown and the
+        screen is as it is today.
+      - The words: he gave no separate yes or no. Read as yes (the Orchestrator's
+        reading, and the Planner's): A is the variant with that button, and "Open Mail"
+        was already approved with the onboarding finish-and-feel plan on 2026-11-25
+        ("approved both"). It stays his to strike.
+      - In build 18. The button needs an entry in the app's own settings file that only
+        a new build can carry, so it cannot follow in an update.
   - **The "Email confirmed" chip** (✓, in the chip's capitals) above "Pick a username" when the
     confirmation link brings you back.
 - **The inviter's name** shows on the invite page and the link-arrival preview ("{Roberto}
