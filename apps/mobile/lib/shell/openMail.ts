@@ -3,13 +3,15 @@
 // iOS opens the stock Mail app (its inbox, not a compose window) from the `message://` scheme. There is no scheme for
 // "whichever mail app the person uses": Gmail (googlegmail://) and Outlook (ms-outlook://) each have their own and are out of
 // scope. A person with Mail removed has none that works, so the button is SHOWN only when canOpenURL('message://') is true
-// (Design Lead recommendation, relayed 2026-12-09: never a button that does nothing). It is true whenever Mail is installed,
+// (Giorgio, 2026-12-10, "A" on the board's #call-open-mail; never a button that does nothing). It is true whenever Mail is installed,
 // even with no account set up; Mail then opens its own setup screen, which is acceptable. Asking needs 'message' in
 // ios.infoPlist.LSApplicationQueriesSchemes (app.json); without it canOpenURL answers false and the button never shows, which
 // is the safe direction. If the open itself still fails, nothing visible happens and there is no error line (no new words, no
 // retry loop). The email's own link, not this button, is what finishes the sign-up.
 //
 // Pure: the opener is injected (expo-linking's `openURL` in the screen), so tests-deno drives every outcome.
+
+import { CONFIRM_EMAIL_COPY as COPY } from '../../constants/confirmEmailCopy';
 
 export const MAIL_URL = 'message://';
 
@@ -33,4 +35,17 @@ export async function canShowOpenMail(canOpen: (url: string) => Promise<unknown>
   } catch {
     return false;
   }
+}
+
+export type CheckEmailAction = { kind: 'openMail' | 'back' | 'resend'; label: string };
+
+/**
+ * The card's two buttons on "Check your email", first then second. With Mail: "Open Mail", then "Send again"; the card's own
+ * "Back to sign in" goes because the scaffold's top-left row does that job. Without Mail: the pair it had before the button.
+ */
+export function checkEmailActions(openMailShown: boolean): [CheckEmailAction, CheckEmailAction] {
+  return [
+    openMailShown ? { kind: 'openMail', label: COPY.openMail } : { kind: 'back', label: COPY.back },
+    { kind: 'resend', label: COPY.resend },
+  ];
 }

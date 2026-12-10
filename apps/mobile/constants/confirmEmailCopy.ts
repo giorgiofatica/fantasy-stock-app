@@ -10,6 +10,8 @@
 export const CONFIRM_EMAIL_COPY = {
   title: 'Check your email',
   back: 'Back to sign in',
+  /** Giorgio's pick, 2026-12-10 (board #call-open-mail, "A"), verbatim. */
+  openMail: 'Open Mail',
   resend: "Didn't receive it? Send again",
   /** The chip above "Pick a username" after the confirmation link signs the person in. */
   confirmedChip: '✓ EMAIL CONFIRMED',
