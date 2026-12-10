@@ -1,10 +1,10 @@
 # Personal invites
 
 **Status:** Approved by Giorgio, 2026-12-03 (typed in the Planner's chat: "approved, yes to
-both lines"). Written by the Planner the same day. Nothing here is merged, applied or deployed. The
-server (workstream 1) is built by its worker and handed off on an unpushed branch, not yet
-verified by the Orchestrator; nothing of the app side has been reported built (Recorder,
-2026-12-03; see `docs/STATUS.md` §1 and item 55 for the current state). The server's
+both lines"). Written by the Planner the same day. The server (workstream 1) is merged,
+applied, deployed and checked (#685, #687, 2026-12-03). The app's Share is merged (#691,
+#692), in no build. The Recruiter switch is still held (Recorder, 2026-12-10; see
+`docs/STATUS.md` §1 and item 55). The server's
 build spec (workstream 1) is written:
 [`2026-12-03-personal-invites-build-spec.md`](2026-12-03-personal-invites-build-spec.md).
 Three sentences below were corrected when it was written (marked "Corrected"); none changes

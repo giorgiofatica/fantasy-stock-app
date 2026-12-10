@@ -23,6 +23,68 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-09
+
+(Times are UTC, which is London time in December. Prod steps are the Orchestrator's account of Giorgio's runs; I ran none of them. I read the merges and the snapshots.)
+
+**Shipped**
+- `20261221500000_hours_app_reads` (#701) pushed in the morning; checks A to D passed (#702's body).
+- Local time for push notices (#703): `20261223000000` live, `draft-order-notify` deployed and byte-identical, 11 of 11.
+- Claims self-repair, first part (#705, `20261224000000`), and the claims run's lock order (#707, `20261225000000`): in `schema_migrations`; #705's effect test passed six of six after the close. #705 went in while the market was open, against its header, with no harm found.
+- The trade and season-completion deadlock fix (#715, `20261226000000`), about 21:10Z; post-push checks as expected.
+
+**Merged, not confirmed live**
+- App code, in no build: the hours screens (#701, #710, #714), swipe to delete a claim (#708), onboarding fixes and the new intro cards (#709, #711), local time's app half (#703).
+- Tools, tests, docs: #702, #704, #706, #712, #713, #716 (snapshot captured 21:12:31Z, no high drift row).
+
+**Decided** (`PRODUCT_RULES.md`)
+- Claims are processed when the market opens, at the live price; one whose stock has no real price waits and fills the minute one appears.
+- A claim's row does not stack small grey lines; the grip shows with two or more pending claims; a swipe removes a claim, in build 18; "PENDING" stays.
+- On the stock sheet the credit sits with the chart.
+- The last intro card's button reads "Next"; the three cards are redone as "One line", in build 18.
+
+**Waiting on Giorgio**
+- Whether the batch quote carries `closes` (`STATUS.md` item 58); it gates build 18.
+
+**Next**
+- Build 18, once that is settled.
+
+## 2026-12-08
+
+**Merged, not confirmed live**
+- #700: the week picture follows local time, and the price checks of 12-07 and 12-08 (docs).
+
+**Decided** (`PRODUCT_RULES.md`)
+- The Matchup walkthrough's week picture shows the days the week covers in the phone's own time zone (Sunday evening at the start and early Saturday at the end, where that is what the phone prints).
+
+## 2026-12-07
+
+**Merged, not confirmed live**
+- #698: every time a player reads is in the phone's time zone (the app; in no build). #699: rules and the overnight price spec draft.
+
+**Decided** (`PRODUCT_RULES.md`)
+- Build 18 waits for the rest of the hours screens.
+
+## 2026-12-05
+
+**Merged, not confirmed live**
+- The claims app (#695), first-visit walkthroughs (#667) and the invite code's loading state (#692): app code, in no build.
+- #693, #694, #696, #697: research, a test, rules and design boards.
+
+**Decided** (`PRODUCT_RULES.md`)
+- Local time goes in build 18; the name of a trading day keeps the market's day.
+- On the longer hours claims fill on Sunday when trading first opens, and the Claims report lists them under Sunday.
+- The added hours' words and pictures are picked: the two Home week lines say the times; after the close "today" stays the regular day with a second "since the close" figure; a stock waiting for a price says so at the price; a price from quotes gets no label.
+- The picture under "Sell any time the market's open." is a sell line.
+
+## 2026-12-03
+
+(Only what came after the entry below was written.)
+
+**Merged, not confirmed live**
+- The crest screens (#686) and Share sending the member's own code (#691): app code, in no build.
+- #689 (the db-snapshot, in place of the closed #688) and #690 (my record).
+
 ## 2026-12-02
 
 (Times are UTC; this day began at 08:00Z in Pacific time (UTC-8). The Orchestrator's account of Giorgio's query; I ran none of it. I read the merge and the files.)

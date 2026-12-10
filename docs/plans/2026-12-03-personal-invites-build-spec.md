@@ -1,6 +1,7 @@
 # Build spec: personal invites (server)
 
-**Status:** Ready for a worker. It carries out an approved plan: Giorgio approved
+**Status:** Built, merged (#685, #687) and live since 2026-12-03 (Recorder). When written:
+ready for a worker. It carries out an approved plan: Giorgio approved
 [`2026-12-03-personal-invites.md`](2026-12-03-personal-invites.md) on 2026-12-03 ("approved,
 yes to both lines"). Written by the Planner the same day. It specifies workstream 2 of that
 plan (the server) and the hold on workstream 4 (switching Recruiter on).
