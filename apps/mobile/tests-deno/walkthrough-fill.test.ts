@@ -10,7 +10,7 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
 import { SOURCES } from './sourceManifest.generated.ts';
-import { squareFrame, SQUARE_MAX_SHARE } from '../lib/game/infoPopups.ts';
+import { squareFrame, squareIsTight, SQUARE_MAX_SHARE } from '../lib/game/infoPopups.ts';
 import { FINISH_ROOM, MARK_FONT, RACE_MIN_HEIGHT, TRACK_START, raceColumns, raceGeometry } from '../lib/game/raceGeometry.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { CLAIM_SYMBOLS, LIST_ROWS, QUEUE_SYMBOLS, SALE, SWAP } from '../lib/game/walkthroughExamples.ts';
@@ -36,13 +36,23 @@ Deno.test('fill: the card stays a square and never passes its share of a short s
   }
 });
 
+// Measured on the simulator at iPhone SE size (a 343 pt card): Matchup 2 ran 32 pt over, Stocks 2 and 4 about 10.
+Deno.test('fill: only a narrow phone\'s card (375 pt wide) is drawn tighter; 390 pt and up are not', () => {
+  for (const [w, tight] of [[375, true], [390, false], [402, false], [430, false]] as const) {
+    assertEquals(squareIsTight(squareFrame({ screenWidth: w, screenHeight: 874, gutter: 16 }).width), tight, `${w} pt`);
+  }
+  assert(popup().includes('const tight = fixedSquare && squareIsTight(square.width);'));
+  assert(/panelTight: \{[^}]*padding: space\[3\][^}]*marginTop: 0/.test(popup()));
+  assert(info().includes('tight && styles.matchRowTight'), 'the score rows give their height back');
+});
+
 // ── The panel takes the rest of the card ────────────────────────────────────────────────────────
 Deno.test('fill: the grow rule is on every link from the scroll content to the picture panel', () => {
   const src = popup();
   assert(src.includes('contentContainerStyle={fixedSquare ? styles.grow : undefined}'), 'the scroll content');
   assert(src.includes('style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}'), 'the page');
   assert(/pageContentSquare: \{[^}]*flexGrow: 1/.test(src), 'the page grows');
-  assert(src.includes('<View key={i} style={[styles.pageStack, styles.pageStackSquare]}>'), 'the words-and-picture stack');
+  assert(src.includes('<View key={i} style={[styles.pageStack, styles.pageStackSquare, tight && styles.pageStackTight]}>'), 'the words-and-picture stack');
   assert(/pageStackSquare: \{[^}]*flexGrow: 1/.test(src), 'the stack grows');
   assert(src.includes('<View style={[styles.grow, held && styles.heldPicture]}>'), 'the picture holder grows');
   assert(/\n {2}panel: \{[^}]*flexGrow: 1[^}]*justifyContent: 'center'/.test(src), 'the panel grows and centres its picture');
@@ -52,8 +62,9 @@ Deno.test('fill: the grow rule is on every link from the scroll content to the p
 Deno.test('fill: one panel for every walkthrough picture, spoken or hidden', () => {
   const src = popup();
   const fn = src.slice(src.indexOf('function WalkthroughPicture('), src.indexOf('function PageDots'));
-  assertEquals((fn.match(/styles\.panel, \{ backgroundColor: colors\.inset \}/g) ?? []).length, 2);
-  assert(fn.includes('<InfoPicture info={info} walkthrough />'));
+  assert(fn.includes('const panel = [styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }];'));
+  assertEquals((fn.match(/<View style=\{panel\}/g) ?? []).length, 2);
+  assert(fn.includes('<InfoPicture info={info} walkthrough tight={tight} />'));
   assertFalse(/backgroundColor: colors\.inset/.test(visuals().slice(visuals().indexOf('export function WalkthroughPictureView'), visuals().indexOf('const styles'))) &&
     /styles\.box\b/.test(visuals()), 'the pictures draw no second box inside the panel');
 });
@@ -70,6 +81,7 @@ Deno.test('fill: three stocks with + and −, three claims, three in the queue',
   const v = visuals();
   assertEquals((v.match(/LIST_ROWS\.map/g) ?? []).length, 1, 'buy and sell share one list');
   assert(v.includes('CLAIM_SYMBOLS.map') && v.includes('QUEUE_SYMBOLS.map'));
+  assert(v.includes('<V variant="title">0:00</V>'), 'a bigger clock: the figure is title size');
 });
 
 Deno.test('fill: Equal stakes draws the whole sale going into the new stock; the other formats show no amounts', () => {

@@ -32,6 +32,7 @@ import {
   popupPagerHeight,
   scrollFades,
   squareFrame,
+  squareIsTight,
   turnPage,
   usesFixedSquare,
   type InfoKey,
@@ -174,6 +175,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   const bodies = useRef<(ScrollView | null)[]>([]);
   const fixedSquare = usesFixedSquare(spec.kind);
   const square = squareFrame({ screenWidth: width, screenHeight: height, gutter: GUTTER });
+  const tight = fixedSquare && squareIsTight(square.width);
   const pageWidth = fixedSquare ? square.width : width - GUTTER * 2;
   const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
   const maxCard = fixedSquare ? square.height : height - top - Math.max(insets.bottom, space[5]);
@@ -207,13 +209,13 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           // Still reading the week's times: the line keeps its height, unseen and unspoken.
           const held = !!(week?.held && w.picture === 'week');
           return (
-            <View key={i} style={[styles.pageStack, styles.pageStackSquare]}>
+            <View key={i} style={[styles.pageStack, styles.pageStackSquare, tight && styles.pageStackTight]}>
               {w.lines.map((line) => (
                 <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
               ))}
               {/* The week's picture reads the same window as the line, so it too waits, unseen, until the times are read. */}
               <View style={[styles.grow, held && styles.heldPicture]}>
-                <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} />
+                <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} tight={tight} />
               </View>
             </View>
           );
@@ -349,18 +351,19 @@ function SoftEdges({ edges, color }: { edges: { top: boolean; bottom: boolean };
  * A walkthrough page's picture. A format picture is Create league's own, with its approved spoken description (PICTURE_INFO); every
  * other picture is drawn for the eye and hidden from VoiceOver, because the page's line already says what it shows. No new words.
  */
-function WalkthroughPicture({ picture, weekWindow }: { picture: WalkthroughPictureKind; weekWindow?: HeldLine['window'] }) {
+function WalkthroughPicture({ picture, weekWindow, tight }: { picture: WalkthroughPictureKind; weekWindow?: HeldLine['window']; tight: boolean }) {
   const { colors } = useTheme();
   const info = pictureInfo(picture);
+  const panel = [styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }];
   if (info) {
     return (
-      <View style={[styles.panel, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
-        <InfoPicture info={info} walkthrough />
+      <View style={panel} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
+        <InfoPicture info={info} walkthrough tight={tight} />
       </View>
     );
   }
   return (
-    <View style={[styles.panel, { backgroundColor: colors.inset }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={panel} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <WalkthroughPictureView picture={picture as HiddenPicture} weekWindow={weekWindow ?? null} />
     </View>
   );
@@ -473,6 +476,14 @@ const styles = StyleSheet.create({
     padding: space[4],
     gap: 10,
     marginTop: space[2],
+  },
+  // A narrow phone's card (squareIsTight).
+  pageStackTight: {
+    gap: space[2],
+  },
+  panelTight: {
+    padding: space[3],
+    marginTop: 0,
   },
   picture: {
     borderRadius: radius.lg,

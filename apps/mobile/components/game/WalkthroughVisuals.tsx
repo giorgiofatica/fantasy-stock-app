@@ -29,7 +29,7 @@ import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 const VIS = 1.4;
 
 /** One label inside a picture. */
-function V({ children, variant = 'callout', tone, color }: { children: ReactNode; variant?: 'callout' | 'caption' | 'body' | 'ticker'; tone?: 'secondary'; color?: string }) {
+function V({ children, variant = 'callout', tone, color }: { children: ReactNode; variant?: 'callout' | 'caption' | 'body' | 'ticker' | 'title'; tone?: 'secondary'; color?: string }) {
   return (
     <Text variant={variant} tone={tone} color={color} maxFontSizeMultiplier={VIS} style={variant === 'caption' ? undefined : styles.bold}>
       {children}
@@ -228,7 +228,7 @@ export function WalkthroughPictureView({ picture, weekWindow = null }: { picture
       return (
         <View style={styles.clockRow}>
           <View style={[styles.ring, { borderColor: colors.lossFill }]}>
-            <V variant="body">0:00</V>
+            <V variant="title">0:00</V>
           </View>
           <View style={styles.clockList}>
             {QUEUE_SYMBOLS.map((sym, i) => (

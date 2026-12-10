@@ -195,6 +195,14 @@ export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth
   return { width: side, height: side, top: Math.round((screenHeight - side) / 2), left: Math.round((screenWidth - side) / 2) };
 }
 
+/**
+ * A narrow phone's card (375 pt wide: 343) has no height to spare: measured there, Matchup 2 ran 32 pt over and two Stocks pages
+ * about 10, so it is drawn tighter (less around the picture, shorter score rows). 390 pt phones and up are not.
+ */
+export function squareIsTight(side: number): boolean {
+  return side < 350;
+}
+
 /** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
 export function popupPagerHeight({ fixedSquare, fit, room }: { fixedSquare: boolean; fit: { height: number | null }; room: number }): number | null {
   return fixedSquare ? room : fit.height;

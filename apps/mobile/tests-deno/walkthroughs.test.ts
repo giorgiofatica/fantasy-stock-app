@@ -228,7 +228,7 @@ Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own pictur
   assertEquals(INFO_POPUPS[PICTURE_INFO.match].voice, 'Example: in week 3 you gain $24.10 and Marco R. loses $8.30, so you win the week. After the regular season, the top 4 play off.');
   // The popup reads that description for a reused picture, and hides every other picture.
   const popup = code(SOURCES['components/game/InfoPopup.tsx']);
-  assert(popup.includes('accessibilityLabel={INFO_POPUPS[info].voice}') && popup.includes('<InfoPicture info={info} walkthrough />'), 'a format picture is the real one, with its approved words');
+  assert(popup.includes('accessibilityLabel={INFO_POPUPS[info].voice}') && popup.includes('<InfoPicture info={info} walkthrough tight={tight} />'), 'a format picture is the real one, with its approved words');
   assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"\s*>\s*<WalkthroughPictureView picture=\{picture as HiddenPicture\}/.test(popup), 'the rest are hidden');
   // No picture has a spoken description of its own in the new files.
   for (const path of ['lib/game/walkthroughs.ts', 'components/game/WalkthroughVisuals.tsx']) assertFalse(/accessibilityLabel/.test(code(SOURCES[path])), `${path} adds a spoken description`);
