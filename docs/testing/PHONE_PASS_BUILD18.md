@@ -19,8 +19,9 @@ throwaway email as `you+t5@gmail.com`, no invite codes, no names.
 4. The Orchestrator ticks this file from your recordings and reports only on the **current**
    step.
 
-**Your text size.** Your phone is at the largest accessibility size, and the whole pass runs
-there. Nothing changes the text size.
+**Your text size.** The whole pass runs at your phone's current text size, which is the
+default (the Design Lead measured it from your recording of 2026-12-10). Nothing changes the
+text size. The largest accessibility size is checked at the Design Lead's gates, not here.
 
 **Clock.** Three parts are tied to the market. Times are New York time first, then London
 (New York + 5 hours): the open is **9:30 AM ET (2:30 PM London)**, the close is **4:00 PM ET

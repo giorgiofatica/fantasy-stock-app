@@ -28,7 +28,8 @@ All 2026-12-01 (`docs/PRODUCT_RULES.md`, Onboarding).
   everything". So a walkthrough is short, and it is where the explaining lives.
 - Standing: no heading with a grey explainer under it; a thing that needs explaining gets
   an information view with words and a picture and a clear way to close it; Reduce Motion
-  is binding; the largest text size is the size on his phone.
+  is binding; the largest text size is a binding gate check. (It was the size on his phone
+  when this was written; as of 2026-12-10 his phone is at the default size.)
 
 ## What the app already has
 
