@@ -9,6 +9,19 @@
 // The lines are his, approved 2026-11-11, word for word (lib/game/infoPopups.ts). The pictures are the 11-11 board's
 // (info-i.jsx), redrawn larger to fill; their labels are unchanged except where listed under a phone.
 // Review notes sit under the phones.
+// ── BUILD (A picked 2026-12-10: "A, i hate the fact that B is just all words"). This header rules where the 11-11 notes differ. ──
+// - Replaces "The 'i' popup has two pages" and "just the dots" (2026-11-11): ONE page, no dots, nothing to swipe.
+// - The card: the walkthroughs' (#call-walkthrough-fill): 370 x 370 pt, centred, the floating x in the top corner (11-12 "b").
+// - Inside, top to bottom: the option's name (20 pt bold), its line (15 pt, his 11-11 words verbatim, infoPopups.ts LINE_*),
+//   then the picture panel taking ALL the height left (flex 1), down to 20 pt above the card's bottom edge. Each picture is
+//   drawn to fill it (Pic below, one case per pop-up): Matchup = the walkthrough's Matchup 2 picture (no "Week 3" / "After
+//   the regular season"); Equal stakes = the three $1,000 bars (24 pt); Price tiers = three 52 pt slot rows; Budget cap = the
+//   total at 20 pt, a 28 pt bar, the 2 x 2 key, the amount left; Draft order = two rounds of 38 pt discs with a rule between;
+//   Playoff teams = the three-column bracket; Non-draftable = the dashed On box holding the Off box and its chips (14 pt).
+// - VoiceOver: the dialog keeps its name; the picture keeps its approved VO_* description (no "Page 1 of 2" any more).
+// - The largest text size: the card keeps its size; the words and the picture (at its natural height) scroll inside under
+//   the floating x and fade at the bottom.
+// - Gate: all seven at L (Light), one Dark, one grey, Playoff teams at the largest size top and scrolled.
 (function () {
   const { Icon, ICON } = window.KSKit;
   const { Fit } = window.KSGN;
@@ -198,6 +211,6 @@
       </section>
     );
   }
-  window.KSInfoFill = () => <CallInfoFill />;
-  window.KSInfoFillArchived = () => null;
+  window.KSInfoFill = () => null;
+  window.KSInfoFillArchived = () => <CallInfoFill archived decidedNote={<><b>Decided (2026-12-10):</b> “A, i hate the fact that B is just all words”. One page: the line with the picture filling the square card, no dots; it replaces the 11-11 two pages. B (two pages, the line large) not picked.</>} />;
 })();

@@ -21478,6 +21478,19 @@ window.KS_REFS = {
 // The lines are his, approved 2026-11-11, word for word (lib/game/infoPopups.ts). The pictures are the 11-11 board's
 // (info-i.jsx), redrawn larger to fill; their labels are unchanged except where listed under a phone.
 // Review notes sit under the phones.
+// ── BUILD (A picked 2026-12-10: "A, i hate the fact that B is just all words"). This header rules where the 11-11 notes differ. ──
+// - Replaces "The 'i' popup has two pages" and "just the dots" (2026-11-11): ONE page, no dots, nothing to swipe.
+// - The card: the walkthroughs' (#call-walkthrough-fill): 370 x 370 pt, centred, the floating x in the top corner (11-12 "b").
+// - Inside, top to bottom: the option's name (20 pt bold), its line (15 pt, his 11-11 words verbatim, infoPopups.ts LINE_*),
+//   then the picture panel taking ALL the height left (flex 1), down to 20 pt above the card's bottom edge. Each picture is
+//   drawn to fill it (Pic below, one case per pop-up): Matchup = the walkthrough's Matchup 2 picture (no "Week 3" / "After
+//   the regular season"); Equal stakes = the three $1,000 bars (24 pt); Price tiers = three 52 pt slot rows; Budget cap = the
+//   total at 20 pt, a 28 pt bar, the 2 x 2 key, the amount left; Draft order = two rounds of 38 pt discs with a rule between;
+//   Playoff teams = the three-column bracket; Non-draftable = the dashed On box holding the Off box and its chips (14 pt).
+// - VoiceOver: the dialog keeps its name; the picture keeps its approved VO_* description (no "Page 1 of 2" any more).
+// - The largest text size: the card keeps its size; the words and the picture (at its natural height) scroll inside under
+//   the floating x and fade at the bottom.
+// - Gate: all seven at L (Light), one Dark, one grey, Playoff teams at the largest size top and scrolled.
 (function () {
   const { Icon, ICON } = window.KSKit;
   const { Fit } = window.KSGN;
@@ -21667,8 +21680,8 @@ window.KS_REFS = {
       </section>
     );
   }
-  window.KSInfoFill = () => <CallInfoFill />;
-  window.KSInfoFillArchived = () => null;
+  window.KSInfoFill = () => null;
+  window.KSInfoFillArchived = () => <CallInfoFill archived decidedNote={<><b>Decided (2026-12-10):</b> “A, i hate the fact that B is just all words”. One page: the line with the picture filling the square card, no dots; it replaces the 11-11 two pages. B (two pages, the line large) not picked.</>} />;
 })();
 
 </script>
@@ -23678,7 +23691,6 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-info-fill', 'The “i” pop-ups in the square card', () => window.KSInfoFill],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -23691,6 +23703,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-info-fill', title: 'The “i” pop-ups in the square card', decision: '"A, i hate the fact that B is just all words": one page, the line with the picture filling the 370 x 370 card, no dots (replaces the 11-11 two pages). Build follows the BUILD block in info-fill-1210.jsx. B not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSInfoFillArchived },
     { id: 'call-walkthrough-fill', title: 'One square card, every page filling it', decision: '"yes, ok to drop the headings": one 370 x 370 card, centred, the same on every page of all four walkthroughs; each picture fills what the words leave; Matchup 1 = the week as a race; Matchup 2 drops "WEEK 3" and "AFTER THE REGULAR SEASON". Build follows the BUILD block in walkthrough-fill-1210.jsx.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtFillArchived },
     { id: 'call-walkthrough-size', title: 'The walkthrough card’s one size', decision: 'Neither: "there shouldnt be weird white space ... the second card is basically all white space, cant happen". One fixed, more square card stays; every page is redrawn to fill it evenly (#call-walkthrough-fill). A (a third, pages scroll) and B (fits the tallest page) not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtSizeArchived },
     { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
@@ -23941,7 +23954,6 @@ window.KS_REFS = {
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
-          {window.KSInfoFill ? <window.KSInfoFill /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}
