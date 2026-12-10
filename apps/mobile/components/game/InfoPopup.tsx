@@ -32,6 +32,7 @@ import {
   popupPagerHeight,
   scrollFades,
   squareFrame,
+  squareIsSnug,
   squareIsTight,
   turnPage,
   usesFixedSquare,
@@ -176,6 +177,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   const fixedSquare = usesFixedSquare(spec.kind);
   const square = squareFrame({ screenWidth: width, screenHeight: height, gutter: GUTTER });
   const tight = fixedSquare && squareIsTight(square.width);
+  const snug = fixedSquare && squareIsSnug(square.width);
   const pageWidth = fixedSquare ? square.width : width - GUTTER * 2;
   const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
   const maxCard = fixedSquare ? square.height : height - top - Math.max(insets.bottom, space[5]);
@@ -215,7 +217,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
               ))}
               {/* The week's picture reads the same window as the line, so it too waits, unseen, until the times are read. */}
               <View style={[styles.grow, held && styles.heldPicture]}>
-                <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} tight={tight} />
+                <WalkthroughPicture picture={w.picture} weekWindow={week?.window ?? null} tight={tight} snug={snug} />
               </View>
             </View>
           );
@@ -351,14 +353,14 @@ function SoftEdges({ edges, color }: { edges: { top: boolean; bottom: boolean };
  * A walkthrough page's picture. A format picture is Create league's own, with its approved spoken description (PICTURE_INFO); every
  * other picture is drawn for the eye and hidden from VoiceOver, because the page's line already says what it shows. No new words.
  */
-function WalkthroughPicture({ picture, weekWindow, tight }: { picture: WalkthroughPictureKind; weekWindow?: HeldLine['window']; tight: boolean }) {
+function WalkthroughPicture({ picture, weekWindow, tight, snug }: { picture: WalkthroughPictureKind; weekWindow?: HeldLine['window']; tight: boolean; snug: boolean }) {
   const { colors } = useTheme();
   const info = pictureInfo(picture);
   const panel = [styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }];
   if (info) {
     return (
       <View style={panel} accessible accessibilityLabel={INFO_POPUPS[info].voice}>
-        <InfoPicture info={info} walkthrough tight={tight} />
+        <InfoPicture info={info} walkthrough snug={snug} />
       </View>
     );
   }

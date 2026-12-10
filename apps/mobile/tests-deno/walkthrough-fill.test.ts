@@ -10,7 +10,7 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
 import { SOURCES } from './sourceManifest.generated.ts';
-import { squareFrame, squareIsTight, SQUARE_MAX_SHARE } from '../lib/game/infoPopups.ts';
+import { squareFrame, squareIsSnug, squareIsTight, SQUARE_MAX_SHARE } from '../lib/game/infoPopups.ts';
 import { FINISH_ROOM, MARK_FONT, RACE_MIN_HEIGHT, TRACK_START, raceColumns, raceGeometry } from '../lib/game/raceGeometry.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { CLAIM_SYMBOLS, LIST_ROWS, QUEUE_SYMBOLS, SALE, SWAP } from '../lib/game/walkthroughExamples.ts';
@@ -43,7 +43,16 @@ Deno.test('fill: only a narrow phone\'s card (375 pt wide) is drawn tighter; 390
   }
   assert(popup().includes('const tight = fixedSquare && squareIsTight(square.width);'));
   assert(/panelTight: \{[^}]*padding: space\[3\][^}]*marginTop: 0/.test(popup()));
-  assert(info().includes('tight && styles.matchRowTight'), 'the score rows give their height back');
+});
+
+// Measured at 390 pt (a 358 pt card): Matchup 2 alone ran 17 pt over.
+Deno.test('fill: under a 370 pt card Matchup 2\'s score rows are shorter; nothing else changes there', () => {
+  for (const [w, snug] of [[375, true], [390, true], [393, true], [402, false], [430, false]] as const) {
+    assertEquals(squareIsSnug(squareFrame({ screenWidth: w, screenHeight: 874, gutter: 16 }).width), snug, `${w} pt`);
+  }
+  assert(popup().includes('const snug = fixedSquare && squareIsSnug(square.width);'));
+  assert(popup().includes('<InfoPicture info={info} walkthrough snug={snug} />'));
+  assert(info().includes('snug && styles.matchRowSnug'), 'the score rows give their height back');
 });
 
 // ── The panel takes the rest of the card ────────────────────────────────────────────────────────
@@ -64,7 +73,7 @@ Deno.test('fill: one panel for every walkthrough picture, spoken or hidden', () 
   const fn = src.slice(src.indexOf('function WalkthroughPicture('), src.indexOf('function PageDots'));
   assert(fn.includes('const panel = [styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }];'));
   assertEquals((fn.match(/<View style=\{panel\}/g) ?? []).length, 2);
-  assert(fn.includes('<InfoPicture info={info} walkthrough tight={tight} />'));
+  assert(fn.includes('<InfoPicture info={info} walkthrough snug={snug} />'));
   assertFalse(/backgroundColor: colors\.inset/.test(visuals().slice(visuals().indexOf('export function WalkthroughPictureView'), visuals().indexOf('const styles'))) &&
     /styles\.box\b/.test(visuals()), 'the pictures draw no second box inside the panel');
 });

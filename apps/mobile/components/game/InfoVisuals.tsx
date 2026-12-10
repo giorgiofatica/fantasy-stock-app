@@ -69,14 +69,14 @@ function Pair({ a, b }: { a: [string, string]; b: [string, string] | string }) {
 /** Drawn in a walkthrough's square card (true), or in an "i" pop-up (the default). */
 interface PictureProps {
   walkthrough?: boolean;
-  /** A narrow phone's card (squareIsTight). */
-  tight?: boolean;
+  /** A card under 370 pt (squareIsSnug). */
+  snug?: boolean;
 }
 
-function MatchupPicture({ walkthrough, tight }: PictureProps) {
+function MatchupPicture({ walkthrough, snug }: PictureProps) {
   const { colors } = useTheme();
   const row = (name: string, who: string, gain: string, win: boolean, you: boolean) => (
-    <View style={[styles.matchRow, tight && styles.matchRowTight]} key={who}>
+    <View style={[styles.matchRow, snug && styles.matchRowSnug]} key={who}>
       <Avatar name={who} size={24} tone={you ? 'you' : 'opp'} />
       <View style={styles.grow}>
         <V style={win ? styles.bold : undefined}>{name}</V>
@@ -90,7 +90,7 @@ function MatchupPicture({ walkthrough, tight }: PictureProps) {
     // the score in one box and the bracket in one row.
     return (
       <View style={styles.stack10}>
-        <View style={[styles.scoreBox, tight && styles.scoreBoxTight, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.scoreBox, snug && styles.scoreBoxSnug, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {row('You', 'Roberto B.', '+$24.10', true, true)}
           {row('Marco R.', 'Marco R.', '−$8.30', false, false)}
         </View>
@@ -304,9 +304,9 @@ const PICTURES: Record<InfoKey, (props: PictureProps) => React.JSX.Element> = {
 };
 
 /** Page 2's picture for an option. The wrapper (the inset panel, the spoken description) is the popup's. */
-export function InfoPicture({ info, walkthrough, tight }: { info: InfoKey } & PictureProps) {
+export function InfoPicture({ info, walkthrough, snug }: { info: InfoKey } & PictureProps) {
   const Picture = PICTURES[info];
-  return <Picture walkthrough={walkthrough} tight={tight} />;
+  return <Picture walkthrough={walkthrough} snug={snug} />;
 }
 
 const styles = StyleSheet.create({
@@ -333,8 +333,8 @@ const styles = StyleSheet.create({
   // The walkthrough's matchup: the score in one box, two seed pairs side by side.
   scoreBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: space[4], paddingVertical: space[3] },
   pairBox: { flexGrow: 1, flexShrink: 1, minWidth: 100 },
-  matchRowTight: { minHeight: 26 },
-  scoreBoxTight: { paddingVertical: space[2] },
+  matchRowSnug: { minHeight: 26 },
+  scoreBoxSnug: { paddingVertical: space[2] },
   // A tier league with category slots says two lines over this picture, so its rows give the height back.
   tierRowTight: { paddingVertical: space[2] },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: space[3], borderRadius: radius.md, borderWidth: 1 },

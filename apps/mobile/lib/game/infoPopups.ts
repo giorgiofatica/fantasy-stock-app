@@ -203,6 +203,11 @@ export function squareIsTight(side: number): boolean {
   return side < 350;
 }
 
+/** Under 370 pt (390 and 393 pt phones: 358 and 361) Matchup 2 alone still ran over, by 17 pt: its score rows are shorter there. */
+export function squareIsSnug(side: number): boolean {
+  return side < 370;
+}
+
 /** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
 export function popupPagerHeight({ fixedSquare, fit, room }: { fixedSquare: boolean; fit: { height: number | null }; room: number }): number | null {
   return fixedSquare ? room : fit.height;
