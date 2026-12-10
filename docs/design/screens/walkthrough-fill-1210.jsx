@@ -11,7 +11,7 @@
 //   picture, the dots. The PICTURE takes all the height left (flex 1): its panel always reaches the dots, and each picture is
 //   drawn to fill a panel of 190-250 pt (rows 52 pt, gaps 10; see each kind below). One-line pages get the taller pictures.
 // - Words: his approved lines unchanged, word for word. Only picture labels change (listed on the board).
-// - His text size: the words grow, the card does not. The content scrolls inside under the floating x and fades, and the
+// - His phone measured at the DEFAULT size in his 2026-12-10 recording (the 10 pages are at it). The largest size: the words grow, the card does not. The content scrolls inside under the floating x and fades, and the
 //   picture keeps its natural height under the words (it no longer stretches).
 // Pages are the Equal stakes league's (the build's fixture); a Budget cap or Price tiers page uses the same frame.
 (function () {
@@ -32,7 +32,8 @@
     drop: 'Every slot full? Drop a stock. Its whole sale goes into the new one.',
     equal: 'Every pick is the same dollar amount, so a cheap stock counts as much as an expensive one.',
     time: "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.",
-    week: "Your week runs Monday's open to Friday's close. Best performance wins.",
+    // As his phone shows it (London; hours WS4 put the times in the phone's zone), from his 2026-12-10 recording.
+    week: 'Your week runs Mon 2:30 PM to Fri 9:00 PM GMT. Best performance wins.',
     match: 'Each week you play one team, and the bigger dollar gain wins. The best records make the playoffs.',
     sale: 'A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest.',
     sell: 'Sell any time the market’s open.',
@@ -59,7 +60,7 @@
       // One line of words, so three rows of the list it describes (was one row).
       case 'buy': return <>{[['AMGN', 'Amgen', '$187.20'], ['KO', 'Coca-Cola', '$62.14'], ['NVDA', 'NVIDIA', '$186.42']].map(([s, n, p], i) => <Row key={s} x={x} lead={plus} sym={s} name={n} right={<Num x={x}>{p}</Num>} faded={i > 0} />)}</>;
       case 'sell': return <>{[['AMGN', 'Amgen', '$187.20'], ['KO', 'Coca-Cola', '$62.14'], ['NVDA', 'NVIDIA', '$186.42']].map(([s, n, p], i) => <Row key={s} x={x} lead={minus} sym={s} name={n} right={<Num x={x}>{p}</Num>} faded={i > 0} />)}</>;
-      case 'claim': return <>{['AMGN', 'SHOP', 'KO'].map((s) => <Row key={s} x={x} lead={claimPlus} sym={s} right={<Muted x={x}>fills Mon 6:30 AM PT</Muted>} />)}</>;
+      case 'claim': return <>{['AMGN', 'SHOP', 'KO'].map((s) => <Row key={s} x={x} lead={claimPlus} sym={s} right={<Muted x={x}>fills Mon 2:30 PM GMT</Muted>} />)}</>;
       // The sale flows into the new stock: the drop first, an arrow, then the claim (was the claim above the drop).
       case 'drop': return <><Row x={x} lead={minus} sym="DIS" name="Walt Disney" right={<Num x={x}>$2,012.40</Num>} /><Down /><Row x={x} lead={claimPlus} sym="AMGN" name="Amgen" right={<Num x={x}>$2,012.40</Num>} /></>;
       // The sale, an arrow, the slot keeping its cash.
@@ -182,6 +183,7 @@
           </div>
         </header>
         <ul className="b-inv__notes">
+          <li><b>Shown at your phone’s text size</b> (the standard size, measured from your recording today), with one example at the largest size at the end.</li>
           <li><b>The card:</b> a square, {CARD.w} × {CARD.h} pt, in the middle of the screen. The same on every page, so nothing changes size when you swipe.</li>
           <li><b>Every page fills it:</b> the picture takes the space the words leave, so short pages get bigger pictures (three rows instead of one, taller day blocks) and long ones are drawn tighter (Matchup’s score and bracket). Nothing scrolls, and no page is mostly empty.</li>
           <li><b>Words:</b> your lines are unchanged. Only pictures changed, listed under each phone.</li>
@@ -195,9 +197,9 @@
         {row('Portfolio', { 0: 'Picture: the sale, an arrow, the slot keeping its cash (was no arrow, no amount).', 1: 'Picture: three stocks with − (was one).' })}
         <Sub>Draft</Sub>
         {row('Draft', { 0: 'Picture: as Stocks 4.', 1: 'Picture: a bigger clock, three in the queue (was two).' })}
-        <Sub>Your text size · Stocks 1 · Dark · the whole screen grey</Sub>
+        <Sub>The largest text size · Dark · the whole screen grey</Sub>
         <div className="b-concepts b-concepts--three">{[
-          fig('x', 'Stocks 1 · your text size', <Phone {...page('Stocks', 0, { x: AX5 })} label="Stocks page 1, largest text size" />, 'The card keeps its size; the words and picture scroll inside it.'),
+          fig('x', 'Stocks 1 · largest text size', <Phone {...page('Stocks', 0, { x: AX5 })} label="Stocks page 1, largest text size" />, 'The card keeps its size; the words and picture scroll inside it.'),
           fig('d', 'Matchup 2 · Dark', <Phone {...page('Matchup', 1, { t: 'dark' })} label="Matchup page 2, Dark" />),
           fig('g', 'Stocks 3 · grey', <Phone {...page('Stocks', 2, { grey: true })} label="Stocks page 3, greyscale" />),
         ]}</div>
