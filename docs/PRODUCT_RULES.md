@@ -1704,6 +1704,21 @@ building anything, and don't reopen a rule without him.
       Pacific phone would show no movement all Sunday night while a London phone, where
       it is already Monday, would; that breaks his rule that the screen follows the week
       window wherever the phone is. No new words.
+    - **Home and the stock sheet use the same official close** (2026-12-10, typed in the
+      Planner's chat; a rule asked in one sentence, no board). Asked: "on the longer
+      hours, should Home's "today" and "since the close" figures use the same official
+      closing price the stock sheet uses?" His word: "yes".
+      - Told to him with it: with a yes the two screens always agree to the cent, and it
+        needs one small app change before build 18 is cut; with a no, Home would work
+        from the chart's price history, one small exchange's close, and the same stock
+        could show slightly different gains on the two screens (1 to 22 cents apart on
+        the one day measured). The Planner recommended yes.
+      - For the build: the batch price read that Home makes carries each stock's two
+        most recent official closes, as the single read does
+        (`docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`, section 3). Which
+        feed supplies the official close is still open there (section 2).
+      - Nothing a manager sees changes in build 18: the figures stay hidden until the
+        longer hours are switched on.
   - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
     in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
     phones side by side and a third picture of what is the same in both, a rarely
