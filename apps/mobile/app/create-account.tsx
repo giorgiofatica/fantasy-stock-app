@@ -19,6 +19,7 @@ import { Field } from '@/components/shell/Field';
 import { FormMessage } from '@/components/shell/FormMessage';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
 import { SocialSignIn } from '@/components/shell/SocialSignIn';
+import { useCanOpenMail } from '@/components/shell/useCanOpenMail';
 import { isSignupsPausedError } from '@/lib/authErrors';
 import { fromAuthError, missingFields, viewOf, weakPasswordLocal, type FormErrorState } from '@/lib/auth/formError';
 import { PREFILL_EMAIL, PREFILL_PASSWORD } from '@/lib/auth/signupCapture';
@@ -61,6 +62,7 @@ export default function CreateAccountScreen() {
   const [paused, setPaused] = useState(false);
   const invite = usePendingInvite(); // the league named on "Check your email" when a link brought the person here
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const canOpenMail = useCanOpenMail(); // asked now, so "Check your email" opens with its buttons already decided
   const { reduced } = useMotion();
   const scrollRef = useRef<ScrollView>(null);
   const passwordRef = useRef<TextInput>(null);
@@ -86,6 +88,14 @@ export default function CreateAccountScreen() {
     return () => clearTimeout(t);
     // Mount-only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // DEV captures only: open "Check your email" as a successful sign-up would, with nothing sent. After a beat, as there,
+  // so the Mail answer above is already in.
+  useEffect(() => {
+    if (!CAPTURE.checkEmail) return;
+    const t = setTimeout(() => setSentTo(PREFILL_EMAIL), 600);
+    return () => clearTimeout(t);
   }, []);
 
   async function handleCreate() {
@@ -149,6 +159,7 @@ export default function CreateAccountScreen() {
       <ConfirmEmailSent
         email={sentTo}
         league={invite?.leagueName ?? null}
+        canOpenMail={canOpenMail}
         onResend={() => signUp(sentTo, password)}
         onBack={() => router.replace('/login')}
       />

@@ -21,7 +21,10 @@
         "applinks:fantasy-stock-app.vercel.app"
       ],
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": [
+          "message"
+        ]
       },
       "runtimeVersion": {
         "policy": "appVersion"

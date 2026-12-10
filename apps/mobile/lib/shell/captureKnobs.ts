@@ -12,6 +12,8 @@
  *                                          (the Season step's stills: a big league, each limit at its end)
  *   EXPO_PUBLIC_JOIN_AUTO=find|join        Join presses Find league (and then Join) by itself
  *   EXPO_PUBLIC_SIGNUP_PAUSED=1            Create account opens on the signups-paused refusal
+ *   EXPO_PUBLIC_CHECK_EMAIL=mail|nomail    Create account goes to "Check your email" by itself (nothing is sent), on a phone
+ *                                          that can / cannot open Mail (a simulator has no Mail app)
  *   EXPO_PUBLIC_USERNAME_PREFILL=<name>    the username picker starts with this typed in
  *   EXPO_PUBLIC_PUSH_ASK=1                 the notifications ask is due (a simulator has no push token)
  *   EXPO_PUBLIC_INVITE_FIXTURE=<state>     the signed-out invite arrival (found|solo|full|drafting|over|loading|not_found|unavailable)
@@ -32,6 +34,7 @@ export interface CaptureKnobs {
   create: CreateFixture | null;
   joinAuto: 'find' | 'join' | null;
   signupPaused: boolean;
+  checkEmail: 'mail' | 'nomail' | null;
   usernamePrefill: string | null;
   pushAsk: boolean;
   confirmed: 'chip' | 'notice' | null;
@@ -48,7 +51,7 @@ export interface CreateSeasonFixture {
   playoffTeams: number;
 }
 
-export const NO_KNOBS: CaptureKnobs = { onboardingCard: null, create: null, joinAuto: null, signupPaused: false, usernamePrefill: null, pushAsk: false, confirmed: null, invite: null, inviteWaiting: false, createSeason: null };
+export const NO_KNOBS: CaptureKnobs = { onboardingCard: null, create: null, joinAuto: null, signupPaused: false, checkEmail: null, usernamePrefill: null, pushAsk: false, confirmed: null, invite: null, inviteWaiting: false, createSeason: null };
 
 /** "16,15,16": a size create offers, at least one round robin of weeks, 2..size playoff teams. Anything else is ignored. */
 export function parseCreateSeason(raw: string | undefined): CreateSeasonFixture | null {
@@ -64,6 +67,7 @@ export interface CaptureEnv {
   create?: string;
   joinAuto?: string;
   signupPaused?: string;
+  checkEmail?: string;
   usernamePrefill?: string;
   pushAsk?: string;
   confirmed?: string;
@@ -84,6 +88,7 @@ export function parseCaptureKnobs(isDev: boolean, env: CaptureEnv): CaptureKnobs
     create,
     joinAuto,
     signupPaused: env.signupPaused === '1',
+    checkEmail: env.checkEmail === 'mail' || env.checkEmail === 'nomail' ? env.checkEmail : null,
     usernamePrefill: prefill,
     pushAsk: env.pushAsk === '1',
     invite: (INVITE_FIXTURES as readonly string[]).includes(env.invite ?? '') ? (env.invite as InviteFixtureKind) : null,
