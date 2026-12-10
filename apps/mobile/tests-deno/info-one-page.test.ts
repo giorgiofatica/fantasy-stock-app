@@ -30,6 +30,7 @@ const infoPages = () => {
 Deno.test('one page: the line and then the picture, together, with its spoken description', () => {
   const page = infoPages();
   assertEquals((page.match(/key="/g) ?? []).length, 1, 'one page, not two');
+  assert(page.includes('<View key="one" style={[styles.pageStack, tight && styles.pageStackTight]}>'), 'a narrow phone tightens it, as a walkthrough page');
   const line = page.indexOf('{INFO_POPUPS[spec.info].line}');
   const art = page.indexOf('<InfoPicture info={spec.info} snug={snug} />');
   assert(line > 0 && art > line, 'the line, then the picture under it');
