@@ -396,6 +396,7 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-walkthrough-size', 'The walkthrough card’s one size', () => window.KSWtSize],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -656,6 +657,7 @@
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
+          {window.KSWtSize ? <window.KSWtSize /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}
