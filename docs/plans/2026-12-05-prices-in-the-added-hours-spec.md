@@ -144,7 +144,7 @@ prices.
 
 `quote` (batch) adds `states: { SYM: state }` and `as_of: { SYM: iso }` beside `prices`.
 
-**PROPOSED, NOT DECIDED (the Orchestrator's worker, 2026-12-09; for the Planner and Giorgio): `quote` (batch) also adds
+**DECIDED 2026-12-10 (proposed by the Orchestrator's worker on 2026-12-09; Giorgio: "yes"): `quote` (batch) also adds
 `closes: { SYM: [{ date, close }, ...] }`**, the same two-newest-first official closes the single `quote` returns, by the same
 rule (picked by date from daily bars, never the supplier's "previous daily bar"). Why: the paragraph below says Home works
 "today" and "since the close" out from `closes` and `price`, but the batch read, which is the one Home makes, would not carry
@@ -160,6 +160,17 @@ out from the same official close the stock sheet shows (the batch `quote` carrie
 is one small exchange's close and can differ by a few cents?"* It rides on the open question of section 2, which feed's daily
 bar is the official close (`delayed_sip` is the candidate). **It is a contract change, and section 3 is the contract the app's
 build 18 is built to: if he says yes, it must be in the app before build 18 is submitted, or it means another build.**
+
+**His answer (2026-12-10, the Planner's chat; PRODUCT_RULES, Trading, holds his word):** asked "on the longer hours, should
+Home's "today" and "since the close" figures use the same official closing price the stock sheet uses?", he said "yes". So:
+
+- The batch `closes` above is part of this contract. Build 18's app reads it: when a batch reply carries `closes` for a
+  symbol, Home works "today" and "since the close" out from them; when it does not (every server before the server work
+  ships), Home does as it does today. A reply that carries `closes` for some symbols and not others is handled a symbol at a
+  time, never by whether any symbol has them.
+- `historical-bars` stays the chart's source and is no longer where Home's two figures get their closes once `closes` is sent.
+- Still open, and unchanged by this: which feed's daily bar is the official close (section 2; `delayed_sip` is the candidate).
+  Whichever it is, the single and the batch `quote` read it by the same rule, so the two screens cannot differ.
 
 - `waiting` always carries a price (the last real trade) and its time. A stock with no
   trade at all inside the look-back answers `no_price` as today.
