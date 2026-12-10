@@ -116,8 +116,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/FinishedWeek.tsx:81` | LoadFailure | onRetry | `finalLines.retry` | prop finalLines.retry |  |
 | `components/game/InfoPopup.tsx:82` | Pressable | onPress | `inline: () => onOpen(info)` | fn onOpen |  |
 | `components/game/InfoPopup.tsx:146` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/game/InfoPopup.tsx:342` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/game/InfoPopup.tsx:400` | Pressable | onPress | `inline: () => onTurn(n)` | fn onTurn |  |
+| `components/game/InfoPopup.tsx:345` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/game/InfoPopup.tsx:403` | Pressable | onPress | `inline: () => onTurn(n)` | fn onTurn |  |
 | `components/game/LeagueRenewal.tsx:47` | Button | onPress | `inline: () => setRetry((n) => n + 1)` | state setRetry |  |
 | `components/game/LeaveLeagueSheets.tsx:29` | Pressable | onPress | `inline: view.enabled ? onPress : undefined` | fn onPress (conditional) | `!view.enabled` |
 | `components/game/LeaveLeagueSheets.tsx:67` | Button | onPress | `onLeave` | prop onLeave (the caller's) | `busy` |

@@ -193,7 +193,10 @@ Deno.test('title: one title, drawn above the pages or at the top of each page, n
   const src = popup();
   assert(src.includes('const titleScrolls = titleScrollsWithPage({ fixedSquare, fontScale });'));
   assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'written once');
-  assert(/\{titleScrolls \? null : \(\s*<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}/.test(src), 'no pinned band when it scrolls');
+  // No pinned band when it scrolls, only the rim's own row: the card draws its rim UNDER its children, and on the first
+  // re-shoot the top fade, starting at the card's very top, erased the rim there.
+  assert(/\{titleScrolls \? \(\s*<View style=\{styles\.rimRow\} onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\} \/>\s*\) : \(\s*<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}/.test(src), 'a rim row or the header, never both');
+  assert(/rimRow: \{\s*height: RIM_WIDTH,\s*\}/.test(src));
   const pageAt = src.indexOf('style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}');
   const inPage = src.indexOf('{titleScrolls ? <View style={styles.titleInPage}>{heading}</View> : null}');
   assert(pageAt > 0 && inPage > pageAt && inPage < src.indexOf('{content}', pageAt), 'inside the measured page, above its words');

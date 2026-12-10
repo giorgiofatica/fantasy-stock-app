@@ -272,8 +272,11 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
     >
       {/* The pinned header: the title, outside every page. It has NO fill of its own (DL re-gate on #667): the card is already the
           surface, the pager clips below the header, and an opaque fill here painted over the card's hairline rim along the title
-          row. Not drawn when the title is part of each page (titleScrolls). */}
-      {titleScrolls ? null : (
+          row. When the title is part of each page (titleScrolls) all that stays above them is the rim's own row: the card draws its
+          rim UNDER its children, so a page or its fade starting at the very top would paint over it. */}
+      {titleScrolls ? (
+        <View style={styles.rimRow} onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))} />
+      ) : (
         <View
           style={[styles.header, fixedSquare && styles.headerSquare]}
           onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
@@ -463,6 +466,9 @@ const styles = StyleSheet.create({
   },
   fadeBottom: {
     bottom: 0,
+  },
+  rimRow: {
+    height: RIM_WIDTH,
   },
   // The title at the top of a page: the space the pinned header gave it (the page already has the sides).
   titleInPage: {
