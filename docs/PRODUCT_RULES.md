@@ -3276,6 +3276,23 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       large text size scrolls inside it; the card never grows. No earlier rule sets a size
       for these pop-ups. The rule of 2026-11-12 still holds inside the card: no hard line
       slices the content as it scrolls under the title and the ×.
+    - **Every page fills the card about evenly; neither way of sizing it was picked**
+      (2026-12-10, typed in the Orchestrator's chat on the Design Lead's board
+      `#call-walkthrough-size`, relayed to the Planner and checked against that chat's
+      transcript): "there shouldnt be weird white space. we need to design and fit these
+      cards so all of take up roughly the same amount of space on the card. the second card
+      is basically all white space, cant happen"
+      - The board showed two ways to size the one card. A: a third of the screen's height,
+        with long pages scrolling. B: full width and as tall as the tallest page, with short
+        pages mostly white. He took neither.
+      - The rule: the one fixed, more square card stands, and each page's words and picture
+        are designed to fit it, so every page takes up about the same share of the card. No
+        page is mostly empty. (The Orchestrator's reading, which the Planner shares: at the
+        ordinary text size no page scrolls either.)
+      - Still the Planner's reading from above: at a large text size a page that cannot fit
+        scrolls inside the card.
+      - If fitting a page means cutting or changing words, that is new copy and goes to him
+        to approve. The Design Lead's next board is `#call-walkthrough-fill`.
     - Not covered by his words, and asked of him: whether the "i" pop-ups beside a choice
       (Create league and League settings), which are the same pop-up, take the same card.
       Until he answers they stay as they are.
