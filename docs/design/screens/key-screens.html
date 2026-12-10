@@ -21308,12 +21308,31 @@ window.KS_REFS = {
           <span className="dr-num" style={{ width: sz(84, x, 1.6), height: sz(84, x, 1.6), flex: 'none', borderRadius: 99, boxShadow: 'inset 0 0 0 5px var(--c-loss-fill)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: sz(20, x, 1.6), color: 'var(--c-text)' }}>0:00</span>
           <div style={{ flex: 1, display: 'grid', gap: 10 }}>{['NVDA', 'AMD', 'AMGN'].map((s, i) => <Row key={s} x={x} h={44} lead={<Dot x={x} d={24} c="var(--c-inset)" ink="var(--c-text)" ch={i + 1} />} sym={s} faded={i > 0} />)}</div>
         </div>);
-      // Taller day blocks; the line under them runs from Monday's open to Friday's close.
-      case 'week': return (
-        <div style={{ display: 'grid', gridTemplateRows: '1fr auto', gap: 8, flex: 1 }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>{[0, 1, 2, 3, 4].map((d) => <div key={d} style={{ borderRadius: 10, background: 'var(--c-accent)', opacity: 0.55 + d * 0.11, minHeight: sz(110, x, 1.6) }} />)}</div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, textAlign: 'center' }}>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <b key={d} style={{ fontSize: sz(13, x, 1.6), color: 'var(--c-text)' }}>{d}</b>)}</div>
-        </div>);
+      // The week as a race (his "i dont get why the matchup card is the bars like that", 12-10): the week's five days as the
+      // pitch, both lines start together at Monday's open and run to the chequered line at Friday's close; yours ends higher
+      // and wins (W). The same marks as the intro cards he picked (#call-intro-cards B). No bars, nothing that reads as data.
+      case 'week': {
+        const VW = 322, VH = 176, X0 = 4, X1 = 300, Y0 = 84, PH = VH - 24;
+        const col = (X1 - X0) / 5;
+        const you = `M${X0} ${Y0} C ${X0 + 40} ${Y0 - 4}, ${X0 + 60} ${Y0 + 18}, ${X0 + 100} ${Y0 + 6} S ${X0 + 160} ${Y0 - 30}, ${X0 + 200} ${Y0 - 26} S ${X1 - 40} ${Y0 - 52}, ${X1} ${Y0 - 58}`;
+        const opp = `M${X0} ${Y0} C ${X0 + 40} ${Y0 + 6}, ${X0 + 70} ${Y0 - 14}, ${X0 + 110} ${Y0 - 6} S ${X0 + 170} ${Y0 + 22}, ${X0 + 210} ${Y0 + 16} S ${X1 - 30} ${Y0 + 30}, ${X1} ${Y0 + 34}`;
+        const chq = [];
+        for (let r = 0; r < PH / 8; r++) for (let c = 0; c < 2; c++) if ((r + c) % 2 === 0) chq.push(<rect key={`${r}-${c}`} x={X1 - 4 + c * 4} y={r * 8} width={4} height={8} fill="var(--c-text)" />);
+        const disc = (cx, cy, fill, ink, ch, ring) => <g><circle cx={cx} cy={cy} r={13} fill={fill} stroke={ring} strokeWidth={2.5} /><text x={cx} y={cy + 4} textAnchor="middle" fontSize={10} fontWeight={800} fill={ink}>{ch}</text></g>;
+        return (
+          <div style={{ display: 'grid', flex: 1, minHeight: 0 }}>
+            <svg viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid meet" style={{ width: '100%', height: '100%', minHeight: sz(130, x, 1.6), overflow: 'visible' }} aria-hidden="true">
+              {[0, 1, 2, 3, 4].map((d) => <rect key={d} x={X0 + d * col} y={0} width={col} height={PH} fill={d % 2 ? 'var(--c-surface)' : 'transparent'} opacity={0.7} />)}
+              {chq}
+              <path d={opp} fill="none" stroke="var(--c-text-2)" strokeWidth={2.5} strokeLinecap="round" />
+              <path d={you} fill="none" stroke="var(--c-you)" strokeWidth={4} strokeLinecap="round" />
+              {disc(X1, Y0 + 34, 'var(--c-surface)', 'var(--c-text)', 'MR', 'var(--c-text-2)')}
+              {disc(X1, Y0 - 58, 'var(--c-you)', '#fff', 'RB', 'var(--c-surface)')}
+              <g><circle cx={X1 + 14} cy={Y0 - 72} r={9} fill="var(--c-gain)" /><text x={X1 + 14} y={Y0 - 68.5} textAnchor="middle" fontSize={10} fontWeight={800} fill="#fff">W</text></g>
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d, i) => <text key={d} x={X0 + (i + 0.5) * col} y={VH - 4} textAnchor="middle" fontSize={13} fontWeight={700} fill="var(--c-text)">{d}</text>)}
+            </svg>
+          </div>);
+      }
       // Condensed: one score row each, and the bracket as one row of two seed pairs into the final.
       default: {
         const score = (ch, c, ink, who, amt, tone, w) => <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Dot x={x} d={28} c={c} ink={ink} ch={ch} /><b style={{ color: 'var(--c-text)', fontSize: sz(15, x, 1.6) }}>{who}</b><span style={{ flex: 1 }} /><Num x={x} tone={tone}>{amt}</Num><b style={{ width: 20, textAlign: 'right', color: 'var(--c-text)', fontSize: sz(13, x, 1.6) }}>{w}</b></div>;
@@ -21425,7 +21444,7 @@ window.KS_REFS = {
         <Sub>Stocks</Sub>
         {row('Stocks', { 0: 'Picture: three stocks with + (was one).', 1: 'Picture: three claims (was two).', 2: 'Picture: the stock you drop, an arrow, the one it pays for (was the other way up, no arrow).', 3: 'Picture: as today, the bars a little taller.' })}
         <Sub>Matchup</Sub>
-        {row('Matchup', { 0: 'Picture: taller day blocks.', 1: 'Picture, drawn tighter: the score in one box, the bracket in one row. Its two small headings, “WEEK 3” and “AFTER THE REGULAR SEASON”, are cut.' })}
+        {row('Matchup', { 0: 'Picture: your week as a race. Both lines start at Monday’s open and run to the chequered line at Friday’s close; yours finishes higher and wins (W), as on the intro cards. No new words.', 1: 'Picture, drawn tighter: the score in one box, the bracket in one row. Its two small headings, “WEEK 3” and “AFTER THE REGULAR SEASON”, are cut.' })}
         <Sub>Portfolio</Sub>
         {row('Portfolio', { 0: 'Picture: the sale, an arrow, the slot keeping its cash (was no arrow, no amount).', 1: 'Picture: three stocks with − (was one).' })}
         <Sub>Draft</Sub>
@@ -21435,6 +21454,8 @@ window.KS_REFS = {
           fig('x', 'Stocks 1 · largest text size', <Phone {...page('Stocks', 0, { x: AX5 })} label="Stocks page 1, largest text size" />, 'The card keeps its size; the words and picture scroll inside it.'),
           fig('d', 'Matchup 2 · Dark', <Phone {...page('Matchup', 1, { t: 'dark' })} label="Matchup page 2, Dark" />),
           fig('g', 'Stocks 3 · grey', <Phone {...page('Stocks', 2, { grey: true })} label="Stocks page 3, greyscale" />),
+          fig('m1d', 'Matchup 1 · Dark', <Phone {...page('Matchup', 0, { t: 'dark' })} label="Matchup page 1, Dark" />),
+          fig('m1g', 'Matchup 1 · grey', <Phone {...page('Matchup', 0, { grey: true })} label="Matchup page 1, greyscale" />),
         ]}</div>
       </section>
     );
