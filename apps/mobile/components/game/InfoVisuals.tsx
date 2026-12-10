@@ -28,6 +28,9 @@ import {
 
 /** The picture's labels stop here (the board's VIS). */
 const VIS = 1.4;
+/** The Budget cap bar: the white gap after a segment, and the colour every held stock shows however cheap it is. */
+const SEGMENT_GAP = 2;
+const SEGMENT_MIN = 3;
 
 type VProps = { children: ReactNode; variant?: 'body' | 'callout' | 'caption' | 'tag' | 'ticker.tile' } & Omit<React.ComponentProps<typeof Text>, 'variant' | 'maxFontSizeMultiplier'>;
 
@@ -177,7 +180,7 @@ function CapPicture() {
       </View>
       <View style={[styles.capBar, { backgroundColor: colors.track, borderColor: colors.border }]}>
         {tickers.map((t, i) => (
-          <View key={t} style={{ width: `${(EXAMPLE_PRICES[t] / EXAMPLE_CAP) * 100}%`, backgroundColor: tone[i], borderRightWidth: 2, borderRightColor: colors.surface }} />
+          <View key={t} style={{ width: `${(EXAMPLE_PRICES[t] / EXAMPLE_CAP) * 100}%`, minWidth: SEGMENT_MIN + SEGMENT_GAP, backgroundColor: tone[i], borderRightWidth: SEGMENT_GAP, borderRightColor: colors.surface }} />
         ))}
       </View>
       <View style={styles.legend}>
@@ -229,6 +232,17 @@ function PlayoffsPicture() {
   // The round labels are the same `tag` as every other picture's (Week 3, Round 1, On/Off). A tag is uppercase and tracked, and "SEMIFINALS"
   // broke inside itself in an equal third at Large, so: Semifinals gets the wider share (Final, one word of five letters, the narrower), and
   // the label is one line that shrinks to fit rather than ever breaking inside a word (the stacked layout below has the whole width).
+  // Each first-round match with the bye that waits for its winner. Stacked, one such pair to a row; in columns, one under another.
+  const wildCard = [
+    [
+      <Tile key="bye1"><Strong variant="caption">{keepDots('1 · bye')}</Strong></Tile>,
+      <Pair key="45" a={['4', 'Elena M.']} b={['5', 'Sara T.']} />,
+    ],
+    [
+      <Tile key="bye2"><Strong variant="caption">{keepDots('2 · bye')}</Strong></Tile>,
+      <Pair key="36" a={['3', 'Marco R.']} b={['6', 'Dario N.']} />,
+    ],
+  ];
   const col = (label: string, items: ReactNode, weight = 1) => (
     <View style={stacked ? styles.bracketColStacked : [styles.bracketCol, { flex: weight }]} key={label}>
       <V variant="tag" tone="secondary" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{label}</V>
@@ -237,14 +251,7 @@ function PlayoffsPicture() {
   );
   return (
     <View style={stacked ? styles.bracketStacked : styles.bracket}>
-      {col('Wild card', (
-        <>
-          <Tile><Strong variant="caption">{keepDots('1 · bye')}</Strong></Tile>
-          <Pair a={['4', 'Elena M.']} b={['5', 'Sara T.']} />
-          <Tile><Strong variant="caption">{keepDots('2 · bye')}</Strong></Tile>
-          <Pair a={['3', 'Marco R.']} b={['6', 'Dario N.']} />
-        </>
-      ))}
+      {col('Wild card', stacked ? wildCard.map((match, i) => <View key={i} style={styles.byeRow}>{match}</View>) : wildCard.flat())}
       {col('Semifinals', (
         <>
           <Pair a={['1', 'You']} b="4 or 5" />
@@ -347,6 +354,7 @@ const styles = StyleSheet.create({
   bracketStacked: { gap: space[4] },
   bracketColStacked: { gap: 6 },
   bracketTilesStacked: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  byeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, width: '100%' },
   dashed: { flexGrow: 1, justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed', borderRadius: radius.lg, padding: 10, gap: space[3] },
   draftableInner: { borderRadius: radius.md, padding: 10, gap: space[3] },
   // A card under 370 pt: at 375 pt wide the tag and the grey chips each wrapped by a few points.

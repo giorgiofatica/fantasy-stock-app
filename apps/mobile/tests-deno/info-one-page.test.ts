@@ -131,6 +131,28 @@ Deno.test('narrow phone: Non-draftable gives padding back, so its tag and its ch
   assert(/dashedSnug: \{ padding: space\[3\] \}/.test(pics()) && /draftableInnerSnug: \{ padding: space\[3\] \}/.test(pics()));
 });
 
+// Design Lead, 2026-12-10: F at 0.4% of the cap had no segment at all, so the key listed a stock the bar did not show.
+Deno.test('cap bar: every held stock shows 3 pt of colour beside its 2 pt white gap, and no other segment shrinks for it', () => {
+  const cap = picture('CapPicture');
+  assert(cap.includes('width: `${(EXAMPLE_PRICES[t] / EXAMPLE_CAP) * 100}%`, minWidth: SEGMENT_MIN + SEGMENT_GAP,'));
+  assert(cap.includes('borderRightWidth: SEGMENT_GAP,'));
+  assert(pics().includes('const SEGMENT_MIN = 3;') && pics().includes('const SEGMENT_GAP = 2;'));
+  // React Native does not shrink a child unless asked: the extra room comes out of the empty track alone.
+  assertFalse(/flexShrink|flexBasis: 0|flex: /.test(cap));
+});
+
+// Design Lead, 2026-12-10: stacked, the wild card's four tiles wrapped three and one, and the last pairing sat alone.
+Deno.test('playoffs stacked: each bye sits beside the match whose winner it meets', () => {
+  const p = picture('PlayoffsPicture');
+  const from = p.indexOf('const wildCard = [');
+  assert(from > 0);
+  const list = p.slice(from, p.indexOf('const col', from) > from ? p.indexOf('const col', from) : p.indexOf('return (', from));
+  const at = ['1 · bye', 'Elena M.', '2 · bye', 'Marco R.'].map((w) => list.indexOf(w));
+  assert(at.every((i) => i > 0) && at.join() === [...at].sort((a, b) => a - b).join(), `order: ${at}`);
+  assert(p.includes("{col('Wild card', stacked ? wildCard.map((match, i) => <View key={i} style={styles.byeRow}>{match}</View>) : wildCard.flat())}"));
+  assert(/byeRow: \{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, width: '100%' \}/.test(pics()));
+});
+
 Deno.test('the DEV capture knob names a popup only: there is no page to pick any more', () => {
   assertEquals(parseInfoFixture(true, 'matchup'), { info: 'matchup' });
   assertEquals(parseInfoFixture(true, 'matchup:2'), null);
