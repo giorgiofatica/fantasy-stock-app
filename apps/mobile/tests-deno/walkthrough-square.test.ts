@@ -158,3 +158,11 @@ Deno.test('popup source: the title, the x and the dots are outside the scrolling
   assertFalse(/info-close|variant="title"|<PageDots/.test(inside), 'nothing pinned is inside the pager');
   assertFalse(/numberOfLines|ellipsizeMode/.test(src), 'no words are cut with "…"');
 });
+
+Deno.test('claim picture: the fill time wraps inside its row on the narrower card, never cut and never split mid-time', () => {
+  const src = code(SOURCES['components/game/WalkthroughVisuals.tsx']);
+  const fills = src.slice(src.indexOf('function ClaimFills'), src.indexOf('export function WalkthroughPictureView'));
+  assert(fills.includes('style={styles.fills}') && /fills: \{ flexShrink: 1, textAlign: 'right' \}/.test(src), 'it may shrink and wrap');
+  assertFalse(/numberOfLines|ellipsizeMode/.test(fills), 'one forced line would run past the row or end in "…"');
+  assert(fills.includes('{keepTime(`fills ${opens}`)}'), 'the clock time stays whole');
+});

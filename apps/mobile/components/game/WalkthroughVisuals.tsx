@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { radius, space } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
+import { keepTime } from '@/lib/game/keepDots';
 import type { HiddenPicture } from '@/lib/game/walkthroughs';
 import { weekPictureDays } from '@/lib/game/weekPicture';
 import { useLeagueContext } from '@/lib/LeagueContext';
@@ -84,8 +85,9 @@ function ClaimFills() {
   const opens = marketOpensLabel(nextOpening(serverNow(market), marketCalendar), zone);
   if (!opens) return null;
   return (
-    <Text variant="caption" tone="secondary" maxFontSizeMultiplier={VIS} numberOfLines={1}>
-      fills {opens}
+    // On the square card the row can be too narrow for it: it wraps (never past the row, never "…"), and the time stays whole.
+    <Text variant="caption" tone="secondary" maxFontSizeMultiplier={VIS} style={styles.fills}>
+      {keepTime(`fills ${opens}`)}
     </Text>
   );
 }
@@ -189,6 +191,7 @@ const styles = StyleSheet.create({
   },
   faded: { opacity: 0.5 },
   grow: { flex: 1 },
+  fills: { flexShrink: 1, textAlign: 'right' },
   bold: { fontWeight: '700' },
   dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   dotGlyph: { fontWeight: '800' },
