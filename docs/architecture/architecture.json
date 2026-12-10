@@ -2,34 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "1fdc1a4c77a52ab8e1033019f7c24ffb8cac6b1c",
-    "commitShort": "1fdc1a4c",
+    "commit": "917edd6f88912045836c2f93544bb09704150f23",
+    "commitShort": "917edd6f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/home-official-closes",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/buildHomeViewModel.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/sinceClose.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/useHomeLeague.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/quoteState.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/home-official-closes.test.ts"
-      }
-    ],
-    "timestamp": "2026-12-10T09:47:31Z",
+    "branch": "orch/official-closes",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-10T09:48:46Z",
     "sourceHash": "sha256:7878e8659fc751cb1918341bb8954eceb778aa8136b8ed794e333b3633ea2ebf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
