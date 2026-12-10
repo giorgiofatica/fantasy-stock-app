@@ -1,6 +1,6 @@
 # Onboarding: finish and feel
 
-Status: Approved (Giorgio, 2026-11-25: "approved both"). Not built.
+Status: Approved (Giorgio, 2026-11-25: "approved both"). Not built. **[SINCE 2026-12-09: partly built, in no build: #709 (workstream 2, without the "Open Mail" button) and #711 (Part 4's cards). I have not checked the other workstreams against the code.]**
 Planner, 2026-11-25. Builds on [`2026-10-14-onboarding.md`](2026-10-14-onboarding.md), which
 stays the plan for what onboarding does. This one is about how quick it is and how it feels.
 
