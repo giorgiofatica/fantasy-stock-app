@@ -79,7 +79,8 @@ export function raceGeometry(width: number, height: number): RaceGeometry {
     youEnd,
     oppEnd,
     discR: DISC_R,
-    badge: { x: finishX + 14, y: youEnd.y - 14, r: BADGE_R },
+    // Clamped so the W is never clipped at the top of a short panel (at RACE_MIN_HEIGHT the end sits near y 22).
+    badge: { x: finishX + 14, y: Math.max(BADGE_R, youEnd.y - 14), r: BADGE_R },
     flags,
   };
 }
