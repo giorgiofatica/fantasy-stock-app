@@ -3293,6 +3293,44 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         scrolls inside the card.
       - If fitting a page means cutting or changing words, that is new copy and goes to him
         to approve. The Design Lead's next board is `#call-walkthrough-fill`.
+    - **The redrawn pages, approved; Matchup's two small headings go** (2026-12-10, typed in
+      the Orchestrator's chat on the Design Lead's board `#call-walkthrough-fill`, at
+      `design/board-fixes-1209` @ `7275efc2`; relayed to the Planner and checked against
+      that chat's transcript). Asked "Yes or no to the whole board, and is it OK to drop the
+      two small headings on Matchup page 2 ('WEEK 3' and 'AFTER THE REGULAR SEASON')?", he
+      answered: "yes, ok to drop the headings"
+      - Before that yes, on the board's first drawing, he had said: "almost good, i dont
+        get why the matchup card is the bars like that. dooesnt make sense to me". The
+        Design Lead redrew that one picture and showed the board again; the yes is to the
+        redrawn board.
+      - **The card:** a square, 370 by 370 pt on his phone (the screen's width less 16 pt
+        each side, and as tall as it is wide), in the middle of the screen, the same on
+        every page of all four walkthroughs.
+      - **Every page fills it:** the picture takes the room the words leave, down to the
+        dots. Nothing scrolls at the ordinary text size. At the largest size the words
+        grow and the card does not: the content scrolls inside it.
+      - **Matchup page 1 is the week as a race, not day bars:** two lines start at
+        Monday's open and run to a chequered line at Friday's close; yours finishes higher
+        and carries the "W", as on the intro cards. No new words.
+      - **Matchup page 2 is drawn tighter:** the score in one box and the bracket in one
+        row. Its two small headings, "WEEK 3" and "AFTER THE REGULAR SEASON", are cut, by
+        his word.
+      - **The other pictures, as listed on the board:** Stocks page 1 three stocks with "+"
+        (was one); page 2 three claims (was two); page 3 the stock dropped, an arrow, the
+        one it pays for; page 4 as before with taller bars. Portfolio page 1 the sale, an
+        arrow, the slot keeping its cash; page 2 three stocks with "−" (was one). Draft
+        page 1 as Stocks page 4; page 2 a bigger clock and three in the queue (was two).
+      - **Words:** every approved line is unchanged. Only pictures changed.
+      - **What this replaces:** the day-by-day week picture on Matchup page 1 (approved
+        2026-12-01), and with it the two rulings above about that picture: the shorter
+        "Sun" piece on the longer hours (2026-12-08, B) and the four columns of a week
+        that starts on Tuesday. The line over the picture, "Your week runs …", is
+        untouched and still prints the week's real first and last times.
+      - The Planner's note, for the Design Lead: the board says the two lines run from
+        Monday's open to Friday's close. If the built picture names a day, the first day
+        named must be the one the line above it names (his reason on 2026-12-08: "B since
+        it opens on sunday"); a picture that names no day has nothing to get wrong.
+      - Not on this board: the "i" pop-ups beside a choice (below).
     - **The "i" pop-ups beside a choice take the same card** (2026-12-10, typed in the
       Planner's chat). His words above covered only the walkthroughs, so he was asked:
       "should the "i" pop-ups beside a choice in Create league and League settings take the
