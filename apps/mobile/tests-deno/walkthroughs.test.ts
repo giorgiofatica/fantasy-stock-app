@@ -575,7 +575,7 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   assertFalse(/\bbottom:\s*Math\.max/.test(src), 'the large-text branch no longer pins the card to the bottom');
   assertFalse(src.includes('pagerFill'), 'the pager never fills the card');
   assert(/maxHeight:\s*maxCard/.test(src), 'the card is capped to the room instead');
-  assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
+  assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version, week?.text)'));
@@ -608,7 +608,7 @@ Deno.test('popup header: the title and the x are the card\'s pinned header, with
   assertFalse(/\{head\}/.test(src), 'no page repeats a title (the old per-page head is gone)');
   // The header has NO fill: the card is already the surface, the pager clips below the header, and an opaque fill on the header painted
   // over the card's 1 px hairline rim along the title row (DL re-gate on #667, Light and Dark). It is measured so the pager gets what it leaves.
-  assert(/<View\s*style=\{styles\.header\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}\s*testID="info-header"/.test(src), 'the header is styles.header alone, measured');
+  assert(/<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}\s*testID="info-header"/.test(src), 'the header is styles.header (tightened on the square card), measured');
   const headerOpen = src.lastIndexOf('<View', headerAt);
   const headerTag = src.slice(headerOpen, src.indexOf('>', headerAt));
   assertFalse(/backgroundColor|colors\.surface|colors\.inset/.test(headerTag), 'no fill on the header: an opaque one hides the card\'s rim');

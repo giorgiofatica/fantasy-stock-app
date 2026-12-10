@@ -166,6 +166,54 @@ export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; 
   return maxCard - header - dotsRow;
 }
 
+// ── The square card (walkthroughs) ───────────────────────────────────────────────────────────
+/**
+ * Giorgio, 2026-12-10, from his build 18 recording: "the intro cards look weird when you swipe and the size changes. we should
+ * have it be one consistent square pop up and not shift ssizes. i want the cards to be more square and take up the middle third
+ * of the screen". So a walkthrough's card is sized from the SCREEN alone: never from a page, a text size or which walkthrough
+ * it is. What does not fit scrolls inside it, softly (scrollFades).
+ *
+ * This is the ONE switch. The "i" pop-ups share the card and are not in scope yet (the Planner is asking him): to opt them in,
+ * return true here.
+ */
+export function usesFixedSquare(kind: 'info' | 'walkthrough'): boolean {
+  return kind === 'walkthrough';
+}
+
+/** The card's height as a share of the screen's. */
+export const SQUARE_SHARE = 1 / 3;
+/** Width over height: "more square", and a little wider than tall so the lines wrap less. */
+export const SQUARE_WIDEN = 1.1;
+
+/** The square card's box: a third of the screen tall, near square (held inside the side margins), centred. */
+export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth: number; screenHeight: number; gutter: number }): {
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+} {
+  const height = Math.round(screenHeight * SQUARE_SHARE);
+  const width = Math.min(screenWidth - gutter * 2, Math.round(height * SQUARE_WIDEN));
+  return { width, height, top: Math.round((screenHeight - height) / 2), left: Math.round((screenWidth - width) / 2) };
+}
+
+/** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
+export function popupPagerHeight({ fixedSquare, fit, room }: { fixedSquare: boolean; fit: { height: number | null }; room: number }): number | null {
+  return fixedSquare ? room : fit.height;
+}
+
+/**
+ * Which edges of the square card's page are soft (PRODUCT_RULES 2026-11-12, "A sheet's top must not be a stuck block that cuts
+ * text": no hard line slices content as it passes under the title and the x). The top fades once the page is scrolled; the bottom
+ * fades while there is more below. A page that fits has neither, so nothing on it is dimmed. No picture is shrunk to avoid the
+ * scroll: their labels are 11 to 13 pt, and 11 pt is the floor.
+ */
+export function scrollFades({ offset, pageHeight, room }: { offset: number | undefined; pageHeight: number | undefined; room: number }): { top: boolean; bottom: boolean } {
+  if (!popupFit({ pageHeight, available: room }).scrolls) return { top: false, bottom: false };
+  const y = Number.isFinite(offset) ? (offset as number) : 0;
+  return { top: y > 1, bottom: y + room < (pageHeight as number) - 1 };
+}
+
 /** The page dots' VoiceOver label: "Page 1 of 2" (a swipe up or down turns the page). */
 export function pageLabel(page: number, total: number = PAGES): string {
   return `Page ${page} of ${total}`;
