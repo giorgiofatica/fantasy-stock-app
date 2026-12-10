@@ -1,12 +1,10 @@
 /**
- * The "i" popups (UX rule 13; PRODUCT_RULES, "Optional context for a choice we defined", "The 'i'
- * popup has two pages", "No button in the 'i' popup: just the dots", "The 'i' popup lines,
- * approved as written"). Pure, so tests-deno pins every word and every rule about which option
- * gets one. Spec: the Design Lead's board, docs/design/screens/info-i.jsx (POPS).
+ * The "i" popups (UX rule 13; PRODUCT_RULES, "Optional context for a choice we defined", "An 'i' popup beside a choice is one
+ * page", "The 'i' popup lines, approved as written"). Pure, so tests-deno pins every word and every rule about which option
+ * gets one. Spec: the Design Lead's board, docs/design/screens/info-fill-1210.jsx.
  *
- *   Page 1: the option's name and its one line. Page 2: the name and a picture. Two dots under the
- *   card are the page control (tap to turn, "Page 1 of 2" to VoiceOver); a swipe turns the page.
- *   No "See an example", no "Back". The x closes from either page; it always opens on page 1.
+ *   ONE page (Giorgio, 2026-12-10, "A"): the option's name, its one line, then its picture. No dots, nothing to swipe. The x
+ *   closes it. The same card as the first-visit walkthroughs, which keep their pages (the page logic below is theirs).
  *
  * Two kinds of words live here, and they are NOT the same:
  *   - the LINES are Giorgio's, approved as written ("the popup lines are approved", 2026-11-11).
@@ -43,10 +41,10 @@ export const VO_DRAFTABLE =
   'Off, only draftable stocks like AAPL, NVDA, COST and F. On, every US stock, including a $0.40 stock or a $90 million company.';
 
 export interface InfoPopupCopy {
-  /** The option's name: page 1 and page 2's heading, and the dialog's VoiceOver label. */
+  /** The option's name: the popup's heading, and what its "i" is about. */
   title: string;
   line: string;
-  /** What VoiceOver says for the picture on page 2. */
+  /** What VoiceOver says for the picture. */
   voice: string;
 }
 
@@ -114,11 +112,9 @@ export const CLOSE_LABEL = 'Close';
 export const PAGES = 2;
 
 /**
- * How tall the pager is, from how tall the page showing is and how much room the screen leaves it (the card's maximum
- * height, less the dots). The card FITS ITS CONTENT at every text size and scrolls only when a page is longer than the
- * room (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"; the old large-text branch pinned the card to
- * the bottom of the screen, so a short page sat in a tall empty card). `height` is null until a page has been measured
- * (let it size itself; the card's maximum height still holds).
+ * Whether the page showing scrolls inside the card, from how tall it is and how much room the card leaves it (pageRoom). The
+ * card never changes size; a page longer than the room scrolls in it. `height` is the page's own, or the room when it scrolls;
+ * null until the page has been measured.
  */
 export function popupFit({ pageHeight, available }: { pageHeight: number | undefined; available: number }): { height: number | null; scrolls: boolean } {
   if (!(typeof pageHeight === 'number' && pageHeight > 0) || !Number.isFinite(pageHeight)) return { height: null, scrolls: false };
@@ -157,29 +153,23 @@ export function pagesToRewind(showing: number, total: number): number[] {
 }
 
 /**
- * The room a page has inside the card: the card's maximum height, less the PINNED header (the title row, which no longer scrolls
- * with the page: DL verdict on #667, 2026-12-05, "the text runs under the x" at AX5) and the dots. An unmeasured header (0 on the
- * first frame) takes nothing off; the next layout corrects it. Header + page + dots therefore never exceed `maxCard`.
+ * The room a page has inside the card: the card's height, less the title row held above the pages (DL verdict on #667,
+ * 2026-12-05, "the text runs under the x" at AX5) and the row under them (the dots, or a one-page popup's bottom edge). An
+ * unmeasured header (0 on the first frame) takes nothing off; the next layout corrects it.
  */
 export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; headerHeight: number; dotsRow: number }): number {
   const header = Number.isFinite(headerHeight) && headerHeight > 0 ? headerHeight : 0;
   return maxCard - header - dotsRow;
 }
 
-// ── The square card (walkthroughs) ───────────────────────────────────────────────────────────
+// ── The card ─────────────────────────────────────────────────────────────────────────────────
 /**
  * Giorgio, 2026-12-10, from his build 18 recording: "we should have it be one consistent square pop up and not shift ssizes".
  * Then, on the Design Lead's boards the same day, the size he approved (PRODUCT_RULES, "The redrawn pages, approved"): a square,
  * the screen's width less 16 pt each side and as tall as it is wide (370 pt on his phone), in the middle of the screen, the same
- * on every page of all four walkthroughs. It is sized from the SCREEN alone: never from a page, a text size or which
- * walkthrough it is. What does not fit scrolls inside it, softly (scrollFades).
- *
- * This is the ONE switch. He has since said the "i" pop-ups take the same card; that is its own change (their pages become one),
- * and until it is made they stay as they are. To put them in this card, return true here.
+ * for every popup, "i" and walkthrough alike. It is sized from the SCREEN alone: never from a page, a text size or which
+ * popup it is. What does not fit scrolls inside it, softly (scrollFades).
  */
-export function usesFixedSquare(kind: 'info' | 'walkthrough'): boolean {
-  return kind === 'walkthrough';
-}
 
 /** A safety net for a screen too short for a full-width square (no iPhone is): the card never passes this share of its height. */
 export const SQUARE_MAX_SHARE = 0.55;
@@ -208,13 +198,8 @@ export function squareIsSnug(side: number): boolean {
   return side < 370;
 }
 
-/** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
-export function popupPagerHeight({ fixedSquare, fit, room }: { fixedSquare: boolean; fit: { height: number | null }; room: number }): number | null {
-  return fixedSquare ? room : fit.height;
-}
-
 /**
- * Which edges of the square card's page are soft (PRODUCT_RULES 2026-11-12, "A sheet's top must not be a stuck block that cuts
+ * Which edges of the card's page are soft (PRODUCT_RULES 2026-11-12, "A sheet's top must not be a stuck block that cuts
  * text": no hard line slices content as it passes under the title and the x). The top fades once the page is scrolled; the bottom
  * fades while there is more below. A page that fits has neither, so nothing on it is dimmed. No picture is shrunk to avoid the
  * scroll: their labels are 11 to 13 pt, and 11 pt is the floor.
@@ -270,24 +255,23 @@ export function exampleMoney(n: number): string {
 }
 
 // ── DEV captures only ────────────────────────────────────────────────────────────────────────
-/** EXPO_PUBLIC_INFO_FIXTURE=<key>[:<page>] opens that popup once, on a cold launch, through the real `open()` (so a close acts
- * like production): the gate's stills need no tap. A release bundle never reads it (the caller passes `__DEV__`), and an
+/** EXPO_PUBLIC_INFO_FIXTURE=<key> opens that popup once, on a cold launch, through the real `open()` (so a close acts like
+ * production): the gate's stills need no tap. A release bundle never reads it (the caller passes `__DEV__`), and an
  * unrecognised value is ignored, never guessed. */
-export function parseInfoFixture(isDev: boolean, raw: string | undefined): { info: InfoKey; page: number } | null {
+export function parseInfoFixture(isDev: boolean, raw: string | undefined): { info: InfoKey } | null {
   if (!isDev || !raw) return null;
-  const [key, page] = raw.split(':');
-  if (!(INFO_KEYS as readonly string[]).includes(key)) return null;
-  return { info: key as InfoKey, page: page === '2' ? 2 : 1 };
+  if (!(INFO_KEYS as readonly string[]).includes(raw)) return null;
+  return { info: raw as InfoKey };
 }
 
 /**
- * Whether the square card's title is part of each page, so it scrolls away with it, instead of sitting above the pages. Above the
- * default text size a page can be longer than the card, and a title held there sliced the words passing under it (Design Lead
- * gate, 2026-12-10; Giorgio's 11-12 rule: nothing pinned but the x). At the default size no page scrolls, so the title holds
- * still while the pages turn.
+ * Whether the title is part of each page, so it scrolls away with it, instead of sitting above the pages. Above the default
+ * text size a page can be longer than the card, and a title held there sliced the words passing under it (Design Lead gate,
+ * 2026-12-10; Giorgio's 11-12 rule: nothing pinned but the x). At the default size no page scrolls, so the title holds still
+ * while the pages turn.
  */
-export function titleScrollsWithPage({ fixedSquare, fontScale }: { fixedSquare: boolean; fontScale: number }): boolean {
-  return fixedSquare && fontScale > 1;
+export function titleScrollsWithPage(fontScale: number): boolean {
+  return fontScale > 1;
 }
 
 /** How far a page scrolls before the fade under the x is fully there: it comes in with the scroll, never all at once. */

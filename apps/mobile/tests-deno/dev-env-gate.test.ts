@@ -154,7 +154,7 @@ Deno.test('dev env gate: every GATED_PARSERS entry returns its off value when th
   assertEquals(parseCaptureKnobs(false, { card: '2', create: 'tiers', joinAuto: 'yes', signupPaused: '1', pushAsk: '1', confirmed: 'ok' }), NO_KNOBS);
   for (const f of DELETE_FIXTURES) assertEquals(parseDeleteFixture(false, f), null);
   assertEquals(parseSignupCapture(false, { error: 'network', prefill: '1' }), NO_SIGNUP_CAPTURE);
-  for (const k of INFO_KEYS) assertEquals(parseInfoFixture(false, `${k}:1`), null);
+  for (const k of INFO_KEYS) assertEquals(parseInfoFixture(false, k), null);
   for (const k of ['short', 'failed']) assertEquals(parseSlotFixture(false, k), null);
   assertEquals(resolveMoneyFixture(false, { stress: 'stress', scenario: 'ok', stake: 'price_tiers' }), null);
   for (const j of JOIN_FIXTURES) assertEquals(resolveJoinFixture(false, j), null);
@@ -165,7 +165,7 @@ Deno.test('dev env gate: every GATED_PARSERS entry returns its off value when th
   // and each one is ON with the gate, so the checks above are not vacuous
   assert(parseDeleteFixture(true, DELETE_FIXTURES[0]) !== null && resolveJoinFixture(true, JOIN_FIXTURES[0]) !== null);
   assert(seamActive(true, '1') && parseResetCaptureView('form', true) === 'form');
-  assert(resolveMoneyFixture(true, { stress: 'stress' }) !== null && parseInfoFixture(true, `${INFO_KEYS[0]}:1`) !== null && parseSlotFixture(true, 'short') !== null);
+  assert(resolveMoneyFixture(true, { stress: 'stress' }) !== null && parseInfoFixture(true, INFO_KEYS[0]) !== null && parseSlotFixture(true, 'short') !== null);
   assert(createFailOnce(true, 'get_league_history')('get_league_history'));
   assert(parseInviteCapture(true, 'pending') === 'pending' && parseInviteCapture(true, 'slow') === 'slow' && parseInviteCapture(true, 'x') === null);
 });

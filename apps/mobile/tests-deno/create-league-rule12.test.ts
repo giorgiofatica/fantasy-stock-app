@@ -93,15 +93,15 @@ Deno.test('the "i" is a SIBLING of the row\'s control, never inside it (it must 
   assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"/.test(stepper), 'the label is not read twice');
 });
 
-Deno.test('the popup: two pages, no button, the dots are the page control, the x closes, it opens on page 1', () => {
+Deno.test('the popup: no button, a walkthrough\'s dots are its page control, the x closes, it opens on page 1', () => {
   assertFalse(/See an example|Back/.test(popup), 'no "See an example" and no "Back"');
   assert(/pagingEnabled/.test(popup) && /horizontal/.test(popup), 'a swipe turns the page');
   assert(/accessibilityLabel=\{pageLabel\(page, total\)\}/.test(popup), '"Page 1 of 2" (or of N) to VoiceOver');
   assert(/accessibilityActions=\{\[\{ name: 'increment' \}, \{ name: 'decrement' \}\]\}/.test(popup), 'swipe up or down on the dots turns the page');
   assert(/onPress=\{\(\) => onTurn\(n\)\}/.test(popup), 'a tap on a dot turns the page');
   assert(/accessibilityLabel=\{CLOSE_LABEL\}/.test(popup), 'the x says Close');
-  assert(/const open = useCallback\(\(info: InfoKey, page = 1\) => show\(/.test(popup), 'a person always opens on page 1 (only a DEV capture passes another)');
-  assert(/useState\(startPage\)/.test(popup));
+  assert(/const open = useCallback\(\(info: InfoKey\) => show\(/.test(popup));
+  assert(/useState\(1\)/.test(popup), 'every popup opens on page 1');
   assert(/key=\{`\$\{shown\.id\}-\$\{fontScaleKey\(fontScale\)\}`\}/.test(popup), 'each opening is a fresh mount (page 1), and a text-size change re-measures');
   assert(/accessibilityLabel=\{aboutLabel\(INFO_POPUPS\[info\]\.title\)\}/.test(popup), '"About Matchup"');
   assert(/popupFit\(/.test(popup) && /scrollEnabled=\{page === i \+ 1 \? fit\.scrolls : false\}/.test(popup), 'a page scrolls inside the card ONLY when it is longer than the room (popupFit), at any size');
@@ -116,6 +116,8 @@ Deno.test('the pictures label every group with the SAME tag variant, and the bra
   // Semifinals (the longest word) gets the widest share at Large; the stacked layout (large text) has the whole width.
   assert(/\), 1\.2\)\}/.test(vis) && /\), 0\.8\)\}/.test(vis), 'Semifinals 1.2, Final 0.8');
   assert(/const stacked = useLargeText\(\);/.test(vis));
-  // Every other picture's group label is a tag too.
-  assertEquals((vis.match(/<V variant="tag" tone="secondary">/g) ?? []).length >= 4, true);
+  // Every other picture's group label is a tag too: Draft order's rounds, and Non-draftable's On and Off.
+  assert(vis.includes('<V variant="tag" tone="secondary">{label}</V>'), 'Round 1 / Round 2');
+  assert(vis.includes("<V variant=\"tag\" tone=\"secondary\">{keepDots('On · every US stock')}</V>"));
+  assert(vis.includes("<V variant=\"tag\">{keepDots('Off · draftable stocks only')}</V>"));
 });
