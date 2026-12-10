@@ -21189,13 +21189,13 @@ window.KS_REFS = {
     ]}</div>
   );
 
-  function CallSquare() {
+  function CallSquare({ archived = false, decidedNote }) {
     return (
       <section className="b-sec" id="call-walkthrough-size" aria-labelledby="call-walkthrough-size-h">
         <header className="b-sec__head">
           <span className="b-sec__n b-sec__n--code">Walkthroughs</span>
           <div>
-            <h2 id="call-walkthrough-size-h">Your call: the walkthrough card’s one size</h2>
+            <h2 id="call-walkthrough-size-h">{archived ? 'Decided: neither size as drawn' : 'Your call: the walkthrough card’s one size'}</h2>
             <p className="b-job">The pop-up that explains Stocks, Matchup, Portfolio and the draft the first time. Today it changes size from page to page.</p>
           </div>
         </header>
@@ -21204,7 +21204,7 @@ window.KS_REFS = {
           <li><b>B · fits every page:</b> {B.w} × {B.h} pt, centred: the width of the screen less a margin, and as tall as the tallest page (Matchup’s second). Nothing scrolls at the normal text size. It’s taller than it is wide.</li>
           <li><b>The same in both:</b> one size for every page of every walkthrough, so nothing jumps when you swipe. The × stays in the corner and the dots stay at the bottom.</li>
           <li><b>The Design Lead recommends B.</b> Its size never changes and no page hides half its picture. A square card is only possible if pages get shorter.</li>
-          <li><b>Answer with:</b> A or B.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>
         <Sub>Matchup, first page</Sub>
         {pair('m1', 'm1')}
@@ -21225,8 +21225,220 @@ window.KS_REFS = {
   }
   /** The measuring copy: every page at the default size, the card fitting its content (B's width). Not on the board. */
   window.KSWtSizeMeasure = () => <div style={{ position: 'absolute', left: -5000, top: 0 }}>{Object.keys(P).map((k) => <div key={k} data-wsq={k} style={{ position: 'relative', width: DEV.w, height: DEV.h }}><Th t="light"><Card {...P[k]} size={null} /></Th></div>)}</div>;
-  window.KSWtSize = () => <CallSquare />;
-  window.KSWtSizeArchived = () => null;
+  window.KSWtSize = () => null;
+  window.KSWtSizeArchived = () => <CallSquare archived decidedNote={<><b>Decided (2026-12-10):</b> neither. “there shouldnt be weird white space. we need to design and fit these cards so all of take up roughly the same amount of space on the card. the second card is basically all white space, cant happen”. The card stays one fixed, more square size; the pages are redrawn to fill it evenly: #call-walkthrough-fill.</>} />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — the walkthrough pages redrawn to fill one fixed card (2026-12-10). On #call-walkthrough-size
+// Giorgio rejected both A and B: "there shouldnt be weird white space. we need to design and fit these cards so all of take
+// up roughly the same amount of space on the card. the second card is basically all white space, cant happen". With his first
+// ruling the same day ("one consistent square pop up and not shift ssizes ... more square and take up the middle third of
+// the screen"), the card is ONE fixed square, and every page is redrawn so it fills it about equally: no page scrolls at the
+// default size, and none leaves an empty area.
+// BUILD (proposal, for his yes):
+// - The card: 370 x 370 pt (the screen's width less 16 pt each side, and as tall as it is wide), centred on the screen. The
+//   same size on every page of all four walkthroughs; nothing resizes on a swipe.
+// - Inside, top to bottom: the title (20 pt bold) with the floating x in the corner (his 11-12 "b"), the line (15 pt), the
+//   picture, the dots. The PICTURE takes all the height left (flex 1): its panel always reaches the dots, and each picture is
+//   drawn to fill a panel of 190-250 pt (rows 52 pt, gaps 10; see each kind below). One-line pages get the taller pictures.
+// - Words: his approved lines unchanged, word for word. Only picture labels change (listed on the board).
+// - His text size: the words grow, the card does not. The content scrolls inside under the floating x and fades, and the
+//   picture keeps its natural height under the words (it no longer stretches).
+// Pages are the Equal stakes league's (the build's fixture); a Budget cap or Price tiers page uses the same frame.
+(function () {
+  const { Icon, ICON } = window.KSKit;
+  const { Fit } = window.KSGN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const AX5 = 3.1;
+  const sz = (px, x, cap) => Math.round(px * Math.min(x, cap || x));
+  const fs = (px, x, cap, lh = 1.4) => ({ fontSize: sz(px, x, cap), lineHeight: `${Math.round(px * lh * Math.min(x, cap || x))}px` });
+  const DEV = { w: 402, h: 874 };
+  const CARD = { w: DEV.w - 32, h: DEV.w - 32 };
+  const CLAIM = { light: '#A34C1B', dark: '#F9A781' };
+
+  // ── The words, verbatim (lib/game/infoPopups.ts, lib/shell/firstTimeTipPolicy.ts, and the #667 lines he approved) ──
+  const L = {
+    buy: 'While the market’s open, tap + to buy.',
+    claim: 'After the close, + makes a claim. Claims fill at the next open, in waiver order.',
+    drop: 'Every slot full? Drop a stock. Its whole sale goes into the new one.',
+    equal: 'Every pick is the same dollar amount, so a cheap stock counts as much as an expensive one.',
+    time: "Out of time? We pick for you: your queue first, then the best stock that fits your league's rules.",
+    week: "Your week runs Monday's open to Friday's close. Best performance wins.",
+    match: 'Each week you play one team, and the bigger dollar gain wins. The best records make the playoffs.',
+    sale: 'A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest.',
+    sell: 'Sell any time the market’s open.',
+  };
+
+  // ── Picture pieces (sizes for the default text size; x scales them at his size, capped 1.6) ──
+  const Dot = ({ c, ink, ch, x, d = 28 }) => <span style={{ width: sz(d, x, 1.6), height: sz(d, x, 1.6), flex: 'none', borderRadius: 99, background: c, color: ink || '#fff', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: sz(d * 0.55, x, 1.6) }}>{ch}</span>;
+  const Row = ({ x, lead, sym, name, right, faded, dashed, h = 52 }) => (
+    <div style={{ minHeight: sz(h, x, 1.6), display: 'flex', alignItems: 'center', gap: 12, padding: '0 14px', borderRadius: 14, background: dashed ? 'transparent' : 'var(--c-surface)', boxShadow: dashed ? 'none' : 'inset 0 0 0 1px var(--c-rim)', border: dashed ? '1.5px dashed var(--c-border-strong)' : 'none', opacity: faded ? 0.5 : 1 }}>
+      {lead}
+      <span style={{ display: 'grid', minWidth: 0 }}><b style={{ color: dashed ? 'var(--c-text-2)' : 'var(--c-text)', fontSize: sz(16, x, 1.6) }}>{sym}</b>{name ? <span style={{ color: 'var(--c-text-2)', fontSize: sz(12, x, 1.6) }}>{name}</span> : null}</span>
+      <span style={{ flex: 1 }} />{right}
+    </div>
+  );
+  const Num = ({ x, children, tone }) => <b className="dr-num" style={{ fontSize: sz(15, x, 1.6), color: tone || 'var(--c-text)' }}>{children}</b>;
+  const Muted = ({ x, children }) => <span style={{ fontSize: sz(13, x, 1.6), color: 'var(--c-text-2)', fontWeight: 600, whiteSpace: 'nowrap' }}>{children}</span>;
+  const Down = () => <span style={{ justifySelf: 'center', color: 'var(--c-text-2)', display: 'grid', placeItems: 'center', height: 18 }}><Icon d="M12 4v15 M6 13l6 6 6-6" size={18} width={2.4} /></span>;
+
+  function Pic({ kind, x, t }) {
+    const plus = <Dot x={x} c="var(--c-accent)" ink="var(--c-on-accent)" ch="+" />;
+    const claimPlus = <Dot x={x} c={CLAIM[t]} ink={t === 'light' ? '#fff' : '#080D25'} ch="+" />;
+    const minus = <Dot x={x} c="var(--c-loss-fill)" ink="var(--c-on-you)" ch="−" />;
+    switch (kind) {
+      // One line of words, so three rows of the list it describes (was one row).
+      case 'buy': return <>{[['AMGN', 'Amgen', '$187.20'], ['KO', 'Coca-Cola', '$62.14'], ['NVDA', 'NVIDIA', '$186.42']].map(([s, n, p], i) => <Row key={s} x={x} lead={plus} sym={s} name={n} right={<Num x={x}>{p}</Num>} faded={i > 0} />)}</>;
+      case 'sell': return <>{[['AMGN', 'Amgen', '$187.20'], ['KO', 'Coca-Cola', '$62.14'], ['NVDA', 'NVIDIA', '$186.42']].map(([s, n, p], i) => <Row key={s} x={x} lead={minus} sym={s} name={n} right={<Num x={x}>{p}</Num>} faded={i > 0} />)}</>;
+      case 'claim': return <>{['AMGN', 'SHOP', 'KO'].map((s) => <Row key={s} x={x} lead={claimPlus} sym={s} right={<Muted x={x}>fills Mon 6:30 AM PT</Muted>} />)}</>;
+      // The sale flows into the new stock: the drop first, an arrow, then the claim (was the claim above the drop).
+      case 'drop': return <><Row x={x} lead={minus} sym="DIS" name="Walt Disney" right={<Num x={x}>$2,012.40</Num>} /><Down /><Row x={x} lead={claimPlus} sym="AMGN" name="Amgen" right={<Num x={x}>$2,012.40</Num>} /></>;
+      // The sale, an arrow, the slot keeping its cash.
+      case 'sale': return <><Row x={x} lead={minus} sym="NVDA" name="NVIDIA" right={<Num x={x}>$2,194.91</Num>} /><Down /><Row x={x} dashed lead={<span style={{ width: sz(28, x, 1.6) }} />} sym="NVDA slot" right={<Num x={x} tone="var(--c-text-2)">$2,194.91</Num>} /></>;
+      case 'equal': return <>{[['F', '$11.20', '89.29'], ['NVDA', '$186.42', '5.36'], ['COST', '$918.30', '1.09']].map(([s, p, n]) => (
+        <div key={s} style={{ display: 'grid', gap: 5 }}>
+          <div style={{ display: 'flex', fontSize: sz(13, x, 1.6), color: 'var(--c-text-2)' }}><b style={{ color: 'var(--c-text)', marginRight: 8 }}>{s}</b><span className="dr-num">{p}</span><span style={{ flex: 1 }} /><span className="dr-num">{n} shares</span></div>
+          <div className="dr-num" style={{ height: sz(24, x, 1.6), borderRadius: 7, background: 'var(--c-accent)', color: 'var(--c-on-accent)', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '0 10px', fontWeight: 700, fontSize: sz(12, x, 1.6) }}>$1,000</div>
+        </div>))}</>;
+      case 'clock': return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1 }}>
+          <span className="dr-num" style={{ width: sz(84, x, 1.6), height: sz(84, x, 1.6), flex: 'none', borderRadius: 99, boxShadow: 'inset 0 0 0 5px var(--c-loss-fill)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: sz(20, x, 1.6), color: 'var(--c-text)' }}>0:00</span>
+          <div style={{ flex: 1, display: 'grid', gap: 10 }}>{['NVDA', 'AMD', 'AMGN'].map((s, i) => <Row key={s} x={x} h={44} lead={<Dot x={x} d={24} c="var(--c-inset)" ink="var(--c-text)" ch={i + 1} />} sym={s} faded={i > 0} />)}</div>
+        </div>);
+      // Taller day blocks; the line under them runs from Monday's open to Friday's close.
+      case 'week': return (
+        <div style={{ display: 'grid', gridTemplateRows: '1fr auto', gap: 8, flex: 1 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8 }}>{[0, 1, 2, 3, 4].map((d) => <div key={d} style={{ borderRadius: 10, background: 'var(--c-accent)', opacity: 0.55 + d * 0.11, minHeight: sz(110, x, 1.6) }} />)}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 8, textAlign: 'center' }}>{['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => <b key={d} style={{ fontSize: sz(13, x, 1.6), color: 'var(--c-text)' }}>{d}</b>)}</div>
+        </div>);
+      // Condensed: one score row each, and the bracket as one row of two seed pairs into the final.
+      default: {
+        const score = (ch, c, ink, who, amt, tone, w) => <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Dot x={x} d={28} c={c} ink={ink} ch={ch} /><b style={{ color: 'var(--c-text)', fontSize: sz(15, x, 1.6) }}>{who}</b><span style={{ flex: 1 }} /><Num x={x} tone={tone}>{amt}</Num><b style={{ width: 20, textAlign: 'right', color: 'var(--c-text)', fontSize: sz(13, x, 1.6) }}>{w}</b></div>;
+        const seed = (a, b) => <div style={{ flex: 1, borderRadius: 10, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)', padding: '6px 10px', display: 'grid', fontSize: sz(13, x, 1.6), lineHeight: 1.35, color: 'var(--c-text)' }}><span>{a}</span><span style={{ color: 'var(--c-text-2)' }}>{b}</span></div>;
+        return (
+          <>
+            <div style={{ display: 'grid', gap: 8, padding: '10px 12px', borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--c-rim)' }}>
+              {score('RB', 'var(--c-you)', '#fff', 'You', '+$24.10', 'var(--c-gain)', 'W')}
+              {score('MR', 'var(--c-border-strong)', 'var(--c-text)', 'Marco R.', '−$8.30', 'var(--c-loss)', '')}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {seed('1 You', '4 Elena M.')}{seed('2 Luca C.', '3 Marco R.')}
+              <Icon d="m9 6 6 6-6 6" size={16} width={2.4} />
+              <b style={{ padding: '10px 10px', borderRadius: 10, background: 'var(--c-accent-tint)', color: 'var(--c-text)', fontSize: sz(13, x, 1.6) }}>Final</b>
+            </div>
+          </>);
+      }
+    }
+  }
+
+  function Card({ x = 1, t, title, line, pic, n, at }) {
+    const big = x > 1;
+    const fade = (dir) => <div style={{ position: 'absolute', left: 0, right: 0, [dir]: 0, height: 28, background: `linear-gradient(to ${dir === 'top' ? 'bottom' : 'top'}, var(--c-surface), transparent)`, pointerEvents: 'none', zIndex: 2 }} />;
+    return (
+      <>
+        <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,12,28,.42)', zIndex: 4 }} />
+        <div data-wfill={title + at} style={{ position: 'absolute', left: (DEV.w - CARD.w) / 2, top: Math.round((DEV.h - CARD.h) / 2), width: CARD.w, height: CARD.h, zIndex: 5, borderRadius: 26, background: 'var(--c-surface)', boxShadow: '0 18px 50px rgba(0,0,0,.3)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+          <span style={{ position: 'absolute', top: 16, right: 16, zIndex: 3, width: 32, height: 32, borderRadius: 16, background: 'var(--c-inset)', display: 'grid', placeItems: 'center', color: 'var(--c-text)' }}><Icon d={ICON.close} size={15} width={2.6} /></span>
+          <div style={{ position: 'relative', flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            <div className="wfill-body" style={{ flex: big ? 'none' : 1, minHeight: 0, padding: '20px 20px 0', display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <b style={{ ...fs(20, x, 1.6, 1.3), color: 'var(--c-text)', paddingRight: 40 }}>{title}</b>
+              <span style={{ ...fs(15, x, null, 1.45), color: 'var(--c-text)' }}>{line}</span>
+              <div className="wfill-pic" role="img" aria-label="Picture" style={{ flex: big ? 'none' : 1, minHeight: 0, marginTop: 4, borderRadius: 18, background: 'var(--c-inset)', padding: 12, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }}><Pic kind={pic} x={x} t={t} /></div>
+            </div>
+            {big ? fade('bottom') : null}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: 9, padding: '14px 0 16px' }}>{Array.from({ length: n }, (_, i) => <span key={i} style={{ width: 7, height: 7, borderRadius: 4, background: i === at ? 'var(--c-text)' : 'var(--c-border-strong)' }} />)}</div>
+        </div>
+      </>
+    );
+  }
+
+  const OS = () => <div className="ks-os"><span>9:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  function TabBar({ on }) {
+    const STORE = 'M4.5 4h15l1.5 5H3z M5 11.5V20h14v-8.5';
+    const tb = (d, l) => <span key={l} style={{ display: 'grid', justifyItems: 'center', gap: 2, color: l === on ? 'var(--c-accent)' : 'var(--c-text-2)', fontSize: 10, fontWeight: 600 }}><Icon d={d} size={22} width={2} />{l}</span>;
+    return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 78, background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', paddingTop: 8, zIndex: 3 }}>{tb(ICON.home, 'Home')}{tb(ICON.matchup, 'Matchup')}{tb(ICON.league, 'League')}{tb(ICON.portfolio, 'Portfolio')}{tb(STORE, 'Stocks')}</div>;
+  }
+  function Backdrop({ screen }) {
+    const lines = Array.from({ length: 8 }, (_, i) => <div key={i} style={{ height: 56, marginBottom: 10, borderRadius: 12, background: 'var(--c-inset)' }} />);
+    return (
+      <div style={{ position: 'absolute', top: 54, left: 16, right: 16, bottom: screen === 'draft' ? 0 : 78, overflow: 'hidden' }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '6px 0 12px', gap: 8 }}><span style={{ padding: '6px 12px', borderRadius: 20, boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', fontWeight: 600, color: 'var(--c-text)' }}>{screen === 'draft' ? 'Draft' : 'Stock Scudetto'}</span><span style={{ flex: 1 }} /><span style={{ width: 36, height: 36, borderRadius: 18, background: 'var(--c-you)' }} /></div>
+        {lines}
+      </div>
+    );
+  }
+  const TAB = { stocks: 'Stocks', matchup: 'Matchup', portfolio: 'Portfolio' };
+  function Phone(p) {
+    return (
+      <Th t={p.t || 'light'}>
+        <div className="ks-device" role="img" aria-label={p.label} style={{ filter: p.grey ? 'grayscale(1)' : 'none' }}>
+          <OS /><Backdrop screen={p.screen} />
+          {p.screen === 'draft' ? null : <TabBar on={TAB[p.screen]} />}
+          <Card x={p.x} t={p.t || 'light'} title={p.title} line={p.line} pic={p.pic} n={p.n} at={p.at} />
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  const W = {
+    Stocks: { screen: 'stocks', pages: [['buy', 'buy'], ['claim', 'claim'], ['drop', 'drop'], ['equal', 'equal']] },
+    Matchup: { screen: 'matchup', pages: [['week', 'week'], ['match', 'match']] },
+    Portfolio: { screen: 'portfolio', pages: [['sale', 'drop2'], ['sell', 'sell']] },
+    Draft: { screen: 'draft', pages: [['equal', 'equal'], ['time', 'clock']] },
+  };
+  const page = (name, i, extra = {}) => {
+    const w = W[name]; const [lk, pk] = w.pages[i];
+    return { screen: w.screen, title: name, line: L[lk], pic: pk === 'drop2' ? 'sale' : pk, n: w.pages.length, at: i, ...extra };
+  };
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+  const row = (name, notes = {}) => (
+    <div className={`b-concepts${W[name].pages.length > 2 ? ' b-concepts--four' : ''}`} style={W[name].pages.length > 2 ? { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' } : undefined}>
+      {W[name].pages.map((_, i) => fig(`${name}-${i}`, `${name} ${i + 1}`, <Phone {...page(name, i)} label={`${name}, page ${i + 1}`} />, notes[i]))}
+    </div>
+  );
+
+  function CallFill({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-walkthrough-fill" aria-labelledby="call-walkthrough-fill-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Walkthroughs</span>
+          <div>
+            <h2 id="call-walkthrough-fill-h">{archived ? 'Decided: one square card, every page filling it' : 'Your call: one square card, every page filling it'}</h2>
+            <p className="b-job">The first-visit pop-ups for Stocks, Matchup, Portfolio and the draft, every page, as you swipe through them.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>The card:</b> a square, {CARD.w} × {CARD.h} pt, in the middle of the screen. The same on every page, so nothing changes size when you swipe.</li>
+          <li><b>Every page fills it:</b> the picture takes the space the words leave, so short pages get bigger pictures (three rows instead of one, taller day blocks) and long ones are drawn tighter (Matchup’s score and bracket). Nothing scrolls, and no page is mostly empty.</li>
+          <li><b>Words:</b> your lines are unchanged. Only pictures changed, listed under each phone.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes or no.</>}</li>
+        </ul>
+        <Sub>Stocks</Sub>
+        {row('Stocks', { 0: 'Picture: three stocks with + (was one).', 1: 'Picture: three claims (was two).', 2: 'Picture: the stock you drop, an arrow, the one it pays for (was the other way up, no arrow).', 3: 'Picture: as today, the bars a little taller.' })}
+        <Sub>Matchup</Sub>
+        {row('Matchup', { 0: 'Picture: taller day blocks.', 1: 'Picture, drawn tighter: the score in one box, the bracket in one row. Its two small headings, “WEEK 3” and “AFTER THE REGULAR SEASON”, are cut.' })}
+        <Sub>Portfolio</Sub>
+        {row('Portfolio', { 0: 'Picture: the sale, an arrow, the slot keeping its cash (was no arrow, no amount).', 1: 'Picture: three stocks with − (was one).' })}
+        <Sub>Draft</Sub>
+        {row('Draft', { 0: 'Picture: as Stocks 4.', 1: 'Picture: a bigger clock, three in the queue (was two).' })}
+        <Sub>Your text size · Stocks 1 · Dark · the whole screen grey</Sub>
+        <div className="b-concepts b-concepts--three">{[
+          fig('x', 'Stocks 1 · your text size', <Phone {...page('Stocks', 0, { x: AX5 })} label="Stocks page 1, largest text size" />, 'The card keeps its size; the words and picture scroll inside it.'),
+          fig('d', 'Matchup 2 · Dark', <Phone {...page('Matchup', 1, { t: 'dark' })} label="Matchup page 2, Dark" />),
+          fig('g', 'Stocks 3 · grey', <Phone {...page('Stocks', 2, { grey: true })} label="Stocks page 3, greyscale" />),
+        ]}</div>
+      </section>
+    );
+  }
+  window.KSWtFill = () => <CallFill />;
+  window.KSWtFillArchived = () => null;
 })();
 
 </script>
@@ -23236,7 +23448,7 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-walkthrough-size', 'The walkthrough card’s one size', () => window.KSWtSize],
+    ['call-walkthrough-fill', 'One square card, every page filling it', () => window.KSWtFill],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -23249,6 +23461,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-walkthrough-size', title: 'The walkthrough card’s one size', decision: 'Neither: "there shouldnt be weird white space ... the second card is basically all white space, cant happen". One fixed, more square card stays; every page is redrawn to fill it evenly (#call-walkthrough-fill). A (a third, pages scroll) and B (fits the tallest page) not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtSizeArchived },
     { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
     { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
     { id: 'call-pending-label', title: 'The “PENDING” label on Claims', decision: '"A": keep it, as today. Remove not picked; no change to the build.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSPendingLabelArchived },
@@ -23497,7 +23710,7 @@ window.KS_REFS = {
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
-          {window.KSWtSize ? <window.KSWtSize /> : null}
+          {window.KSWtFill ? <window.KSWtFill /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}

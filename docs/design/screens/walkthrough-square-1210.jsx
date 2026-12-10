@@ -140,13 +140,13 @@
     ]}</div>
   );
 
-  function CallSquare() {
+  function CallSquare({ archived = false, decidedNote }) {
     return (
       <section className="b-sec" id="call-walkthrough-size" aria-labelledby="call-walkthrough-size-h">
         <header className="b-sec__head">
           <span className="b-sec__n b-sec__n--code">Walkthroughs</span>
           <div>
-            <h2 id="call-walkthrough-size-h">Your call: the walkthrough card’s one size</h2>
+            <h2 id="call-walkthrough-size-h">{archived ? 'Decided: neither size as drawn' : 'Your call: the walkthrough card’s one size'}</h2>
             <p className="b-job">The pop-up that explains Stocks, Matchup, Portfolio and the draft the first time. Today it changes size from page to page.</p>
           </div>
         </header>
@@ -155,7 +155,7 @@
           <li><b>B · fits every page:</b> {B.w} × {B.h} pt, centred: the width of the screen less a margin, and as tall as the tallest page (Matchup’s second). Nothing scrolls at the normal text size. It’s taller than it is wide.</li>
           <li><b>The same in both:</b> one size for every page of every walkthrough, so nothing jumps when you swipe. The × stays in the corner and the dots stay at the bottom.</li>
           <li><b>The Design Lead recommends B.</b> Its size never changes and no page hides half its picture. A square card is only possible if pages get shorter.</li>
-          <li><b>Answer with:</b> A or B.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
         </ul>
         <Sub>Matchup, first page</Sub>
         {pair('m1', 'm1')}
@@ -176,6 +176,6 @@
   }
   /** The measuring copy: every page at the default size, the card fitting its content (B's width). Not on the board. */
   window.KSWtSizeMeasure = () => <div style={{ position: 'absolute', left: -5000, top: 0 }}>{Object.keys(P).map((k) => <div key={k} data-wsq={k} style={{ position: 'relative', width: DEV.w, height: DEV.h }}><Th t="light"><Card {...P[k]} size={null} /></Th></div>)}</div>;
-  window.KSWtSize = () => <CallSquare />;
-  window.KSWtSizeArchived = () => null;
+  window.KSWtSize = () => null;
+  window.KSWtSizeArchived = () => <CallSquare archived decidedNote={<><b>Decided (2026-12-10):</b> neither. “there shouldnt be weird white space. we need to design and fit these cards so all of take up roughly the same amount of space on the card. the second card is basically all white space, cant happen”. The card stays one fixed, more square size; the pages are redrawn to fill it evenly: #call-walkthrough-fill.</>} />;
 })();
