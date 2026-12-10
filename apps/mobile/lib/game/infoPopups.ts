@@ -289,3 +289,10 @@ export function parseInfoFixture(isDev: boolean, raw: string | undefined): { inf
 export function titleScrollsWithPage({ fixedSquare, fontScale }: { fixedSquare: boolean; fontScale: number }): boolean {
   return fixedSquare && fontScale > 1;
 }
+
+/** How far a page scrolls before the fade under the x is fully there: it comes in with the scroll, never all at once. */
+const FADE_IN = 24;
+
+export function topFadeOpacity(offset: number | undefined): number {
+  return Math.min(1, Math.max(0, offset ?? 0) / FADE_IN);
+}

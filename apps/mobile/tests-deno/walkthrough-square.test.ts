@@ -123,11 +123,11 @@ Deno.test('soft edges: only on a page that scrolls; the top once scrolled, the b
 
 Deno.test('popup source: the square card draws the soft edges over each page, inside the rim, never with `transparent`', () => {
   const src = popupSrc();
-  assert(src.includes('{fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} /> : null}'), 'per page, square only');
+  assert(src.includes('{fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} /> : null}'), 'per page, square only');
   assert(src.includes('onScroll={fixedSquare ? (e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y)) : undefined}'), 'the offset is read');
   assert(src.includes('colors={[color, clearOf(color)]}') && src.includes('colors={[clearOf(color), color]}'), 'the surface into itself at alpha 0');
   assert(/fade: \{\s*position: 'absolute',\s*left: RIM_WIDTH,\s*right: RIM_WIDTH,/.test(src), 'the card\'s rim stays unbroken');
-  assertEquals((src.match(/pointerEvents="none" testID="info-fade-/g) ?? []).length, 2, 'a fade never takes a touch');
+  assertEquals((src.match(/pointerEvents="none"\s+testID="info-fade-/g) ?? []).length, 3, 'a fade never takes a touch');
 });
 
 Deno.test('popup source: the square is fixed (a height, not a maximum), centred, and switched on by the walkthrough path', () => {

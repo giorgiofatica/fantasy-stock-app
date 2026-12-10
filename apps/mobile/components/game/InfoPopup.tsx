@@ -35,6 +35,7 @@ import {
   squareIsSnug,
   squareIsTight,
   titleScrollsWithPage,
+  topFadeOpacity,
   turnPage,
   usesFixedSquare,
   type InfoKey,
@@ -161,6 +162,8 @@ const DOTS_ROW = 44 + space[3];
 const DOTS_ROW_SQUARE = 44;
 /** How tall a scrolled page's soft edge is. */
 const FADE = space[7];
+/** The x's row: its top inset and its 44 pt target. Where the title scrolls, the top fade is this tall (DL re-gate, 2026-12-10). */
+const CLOSE_ROW = space[3] + 44;
 
 function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startPage: number; onClose: () => void; week?: HeldLine }) {
   const { colors } = useTheme();
@@ -336,7 +339,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
                 {content}
               </View>
             </ScrollView>
-            {fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} /> : null}
+            {fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} /> : null}
           </View>
         ))}
       </ScrollView>
@@ -351,11 +354,22 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   );
 }
 
-/** The square card's soft edges over a scrolled page: the card's own surface into itself at alpha 0, held inside the rim. */
-function SoftEdges({ edges, color }: { edges: { top: boolean; bottom: boolean }; color: string }) {
+/** The square card's soft edges over a scrolled page: the card's own surface into itself at alpha 0, held inside the rim.
+ * `underClose` (the title scrolls, so words pass under the floating x): the top edge is as tall as the x's row and solid behind
+ * the x, so nothing is drawn crisp under it; its value is how far it has come in. `null`: the ordinary short edge. */
+function SoftEdges({ edges, color, underClose }: { edges: { top: boolean; bottom: boolean }; color: string; underClose: number | null }) {
   return (
     <>
-      {edges.top ? <LinearGradient colors={[color, clearOf(color)]} style={[styles.fade, styles.fadeTop]} pointerEvents="none" testID="info-fade-top" /> : null}
+      {edges.top && underClose === null ? <LinearGradient colors={[color, clearOf(color)]} style={[styles.fade, styles.fadeTop]} pointerEvents="none" testID="info-fade-top" /> : null}
+      {edges.top && underClose !== null ? (
+        <LinearGradient
+          colors={[color, color, clearOf(color)]}
+          locations={[0, 0.5, 1]}
+          style={[styles.fade, styles.fadeTop, styles.fadeUnderClose, { opacity: underClose }]}
+          pointerEvents="none"
+          testID="info-fade-under-close"
+        />
+      ) : null}
       {edges.bottom ? <LinearGradient colors={[clearOf(color), color]} style={[styles.fade, styles.fadeBottom]} pointerEvents="none" testID="info-fade-bottom" /> : null}
     </>
   );
@@ -463,6 +477,9 @@ const styles = StyleSheet.create({
     top: 0,
     borderTopLeftRadius: radius.xl - RIM_WIDTH,
     borderTopRightRadius: radius.xl - RIM_WIDTH,
+  },
+  fadeUnderClose: {
+    height: CLOSE_ROW - RIM_WIDTH,
   },
   fadeBottom: {
     bottom: 0,

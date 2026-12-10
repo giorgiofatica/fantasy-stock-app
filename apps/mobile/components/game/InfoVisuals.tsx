@@ -103,9 +103,12 @@ function MatchupPicture({ walkthrough, snug }: PictureProps) {
           <View style={[styles.pairBox, oneRow && styles.pairBoxSnug]}>
             <Pair a={['2', 'Luca C.']} b={['3', 'Marco R.']} />
           </View>
-          <Icon name="chevronRight" size="body" tone="text" />
-          <View style={[styles.finalChip, oneRow && styles.finalChipSnug, { backgroundColor: colors.accentTint }]}>
-            <Strong variant="caption">Final</Strong>
+          {/* The arrow and "Final" wrap together, so the arrow always leads to it. */}
+          <View style={[styles.finalLead, oneRow && styles.finalLeadSnug]}>
+            <Icon name="chevronRight" size="body" tone="text" />
+            <View style={[styles.finalChip, oneRow && styles.finalChipSnug, { backgroundColor: colors.accentTint }]}>
+              <Strong variant="caption">Final</Strong>
+            </View>
           </View>
         </View>
       </View>
@@ -331,6 +334,8 @@ const styles = StyleSheet.create({
   bracketRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] },
   pairs: { flexGrow: 1, flexShrink: 1, gap: 6, minWidth: 120 },
   finalChip: { paddingHorizontal: space[4], paddingVertical: space[3], borderRadius: radius.md },
+  finalLead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  finalLeadSnug: { gap: space[2] },
   tile: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], minWidth: 0 },
   stakeBar: { minHeight: 18, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: space[3] },
   stakeBarTall: { minHeight: 24 },

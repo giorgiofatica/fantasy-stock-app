@@ -10,7 +10,7 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
 import { SOURCES } from './sourceManifest.generated.ts';
-import { squareFrame, squareIsSnug, squareIsTight, SQUARE_MAX_SHARE, titleScrollsWithPage } from '../lib/game/infoPopups.ts';
+import { squareFrame, squareIsSnug, squareIsTight, SQUARE_MAX_SHARE, titleScrollsWithPage, topFadeOpacity } from '../lib/game/infoPopups.ts';
 import { keepDayTime } from '../lib/game/keepDots.ts';
 import { FINISH_ROOM, MARK_FONT, RACE_MIN_HEIGHT, TRACK_START, raceColumns, raceGeometry } from '../lib/game/raceGeometry.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
@@ -224,4 +224,28 @@ Deno.test('cap picture: in the walkthrough, the "i" board\'s sizes and a two-by-
   assertEquals((src.match(/variant=\{keyVariant\}/g) ?? []).length, 2, 'the ticker and its price');
   assert(src.includes('walkthrough && styles.legendHalf'));
   assert(/legendHalf: \{ flexBasis: '45%', flexGrow: 1 \}/.test(src));
+});
+
+// Design Lead re-gate, 2026-12-10: the floating x sat over words that were still crisp ("and", scrolled to the end).
+Deno.test('top fade: where the title scrolls it covers the x\'s row and comes in as the page leaves the top', () => {
+  for (const [offset, opacity] of [[undefined, 0], [0, 0], [-20, 0], [12, 0.5], [24, 1], [400, 1]] as const) {
+    assertEquals(topFadeOpacity(offset), opacity, `${offset}`);
+  }
+  const src = popup();
+  assert(src.includes('underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null}'));
+  assert(src.includes('const CLOSE_ROW = space[3] + 44;'), 'the x\'s own row: its top inset and its 44 pt target');
+  assert(/fadeUnderClose: \{\s*height: CLOSE_ROW - RIM_WIDTH,\s*\}/.test(src));
+  assert(src.includes('colors={[color, color, clearOf(color)]}') && src.includes('locations={[0, 0.5, 1]}'), 'solid behind the x, then soft');
+  assert(src.includes('style={[styles.fade, styles.fadeTop, styles.fadeUnderClose, { opacity: underClose }]}'));
+});
+
+// Same re-gate: at the large sizes "Final" dropped a line and left the arrow behind, pointing at nothing.
+Deno.test('bracket: the arrow and "Final" wrap as one piece', () => {
+  const src = info();
+  const lead = src.indexOf('<View style={[styles.finalLead, oneRow && styles.finalLeadSnug]}>');
+  assert(lead > 0);
+  const block = src.slice(lead, src.indexOf('Final</Strong>', lead));
+  assert(block.includes('<Icon name="chevronRight"') && block.includes('styles.finalChip'));
+  assert(/finalLead: \{ flexDirection: 'row', alignItems: 'center', gap: space\[3\] \}/.test(src), 'the row\'s own spacing: nothing moves where it fits');
+  assert(/finalLeadSnug: \{ gap: space\[2\] \}/.test(src));
 });
