@@ -117,7 +117,8 @@ live, "Didn't receive it? Send again", the "Email confirmed" chip.
 - Motion never adds a tap and never adds a wait. Anything that runs longer than about a
   second can be tapped through.
 - With Reduce Motion on, every screen is complete without it.
-- It holds at the largest text size, which is the size on his phone.
+- It holds at the largest text size. (That was the size on his phone when this was written.
+  As of 2026-12-10 his phone is at the default size; the largest size stays a gate check.)
 
 **The moments, all on the invited path.**
 1. **Arrival.** The invitation opens: the inviter's mark, then the league's name, then the

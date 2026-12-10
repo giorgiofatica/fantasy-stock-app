@@ -17,8 +17,9 @@ All 2026-11-25, in the Planner's chat (`docs/PRODUCT_RULES.md`, Accessibility).
   with that. is it required by apple? even if its not, we should have it".
 - What the setting does: "C", both different colours and arrows.
 - Standing, from the design direction: "Colour is never the only code."
-- Standing: the largest text size is the size on his phone; Reduce Motion is binding; no
-  heading with a grey explainer under it.
+- Standing: the largest text size is a binding gate check (as of 2026-12-10 his own phone
+  is at the default size); Reduce Motion is binding; no heading with a grey explainer under
+  it.
 
 ## What Apple requires
 
