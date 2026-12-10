@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b4f1b0160f36c6efc5bcd6694a3f66c13f2a150e",
-    "commitShort": "b4f1b016",
+    "commit": "917edd6f88912045836c2f93544bb09704150f23",
+    "commitShort": "917edd6f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "chore/db-snapshot-1209b",
+    "branch": "orch/official-closes",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-09T21:13:18Z",
-    "sourceHash": "sha256:de8c79b953109287ff1b25b4f8721e1362b6e431778fae9eb4fd7d9e8bd4d3ca",
+    "timestamp": "2026-12-10T09:48:46Z",
+    "sourceHash": "sha256:7878e8659fc751cb1918341bb8954eceb778aa8136b8ed794e333b3633ea2ebf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 0,
-    "ageDays": 0,
+    "ageHours": 12.6,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -29358,7 +29358,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:732"
+        "apps/mobile/lib/home/useHomeLeague.ts:736"
       ]
     },
     {
@@ -29370,7 +29370,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:712"
+        "apps/mobile/lib/home/useHomeLeague.ts:715"
       ]
     },
     {
@@ -31865,7 +31865,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:83",
-            "apps/mobile/lib/home/useHomeLeague.ts:712",
+            "apps/mobile/lib/home/useHomeLeague.ts:715",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -31929,7 +31929,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:732",
+            "apps/mobile/lib/home/useHomeLeague.ts:736",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -33809,8 +33809,8 @@
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:712 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:732 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:715 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:736 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
