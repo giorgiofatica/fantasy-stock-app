@@ -1,6 +1,7 @@
 # Build note: the check that the claims run happened, and the move to the next open
 
-**Status:** Ready for a worker. It carries out workstream 2 of an approved plan
+**Status:** The first part (the move, the check and the log) is built, merged (#705) and
+live since 2026-12-09 (Recorder). When written: ready for a worker. It carries out workstream 2 of an approved plan
 (`docs/plans/2026-11-23-claims-fix-themselves.md`, approved by Giorgio 2026-11-23:
 "approved, show me the screens"). It adds no rule of his. Every choice below that the plan
 did not make is the Planner's, a build detail under that plan. Nothing here is approval of

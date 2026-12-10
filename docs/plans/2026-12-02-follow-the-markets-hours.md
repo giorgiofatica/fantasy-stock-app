@@ -6,7 +6,10 @@ snap of a finger, we just change when the scoring window occurs"; the full quote
 `docs/PRODUCT_RULES.md`, Trading). That covers workstream 2 (the three pull requests in the
 build spec), all of which ships on today's hours. NOT approved by those words: making the
 switch, the price source (workstream 3 and his decision 1), the app's words (decision 3).
-Written by the Planner on 2026-12-02. Nothing here is built yet.
+Written by the Planner on 2026-12-02. Nothing was built when
+that was written. **[Recorder, 2026-12-10: the server work (#675, #680, #681) is live; the
+app's part is merged (#701, #710, #714), in no build; the switch is not made. See
+`docs/STATUS.md` item 54.]**
 
 **The rule that must never break** (his words, same day): "never be a case where our
 scoring does not take in the totality of the market hours." The scoring window and the
