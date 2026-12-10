@@ -47,7 +47,7 @@ import {
   type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
 import { heldLineProps, type HeldLine } from '@/lib/game/weekLine';
-import { keepDayTime, keepTime } from '@/lib/game/keepDots';
+import { keepDayTime, keepLastPair, keepTime } from '@/lib/game/keepDots';
 
 // The "i" and the popups (UX rule 13; PRODUCT_RULES "An 'i' popup beside a choice is one page", "A short walkthrough the first
 // time you open a screen"). Spec: the Design Lead's boards, docs/design/screens/info-fill-1210.jsx and walkthrough-fill.
@@ -193,7 +193,7 @@ function PopupCard({ spec, onClose, week }: { spec: PopupSpec; onClose: () => vo
       ? [
           <View key="one" style={[styles.pageStack, tight && styles.pageStackTight]}>
             {/* The line grows the whole way (no cap): it is the part you read. */}
-            <Text variant="body" selectable={false} lineBreakStrategyIOS="push-out">{INFO_POPUPS[spec.info].line}</Text>
+            <Text variant="body" selectable={false}>{large ? INFO_POPUPS[spec.info].line : keepLastPair(INFO_POPUPS[spec.info].line)}</Text>
             {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
             <View style={[styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
               <InfoPicture info={spec.info} snug={snug} />

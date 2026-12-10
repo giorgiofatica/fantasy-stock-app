@@ -8,6 +8,7 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
 import { INFO_KEYS, INFO_POPUPS, pageRoom, parseInfoFixture, squareFrame, titleScrollsWithPage } from '../lib/game/infoPopups.ts';
+import { NBSP, keepLastPair } from '../lib/game/keepDots.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"])\/\/.*$/gm, '$1');
@@ -31,15 +32,23 @@ Deno.test('one page: the line and then the picture, together, with its spoken de
   const page = infoPages();
   assertEquals((page.match(/key="/g) ?? []).length, 1, 'one page, not two');
   assert(page.includes('<View key="one" style={[styles.pageStack, tight && styles.pageStackTight]}>'), 'a narrow phone tightens it, as a walkthrough page');
-  const line = page.indexOf('{INFO_POPUPS[spec.info].line}');
+  const line = page.indexOf('keepLastPair(INFO_POPUPS[spec.info].line)}');
   const art = page.indexOf('<InfoPicture info={spec.info} snug={snug} />');
   assert(line > 0 && art > line, 'the line, then the picture under it');
   assert(page.includes('accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}'), 'the 11-11 description, read on this page');
   assert(page.includes('style={[styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }]}'), 'the walkthroughs\' panel: it takes the height left');
 });
 
-Deno.test('one page: the line never leaves one word alone at its end', () => {
-  assert(infoPages().includes('<Text variant="body" selectable={false} lineBreakStrategyIOS="push-out">{INFO_POPUPS[spec.info].line}</Text>'));
+Deno.test('one page: the line never leaves one word alone at its end, until the text is too large for a pair', () => {
+  assert(infoPages().includes('<Text variant="body" selectable={false}>{large ? INFO_POPUPS[spec.info].line : keepLastPair(INFO_POPUPS[spec.info].line)}</Text>'));
+  for (const key of INFO_KEYS) {
+    const kept = keepLastPair(INFO_POPUPS[key].line);
+    assertEquals(kept.replaceAll(NBSP, ' '), INFO_POPUPS[key].line, `${key}: the words are the same`);
+    assertEquals(kept.split(NBSP).length, 2, `${key}: one join`);
+    assertFalse(kept.slice(kept.indexOf(NBSP)).includes(' '), `${key}: between the last two words`);
+  }
+  assertEquals(keepLastPair('The best records make the playoffs.'), `The best records make the${NBSP}playoffs.`);
+  assertEquals(keepLastPair('playoffs.'), 'playoffs.');
 });
 
 Deno.test('one page: no dots and no "Page 1 of N" for it; a walkthrough keeps both', () => {
