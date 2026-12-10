@@ -53,6 +53,12 @@ Deno.test('fill: under a 370 pt card Matchup 2\'s score rows are shorter; nothin
   assert(popup().includes('const snug = fixedSquare && squareIsSnug(square.width);'));
   assert(popup().includes('<InfoPicture info={info} walkthrough snug={snug} />'));
   assert(info().includes('snug && styles.matchRowSnug'), 'the score rows give their height back');
+  // Seen on the same stills: "Final" dropped to a second line there. The bracket stays one row.
+  assert(info().includes('const oneRow = snug && !large;'), 'large text may wrap: a forced row would split a name');
+  assert(info().includes('<View style={[styles.bracketRow, oneRow && styles.bracketRowSnug]}>'));
+  assertEquals((info().match(/style=\{\[styles\.pairBox, oneRow && styles\.pairBoxSnug\]\}/g) ?? []).length, 2);
+  assert(info().includes('oneRow && styles.finalChipSnug'));
+  assert(/bracketRowSnug: \{[^}]*flexWrap: 'nowrap'/.test(info()), 'one row, never two');
 });
 
 // ── The panel takes the rest of the card ────────────────────────────────────────────────────────

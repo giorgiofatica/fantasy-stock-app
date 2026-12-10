@@ -75,6 +75,8 @@ interface PictureProps {
 
 function MatchupPicture({ walkthrough, snug }: PictureProps) {
   const { colors } = useTheme();
+  const large = useLargeText();
+  const oneRow = snug && !large;
   const row = (name: string, who: string, gain: string, win: boolean, you: boolean) => (
     <View style={[styles.matchRow, snug && styles.matchRowSnug]} key={who}>
       <Avatar name={who} size={24} tone={you ? 'you' : 'opp'} />
@@ -94,15 +96,15 @@ function MatchupPicture({ walkthrough, snug }: PictureProps) {
           {row('You', 'Roberto B.', '+$24.10', true, true)}
           {row('Marco R.', 'Marco R.', '−$8.30', false, false)}
         </View>
-        <View style={styles.bracketRow}>
-          <View style={styles.pairBox}>
+        <View style={[styles.bracketRow, oneRow && styles.bracketRowSnug]}>
+          <View style={[styles.pairBox, oneRow && styles.pairBoxSnug]}>
             <Pair a={['1', 'You']} b={['4', 'Elena M.']} />
           </View>
-          <View style={styles.pairBox}>
+          <View style={[styles.pairBox, oneRow && styles.pairBoxSnug]}>
             <Pair a={['2', 'Luca C.']} b={['3', 'Marco R.']} />
           </View>
           <Icon name="chevronRight" size="body" tone="text" />
-          <View style={[styles.finalChip, { backgroundColor: colors.accentTint }]}>
+          <View style={[styles.finalChip, oneRow && styles.finalChipSnug, { backgroundColor: colors.accentTint }]}>
             <Strong variant="caption">Final</Strong>
           </View>
         </View>
@@ -335,6 +337,10 @@ const styles = StyleSheet.create({
   pairBox: { flexGrow: 1, flexShrink: 1, minWidth: 100 },
   matchRowSnug: { minHeight: 26 },
   scoreBoxSnug: { paddingVertical: space[2] },
+  // The bracket stays one row there: the two pairs share what the chevron and "Final" leave.
+  bracketRowSnug: { flexWrap: 'nowrap', gap: space[2] },
+  pairBoxSnug: { flexBasis: 0, minWidth: 0 },
+  finalChipSnug: { paddingHorizontal: space[3] },
   // A tier league with category slots says two lines over this picture, so its rows give the height back.
   tierRowTight: { paddingVertical: space[2] },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: space[3], borderRadius: radius.md, borderWidth: 1 },
