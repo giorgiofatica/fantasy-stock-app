@@ -4,13 +4,14 @@
 // ruling the same day ("one consistent square pop up and not shift ssizes ... more square and take up the middle third of
 // the screen"), the card is ONE fixed square, and every page is redrawn so it fills it about equally: no page scrolls at the
 // default size, and none leaves an empty area.
-// BUILD (proposal, for his yes):
+// BUILD (approved 2026-12-10, "yes, ok to drop the headings"; the pictures are drawn below in Pic, one case per page):
 // - The card: 370 x 370 pt (the screen's width less 16 pt each side, and as tall as it is wide), centred on the screen. The
 //   same size on every page of all four walkthroughs; nothing resizes on a swipe.
 // - Inside, top to bottom: the title (20 pt bold) with the floating x in the corner (his 11-12 "b"), the line (15 pt), the
 //   picture, the dots. The PICTURE takes all the height left (flex 1): its panel always reaches the dots, and each picture is
 //   drawn to fill a panel of 190-250 pt (rows 52 pt, gaps 10; see each kind below). One-line pages get the taller pictures.
-// - Words: his approved lines unchanged, word for word. Only picture labels change (listed on the board).
+// - Words: his approved lines unchanged, word for word. Picture labels: Matchup 2 drops "WEEK 3" and "AFTER THE REGULAR
+//   SEASON" (approved). Matchup 1's picture is the week as a race (case 'week'), never bars.
 // - His phone measured at the DEFAULT size in his 2026-12-10 recording (the 10 pages are at it). The largest size: the words grow, the card does not. The content scrolls inside under the floating x and fades, and the
 //   picture keeps its natural height under the words (it no longer stretches).
 // Pages are the Equal stakes league's (the build's fixture); a Budget cap or Price tiers page uses the same frame.
@@ -227,6 +228,6 @@
       </section>
     );
   }
-  window.KSWtFill = () => <CallFill />;
-  window.KSWtFillArchived = () => null;
+  window.KSWtFill = () => null;
+  window.KSWtFillArchived = () => <CallFill archived decidedNote={<><b>Decided (2026-12-10):</b> “yes, ok to drop the headings”. Yes to the whole board: one 370 × 370 card, centred, the same on every page; each picture fills the space the words leave; Matchup 1 is the week as a race (after “i dont get why the matchup card is the bars like that. dooesnt make sense to me”); Matchup 2 drops its headings “WEEK 3” and “AFTER THE REGULAR SEASON”.</>} />;
 })();

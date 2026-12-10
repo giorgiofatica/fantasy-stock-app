@@ -396,7 +396,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-walkthrough-fill', 'One square card, every page filling it', () => window.KSWtFill],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -409,6 +408,7 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-walkthrough-fill', title: 'One square card, every page filling it', decision: '"yes, ok to drop the headings": one 370 x 370 card, centred, the same on every page of all four walkthroughs; each picture fills what the words leave; Matchup 1 = the week as a race; Matchup 2 drops "WEEK 3" and "AFTER THE REGULAR SEASON". Build follows the BUILD block in walkthrough-fill-1210.jsx.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtFillArchived },
     { id: 'call-walkthrough-size', title: 'The walkthrough card’s one size', decision: 'Neither: "there shouldnt be weird white space ... the second card is basically all white space, cant happen". One fixed, more square card stays; every page is redrawn to fill it evenly (#call-walkthrough-fill). A (a third, pages scroll) and B (fits the tallest page) not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtSizeArchived },
     { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
     { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
@@ -658,7 +658,6 @@
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
-          {window.KSWtFill ? <window.KSWtFill /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}
