@@ -1,7 +1,8 @@
 /**
  * The walkthrough card is ONE square (Giorgio, 2026-12-10, from his build 18 recording): "one glaring thing is the intro cards
  * look weird when you swipe and the size changes. we should have it be one consistent square pop up and not shift ssizes. i
- * want the cards to be more square and take up the middle third of the screen".
+ * want the cards to be more square and take up the middle third of the screen". The size he then approved on the Design Lead's
+ * board (PRODUCT_RULES, "The redrawn pages, approved"): the screen's width less 16 pt each side, as tall as wide, mid-screen.
  *
  *   deno test apps/mobile/tests-deno/walkthrough-square.test.ts
  */
@@ -25,8 +26,9 @@ function code(src: string): string {
 const popupSrc = () => code(SOURCES['components/game/InfoPopup.tsx']);
 
 const PHONES = [
-  { name: '390x844', screenWidth: 390, screenHeight: 844 },
-  { name: '430x932', screenWidth: 430, screenHeight: 932 },
+  { name: 'his phone 402x874', screenWidth: 402, screenHeight: 874, side: 370 },
+  { name: '390x844', screenWidth: 390, screenHeight: 844, side: 358 },
+  { name: '430x932', screenWidth: 430, screenHeight: 932, side: 398 },
 ];
 const GUTTER = 16;
 
@@ -43,14 +45,11 @@ function allWalkthroughs(): [WalkthroughScreen, WalkthroughVersion, number][] {
   return out;
 }
 
-Deno.test('square: about a third of the screen height, near square, inside the side margins', () => {
-  for (const { name, screenWidth, screenHeight } of PHONES) {
+Deno.test('square: the screen\'s width less 16 pt each side, and as tall as it is wide (370 on his phone)', () => {
+  for (const { name, screenWidth, screenHeight, side } of PHONES) {
     const f = squareFrame({ screenWidth, screenHeight, gutter: GUTTER });
-    const share = f.height / screenHeight;
-    assert(share >= 0.31 && share <= 0.36, `${name}: ${f.height} pt is ${share.toFixed(3)} of the height, not about a third`);
-    const ratio = f.width / f.height;
-    assert(ratio >= 0.95 && ratio <= 1.15, `${name}: ${f.width}x${f.height} is not near square`);
-    assert(f.width <= screenWidth - GUTTER * 2, `${name}: wider than the margins allow`);
+    assertEquals([f.width, f.height], [side, side], name);
+    assertEquals(f.left, GUTTER, name);
   }
 });
 
@@ -60,12 +59,6 @@ Deno.test('square: centred on the screen, both ways', () => {
     assert(Math.abs(f.top + f.height / 2 - screenHeight / 2) <= 1, `${name}: not centred vertically`);
     assert(Math.abs(f.left + f.width / 2 - screenWidth / 2) <= 1, `${name}: not centred horizontally`);
   }
-});
-
-Deno.test('square: a narrow screen is held to the side margins and stays centred', () => {
-  const f = squareFrame({ screenWidth: 280, screenHeight: 932, gutter: GUTTER });
-  assertEquals(f.width, 248);
-  assertEquals(f.left, GUTTER);
 });
 
 Deno.test('square: the size is identical on every page of every walkthrough, whatever the page holds', () => {

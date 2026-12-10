@@ -168,33 +168,28 @@ export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; 
 
 // ── The square card (walkthroughs) ───────────────────────────────────────────────────────────
 /**
- * Giorgio, 2026-12-10, from his build 18 recording: "the intro cards look weird when you swipe and the size changes. we should
- * have it be one consistent square pop up and not shift ssizes. i want the cards to be more square and take up the middle third
- * of the screen". So a walkthrough's card is sized from the SCREEN alone: never from a page, a text size or which walkthrough
- * it is. What does not fit scrolls inside it, softly (scrollFades).
+ * Giorgio, 2026-12-10, from his build 18 recording: "we should have it be one consistent square pop up and not shift ssizes".
+ * Then, on the Design Lead's boards the same day, the size he approved (PRODUCT_RULES, "The redrawn pages, approved"): a square,
+ * the screen's width less 16 pt each side and as tall as it is wide (370 pt on his phone), in the middle of the screen, the same
+ * on every page of all four walkthroughs. It is sized from the SCREEN alone: never from a page, a text size or which
+ * walkthrough it is. What does not fit scrolls inside it, softly (scrollFades).
  *
- * This is the ONE switch. The "i" pop-ups share the card and are not in scope yet (the Planner is asking him): to opt them in,
- * return true here.
+ * This is the ONE switch. He has since said the "i" pop-ups take the same card; that is its own change (their pages become one),
+ * and until it is made they stay as they are. To put them in this card, return true here.
  */
 export function usesFixedSquare(kind: 'info' | 'walkthrough'): boolean {
   return kind === 'walkthrough';
 }
 
-/** The card's height as a share of the screen's. */
-export const SQUARE_SHARE = 1 / 3;
-/** Width over height: "more square", and a little wider than tall so the lines wrap less. */
-export const SQUARE_WIDEN = 1.1;
-
-/** The square card's box: a third of the screen tall, near square (held inside the side margins), centred. */
+/** The square card's box: as wide as the side margins leave, as tall as it is wide, centred. */
 export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth: number; screenHeight: number; gutter: number }): {
   width: number;
   height: number;
   top: number;
   left: number;
 } {
-  const height = Math.round(screenHeight * SQUARE_SHARE);
-  const width = Math.min(screenWidth - gutter * 2, Math.round(height * SQUARE_WIDEN));
-  return { width, height, top: Math.round((screenHeight - height) / 2), left: Math.round((screenWidth - width) / 2) };
+  const side = screenWidth - gutter * 2;
+  return { width: side, height: side, top: Math.round((screenHeight - side) / 2), left: gutter };
 }
 
 /** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */

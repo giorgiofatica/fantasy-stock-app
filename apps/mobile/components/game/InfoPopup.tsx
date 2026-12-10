@@ -58,9 +58,9 @@ import { keepTime } from '@/lib/game/keepDots';
 //    pages, each one or two lines and one picture. No button: a swipe turns the page, and the dots under the card are the
 //    page control (a 44 pt row; tap a dot to turn; VoiceOver "Page 1 of N", swipe up or down to turn). The x closes it from
 //    any page, and so does a tap on the dimmed screen. It always opens on page 1.
-//  - A WALKTHROUGH IS ONE SQUARE (Giorgio, 2026-12-10: "one consistent square pop up and not shift ssizes ... take up the
-//    middle third of the screen"): sized from the screen alone, centred, the same on every page and at every text size
-//    (squareFrame; the switch is usesFixedSquare). A page that does not fit scrolls inside it, fading under the title and into
+//  - A WALKTHROUGH IS ONE SQUARE (Giorgio, 2026-12-10: "one consistent square pop up and not shift ssizes"; the approved size
+//    is the screen's width less 16 pt each side, both ways): sized from the screen alone, centred, the same on every page and at
+//    every text size (squareFrame; the switch is usesFixedSquare). A page that does not fit scrolls inside it, fading under the title and into
 //    the dots (scrollFades), never sliced by a hard line.
 //  - AN "i" POPUP FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
 //    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
