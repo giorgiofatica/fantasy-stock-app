@@ -3293,9 +3293,20 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         scrolls inside the card.
       - If fitting a page means cutting or changing words, that is new copy and goes to him
         to approve. The Design Lead's next board is `#call-walkthrough-fill`.
-    - Not covered by his words, and asked of him: whether the "i" pop-ups beside a choice
-      (Create league and League settings), which are the same pop-up, take the same card.
-      Until he answers they stay as they are.
+    - **The "i" pop-ups beside a choice take the same card** (2026-12-10, typed in the
+      Planner's chat). His words above covered only the walkthroughs, so he was asked:
+      "should the "i" pop-ups beside a choice in Create league and League settings take the
+      same fixed square card, yes or no?" His answer: "yes". (The Planner had recommended
+      yes: they are the same pop-up, and each has two pages, a line and then a picture, so
+      they changed size on a swipe in the same way.)
+      - So the rule above holds for every use of the information pop-up: the four
+        walkthroughs, and the "i" beside a league type, a stake mode, Draft order, Playoff
+        teams and the non-draftable setting, in Create league and in League settings. One
+        card size on every page, more square, mid-screen, each page filling it about
+        evenly.
+      - Their pages have not been on a board in the new card. If fitting one means
+        changing its words or its picture, that goes to him first; the lines he approved
+        on 2026-11-11 stand until then.
     - The Design Lead gates the build from stills at his text size and from a recording of
       the swipe.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
