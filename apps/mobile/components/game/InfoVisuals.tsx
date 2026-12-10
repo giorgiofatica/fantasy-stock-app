@@ -181,28 +181,30 @@ function TiersPicture({ walkthrough }: PictureProps) {
   );
 }
 
-function CapPicture() {
+function CapPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
+  // A walkthrough draws it larger, with the key two by two (the sizes of the "i" board, info-fill-1210.jsx).
+  const keyVariant = walkthrough ? 'callout' : 'caption';
   const tickers: ExampleTicker[] = ['F', 'NVDA', 'MSFT', 'COST'];
   const tone = [colors.text2, colors.accent, colors.youText, colors.gain];
   const total = exampleCapTotal(tickers);
   return (
     <View style={styles.stack8}>
       <View style={styles.spreadBase}>
-        <Strong style={styles.tabular}>{exampleMoney(total)}</Strong>
+        <Strong style={[styles.tabular, walkthrough && styles.capTotal]}>{exampleMoney(total)}</Strong>
         <V tone="secondary" style={styles.tabular}>{`Cap ${exampleMoney(EXAMPLE_CAP).replace('.00', '')}`}</V>
       </View>
-      <View style={[styles.capBar, { backgroundColor: colors.track, borderColor: colors.border }]}>
+      <View style={[styles.capBar, walkthrough && styles.capBarTall, { backgroundColor: colors.track, borderColor: colors.border }]}>
         {tickers.map((t, i) => (
           <View key={t} style={{ width: `${(EXAMPLE_PRICES[t] / EXAMPLE_CAP) * 100}%`, backgroundColor: tone[i], borderRightWidth: 2, borderRightColor: colors.surface }} />
         ))}
       </View>
       <View style={styles.legend}>
         {tickers.map((t, i) => (
-          <View key={t} style={styles.legendItem}>
+          <View key={t} style={[styles.legendItem, walkthrough && styles.legendHalf]}>
             <View style={[styles.swatch, { backgroundColor: tone[i] }]} />
-            <V variant="caption" style={styles.bold}>{t}</V>
-            <V variant="caption" tone="secondary" style={styles.tabular}>{exampleMoney(EXAMPLE_PRICES[t])}</V>
+            <V variant={keyVariant} style={styles.bold}>{t}</V>
+            <V variant={keyVariant} tone="secondary" style={styles.tabular}>{exampleMoney(EXAMPLE_PRICES[t])}</V>
           </View>
         ))}
       </View>
@@ -350,6 +352,9 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[5], rowGap: space[2] },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 10, height: 10, borderRadius: 3 },
+  capTotal: { fontSize: 20, lineHeight: 26 },
+  capBarTall: { height: 28 },
+  legendHalf: { flexBasis: '45%', flexGrow: 1 },
   orderRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', rowGap: space[3] },
   orderItem: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   orderPick: { alignItems: 'center', gap: space[1] },

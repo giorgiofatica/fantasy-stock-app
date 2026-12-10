@@ -10,7 +10,8 @@
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
 import { SOURCES } from './sourceManifest.generated.ts';
-import { squareFrame, squareIsSnug, squareIsTight, SQUARE_MAX_SHARE } from '../lib/game/infoPopups.ts';
+import { squareFrame, squareIsSnug, squareIsTight, SQUARE_MAX_SHARE, titleScrollsWithPage } from '../lib/game/infoPopups.ts';
+import { keepDayTime } from '../lib/game/keepDots.ts';
 import { FINISH_ROOM, MARK_FONT, RACE_MIN_HEIGHT, TRACK_START, raceColumns, raceGeometry } from '../lib/game/raceGeometry.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { CLAIM_SYMBOLS, LIST_ROWS, QUEUE_SYMBOLS, SALE, SWAP } from '../lib/game/walkthroughExamples.ts';
@@ -178,4 +179,46 @@ Deno.test('fill: the race replaces the day bars and asks the week the line print
   assert(v.includes('weekPictureDays(weekWindow, zone)'));
   assert(v.includes('raceColumns(') && v.includes('raceGeometry('));
   assertFalse(/styles\.day\b|styles\.col\b/.test(v), 'no day bars left');
+});
+
+// ── Above the default size nothing is pinned but the x (DL gate 2026-12-10; his 11-12 "b") ─────
+// Seen on the stills at the largest size: the words scrolled under the held title and showed as cut fragments below it.
+Deno.test('title: above the default size it is part of each page, so it scrolls away; at the default it holds still', () => {
+  for (const fontScale of [1.118, 1.235, 1.353, 1.786, 3.571]) assert(titleScrollsWithPage({ fixedSquare: true, fontScale }), `${fontScale}`);
+  for (const fontScale of [1, 0.941, 0.823, NaN]) assertFalse(titleScrollsWithPage({ fixedSquare: true, fontScale }), `${fontScale}`);
+  assertFalse(titleScrollsWithPage({ fixedSquare: false, fontScale: 3.571 }), 'the "i" pop-ups are unchanged on this branch');
+});
+
+Deno.test('title: one title, drawn above the pages or at the top of each page, never both', () => {
+  const src = popup();
+  assert(src.includes('const titleScrolls = titleScrollsWithPage({ fixedSquare, fontScale });'));
+  assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'written once');
+  assert(/\{titleScrolls \? null : \(\s*<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}/.test(src), 'no pinned band when it scrolls');
+  const pageAt = src.indexOf('style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}');
+  const inPage = src.indexOf('{titleScrolls ? <View style={styles.titleInPage}>{heading}</View> : null}');
+  assert(pageAt > 0 && inPage > pageAt && inPage < src.indexOf('{content}', pageAt), 'inside the measured page, above its words');
+  assert(/titleInPage: \{\s*paddingTop: space\[5\],\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the same space the header gave it');
+  // The top fade can now sit on the card's top edge: it follows the card's rounded corners.
+  assert(/fadeTop: \{\s*top: 0,\s*borderTopLeftRadius: radius\.xl - RIM_WIDTH,\s*borderTopRightRadius: radius\.xl - RIM_WIDTH,\s*\}/.test(src));
+});
+
+Deno.test('week line: the day stays with its time, until the text is too large for the pair to fit a line', () => {
+  const line = 'Your week runs Mon 2:30 PM to Fri 9:00 PM GMT+1. Best performance wins.';
+  const kept = keepDayTime(line);
+  assert(kept.includes('Mon 2:30') && kept.includes('Fri 9:00'));
+  assertEquals(kept.replace(/ /g, ' '), line, 'the words are the same');
+  assertEquals(keepDayTime('Fri wins. Mon trades.'), 'Fri wins. Mon trades.', 'only before a time');
+  assert(popup().includes('{large ? keepTime(line) : keepDayTime(keepTime(line))}'));
+});
+
+Deno.test('cap picture: in the walkthrough, the "i" board\'s sizes and a two-by-two key; the "i" pop-up is unchanged', () => {
+  const src = info();
+  assert(src.includes('walkthrough && styles.capTotal'));
+  assert(/capTotal: \{ fontSize: 20, lineHeight: 26 \}/.test(src));
+  assert(src.includes('walkthrough && styles.capBarTall'));
+  assert(/capBarTall: \{ height: 28 \}/.test(src));
+  assert(src.includes("const keyVariant = walkthrough ? 'callout' : 'caption';"));
+  assertEquals((src.match(/variant=\{keyVariant\}/g) ?? []).length, 2, 'the ticker and its price');
+  assert(src.includes('walkthrough && styles.legendHalf'));
+  assert(/legendHalf: \{ flexBasis: '45%', flexGrow: 1 \}/.test(src));
 });

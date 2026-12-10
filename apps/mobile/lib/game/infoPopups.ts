@@ -279,3 +279,13 @@ export function parseInfoFixture(isDev: boolean, raw: string | undefined): { inf
   if (!(INFO_KEYS as readonly string[]).includes(key)) return null;
   return { info: key as InfoKey, page: page === '2' ? 2 : 1 };
 }
+
+/**
+ * Whether the square card's title is part of each page, so it scrolls away with it, instead of sitting above the pages. Above the
+ * default text size a page can be longer than the card, and a title held there sliced the words passing under it (Design Lead
+ * gate, 2026-12-10; Giorgio's 11-12 rule: nothing pinned but the x). At the default size no page scrolls, so the title holds
+ * still while the pages turn.
+ */
+export function titleScrollsWithPage({ fixedSquare, fontScale }: { fixedSquare: boolean; fontScale: number }): boolean {
+  return fixedSquare && fontScale > 1;
+}

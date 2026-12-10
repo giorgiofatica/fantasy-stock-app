@@ -142,7 +142,7 @@ Deno.test('popup source: the square is fixed (a height, not a maximum), centred,
   assertFalse(/\{ height: fit\.height \}/.test(src), 'nothing sizes from the page\'s own height any more');
 });
 
-Deno.test('popup source: the title, the x and the dots are outside the scrolling pages; no line is truncated', () => {
+Deno.test('popup source: the x and the dots are outside the scrolling pages; no line is truncated', () => {
   const src = popupSrc();
   const pagerOpen = src.indexOf('ref={pager}');
   const pagerEnd = src.indexOf('<PageDots');

@@ -597,9 +597,9 @@ Deno.test('popup header: the room a page gets is what the pinned header and the 
   assertEquals(popupFit({ pageHeight: 700, available: pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }) }).scrolls, true);
 });
 
-Deno.test('popup header: the title and the x are the card\'s pinned header, with no fill of its own; no page carries a title', () => {
+Deno.test('popup header: the title is written once; where it is held above the pages it has no fill of its own, and the x is pinned', () => {
   const src = code(SOURCES['components/game/InfoPopup.tsx']);
-  // ONE title, in the header, before the pager: so it cannot scroll with a page.
+  // ONE title, written before the pager (above the default size a walkthrough puts it atop each page: walkthrough-fill.test.ts).
   assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'the title is drawn once');
   const headerAt = src.indexOf('testID="info-header"');
   const pagerAt = src.indexOf('ref={pager}');

@@ -34,6 +34,7 @@ import {
   squareFrame,
   squareIsSnug,
   squareIsTight,
+  titleScrollsWithPage,
   turnPage,
   usesFixedSquare,
   type InfoKey,
@@ -48,7 +49,7 @@ import {
   type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
 import { heldLineProps, type HeldLine } from '@/lib/game/weekLine';
-import { keepTime } from '@/lib/game/keepDots';
+import { keepDayTime, keepTime } from '@/lib/game/keepDots';
 
 // The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
 // Spec: the Design Lead's board, docs/design/screens/info-i.jsx (InfoI, Popup).
@@ -67,11 +68,12 @@ import { keepTime } from '@/lib/game/keepDots';
 //  - AN "i" POPUP FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
 //    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
 //    is longer than that room (popupFit). It never stretches to the bottom.
-//  - Both: the TITLE ROW is the card's pinned header (DL verdict
-//    on #667, 2026-12-05: at the accessibility sizes the text ran under the x): the title and the x stay put on the card (the
-//    header has no fill of its own, so the card's rim runs unbroken), and the body scrolls beneath it, clipped at the header's bottom edge like a standard iOS sheet. The dots stay under
-//    the page. The title stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
-//    the whole way: they are the part you read.
+//  - The TITLE: an "i" popup holds it as the card's pinned header (DL verdict on #667, 2026-12-05: at the accessibility sizes
+//    the text ran under the x), with no fill of its own so the card's rim runs unbroken, and the body scrolls beneath it. A
+//    WALKTHROUGH holds it there only at the default size, where no page scrolls; above that it is the top of each page and
+//    scrolls away with it, leaving only the x floating (titleScrollsWithPage). The dots stay under the page. The title stops at
+//    1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow the whole way: they are the part
+//    you read.
 
 /** The "i": a 44 pt target. `edge` tucks it 10 pt into the card's padding, so the glyph (not the box) sits at the content edge. */
 export function InfoButton({ info, onOpen, edge = false }: { info: InfoKey; onOpen: (info: InfoKey) => void; edge?: boolean }) {
@@ -175,6 +177,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   // Each page's own vertical scroll view: to put a page back at its top, and to flash its scroll indicator.
   const bodies = useRef<(ScrollView | null)[]>([]);
   const fixedSquare = usesFixedSquare(spec.kind);
+  const titleScrolls = titleScrollsWithPage({ fixedSquare, fontScale });
   const square = squareFrame({ screenWidth: width, screenHeight: height, gutter: GUTTER });
   const tight = fixedSquare && squareIsTight(square.width);
   const snug = fixedSquare && squareIsSnug(square.width);
@@ -193,6 +196,11 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
     });
 
   const title = spec.kind === 'info' ? INFO_POPUPS[spec.info].title : WALKTHROUGH_TITLE[spec.screen];
+  const heading = (
+    <Text variant="title" accessibilityRole="header" style={styles.title}>
+      {title}
+    </Text>
+  );
   const pages: React.JSX.Element[] =
     spec.kind === 'info'
       ? [
@@ -213,7 +221,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           return (
             <View key={i} style={[styles.pageStack, styles.pageStackSquare, tight && styles.pageStackTight]}>
               {w.lines.map((line) => (
-                <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{keepTime(line)}</Text>
+                <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{large ? keepTime(line) : keepDayTime(keepTime(line))}</Text>
               ))}
               {/* The week's picture reads the same window as the line, so it too waits, unseen, until the times are read. */}
               <View style={[styles.grow, held && styles.heldPicture]}>
@@ -262,18 +270,18 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
       ]}
       testID="info-popup"
     >
-      {/* The pinned header: the title, outside every page, so no page scrolls under it or past it. It has NO fill of its own (DL re-gate
-          on #667): the card is already the surface, the pager clips below the header, and an opaque fill here painted over the card's
-          hairline rim along the title row. */}
-      <View
-        style={[styles.header, fixedSquare && styles.headerSquare]}
-        onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
-        testID="info-header"
-      >
-        <Text variant="title" accessibilityRole="header" style={styles.title}>
-          {title}
-        </Text>
-      </View>
+      {/* The pinned header: the title, outside every page. It has NO fill of its own (DL re-gate on #667): the card is already the
+          surface, the pager clips below the header, and an opaque fill here painted over the card's hairline rim along the title
+          row. Not drawn when the title is part of each page (titleScrolls). */}
+      {titleScrolls ? null : (
+        <View
+          style={[styles.header, fixedSquare && styles.headerSquare]}
+          onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
+          testID="info-header"
+        >
+          {heading}
+        </View>
+      )}
       <ScrollView
         ref={pager}
         horizontal
@@ -321,6 +329,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
                   });
                 }}
               >
+                {titleScrolls ? <View style={styles.titleInPage}>{heading}</View> : null}
                 {content}
               </View>
             </ScrollView>
@@ -449,9 +458,16 @@ const styles = StyleSheet.create({
   },
   fadeTop: {
     top: 0,
+    borderTopLeftRadius: radius.xl - RIM_WIDTH,
+    borderTopRightRadius: radius.xl - RIM_WIDTH,
   },
   fadeBottom: {
     bottom: 0,
+  },
+  // The title at the top of a page: the space the pinned header gave it (the page already has the sides).
+  titleInPage: {
+    paddingTop: space[5],
+    paddingBottom: space[3],
   },
   // Leaves room for the x, which floats over the card's top-right corner.
   title: {
