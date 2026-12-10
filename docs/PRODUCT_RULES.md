@@ -3255,6 +3255,32 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       printed to the last, weekdays full width, Saturday and Sunday shorter. That week
       shows Tuesday to Friday, four columns, with no new shape and no new label. The
       Design Lead checks a still of it at the gate.
+  - **The walkthrough card is one size on every page, roughly square, in the middle of the
+    screen** (2026-12-10, 14:56 London, typed in the Orchestrator's chat on his first build
+    18 recording, relayed to the Planner and checked against that chat's transcript): "one
+    glaring thing is the intro cards look weird when you swipe and the size changes. we
+    should have it be one consistent square pop up and not shift ssizes. i want the cards to
+    be more square and take up the middle third of the screen"
+    - What he was looking at (the Orchestrator's reading of the recording's frames): by
+      "intro cards" he means the first-visit walkthrough pop-ups (Stocks, Matchup,
+      Portfolio), not the three onboarding cards. The card's height changed with each swipe
+      (on Matchup, page 1 is short and page 2 much taller; Stocks grew over its four pages;
+      Portfolio changed too), and each card sat near the top of the screen.
+    - The rule: a walkthrough's card is the same size on every page and does not change as
+      he swipes; it is roughly square; it sits in the middle of the screen and takes about
+      the middle third of it. This replaces the sizing built in #667, where the card fitted
+      each page's content.
+    - The Planner's readings, his to overrule. (1) The draft walkthrough takes the same
+      card: it is the fourth of the same set, approved together, though he had not opened
+      it in that recording. (2) A page whose words and picture do not fit the card at a
+      large text size scrolls inside it; the card never grows. No earlier rule sets a size
+      for these pop-ups. The rule of 2026-11-12 still holds inside the card: no hard line
+      slices the content as it scrolls under the title and the ×.
+    - Not covered by his words, and asked of him: whether the "i" pop-ups beside a choice
+      (Create league and League settings), which are the same pop-up, take the same card.
+      Until he answers they stay as they are.
+    - The Design Lead gates the build from stills at his text size and from a recording of
+      the swipe.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the
