@@ -5,7 +5,7 @@
 Every tappable element in `apps/mobile/app` and `apps/mobile/components` (the dev-only `design-gallery.tsx` excluded), with its handler and, where the code says, its destination. PRODUCT_RULES, "Nothing tappable does nothing": every control either does its job, or is not shown / disabled with its reason.
 
 - **316** tappables in **109** files.
-- **139** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
+- **138** forward a prop (`prop …`): the destination is the caller's, listed at the call site.
 - **65** carry a `disabled` expression: whether its reason is visible is checked on the simulator pass (W8 part 2).
 - Static no-op check (`apps/mobile/tests-deno/no-op-handlers.test.ts`): **0** findings.
 
@@ -27,9 +27,9 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `app/(tabs)/league.tsx:553` | SettingRow | onPress | `inline: () => router.push({ pathname: '/league-settings', params: { ` | route push({ pathname: '/league-settings', params: { leagueId) |  |
 | `app/(tabs)/matchup.tsx:164` | SegmentedControl | onChange | `inline: (v) => setSegment(v === 'all' ? 'all' : 'mine')` | state setSegment |  |
 | `app/(tabs)/matchup.tsx:186` | LoadFailure | onRetry | `state.retry` | prop state.retry |  |
-| `app/create-account.tsx:133` | Button | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
-| `app/create-account.tsx:135` | Button | onPress | `handleCreate` | fn handleCreate |  |
-| `app/create-account.tsx:140` | Pressable | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
+| `app/create-account.tsx:143` | Button | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
+| `app/create-account.tsx:145` | Button | onPress | `handleCreate` | fn handleCreate |  |
+| `app/create-account.tsx:150` | Pressable | onPress | `inline: () => router.replace('/login')` | route replace('/login') |  |
 | `app/create-league.tsx:146` | Button | onPress | `inline: () => void pushAskRouteFor('/(tabs)/league').then((to) => ro` | route replace(to as never) |  |
 | `app/create-league.tsx:161` | Button | onPress | `invite.retry` | prop invite.retry |  |
 | `app/create-league.tsx:164` | Button | onPress | `inline: () => void share()` | fn share | `!inviteCode` |
@@ -57,10 +57,10 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `app/league-settings.tsx:612` | SettingRow | onPress | `inline: commissionerRow.pressable ? () => { setLeaveError(null); set` | sheet setTransferOpen(true) |  |
 | `app/league-settings.tsx:681` | Button | onPress | `invite.retry` | prop invite.retry |  |
 | `app/league-settings.tsx:685` | Button | onPress | `inline: () => { if (code) void Share.share({ message: inviteShareMes` | share sheet | `!code` |
-| `app/login.tsx:175` | Pressable | onPress | `handleResend` | fn handleResend |  |
-| `app/login.tsx:182` | Pressable | onPress | `inline: () => router.push('/forgot-password')` | route push('/forgot-password') |  |
-| `app/login.tsx:191` | Button | onPress | `handleSignIn` | sheet setConfirmFailedNotice(false) |  |
-| `app/login.tsx:192` | Pressable | onPress | `inline: () => router.push('/create-account')` | route push('/create-account') |  |
+| `app/login.tsx:178` | Pressable | onPress | `handleResend` | fn handleResend |  |
+| `app/login.tsx:185` | Pressable | onPress | `inline: () => router.push('/forgot-password')` | route push('/forgot-password') |  |
+| `app/login.tsx:194` | Button | onPress | `handleSignIn` | sheet setConfirmFailedNotice(false) |  |
+| `app/login.tsx:195` | Pressable | onPress | `inline: () => router.push('/create-account')` | route push('/create-account') |  |
 | `app/matchup-week.tsx:50` | BackControl | onPress | `back` | route replace('/(tabs)/matchup'); route back |  |
 | `app/matchup-week.tsx:53` | LoadFailure | onRetry | `back` | route replace('/(tabs)/matchup'); route back |  |
 | `app/matchup-week.tsx:95` | LoadFailure | onRetry | `inline: () => { recapState.retry(); void m.refresh(); }` | fn recapState.retry |  |
@@ -222,8 +222,8 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/shell/AppearancePicker.tsx:38` | ThemeOption | onPress | `inline: () => changeAppearance(o.id)` | fn changeAppearance |  |
 | `components/shell/AppearancePicker.tsx:49` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/shell/AuthScaffold.tsx:219` | Pressable | onPress | `back.onPress` | prop back.onPress |  |
-| `components/shell/ConfirmEmailSent.tsx:68` | EmptyState | onAction | `onBack` | prop onBack (the caller's) |  |
-| `components/shell/ConfirmEmailSent.tsx:70` | EmptyState | onSecondaryAction | `resend` | fn resend |  |
+| `components/shell/ConfirmEmailSent.tsx:82` | EmptyState | onAction | `inline: run[first.kind]` | — |  |
+| `components/shell/ConfirmEmailSent.tsx:84` | EmptyState | onSecondaryAction | `inline: run[second.kind]` | — |  |
 | `components/shell/ConfirmedEmailNotice.tsx:40` | Pressable | onPress | `inline: () => setConfirmFailedNotice(false)` | sheet setConfirmFailedNotice(false) |  |
 | `components/shell/DeleteAccountView.tsx:124` | Button | onPress | `onDelete` | prop onDelete (the caller's) | `!canAsk(state) && !sending` |
 | `components/shell/DeleteAccountView.tsx:149` | Button | onPress | `onGoogle` | prop onGoogle (the caller's) |  |
