@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7b4cb706c68beba3fef2bfa22d3b0e777dcc3843",
-    "commitShort": "7b4cb706",
+    "commit": "78be70a316a080b74861d22a445545c02f304d0a",
+    "commitShort": "78be70a3",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/open-mail",
+    "branch": "orch/wsq",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-10T10:03:57Z",
+    "timestamp": "2026-12-10T18:07:50Z",
     "sourceHash": "sha256:7878e8659fc751cb1918341bb8954eceb778aa8136b8ed794e333b3633ea2ebf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,8 +16,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 12.9,
-    "ageDays": 0.5,
+    "ageHours": 20.9,
+    "ageDays": 0.9,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
