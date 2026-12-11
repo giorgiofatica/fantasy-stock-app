@@ -127,8 +127,9 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 
 ## Part B · League D, a new league, any time
 
-- [ ] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
+- [x] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
   is on. (Steps 21 and 35 need it.)
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "notifications are on". No recording or screenshot seen for this step.)*
 - [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
   **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
   in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
