@@ -1,6 +1,6 @@
 # A walkthrough the first time you open a screen
 
-Status: Approved (Giorgio, 2026-12-01: "all four, approved"). Building: the app work is on the branch `feat/first-visit-walkthroughs` (`dabd866b`), verified by the Orchestrator (3,949 app tests pass; 4 of 4 mutants killed), NOT merged, no pull request, not seen on a device (the Orchestrator's account, 2026-12-02). **[SINCE 2026-12-02: the branch is at `7abcf433` and open as the DRAFT pull request #667 (3,958 app tests pass; 4 of 4 mutants killed); not mergeable until the Design Lead's on-screen gate.]** **[SINCE 2026-12-02, afternoon: the head is `6fe439d3`; the pending-hours flag is dropped, the three trading-window lines stand as written (the Planner's ruling, the Orchestrator's account); 3,958 tests pass, `tsc` 0, lint 0, 4 of 4 gate mutants killed; still a DRAFT, waiting on the simulator check and the Design Lead's gate.]**
+Status: Approved (Giorgio, 2026-12-01: "all four, approved"). Building: the app work is on the branch `feat/first-visit-walkthroughs` (`dabd866b`), verified by the Orchestrator (3,949 app tests pass; 4 of 4 mutants killed), NOT merged, no pull request, not seen on a device (the Orchestrator's account, 2026-12-02). **[SINCE 2026-12-02: the branch is at `7abcf433` and open as the DRAFT pull request #667 (3,958 app tests pass; 4 of 4 mutants killed); not mergeable until the Design Lead's on-screen gate.]** **[SINCE 2026-12-02, afternoon: the head is `6fe439d3`; the pending-hours flag is dropped, the three trading-window lines stand as written (the Planner's ruling, the Orchestrator's account); 3,958 tests pass, `tsc` 0, lint 0, 4 of 4 gate mutants killed; still a DRAFT, waiting on the simulator check and the Design Lead's gate.]** **[SINCE 2026-12-05: #667 is merged (`2193ed31`), in no build.]** **[SINCE 2026-12-10: in build 18 (`f1f11424`, submitted to TestFlight).]**
 Planner, 2026-12-01.
 
 ## Goal
@@ -28,7 +28,8 @@ All 2026-12-01 (`docs/PRODUCT_RULES.md`, Onboarding).
   everything". So a walkthrough is short, and it is where the explaining lives.
 - Standing: no heading with a grey explainer under it; a thing that needs explaining gets
   an information view with words and a picture and a clear way to close it; Reduce Motion
-  is binding; the largest text size is the size on his phone.
+  is binding; the largest text size is a binding gate check. (It was the size on his phone
+  when this was written; as of 2026-12-10 his phone is at the default size.)
 
 ## What the app already has
 

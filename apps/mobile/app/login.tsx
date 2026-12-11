@@ -20,6 +20,7 @@ import { Field } from '@/components/shell/Field';
 import { FormMessage } from '@/components/shell/FormMessage';
 import { ScreenTitle } from '@/components/shell/ScreenTitle';
 import { SocialSignIn } from '@/components/shell/SocialSignIn';
+import { useCanOpenMail } from '@/components/shell/useCanOpenMail';
 import { isEmailNotConfirmedError } from '@/lib/authErrors';
 import { fromAuthError, missingFields, viewOf, type FormErrorState } from '@/lib/auth/formError';
 import { PREFILL_EMAIL, PREFILL_PASSWORD } from '@/lib/auth/signupCapture';
@@ -61,6 +62,7 @@ export default function SignInScreen() {
   const [unconfirmed, setUnconfirmed] = useState(false);
   const invite = usePendingInvite(); // the league named on "Check your email" when a link brought the person here
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const canOpenMail = useCanOpenMail(); // asked now, so "Check your email" opens with its buttons already decided
   const resending = useRef(false);
   const passwordRef = useRef<TextInput>(null);
   // DEV captures only: EXPO_PUBLIC_SHELL_INITIAL_ROUTE (e.g. /forgot-password) opens once.
@@ -112,6 +114,7 @@ export default function SignInScreen() {
       <ConfirmEmailSent
         email={sentTo}
         league={invite?.leagueName ?? null}
+        canOpenMail={canOpenMail}
         onResend={() => signUp(sentTo, password)}
         onBack={() => {
           setSentTo(null);

@@ -6,7 +6,10 @@ snap of a finger, we just change when the scoring window occurs"; the full quote
 `docs/PRODUCT_RULES.md`, Trading). That covers workstream 2 (the three pull requests in the
 build spec), all of which ships on today's hours. NOT approved by those words: making the
 switch, the price source (workstream 3 and his decision 1), the app's words (decision 3).
-Written by the Planner on 2026-12-02. Nothing here is built yet.
+Written by the Planner on 2026-12-02. Nothing was built when
+that was written. **[Recorder, 2026-12-10: the server work (#675, #680, #681) is live; the
+app's part is merged (#701, #710, #714), in no build; the switch is not made. See
+`docs/STATUS.md` item 54.]** **[SINCE 2026-12-10: the app's part, with #718, is in build 18.]**
 
 **The rule that must never break** (his words, same day): "never be a case where our
 scoring does not take in the totality of the market hours." The scoring window and the
@@ -246,6 +249,24 @@ Workstreams 0 and 1 are in: `docs/research/2026-12-02-market-hours-audit.md`,
     before any server sends those fields, and its lines stay hidden until one does.
     Section 3 is therefore the contract both sides build to: a change to it after build
     18 is submitted means another app build.
+- **App preconditions for putting `extended` in force** (raised by Copilot on #710, 2026-12-09; the Orchestrator's worker).
+  Home's "today" and "since the close" for the longer hours are built and dormant: they run only when the calendar's window is
+  longer than the session, so nothing shows until the switch. Two things must be true before it is made:
+  1. **The official close has one source.** Giorgio said yes on 2026-12-10 (PRODUCT_RULES, Trading, "Home and the stock sheet
+     use the same official close"; spec section 3, DECIDED): the batch `quote` carries `closes: { SYM: [{ date, close }, ...] }`,
+     the same two newest-first official closes the single `quote` returns. **The app side is built (build 18,
+     `feat/home-official-closes`):** `useHomeLeague` parses the batch `closes` (`parseQuoteCloses`, malformed lists dropped
+     per symbol), and Home's after-close figures read them a symbol at a time: a symbol with a list reads only that list
+     (the close dated exactly that day, the newest strictly before it; a date the list lacks leaves the symbol unpriced, never
+     an older close or a bar standing in); a symbol with none reads `historical-bars` (`iex`) as before. Regular-hours "today"
+     is untouched. **What remains is the server:** `quote` (batch) sends `closes`, by the same rule as the single `quote`
+     (picked by date from daily bars), once the official-close feed is decided (spec section 2; `delayed_sip` is the
+     candidate). Until then every symbol keeps its bars, and the switch must not be made: check on the day by data that the
+     batch reply carries `closes` for held stocks and that Home's "today" matches the stock sheet's to the cent.
+  2. **A waiting stock never feeds "since the close".** Built and tested 2026-12-09 on `fix/home-since-close-waiting`: Home reads
+     the batch `states` and leaves a `waiting` stock out of "since the close", naming it as unpriced. This holds only once the
+     server sends `states`; until then every quote counts, as today. Check it by data on the day of the switch: a stock the
+     server calls `waiting` must not move the second figure.
 - **A claim belongs to its trading day** (build spec, section 3). A claim that fills
   Sunday 9:00 PM is Monday's, as the exchanges date that evening's trades. It is what lets
   the switch be made with claims waiting. The day a claims report is listed under then

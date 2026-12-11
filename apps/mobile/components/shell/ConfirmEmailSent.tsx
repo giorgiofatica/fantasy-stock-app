@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useRef, useState } from 'react';
+import * as Linking from 'expo-linking';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -11,6 +12,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { AuthScaffold } from '@/components/shell/AuthScaffold';
 import { getAuthErrorMessage } from '@/lib/authErrors';
+import { checkEmailActions, openMail, type CheckEmailAction } from '@/lib/shell/openMail';
 import type { AuthResult } from '@/lib/SessionProvider';
 
 // Onboarding W2 — "Check your email" after an email sign-up (plan 2026-10-14: email confirmation
@@ -26,12 +28,15 @@ import type { AuthResult } from '@/lib/SessionProvider';
 export function ConfirmEmailSent({
   email,
   league,
+  canOpenMail,
   onResend,
   onBack,
 }: {
   email: string;
   /** The pending invite's league name (W3 passes it); without one the body is the no-invite sentence. */
   league?: string | null;
+  /** useCanOpenMail(), asked by the screen while its form was up. */
+  canOpenMail: boolean;
   /** Sends the confirmation email again; the parent owns the credentials it needs. */
   onResend: () => Promise<AuthResult>;
   onBack: () => void;
@@ -39,6 +44,8 @@ export function ConfirmEmailSent({
   const { colors } = useTheme();
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Frozen at the first paint: an answer that arrived later must not swap a button already on screen.
+  const [openMailShown] = useState(() => canOpenMail);
 
   // A ref, not the `sending` state: two taps in one frame both read the same stale state value.
   const inFlight = useRef(false);
@@ -58,16 +65,23 @@ export function ConfirmEmailSent({
     if (resendError) setError(getAuthErrorMessage(resendError, undefined, brand.name));
   }
 
+  const [first, second] = checkEmailActions(openMailShown);
+  const run: Record<CheckEmailAction['kind'], () => void> = {
+    openMail: () => void openMail((u) => Linking.openURL(u)),
+    back: onBack,
+    resend,
+  };
+
   return (
     <AuthScaffold back={{ label: COPY.back, onPress: onBack }}>
       <EmptyState
         icon={(p) => <Ionicons name="mail-outline" {...p} />}
         title={COPY.title}
         message={confirmSentBody(email, league)}
-        actionLabel={COPY.back}
-        onAction={onBack}
-        secondaryActionLabel={COPY.resend}
-        onSecondaryAction={resend}
+        actionLabel={first.label}
+        onAction={run[first.kind]}
+        secondaryActionLabel={second.label}
+        onSecondaryAction={run[second.kind]}
       />
       {error ? (
         <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.error}>

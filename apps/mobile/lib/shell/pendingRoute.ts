@@ -13,6 +13,7 @@
 // Pure (no React Native imports) so tests-deno can exercise it hermetically.
 
 import { resolveResumeTarget } from './resumeTarget';
+import { isChoiceRoute, type ChoicePersistence } from './savedChoice';
 
 /**
  * unknown   — auth not resolved yet (cold start)
@@ -41,12 +42,32 @@ export interface PendingRoute {
    */
   forget(): void;
   peek(): string | null;
+  /**
+   * Get started's two choices ("Create a league" / "Join with a code"): the same as record(), and ALSO saved on the phone
+   * (lib/shell/savedChoice.ts) so closing the app for the confirmation email does not lose it. Any other route is refused.
+   * Refused once signed in ('ready'): Get started is a signed-out screen.
+   */
+  recordChoice(route: string): void;
+  /** The saved choice, read back at launch: set as the waiting link without saving it again. Ignored once signed in. */
+  restoreChoice(route: string): void;
+  /** "Sign in" on Get started: the person is not creating or joining after all. Drops a waiting CHOICE (not another link) and its saved copy. */
+  discardChoice(): void;
+  /** Where saved choices are written; unset in tests that don't need it. */
+  attachPersistence(p: ChoicePersistence | null): void;
 }
 
-export function createPendingRoute(): PendingRoute {
+export function createPendingRoute(persistence: ChoicePersistence | null = null): PendingRoute {
   let phase: AuthPhase = 'unknown';
   let target: string | null = null;
   let held: string | null = null;
+  let store: ChoicePersistence | null = persistence;
+  const clearSaved = () => {
+    try {
+      store?.clear();
+    } catch {
+      // best effort: a failed clear only leaves a choice that expires by itself
+    }
+  };
 
   return {
     record(raw) {
@@ -57,6 +78,9 @@ export function createPendingRoute(): PendingRoute {
     authChanged(next, hold = false) {
       const prev = phase;
       phase = next;
+      // Reaching the full app ends the choice, whether it is replayed just below or discarded (someone who was already in
+      // has nothing to resume); signing out ends it too. A stale saved choice must never outlive the attempt it belongs to.
+      if (next === 'ready' || (next === 'signedOut' && prev === 'ready')) clearSaved();
       if (next === 'ready') {
         const resume = prev === 'signedOut' || prev === 'gated' ? target : null;
         target = null;
@@ -81,9 +105,30 @@ export function createPendingRoute(): PendingRoute {
     forget() {
       target = null;
       held = null;
+      clearSaved();
     },
     peek() {
       return target;
+    },
+    recordChoice(route) {
+      if (!isChoiceRoute(route) || phase === 'ready') return;
+      target = route;
+      try {
+        store?.save(route);
+      } catch {
+        // best effort: the choice still lives in memory for this launch
+      }
+    },
+    restoreChoice(route) {
+      if (!isChoiceRoute(route) || phase === 'ready') return;
+      if (target === null) target = route; // a link recorded since launch is newer than the saved choice
+    },
+    discardChoice() {
+      if (isChoiceRoute(target)) target = null;
+      clearSaved();
+    },
+    attachPersistence(p) {
+      store = p;
     },
   };
 }

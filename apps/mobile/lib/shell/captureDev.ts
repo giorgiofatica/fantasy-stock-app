@@ -11,10 +11,12 @@ export const CAPTURE = parseCaptureKnobs(__DEV__, {
   create: process.env.EXPO_PUBLIC_CREATE_FIXTURE,
   joinAuto: process.env.EXPO_PUBLIC_JOIN_AUTO,
   signupPaused: process.env.EXPO_PUBLIC_SIGNUP_PAUSED,
+  checkEmail: process.env.EXPO_PUBLIC_CHECK_EMAIL,
   usernamePrefill: process.env.EXPO_PUBLIC_USERNAME_PREFILL,
   pushAsk: process.env.EXPO_PUBLIC_PUSH_ASK,
   confirmed: process.env.EXPO_PUBLIC_CONFIRMED,
   invite: process.env.EXPO_PUBLIC_INVITE_FIXTURE,
+  inviteWaiting: process.env.EXPO_PUBLIC_INVITE_WAITING,
   createSeason: process.env.EXPO_PUBLIC_CREATE_SEASON,
 });
 

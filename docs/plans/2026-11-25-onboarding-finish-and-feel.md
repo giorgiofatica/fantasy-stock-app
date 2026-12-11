@@ -1,6 +1,6 @@
 # Onboarding: finish and feel
 
-Status: Approved (Giorgio, 2026-11-25: "approved both"). Not built.
+Status: Approved (Giorgio, 2026-11-25: "approved both"). Not built. **[SINCE 2026-12-09: partly built, in no build: #709 (workstream 2, without the "Open Mail" button) and #711 (Part 4's cards). I have not checked the other workstreams against the code.]** **[SINCE 2026-12-10: "Open Mail" is built (#719); it, #709 and #711 are in build 18 (`f1f11424`, submitted to TestFlight).]**
 Planner, 2026-11-25. Builds on [`2026-10-14-onboarding.md`](2026-10-14-onboarding.md), which
 stays the plan for what onboarding does. This one is about how quick it is and how it feels.
 
@@ -117,7 +117,8 @@ live, "Didn't receive it? Send again", the "Email confirmed" chip.
 - Motion never adds a tap and never adds a wait. Anything that runs longer than about a
   second can be tapped through.
 - With Reduce Motion on, every screen is complete without it.
-- It holds at the largest text size, which is the size on his phone.
+- It holds at the largest text size. (That was the size on his phone when this was written.
+  As of 2026-12-10 his phone is at the default size; the largest size stays a gate check.)
 
 **The moments, all on the invited path.**
 1. **Arrival.** The invitation opens: the inviter's mark, then the league's name, then the

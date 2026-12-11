@@ -39,6 +39,7 @@ import { HOURS_KNOB } from '../market/hoursKnob';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { seatify } from '../game/seamAccountDeletion';
+import { parseQuoteCloses, parseQuoteStates, type OfficialClose, type QuoteState } from '../money/quoteState';
 import { crestifyFixture } from '../crests/devCrestFixture';
 import { applySeasonVariant, parseSeasonFixture, scheduleAhead, withServerResults } from './seasonFixture';
 import {
@@ -705,11 +706,20 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     ].filter((s) => s?.toUpperCase() !== 'SKIP')));
 
     let quotePrices: Record<string, number> = {};
+    // The batch's `states` (price spec section 3), when the server sends them: Home's "since the close" leaves a waiting stock out.
+    let quoteStates: Record<string, QuoteState> = {};
+    // The batch's `closes` (spec section 3, Giorgio 2026-12-10 "yes"): the official closes the stock sheet reads. Home's two figures on
+    // the longer hours read them a symbol at a time; a symbol the reply carried none for keeps its bars (every server before the price work).
+    let quoteCloses: Record<string, OfficialClose[]> = {};
     if (symbols.length > 0) {
       const { data: quoteData, error: quoteError } = await supabase.functions.invoke('quote', { body: { symbols } });
       requestCount += 1;
       if (quoteError) console.warn('[home] quote failed', quoteError.message);
-      else quotePrices = quoteData?.prices ?? {};
+      else {
+        quotePrices = quoteData?.prices ?? {};
+        quoteStates = parseQuoteStates(quoteData?.states);
+        quoteCloses = parseQuoteCloses(quoteData?.closes);
+      }
     }
 
     let bars: BarsBySymbol = {};
@@ -758,6 +768,8 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     const vm = buildHomeViewModel({
       now, meta, market: toMarketInfo(market), data,
       quote: (sym: string) => quotePrices[sym] ?? null,
+      quoteState: (sym: string) => quoteStates[sym] ?? null,
+      officialCloses: (sym: string) => quoteCloses[sym] ?? null,
       bars, playoffRoundLabelForWeek, marketCalendar,
     });
 

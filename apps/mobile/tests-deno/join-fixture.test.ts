@@ -5,8 +5,8 @@
  * but call it. These tests pin both halves.
  * Run: `cd apps/mobile/tests-deno && deno test .`
  */
-import { assertEquals } from 'jsr:@std/assert';
-import { JOIN_FIXTURES, resolveJoinFixture } from '../lib/join/joinFixtureGate.ts';
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { FIXTURE_DEADLINE_MS, FIXTURE_LIST_LATE_MS, fixtureHangs, fixtureListLate, JOIN_FIXTURES, resolveJoinFixture } from '../lib/join/joinFixtureGate.ts';
 import devFixtureSource from '../lib/join/devFixture.ts' with { type: 'text' };
 import joinScreenSource from '../app/join-league.tsx' with { type: 'text' };
 
@@ -42,4 +42,31 @@ Deno.test('the screen takes the fixture path ONLY through JOIN_FIXTURE (null in 
   // The two real calls are still there for the non-fixture path.
   assertEquals(joinScreenSource.includes("invoke('preview-league'"), true);
   assertEquals(joinScreenSource.includes("invoke('join-league'"), true);
+});
+
+// ── Workstream 2's recovered-state fixtures ─────────────────────────────────
+
+Deno.test('hang fixtures: only the FIRST attempt of the named call hangs; the retry answers', () => {
+  assert(fixtureHangs('preview_hangs', 'preview', 0));
+  assert(!fixtureHangs('preview_hangs', 'preview', 1));
+  assert(!fixtureHangs('preview_hangs', 'join', 0));
+  assert(fixtureHangs('join_hangs', 'join', 0));
+  assert(!fixtureHangs('join_hangs', 'join', 1));
+  assert(!fixtureHangs('join_hangs', 'preview', 0));
+  for (const f of JOIN_FIXTURES) {
+    if (f === 'preview_hangs' || f === 'join_hangs') continue;
+    assert(!fixtureHangs(f, 'preview', 0) && !fixtureHangs(f, 'join', 0), f);
+  }
+});
+
+Deno.test('list_late is the only fixture that holds the league list back', () => {
+  for (const f of JOIN_FIXTURES) assertEquals(fixtureListLate(f), f === 'list_late', f);
+});
+
+Deno.test('the new fixtures are dev-only like the rest, and their clocks are short enough to capture', () => {
+  for (const f of ['preview_hangs', 'join_hangs', 'list_late']) {
+    assertEquals(resolveJoinFixture(false, f), null);
+    assertEquals(resolveJoinFixture(true, f), f);
+  }
+  assert(FIXTURE_DEADLINE_MS <= 5000 && FIXTURE_LIST_LATE_MS <= 8000);
 });

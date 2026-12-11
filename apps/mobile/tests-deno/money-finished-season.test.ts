@@ -199,7 +199,7 @@ Deno.test('F7 (source): the hooks read bars only, never the quote, in a finished
 
 Deno.test('F5 (source): the finished Portfolio has no pills, no facts, no buy row, no live dot, a "Value" header', () => {
   const s = src('../components/money/PortfolioScreen.tsx');
-  assert(s.includes('const finished = isSeasonOver(activeLeague, new Date(), marketCalendar);'));
+  assert(s.includes('const finished = isSeasonOver(activeLeague, seasonNow, marketCalendar);'));
   assert(/\{over \|\| !hasLine \? null : \(\s*<View style=\{styles\.pillsRow\}>\s*<RangePills/.test(s), 'no range pills');
   assert(s.includes("{!over && (v.cashValueText || v.slotsText) ? ("), 'no facts block');
   assert(!s.includes('portfolio-buy-a-stock'), 'no Buy a stock (it left Portfolio entirely, 2026-11-18: buying lives on the Stocks tab)');
@@ -209,7 +209,7 @@ Deno.test('F5 (source): the finished Portfolio has no pills, no facts, no buy ro
   assert(s.includes('<PhaseChip phase="season_complete" label="Final" />'), 'the Final chip');
   assert(!/season_status ===/.test(s), 'no new season_status check: isSeasonOver is the one predicate');
   const p = src('../components/money/PlayerPortfolioScreen.tsx');
-  assert(p.includes('const finished = isSeasonOver(activeLeague, new Date(), marketCalendar);'));
+  assert(p.includes('const finished = isSeasonOver(activeLeague, seasonNow, marketCalendar);'));
   assert(p.includes("{finished ? 'Value' : 'Value · today'}"));
   assert(!/season_status ===/.test(p));
 });

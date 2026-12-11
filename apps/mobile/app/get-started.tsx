@@ -12,7 +12,10 @@ import { pendingRoute } from '@/lib/shell/pendingRoute';
 // the route the user is on survives the guard dropping onboarding.
 export default function GetStartedScreen() {
   const leave = (to: '/create-account' | '/login', resume?: '/create-league' | '/join-league') => {
-    if (resume) pendingRoute.record(resume);
+    // The choice is saved on the phone too (lib/shell/savedChoice.ts), so leaving for the confirmation email cannot lose it;
+    // "Sign in" is not a choice to create or join, so it drops one left from an earlier try.
+    if (resume) pendingRoute.recordChoice(resume);
+    else pendingRoute.discardChoice();
     router.replace(to);
     markOnboardingSeen();
     leaveGetStarted();

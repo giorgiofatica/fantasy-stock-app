@@ -1,0 +1,295 @@
+# Phone pass, 1.3.0 (18): the one list, in order
+
+Build 18 (TestFlight, from `f1f11424`, cut 2026-12-10) contains everything on `main`. Build 17
+was cut on 2026-11-18 from `6bc490db`, so **everything merged after that is on a phone for the
+first time here**: the whole Stocks tab, the watchlist, Top movers, claims, the walkthroughs,
+crests, your own invite code, local time, the hours work, the new intro cards and "Open Mail".
+
+Drafted by the Planner from the code at `f1f11424`. The words in quotes are the app's own,
+read from the code. Nothing here has been run on a phone yet. Kept with placeholders: the
+throwaway email as `you+t5@gmail.com`, no invite codes, no names.
+
+**How this list works**
+
+1. Steps run **top to bottom, one at a time**. Step N+1 does not start, and nobody mentions it,
+   until step N is ticked.
+2. A step is ticked when it passed, or is marked **unreachable** with the reason. A step that
+   fails is NOT ticked: it gets a finding, the fix ships, and that step is re-run.
+3. Setup is a step too. It sits right before the first check that needs it.
+4. The Orchestrator ticks this file from your recordings and reports only on the **current**
+   step.
+
+**Your text size.** The whole pass runs at your phone's current text size, which is the
+default (the Design Lead measured it from your recording of 2026-12-10). Nothing changes the
+text size. The largest accessibility size is checked at the Design Lead's gates, not here.
+
+**Clock.** Three parts are tied to the market. Times are New York time first, then London
+(New York + 5 hours): the open is **9:30 AM ET (2:30 PM London)**, the close is **4:00 PM ET
+(9:00 PM London)**. If you are somewhere else on the day, the Orchestrator restates them.
+
+**What the app should print.** Every time in the app is in your phone's own zone, with its
+label: in London each one ends in "GMT" (the open reads 2:30 PM GMT, the close 9:00 PM GMT);
+in the US it ends in ET, CT, MT, PT, AKT or HT.
+
+**Accounts and leagues**
+
+- **You.** Your own account, already signed in on the phone.
+- **The season league.** One of your leagues whose draft is done and whose season is not over,
+  where you hold stocks. The Orchestrator confirms which one before step 5.
+- **League D.** A new league you create at step 16.
+- **T5.** A new throwaway account, allowed at step 38 and made at step 42.
+
+**Watch the whole way, every step**
+
+- Text cut off, cut with "…", or a line that starts with "·".
+- A time with no zone label, or one ending in "ET" on a phone that is not on Eastern time.
+- A pop-up (a walkthrough or a crest) opening twice, or opening on top of a sheet, a trade or
+  the draft room.
+- Note the time and what you had just tapped if any of these happens.
+
+---
+
+## Part A · your account, any time
+
+- [ ] **Step 1. Install build 18 over the old one.** In TestFlight, update to 1.3.0 (18).
+  **Don't delete the app.** Open it. Right: TestFlight shows 1.3.0 (18); you are still signed
+  in; no intro cards.
+- [ ] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
+  seconds a sheet opens by itself and a crest turns over: "Rookie", "You made your account."
+  Close it. Force-quit and reopen. Right: it does not open again. (An account that existed
+  before crests gets this one reveal and no others.)
+- [ ] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
+  Right, on Profile: the row reads "N of 20" with a small crest beside it. Right, on the
+  screen: a large crest with "Wearing" under it; the headings "Standard", "Firsts",
+  "In season", "End of season", "Across seasons"; 20 tiles; none called Recruiter. Tap a crest
+  you hold: its name, its line and "Earned" with a date that includes the year. Tap one you
+  don't hold: its line says how to earn it (for example "Win a week.") and there is no date.
+- [ ] **Step 4. Wear a different crest.** On a crest you hold but aren't wearing, tap "Wear".
+  Right: it changes to "Wearing"; your mark at the top right is now that crest; on Home, League
+  › Standings and Matchup your crest stands where your initials were. Tick as **unreachable**
+  if Rookie is the only crest you hold.
+- [ ] **Step 5. Home, in the season league.** Right: the chip reads "Live" or "Market closed";
+  the line beside it ("Ends …" or "Resumes …") ends in your zone's label; gains read like
+  "+$343.59 (+2.86%)"; W, L and T are bold in the normal text colour, not red or green; there
+  is at most one small figure ending in "today", and the words "since the close" appear nowhere.
+- [ ] **Step 6. Matchup opens its walkthrough once.** Tap Matchup. Right: a pop-up titled
+  "Matchup" opens by itself with two pages. Page 1: "Your week runs …. Best performance wins.",
+  with both times in your zone. Page 2: "Each week you play one team, and the bigger dollar gain
+  wins. The best records make the playoffs." You change pages by swiping or tapping a dot; there
+  is no Next button. If a page is longer than the card, the title and the × stay put while the
+  page scrolls. Close with the ×. Leave the tab and come back: it does not open again.
+- [ ] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
+  pop-up opens on page 1. Your mark has not moved. Home has no "i".
+- [ ] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
+  "Portfolio", two pages. Page 1 is the line for your league's kind: "A sale puts its cash back
+  in your budget.", or "A sale frees its slot for another stock in that range.", or "A slot
+  holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."
+  Page 2: "Sell any time the market’s open.", over a picture of a row with a red "−". Close it.
+  The "i" reopens it.
+- [ ] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
+  "Stocks", four pages. Page 1: "While the market’s open, tap + to buy." Page 2: "After the
+  close, + makes a claim. Claims fill at the next open, in waiver order." The picture on page 2
+  has no numbers in it. Pages 3 and 4 are about your league's kind (dropping a stock, then how a
+  pick is sized). Close it. The "i" reopens it.
+- [ ] **Step 10. The Stocks screen.** Right, top to bottom: "Stocks"; a switch with "Available",
+  "Watching" and "Claims"; a row of chips: a search mark, "All", "Top movers", then your
+  league's categories; then rows, each with a "+", the ticker, "Company · Category", a price and
+  a star. At the foot: "Market data provided by Alpaca". Every stock listed is one nobody in the
+  league owns.
+- [ ] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
+  name", with "Cancel". Type `zzzzq`. Right: "No stock matches “zzzzq”." and "Check the ticker,
+  or try the company name." Search a stock you own: "You own this". Search one a leaguemate
+  owns: "Owned by {name}". Cancel.
+- [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
+  biggest moves, each with its change. Tap "All" to go back.
+- [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
+  Tap "Watching". Right: both are there, each with one status line and a price. Tap one star
+  again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
+  watch it here."
+- [ ] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
+  shows a "Final" chip and "Value", not "Value · today"; Matchup shows the season's weeks with
+  "My matchup" and "All matchups", and tapping a week opens it with one line saying why it was
+  won, for example "{name} won by $X"; on Stocks no row has a "+", each ends in an arrow.
+  Switch back to the season league. Tick as **unreachable** if you have no finished league.
+
+## Part B · League D, a new league, any time
+
+- [ ] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
+  is on. (Steps 21 and 35 need it.)
+- [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
+  **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
+  in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
+  the time you picked. Create it.
+- [ ] **Step 17. The done screen shows your own code.** Right: "League D is ready"; "Invite
+  code" with a code; "Share"; "Go to the league". While the code loads, a grey bar holds its
+  place and Share is greyed; nothing jumps when the code arrives. Tap Share. Right: the sheet's
+  text is "Join my league with code" and that code, then a link that ends in `/join/` and the
+  same code. Cancel the sheet. Write the code down: step 45 needs it.
+- [ ] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
+  Members card has "Invite code", the same code and "Share". In League settings, the
+  "Invite code" row has the same code, and the "Draft time" row shows your time with your
+  zone's label.
+- [ ] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
+  Right: a pop-up titled "Draft", two pages. Page 2: "Out of time? We pick for you: your queue
+  first, then the best stock that fits your league's rules." Close it. The "i" reopens it.
+- [ ] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
+  Right: a card titled "The draft can’t start yet", saying fewer than 4 teams have joined, with
+  "Invite code", the same code as step 17 and "Share invite code". If it isn't there yet, wait
+  five minutes and look again.
+- [ ] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
+  with the app in the background, a notification arrives for League D: "The draft room can't
+  open yet: …. Fix it before …, or the draft is postponed." Right: the time is **one hour before
+  your draft time**, as your phone reads it, and ends in your zone's label. Wrong: it reads in
+  Eastern time on a phone that is not on Eastern time, or carries no label. (If your draft was
+  less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
+  the draft is postponed." instead; the same check applies.)
+- [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
+  time two days from now. Right: the row shows the new time with your zone's label. (This keeps
+  League D open for step 45. It will say Postponed some days later; that is expected and needs
+  nothing from you.)
+
+## Part C · claims, only while the market is closed
+
+Start this part only when the market is closed: on a weekday **after 4:00 PM ET (9:00 PM
+London)** and before **9:30 AM ET (2:30 PM London)** the next trading day, or at the weekend.
+A London morning is the easy slot. All of it is in the season league.
+
+- [ ] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
+  beside it reads "Resumes …" with the next open in your zone. Home otherwise reads as it did
+  after a close on build 17: at most one figure ending in "today", and "since the close"
+  nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
+  until the server work for the longer hours is switched on.)
+- [ ] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
+  (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
+  closed. Opens …." with the next open in your zone, and the button reads "Claim". Close the
+  sheet.
+- [ ] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
+  and an ×, the stock you are picking up, and the button "Claim". If your roster has no room,
+  your stocks are listed under it: tap the one to drop and it shows "−". In an Equal stakes
+  league with a slot already freed there is no choice, only a row reading "{ticker} slot" with
+  its amount. Tap "Claim". Right: back on the list, that row has no "+" and reads in bold
+  "Claimed · fills …" with the next open in your zone; "Claims" on the switch shows 1. If a line
+  such as "Selling any one stock won't cover {ticker}." shows instead, note it and pick another
+  stock.
+- [ ] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
+  shows 3.
+- [ ] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
+  slides a little to the left and back by itself, once, showing red behind it. Then, top to
+  bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
+  to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
+  budget · fills …").
+- [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
+  "Waiver order" with the managers numbered, your name bold. Close it.
+- [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
+  Then drag a row by the grip at its right edge. Right: a row lifts only after a short hold (or
+  at once from the grip); the numbers follow the new order; leave Stocks and come back and the
+  order is as you left it.
+- [ ] **Step 30. Scrolling never opens a row.** Scroll the list up and down several times,
+  slowly, quickly and a little on the diagonal. Right: no red block appears and no row lifts.
+  Wrong: either happens even once (say roughly how you were scrolling).
+- [ ] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
+  your thumb; a red block grows from the right edge exactly as far as the row has moved; a
+  trash mark and "Delete" sit together in the middle of the block. Let go after a short way: it
+  springs shut. Swipe further: it settles open. Swipe a different row: the first one closes.
+  Now tap "Delete" on the open row. Right: the row slides out, the rows below close up and
+  renumber at once, and nothing asks you to confirm. On Available that stock has its "+" back.
+- [ ] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
+  the screen, and let go. Right: it is deleted on release. Then place one more claim (step 25)
+  so two are pending.
+- [ ] **Step 33. VoiceOver on a claim.** Turn VoiceOver on (Settings › Accessibility ›
+  VoiceOver). Touch a claim row and swipe up or down with one finger. Right: the actions
+  "Delete", and "Move up" or "Move down", are read out. Turn VoiceOver off.
+
+## Part D · at the open, 9:30 AM ET (2:30 PM London), the next trading day
+
+- [ ] **Step 34. The claims lock and the app changes by itself.** Be on Stocks › Claims two
+  minutes before the open, with the phone awake. At the open, try to swipe a row and to hold
+  one. Right: neither moves, and there is no grip. If a delete is caught at that moment it
+  comes back with "Claims are being processed. Try again in a minute." Then tap "Available".
+  Right: without you refreshing anything, every "+" has turned to the buy colour, and on Home
+  the chip has gone from "Market closed" to "Live".
+- [ ] **Step 35. The claims fill.** Within a few minutes of the open. Right: a notification for
+  each claim, titled "{ticker} is yours", reading "${price} at the open · paid by selling
+  {ticker}" (in a budget league paid from cash, only "${price} at the open"). The Claims list
+  reads "No claims pending." (leave Stocks and come back if it still lists them after two
+  minutes). Portfolio holds the stocks you claimed and no longer holds the ones you dropped.
+- [ ] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
+  row at the top; under it today's buys and sells, each with a time in your zone. Tap "Claims
+  report". Right: the title "Claims report" does not touch the "League" back label; the date
+  reads like "Fri, Dec 11"; your card says "Priority:" and your place, with "Bought" and "Sold"
+  lines. Then Stocks › Claims › the waiver row. Right: you are now last in the order.
+- [ ] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
+  minutes after the fill (the app can be closed and reopened). Right: a sheet opens by itself
+  and a crest turns over: "Off the Wire", "You won your first claim." It never opens over a
+  sheet or a trade. Profile › Crests now counts one more.
+
+## Part E · a fresh install and a new account, any time (do this part last)
+
+Deleting the app clears what it remembers on the phone, so every walkthrough above would open
+again afterwards. That is expected.
+
+- [ ] **Step 38. Allow one new address (T5).** In the Supabase SQL editor, with a real inbox
+  you can read and an address that has never signed up:
+  `INSERT INTO public.signup_allowlist (email, note) VALUES (lower('you+t5@gmail.com'), 'build-18 phone pass T5');`
+  Use this one address only: the sign-up emails are limited per hour.
+- [ ] **Step 39. Delete the app, reinstall build 18, open it.** Right: three cards. Card 1:
+  "Fantasy football, but with stocks.", a line that draws itself with an "NVDA" chip at its
+  head. "Skip" at the top right and "Next" at the bottom both work from the first moment. The
+  title stays clear of the dots.
+- [ ] **Step 40. The chip becomes initials with no overlap.** Keep your finger down and drag
+  slowly from card 1 towards card 2, then back, twice. Right, in both directions: "NVDA" fades
+  out while the chip shrinks to a round disc, and only then do the initials "RB" fade in. The
+  two labels are never on screen together, and nothing looks blurred. (This is the Design Lead's
+  P3 from the recording: the change used to be a crossfade, so for about a quarter of a second
+  "NVDA" and the initials sat on top of each other.)
+- [ ] **Step 41. Cards 2 and 3, then Get started.** Card 2: "Draft real stocks. Face one friend
+  each week."; a second line, "GB", leaves yours, and your own stays where it was. Card 3: "Best
+  performance by Friday's close wins."; a "W" pops onto yours and the other line dims. The
+  button reads "Next" on all three. Tap Next on card 3. Right: "Get started" once, not twice,
+  with "Create a league", "Join with a code" and "Already have an account? Sign in".
+- [ ] **Step 42. The choice survives closing the app.** Tap "Join with a code". On Create
+  account, force-quit the app. Open it again. Right: no cards again; it opens on "Welcome back".
+  Tap "New here? Create an account" and make T5's account with the address from step 38.
+- [ ] **Step 43. "Check your email" and Open Mail.** Watch the screen as it arrives. Right:
+  "‹ Back to sign in" at the top left; "Check your email"; "We sent a link to" your address,
+  "Tap it to finish creating your account."; the first button is "Open Mail"; under it "Didn't
+  receive it? Send again". "Open Mail" is there from the first moment: no button appears, moves
+  or changes after the screen is up, and the card has no second "Back to sign in". Tap "Open
+  Mail". Right: Apple's Mail app opens. (Don't tap Send again; it uses the hourly limit.)
+- [ ] **Step 44. Confirm, sign in, and land on the join screen.** Tap the link in the email
+  (if the page it opens fails to load, that is launch prep; the confirmation still counts). Go
+  back to the app and sign in as T5; pick a username if it asks. Right: you land on "Join a
+  league" with the "Invite code" field, not on "No leagues yet". (Within 24 hours of step 42.)
+- [ ] **Step 45. "You're in".** Type League D's code from step 17 › "Find league" › "Join League
+  D". Right: "You're in League D"; the tick turns over into a crest (T5's Rookie); the line
+  under it gives the draft time in your zone; the rows "Managers" (2 of 4), "Stakes" and
+  "Season" glide in, they don't jump; "Go to the league"; there is no way back.
+- [ ] **Step 46. T5 has a different code, and sees your crest.** As T5, in League D. Right: the
+  Members card's "Invite code" is **not** the code from step 17; it is T5's own. Your name in
+  Members has your crest beside it; T5's mark at the top right is the Rookie crest.
+- [ ] **Step 47. Back to your account.** Profile › Sign out, then sign in as yourself. Right: no
+  cards; League D's Members reads 2 of 4, and T5 has a crest beside their name.
+
+---
+
+## Not phone checks (for the record)
+
+- **Official closes (#718), waiting stocks on Home (#714), the waiting stock's sheet (#710).**
+  None can show on the regular hours: the server sends no `closes` and no `states` yet. Steps 5
+  and 23 are their only check.
+- **The `record-trade` preview's effect checks** (STATUS §4 items 42, 43 and 50). Steps 13 and
+  25 show the watchlist's status lines and the composer's drop list answering from the server.
+  The refusal for a stock that can't be drafted, and the 200-an-hour and 500-a-day limits,
+  can't be reached from the phone; they stay open in STATUS.
+- **Two managers claiming one stock.** Covered by the claims server's effect test. A claim
+  that doesn't fill has no words anywhere, by Giorgio's ruling of 2026-11-23, so there is
+  nothing to read on the phone.
+- **"Check your email" on a phone with no Mail app.** The Design Lead found it identical to
+  `main` on the simulator; checking it here would mean deleting Mail from the phone.
+- **Reduce Motion** on the intro cards, the crest reveals, the swipe peek and "You're in":
+  gated by the Design Lead from recordings.
+- **The other pushes that name a time** (draft room open, draft time set, season set) need a
+  second phone or four managers; step 21 checks the same code path.
+- **Recruiter** stays hidden until its switch is applied after build 18 ships.
+- **Apple's ITMS-90725 warning** on this build is about the iOS 27 SDK from April 2027; the
+  Expo SDK 58 upgrade answers it.

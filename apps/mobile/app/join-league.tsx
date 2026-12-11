@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { AccessibilityInfo, ActivityIndicator, Keyboard, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { router, Stack, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 
 import { radius, space, type } from '@/constants/tokens';
@@ -25,12 +25,16 @@ import { supabase } from '@/lib/supabase';
 import { inviteScreenMode, shouldClearOnDismiss, staleRunExit } from '@/lib/invite/autoJoin';
 import { activeLeagueNow, activeLeagueOnContinue, completeInviteJoin, runInvitePreviewOnly, runInviteJoin, type InviteJoinDeps, type InviteJoinResult, type InviteTapResult } from '@/lib/invite/inviteJoin';
 import { pendingInvite } from '@/lib/invite/pendingInviteStore';
+import { invokeWithDeadline, shouldOpenLeague, waitForList } from '@/lib/invite/joinDeadlines';
+import { joinedRowsMotion } from '@/lib/invite/joinRowsMotion';
+import { noticeToAnnounce } from '@/lib/shell/announceNotice';
 import { JOIN_FIXTURE } from '@/lib/join/devFixture';
 import { CAPTURE } from '@/lib/shell/captureDev';
 import { keepCode, keepDots, keepDotsIn, keepMoney } from '@/lib/game/keepDots';
 import { pushAskRouteFor } from '@/lib/shell/pushAsk';
 import {
-  FIXTURE_NETWORK_MS, fixtureJoinResponse, fixturePrefill, fixturePreviewResponse,
+  FIXTURE_DEADLINE_MS, FIXTURE_LIST_LATE_MS, FIXTURE_NETWORK_MS, fixtureHangs, fixtureJoinResponse, fixtureListLate, fixturePrefill,
+  fixturePreviewResponse,
 } from '@/lib/join/joinFixtureGate';
 import {
   JOIN_COPY, errorMessage, interpretJoin, interpretPreview, joinedView, previewView, refineBlock,
@@ -76,8 +80,14 @@ type Step = 'code' | 'preview' | 'joined';
 const PREVIEW_ROW_MAX_SCALE = 2;
 
 /** The two server calls. Kept inline (not in a lib) so the architecture map's call-site anchors stay on this screen. */
+// DEV fixtures only: how many times each call has been made, so the hang fixtures hang the FIRST attempt and answer the retry.
+const fixtureAttempts = { preview: 0, join: 0 };
+
 async function callPreview(code: string): Promise<{ data: unknown; error: unknown }> {
   if (JOIN_FIXTURE) {
+    if (fixtureHangs(JOIN_FIXTURE, 'preview', fixtureAttempts.preview++)) {
+      return invokeWithDeadline(() => new Promise(() => {}), FIXTURE_DEADLINE_MS); // the real deadline, a short one
+    }
     // `checking` holds the spinner forever (a capture of the loading frame).
     if (JOIN_FIXTURE === 'checking') return new Promise(() => {});
     if (JOIN_FIXTURE === 'typing') return fixturePreviewResponse('preview');
@@ -85,17 +95,19 @@ async function callPreview(code: string): Promise<{ data: unknown; error: unknow
     // join_race: the preview is joinable, the JOIN is what refuses.
     return fixturePreviewResponse(JOIN_FIXTURE === 'join_race' ? 'preview' : JOIN_FIXTURE);
   }
-  const { data, error } = await supabase.functions.invoke('preview-league', { body: { code } });
-  return { data, error };
+  // A stalled request ends in the same "unreachable" screen a dropped connection does (lib/invite/joinDeadlines.ts).
+  return invokeWithDeadline(() => supabase.functions.invoke('preview-league', { body: { code } }));
 }
 
 async function callJoin(code: string): Promise<{ data: unknown; error: unknown }> {
   if (JOIN_FIXTURE) {
+    if (fixtureHangs(JOIN_FIXTURE, 'join', fixtureAttempts.join++)) {
+      return invokeWithDeadline(() => new Promise(() => {}), FIXTURE_DEADLINE_MS);
+    }
     await new Promise((r) => setTimeout(r, FIXTURE_NETWORK_MS));
     return fixtureJoinResponse(JOIN_FIXTURE);
   }
-  const { data, error } = await supabase.functions.invoke('join-league', { body: { code } });
-  return { data, error };
+  return invokeWithDeadline(() => supabase.functions.invoke('join-league', { body: { code } }));
 }
 
 export default function JoinLeagueScreen() {
@@ -130,6 +142,8 @@ export default function JoinLeagueScreen() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [joinedName, setJoinedName] = useState('');
   const [joinedId, setJoinedId] = useState<string | null>(null);
+  // False from the join's answer until the league list that follows it has landed (or its deadline passed).
+  const [listSettled, setListSettled] = useState(true);
   // The league the Joined screen's "Go to the league" tap makes active, for a join the INVITE forced (never at once).
   const [continueLeagueId, setContinueLeagueId] = useState<string | null>(null);
   const inputRef = useRef<TextInput>(null);
@@ -262,10 +276,20 @@ export default function JoinLeagueScreen() {
       handleStaleRun();
       return;
     }
-    // Success paths read the league list first and stay on the loading view meanwhile (no flash of the code form).
-    if (result.kind === 'opened' || result.kind === 'joined') {
-      await refresh();
+    // "Opened" (already a member) reads the league list first and stays on the loading view meanwhile (no flash of the code
+    // form), for at most the deadline: the person is in either way, so a stalled read only means Home fills in late.
+    if (result.kind === 'opened') {
+      await waitForList(refresh);
       if (!mountedRef.current) return; // dismissed while the list was loading
+    }
+    // "Joined" shows "You're in" the moment the join answers (plan 2026-11-25, "Settled during the build" 1): the list read
+    // that fills the Managers / Stakes / Season rows (C1: read after the join, as a member) runs AFTER the card is up. Started
+    // before the card renders, so the list is already "loading" when it does; "Go to the league" waits for it (Joined).
+    if (result.kind === 'joined') {
+      setListSettled(false);
+      void waitForList(refresh).then(() => {
+        if (mountedRef.current) setListSettled(true);
+      });
     }
     // A forced join does NOT take over the active league; only the person's own "Go to the league" tap does.
     const activeNow = activeLeagueNow(result);
@@ -373,12 +397,19 @@ export default function JoinLeagueScreen() {
     // Joined. A real join refreshes the league list so the new league is the
     // active one when "Go to the league" lands on its Home; a fixture joins nothing.
     if (!JOIN_FIXTURE) {
-      await refresh();
+      await waitForList(refresh); // bounded: the person has joined, so a stalled read must not hold the button's spinner
       setActiveLeagueId(outcome.leagueId);
     }
     setJoinedName(outcome.leagueName);
     setJoinedId(JOIN_FIXTURE ? null : outcome.leagueId);
     setActionStatus('idle');
+    // DEV fixture `list_late`: the list behind "You're in" lands late, so "Go to the league" shows its spinner when tapped early.
+    if (JOIN_FIXTURE && fixtureListLate(JOIN_FIXTURE)) {
+      setListSettled(false);
+      setTimeout(() => {
+        if (mountedRef.current) setListSettled(true);
+      }, FIXTURE_LIST_LATE_MS);
+    }
     setStep('joined');
   }
 
@@ -407,7 +438,7 @@ export default function JoinLeagueScreen() {
       return;
     }
     if (!JOIN_FIXTURE) {
-      await refresh();
+      await waitForList(refresh);
       setActiveLeagueId(id);
     }
     // An invite that brought the person here is done with: "Open the league" is their tap, and a kept invite (a join
@@ -430,6 +461,16 @@ export default function JoinLeagueScreen() {
   // true after the invite is cleared (inviteMode is fixed at mount), so a refusal keeps its wording.
   const view = league ? previewView(league, block, zone, { invited }) : null;
 
+  // A notice (the join's timeout or refusal) can appear under the fold at the largest text size: say it aloud as it arrives, once.
+  // The panel's own text stays where it is; nothing here scrolls (the scaffold is the same instance across the failure).
+  const notice = step === 'preview' ? actionError ?? view?.message ?? null : null;
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    const say = noticeToAnnounce(announced.current, notice);
+    announced.current = notice;
+    if (say) AccessibilityInfo.announceForAccessibility(say);
+  }, [notice]);
+
   // Invite mode while the preview and the join run: nothing to read yet, so no words (no new copy).
   if (inviteMode && step === 'code' && findStatus === 'loading') {
     return (
@@ -450,6 +491,7 @@ export default function JoinLeagueScreen() {
         draftDate={league.draftDate}
         leagueId={joinedId}
         fixtureLeague={JOIN_FIXTURE ? league : null}
+        listSettled={listSettled}
         onContinue={() => {
           if (continueLeagueId) setActiveLeagueId(continueLeagueId);
           void pushAskRouteFor('/(tabs)').then((to) => router.replace(to as never));
@@ -532,14 +574,16 @@ export default function JoinLeagueScreen() {
 }
 
 /** Joined: the league's pre-draft Home is one tap away ("Go to the league"). */
-function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name: string; draftDate: string | null; leagueId: string | null; fixtureLeague: PreviewLeague | null; onContinue: () => void }) {
+function Joined({ name, draftDate, leagueId, fixtureLeague, listSettled, onContinue }: { name: string; draftDate: string | null; leagueId: string | null; fixtureLeague: PreviewLeague | null; listSettled: boolean; onContinue: () => void }) {
   const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   // C1: the facts are read AFTER the join, as a member (the league and its member count in the context join() just refreshed), never from the preview.
   const { leagues, sheetLeagues } = useLeagueContext();
   const joined = leagueId ? leagues.find((l) => l.id === leagueId) : null;
   const members = leagueId ? sheetLeagues.find((l) => l.id === leagueId)?.membersJoined ?? null : null;
-  const rows = joined ? joinedFactRows(joined, members) : fixtureLeague ? fixtureJoinedRows(fixtureLeague) : [];
+  // A fixture's rows wait for the list too (`list_late`), so the pending state is the one a real join shows: no card until the list lands.
+  const rows = joined ? joinedFactRows(joined, members) : fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague) : [];
   const { reduced, duration, easing } = useMotion();
+  const rowsMotion = joinedRowsMotion(reduced);
   const pop = useSharedValue(reduced ? 1 : 0.8);
   useEffect(() => {
     pop.value = reduced ? 1 : withTiming(1, { duration: duration.slow, easing: easing.settle });
@@ -549,6 +593,17 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name
   // Crests: the first time only, the tick turns over into the standard crest and the crest then sits there (no new words, nothing
   // delayed: the tick is drawn at once, as before, and turns only if the server says the crest is still unshown).
   const crestReveal = useInlineStandardReveal();
+  // A tap made before the league list landed waits for it (the button shows its spinner), then goes; once, however the
+  // list and the tap interleave (lib/invite/joinDeadlines.ts shouldOpenLeague).
+  const [tapped, setTapped] = useState(false);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !shouldOpenLeague({ tapped, listSettled })) return;
+    opened.current = true;
+    onContinue();
+    // `onContinue` is a fresh closure each render; the guard above makes this fire once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tapped, listSettled]);
   return (
     <AuthScaffold>
       {/* Nothing to go back to: the join is done, so no back arrow and no swipe-back. */}
@@ -570,6 +625,9 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name
           {keepDotsIn(v.body, v.when ?? '')}
         </Text>
         {rows.length > 0 ? (
+          // The rows arrive after the card (the league list is read after the join): they fade in over a short beat and the
+          // button below glides with them, never jumps (lib/invite/joinRowsMotion.ts; Reduce Motion: they just appear).
+          <Animated.View entering={rowsMotion ? FadeIn.duration(rowsMotion.enterMs) : undefined} style={styles.joinedRows}>
           <Card style={[styles.rows, styles.joinedRows]}>
             {rows.map((row) => (
               <View key={row.label} accessible accessibilityLabel={`${row.label}, ${row.value}`} style={styles.row}>
@@ -582,10 +640,11 @@ function Joined({ name, draftDate, leagueId, fixtureLeague, onContinue }: { name
               </View>
             ))}
           </Card>
+          </Animated.View>
         ) : null}
-        <View style={styles.centerButton}>
-          <Button label="Go to the league" onPress={onContinue} />
-        </View>
+        <Animated.View layout={rowsMotion ? LinearTransition.duration(rowsMotion.glideMs) : undefined} style={styles.centerButton}>
+          <Button label="Go to the league" status={tapped && !listSettled ? 'loading' : 'idle'} onPress={() => setTapped(true)} />
+        </Animated.View>
       </View>
     </AuthScaffold>
   );

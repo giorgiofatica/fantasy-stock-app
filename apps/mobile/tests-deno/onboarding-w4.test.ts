@@ -426,7 +426,7 @@ Deno.test('You\'re in: the facts come from the member\'s league list after the j
   const join = code(SOURCES['app/join-league.tsx']);
   const joined = join.slice(join.indexOf('function Joined('), join.indexOf('const styles = StyleSheet.create'));
   assert(joined.includes('useLeagueContext()') && joined.includes('joinedFactRows(joined, members)'));
-  assert(joined.includes('fixtureLeague ? fixtureJoinedRows(fixtureLeague)'), 'only a fixture falls back to the preview');
+  assert(joined.includes('fixtureLeague && listSettled ? fixtureJoinedRows(fixtureLeague)'), 'only a fixture falls back to the preview (once the list has settled)');
   assert(join.includes('fixtureLeague={JOIN_FIXTURE ? league : null}'), 'a real join never passes the preview');
   assert(join.includes('setJoinedId(JOIN_FIXTURE ? null : outcome.leagueId)'));
 });
@@ -472,13 +472,11 @@ Deno.test('arrival: the stress fixture (a long league name and inviter) still sp
   assertEquals([v.canJoin, v.refusal], [true, null]);
 });
 
-Deno.test('How it works: the thumbnail is tall enough for the FINAL scene (its winner line was clipped at 88pt)', () => {
+Deno.test('How it works: the thumbnail holds one card of the scene (intro-cards-one-line.test.ts has the sizes)', () => {
   const sheet = code(SOURCES['components/shell/HowItWorksSheet.tsx']);
-  const height = Number(/THUMB = \{ width: \d+, height: (\d+) \}/.exec(sheet)![1]);
-  const scale = Number(/SCALE = ([\d.]+);/.exec(sheet)![1]);
-  const sceneWidth = Number(/SCENE_WIDTH = (\d+);/.exec(sheet)![1]);
+  const height = Number(/height: (\d+) \} as const/.exec(sheet)![1]);
   assert(height >= 96, 'the thumbnail is at least 96pt tall');
-  assert(sceneWidth * scale <= 120, 'the scaled scene fits the thumbnail width');
+  assert(sheet.includes('Math.round((SCENE_W * 124) / SCENE_H)'), 'its width is one card screen at that height');
 });
 
 Deno.test('capture knobs seed the real stores once (so a dismiss or a keep still acts), never override the screen', () => {

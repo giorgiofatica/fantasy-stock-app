@@ -453,6 +453,32 @@ building anything, and don't reopen a rule without him.
   the Design Lead shows him the form on the board, and the words in it are new copy for him.
   It is rule 13 in `docs/design/UX_RULES.md` and a row in the gate checklist, so the gate
   checks both directions: no explainer under a heading, and no unexplained choice of ours.
+- **An "i" popup beside a choice is one page: the line, then the picture (A)** (2026-12-10,
+  typed in the Orchestrator's chat on the Design Lead's board `#call-info-fill`, at
+  `design/board-fixes-1209` @ `6c26975e`; relayed to the Planner and checked against that
+  chat's transcript). Asked "A or B?", he answered: "A, i hate the fact that B is just all
+  words"
+  - Why it was asked: the same day he ruled that every information popup is one fixed,
+    more square card that each page fills about evenly (under "A short walkthrough the
+    first time you open a screen", below), and said "yes" to the "i" popups beside a choice
+    taking that card. In it, a page holding a line alone is mostly empty.
+  - **A, picked:** one page. The option's name, his line of 2026-11-11, then the approved
+    picture filling the rest of the card (370 by 370 pt on his phone). No dots and nothing
+    to swipe. The × in the corner closes it.
+  - **B, not picked:** two pages as before, the line set large on the first and the
+    picture on the second.
+  - **This ends the two rules below for these popups:** "The "i" popup has two pages" and
+    "No button in the "i" popup: just the dots" (both 2026-11-11). The Orchestrator told
+    him so when asking. The first-visit walkthroughs keep their pages and their dots.
+  - **Words:** all the lines below stay as he approved them, word for word. In the Matchup
+    popup's picture the two small headings, "Week 3" and "After the regular season", are
+    cut, as he approved for the walkthrough's copy of that picture.
+  - At the largest text size the card keeps its size and the content scrolls inside it.
+  - The Planner's reading, his to overrule: the pictures' spoken descriptions below are
+    unchanged and are read on the one page. Matchup's still says "in week 3" and "After
+    the regular season"; only the headings drawn in the picture are cut.
+  - Covers the "i" beside a league type, a stake mode, Draft order, Playoff teams and the
+    non-draftable setting, in Create league and League settings.
 - **The "i" popup has two pages** (2026-11-11, picking B on the "i" board): "i like version
   B with the see an example and the second potential slide". Page 1 is the option's name, the
   short line; page 2 is the name and the visual. The × in the corner closes it from either
@@ -1704,6 +1730,21 @@ building anything, and don't reopen a rule without him.
       Pacific phone would show no movement all Sunday night while a London phone, where
       it is already Monday, would; that breaks his rule that the screen follows the week
       window wherever the phone is. No new words.
+    - **Home and the stock sheet use the same official close** (2026-12-10, typed in the
+      Planner's chat; a rule asked in one sentence, no board). Asked: "on the longer
+      hours, should Home's "today" and "since the close" figures use the same official
+      closing price the stock sheet uses?" His word: "yes".
+      - Told to him with it: with a yes the two screens always agree to the cent, and it
+        needs one small app change before build 18 is cut; with a no, Home would work
+        from the chart's price history, one small exchange's close, and the same stock
+        could show slightly different gains on the two screens (1 to 22 cents apart on
+        the one day measured). The Planner recommended yes.
+      - For the build: the batch price read that Home makes carries each stock's two
+        most recent official closes, as the single read does
+        (`docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`, section 3). Which
+        feed supplies the official close is still open there (section 2).
+      - Nothing a manager sees changes in build 18: the figures stay hidden until the
+        longer hours are switched on.
   - **A stock waiting for a price at night says so at the price (A)** (2026-12-05; typed
     in the Planner's chat on the Design Lead's board `#call-hours-waiting`, two whole
     phones side by side and a third picture of what is the same in both, a rarely
@@ -2998,6 +3039,20 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   - **Check your email** after an email sign-up: with an invite, "We sent a link to {email}. Tap
     it to finish joining {league}." with "Didn't receive it? Send again"; with no invite, "We sent
     a link to {email}. Tap it to finish creating your account."
+    - **"Open Mail" is the card's first button (A)** (2026-12-10, typed in the
+      Orchestrator's chat on the Design Lead's board `#call-open-mail`, relayed to the
+      Planner the same day. Asked: "Answer with A or B, and yes or no to the words 'Open
+      Mail'". His answer: "A").
+      - A: "Open Mail" is the first button on the card, with "Didn't receive it? Send
+        again" under it. The card's repeated "Back to sign in" button goes; the one at
+        the top left stays. On a phone without Mail the button is not shown and the
+        screen is as it is today.
+      - The words: he gave no separate yes or no. Read as yes (the Orchestrator's
+        reading, and the Planner's): A is the variant with that button, and "Open Mail"
+        was already approved with the onboarding finish-and-feel plan on 2026-11-25
+        ("approved both"). It stays his to strike.
+      - In build 18. The button needs an entry in the app's own settings file that only
+        a new build can carry, so it cannot follow in an update.
   - **The "Email confirmed" chip** (✓, in the chip's capitals) above "Pick a username" when the
     confirmation link brings you back.
 - **The inviter's name** shows on the invite page and the link-arrival preview ("{Roberto}
@@ -3226,6 +3281,98 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       printed to the last, weekdays full width, Saturday and Sunday shorter. That week
       shows Tuesday to Friday, four columns, with no new shape and no new label. The
       Design Lead checks a still of it at the gate.
+  - **The walkthrough card is one size on every page, roughly square, in the middle of the
+    screen** (2026-12-10, 14:56 London, typed in the Orchestrator's chat on his first build
+    18 recording, relayed to the Planner and checked against that chat's transcript): "one
+    glaring thing is the intro cards look weird when you swipe and the size changes. we
+    should have it be one consistent square pop up and not shift ssizes. i want the cards to
+    be more square and take up the middle third of the screen"
+    - What he was looking at (the Orchestrator's reading of the recording's frames): by
+      "intro cards" he means the first-visit walkthrough pop-ups (Stocks, Matchup,
+      Portfolio), not the three onboarding cards. The card's height changed with each swipe
+      (on Matchup, page 1 is short and page 2 much taller; Stocks grew over its four pages;
+      Portfolio changed too), and each card sat near the top of the screen.
+    - The rule: a walkthrough's card is the same size on every page and does not change as
+      he swipes; it is roughly square; it sits in the middle of the screen and takes about
+      the middle third of it. This replaces the sizing built in #667, where the card fitted
+      each page's content.
+    - The Planner's readings, his to overrule. (1) The draft walkthrough takes the same
+      card: it is the fourth of the same set, approved together, though he had not opened
+      it in that recording. (2) A page whose words and picture do not fit the card at a
+      large text size scrolls inside it; the card never grows. No earlier rule sets a size
+      for these pop-ups. The rule of 2026-11-12 still holds inside the card: no hard line
+      slices the content as it scrolls under the title and the ×.
+    - **Every page fills the card about evenly; neither way of sizing it was picked**
+      (2026-12-10, typed in the Orchestrator's chat on the Design Lead's board
+      `#call-walkthrough-size`, relayed to the Planner and checked against that chat's
+      transcript): "there shouldnt be weird white space. we need to design and fit these
+      cards so all of take up roughly the same amount of space on the card. the second card
+      is basically all white space, cant happen"
+      - The board showed two ways to size the one card. A: a third of the screen's height,
+        with long pages scrolling. B: full width and as tall as the tallest page, with short
+        pages mostly white. He took neither.
+      - The rule: the one fixed, more square card stands, and each page's words and picture
+        are designed to fit it, so every page takes up about the same share of the card. No
+        page is mostly empty. (The Orchestrator's reading, which the Planner shares: at the
+        ordinary text size no page scrolls either.)
+      - Still the Planner's reading from above: at a large text size a page that cannot fit
+        scrolls inside the card.
+      - If fitting a page means cutting or changing words, that is new copy and goes to him
+        to approve. The Design Lead's next board is `#call-walkthrough-fill`.
+    - **The redrawn pages, approved; Matchup's two small headings go** (2026-12-10, typed in
+      the Orchestrator's chat on the Design Lead's board `#call-walkthrough-fill`, at
+      `design/board-fixes-1209` @ `7275efc2`; relayed to the Planner and checked against
+      that chat's transcript). Asked "Yes or no to the whole board, and is it OK to drop the
+      two small headings on Matchup page 2 ('WEEK 3' and 'AFTER THE REGULAR SEASON')?", he
+      answered: "yes, ok to drop the headings"
+      - Before that yes, on the board's first drawing, he had said: "almost good, i dont
+        get why the matchup card is the bars like that. dooesnt make sense to me". The
+        Design Lead redrew that one picture and showed the board again; the yes is to the
+        redrawn board.
+      - **The card:** a square, 370 by 370 pt on his phone (the screen's width less 16 pt
+        each side, and as tall as it is wide), in the middle of the screen, the same on
+        every page of all four walkthroughs.
+      - **Every page fills it:** the picture takes the room the words leave, down to the
+        dots. Nothing scrolls at the ordinary text size. At the largest size the words
+        grow and the card does not: the content scrolls inside it.
+      - **Matchup page 1 is the week as a race, not day bars:** two lines start at
+        Monday's open and run to a chequered line at Friday's close; yours finishes higher
+        and carries the "W", as on the intro cards. No new words.
+      - **Matchup page 2 is drawn tighter:** the score in one box and the bracket in one
+        row. Its two small headings, "WEEK 3" and "AFTER THE REGULAR SEASON", are cut, by
+        his word.
+      - **The other pictures, as listed on the board:** Stocks page 1 three stocks with "+"
+        (was one); page 2 three claims (was two); page 3 the stock dropped, an arrow, the
+        one it pays for; page 4 as before with taller bars. Portfolio page 1 the sale, an
+        arrow, the slot keeping its cash; page 2 three stocks with "−" (was one). Draft
+        page 1 as Stocks page 4; page 2 a bigger clock and three in the queue (was two).
+      - **Words:** every approved line is unchanged. Only pictures changed.
+      - **What this replaces:** the day-by-day week picture on Matchup page 1 (approved
+        2026-12-01), and with it the two rulings above about that picture: the shorter
+        "Sun" piece on the longer hours (2026-12-08, B) and the four columns of a week
+        that starts on Tuesday. The line over the picture, "Your week runs …", is
+        untouched and still prints the week's real first and last times.
+      - The Planner's note, for the Design Lead: the board says the two lines run from
+        Monday's open to Friday's close. If the built picture names a day, the first day
+        named must be the one the line above it names (his reason on 2026-12-08: "B since
+        it opens on sunday"); a picture that names no day has nothing to get wrong.
+      - Not on this board: the "i" pop-ups beside a choice (below).
+    - **The "i" pop-ups beside a choice take the same card** (2026-12-10, typed in the
+      Planner's chat). His words above covered only the walkthroughs, so he was asked:
+      "should the "i" pop-ups beside a choice in Create league and League settings take the
+      same fixed square card, yes or no?" His answer: "yes". (The Planner had recommended
+      yes: they are the same pop-up, and each has two pages, a line and then a picture, so
+      they changed size on a swipe in the same way.)
+      - So the rule above holds for every use of the information pop-up: the four
+        walkthroughs, and the "i" beside a league type, a stake mode, Draft order, Playoff
+        teams and the non-draftable setting, in Create league and in League settings. One
+        card size on every page, more square, mid-screen, each page filling it about
+        evenly.
+      - Their pages have not been on a board in the new card. If fitting one means
+        changing its words or its picture, that goes to him first; the lines he approved
+        on 2026-11-11 stand until then.
+    - The Design Lead gates the build from stills at his text size and from a recording of
+      the swipe.
   - Not built. The plan: [`plans/2026-12-01-first-visit-walkthroughs.md`](plans/2026-12-01-first-visit-walkthroughs.md).
 
 - **Onboarding ends on something the new manager keeps (B)** (2026-11-25, typed in the

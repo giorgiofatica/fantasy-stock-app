@@ -13,7 +13,7 @@ import type { ShellFixture } from './shell/devFixture';
 import { SEAM_ON } from './game/devSeam';
 import { pickLeagueFixture } from './game/devSeamGate';
 import { useCaptureAction } from './money/captureScript';
-import { createMarketWatch, serverNow, type MarketTicket } from './market/marketWatch';
+import { createMarketWatch, serverNow, serverSkewMs, type MarketTicket } from './market/marketWatch';
 import { calendarSince, needsCalendarRead, parseCalendarReply, type CalendarRead, rereadCounts, fullReadCounts } from './market/calendarRead';
 import { HOURS_KNOB } from './market/hoursKnob';
 import { sameMarketFacts, sheetForMarket } from './market/marketFacts';
@@ -201,6 +201,7 @@ async function fetchSheetFacts(userId: string, leagueData: League[], ticket: Mar
   const seasonIds = leagueData.map((l) => l.current_season_id).filter((id): id is string => !!id);
 
   let marketReceivedAt = 0;
+  const marketSentAt = Date.now();
   const [summary, members, seasons, marketRow, calendar] = await Promise.all([
     supabase.rpc('get_home_summary'),
     supabase.from('league_members').select('league_id').in('league_id', ids),
@@ -233,6 +234,8 @@ async function fetchSheetFacts(userId: string, leagueData: League[], ticket: Mar
   // 'unknown' (calendar gap) or a failed read shows the league as Closed:
   // claiming "Live" without evidence the market is open would be the lie.
   const marketOpen = marketRow?.status === 'open';
+  // The server's clock for every season check (the row's own as_of against this request's middle), as the switcher's re-read has it.
+  const seasonNow = serverNow({ skew_ms: serverSkewMs(marketRow?.as_of, marketSentAt, marketReceivedAt) });
 
   // B1: an empty array (never fabricated rows) on a failed read — every
   // caller already falls back when it can't resolve a week from this list
@@ -244,7 +247,7 @@ async function fetchSheetFacts(userId: string, leagueData: League[], ticket: Mar
     // the calendar this same fetch just read. Every reader of seasonPhase
     // (the sheet, PhaseChip, the finished-season screens via isSeasonOver) inherits it.
     // (canTradeInPhase mirrors the server's phase gates but has no UI caller yet.)
-    const phase = getSeasonPhase(league, new Date(), marketCalendar);
+    const phase = getSeasonPhase(league, seasonNow, marketCalendar);
     const row = summaryByLeague.get(league.id);
     return {
       id: league.id,
