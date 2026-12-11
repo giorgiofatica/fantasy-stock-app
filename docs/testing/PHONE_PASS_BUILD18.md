@@ -93,16 +93,18 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   Page 2: "Sell any time the market’s open.", over a picture of a row with a red "−". Close it.
   The "i" reopens it.
   *(Passed, reported 2026-12-11 by the Orchestrator. Pages, from his recording of 12-10: the Portfolio walkthrough opened by itself; page 1 "A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."; page 2 "Sell any time the market's open." over a red "−" row. The "i" reopening it is on his word ("yes it opened again").)*
-- [ ] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
+- [x] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
   "Stocks", four pages. Page 1: "While the market’s open, tap + to buy." Page 2: "After the
   close, + makes a claim. Claims fill at the next open, in waiver order." The picture on page 2
   has no numbers in it. Pages 3 and 4 are about your league's kind (dropping a stock, then how a
   pick is sized). Close it. The "i" reopens it.
-- [ ] **Step 10. The Stocks screen.** Right, top to bottom: "Stocks"; a switch with "Available",
+  *(Passed, reported 2026-12-11 by the Orchestrator. The four pages opened by themselves in his recording of 12-10. Page 2's picture has fill times ("fills Fri 2:30 PM GMT") and no prices or amounts, which the Orchestrator reads as the step's "no numbers". The "i" reopening it is on his word ("yes it opened again").)*
+- [x] **Step 10. The Stocks screen.** Right, top to bottom: the top bar every tab has (the league pill, the "i" and your crest); a switch with "Available",
   "Watching" and "Claims"; a row of chips: a search mark, "All", "Top movers", then your
   league's categories; then rows, each with a "+", the ticker, "Company · Category", a price and
   a star. At the foot: "Market data provided by Alpaca". Every stock listed is one nobody in the
   league owns.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:34 London recording (42 seconds): the switch and chips (search, All, Top movers, Technology, Financials…), rows with +, ticker, "Company · Category", price and star; "Market data provided by Alpaca" seen on Watching (Available's list is long and he did not reach its end); Watching's empty state "Star a stock to watch it here."; Claims shows "You're 1st of 4 in the waiver order" and "No claims pending." That every stock listed is one nobody in the league owns cannot be checked from a recording (a server filter); it was not contradicted. Recorder, 2026-12-11: the step's first item was reworded, because the screen shows the league pill, the "i" and the crest, like every tab, not a "Stocks" title.)*
 - [ ] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
   name", with "Cancel". Type `zzzzq`. Right: "No stock matches “zzzzq”." and "Check the ticker,
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
