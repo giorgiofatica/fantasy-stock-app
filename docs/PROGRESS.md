@@ -35,13 +35,13 @@ Entries begin with the Recorder's first pass.
 - The "i" pop-ups beside a choice are one page (pick A, 12-10).
 
 **Phone pass (the Orchestrator's account)**
-- Step 1 passed (build 18 over 17, still signed in, no intro cards). Step 2 is half seen: the Rookie crest opened by itself; the force-quit half is still open.
+- Steps 1 to 6 passed (build 18 over 17; the crest sheet once; Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border.
 
 **Waiting on Giorgio**
 - Build 19 or an over-the-air update for the walkthrough cards and "i" pop-ups.
 
 **Next**
-- Step 2's second half, then step 3. The hours code's first-run query is still owed.
+- Step 7. The Planner writes the rules for the three findings. The hours code's first-run query is still owed.
 
 ## 2026-12-10
 
