@@ -100,7 +100,7 @@ Deno.test('the VoiceOver numbers are the numbers the pictures are drawn from', (
   assertEquals(exampleMoney(24.1), '$24.10');
 });
 
-Deno.test('the "i" and the dots speak: "About Matchup", "Page 1 of 2"', () => {
+Deno.test('the "i" speaks "About Matchup"; the walkthroughs\' dots speak "Page 1 of 2"', () => {
   assertEquals(aboutLabel('Matchup'), 'About Matchup');
   assertEquals(aboutLabel(INFO_POPUPS.draftable.title), 'About Non-draftable stocks');
   assertEquals(pageLabel(1), 'Page 1 of 2');
@@ -127,12 +127,12 @@ Deno.test('the page control: a swipe settles on the nearer page, a tap scrolls t
   assertNotEquals(turnPage(1, 1), turnPage(1, -1));
 });
 
-Deno.test('the DEV capture knob: <key>[:<page>], dev builds only, never guessed', () => {
-  assertEquals(parseInfoFixture(true, 'matchup'), { info: 'matchup', page: 1 });
-  assertEquals(parseInfoFixture(true, 'draftable:2'), { info: 'draftable', page: 2 });
-  assertEquals(parseInfoFixture(true, 'matchup:9'), { info: 'matchup', page: 1 });
+Deno.test('the DEV capture knob: <key>, dev builds only, never guessed', () => {
+  assertEquals(parseInfoFixture(true, 'matchup'), { info: 'matchup' });
+  assertEquals(parseInfoFixture(true, 'draftable'), { info: 'draftable' });
+  assertEquals(parseInfoFixture(true, 'draftable:2'), null, 'there is no page to pick');
   assertEquals(parseInfoFixture(true, 'duration'), null, 'Duration has no popup');
   assertEquals(parseInfoFixture(true, ''), null);
   assertEquals(parseInfoFixture(true, undefined), null);
-  assertEquals(parseInfoFixture(false, 'matchup:2'), null, 'a release bundle never reads it');
+  assertEquals(parseInfoFixture(false, 'matchup'), null, 'a release bundle never reads it');
 });

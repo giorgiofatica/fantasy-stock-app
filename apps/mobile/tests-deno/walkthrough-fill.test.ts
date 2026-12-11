@@ -4,8 +4,8 @@
  * Design Lead's board `#call-walkthrough-fill`, docs/design/screens/walkthrough-fill-1210.jsx).
  *
  * What is pinned: the picture panel takes all the height the words leave; each picture is the board's (three rows, an arrow,
- * the week as a race); Matchup's two small headings are cut IN THE WALKTHROUGH ONLY (the "i" pop-ups are a later change); the
- * race picture's days come from the same week the line over it prints.
+ * the week as a race); Matchup's two small headings are cut (the "i" pop-up, now the same card, too: info-one-page.test.ts);
+ * the race picture's days come from the same week the line over it prints.
  */
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
 
@@ -42,7 +42,7 @@ Deno.test('fill: only a narrow phone\'s card (375 pt wide) is drawn tighter; 390
   for (const [w, tight] of [[375, true], [390, false], [402, false], [430, false]] as const) {
     assertEquals(squareIsTight(squareFrame({ screenWidth: w, screenHeight: 874, gutter: 16 }).width), tight, `${w} pt`);
   }
-  assert(popup().includes('const tight = fixedSquare && squareIsTight(square.width);'));
+  assert(popup().includes('const tight = squareIsTight(square.width);'));
   assert(/panelTight: \{[^}]*padding: space\[3\][^}]*marginTop: 0/.test(popup()));
 });
 
@@ -51,7 +51,7 @@ Deno.test('fill: under a 370 pt card Matchup 2\'s score rows are shorter; nothin
   for (const [w, snug] of [[375, true], [390, true], [393, true], [402, false], [430, false]] as const) {
     assertEquals(squareIsSnug(squareFrame({ screenWidth: w, screenHeight: 874, gutter: 16 }).width), snug, `${w} pt`);
   }
-  assert(popup().includes('const snug = fixedSquare && squareIsSnug(square.width);'));
+  assert(popup().includes('const snug = squareIsSnug(square.width);'));
   assert(popup().includes('<InfoPicture info={info} walkthrough snug={snug} />'));
   assert(info().includes('snug && styles.matchRowSnug'), 'the score rows give their height back');
   // Seen on the same stills: "Final" dropped to a second line there. The bracket stays one row.
@@ -65,11 +65,11 @@ Deno.test('fill: under a 370 pt card Matchup 2\'s score rows are shorter; nothin
 // ── The panel takes the rest of the card ────────────────────────────────────────────────────────
 Deno.test('fill: the grow rule is on every link from the scroll content to the picture panel', () => {
   const src = popup();
-  assert(src.includes('contentContainerStyle={fixedSquare ? styles.grow : undefined}'), 'the scroll content');
-  assert(src.includes('style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}'), 'the page');
-  assert(/pageContentSquare: \{[^}]*flexGrow: 1/.test(src), 'the page grows');
-  assert(src.includes('<View key={i} style={[styles.pageStack, styles.pageStackSquare, tight && styles.pageStackTight]}>'), 'the words-and-picture stack');
-  assert(/pageStackSquare: \{[^}]*flexGrow: 1/.test(src), 'the stack grows');
+  assert(src.includes('contentContainerStyle={styles.grow}'), 'the scroll content');
+  assert(src.includes('style={styles.pageContent}'), 'the page');
+  assert(/pageContent: \{[^}]*flexGrow: 1/.test(src), 'the page grows');
+  assert(src.includes('<View key={i} style={[styles.pageStack, tight && styles.pageStackTight]}>'), 'the words-and-picture stack');
+  assert(/pageStack: \{[^}]*flexGrow: 1/.test(src), 'the stack grows');
   assert(src.includes('<View style={[styles.grow, held && styles.heldPicture]}>'), 'the picture holder grows');
   assert(/\n {2}panel: \{[^}]*flexGrow: 1[^}]*justifyContent: 'center'/.test(src), 'the panel grows and centres its picture');
   assert(/grow: \{\s*flexGrow: 1,?\s*\}/.test(src));
@@ -83,10 +83,6 @@ Deno.test('fill: one panel for every walkthrough picture, spoken or hidden', () 
   assert(fn.includes('<InfoPicture info={info} walkthrough snug={snug} />'));
   assertFalse(/backgroundColor: colors\.inset/.test(visuals().slice(visuals().indexOf('export function WalkthroughPictureView'), visuals().indexOf('const styles'))) &&
     /styles\.box\b/.test(visuals()), 'the pictures draw no second box inside the panel');
-});
-
-Deno.test('fill: the "i" pop-ups are untouched: their picture asks for no walkthrough variant', () => {
-  assert(popup().includes('<InfoPicture info={spec.info} />'));
 });
 
 // ── The pictures on the board ───────────────────────────────────────────────────────────────────
@@ -117,14 +113,11 @@ Deno.test('fill: a sale and a swap are joined by an arrow', () => {
   }
 });
 
-Deno.test('fill: Matchup 2 drops its two headings in the walkthrough, and only there', () => {
+Deno.test('fill: Matchup 2 has no headings: the score box and the bracket', () => {
   const src = info();
   const match = src.slice(src.indexOf('function MatchupPicture('), src.indexOf('function EqualPicture('));
-  const walk = match.slice(match.indexOf('if (walkthrough)'), match.indexOf('<V variant="tag"'));
-  assert(walk.length > 100, 'the walkthrough has its own layout');
-  assertFalse(/Week 3|After the regular season/.test(walk), 'no headings');
-  assert(walk.includes('Final'), 'score box and bracket stay');
-  assert(match.includes('<V variant="tag" tone="secondary">Week 3</V>'), 'the "i" pop-up keeps its heading until its own change');
+  assertFalse(/Week 3|After the regular season|variant="tag"/.test(match), 'no headings');
+  assert(match.includes('styles.scoreBox') && match.includes('Final'), 'score box and bracket stay');
 });
 
 // ── The week as a race ──────────────────────────────────────────────────────────────────────────
@@ -185,20 +178,19 @@ Deno.test('fill: the race replaces the day bars and asks the week the line print
 // ── Above the default size nothing is pinned but the x (DL gate 2026-12-10; his 11-12 "b") ─────
 // Seen on the stills at the largest size: the words scrolled under the held title and showed as cut fragments below it.
 Deno.test('title: above the default size it is part of each page, so it scrolls away; at the default it holds still', () => {
-  for (const fontScale of [1.118, 1.235, 1.353, 1.786, 3.571]) assert(titleScrollsWithPage({ fixedSquare: true, fontScale }), `${fontScale}`);
-  for (const fontScale of [1, 0.941, 0.823, NaN]) assertFalse(titleScrollsWithPage({ fixedSquare: true, fontScale }), `${fontScale}`);
-  assertFalse(titleScrollsWithPage({ fixedSquare: false, fontScale: 3.571 }), 'the "i" pop-ups are unchanged on this branch');
+  for (const fontScale of [1.118, 1.235, 1.353, 1.786, 3.571]) assert(titleScrollsWithPage(fontScale), `${fontScale}`);
+  for (const fontScale of [1, 0.941, 0.823, NaN]) assertFalse(titleScrollsWithPage(fontScale), `${fontScale}`);
 });
 
 Deno.test('title: one title, drawn above the pages or at the top of each page, never both', () => {
   const src = popup();
-  assert(src.includes('const titleScrolls = titleScrollsWithPage({ fixedSquare, fontScale });'));
+  assert(src.includes('const titleScrolls = titleScrollsWithPage(fontScale);'));
   assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'written once');
   // No pinned band when it scrolls, only the rim's own row: the card draws its rim UNDER its children, and on the first
   // re-shoot the top fade, starting at the card's very top, erased the rim there.
-  assert(/\{titleScrolls \? \(\s*<View style=\{styles\.rimRow\} onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\} \/>\s*\) : \(\s*<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}/.test(src), 'a rim row or the header, never both');
+  assert(/\{titleScrolls \? \(\s*<View style=\{styles\.rimRow\} onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\} \/>\s*\) : \(\s*<View\s*style=\{styles\.header\}/.test(src), 'a rim row or the header, never both');
   assert(/rimRow: \{\s*height: RIM_WIDTH,\s*\}/.test(src));
-  const pageAt = src.indexOf('style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}');
+  const pageAt = src.indexOf('style={styles.pageContent}');
   const inPage = src.indexOf('{titleScrolls ? <View style={styles.titleInPage}>{heading}</View> : null}');
   assert(pageAt > 0 && inPage > pageAt && inPage < src.indexOf('{content}', pageAt), 'inside the measured page, above its words');
   assert(/titleInPage: \{\s*paddingTop: space\[5\],\s*paddingBottom: space\[3\],\s*\}/.test(src), 'the same space the header gave it');
@@ -215,16 +207,12 @@ Deno.test('week line: the day stays with its time, until the text is too large f
   assert(popup().includes('{large ? keepTime(line) : keepDayTime(keepTime(line))}'));
 });
 
-Deno.test('cap picture: in the walkthrough, the "i" board\'s sizes and a two-by-two key; the "i" pop-up is unchanged', () => {
+Deno.test('cap picture: the "i" board\'s sizes and a two-by-two key, in the "i" pop-up and the walkthrough alike', () => {
   const src = info();
-  assert(src.includes('walkthrough && styles.capTotal'));
+  assert(src.includes('[styles.tabular, styles.capTotal]'));
   assert(/capTotal: \{ fontSize: 20, lineHeight: 26 \}/.test(src));
-  assert(src.includes('walkthrough && styles.capBarTall'));
-  assert(/capBarTall: \{ height: 28 \}/.test(src));
-  assert(src.includes("const keyVariant = walkthrough ? 'callout' : 'caption';"));
-  assertEquals((src.match(/variant=\{keyVariant\}/g) ?? []).length, 2, 'the ticker and its price');
-  assert(src.includes('walkthrough && styles.legendHalf'));
-  assert(/legendHalf: \{ flexBasis: '45%', flexGrow: 1 \}/.test(src));
+  assert(/capBar: \{ height: 28,/.test(src));
+  assert(/legendItem: \{ flexBasis: '45%', flexGrow: 1,/.test(src));
 });
 
 // Design Lead re-gate, 2026-12-10: the floating x sat over words that were still crisp ("and", scrolled to the end).

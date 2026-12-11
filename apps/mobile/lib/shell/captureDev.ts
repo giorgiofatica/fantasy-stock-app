@@ -39,7 +39,7 @@ export const SLOT_FIXTURE = parseSlotFixture(__DEV__, process.env.EXPO_PUBLIC_SL
 // A capture runs against a dead server, whose unhandled fetch rejections raise a dev LogBox toast over the footer (Create league): hide them.
 if (SLOT_FIXTURE) LogBox.ignoreAllLogs();
 
-// The "i" popup (UX rule 13): EXPO_PUBLIC_INFO_FIXTURE=<key>[:<page>] opens it once on launch (lib/game/infoPopups.ts). Dev builds only.
+// The "i" popup (UX rule 13): EXPO_PUBLIC_INFO_FIXTURE=<key> opens it once on launch (lib/game/infoPopups.ts). Dev builds only.
 import { parseInfoFixture } from '../game/infoPopups';
 
 export const INFO_FIXTURE = parseInfoFixture(__DEV__, process.env.EXPO_PUBLIC_INFO_FIXTURE);

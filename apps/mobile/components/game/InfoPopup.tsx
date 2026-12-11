@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRevealSuppression } from '@/lib/crests/useRevealSuppression';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radius, space } from '@/constants/tokens';
 import { RIM_WIDTH } from '@/constants/tokens/elevation';
@@ -29,7 +28,6 @@ import {
   pageRoom,
   pagesToRewind,
   popupFit,
-  popupPagerHeight,
   scrollFades,
   squareFrame,
   squareIsSnug,
@@ -37,7 +35,6 @@ import {
   titleScrollsWithPage,
   topFadeOpacity,
   turnPage,
-  usesFixedSquare,
   type InfoKey,
 } from '@/lib/game/infoPopups';
 import {
@@ -50,31 +47,27 @@ import {
   type WalkthroughVersion,
 } from '@/lib/game/walkthroughs';
 import { heldLineProps, type HeldLine } from '@/lib/game/weekLine';
-import { keepDayTime, keepTime } from '@/lib/game/keepDots';
+import { keepDayTime, keepLastPair, keepTime } from '@/lib/game/keepDots';
 
-// The "i" and its popup (UX rule 13; PRODUCT_RULES "The 'i' popup has two pages", "No button in the 'i' popup: just the dots").
-// Spec: the Design Lead's board, docs/design/screens/info-i.jsx (InfoI, Popup).
+// The "i" and the popups (UX rule 13; PRODUCT_RULES "An 'i' popup beside a choice is one page", "A short walkthrough the first
+// time you open a screen"). Spec: the Design Lead's boards, docs/design/screens/info-fill-1210.jsx and walkthrough-fill.
 //
 //  - InfoButton: a 44 pt target at the end of a row, a grey glyph. It opens the popup and NEVER selects the row (it is a
 //    sibling of the row's own control, never inside it).
-//  - The popup: a card over a dimmed screen. An option's popup has two pages: page 1 is the option's name and its one line,
-//    page 2 the name and a picture. A first-visit WALKTHROUGH (lib/game/walkthroughs.ts) is the same card with two to four
-//    pages, each one or two lines and one picture. No button: a swipe turns the page, and the dots under the card are the
-//    page control (a 44 pt row; tap a dot to turn; VoiceOver "Page 1 of N", swipe up or down to turn). The x closes it from
-//    any page, and so does a tap on the dimmed screen. It always opens on page 1.
-//  - A WALKTHROUGH IS ONE SQUARE (Giorgio, 2026-12-10: "one consistent square pop up and not shift ssizes"; the approved size
-//    is the screen's width less 16 pt each side, both ways): sized from the screen alone, centred, the same on every page and at
-//    every text size (squareFrame; the switch is usesFixedSquare). A page that does not fit scrolls inside it, fading under the title and into
-//    the dots (scrollFades), never sliced by a hard line.
-//  - AN "i" POPUP FITS ITS CONTENT at every text size (Giorgio, 2026-12-01: "the first stocks pop-up window is super long"): its
-//    top edge is fixed, its height is the page showing, up to the room the screen leaves it, and the page scrolls ONLY when it
-//    is longer than that room (popupFit). It never stretches to the bottom.
-//  - The TITLE: an "i" popup holds it as the card's pinned header (DL verdict on #667, 2026-12-05: at the accessibility sizes
-//    the text ran under the x), with no fill of its own so the card's rim runs unbroken, and the body scrolls beneath it. A
-//    WALKTHROUGH holds it there only at the default size, where no page scrolls; above that it is the top of each page and
-//    scrolls away with it, leaving only the x floating (titleScrollsWithPage). The dots stay under the page. The title stops at
-//    1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow the whole way: they are the part
-//    you read.
+//  - ONE CARD for every popup, over a dimmed screen: a square (Giorgio, 2026-12-10: "one consistent square pop up and not shift
+//    ssizes"), the screen's width less 16 pt each side, both ways, sized from the screen alone, centred, the same on every page
+//    and at every text size (squareFrame). The x closes it, and so does a tap on the dimmed screen.
+//  - An option's "i" popup is ONE page (Giorgio, 2026-12-10, "A"): the option's name, his line, then its picture filling the
+//    rest. No dots and nothing to swipe.
+//  - A first-visit WALKTHROUGH (lib/game/walkthroughs.ts) is two to four pages, each one or two lines and one picture. No
+//    button: a swipe turns the page, and the dots under the pages are the page control (a 44 pt row; tap a dot to turn;
+//    VoiceOver "Page 1 of N", swipe up or down to turn). It always opens on page 1.
+//  - A page that does not fit scrolls inside the card, fading under the title and at the bottom (scrollFades), never sliced by
+//    a hard line.
+//  - The TITLE is held above the pages at the default text size, where no page scrolls, with no fill of its own so the card's
+//    rim runs unbroken. Above that size it is the top of each page and scrolls away with it, leaving only the x floating
+//    (titleScrollsWithPage). It stops at 1.6x (the `title` variant's own cap), the picture's labels at 1.4x, and the lines grow
+//    the whole way: they are the part you read.
 
 /** The "i": a 44 pt target. `edge` tucks it 10 pt into the card's padding, so the glyph (not the box) sits at the content edge. */
 export function InfoButton({ info, onOpen, edge = false }: { info: InfoKey; onOpen: (info: InfoKey) => void; edge?: boolean }) {
@@ -91,20 +84,19 @@ export function InfoButton({ info, onOpen, edge = false }: { info: InfoKey; onOp
   );
 }
 
-/** What a popup shows: an option's two pages, or a screen's walkthrough for a version. */
+/** What a popup shows: an option's one page, or a screen's walkthrough for a version. */
 export type PopupSpec = { kind: 'info'; info: InfoKey } | { kind: 'walkthrough'; screen: WalkthroughScreen; version: WalkthroughVersion };
 
 interface Shown {
   spec: PopupSpec;
   id: number;
-  page: number;
 }
 
 /** The popup's owner: `open(key)` from an "i", `openWalkthrough(screen, version)` for a screen's walkthrough, and `popup` to
  * render once on the screen. Opening always starts on page 1. `week`: Matchup's page 1 line with the times of the week on
  * screen, read at each render, never frozen at the open. */
 export function useInfoPopup(week?: HeldLine): {
-  open: (info: InfoKey, page?: number) => void;
+  open: (info: InfoKey) => void;
   openWalkthrough: (screen: WalkthroughScreen, version: WalkthroughVersion) => void;
   popup: React.JSX.Element;
   visible: boolean;
@@ -113,16 +105,16 @@ export function useInfoPopup(week?: HeldLine): {
   // the card does not empty itself while the Modal fades out.
   const [shown, setShown] = useState<Shown | null>(null);
   const [visible, setVisible] = useState(false);
-  const show = useCallback((spec: PopupSpec, page: number) => {
-    setShown((s) => ({ spec, id: (s?.id ?? 0) + 1, page }));
+  const show = useCallback((spec: PopupSpec) => {
+    setShown((s) => ({ spec, id: (s?.id ?? 0) + 1 }));
     setVisible(true);
   }, []);
-  const open = useCallback((info: InfoKey, page = 1) => show({ kind: 'info', info }, page), [show]);
-  const openWalkthrough = useCallback((screen: WalkthroughScreen, version: WalkthroughVersion) => show({ kind: 'walkthrough', screen, version }, 1), [show]);
+  const open = useCallback((info: InfoKey) => show({ kind: 'info', info }), [show]);
+  const openWalkthrough = useCallback((screen: WalkthroughScreen, version: WalkthroughVersion) => show({ kind: 'walkthrough', screen, version }), [show]);
   const close = useCallback(() => setVisible(false), []);
   // DEV captures only: open the fixture's popup once, through the real open() (never a store forced on).
   useEffect(() => {
-    if (INFO_FIXTURE) open(INFO_FIXTURE.info, INFO_FIXTURE.page);
+    if (INFO_FIXTURE) open(INFO_FIXTURE.info);
   }, [open]);
   const popup = <InfoPopup visible={visible} shown={shown} onClose={close} week={week} />;
   return { open, openWalkthrough, popup, visible };
@@ -145,33 +137,29 @@ export function InfoPopup({ visible, shown, onClose, week }: InfoPopupProps) {
       <View style={styles.root} accessibilityViewIsModal>
         {/* The dimmed screen: a tap closes. Not a VoiceOver stop (the x is the control that closes). */}
         <Pressable style={[styles.scrim, { backgroundColor: colors.scrim }]} onPress={onClose} accessible={false} testID="info-scrim" />
-        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} spec={shown.spec} startPage={shown.page} onClose={onClose} week={week} /> : null}
+        {shown ? <PopupCard key={`${shown.id}-${fontScaleKey(fontScale)}`} spec={shown.spec} onClose={onClose} week={week} /> : null}
       </View>
     </Modal>
   );
 }
 
-/** Where the card's top edge sits at the normal sizes, as a share of the screen's height (the board's 150 pt on an 874 pt phone).
- * The edge is fixed, so the name and the x never move when the page turns; the card hugs each page and grows downward. */
-const TOP_SHARE = 0.17;
 const GUTTER = 16;
 const PAGE_PADDING = space[6];
-/** The dots' row: 44 pt plus its bottom margin. The pager gets what the card's maximum height leaves after it. */
-const DOTS_ROW = 44 + space[3];
-/** The square card spends less on its own edges: its dots sit on the bottom edge, with no margin under them. */
-const DOTS_ROW_SQUARE = 44;
+/** The dots' row, on the card's bottom edge. */
+const DOTS_ROW = 44;
+/** A popup of one page has no dots: its picture stops this far above the card's bottom edge. */
+const BOTTOM_EDGE = space[6];
 /** How tall a scrolled page's soft edge is. */
 const FADE = space[7];
 /** The x's row: its top inset and its 44 pt target. Where the title scrolls, the top fade is this tall (DL re-gate, 2026-12-10). */
 const CLOSE_ROW = space[3] + 44;
 
-function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startPage: number; onClose: () => void; week?: HeldLine }) {
+function PopupCard({ spec, onClose, week }: { spec: PopupSpec; onClose: () => void; week?: HeldLine }) {
   const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const large = isLargeText(fontScale);
-  // Always 1 for a person (the popup opens on page 1); only a DEV capture starts elsewhere.
-  const [page, setPage] = useState(startPage);
+  // Every popup opens on page 1.
+  const [page, setPage] = useState(1);
   // Each page's measured content height: the pager is as tall as the page it shows, so the card hugs it (popupFit).
   const [heights, setHeights] = useState<number[]>([]);
   // The pinned header's measured height: the pager gets what the card's maximum height leaves after it and the dots (pageRoom).
@@ -179,16 +167,12 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   const pager = useRef<ScrollView>(null);
   // Each page's own vertical scroll view: to put a page back at its top, and to flash its scroll indicator.
   const bodies = useRef<(ScrollView | null)[]>([]);
-  const fixedSquare = usesFixedSquare(spec.kind);
-  const titleScrolls = titleScrollsWithPage({ fixedSquare, fontScale });
+  const titleScrolls = titleScrollsWithPage(fontScale);
   const square = squareFrame({ screenWidth: width, screenHeight: height, gutter: GUTTER });
-  const tight = fixedSquare && squareIsTight(square.width);
-  const snug = fixedSquare && squareIsSnug(square.width);
-  const pageWidth = fixedSquare ? square.width : width - GUTTER * 2;
-  const top = large ? insets.top + space[3] : Math.round(height * TOP_SHARE);
-  const maxCard = fixedSquare ? square.height : height - top - Math.max(insets.bottom, space[5]);
-  const dotsRow = fixedSquare ? DOTS_ROW_SQUARE : DOTS_ROW;
-  // Each page's scroll offset, for the square card's soft edges.
+  const tight = squareIsTight(square.width);
+  const snug = squareIsSnug(square.width);
+  const pageWidth = square.width;
+  // Each page's scroll offset, for the card's soft edges.
   const [offsets, setOffsets] = useState<number[]>([]);
   const setOffset = (i: number, y: number) =>
     setOffsets((prev) => {
@@ -207,14 +191,12 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   const pages: React.JSX.Element[] =
     spec.kind === 'info'
       ? [
-          <View key="words" style={styles.pageStack}>
+          <View key="one" style={[styles.pageStack, tight && styles.pageStackTight]}>
             {/* The line grows the whole way (no cap): it is the part you read. */}
-            <Text variant="body" selectable={false}>{INFO_POPUPS[spec.info].line}</Text>
-          </View>,
-          <View key="picture" style={styles.pageStack}>
+            <Text variant="body" selectable={false}>{large ? INFO_POPUPS[spec.info].line : keepLastPair(INFO_POPUPS[spec.info].line)}</Text>
             {/* One spoken description for the whole picture (approved as written: infoPopups.ts, VO_*). */}
-            <View style={[styles.picture, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
-              <InfoPicture info={spec.info} />
+            <View style={[styles.panel, tight && styles.panelTight, { backgroundColor: colors.inset }]} accessible accessibilityLabel={INFO_POPUPS[spec.info].voice}>
+              <InfoPicture info={spec.info} snug={snug} />
             </View>
           </View>,
         ]
@@ -222,7 +204,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           // Still reading the week's times: the line keeps its height, unseen and unspoken.
           const held = !!(week?.held && w.picture === 'week');
           return (
-            <View key={i} style={[styles.pageStack, styles.pageStackSquare, tight && styles.pageStackTight]}>
+            <View key={i} style={[styles.pageStack, tight && styles.pageStackTight]}>
               {w.lines.map((line) => (
                 <Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}>{large ? keepTime(line) : keepDayTime(keepTime(line))}</Text>
               ))}
@@ -234,6 +216,9 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
           );
         });
   const total = pages.length;
+  // A single page has nothing to turn: no dots, no swipe.
+  const paged = total > 1;
+  const dotsRow = paged ? DOTS_ROW : BOTTOM_EDGE;
 
   // A page always begins at its TOP (DL verdict on #667): put every page that is not showing back, while it is off screen, as a turn begins.
   const rewindOthers = () => {
@@ -249,9 +234,8 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   };
   const onSettle = (e: NativeSyntheticEvent<NativeScrollEvent>) => setPage(pageAtOffset(e.nativeEvent.contentOffset.x, pageWidth, total));
 
-  const room = pageRoom({ maxCard, headerHeight, dotsRow });
+  const room = pageRoom({ maxCard: square.height, headerHeight, dotsRow });
   const fit = popupFit({ pageHeight: heights[page - 1], available: room });
-  const pagerHeight = popupPagerHeight({ fixedSquare, fit, room });
   // The native cue that a page scrolls: flash its indicator when it opens and on each page change, only when it is longer than the
   // card (arrivalCue). On open the height is not known yet, so the flash comes when the first layout reports it.
   const cue = arrivalCue({ pageHeight: heights[page - 1], available: room });
@@ -265,12 +249,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
 
   return (
     <Card
-      // A walkthrough: the fixed square. An "i": no `bottom`, the card is as tall as its page (up to `maxHeight`).
-      style={[
-        styles.card,
-        { borderRadius: radius.xl },
-        fixedSquare ? { top: square.top, left: square.left, width: square.width, height: square.height } : { top, left: GUTTER, right: GUTTER, maxHeight: maxCard },
-      ]}
+      style={[styles.card, { borderRadius: radius.xl, top: square.top, left: square.left, width: square.width, height: square.height }]}
       testID="info-popup"
     >
       {/* The pinned header: the title, outside every page. It has NO fill of its own (DL re-gate on #667): the card is already the
@@ -281,7 +260,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
         <View style={styles.rimRow} onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))} />
       ) : (
         <View
-          style={[styles.header, fixedSquare && styles.headerSquare]}
+          style={styles.header}
           onLayout={(e) => setHeaderHeight(Math.ceil(e.nativeEvent.layout.height))}
           testID="info-header"
         >
@@ -292,13 +271,13 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
         ref={pager}
         horizontal
         pagingEnabled
+        scrollEnabled={paged}
         directionalLockEnabled
-        contentOffset={{ x: offsetForPage(startPage, pageWidth, total), y: 0 }}
         showsHorizontalScrollIndicator={false}
         onScrollBeginDrag={rewindOthers}
         onMomentumScrollEnd={onSettle}
         scrollEventThrottle={16}
-        style={[styles.pager, pagerHeight !== null ? { height: pagerHeight } : null]}
+        style={[styles.pager, { height: room }]}
         testID="info-pager"
       >
         {pages.map((content, i) => (
@@ -307,24 +286,23 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
             // The page not showing is not a VoiceOver stop: a screen reader stays on the page that is open.
             accessibilityElementsHidden={page !== i + 1}
             importantForAccessibility={page === i + 1 ? 'auto' : 'no-hide-descendants'}
-            // The page is as tall as the pager (the page showing), so its own ScrollView has a bound to scroll against.
-            style={[{ width: pageWidth }, pagerHeight !== null ? { height: pagerHeight } : null]}
+            // The page is as tall as the pager, so its own ScrollView has a bound to scroll against.
+            style={{ width: pageWidth, height: room }}
           >
-            {/* The page scrolls inside the card only when it is longer than the room (popupFit); otherwise it just sits. */}
+            {/* The page fills the card when it is short, and scrolls inside it when it is longer than the room (popupFit). */}
             <ScrollView
               ref={(r) => {
                 bodies.current[i] = r;
               }}
               directionalLockEnabled
               scrollEnabled={page === i + 1 ? fit.scrolls : false}
-              onScroll={fixedSquare ? (e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y)) : undefined}
+              onScroll={(e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y))}
               scrollEventThrottle={16}
               showsVerticalScrollIndicator={page === i + 1 && fit.scrolls}
-              // The square card's page fills the card when it is short (and scrolls when it is long).
-              contentContainerStyle={fixedSquare ? styles.grow : undefined}
+              contentContainerStyle={styles.grow}
             >
               <View
-                style={[styles.pageContent, fixedSquare && styles.pageContentSquare]}
+                style={styles.pageContent}
                 onLayout={(e) => {
                   const h = Math.ceil(e.nativeEvent.layout.height);
                   setHeights((prev) => {
@@ -339,11 +317,11 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
                 {content}
               </View>
             </ScrollView>
-            {fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} /> : null}
+            <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} />
           </View>
         ))}
       </ScrollView>
-      <PageDots page={page} total={total} onTurn={goTo} dotColor={colors.text} offColor={colors.borderStrong} compact={fixedSquare} />
+      {paged ? <PageDots page={page} total={total} onTurn={goTo} dotColor={colors.text} offColor={colors.borderStrong} /> : <View style={styles.bottomEdge} />}
       {/* The x floats in the corner, pinned, above whichever page is showing. */}
       <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={CLOSE_LABEL} style={styles.close} testID="info-close">
         <View style={[styles.closeDisc, { backgroundColor: colors.inset }]}>
@@ -354,7 +332,7 @@ function PopupCard({ spec, startPage, onClose, week }: { spec: PopupSpec; startP
   );
 }
 
-/** The square card's soft edges over a scrolled page: the card's own surface into itself at alpha 0, held inside the rim.
+/** The card's soft edges over a scrolled page: the card's own surface into itself at alpha 0, held inside the rim.
  * `underClose` (the title scrolls, so words pass under the floating x): the top edge is as tall as the x's row and solid behind
  * the x, so nothing is drawn crisp under it; its value is how far it has come in. `null`: the ordinary short edge. */
 function SoftEdges({ edges, color, underClose }: { edges: { top: boolean; bottom: boolean }; color: string; underClose: number | null }) {
@@ -399,7 +377,7 @@ function WalkthroughPicture({ picture, weekWindow, tight, snug }: { picture: Wal
 
 /** The dots: the page indicator and the page control. A 44 pt row (each dot a 44 pt tap target); VoiceOver reads the row as one
  * adjustable element, "Page 1 of N", and a swipe up or down turns the page. */
-function PageDots({ page, total, onTurn, dotColor, offColor, compact }: { page: number; total: number; onTurn: (page: number) => void; dotColor: string; offColor: string; compact: boolean }) {
+function PageDots({ page, total, onTurn, dotColor, offColor }: { page: number; total: number; onTurn: (page: number) => void; dotColor: string; offColor: string }) {
   return (
     <View
       accessible
@@ -410,7 +388,7 @@ function PageDots({ page, total, onTurn, dotColor, offColor, compact }: { page: 
         if (e.nativeEvent.actionName === 'increment') onTurn(turnPage(page, 1, total));
         if (e.nativeEvent.actionName === 'decrement') onTurn(turnPage(page, -1, total));
       }}
-      style={[styles.dots, compact && styles.dotsSquare]}
+      style={styles.dots}
       testID="info-dots"
     >
       {Array.from({ length: total }, (_, i) => i + 1).map((n) => (
@@ -446,25 +424,11 @@ const styles = StyleSheet.create({
   pager: {
     flexGrow: 0,
   },
-  // The title row: the page's old top and side padding, and the gap that sat between the title and the first line when the title was
-  // part of the page (space[5]) as its BOTTOM padding. The gap lives here, not on the body, so a scrolled page clips that far BELOW the
-  // title instead of against it (DL re-gate on #667, AX5). Nothing moves at the sizes where nothing scrolls: the same space, moved.
+  // The title row. Its gap to the first line is its own BOTTOM padding, so a scrolled page clips that far below the title
+  // instead of against it (DL re-gate on #667, AX5). Its centre sits level with the x.
   header: {
-    paddingTop: PAGE_PADDING,
-    paddingHorizontal: PAGE_PADDING,
-    paddingBottom: space[5],
-  },
-  // The body starts at its first line: its own top gap moved into the header above.
-  pageContent: {
-    paddingHorizontal: PAGE_PADDING,
-    paddingBottom: space[3],
-  },
-  pageStack: {
-    gap: space[5],
-  },
-  // The square card's title row: its centre stays level with the x, with less above and below.
-  headerSquare: {
     paddingTop: space[5],
+    paddingHorizontal: PAGE_PADDING,
     paddingBottom: space[3],
   },
   fade: {
@@ -500,13 +464,13 @@ const styles = StyleSheet.create({
   grow: {
     flexGrow: 1,
   },
-  // The square card (Giorgio, 2026-12-10: "there shouldnt be weird white space"): the words, then the picture's panel takes all
-  // the height left, down to the dots. At a large text size nothing is left over, so the panel keeps its own height and scrolls.
-  pageContentSquare: {
+  // Giorgio, 2026-12-10 ("there shouldnt be weird white space"): the words, then the picture's panel takes all the height left,
+  // down to the dots or the bottom edge. At a large text size nothing is left over, so the panel keeps its own height and scrolls.
+  pageContent: {
     flexGrow: 1,
-    paddingBottom: 0,
+    paddingHorizontal: PAGE_PADDING,
   },
-  pageStackSquare: {
+  pageStack: {
     flexGrow: 1,
     gap: space[3],
   },
@@ -525,10 +489,6 @@ const styles = StyleSheet.create({
   panelTight: {
     padding: space[3],
     marginTop: 0,
-  },
-  picture: {
-    borderRadius: radius.lg,
-    padding: space[5],
   },
   close: {
     position: 'absolute',
@@ -551,11 +511,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    minHeight: 44,
-    marginBottom: space[3],
+    minHeight: DOTS_ROW,
   },
-  dotsSquare: {
-    marginBottom: 0,
+  bottomEdge: {
+    height: BOTTOM_EDGE,
   },
   dotHit: {
     width: 44,

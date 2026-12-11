@@ -11,10 +11,8 @@ import {
   arrivalCue,
   pageRoom,
   popupFit,
-  popupPagerHeight,
   scrollFades,
   squareFrame,
-  usesFixedSquare,
 } from '../lib/game/infoPopups.ts';
 import { walkthroughPages, type WalkthroughScreen, type WalkthroughVersion } from '../lib/game/walkthroughs.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -61,46 +59,27 @@ Deno.test('square: centred on the screen, both ways', () => {
   }
 });
 
-Deno.test('square: the size is identical on every page of every walkthrough, whatever the page holds', () => {
-  const walks = allWalkthroughs();
-  assertEquals(walks.length, 12, 'all four walkthroughs, every version');
+Deno.test('square: the size is identical on every page of every popup, whatever the page holds', () => {
+  assertEquals(allWalkthroughs().length, 12, 'all four walkthroughs, every version');
+  // The pages get what the card leaves after the title row and the dots (a walkthrough) or the bottom edge (an "i").
   for (const { name, screenWidth, screenHeight } of PHONES) {
     const frame = squareFrame({ screenWidth, screenHeight, gutter: GUTTER });
-    const room = pageRoom({ maxCard: frame.height, headerHeight: 56, dotsRow: 44 });
-    const seen = new Set<number>();
-    for (const [screen, version, pages] of walks) {
-      // Every page a different content height, from a short line to far longer than the card.
-      for (let page = 0; page < pages; page++) {
-        const pageHeight = 60 + 173 * page + screen.length * 11 + version.length;
-        const fit = popupFit({ pageHeight, available: room });
-        const pager = popupPagerHeight({ fixedSquare: true, fit, room });
-        assert(pager !== null, `${screen}/${version} p${page + 1}: the pager must have a set height`);
-        seen.add(56 + pager + 44);
-      }
-    }
-    assertEquals([...seen], [frame.height], `${name}: one card height across all walkthroughs`);
+    for (const under of [44, 20]) assertEquals(56 + pageRoom({ maxCard: frame.height, headerHeight: 56, dotsRow: under }) + under, frame.height, name);
   }
+  const src = popupSrc();
+  assert(src.includes('style={[styles.pager, { height: room }]}'), 'the pager is the room, not the page');
+  assert(src.includes('style={{ width: pageWidth, height: room }}'), 'and so is each page');
 });
 
 Deno.test('square: unmeasured (the first frame) is already the fixed size, not the content\'s', () => {
-  const fit = popupFit({ pageHeight: undefined, available: 180 });
-  assertEquals(popupPagerHeight({ fixedSquare: true, fit, room: 180 }), 180);
-});
-
-Deno.test('the switch: walkthroughs are square; the "i" pop-ups are not, and fit their content as before', () => {
-  assertEquals(usesFixedSquare('walkthrough'), true);
-  assertEquals(usesFixedSquare('info'), false, 'the "i" is not in scope (the Planner is asking Giorgio)');
-  for (const pageHeight of [undefined, 120, 400, 900]) {
-    const fit = popupFit({ pageHeight, available: 600 });
-    assertEquals(popupPagerHeight({ fixedSquare: false, fit, room: 600 }), fit.height, 'the "i" keeps popupFit exactly');
-  }
+  assertEquals(popupFit({ pageHeight: undefined, available: 180 }).scrolls, false);
+  assert(popupSrc().includes('const room = pageRoom({ maxCard: square.height, headerHeight, dotsRow });'), 'no page is in the sum');
 });
 
 Deno.test('large text: the card keeps its size and the page scrolls inside it, with the arrival flash', () => {
   const frame = squareFrame({ screenWidth: 390, screenHeight: 844, gutter: GUTTER });
   const room = pageRoom({ maxCard: frame.height, headerHeight: 70, dotsRow: 44 });
   const fit = popupFit({ pageHeight: 1400, available: room }); // AX5: far longer than the card
-  assertEquals(popupPagerHeight({ fixedSquare: true, fit, room }), room);
   assert(fit.scrolls);
   assert(arrivalCue({ pageHeight: 1400, available: room }).flash);
   // And the frame does not take a text size at all.
@@ -123,23 +102,19 @@ Deno.test('soft edges: only on a page that scrolls; the top once scrolled, the b
 
 Deno.test('popup source: the square card draws the soft edges over each page, inside the rim, never with `transparent`', () => {
   const src = popupSrc();
-  assert(src.includes('{fixedSquare ? <SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} /> : null}'), 'per page, square only');
-  assert(src.includes('onScroll={fixedSquare ? (e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y)) : undefined}'), 'the offset is read');
+  assert(src.includes('<SoftEdges edges={scrollFades({ offset: offsets[i], pageHeight: heights[i], room })} color={colors.surface} underClose={titleScrolls ? topFadeOpacity(offsets[i]) : null} />'), 'per page');
+  assert(src.includes('onScroll={(e) => setOffset(i, Math.round(e.nativeEvent.contentOffset.y))}'), 'the offset is read');
   assert(src.includes('colors={[color, clearOf(color)]}') && src.includes('colors={[clearOf(color), color]}'), 'the surface into itself at alpha 0');
   assert(/fade: \{\s*position: 'absolute',\s*left: RIM_WIDTH,\s*right: RIM_WIDTH,/.test(src), 'the card\'s rim stays unbroken');
   assertEquals((src.match(/pointerEvents="none"\s+testID="info-fade-/g) ?? []).length, 3, 'a fade never takes a touch');
 });
 
-Deno.test('popup source: the square is fixed (a height, not a maximum), centred, and switched on by the walkthrough path', () => {
+Deno.test('popup source: the square is fixed (a height, not a maximum) and centred', () => {
   const src = popupSrc();
-  assert(src.includes('const fixedSquare = usesFixedSquare(spec.kind);'), 'one switch, from the kind of popup');
   assert(src.includes('const square = squareFrame({ screenWidth: width, screenHeight: height, gutter: GUTTER });'));
-  assert(src.includes('fixedSquare ? { top: square.top, left: square.left, width: square.width, height: square.height }'), 'a fixed box');
-  assert(src.includes('const maxCard = fixedSquare ? square.height : height - top - Math.max(insets.bottom, space[5]);'));
-  assert(src.includes('const pageWidth = fixedSquare ? square.width : width - GUTTER * 2;'), 'a swipe moves by the card\'s own width');
-  assert(src.includes('const pagerHeight = popupPagerHeight({ fixedSquare, fit, room });'));
-  assertEquals((src.match(/pagerHeight !== null \? \{ height: pagerHeight \}/g) ?? []).length, 2, 'the pager and each page take it');
-  assertFalse(/\{ height: fit\.height \}/.test(src), 'nothing sizes from the page\'s own height any more');
+  assert(src.includes('top: square.top, left: square.left, width: square.width, height: square.height }]}'), 'a fixed box');
+  assert(src.includes('const pageWidth = square.width;'), 'a swipe moves by the card\'s own width');
+  assertFalse(/\{ height: fit\.height \}|maxHeight/.test(src), 'nothing sizes from the page\'s own height');
 });
 
 Deno.test('popup source: the x and the dots are outside the scrolling pages; no line is truncated', () => {

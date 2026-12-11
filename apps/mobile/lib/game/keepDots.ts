@@ -62,6 +62,11 @@ export function keepDotsIn(sentence: string, phrase: string): string {
  */
 const AMOUNT = '[+\\u2212]?\\$\\d[\\d,]*(?:\\.\\d+)?[KMBT]?';
 const PERCENT = '[+\\u2212]?\\d[\\d,]*(?:\\.\\d+)?%';
+/** No lone last word: the last two words of a line wrap together. Display only. */
+export function keepLastPair(line: string): string {
+  return line.replace(/ (\S+)$/, `${NBSP}$1`);
+}
+
 /**
  * keepOutcomeLine (Design Lead P2, 2026-11-20, on the "why a week was won" lines): two break rules for the line
  * under a finished week's card, and nothing else about it.
@@ -76,7 +81,7 @@ const PERCENT = '[+\\u2212]?\\d[\\d,]*(?:\\.\\d+)?%';
 const SIGNED_PERCENT = '[+\\u2212]?\\d[\\d,]*(?:\\.\\d+)?%';
 const PERCENT_PAIR = new RegExp(`(${SIGNED_PERCENT}) to (${SIGNED_PERCENT})`);
 export function keepOutcomeLine(line: string): string {
-  return line.replace(PERCENT_PAIR, `$1${NBSP}to${NBSP}$2`).replace(/ (\S+)$/, `${NBSP}$1`);
+  return keepLastPair(line.replace(PERCENT_PAIR, `$1${NBSP}to${NBSP}$2`));
 }
 
 /** An amount, then optionally its short unit ("a slot", "per slot", "a share", "per share"). */
