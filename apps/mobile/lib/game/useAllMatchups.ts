@@ -12,13 +12,18 @@ import { useAuth } from '../useAuth';
 import { buildAllMatchups, type AllMatchupRow } from './allMatchups';
 import type { HomeLedgerRow } from '../home/buildHomeViewModel';
 import { checkRowsComplete } from './readGuard';
+import {
+  EMPTY_ALL_MATCHUPS,
+  allMatchupsKey,
+  beginAllMatchupsLoad,
+  failAllMatchupsLoad,
+  finishAllMatchupsLoad,
+  visibleAllMatchups,
+  type AllMatchupsState,
+} from './allMatchupsState';
 
-export interface AllMatchupsState {
-  status: 'idle' | 'loading' | 'ready' | 'error';
-  rows: AllMatchupRow[];
-}
-
-/** The state plus a retry for a failed load (S-6: "Try again"). */
+/** The state plus a retry for a failed load (S-6: "Try again"). Rows from the last visit stay while a refresh runs
+ * (allMatchupsState.ts); `key` is what they were read for. */
 export interface AllMatchupsResult extends AllMatchupsState {
   retry: () => void;
 }
@@ -30,14 +35,18 @@ export function useAllMatchups(
   enabled: boolean,
 ): AllMatchupsResult {
   const { user } = useAuth();
-  const [state, setState] = useState<AllMatchupsState>({ status: 'idle', rows: [] });
+  const [state, setState] = useState<AllMatchupsState>(EMPTY_ALL_MATCHUPS);
   const [attempt, setAttempt] = useState(0);
   const namesKey = names.map((n) => `${n.user_id}:${n.display_name}:${n.is_bot}:${n.crest_id ?? ''}`).join('|');
+
+  const key = leagueId && week !== null && user?.id ? allMatchupsKey(leagueId, week, user.id) : null;
 
   useEffect(() => {
     if (!enabled || !leagueId || week === null || !user?.id) return;
     let cancelled = false;
-    setState((s) => ({ status: 'loading', rows: s.rows }));
+    const fetchKey = allMatchupsKey(leagueId, week, user.id);
+    // Last visit's rows stay while this refresh runs (only for the same league + week + user).
+    setState((s) => beginAllMatchupsLoad(s, fetchKey));
     (async () => {
       let requests = 0;
       try {
@@ -97,11 +106,11 @@ export function useAllMatchups(
           quote: (s) => prices[s] ?? null,
           names,
         });
-        setState({ status: 'ready', rows });
+        setState(finishAllMatchupsLoad(rows, fetchKey));
       } catch (err) {
         if (cancelled) return;
         console.warn('[game:all-matchups] failed', (err as Error).message);
-        setState({ status: 'error', rows: [] });
+        setState(failAllMatchupsLoad(fetchKey));
       }
     })();
     return () => {
@@ -111,5 +120,5 @@ export function useAllMatchups(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, leagueId, week, user?.id, namesKey, attempt]);
 
-  return { ...state, retry: () => setAttempt((a) => a + 1) };
+  return { ...visibleAllMatchups(state, key), retry: () => setAttempt((a) => a + 1) };
 }

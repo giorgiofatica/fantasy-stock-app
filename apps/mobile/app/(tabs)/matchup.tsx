@@ -29,6 +29,7 @@ import { useFinalOutcome } from '@/lib/game/useFinalOutcome';
 import { agreedOutcome, type CardMatchup, type RecordedOutcome } from '@/lib/game/outcomeLine';
 import { useFinalLineups, type FinalLineupsState } from '@/lib/game/useFinalLineups';
 import type { AllMatchupRow } from '@/lib/game/allMatchups';
+import { allMatchupsPane, type AllMatchupsStatus } from '@/lib/game/allMatchupsState';
 import { SegmentedControl } from '@/components/sp/SegmentedControl';
 import { FinalBanner } from '@/components/game/FinalBanner';
 import { buildFinalBanner } from '@/lib/game/finalBanner';
@@ -179,10 +180,12 @@ function MatchupScreen() {
   );
 }
 
-function AllMatchupsList({ state, myUserId }: { state: { status: string; rows: AllMatchupRow[]; retry: () => void }; myUserId: string }) {
-  // S-6: loading shows the games' shape (never a blank tab); a failed load says so and offers Try again.
-  if (state.status === 'loading' || state.status === 'idle') return <AllMatchupsSkeleton />;
-  if (state.status === 'error') {
+function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStatus; rows: AllMatchupRow[]; retry: () => void }; myUserId: string }) {
+  // S-6: a first load shows the games' shape (never a blank tab); a failed load says so and offers Try again.
+  // A refresh (a switch back to All) keeps last visit's rows on screen: the skeleton is only for "no rows yet".
+  const pane = allMatchupsPane(state);
+  if (pane === 'skeleton') return <AllMatchupsSkeleton />;
+  if (pane === 'error') {
     return <LoadFailure title={COPY.allMatchupsLoadFailed} message={MONEY_COPY.loadRetryMessage} onRetry={state.retry} />;
   }
   return (
