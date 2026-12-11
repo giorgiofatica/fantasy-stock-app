@@ -141,10 +141,11 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   text is "Join my league with code" and that code, then a link that ends in `/join/` and the
   same code. Cancel the sheet. Write the code down: step 45 needs it.
   *(Share text checked; done screen not observed. Reported 2026-12-11 by the Orchestrator, from his screenshot at 22:13 London: the Share sheet (Messages) text reads "Join my league with code" and the code (the value is not written here). NOT observed: the done screen itself ("League D is ready", and the grey bar while the code loads); he was past it before the step was given. Also not seen: the link's `/join/` path, because Messages folded the link line into a rich preview card ("Stockpile · fantasy-stock-app.vercel.app"). The Orchestrator read in the code that build 18 sends the sentence, a new line, then `${WEB_BASE}/join/${code}`; I read `inviteShareMessage` in `lib/invite/inviteLink.ts` at `f1f11424` and it says the same. That is the code, not the device. Left unticked, at the Orchestrator's decision: the done screen is the step's main assertion. It is to be seen on the next league he creates, or on a throwaway create.)*
-- [ ] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
+- [x] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
   Members card has "Invite code", the same code and "Share". In League settings, the
   "Invite code" row has the same code, and the "Draft time" row shows your time with your
   zone's label.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 22:15 London screenshot and a 6-second recording (League D): Home's Members card reads "1 of 4 joined" with "Invite code", the code and "Share"; League settings' "Draft time" row reads "Sat, Dec 12 · 10:00 AM GMT", and League info's "Invite code" row has the same code with Share. No finding. Home also showed "DRAFT 11h 45m · Sat, Dec 12 · 10:00 AM GMT" and "Build your queue". The code's value is not written here. Whether this is the code the done screen showed is not checked: step 17's done screen was not observed.)*
 - [ ] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
   Right: a pop-up titled "Draft", two pages. Page 2: "Out of time? We pick for you: your queue
   first, then the best stock that fits your league's rules." Close it. The "i" reopens it.
