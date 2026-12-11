@@ -146,9 +146,10 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   "Invite code" row has the same code, and the "Draft time" row shows your time with your
   zone's label.
   *(Passed, reported 2026-12-11 by the Orchestrator, from his 22:15 London screenshot and a 6-second recording (League D): Home's Members card reads "1 of 4 joined" with "Invite code", the code and "Share"; League settings' "Draft time" row reads "Sat, Dec 12 · 10:00 AM GMT", and League info's "Invite code" row has the same code with Share. No finding. Home also showed "DRAFT 11h 45m · Sat, Dec 12 · 10:00 AM GMT" and "Build your queue". The code's value is not written here. Whether this is the code the done screen showed is not checked: step 17's done screen was not observed.)*
-- [ ] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
+- [x] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
   Right: a pop-up titled "Draft", two pages. Page 2: "Out of time? We pick for you: your queue
   first, then the best stock that fits your league's rules." Close it. The "i" reopens it.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes it opened again", which is the "i" reopening the Draft pop-up. That it opened by itself on the first visit is inferred from the word "again", not observed. He did not read page 2's wording back, so that part is unchecked. No recording or screenshot seen for this step.)*
 - [x] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
   Right: a card titled "The draft can’t start yet", saying fewer than 4 teams have joined, with
   "Invite code", the same code as step 17 and "Share invite code". If it isn't there yet, wait
