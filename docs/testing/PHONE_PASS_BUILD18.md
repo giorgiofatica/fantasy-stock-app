@@ -163,10 +163,11 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
   the draft is postponed." instead; the same check applies.)
   *(Passed, out of order (when reported, steps 16 to 20 had not been), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
-- [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
+- [x] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
   time two days from now. Right: the row shows the new time with your zone's label. (This keeps
   League D open for step 45. It will say Postponed some days later; that is expected and needs
   nothing from you.)
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator at about 22:20 London: "done, shows Sun, Dec 13 · 10:00 AM GMT". League D's draft is now Sun 2026-12-13 10:00 AM GMT, two days after the day he set it; the row carries his zone's label. No screenshot seen for this step. Part B ends here, with step 17 unticked.)*
 
 ## Part C · claims, only while the market is closed
 
