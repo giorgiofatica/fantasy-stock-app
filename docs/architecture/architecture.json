@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "57a98d94c345a801583fc5cd92419854246052de",
-    "commitShort": "57a98d94",
+    "commit": "6994b3ff072bc917a7a98924960d7a1f8d525daf",
+    "commitShort": "6994b3ff",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "vfy-numberfit",
+    "branch": "feat/number-fit-crest-inset",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-11T20:32:37Z",
+    "timestamp": "2026-12-11T21:20:44Z",
     "sourceHash": "sha256:0b1073e6a462d7551b3bba23bee860b4d45a0cc6d9f15459b3af6c130665526f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +16,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 47.3,
+    "ageHours": 48.1,
     "ageDays": 2,
     "staleAfterDays": 14,
     "stale": false,
