@@ -166,6 +166,65 @@ export function pageRoom({ maxCard, headerHeight, dotsRow }: { maxCard: number; 
   return maxCard - header - dotsRow;
 }
 
+// ── The square card (walkthroughs) ───────────────────────────────────────────────────────────
+/**
+ * Giorgio, 2026-12-10, from his build 18 recording: "we should have it be one consistent square pop up and not shift ssizes".
+ * Then, on the Design Lead's boards the same day, the size he approved (PRODUCT_RULES, "The redrawn pages, approved"): a square,
+ * the screen's width less 16 pt each side and as tall as it is wide (370 pt on his phone), in the middle of the screen, the same
+ * on every page of all four walkthroughs. It is sized from the SCREEN alone: never from a page, a text size or which
+ * walkthrough it is. What does not fit scrolls inside it, softly (scrollFades).
+ *
+ * This is the ONE switch. He has since said the "i" pop-ups take the same card; that is its own change (their pages become one),
+ * and until it is made they stay as they are. To put them in this card, return true here.
+ */
+export function usesFixedSquare(kind: 'info' | 'walkthrough'): boolean {
+  return kind === 'walkthrough';
+}
+
+/** A safety net for a screen too short for a full-width square (no iPhone is): the card never passes this share of its height. */
+export const SQUARE_MAX_SHARE = 0.55;
+
+/** The square card's box: as wide as the side margins leave, as tall as it is wide, centred. */
+export function squareFrame({ screenWidth, screenHeight, gutter }: { screenWidth: number; screenHeight: number; gutter: number }): {
+  width: number;
+  height: number;
+  top: number;
+  left: number;
+} {
+  const side = Math.min(screenWidth - gutter * 2, Math.round(screenHeight * SQUARE_MAX_SHARE));
+  return { width: side, height: side, top: Math.round((screenHeight - side) / 2), left: Math.round((screenWidth - side) / 2) };
+}
+
+/**
+ * A narrow phone's card (375 pt wide: 343) has no height to spare: measured there, Matchup 2 ran 32 pt over and two Stocks pages
+ * about 10, so it is drawn tighter (less around the picture, shorter score rows). 390 pt phones and up are not.
+ */
+export function squareIsTight(side: number): boolean {
+  return side < 350;
+}
+
+/** Under 370 pt (390 and 393 pt phones: 358 and 361) Matchup 2 alone still ran over, by 17 pt: its score rows are shorter there. */
+export function squareIsSnug(side: number): boolean {
+  return side < 370;
+}
+
+/** The pager's height: the square card's whole room whatever the page holds, or (the "i") the page's own (popupFit). */
+export function popupPagerHeight({ fixedSquare, fit, room }: { fixedSquare: boolean; fit: { height: number | null }; room: number }): number | null {
+  return fixedSquare ? room : fit.height;
+}
+
+/**
+ * Which edges of the square card's page are soft (PRODUCT_RULES 2026-11-12, "A sheet's top must not be a stuck block that cuts
+ * text": no hard line slices content as it passes under the title and the x). The top fades once the page is scrolled; the bottom
+ * fades while there is more below. A page that fits has neither, so nothing on it is dimmed. No picture is shrunk to avoid the
+ * scroll: their labels are 11 to 13 pt, and 11 pt is the floor.
+ */
+export function scrollFades({ offset, pageHeight, room }: { offset: number | undefined; pageHeight: number | undefined; room: number }): { top: boolean; bottom: boolean } {
+  if (!popupFit({ pageHeight, available: room }).scrolls) return { top: false, bottom: false };
+  const y = Number.isFinite(offset) ? (offset as number) : 0;
+  return { top: y > 1, bottom: y + room < (pageHeight as number) - 1 };
+}
+
 /** The page dots' VoiceOver label: "Page 1 of 2" (a swipe up or down turns the page). */
 export function pageLabel(page: number, total: number = PAGES): string {
   return `Page ${page} of ${total}`;
@@ -219,4 +278,21 @@ export function parseInfoFixture(isDev: boolean, raw: string | undefined): { inf
   const [key, page] = raw.split(':');
   if (!(INFO_KEYS as readonly string[]).includes(key)) return null;
   return { info: key as InfoKey, page: page === '2' ? 2 : 1 };
+}
+
+/**
+ * Whether the square card's title is part of each page, so it scrolls away with it, instead of sitting above the pages. Above the
+ * default text size a page can be longer than the card, and a title held there sliced the words passing under it (Design Lead
+ * gate, 2026-12-10; Giorgio's 11-12 rule: nothing pinned but the x). At the default size no page scrolls, so the title holds
+ * still while the pages turn.
+ */
+export function titleScrollsWithPage({ fixedSquare, fontScale }: { fixedSquare: boolean; fontScale: number }): boolean {
+  return fixedSquare && fontScale > 1;
+}
+
+/** How far a page scrolls before the fade under the x is fully there: it comes in with the scroll, never all at once. */
+const FADE_IN = 24;
+
+export function topFadeOpacity(offset: number | undefined): number {
+  return Math.min(1, Math.max(0, offset ?? 0) / FADE_IN);
 }

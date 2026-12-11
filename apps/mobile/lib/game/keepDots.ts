@@ -159,3 +159,8 @@ export function keepTime(text: string): string {
   return text.replace(CLOCK_TIME, (_m, clock: string, sep1: string, meridiem: string, sep2?: string, zone?: string) =>
     zone === undefined ? `${clock}${glue(sep1)}${meridiem}` : `${clock}${glue(sep1)}${meridiem}${glue(sep2 as string)}${whole(zone)}`);
 }
+
+/** A weekday stays with its time ("Mon 2:30 PM"), so a line never ends on the day. Display only; the words are the same. */
+export function keepDayTime(text: string): string {
+  return text.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) (?=\d{1,2}:\d{2})/g, `$1${NBSP}`);
+}

@@ -66,10 +66,19 @@ function Pair({ a, b }: { a: [string, string]; b: [string, string] | string }) {
   );
 }
 
-function MatchupPicture() {
+/** Drawn in a walkthrough's square card (true), or in an "i" pop-up (the default). */
+interface PictureProps {
+  walkthrough?: boolean;
+  /** A card under 370 pt (squareIsSnug). */
+  snug?: boolean;
+}
+
+function MatchupPicture({ walkthrough, snug }: PictureProps) {
   const { colors } = useTheme();
+  const large = useLargeText();
+  const oneRow = snug && !large;
   const row = (name: string, who: string, gain: string, win: boolean, you: boolean) => (
-    <View style={styles.matchRow} key={who}>
+    <View style={[styles.matchRow, snug && styles.matchRowSnug]} key={who}>
       <Avatar name={who} size={24} tone={you ? 'you' : 'opp'} />
       <View style={styles.grow}>
         <V style={win ? styles.bold : undefined}>{name}</V>
@@ -78,6 +87,33 @@ function MatchupPicture() {
       <View style={styles.winMark}>{win ? <Strong variant="caption" color={colors.text}>W</Strong> : null}</View>
     </View>
   );
+  if (walkthrough) {
+    // Drawn tighter for the square card, without the two small headings (Giorgio, 2026-12-10: "yes, ok to drop the headings"):
+    // the score in one box and the bracket in one row.
+    return (
+      <View style={styles.stack10}>
+        <View style={[styles.scoreBox, snug && styles.scoreBoxSnug, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {row('You', 'Roberto B.', '+$24.10', true, true)}
+          {row('Marco R.', 'Marco R.', '−$8.30', false, false)}
+        </View>
+        <View style={[styles.bracketRow, oneRow && styles.bracketRowSnug]}>
+          <View style={[styles.pairBox, oneRow && styles.pairBoxSnug]}>
+            <Pair a={['1', 'You']} b={['4', 'Elena M.']} />
+          </View>
+          <View style={[styles.pairBox, oneRow && styles.pairBoxSnug]}>
+            <Pair a={['2', 'Luca C.']} b={['3', 'Marco R.']} />
+          </View>
+          {/* The arrow and "Final" wrap together, so the arrow always leads to it. */}
+          <View style={[styles.finalLead, oneRow && styles.finalLeadSnug]}>
+            <Icon name="chevronRight" size="body" tone="text" />
+            <View style={[styles.finalChip, oneRow && styles.finalChipSnug, { backgroundColor: colors.accentTint }]}>
+              <Strong variant="caption">Final</Strong>
+            </View>
+          </View>
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.stack10}>
       <V variant="tag" tone="secondary">Week 3</V>
@@ -101,7 +137,7 @@ function MatchupPicture() {
   );
 }
 
-function EqualPicture() {
+function EqualPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
   const tickers: ExampleTicker[] = ['F', 'NVDA', 'COST'];
   return (
@@ -114,7 +150,7 @@ function EqualPicture() {
             <View style={styles.grow} />
             <V tone="secondary" style={styles.tabular}>{`${exampleShares(t).toFixed(2)} shares`}</V>
           </View>
-          <View style={[styles.stakeBar, { backgroundColor: colors.accent }]}>
+          <View style={[styles.stakeBar, walkthrough && styles.stakeBarTall, { backgroundColor: colors.accent }]}>
             <V variant="caption" color={colors.onAccent} style={[styles.bold, styles.tabular]}>{`$${EXAMPLE_STAKE.toLocaleString('en-US')}`}</V>
           </View>
         </View>
@@ -123,7 +159,7 @@ function EqualPicture() {
   );
 }
 
-function TiersPicture() {
+function TiersPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
   const rows: [string, string, ExampleTicker][] = [
     ['Slot 1', 'Under $50', 'F'],
@@ -133,7 +169,7 @@ function TiersPicture() {
   return (
     <View style={styles.stack8}>
       {rows.map(([slot, range, t]) => (
-        <View key={slot} style={[styles.tierRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View key={slot} style={[styles.tierRow, walkthrough && styles.tierRowTight, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.tierLeft}>
             <Strong>{slot}</Strong>
             <V variant="caption" tone="secondary" style={styles.tabular}>{range}</V>
@@ -148,28 +184,30 @@ function TiersPicture() {
   );
 }
 
-function CapPicture() {
+function CapPicture({ walkthrough }: PictureProps) {
   const { colors } = useTheme();
+  // A walkthrough draws it larger, with the key two by two (the sizes of the "i" board, info-fill-1210.jsx).
+  const keyVariant = walkthrough ? 'callout' : 'caption';
   const tickers: ExampleTicker[] = ['F', 'NVDA', 'MSFT', 'COST'];
   const tone = [colors.text2, colors.accent, colors.youText, colors.gain];
   const total = exampleCapTotal(tickers);
   return (
     <View style={styles.stack8}>
       <View style={styles.spreadBase}>
-        <Strong style={styles.tabular}>{exampleMoney(total)}</Strong>
+        <Strong style={[styles.tabular, walkthrough && styles.capTotal]}>{exampleMoney(total)}</Strong>
         <V tone="secondary" style={styles.tabular}>{`Cap ${exampleMoney(EXAMPLE_CAP).replace('.00', '')}`}</V>
       </View>
-      <View style={[styles.capBar, { backgroundColor: colors.track, borderColor: colors.border }]}>
+      <View style={[styles.capBar, walkthrough && styles.capBarTall, { backgroundColor: colors.track, borderColor: colors.border }]}>
         {tickers.map((t, i) => (
           <View key={t} style={{ width: `${(EXAMPLE_PRICES[t] / EXAMPLE_CAP) * 100}%`, backgroundColor: tone[i], borderRightWidth: 2, borderRightColor: colors.surface }} />
         ))}
       </View>
       <View style={styles.legend}>
         {tickers.map((t, i) => (
-          <View key={t} style={styles.legendItem}>
+          <View key={t} style={[styles.legendItem, walkthrough && styles.legendHalf]}>
             <View style={[styles.swatch, { backgroundColor: tone[i] }]} />
-            <V variant="caption" style={styles.bold}>{t}</V>
-            <V variant="caption" tone="secondary" style={styles.tabular}>{exampleMoney(EXAMPLE_PRICES[t])}</V>
+            <V variant={keyVariant} style={styles.bold}>{t}</V>
+            <V variant={keyVariant} tone="secondary" style={styles.tabular}>{exampleMoney(EXAMPLE_PRICES[t])}</V>
           </View>
         ))}
       </View>
@@ -262,7 +300,7 @@ function DraftablePicture() {
   );
 }
 
-const PICTURES: Record<InfoKey, () => React.JSX.Element> = {
+const PICTURES: Record<InfoKey, (props: PictureProps) => React.JSX.Element> = {
   matchup: MatchupPicture,
   equal: EqualPicture,
   tiers: TiersPicture,
@@ -273,9 +311,9 @@ const PICTURES: Record<InfoKey, () => React.JSX.Element> = {
 };
 
 /** Page 2's picture for an option. The wrapper (the inset panel, the spoken description) is the popup's. */
-export function InfoPicture({ info }: { info: InfoKey }) {
+export function InfoPicture({ info, walkthrough, snug }: { info: InfoKey } & PictureProps) {
   const Picture = PICTURES[info];
-  return <Picture />;
+  return <Picture walkthrough={walkthrough} snug={snug} />;
 }
 
 const styles = StyleSheet.create({
@@ -296,8 +334,22 @@ const styles = StyleSheet.create({
   bracketRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] },
   pairs: { flexGrow: 1, flexShrink: 1, gap: 6, minWidth: 120 },
   finalChip: { paddingHorizontal: space[4], paddingVertical: space[3], borderRadius: radius.md },
+  finalLead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  finalLeadSnug: { gap: space[2] },
   tile: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: space[3], paddingVertical: space[2], minWidth: 0 },
   stakeBar: { minHeight: 18, borderRadius: radius.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: space[3] },
+  stakeBarTall: { minHeight: 24 },
+  // The walkthrough's matchup: the score in one box, two seed pairs side by side.
+  scoreBox: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingHorizontal: space[4], paddingVertical: space[3] },
+  pairBox: { flexGrow: 1, flexShrink: 1, minWidth: 100 },
+  matchRowSnug: { minHeight: 26 },
+  scoreBoxSnug: { paddingVertical: space[2] },
+  // The bracket stays one row there: the two pairs share what the chevron and "Final" leave.
+  bracketRowSnug: { flexWrap: 'nowrap', gap: space[2] },
+  pairBoxSnug: { flexBasis: 0, minWidth: 0 },
+  finalChipSnug: { paddingHorizontal: space[3] },
+  // A tier league with category slots says two lines over this picture, so its rows give the height back.
+  tierRowTight: { paddingVertical: space[2] },
   tierRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: space[3], borderRadius: radius.md, borderWidth: 1 },
   tierLeft: { flexGrow: 1, flexShrink: 1, minWidth: 0 },
   tierRight: { alignItems: 'flex-end' },
@@ -305,6 +357,9 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: space[5], rowGap: space[2] },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   swatch: { width: 10, height: 10, borderRadius: 3 },
+  capTotal: { fontSize: 20, lineHeight: 26 },
+  capBarTall: { height: 28 },
+  legendHalf: { flexBasis: '45%', flexGrow: 1 },
   orderRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', rowGap: space[3] },
   orderItem: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   orderPick: { alignItems: 'center', gap: space[1] },

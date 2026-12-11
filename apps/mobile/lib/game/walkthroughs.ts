@@ -31,6 +31,8 @@ export type WalkthroughPicture =
   | 'sell'
   | 'claim'
   | 'drop'
+  /** Equal stakes' drop: the whole sale goes into the new stock, so the picture shows the amount moving. */
+  | 'dropEqual'
   | 'budget'
   | 'tiers'
   | 'tiersCat'
@@ -113,7 +115,7 @@ const STOCKS: Record<Exclude<WalkthroughVersion, 'all'>, readonly WalkthroughPag
   budget: [BUY, CLAIM, p('drop', NEW_LINES.dropBudget), p('budget', LINE_CAP)],
   tiers: [BUY, CLAIM, p('drop', NEW_LINES.dropTiers), p('tiers', LINE_TIERS)],
   'tiers-cat': [BUY, CLAIM, p('drop', NEW_LINES.dropTiers), p('tiersCat', LINE_TIERS, NEW_LINES.category)],
-  equal: [BUY, CLAIM, p('drop', NEW_LINES.dropEqual), p('equal', LINE_EQUAL)],
+  equal: [BUY, CLAIM, p('dropEqual', NEW_LINES.dropEqual), p('equal', LINE_EQUAL)],
 };
 
 /** The draft room: your format's line, then the out-of-time line (the tip that folds in). Never on your own turn. */
