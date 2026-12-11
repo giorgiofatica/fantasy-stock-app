@@ -918,8 +918,23 @@ building anything, and don't reopen a rule without him.
         it does not follow. The Design Lead pointed out that the phone he said "B" to
         showed "−$12,793" beside "+$59.42", and the board's own words are "loses its cents,
         its neighbours keep theirs". So what he picked is that only the amount that will
-        not fit drops its cents. Whether a group should never mix is a separate question,
-        asked of him in one sentence by the Orchestrator; his answer is recorded here.
+        not fit drops its cents. Whether a group should never mix was then asked of him
+        as its own question (next point).
+    - **In a row of season tiles, cents are all or none** (the same day, typed in the
+      Orchestrator's chat and relayed to the Planner). Asked "In a row of season tiles,
+      when one week is too big and drops its cents, should the other tiles in that row
+      drop their cents too, so the row reads '−$12,793 · −$1,128 · +$59' instead of
+      '−$12,793 · −$1,128 · +$59.42'? Yes or no?", he answered: "yes"
+      - This narrows the phone he said "B" to, which showed the mix: when one tile in the
+        row has to drop its cents, every tile in that row drops them.
+      - A reading, the Orchestrator's and the Planner's, his to overrule: the same holds
+        for every group of like boxes the number rule names (the two totals of a game, a
+        column of rows), not only the season tiles he was asked about. He asked for one
+        rule for the app, and a group is where a mix shows.
+      - How it meets the near-tie note above: the two totals of a game are a group of two.
+        If dropping the cents would make them look equal while they differ, the whole
+        group keeps its cents at the smaller size; otherwise the whole group drops them.
+        Either way the two never differ in form.
     - Still to come: the Design Lead's audit of every box and card, and the build. The
       distance and the fitting rule go into `design/DESIGN_DIRECTION.md` beside the card
       padding, which is the Design Lead's to write.
