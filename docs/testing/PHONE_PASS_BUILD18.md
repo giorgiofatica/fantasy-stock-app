@@ -105,10 +105,11 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   a star. At the foot: "Market data provided by Alpaca". Every stock listed is one nobody in the
   league owns.
   *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:34 London recording (42 seconds): the switch and chips (search, All, Top movers, Technology, Financials…), rows with +, ticker, "Company · Category", price and star; "Market data provided by Alpaca" seen on Watching (Available's list is long and he did not reach its end); Watching's empty state "Star a stock to watch it here."; Claims shows "You're 1st of 4 in the waiver order" and "No claims pending." That every stock listed is one nobody in the league owns cannot be checked from a recording (a server filter); it was not contradicted. Recorder, 2026-12-11: the step's first item was reworded, because the screen shows the league pill, the "i" and the crest, like every tab, not a "Stocks" title.)*
-- [ ] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
+- [x] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
   name", with "Cancel". Type `zzzzq`. Right: "No stock matches “zzzzq”." and "Check the ticker,
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
   owns: "Owned by {name}". Cancel.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "search works, all four showed up". That covers the placeholder and Cancel, the no-match pair, "You own this" and "Owned by {name}". No recording seen for this step.)*
 - [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
 - [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.

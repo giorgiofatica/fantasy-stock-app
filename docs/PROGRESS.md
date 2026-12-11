@@ -35,13 +35,13 @@ Entries begin with the Recorder's first pass.
 - The "i" pop-ups beside a choice are one page (pick A, 12-10).
 
 **Phone pass (the Orchestrator's account)**
-- Steps 1 to 10 passed (build 18 over 17; step 7 the "i" button on Matchup, step 8 the Portfolio walkthrough; the crest sheet (seen on first open; the auto-open itself not directly observed); Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border. The Planner (not on `main` yet): the crest rule is ruled (every symbol inside the shield's border); the other two are open. Steps 9 and 10 are the Stocks walkthrough and the Stocks screen. Two observations on the Stocks screen: "–" prices seen mid-scroll, most likely the live-price placeholder (not a defect unless it stays after scrolling stops), and notes and preferred listings in Available, which is open.
+- Steps 1 to 11 passed (build 18 over 17; step 7 the "i" button on Matchup, step 8 the Portfolio walkthrough; the crest sheet (seen on first open; the auto-open itself not directly observed); Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border. The Planner (not on `main` yet): the crest rule is ruled (every symbol inside the shield's border); the other two are open. Steps 9 and 10 are the Stocks walkthrough and the Stocks screen. Two observations on the Stocks screen: "–" prices seen mid-scroll, most likely the live-price placeholder (not a defect unless it stays after scrolling stops), and notes and preferred listings in Available, which is open. Step 11 is Stocks search; he asked for a control to clear the search text (open).
 
 **Waiting on Giorgio**
 - Build 19 or an over-the-air update for the walkthrough cards and "i" pop-ups.
 
 **Next**
-- Step 11. The Planner writes the rules for the three findings. The hours code's first-run query is still owed.
+- Step 12. The Planner writes the rules for the three findings. The hours code's first-run query is still owed.
 
 ## 2026-12-10
 
