@@ -83,28 +83,33 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   is no Next button. If a page is longer than the card, the title and the × stay put while the
   page scrolls. Close with the ×. Leave the tab and come back: it does not open again.
   *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: it opened by itself with two pages and the right lines in GMT, swiped, closed with the ×, and did not reopen.)*
-- [ ] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
+- [x] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
   pop-up opens on page 1. Your mark has not moved. Home has no "i".
-- [ ] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:18 London recording: Home has no "i"; on Matchup the "i" left of his crest opens the Matchup pop-up on page 1 and his crest does not move; it also opens from All matchups.)*
+- [x] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
   "Portfolio", two pages. Page 1 is the line for your league's kind: "A sale puts its cash back
   in your budget.", or "A sale frees its slot for another stock in that range.", or "A slot
   holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."
   Page 2: "Sell any time the market’s open.", over a picture of a row with a red "−". Close it.
   The "i" reopens it.
-- [ ] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator. Pages, from his recording of 12-10: the Portfolio walkthrough opened by itself; page 1 "A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."; page 2 "Sell any time the market's open." over a red "−" row. The "i" reopening it is on his word ("yes it opened again").)*
+- [x] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
   "Stocks", four pages. Page 1: "While the market’s open, tap + to buy." Page 2: "After the
   close, + makes a claim. Claims fill at the next open, in waiver order." The picture on page 2
   has no numbers in it. Pages 3 and 4 are about your league's kind (dropping a stock, then how a
   pick is sized). Close it. The "i" reopens it.
-- [ ] **Step 10. The Stocks screen.** Right, top to bottom: "Stocks"; a switch with "Available",
+  *(Passed, reported 2026-12-11 by the Orchestrator. The four pages opened by themselves in his recording of 12-10. Page 2's picture has fill times ("fills Fri 2:30 PM GMT") and no prices or amounts, which the Orchestrator reads as the step's "no numbers". The "i" reopening it is on his word ("yes it opened again").)*
+- [x] **Step 10. The Stocks screen.** Right, top to bottom: the top bar every tab has (the league pill, the "i" and your crest); a switch with "Available",
   "Watching" and "Claims"; a row of chips: a search mark, "All", "Top movers", then your
   league's categories; then rows, each with a "+", the ticker, "Company · Category", a price and
   a star. At the foot: "Market data provided by Alpaca". Every stock listed is one nobody in the
   league owns.
-- [ ] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:34 London recording (42 seconds): the switch and chips (search, All, Top movers, Technology, Financials…), rows with +, ticker, "Company · Category", price and star; "Market data provided by Alpaca" seen on Watching (Available's list is long and he did not reach its end); Watching's empty state "Star a stock to watch it here."; Claims shows "You're 1st of 4 in the waiver order" and "No claims pending." That every stock listed is one nobody in the league owns cannot be checked from a recording (a server filter); it was not contradicted. Recorder, 2026-12-11: the step's first item was reworded, because the screen shows the league pill, the "i" and the crest, like every tab, not a "Stocks" title.)*
+- [x] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
   name", with "Cancel". Type `zzzzq`. Right: "No stock matches “zzzzq”." and "Check the ticker,
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
   owns: "Owned by {name}". Cancel.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "search works, all four showed up". That covers the placeholder and Cancel, the no-match pair, "You own this" and "Owned by {name}". No recording seen for this step.)*
 - [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
 - [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
