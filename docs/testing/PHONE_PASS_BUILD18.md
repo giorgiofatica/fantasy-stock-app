@@ -54,31 +54,35 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 - [x] **Step 1. Install build 18 over the old one.** In TestFlight, update to 1.3.0 (18).
   **Don't delete the app.** Open it. Right: TestFlight shows 1.3.0 (18); you are still signed
   in; no intro cards. *(Passed, reported 2026-12-11 by the Orchestrator.)*
-- [ ] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
+- [x] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
   seconds a sheet opens by itself and a crest turns over: "Rookie", "You made your account."
   Close it. Force-quit and reopen. Right: it does not open again. (An account that existed
   before crests gets this one reveal and no others.)
-  *(Reported 2026-12-11, the Orchestrator: the sheet opened by itself on first open. The force-quit half is still open, so the box stays unticked.)*
-- [ ] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
+  *(Reported 2026-12-11 by the Orchestrator. First half: the reveal was seen on first open (his 12-10 recording, 14:56 London, begins with the Rookie sheet already up); the auto-open itself was not directly observed. Force-quit half: it did not reopen, on his word.)*
+- [x] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
   Right, on Profile: the row reads "N of 20" with a small crest beside it. Right, on the
   screen: a large crest with "Wearing" under it; the headings "Standard", "Firsts",
   "In season", "End of season", "Across seasons"; 20 tiles; none called Recruiter. Tap a crest
   you hold: its name, its line and "Earned" with a date that includes the year. Tap one you
   don't hold: its line says how to earn it (for example "Win a week.") and there is no date.
-- [ ] **Step 4. Wear a different crest.** On a crest you hold but aren't wearing, tap "Wear".
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: the row reads 17 of 20; all five headings; an unheld crest says how to earn it with no date; no Recruiter; a held crest reads "Earned Dec 1, 2026".)*
+- [x] **Step 4. Wear a different crest.** On a crest you hold but aren't wearing, tap "Wear".
   Right: it changes to "Wearing"; your mark at the top right is now that crest; on Home, League
   › Standings and Matchup your crest stands where your initials were. Tick as **unreachable**
   if Rookie is the only crest you hold.
-- [ ] **Step 5. Home, in the season league.** Right: the chip reads "Live" or "Market closed";
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording: Wear became Wearing (Globetrotter, then Playoff Bound); his mark, Home's "You" and Matchup's scoreboard show the crest.)*
+- [x] **Step 5. Home, in the season league.** Right: the chip reads "Live" or "Market closed";
   the line beside it ("Ends …" or "Resumes …") ends in your zone's label; gains read like
   "+$343.59 (+2.86%)"; W, L and T are bold in the normal text colour, not red or green; there
   is at most one small figure ending in "today", and the words "since the close" appear nowhere.
-- [ ] **Step 6. Matchup opens its walkthrough once.** Tap Matchup. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his Home screenshot in the season league at 4:38 PM London, market open: the Live chip, "Ends Fri 9:00 PM GMT", "−$1,084.90 (−18.08%)", bold black L's, one "−$185.39 today", no "since the close".)*
+- [x] **Step 6. Matchup opens its walkthrough once.** Tap Matchup. Right: a pop-up titled
   "Matchup" opens by itself with two pages. Page 1: "Your week runs …. Best performance wins.",
   with both times in your zone. Page 2: "Each week you play one team, and the bigger dollar gain
   wins. The best records make the playoffs." You change pages by swiping or tapping a dot; there
   is no Next button. If a page is longer than the card, the title and the × stay put while the
   page scrolls. Close with the ×. Leave the tab and come back: it does not open again.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: it opened by itself with two pages and the right lines in GMT, swiped, closed with the ×, and did not reopen.)*
 - [ ] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
   pop-up opens on page 1. Your mark has not moved. Home has no "i".
 - [ ] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
