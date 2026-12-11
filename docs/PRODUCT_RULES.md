@@ -320,12 +320,13 @@ building anything, and don't reopen a rule without him.
   gate; board `#call-mx-order`, `#call-mx-empty`, `#call-mx-bye`, `#call-mx-withheld`).
   Giorgio picked **B** on all four, one at a time from the board images, and accepted the three
   new strings exactly as drawn:
-  - *(The line is cut, 2026-12-11: "i dont like the "ordered by wednesday closed"…"; see
-    "On Matchup, each side of the scoreboard…". The order and its timing stand.)*
-    **The row order says what it is:** one small line between the scoreboard and the rows,
-    "Ordered by Wednesday's close", naming the last close whose trading has ended. It becomes
-    "Thursday's close" once that day's trading ends (the re-order timing, his "after trading
-    ends" ruling: PR #252). Rows still never re-order live.
+  - ~~**The row order says what it is:** one small line between the scoreboard and the
+    rows, "Ordered by Wednesday's close", naming the last close whose trading has ended. It
+    becomes "Thursday's close" once that day's trading ends.~~ **The line is cut,
+    2026-12-11** ("i dont like the "ordered by wednesday closed"…"; see "On Matchup, each
+    side of the scoreboard…"). What stands: the rows are ordered by the last close whose
+    trading has ended, they re-order once a day's trading ends (his "after trading ends"
+    ruling: PR #252), and they never re-order live. No words on the screen say so.
   - **An empty slot is marked:** a slot with no stock (sold, not yet replaced) keeps its row
     and its half shows a dashed edge and "Empty"; your half keeps your shade inside it.
   - **The bye week:** the scoreboard card with your half as usual (avatar, name, this week's
@@ -931,14 +932,25 @@ building anything, and don't reopen a rule without him.
       '−$12,793 · −$1,128 · +$59.42'? Yes or no?", he answered: "yes"
       - This narrows the phone he said "B" to, which showed the mix: when one tile in the
         row has to drop its cents, every tile in that row drops them.
-      - A reading, the Orchestrator's and the Planner's, his to overrule: the same holds
-        for every group of like boxes the number rule names (the two totals of a game, a
-        column of rows), not only the season tiles he was asked about. He asked for one
-        rule for the app, and a group is where a mix shows.
+      - **Which groups, beyond the tile row: a reading, not his words.** He was asked
+        about the row of season tiles and that is all his "yes" rules. The Design Lead
+        extended it at the build's gate (2026-12-11, the build note on
+        `design/number-gap-1211` @ `357a2092`), because at the largest text size the build
+        mixed cents down the All matchups list. His to overrule:
+        - A column is one group. On All matchups, every total in a week's list is one
+          group. On Matchup, the stock rows are two groups: your column, and theirs.
+        - A game's two totals are one group, on Matchup and on Home's "This week".
+        - This replaces the Planner's wider reading of the same day ("every group of like
+          boxes the number rule names"), which named no screens.
       - How it meets the near-tie note above: the two totals of a game are a group of two.
         If dropping the cents would make them look equal while they differ, the whole
         group keeps its cents at the smaller size; otherwise the whole group drops them.
         Either way the two never differ in form.
+      - Two more of the Design Lead's readings from the same build note, his to overrule.
+        If a near-tie pair still does not fit at 11 pt with its cents, the gap inside the
+        box gives way, from 8 pt down to 4 pt, and the amount is still never cut and never
+        wraps. And on a pill or a badge ("+3", the claims count) the 8 pt holds on the
+        left and right only; above and below it is the text's own line height.
     - Still to come: the Design Lead's audit of every box and card, and the build. The
       distance and the fitting rule go into `design/DESIGN_DIRECTION.md` beside the card
       padding, which is the Design Lead's to write.
