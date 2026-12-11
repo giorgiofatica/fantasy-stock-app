@@ -118,11 +118,12 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
   watch it here."
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "both showed up and removing them worked". No recording seen for this step.)*
-- [ ] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
+- [x] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
   shows a "Final" chip and "Value", not "Value · today"; Matchup shows the season's weeks with
   "My matchup" and "All matchups", and tapping a week opens it with one line saying why it was
-  won, for example "{name} won by $X"; on Stocks no row has a "+", each ends in an arrow.
+  won, for example "{name} won by $X" (a week scored before the outcome-reason column existed shows a line only when it is provably true, a dollar win or "Dead even"; an empty-roster win in such a week shows only the withheld line "Stock-by-stock results aren't available for this week."); on Stocks no row has a "+", each ends in an arrow.
   Switch back to the season league. Tick as **unreachable** if you have no finished league.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:47 London recording (35 seconds; a finished test league): Portfolio shows the "Final" chip and "Value"; Matchup lists the season's weeks (SF, Wk 6 down to 1) with My matchup and All matchups, and All matchups shows "won by $…" lines and "Dead even"; Stocks has no "+" and each row ends in an arrow and a star. One part read differently: he opened Wk 5, an empty-roster win, and the card showed NO why-line, only "Stock-by-stock results aren't available for this week." The Orchestrator: that is by design in build 18, because `outcomeLine.ts` keeps the earlier rule for weeks scored before the `outcome_reason` column (migration `20261208000000`) and shows a line only when it is provably true; this league was scored before then. Not a defect. I read the file's header on `main` and it says the same. Recorder: the step text above was amended to say so.)*
 
 ## Part B · League D, a new league, any time
 
