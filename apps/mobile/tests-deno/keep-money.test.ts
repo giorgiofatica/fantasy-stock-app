@@ -182,7 +182,7 @@ Deno.test('the unit after an amount still wraps ("a slot" / "per slot" are not g
 });
 
 Deno.test('single-line money is left alone: the hero numbers and the shrink / numberOfLines cells carry no keepMoney', () => {
-  const none = ['components/home/HomeHero.tsx', 'components/home/RollingMoney.tsx', 'components/sp/gn/RosterRow.tsx', 'components/money/HoldingRow.tsx', 'components/sp/Money.tsx'];
+  const none = ['components/home/HomeHero.tsx', 'components/home/RollingMoney.tsx', 'components/sp/gn/RosterRow.tsx', 'components/money/HoldingRow.tsx', 'components/sp/Money.tsx', 'components/home/YourSeason.tsx'];
   for (const f of none) assert(!SOURCES[f].includes('keepMoney'), `${f} is single-line / shrink-to-fit: no keepMoney`);
 });
 
@@ -190,10 +190,10 @@ Deno.test('single-line money is left alone: the hero numbers and the shrink / nu
  * update the list on purpose, with the surface's real string in SURFACES above. */
 const SITE_COUNTS: Record<string, number> = {
   'app/create-league.tsx': 1, 'app/join-league.tsx': 2, 'components/game/DraftComplete.tsx': 1, 'components/game/DraftRoom.tsx': 2,
-  'components/game/RenewalReview.tsx': 1, 'components/game/ScheduleList.tsx': 2, 'components/home/ThisWeekCard.tsx': 1, 'components/home/YourSeason.tsx': 1,
+  'components/game/RenewalReview.tsx': 1, 'components/game/ScheduleList.tsx': 2, 'components/home/ThisWeekCard.tsx': 1,
   'components/game/ActivityCards.tsx': 1, 'components/money/ClaimComposer.tsx': 1,
   'components/money/PortfolioScreen.tsx': 2, 'components/money/SalePicker.tsx': 1,
-  'components/money/StockSheetBody.tsx': 5, 'components/money/TradeHistoryScreen.tsx': 2, 'components/money/TradeReviewPanel.tsx': 5,
+  'components/money/StockSheetBody.tsx': 4, 'components/money/TradeHistoryScreen.tsx': 2, 'components/money/TradeReviewPanel.tsx': 5,
   'components/sp/gn/ManagerRow.tsx': 4, 'components/sp/gn/PlayerCard.tsx': 1, 'components/sp/gn/Scoreboard.tsx': 1,
   'components/stocks/MoversList.tsx': 2, 'components/stocks/SearchRow.tsx': 1, 'components/stocks/StocksScreen.tsx': 1, 'components/stocks/WatchingList.tsx': 2,
 };

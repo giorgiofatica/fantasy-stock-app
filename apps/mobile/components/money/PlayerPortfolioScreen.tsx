@@ -65,6 +65,7 @@ import { JOIN_COPY } from '@/lib/join/joinPreview';
 import { PhaseChip } from '@/components/sp/PhaseChip';
 import { useSeasonEnd } from '@/lib/money/useSeasonEnd';
 import { isSeasonOver } from '@/lib/weekStatus';
+import { FittedHeroValue } from './FittedHeroValue';
 
 /** The hero's sub-lines follow Dynamic Type to 1.3× (the value stays the standout), as Portfolio's do. */
 const HERO_LINE_MAX_SCALE = 1.3;
@@ -226,7 +227,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
           ) : (
             <Text variant="caption" tone="secondary" maxFontSizeMultiplier={HERO_LINE_MAX_SCALE}>{v.valueLabel}</Text>
           )}
-          <Text variant="money" accessibilityRole="header" accessibilityLabel={`${v.valueLabel}, ${finished ? 'Final, ' : ''}${v.valueText}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{v.valueText}</Text>
+          <FittedHeroValue text={v.valueText} accessibilityLabel={`${v.valueLabel}, ${finished ? 'Final, ' : ''}${v.valueText}`} />
           {v.gainMoneyText && v.gainPctText ? (
             <HeroLine label={`${v.gainSpoken} ${v.sinceDraftLabel}`} money={v.gainMoneyText} pct={v.gainPctText} words={v.sinceDraftLabel} color={toneColor(colors, v.gainTone)} rollKey={userId} />
           ) : null}

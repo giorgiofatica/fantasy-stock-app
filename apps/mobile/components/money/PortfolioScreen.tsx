@@ -71,6 +71,8 @@ import { useCaptureAction } from '@/lib/money/captureScript';
 import { preDraftPortfolio } from '@/lib/money/preDraftPortfolio';
 import { Button } from '@/components/sp/Button';
 import { keepMoney, keepTime } from '@/lib/game/keepDots';
+import { useAmountFit } from '@/components/sp/useAmountFit';
+import { FittedHeroValue } from './FittedHeroValue';
 
 /** gain/loss/zero -> its theme colour (C-6: the same mapping Home's hero uses). */
 function toneColor(colors: ThemeColors, tone: 'gain' | 'loss' | 'zero' | null): string {
@@ -300,7 +302,7 @@ export function PortfolioScreen() {
                 element each: RollingMoney renders one Text per character. A finished season's
                 value never changes, so it is plain text (it never rolls). */}
             {over ? (
-              <Text variant="money" accessibilityRole="header" accessibilityLabel={`${v.valueLabel}, Final, ${v.valueText}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="portfolio-final-value">{v.valueText}</Text>
+              <FittedHeroValue text={v.valueText} accessibilityLabel={`${v.valueLabel}, Final, ${v.valueText}`} testID="portfolio-final-value" />
             ) : (
               <View accessible accessibilityRole="header" accessibilityLabel={`${v.valueLabel}, ${v.valueText}`}>
                 <RollingMoney text={v.valueText} size="money" rollKey={rollKey} />
@@ -352,10 +354,7 @@ export function PortfolioScreen() {
         {!over && (v.cashValueText || v.slotsText) ? (
           <View style={styles.facts}>
             {v.cashValueText ? (
-              <View style={styles.factRow} accessible accessibilityLabel={`${COPY.cashFromSales}, ${v.cashValueText}`}>
-                <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{COPY.cashFromSales}</Text>
-                <Text variant="score.sm" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.bold}>{keepMoney(v.cashValueText)}</Text>
-              </View>
+              <CashFact valueText={v.cashValueText} />
             ) : null}
             {v.slotsText ? (
               <View style={styles.factRow}>
@@ -437,6 +436,18 @@ export function PortfolioScreen() {
           seasonEnd={chartEnd}
         />
       ) : null}
+    </View>
+  );
+}
+
+/** The cash-from-sales line. The amount never wraps and is never cut: it fits the row (own size, then 80%, then whole dollars);
+ *  the full amount stays in the spoken label. The row is as wide as the page's text column, so the room is its width. */
+function CashFact({ valueText }: { valueText: string }) {
+  const fit = useAmountFit({ variant: 'score.sm', texts: [valueText], weight: '700', maxScale: ROW_TEXT_MAX_SCALE });
+  return (
+    <View style={styles.factRow} onLayout={fit.onLayout} accessible accessibilityLabel={`${COPY.cashFromSales}, ${valueText}`}>
+      <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{COPY.cashFromSales}</Text>
+      <Text variant="score.sm" {...fit.textProps} style={[styles.bold, fit.textStyle]}>{keepMoney(fit.texts[0])}</Text>
     </View>
   );
 }

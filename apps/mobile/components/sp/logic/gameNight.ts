@@ -108,6 +108,32 @@ export function rosterHalfShow(half: { weekGain: number | null; weekPct: number 
   return { kind: 'figures', gain: half.weekGain, pct: half.weekPct };
 }
 
+/** One column of the roster's stock rows, as ONE group of amounts (the Design Lead's ruling, 2026-12-11: a column is the group, not a
+ * row): each row's week gain and week percent in FULL form, null for a row that draws none (an empty slot, an unknown week "–", a
+ * withheld final). Every row of the column fits against all of them, so the column shares one size and one cents choice. */
+export interface RosterColumn {
+  gains: (string | null)[];
+  pcts: (string | null)[];
+}
+export interface RosterColumns {
+  left: RosterColumn;
+  right: RosterColumn;
+}
+
+export function rosterColumns(rows: readonly { left: { weekGain: number | null; weekPct: number | null; figures?: boolean } | null; right: { weekGain: number | null; weekPct: number | null; figures?: boolean } | null }[]): RosterColumns {
+  const column = (pick: (r: (typeof rows)[number]) => (typeof rows)[number]['left']): RosterColumn => {
+    const shows = rows.map((r) => {
+      const h = pick(r);
+      return h ? rosterHalfShow(h) : null;
+    });
+    return {
+      gains: shows.map((sh) => (sh && sh.kind === 'figures' ? formatMoney(sh.gain, { sign: 'always' }) : null)),
+      pcts: shows.map((sh) => (sh && sh.kind === 'figures' ? formatPercent(sh.pct, { sign: 'always' }) : null)),
+    };
+  };
+  return { left: column((r) => r.left), right: column((r) => r.right) };
+}
+
 export type CardWeekFigure =
   | { kind: 'figure'; value: string; sub: string; tone: Tone }
   /** A league with weeks, but the week has nothing for this stock: Schedule's "–", alone. */
@@ -451,11 +477,4 @@ export function stackedNameCap(opts: { totalText: string; totalPt: number; inner
 export function lineUnderTotalsCap(opts: { totals: string[]; totalPt: number; innerWidth: number; linePt: number }): number {
   const fitted = Math.min(...opts.totals.map((t) => fittedTotalPt(t, opts.totalPt, opts.innerWidth)));
   return Math.max(1, Math.min(1.3, (0.9 * fitted) / opts.linePt));
-}
-
-/** The Scoreboard name's Dynamic Type cap: 1.6× beside the avatar; stacked (XL), never larger
- * than the total under it (stackedNameCap), at most 1.3×. */
-export function scoreboardNameCap(opts: { stacked: boolean; totalText: string; totalPt: number; innerWidth: number; namePt: number }): number {
-  if (!opts.stacked) return 1.6;
-  return Math.min(1.3, stackedNameCap(opts));
 }

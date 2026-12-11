@@ -94,7 +94,7 @@ export function boughtWeekTrades(): { symbol: string; action: 'buy' | 'sell'; qu
 /** 'unpriced5': Roberto's new BRK.B (bought Thursday morning, never quoted), for the five-stock notice. */
 const BRKB_BUY = { symbol: 'BRK.B', action: 'buy' as const, quantity: 4, price: 498.2, created_at: '2026-09-24T14:10:00.000Z' };
 
-export function fixtureLedger(variant: MatchupFixtureVariant, me: string, opp: string): PortfolioLedger {
+export function fixtureLedger(variant: MatchupFixtureVariant, me: string, opp: string, oppName = 'Gianluigi B.'): PortfolioLedger {
   const rows: LedgerActivityRow[] = [];
   const add = (userId: string, h: HoldingRow) => {
     const bought = variant === 'bought' && h.symbol === 'NKE';
@@ -126,7 +126,7 @@ export function fixtureLedger(variant: MatchupFixtureVariant, me: string, opp: s
   return { activity: rows, symbol_names: { ...(variant === 'stress' ? STRESS_NAMES : NAMES), MSFT: 'Microsoft', 'BRK.B': 'Berkshire Hathaway' },
     // The two managers, so the stock sheet names an owner (it skips a pick without a round,
     // and names owners from members).
-    members: [{ user_id: me, display_name: 'Roberto B.', is_bot: false }, { user_id: opp, display_name: 'Gianluigi B.', is_bot: false }] };
+    members: [{ user_id: me, display_name: 'Roberto B.', is_bot: false }, { user_id: opp, display_name: oppName, is_bot: false }] };
 }
 
 function bySide(me: string, opp: string, slotOf: (sym: string) => string): Record<string, Record<string, string | null>> {

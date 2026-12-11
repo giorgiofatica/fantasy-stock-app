@@ -17,14 +17,16 @@ Deno.test('the copy', () => {
 Deno.test('Matchup never renders blank while loading; All matchups fails with Try again (source guards)', () => {
   const screen = SOURCES['app/(tabs)/matchup.tsx'];
   assert(screen.includes("if (status === 'loading' || !derived || !user) return <MatchupSkeleton />;"));
-  assert(screen.includes("if (state.status === 'loading' || state.status === 'idle') return <AllMatchupsSkeleton />;"));
+  // The skeleton is only for "no rows yet" (allMatchupsPane); a refresh keeps the kept rows.
+  assert(screen.includes("if (pane === 'skeleton') return <AllMatchupsSkeleton />;"));
+  assert(screen.includes('const pane = allMatchupsPane(state);'));
   assert(screen.includes('<LoadFailure title={COPY.allMatchupsLoadFailed} message={MONEY_COPY.loadRetryMessage} onRetry={state.retry} />'));
   assert(!screen.includes("Couldn't load this week's matchups."));
   assert(!screen.includes('honest empty while loading'));
   // The retry re-runs the read: a new attempt is part of the effect's dependencies.
   const hook = SOURCES['lib/game/useAllMatchups.ts'];
   assert(hook.includes('}, [enabled, leagueId, week, user?.id, namesKey, attempt]);'));
-  assert(hook.includes('return { ...state, retry: () => setAttempt((a) => a + 1) };'));
+  assert(hook.includes('return { ...visibleAllMatchups(state, key), retry: () => setAttempt((a) => a + 1) };'));
   // The skeletons follow the Home pattern: one accessible "Loading" element, busy.
   const sk = SOURCES['components/game/LoadingSkeletons.tsx'];
   for (const name of ['MatchupSkeleton', 'AllMatchupsSkeleton']) {

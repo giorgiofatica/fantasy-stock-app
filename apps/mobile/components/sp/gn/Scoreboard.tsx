@@ -12,7 +12,8 @@ import { keepMoney, keepOutcomeLine } from '@/lib/game/keepDots';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
-import { NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, nameBesideAvatar, scoreboardNameCap, scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
+import { scoreboardTotalsFit, nameFit, splitNameEvenly, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
+import { scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { SEASON_TILE_UNSCORED } from '@/lib/home/homeCopy';
 import type { ServerVerdict } from '@/lib/game/weekResult';
@@ -21,10 +22,13 @@ import type { RecordedOutcome } from '@/lib/game/outcomeLine';
 // Stockpile — <Scoreboard>, Game Night (§9C "Scoreboard"; Giorgio, 2026-10-12: "I like the
 // way that where you are is kind of shaded. And then I like the way that it says like the
 // leads by"). The Matchup header, and nothing else (his Matchup ruling): two halves in one
-// card, avatars (44) at the outer edges — yours ringed in `you` across a 2pt `bg` gap —
-// names, the totals in `score.xl`. YOUR half is always shaded in your colour (`youTint`),
+// card. Each half is built the same (#call-score-sides-c, Giorgio 2026-12-11, his ESPN reference: "badge and score then the
+// longer username below"): row 1 is the crest and the total (yours crest then total, theirs total then crest; yours ringed in
+// `you` across a 2pt `bg` gap), row 2 the team name across the half on its OUTER edge, shrunk to fit down to 11pt and never cut
+// with "…" (only a 20-letter all-capitals name goes onto two even lines). YOUR half is always shaded in your colour (`youTint`),
 // win or lose (Giorgio's ruling, 2026-10-12, replacing §9C's leader wash); who leads is said
-// by the totals and the one line under the card: "{name} leads by {margin}" (or "won by").
+// by the totals. Matchup's LIVE card draws no sentence under it any more ("no more of that"); VoiceOver still says who leads
+// (`lineSpokenOnly`). A finished week keeps its "won by" line until the cut list is ruled.
 //
 // The opponent is marked by POSITION (the right half), not colour: its avatar is the slate
 // `opp`, its total plain `text` like yours. Beside the old components/sp/game/Scoreboard
@@ -53,6 +57,9 @@ export interface GnScoreboardProps {
   /** Before the season (both at $0.00, no game played) there's nobody leading or even: the
    * line is left off. Default true. */
   showLine?: boolean;
+  /** Matchup's LIVE card (Giorgio, 2026-12-11: no "{name} leads by $X" under it): the line is not DRAWN, but VoiceOver still says
+   * who leads and by how much, in the card's label (or, with tappable halves, in your half's). Default false. */
+  lineSpokenOnly?: boolean;
   /** A bye week (#call-mx-bye, B): no opponent. Their half reads `label` ("Bye week") and the
    * line under the card is `line` (the app's "Bye week · no result") — never a "leads by". */
   bye?: { label: string; line: string };
@@ -63,6 +70,10 @@ export interface GnScoreboardProps {
    * as before, with its single combined label. */
   openYou?: ScoreboardOpen;
   openOpponent?: ScoreboardOpen;
+  /** All matchups: this week's whole list of games is ONE group of totals (one size, one cents choice; the Design Lead's ruling,
+   * 2026-12-11: a column is the group, not a row). Every card's two sides in order (gamesTotalsGroup), and where THIS card's pair
+   * starts. Absent: the card's own two totals are the group. */
+  totalsGroup?: { sides: readonly (string | null)[]; pairs: readonly (readonly [number, number])[]; at: number };
   /** The whole game opens something (the Matchup recap's All matchups: that week's game): the
    * card is one button with a trailing chevron. Not combined with openYou / openOpponent. */
   openGame?: ScoreboardOpen;
@@ -86,56 +97,85 @@ export interface GnScoreboardProps {
 /** The trailing chevron's column when the whole game opens (openGame). */
 const GAME_CHEVRON_W = 28;
 
-const AVATAR = { hero: 44, compact: 32 } as const;
-/** The names' Dynamic Type ceiling (the headline's 1.6): beyond it two names can't share a card. */
-const NAME_MAX_SCALE = 1.6;
-/** Stacked (the name under its avatar, the total under it at XL): the name caps at 1.3× so a
- * total is never smaller than its own name (the W4 delta gate). */
-export const NAME_STACKED_MAX_SCALE = 1.3;
-/** The totals: score.xl 32pt (compact score.lg 28pt), both capped at 1.2× (tokens/type.ts). */
-const TOTAL_PT = { hero: 32, compact: 28 } as const;
-const TOTAL_MAX_SCALE = 1.2;
-/** The name's size per variant (body 15, callout 13), the half's padding and the who gap. */
+/** The name's Dynamic Type ceiling: 1.3× (the totals beside the crest stay the loudest thing on the card). */
+const NAME_MAX_SCALE = 1.3;
+// The totals (score.lg 28pt, capped at 1.2×) are fitted by the number rule as ONE group
+// (components/sp/logic/scoreboardFit.ts): the same size, the widest one's; own size, then 80%, then the cents drop; a near tie
+// keeps them. The size is explicit (never iOS's shrink-to-fit).
+/** The name's size per variant (body 15, callout 13) and the gap between a half's two rows. */
 const NAME_PT = { hero: 15, compact: 13 } as const;
-const HALF_PAD = space[5];
-const WHO_GAP = space[3];
+/** The name's line height at its own size (the body / callout lines the Text variants carry). */
+const NAME_LINE = { hero: 22, compact: 18 } as const;
+const ROW_GAP = 10;
 /** The leads-by line under the card. */
 export const LINE_MAX_SCALE = 1.3;
 
-export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, bye, openYou, openOpponent, openGame, unscored = false, chevronGutter = false, verdict, outcome }: GnScoreboardProps) {
+/** A card's two totals in FULL form (formatMoney, sign always), null where a side draws no amount: never posted, no stocks, a bye's
+ * missing side. The same two the card fits, so a list can group them (gamesTotalsGroup). */
+export function scoreboardTotalSides({ you, opponent, bye, unscored, noStocks }: {
+  you: { gain: number };
+  opponent: { gain: number } | null;
+  bye?: unknown;
+  unscored?: boolean;
+  noStocks: { you: boolean; opp: boolean };
+}): [string | null, string | null] {
+  return [
+    unscored || noStocks.you ? null : formatMoney(you.gain, { sign: 'always' }),
+    bye || !opponent || unscored || noStocks.opp ? null : formatMoney(opponent.gain, { sign: 'always' }),
+  ];
+}
+
+/** Which sides the server recorded as holding no stocks (a dash, never "$0.00"): from the final's model. */
+export function scoreboardNoStocks(props: Pick<GnScoreboardProps, 'you' | 'opponent' | 'final' | 'verdict' | 'outcome' | 'bye' | 'unscored'>): { you: boolean; opp: boolean } {
+  const model = props.opponent ? scoreboardModel(props.you, props.opponent, props.final ?? false, props.verdict, props.outcome) : null;
+  return { you: !props.bye && !props.unscored && !!model?.noStocks?.you, opp: !props.bye && !props.unscored && !!model?.noStocks?.opp };
+}
+
+export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, lineSpokenOnly = false, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome }: GnScoreboardProps) {
   const { colors } = useTheme();
   const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;
   const line: string | null = bye || !model ? bye?.line ?? '' : model.line;
   // A never-posted game has no leader and no line: only the two sides and the dash. A final whose
   // server result the dollars can't honestly state has no line either (scoreboardModel: null).
-  const showLine = showLineProp && !unscored && line !== null;
+  const hasLine = showLineProp && !unscored && line !== null;
+  // Drawn under the card unless the caller cut it (lineSpokenOnly); VoiceOver says it either way.
+  const showLine = hasLine && !lineSpokenOnly;
   // Each half's width, measured: decides whether a name fits beside its avatar.
   const [cardWidth, setCardWidth] = useState(0);
   const interactive = !!(openYou || openOpponent);
   // The chevron's column: drawn when the game opens, kept empty when asked (chevronGutter).
   const trailing = !!openGame || chevronGutter;
   const halfWidth = (cardWidth - (trailing ? GAME_CHEVRON_W : 0)) / 2;
+  const { fontScale } = useWindowDimensions();
   // A side the server recorded as holding no stocks: its total is the dash, and VoiceOver reads the
   // name alone (the line says "had no stocks"), never "$0.00" (finalLine's noStocks).
-  const noStocks = { you: !bye && !unscored && !!model?.noStocks?.you, opp: !bye && !unscored && !!model?.noStocks?.opp };
+  const noStocks = scoreboardNoStocks({ you, opponent, final, verdict, outcome, bye, unscored });
   const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean) => `${name}${isYou ? ', you' : ''}${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}.`;
+  // The two totals, ONE group (or, in All matchups, one group with the whole list's): a dash (never posted, or no stocks) is no amount
+  // and leaves the group.
+  const ownSides = scoreboardTotalSides({ you, opponent, bye, unscored, noStocks });
+  const at = totalsGroup ? totalsGroup.at : 0;
+  const groupFit = scoreboardTotalsFit({ size, fontScale, halfWidth, sides: totalsGroup ? totalsGroup.sides : ownSides, pairs: totalsGroup?.pairs });
+  const totalsFit = { ...groupFit, texts: [groupFit.texts[at], groupFit.texts[at + 1]] };
   const label = unscored
     ? `${you.name}${mine ? ', you' : ''}. ${opponent?.name ?? ''}.`
     : bye
     ? `${you.name}, you, ${formatMoney(you.gain, { sign: 'always' })}. ${line}.`
-    : `${spokenSide(you.name, you.gain, noStocks.you, mine)} ${spokenSide(opponent?.name ?? '', opponent?.gain ?? 0, noStocks.opp, false)}${showLine ? ` ${line}.` : ''}`;
+    : `${spokenSide(you.name, you.gain, noStocks.you, mine)} ${spokenSide(opponent?.name ?? '', opponent?.gain ?? 0, noStocks.opp, false)}${hasLine ? ` ${line}.` : ''}`;
+  // Tappable halves: the card is no longer one element, so a cut line is said by the first half (name, total, who leads by how much).
+  const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;
 
   return (
     <View style={styles.wrap}>
       <GameBox open={openGame} label={label}>
         <Card style={styles.card} accessible={!interactive && !openGame} accessibilityLabel={interactive || openGame ? undefined : label} onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)}>
-          <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} />
+          <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} total={{ text: totalsFit.texts[0], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} spokenLine={spokenLine} />
           {bye || !opponent ? (
             <View style={[styles.half, styles.byeHalf]} testID="scoreboard-bye">
               <Text variant="callout" color={colors.text2} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.byeLabel}>{bye?.label ?? ''}</Text>
             </View>
           ) : (
-            <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} />
+            <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} total={{ text: totalsFit.texts[1], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} />
           )}
           {openGame ? (
             <View style={styles.gameChevron}>
@@ -177,29 +217,30 @@ function HalfBox({ open, label, style, testID, children }: { open?: ScoreboardOp
   );
 }
 
-function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean }) {
+/** A half's total as the group fitted it (number fit): its text (null: the dash), the ONE size both halves share, and whether a
+ * near tie closed the crest-to-total gap (8 to 4pt) to keep its cents. */
+interface HalfTotal { text: string | null; fontPt: number; lineHeight: number; tight: boolean }
+
+function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false, total, spokenLine }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean; total: HalfTotal; spokenLine?: string }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const you = side === 'you';
   const seatInk = useSeatInk(team.name);
-  // A name is ONE line, beside its avatar while it fits at ≥ 75% of its size; otherwise the
-  // avatar stacks over it and the name takes the half's whole width (never "Gianluigi" / "B.").
-  const fontPt = NAME_PT[size] * Math.min(fontScale, NAME_MAX_SCALE);
-  const besideRoom = halfWidth - 2 * HALF_PAD - (AVATAR[size] + 2 * (AVATAR_RING + AVATAR_RING_GAP)) - WHO_GAP;
-  const minScale = size === 'compact' ? NAME_MIN_SCALE_COMPACT : NAME_MIN_SCALE;
-  const stacked = halfWidth > 0 && !nameBesideAvatar(team.name, besideRoom, fontPt, minScale);
-  // Stacked, the name never outgrows the total under it (the W4 delta gate): its cap follows
-  // the total's fitted size, at most NAME_STACKED_MAX_SCALE.
   // No figure (never posted, or recorded as holding no stocks): the season tile's dash in text2.
   const dashed = unscored || noStocks;
   const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });
-  const nameCap = scoreboardNameCap({
-    stacked, totalText, totalPt: TOTAL_PT[size] * Math.min(fontScale, TOTAL_MAX_SCALE), innerWidth: halfWidth - 2 * HALF_PAD, namePt: NAME_PT[size],
-  });
+  // What is PRINTED: the fitted form (whole dollars when the group dropped its cents); the label keeps the full amount.
+  const printed = dashed ? SEASON_TILE_UNSCORED : total.text ?? totalText;
+  // Row 2, the name: on its own line across the half, sized to fit down to 11pt, never "…"; only a name still too wide at 11pt (20
+  // capitals) goes onto two even lines (scoreboardFit.nameFit says why the size is ours and not RN's shrink-to-fit).
+  const scale = Math.min(fontScale, NAME_MAX_SCALE);
+  const ownNamePt = NAME_PT[size] * scale;
+  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD);
+  const crest = CREST[size];
   return (
     <HalfBox
       open={open}
-      label={noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}
+      label={`${noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}
       testID={you ? 'scoreboard-you' : undefined}
       style={[
         styles.half,
@@ -208,23 +249,38 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
         you ? { backgroundColor: colors.youTint } : null,
       ]}
     >
-      <View style={[styles.who, stacked ? (mirror ? styles.whoStackedMirror : styles.whoStacked) : mirror ? styles.whoMirror : null]}>
+      <View style={[styles.top, mirror ? styles.topMirror : null, total.tight ? { gap: CREST_GAP - TIE_GAP_GIVE } : null]}>
         {you ? (
-          <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={AVATAR[size]} tone="you" ring />
+          <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={crest} tone="you" ring />
         ) : (
-          // The same footprint as your ringed avatar, so both totals sit on one line.
+          // The same footprint as your ringed crest, so both totals sit on one line.
           <View style={styles.ringFootprint}>
-            <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={AVATAR[size]} tone="opp" />
+            <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={crest} tone="opp" />
           </View>
         )}
-        {/* The board's 15pt name (a 17pt headline cut "Roberto B." to "Robert…" beside the 44pt
-            avatar on a 17e); a long name wraps to a second line before it truncates. */}
-        <Text variant={size === 'compact' ? 'callout' : 'body'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={minScale} maxFontSizeMultiplier={nameCap} color={seatInk} style={[styles.name, mirror ? styles.right : null, you ? { fontWeight: YOUR_NAME_WEIGHT } : styles.oppName]}>
-          {team.name}
+        <Text
+          variant="score.lg"
+          color={dashed ? colors.text2 : undefined}
+          // The fitted size is explicit and already holds the text scale and the cap; one line, clipped never "…".
+          style={[styles.total, dashed ? null : { fontSize: total.fontPt, lineHeight: total.lineHeight }]}
+          allowFontScaling={dashed ? undefined : false}
+          numberOfLines={1}
+        >
+          {printed}
         </Text>
       </View>
-      <Text variant={size === 'compact' ? 'score.lg' : 'score.xl'} adjustsFontSizeToFit minimumFontScale={0.6} color={dashed ? colors.text2 : undefined} style={mirror ? styles.right : null}>
-        {totalText}
+      <Text
+        variant={size === 'compact' ? 'callout' : 'body'}
+        numberOfLines={twoLines ? 2 : 1}
+        // The explicit size already holds the text scale (capped) and the fit; the row's height stays the line's at its own size.
+        allowFontScaling={false}
+        adjustsFontSizeToFit
+        minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}
+        ellipsizeMode="clip"
+        color={seatInk}
+        style={[styles.name, { fontSize: namePt, lineHeight: Math.round(NAME_LINE[size] * scale) }, mirror ? styles.right : null, you ? { fontWeight: YOUR_NAME_WEIGHT } : styles.oppName]}
+      >
+        {twoLines ? splitNameEvenly(team.name) : team.name}
       </Text>
     </HalfBox>
   );
@@ -245,12 +301,11 @@ const styles = StyleSheet.create({
   half: {
     flex: 1,
     minWidth: 0,
-    gap: space[3],
+    gap: ROW_GAP,
     paddingVertical: space[5],
     paddingHorizontal: HALF_PAD,
   },
   halfCompact: {
-    gap: space[3],
     paddingVertical: space[4],
   },
   // Your half's shading follows the card radius on its OUTER corners only (§9C).
@@ -264,25 +319,22 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
   },
-  who: {
+  // Row 1: the crest and the total (yours crest then total; theirs mirrored).
+  top: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: WHO_GAP,
+    gap: CREST_GAP,
     maxWidth: '100%',
   },
-  whoMirror: {
+  topMirror: {
     flexDirection: 'row-reverse',
   },
-  whoStacked: {
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-  },
-  whoStackedMirror: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-  },
-  name: {
+  total: {
     flexShrink: 1,
+  },
+  // Row 2: the name across the half, on its outer edge.
+  name: {
+    alignSelf: 'stretch',
   },
   oppName: {
     fontWeight: '600',

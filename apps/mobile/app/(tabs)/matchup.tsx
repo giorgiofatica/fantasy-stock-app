@@ -15,6 +15,8 @@ import { BarsRefresh } from '@/components/shell/BarsRefresh';
 import { useStockSheet } from '@/components/money/MoneyHost';
 import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { Scoreboard } from '@/components/sp/gn';
+import { scoreboardNoStocks, scoreboardTotalSides } from '@/components/sp/gn/Scoreboard';
+import { gamesTotalsGroup } from '@/components/sp/logic/scoreboardFit';
 import { type ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
 import { MatchupRoster, type RosterLedger } from '@/components/game/MatchupRoster';
 import { FinishedWeek } from '@/components/game/FinishedWeek';
@@ -29,6 +31,7 @@ import { useFinalOutcome } from '@/lib/game/useFinalOutcome';
 import { agreedOutcome, type CardMatchup, type RecordedOutcome } from '@/lib/game/outcomeLine';
 import { useFinalLineups, type FinalLineupsState } from '@/lib/game/useFinalLineups';
 import type { AllMatchupRow } from '@/lib/game/allMatchups';
+import { allMatchupsPane, type AllMatchupsStatus } from '@/lib/game/allMatchupsState';
 import { SegmentedControl } from '@/components/sp/SegmentedControl';
 import { FinalBanner } from '@/components/game/FinalBanner';
 import { buildFinalBanner } from '@/lib/game/finalBanner';
@@ -179,12 +182,22 @@ function MatchupScreen() {
   );
 }
 
-function AllMatchupsList({ state, myUserId }: { state: { status: string; rows: AllMatchupRow[]; retry: () => void }; myUserId: string }) {
-  // S-6: loading shows the games' shape (never a blank tab); a failed load says so and offers Try again.
-  if (state.status === 'loading' || state.status === 'idle') return <AllMatchupsSkeleton />;
-  if (state.status === 'error') {
+function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStatus; rows: AllMatchupRow[]; retry: () => void }; myUserId: string }) {
+  // S-6: a first load shows the games' shape (never a blank tab); a failed load says so and offers Try again.
+  // A refresh (a switch back to All) keeps last visit's rows on screen: the skeleton is only for "no rows yet".
+  const pane = allMatchupsPane(state);
+  if (pane === 'skeleton') return <AllMatchupsSkeleton />;
+  if (pane === 'error') {
     return <LoadFailure title={COPY.allMatchupsLoadFailed} message={MONEY_COPY.loadRetryMessage} onRetry={state.retry} />;
   }
+  // Every total in the week's list is ONE group: one size and one cents choice for all of them (the Design Lead's ruling,
+  // 2026-12-11: a column is the group, not a row), so "+$214 / +$90" never sits over "+$33.80 / +$24.75". A bye draws no total.
+  const games = state.rows.filter((r) => r.b);
+  const group = gamesTotalsGroup(games.map((r) => {
+    const side = { you: { name: r.a.name, crestId: r.a.crestId, gain: r.a.gain }, opponent: { name: r.b!.name, crestId: r.b!.crestId, gain: r.b!.gain } };
+    return scoreboardTotalSides({ ...side, noStocks: scoreboardNoStocks({ ...side, final: r.final, verdict: r.verdict, outcome: r.outcome }) });
+  }));
+  let gameIndex = 0;
   return (
     <View style={styles.stack}>
       {state.rows.map((r, i) => (!r.b ? (
@@ -201,6 +214,7 @@ function AllMatchupsList({ state, myUserId }: { state: { status: string; rows: A
           final={r.final}
           verdict={r.verdict}
           outcome={r.outcome}
+          totalsGroup={{ ...group, at: 2 * gameIndex++ }}
           you={{ name: r.a.name, crestId: r.a.crestId, gain: r.a.gain }}
           opponent={{ name: r.b.name, crestId: r.b.crestId, gain: r.b.gain }}
         />
@@ -364,6 +378,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
       <Scoreboard
         you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }}
         opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: live.opp?.total ?? 0 }}
+        // No "{name} leads by $X" under the live card (Giorgio, 2026-12-11); VoiceOver still says who leads, in your half's label.
+        lineSpokenOnly
         openYou={openTeam(user.id, youName, true)}
         openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
       />

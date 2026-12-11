@@ -22,6 +22,7 @@ import { LoadFailure } from '@/components/money/LoadFailure';
 import { ROW_TEXT_MAX_SCALE } from '@/components/money/HoldingRow';
 import { Skeleton } from '@/components/Skeleton';
 import { keepMoney, keepShares, keepTime } from '@/lib/game/keepDots';
+import { useAmountFit } from '@/components/sp/useAmountFit';
 import { SegmentedControl } from '@/components/sp/SegmentedControl';
 import { Text } from '@/components/sp/Text';
 import { TickerBadge } from '@/components/sp/gn/TickerBadge';
@@ -53,7 +54,12 @@ const FILTERS: { label: string; value: HistoryFilter }[] = [
 /** The history's text follows Dynamic Type to 1.6× (the sheet's ceiling); rows keep 1.3×. */
 const HISTORY_TEXT_MAX_SCALE = 1.6;
 
+/** The share of a history row the total may take (the lead keeps the rest, never under half). */
+const TOTAL_ROW_SHARE = 0.45;
+
 function ItemRow({ item }: { item: HistoryItem }) {
+  const [rowWidth, setRowWidth] = useState<number | null>(null);
+  const rowRoom = rowWidth === null ? null : rowWidth * TOTAL_ROW_SHARE;
   const label = item.kind === 'draft'
     ? COPY.tradeDrafted(item.symbol)
     : item.action === 'sell' ? COPY.tradeSold(item.symbol) : COPY.tradeBought(item.symbol);
@@ -63,15 +69,18 @@ function ItemRow({ item }: { item: HistoryItem }) {
   const detail = [item.timeLabel, shares.text].filter(Boolean).join(' · ');
   const spokenDetail = [item.timeLabel, shares.spoken].filter(Boolean).join(' · ');
   const total = historyTotal(item);
+  // The total's room: the row less its badge, the two gaps and the lead's share; the lead keeps the rest. The amount never wraps
+  // and is never cut: it fits that room (own size, then 80%, then whole dollars); the spoken label keeps the full figure.
+  const fit = useAmountFit({ variant: 'score.sm', texts: [total != null ? formatMoney(total) : ''], weight: '700', maxScale: ROW_TEXT_MAX_SCALE, room: rowRoom });
   return (
-    <View style={styles.item} accessible accessibilityLabel={`${label}, ${spokenDetail}${total != null ? `, ${formatMoney(total)}` : ''}`}>
+    <View style={styles.item} onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)} accessible accessibilityLabel={`${label}, ${spokenDetail}${total != null ? `, ${formatMoney(total)}` : ''}`}>
       <TickerBadge symbol={item.symbol} />
       <View style={styles.itemLead}>
         <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{label}</Text>
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.tabular}>{keepTime(keepMoney(keepShares(detail)))}</Text>
       </View>
       {total != null ? (
-        <Text variant="score.sm" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.money}>{keepMoney(formatMoney(total))}</Text>
+        <Text variant="score.sm" {...fit.textProps} style={[styles.money, fit.textStyle]}>{keepMoney(fit.texts[0])}</Text>
       ) : null}
     </View>
   );

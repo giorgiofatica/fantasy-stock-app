@@ -43,6 +43,7 @@ export function badgeTextRoom(size: TickerBadgeSize): number {
 
 /** The value: score.sm 15pt, capped at 1.3× by the row, floored at 0.75. */
 export const VALUE_PT = 15;
+export const VALUE_LINE = 20;
 export const VALUE_MAX_SCALE = 1.3;
 export const VALUE_MIN_SCALE = 0.75;
 /** The trail (the value's column) is at most this share of the row (HoldingRow's styles.trail.maxWidth). */

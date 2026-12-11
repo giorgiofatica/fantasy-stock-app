@@ -15,6 +15,7 @@
  */
 
 import { formatMoney } from '../../components/sp/logic/money';
+import { NUMBER_GAP, fitAmounts, ownSize, type FitResult } from '../../components/sp/logic/numberFit';
 import { type as typeTokens } from '../../constants/tokens/type';
 import { seasonTileWeekLabel, SEASON_TILE_BYE, SEASON_TILE_UNSCORED } from './homeCopy';
 import type { PhaseResult } from './homePhase';
@@ -160,8 +161,11 @@ export function buildSeasonTiles(args: {
 }
 
 // ── Look ───────────────────────────────────────────────────────────────────
-/** The tile, at Large text. */
-export const TILE_WIDTH = 54;
+/** The tile, at Large text. 72 wide (was 54): with NUMBER_GAP (8) of padding a side the week's amount keeps 56pt for its letters,
+ * which holds "−$793.32" at 12pt with its cents (number fit, 2026-12-11). */
+export const TILE_WIDTH = 72;
+/** The tile's padding a side: the rule's 8pt from the box's edge to the letters (was 2). */
+export const TILE_PAD = NUMBER_GAP;
 export const TILE_MIN_HEIGHT = 76;
 export const TILE_RADIUS = 12;
 export const TILE_GAP = 6;
@@ -181,6 +185,10 @@ export const LABEL_MAX_SCALE = typeTokens.tag.maxScale as number;
 export const SCORE_MAX_SCALE = LABEL_MAX_SCALE;
 export const SCORE_MIN_FONT_SCALE = 0.7;
 
+/** The tile's score: 12pt in the Bold face (the style's fontWeight 700, YourSeason.tsx), one line, capped at SCORE_MAX_SCALE. */
+export const SCORE_PT = 12;
+export const SCORE_LINE = 16;
+
 export function tileScale(fontScale: number): number {
   return Number.isFinite(fontScale) ? Math.min(Math.max(fontScale, 1), TILE_MAX_SCALE) : 1;
 }
@@ -189,6 +197,20 @@ export function tileWidth(fontScale: number): number {
 }
 export function tileMinHeight(fontScale: number): number {
   return TILE_MIN_HEIGHT * tileScale(fontScale);
+}
+
+/**
+ * The strip's scores, fitted as ONE group (number fit): every played tile's amount in the same size, the widest one's, and the
+ * cents all or none. `amounts` are the played tiles' gains in order. Pure: the room is known (a tile's width less its padding),
+ * so nothing is measured.
+ */
+export function seasonScoreFit(gains: readonly number[], fontScale: number): FitResult {
+  return fitAmounts({
+    texts: gains.map((g) => formatMoney(g, { sign: 'always' })),
+    room: tileWidth(fontScale) - 2 * TILE_PAD,
+    ownPt: ownSize(SCORE_PT, fontScale, SCORE_MAX_SCALE),
+    face: 'Bold',
+  });
 }
 
 /** Once the row opens scrolled (k >= 1), the leading tile sits this far from the screen's edge: the

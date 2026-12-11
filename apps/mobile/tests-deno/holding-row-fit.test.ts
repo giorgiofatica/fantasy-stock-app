@@ -75,6 +75,8 @@ Deno.test('HoldingRow: no adjustsFontSizeToFit; it measures its row and uses bot
   assert(!/adjustsFontSizeToFit\s*[=\s>]/.test(row.replace(/\/\/.*$/gm, '')), 'iOS is never asked to fit a row text');
   assert(row.includes('onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}'));
   assert(row.includes('<TickerBadge symbol={row.symbol} />'), 'the shared badge (pick A fit)');
-  assert(row.includes('fontSize: VALUE_PT * valueScale(rowWidth, row.valueText, fontScale)'));
+  assert(row.includes('const valueFit = fitAmounts({ texts: [row.valueText], room: trailRoom, ownPt: valueOwn, face: \'ExtraBold\' });'), 'the value is fitted by the number rule (numberFit.ts), an explicit size');
+  assert(row.includes('dropCents: false'), 'today\'s percent only shrinks (it has no cents)');
+  assert(!row.includes('valueScale('), 'the old fitScale is gone from the row');
   assert(/trail: \{[\s\S]*?maxWidth: '45%',/.test(row), 'TRAIL_SHARE is the trail\'s own maxWidth');
 });
