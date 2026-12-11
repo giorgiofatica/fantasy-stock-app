@@ -43,7 +43,7 @@ export const CREST_INSET_MIN = 1.5;
  * little higher: `s` the scale, `dy` the lift off the centre (docs/design/screens/crest-inset-1211.jsx FIT, measured there:
  * the largest scale that meets the rule). Every other icon keeps ICON_SCALE at ICON_CENTRE_Y. */
 export const ICON_FIT: Partial<Record<CrestIconKey, { s: number; dy: number }>> = {
-  summit: { s: 0.48, dy: -1 },
+  summit: { s: 0.47, dy: -1 },
   gavel: { s: 0.49, dy: -1 },
   spoon: { s: 0.52, dy: -1 },
   chevrons: { s: 0.52, dy: -1 },

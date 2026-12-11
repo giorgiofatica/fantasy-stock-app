@@ -98,6 +98,9 @@ export interface FitInput {
   compare?: boolean;
   /** Step 3 is allowed (money). false: an amount with no cents to drop (a percent) only shrinks, to the 11pt floor. */
   dropCents?: boolean;
+  /** The last step of a near tie (the Design Lead's note, 2026-12-11): points of room the box's inner gap can give back (8pt down
+   *  to 4pt) when a near-tie pair still does not fit at 11pt with its cents. 0 / absent: the gap never gives way. */
+  tieSlack?: number;
 }
 
 export type FitStep = 'own' | 'shrunk' | 'dollars' | 'unmeasured';
@@ -108,6 +111,8 @@ export interface FitResult {
   /** What to print, in the same order: full amounts, or every amount in whole dollars. */
   texts: string[];
   step: FitStep;
+  /** A near-tie pair needed the box's inner gap to give way (`tieSlack`): the caller closes that gap by that much. */
+  gapGivesWay?: boolean;
 }
 
 /** Two amounts that differ but read the same once rounded to the dollar: dropping the cents would hide who leads. */
@@ -121,7 +126,7 @@ export function hidesLeader(full: readonly string[], dollars: readonly string[])
 }
 
 /** The ladder, for one group of amounts that share a size. */
-export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compare = false, dropCents = true }: FitInput): FitResult {
+export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compare = false, dropCents = true, tieSlack = 0 }: FitInput): FitResult {
   const full = [...texts];
   if (room == null || !(room > 0) || full.length === 0) return { fontPt: ownPt, texts: full, step: 'unmeasured' };
   const need = (ts: readonly string[]) => Math.min(ownPt, ...ts.map((s) => sizeToFit(s, face, room, letterSpacing)));
@@ -137,8 +142,13 @@ export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compar
 
   // Step 3: every amount in the group drops its cents (all or none), then the group is fitted again.
   const dollars = full.map(wholeDollarMoney);
-  // A near tie keeps its cents, at the smaller size.
-  if (compare && hidesLeader(full, dollars)) return { fontPt: Math.max(size, floorPt), texts: full, step: 'shrunk' };
+  // A near tie keeps its cents, at the smaller size, down to 11pt; still too wide there, the box's inner gap gives way (8 to 4pt):
+  // the amount is never cut and never wraps.
+  if (compare && hidesLeader(full, dollars)) {
+    if (size >= floorPt || !(tieSlack > 0)) return { fontPt: Math.max(size, floorPt), texts: full, step: 'shrunk' };
+    const wide = Math.min(ownPt, ...full.map((s) => sizeToFit(s, face, room + tieSlack, letterSpacing)));
+    return { fontPt: Math.max(wide, floorPt), texts: full, step: 'shrunk', gapGivesWay: true };
+  }
   return { fontPt: Math.max(need(dollars), floorPt), texts: dollars, step: 'dollars' };
 }
 

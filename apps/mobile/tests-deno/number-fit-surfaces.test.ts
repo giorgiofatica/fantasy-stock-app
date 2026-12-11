@@ -6,7 +6,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { NUMBER_GAP, amountWidth, FIT_FLOOR_PT } from '../components/sp/logic/numberFit.ts';
 import { formatMoney } from '../components/sp/logic/money.ts';
-import { scoreboardTotalsFit, HALF_PAD, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
+import { scoreboardTotalsFit, nameNeedsTwoLines, splitNameEvenly, crestFootprint, CREST, CREST_GAP, HALF_PAD, TIE_GAP_GIVE, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
 import { SCORE_PT, TILE_PAD, TILE_WIDTH, seasonScoreFit, tileWidth } from '../lib/home/yourSeason.ts';
 import { formatSignedCurrency } from '../lib/weekStatus.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -43,7 +43,7 @@ Deno.test('Scoreboard: a 5-digit pair at hero and compact fits its half with 8pt
     for (const fontScale of [1, 1.35, 2.35]) {
       const half = 187;
       const fit = scoreboardTotalsFit({ size, fontScale, halfWidth: half, sides: [M(12345.67), M(-98765.43)] });
-      const room = half - 2 * Math.max(HALF_PAD, NUMBER_GAP);
+      const room = half - 2 * Math.max(HALF_PAD, NUMBER_GAP) - crestFootprint(size) - CREST_GAP;
       for (const t of fit.texts) {
         assert(t !== null);
         assert(amountWidth(t, 'ExtraBold', fit.fontPt) <= room + 1e-6 || fit.fontPt <= FIT_FLOOR_PT, `${size} @${fontScale}: ${t} at ${fit.fontPt}`);
@@ -154,4 +154,68 @@ Deno.test('the rooms: every box leaves the rule\'s 8pt either side of its glyphs
   assert(src('components/money/TradeHistoryScreen.tsx').includes('const TOTAL_ROW_SHARE = 0.45;'));
   assert(src('components/money/TradeHistoryScreen.tsx').includes('rowWidth * TOTAL_ROW_SHARE'));
   assert(src('components/sp/logic/holdingFit.ts').includes('export const TRAIL_SHARE = 0.45;'));
+});
+
+// ── the Matchup scoreboard, crest and score then the name (#call-score-sides-c) ────────────────────────────────────────────
+
+Deno.test('scoreboard rows: crest 32 (ring footprint 40) at the hero, 8 between crest and total, 12 a side; room = half less all of it', () => {
+  assertEquals([CREST.hero, crestFootprint('hero'), CREST_GAP, HALF_PAD, TIE_GAP_GIVE], [32, 40, 8, 12, 4]);
+  // The board's own number: a 402 pt phone, half = (402 - 40) / 2 = 181; room = 181 - 24 - 40 - 8 = 109.
+  const fit = scoreboardTotalsFit({ size: 'hero', fontScale: 1, halfWidth: 181, sides: [M(-123456.78), M(-5.5)] });
+  assert(amountWidth(fit.texts[0]!, 'ExtraBold', fit.fontPt) <= 109 + 4 + 1e-6);
+});
+
+Deno.test('scoreboard names: one line down to 11pt; only a 20-capital name splits, in two even lines; never "…"', () => {
+  const inner = 181 - 2 * HALF_PAD;
+  assert(!nameNeedsTwoLines('FearlessMongoose999', inner), 'the longest real name fits on one line (shrunk)');
+  assert(nameNeedsTwoLines('MAMMOTHWOMBATWARLORD', inner));
+  assertEquals(splitNameEvenly('MAMMOTHWOMBATWARLORD'), 'MAMMOTHWOM\nBATWARLORD');
+  assertEquals(splitNameEvenly('ABCDEFGHIJKLMNOPQRST').split('\n').map((l) => l.length), [10, 10]);
+  assertEquals(splitNameEvenly('ABCDEFGHIJKLMNOPQRSTU').split('\n').map((l) => l.length), [11, 10], 'an odd count: the first line is the longer');
+  assert(!nameNeedsTwoLines('Anything', 0), 'not laid out yet: one line');
+  const sb = src('components/sp/gn/Scoreboard.tsx');
+  assert(!sb.includes("'…'") && !sb.includes('\u2026'));
+});
+
+Deno.test('scoreboard layout: row 1 crest then total (theirs mirrored), the name on row 2 on the outer edge', () => {
+  const sb = src('components/sp/gn/Scoreboard.tsx');
+  const half = sb.slice(sb.indexOf('function Half('), sb.indexOf('const styles = StyleSheet.create'));
+  assert(half.indexOf('<Avatar') < half.indexOf('variant="score.lg"') && half.indexOf('variant="score.lg"') < half.indexOf('numberOfLines={twoLines ? 2 : 1}'), 'crest, total, name in that order');
+  assert(half.includes('mirror ? styles.topMirror : null'), 'theirs: total then crest');
+  assert(half.includes('mirror ? styles.right : null'), 'their name hugs the right edge');
+  assert(half.includes('total.tight ? { gap: CREST_GAP - TIE_GAP_GIVE } : null'), 'a near tie that cannot fit closes the gap 8 to 4');
+});
+
+Deno.test('Matchup\'s live card draws no "leads by" line, and VoiceOver still says it (in your half)', () => {
+  const m = src('app/(tabs)/matchup.tsx');
+  assert(/lineSpokenOnly\n\s+openYou=\{openTeam\(user\.id, youName, true\)\}/.test(m));
+  const sb = src('components/sp/gn/Scoreboard.tsx');
+  assert(sb.includes('const showLine = hasLine && !lineSpokenOnly;'));
+  assert(sb.includes('const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;'));
+  // Finished weeks and All matchups keep their line (not ruled yet).
+  assert(!/lineSpokenOnly/.test(m.slice(m.indexOf('function AllMatchupsList('), m.indexOf('interface BodyProps {'))));
+});
+
+// ── the search fields' clear (x) (Giorgio, 2026-12-11: "a way to clear the text") ────────────────────────────────────────────
+
+Deno.test('every search TextInput has iOS\'s clear button while editing (Stocks, and the shared field the draft room and queue use)', () => {
+  const found: string[] = [];
+  for (const [file, text] of Object.entries(SOURCES)) {
+    if (!/^(app|components)\//.test(file)) continue;
+    const s = strip(text);
+    // A search TextInput is one that carries the shared search placeholder or the search-field testID.
+    for (const m of s.matchAll(/<TextInput\b[\s\S]*?\/>/g)) {
+      const block = m[0];
+      if (/stockSearchPlaceholder|placeholder=\{placeholder\}|stocks-search-field/.test(block)) {
+        found.push(file);
+        assert(block.includes('clearButtonMode="while-editing"'), `${file}: a search field without a clear (x)`);
+      }
+    }
+  }
+  assertEquals(found.sort(), ['components/SymbolSearchField.tsx', 'components/stocks/StocksScreen.tsx']);
+});
+
+Deno.test('the loading spinner sits left of the clear (x) in the shared search field', () => {
+  const f = src('components/SymbolSearchField.tsx');
+  assert(f.includes('const SPINNER_RIGHT = 44;') && f.includes('right: SPINNER_RIGHT,'));
 });

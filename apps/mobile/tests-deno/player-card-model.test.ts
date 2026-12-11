@@ -366,9 +366,9 @@ Deno.test('XL: the card keeps its TWO figure columns at every size and caps its 
   assert(card.includes('const CARD_TEXT_MAX_SCALE = 1.6;'));
   const sb = strip(SOURCES['components/sp/gn/Scoreboard.tsx']);
   assert(sb.includes('maxFontSizeMultiplier={NAME_MAX_SCALE}'));
-  assert(sb.includes('stacked ? (mirror ? styles.whoStackedMirror : styles.whoStacked)'), 'the avatar sits over the name when it won\'t fit beside it');
-  assert(sb.includes('numberOfLines={1} adjustsFontSizeToFit minimumFontScale={minScale}'), 'one line, never "Gianluigi" / "B."');
-  assert(sb.includes('maxFontSizeMultiplier={LINE_MAX_SCALE}') && sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the leads-by line stays under the totals');
+  assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / ownNamePt)}') && sb.includes('ellipsizeMode="clip"'), 'the name shrinks to 11pt, never "Gianluigi" / "B." and never "…"');
+  assert(sb.includes('{twoLines ? splitNameEvenly(team.name) : team.name}'), 'only a name too wide at 11pt splits, in two even lines');
+  assert(sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the finished weeks\' line stays under the totals');
   const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);
   assert((row.match(/maxFontSizeMultiplier=\{ROW_TEXT_MAX_SCALE\}/g) ?? []).length >= 2, 'ticker and company capped');
   assert(row.includes('ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE)') && row.includes('const PCT_MAX_SCALE = 1.3;'), 'the percent never outgrows the gain (its size is capped, then fitted)');

@@ -452,10 +452,3 @@ export function lineUnderTotalsCap(opts: { totals: string[]; totalPt: number; in
   const fitted = Math.min(...opts.totals.map((t) => fittedTotalPt(t, opts.totalPt, opts.innerWidth)));
   return Math.max(1, Math.min(1.3, (0.9 * fitted) / opts.linePt));
 }
-
-/** The Scoreboard name's Dynamic Type cap: 1.6× beside the avatar; stacked (XL), never larger
- * than the total under it (stackedNameCap), at most 1.3×. */
-export function scoreboardNameCap(opts: { stacked: boolean; totalText: string; totalPt: number; innerWidth: number; namePt: number }): number {
-  if (!opts.stacked) return 1.6;
-  return Math.min(1.3, stackedNameCap(opts));
-}

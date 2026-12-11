@@ -178,6 +178,9 @@ export default function SymbolSearchField({
         placeholderTextColor={colors.text2}
         autoCapitalize="characters"
         autoCorrect={false}
+        // A clear (x) whenever the field has text (Giorgio, 2026-12-11): iOS's own, so it keeps focus and the keyboard and empties the
+        // text through onChangeText('') (the same path as deleting the last character: the results close).
+        clearButtonMode="while-editing"
         onFocus={() => {
           phase.current = nextPhase(phase.current, 'focus');
           inputRemount.onFocus();
@@ -264,6 +267,8 @@ export default function SymbolSearchField({
 }
 
 const INPUT_FONT_SIZE = 18;
+/** The spinner's distance from the field's right edge: past iOS's clear (x), which takes ~30pt there. */
+const SPINNER_RIGHT = 44;
 
 const styles = StyleSheet.create({
   container: {
@@ -277,9 +282,10 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     borderWidth: 1,
   },
+  // The spinner sits LEFT of the clear (x): both live at the field's right end while it has text, the x being iOS's own.
   spinner: {
     position: 'absolute',
-    right: 14,
+    right: SPINNER_RIGHT,
     top: 12,
   },
   // In the page's flow, not floating over it: the page has to GROW by the list, or it cannot scroll far enough to lift the

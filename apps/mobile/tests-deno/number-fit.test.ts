@@ -192,3 +192,24 @@ Deno.test('the fitted amount, at its size, is never wider than the room (every s
     }
   }
 });
+
+Deno.test('a near tie that cannot fit at 11pt closes the inner gap (8 to 4pt) instead: still both cents, still one line, never under 11pt', () => {
+  const pair = [M(-123456.3), M(-123456.1)]; // both round to -$123,456: dropping the cents would hide who leads
+  const w11 = amountWidth(pair[0], 'ExtraBold', 11);
+  // Room just under the 11pt width: without slack the pair would draw wider than its room.
+  const room = w11 - 2;
+  const noGive = fitAmounts({ texts: pair, room, ownPt: 28, face: 'ExtraBold', compare: true });
+  assertEquals([noGive.fontPt, noGive.gapGivesWay], [FIT_FLOOR_PT, undefined]);
+  const give = fitAmounts({ texts: pair, room, ownPt: 28, face: 'ExtraBold', compare: true, tieSlack: 4 });
+  assertEquals(give.texts, pair, 'both keep their cents');
+  assertEquals(give.gapGivesWay, true);
+  assert(give.fontPt > FIT_FLOOR_PT + 0.1, 'the 4pt the gap gave buys a slightly larger size than the floor');
+  assert(amountWidth(pair[0], 'ExtraBold', give.fontPt) <= room + 4 + 1e-6, 'it fits once the gap has given 4pt');
+  // Room for the 11pt width: the gap does not move.
+  const fits = fitAmounts({ texts: pair, room: w11 + 1, ownPt: 28, face: 'ExtraBold', compare: true, tieSlack: 4 });
+  assertEquals(fits.gapGivesWay, undefined);
+  // Not a near tie (the dollars differ): the cents drop, the gap never gives way.
+  const far = fitAmounts({ texts: [M(-123456.3), M(-9876.1)], room, ownPt: 28, face: 'ExtraBold', compare: true, tieSlack: 4 });
+  assertEquals(far.step, 'dollars');
+  assertEquals(far.gapGivesWay, undefined);
+});

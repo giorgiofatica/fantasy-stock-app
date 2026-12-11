@@ -367,6 +367,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
       <Scoreboard
         you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }}
         opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: live.opp?.total ?? 0 }}
+        // No "{name} leads by $X" under the live card (Giorgio, 2026-12-11); VoiceOver still says who leads, in your half's label.
+        lineSpokenOnly
         openYou={openTeam(user.id, youName, true)}
         openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
       />

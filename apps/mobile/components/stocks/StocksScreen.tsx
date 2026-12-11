@@ -401,6 +401,9 @@ function SearchField({ query, onChange, onCancel }: { query: string; onChange: (
           placeholderTextColor={colors.text2}
           autoCapitalize="none"
           autoCorrect={false}
+          // A clear (x) whenever the field has text (Giorgio, 2026-12-11: "a way to clear the text"): iOS's own, so it keeps focus and
+          // the keyboard, empties the text through onChangeText(''), and VoiceOver reads it. Cancel is unchanged.
+          clearButtonMode="while-editing"
           autoFocus={searchRemount.autoFocus}
           numberOfLines={1}
           onFocus={() => {

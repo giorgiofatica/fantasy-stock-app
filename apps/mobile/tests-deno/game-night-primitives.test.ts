@@ -29,10 +29,10 @@ Deno.test('Scoreboard: who leads is in the line — "{name} leads by {margin}" /
   assertEquals(scoreboardModel(you, { ...opp, gain: you.gain }, false), { leader: null, line: 'Dead even' });
 });
 
-Deno.test('Scoreboard: totals in score.xl, YOUR half always shaded (never the leader\'s), your avatar ringed, nothing else', () => {
+Deno.test('Scoreboard: totals in score.lg beside the crest, YOUR half always shaded (never the leader\'s), your avatar ringed, nothing else', () => {
   const src = strip(SOURCES['components/sp/gn/Scoreboard.tsx']);
-  // The Matchup header's totals are score.xl; All matchups' compact games score.lg.
-  assert(src.includes("variant={size === 'compact' ? 'score.lg' : 'score.xl'}"));
+  // Beside each crest, both boards' totals are score.lg (#call-score-sides-c): the Matchup header's and All matchups' compact games.
+  assert(src.includes('variant="score.lg"') && !src.includes("'score.xl'"));
   assert(src.includes('you ? { backgroundColor: colors.youTint } : null'));
   // The shaded half is YOURS: "you" is the side, never whoever leads (All matchups' other
   // games pass mine={false} and shade nothing).

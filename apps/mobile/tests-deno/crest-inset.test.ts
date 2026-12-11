@@ -21,14 +21,14 @@ const SIX: CrestIconKey[] = ['summit', 'gavel', 'spoon', 'chevrons', 'flag', 'la
 
 Deno.test('the six take the board\'s per-icon fit (docs/design/screens/crest-inset-1211.jsx FIT), and only those six', () => {
   assertEquals(ICON_FIT, {
-    summit: { s: 0.48, dy: -1 },
+    summit: { s: 0.47, dy: -1 }, // the board's 0.48 left 1.47: under the ruled 1.5 minimum (Orchestrator, 2026-12-11)
     gavel: { s: 0.49, dy: -1 },
     spoon: { s: 0.52, dy: -1 },
     chevrons: { s: 0.52, dy: -1 },
     flag: { s: 0.55, dy: -0.75 },
     ladder: { s: 0.56, dy: -0.5 },
   });
-  assertEquals(iconTransform('summit'), 'translate(12 11.3) scale(0.48) translate(-12 -12)');
+  assertEquals(iconTransform('summit'), 'translate(12 11.3) scale(0.47) translate(-12 -12)');
   assertEquals(iconTransform('flag'), 'translate(12 11.55) scale(0.55) translate(-12 -12)');
   assertEquals(iconTransform('ladder'), 'translate(12 11.8) scale(0.56) translate(-12 -12)');
 });
@@ -44,7 +44,7 @@ Deno.test('every icon\'s ink is at least 1.5 grid units inside the border (all 2
   assertEquals(ICONS.length, 21);
   for (const k of ICONS) {
     const c = inkClearance(k);
-    assert(c >= CREST_INSET_MIN - MEASURE_TOLERANCE, `${k}: ink ${c.toFixed(2)} units inside the border, needs ${CREST_INSET_MIN}`);
+    assert(c >= CREST_INSET_MIN, `${k}: ink ${c.toFixed(2)} units inside the border, needs ${CREST_INSET_MIN}`);
   }
 });
 

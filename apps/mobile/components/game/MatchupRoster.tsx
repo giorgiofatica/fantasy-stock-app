@@ -21,7 +21,7 @@ import type { BarsBySymbol } from '@/lib/home/buildHomeViewModel';
 import type { MarketCalendarSession } from '@/lib/time/marketWeek';
 import { sessionsOfWeek } from '@/lib/time/marketWeek';
 import { cardSlotPill, closesBefore, lastWeekClose, orderBarsAt } from '@/lib/game/matchupRoster';
-import { buildRosterView, buildWithheldView, orderLabel, WITHHELD_LINE, type RosterSideInput } from '@/lib/game/matchupRosterView';
+import { buildRosterView, buildWithheldView, WITHHELD_LINE, type RosterSideInput } from '@/lib/game/matchupRosterView';
 import type { RosterData } from '@/lib/game/useRosterData';
 import { openingOf, playerCardData } from '@/lib/game/playerCardModel';
 import { fixtureSeasonBars, fixtureWeekBars } from '@/lib/game/matchupFixture';
@@ -236,12 +236,8 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
 
   return (
     <View style={styles.roster}>
-      {/* The close the order is using (#call-mx-order, B); none while the draft order holds. */}
-      {view.orderedBy ? (
-        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={LINE_MAX_SCALE} style={styles.center} testID="roster-ordered-by">
-          {orderLabel(view.orderedBy)}
-        </Text>
-      ) : null}
+      {/* No "Ordered by Wednesday's close" line (Giorgio, 2026-12-11: "no more of that"): the order itself, and when it changes
+          (view.orderedBy, #252), stay; only the sentence went. */}
       {view.groups.map((g, gi) => (
         <Fragment key={g.label ?? `group-${gi}`}>
           {g.label ? <GroupHead label={g.label} /> : null}

@@ -1,17 +1,27 @@
-// Stockpile — the Scoreboard's two totals under the NUMBER FIT rule (numberFit.ts; Giorgio, 2026-12-11, #call-number-fit "B").
+// Stockpile — the Scoreboard's two totals (beside each crest, #call-score-sides-c) under the NUMBER FIT rule (numberFit.ts; Giorgio, 2026-12-11, #call-number-fit "B").
 // A game's two totals are ONE group: the same size, the widest one's; the cents all or none; and a NEAR TIE keeps its cents (a
 // game's totals are compared, so dropping them must never hide who leads). Pure, for tests-deno. The same card draws Matchup's
 // scoreboard (hero), All matchups' games and the recap's (compact), and Home's This week's (ThisWeekCard has its own digits).
 import { NUMBER_GAP, fitAmounts, ownSize, type FitResult } from './numberFit';
+import { estimateNameWidth } from './gameNight';
 
 export type ScoreboardSize = 'hero' | 'compact';
 
-/** The totals: score.xl 32pt / 36 (hero), score.lg 28pt / 30 (compact), both ExtraBold, both capped at 1.2× (tokens/type.ts). */
-export const TOTAL_PT: Record<ScoreboardSize, number> = { hero: 32, compact: 28 };
-export const TOTAL_LINE: Record<ScoreboardSize, number> = { hero: 36, compact: 30 };
+/** The totals (#call-score-sides-c, Giorgio 2026-12-11): score.lg 28pt / 30 on both boards (Matchup's hero and All matchups' compact),
+ *  ExtraBold, capped at 1.2× (tokens/type.ts). */
+export const TOTAL_PT: Record<ScoreboardSize, number> = { hero: 28, compact: 28 };
+export const TOTAL_LINE: Record<ScoreboardSize, number> = { hero: 30, compact: 30 };
 export const TOTAL_MAX_SCALE = 1.2;
-/** A half's padding a side (a card keeps its 16: above the rule's 8pt floor). */
-export const HALF_PAD = 16;
+/** A half's padding a side (the board's 12: above the rule's 8pt floor). */
+export const HALF_PAD = 12;
+/** Row 1 of a half is the crest and the total: the crest's size (hero 32, compact 24), its ring's footprint on each side
+ *  (Avatar's AVATAR_RING + AVATAR_RING_GAP = 4; the opponent keeps the same footprint so both totals sit on one line), and the gap
+ *  between crest and total. A near tie that cannot fit at 11pt closes that gap by TIE_GAP_GIVE (8pt down to 4pt). */
+export const CREST: Record<ScoreboardSize, number> = { hero: 32, compact: 24 };
+export const CREST_RING_FOOTPRINT = 4;
+export const CREST_GAP = 8;
+export const TIE_GAP_GIVE = 4;
+export const crestFootprint = (size: ScoreboardSize): number => CREST[size] + 2 * CREST_RING_FOOTPRINT;
 
 export interface TotalsFit {
   /** Each side's amount to print, in order; null where that side prints no amount (the dash, a bye's missing side). */
@@ -19,6 +29,8 @@ export interface TotalsFit {
   fontPt: number;
   lineHeight: number;
   step: FitResult['step'];
+  /** A near-tie pair closed the crest-to-total gap (8 to 4pt) to keep its cents. */
+  gapGivesWay: boolean;
 }
 
 /**
@@ -29,13 +41,37 @@ export function scoreboardTotalsFit(opts: { size: ScoreboardSize; fontScale: num
   const { size, fontScale, halfWidth, sides } = opts;
   const own = ownSize(TOTAL_PT[size], fontScale, TOTAL_MAX_SCALE);
   const amounts = sides.filter((s): s is string => s !== null);
-  const room = halfWidth > 0 ? halfWidth - 2 * Math.max(HALF_PAD, NUMBER_GAP) : null;
-  const fit = fitAmounts({ texts: amounts, room, ownPt: own, face: 'ExtraBold', compare: amounts.length > 1 });
+  // The room for the letters: the half less its two paddings, the crest's footprint and the gap after it.
+  const room = halfWidth > 0 ? halfWidth - 2 * Math.max(HALF_PAD, NUMBER_GAP) - crestFootprint(size) - CREST_GAP : null;
+  const fit = fitAmounts({ texts: amounts, room, ownPt: own, face: 'ExtraBold', compare: amounts.length > 1, tieSlack: TIE_GAP_GIVE });
   let next = 0;
   return {
     texts: sides.map((s) => (s === null ? null : fit.texts[next++])),
     fontPt: fit.fontPt,
     lineHeight: Math.round(ownSize(TOTAL_LINE[size], fontScale, TOTAL_MAX_SCALE) * (fit.fontPt / own)),
     step: fit.step,
+    gapGivesWay: fit.gapGivesWay === true,
   };
+}
+
+// ── The team name, row 2 of a half: shrinks to fit down to 11pt, never "…" ───────────────────────────────────────────────────
+
+
+/** The smallest a name is drawn (the app's floor). */
+export const NAME_FLOOR_PT = 11;
+
+/**
+ * The name sits on its own line across the half, on its outer edge, and shrinks to fit that line down to 11pt. Only a name still
+ * too wide at 11pt (a 20-letter all-capitals one) goes onto TWO even lines. `inner` is the half less its two paddings; unknown
+ * (0): one line. The width estimate over-estimates a little (gameNight.estimateNameWidth), so a name splits only when it must.
+ */
+export function nameNeedsTwoLines(name: string, inner: number): boolean {
+  return inner > 0 && estimateNameWidth(name, NAME_FLOOR_PT) > inner;
+}
+
+/** Two even lines, so no lone letter is left on the second ("MAMMOTHWOMB / ATWARLORD", not "MAMMOTHWOMBATWARLOR / D"). */
+export function splitNameEvenly(name: string): string {
+  const letters = Array.from(name);
+  const half = Math.ceil(letters.length / 2);
+  return `${letters.slice(0, half).join('')}\n${letters.slice(half).join('')}`;
 }
