@@ -362,7 +362,7 @@ Deno.test('(g) the stock sheet drops its "+1.70% today" line: today is 1W\'s las
 Deno.test('(h) the player card: two figures (Price with today, Week gain), the range gain above the chart, the chart on Season', () => {
   const src = strip(cardSrc);
   assertEquals((src.match(/<Figure /g) ?? []).length, 2);
-  assert(src.includes('label="Price"') && src.includes('sub={`${pct(todayPct)} today`}'), '"today" stays inside the Price figure');
+  assert(src.includes('label="Price"') && src.includes('const priceSub = `${pct(todayPct)} today`;') && src.includes('sub={priceSub}'), '"today" stays inside the Price figure');
   assert(src.includes('label="Week gain"'));
   assert(!src.includes('Since the draft') && !/sinceGain|sincePct/.test(src));
   assert(src.indexOf('<Figure label="Week gain"') < src.indexOf('<StockChart'), 'figures above, the chart (its gain line first) below');

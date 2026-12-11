@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { radius, space } from '@/constants/tokens';
 import { Icon } from '@/components/sp/Icon';
@@ -9,6 +10,7 @@ import { Text } from '@/components/sp/Text';
 import { keepMoney, keepTime } from '@/lib/game/keepDots';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney, formatPercent } from '@/components/sp/logic/money';
+import { NUMBER_GAP, fitAmounts, ownSize, type FitResult } from '@/components/sp/logic/numberFit';
 import {
   acquisitionLine, cardAction, cardWeekFigure, howTitle, toneOf, type Acquisition, type Category, type PlayerCardOwnership,
 } from '@/components/sp/logic/gameNight';
@@ -92,6 +94,14 @@ const SHEET_GUTTER = space[6];
 /** The card's small text (callout, caption, body) caps at 1.6× — the app's row ceiling — so a
  * sheet at XL keeps its three figures and its lines readable instead of ballooning. */
 const CARD_TEXT_MAX_SCALE = 1.6;
+// The key figures (number fit): the value is score.md 17pt / 22 capped at 1.3x; the small line is caption 12pt / 16 under the card's 1.6x
+// cap; the strip's padding a side (styles.strip.paddingHorizontal).
+const FIGURE_PT = 17;
+const FIGURE_LINE = 22;
+const FIGURE_MAX_SCALE = 1.3;
+const SUB_PT = 12;
+const SUB_LINE = 16;
+const STRIP_PAD = space[3];
 const CHART_HEIGHT = 128;
 
 export function PlayerCard(props: PlayerCardProps) {
@@ -115,6 +125,21 @@ export function PlayerCardBody(props: PlayerCardProps) {
   const action = over ? null : cardAction(props);
   const week = cardWeekFigure(weekGain, weekPct, hasWeeks);
   const pct = (n: number) => formatPercent(n, { sign: 'always' });
+  // The two figures (Price, Week gain) are like boxes side by side: ONE size for both values, the cents all or none, and their
+  // small lines fitted likewise (the number rule, numberFit.ts). Each figure's room is half the strip less the strip's padding and
+  // an NUMBER_GAP between the two; measured, so nothing shrinks on a guess.
+  const { fontScale } = useWindowDimensions();
+  const [stripWidth, setStripWidth] = useState<number | null>(null);
+  const figures = week ? 2 : 1;
+  const figureRoom = stripWidth === null ? null : (stripWidth - 2 * STRIP_PAD) / figures - (figures === 2 ? NUMBER_GAP : 0);
+  const priceText = formatMoney(price);
+  const priceSub = `${pct(todayPct)} today`;
+  const valueFit = fitAmounts({
+    texts: week && week.kind === 'figure' ? [priceText, week.value] : [priceText],
+    room: figureRoom, ownPt: ownSize(FIGURE_PT, fontScale, FIGURE_MAX_SCALE), face: 'ExtraBold',
+  });
+  const subTexts = week && week.kind === 'figure' && week.sub !== undefined ? [priceSub, week.sub] : [priceSub];
+  const subFit = fitAmounts({ texts: subTexts, room: figureRoom, ownPt: ownSize(SUB_PT, fontScale, CARD_TEXT_MAX_SCALE), face: 'Bold', dropCents: false });
   const ownerLabel = owner === 'you' ? 'Yours' : MONEY_COPY.ownedBy(owner.name);
 
   return (
@@ -145,12 +170,16 @@ export function PlayerCardBody(props: PlayerCardProps) {
 
       {/* 2. Two key figures: Price (and today) · Week gain. Two columns at every text size. */}
       {over ? null : (
-        <View style={[styles.strip, { backgroundColor: colors.inset }]}>
-          <Figure label="Price" value={formatMoney(price)} sub={`${pct(todayPct)} today`} subColor={colors[toneOf(todayPct)]} />
+        <View style={[styles.strip, { backgroundColor: colors.inset }]} onLayout={(e) => setStripWidth(e.nativeEvent.layout.width)}>
+          <Figure label="Price" value={priceText} sub={priceSub} valueFit={valueFit} valueIndex={0} subFit={subFit} subIndex={0} subColor={colors[toneOf(todayPct)]} />
           {/* Unknown: Schedule's dash in text2, no percent; VoiceOver says the label alone (as Schedule does). */}
           {week ? (
             <Figure label="Week gain"
               value={week.value}
+              valueFit={week.kind === 'figure' ? valueFit : undefined}
+              valueIndex={1}
+              subFit={week.kind === 'figure' ? subFit : undefined}
+              subIndex={1}
               valueColor={week.kind === 'figure' ? colors[week.tone] : colors.text2}
               sub={week.kind === 'figure' ? week.sub : undefined}
               subColor={week.kind === 'figure' ? colors[week.tone] : undefined}
@@ -209,12 +238,23 @@ export function PlayerCardBody(props: PlayerCardProps) {
   );
 }
 
-function Figure({ label, value, sub, valueColor, subColor, a11yLabel }: { label: string; value: string; sub?: string; valueColor?: string; subColor?: string; a11yLabel?: string }) {
+/** A figure's value and small line, drawn from the group's fit when it has one (index: its place in the group); the label and the
+ * VoiceOver reading keep the full amounts. */
+function Figure({ label, value, sub, valueColor, subColor, a11yLabel, valueFit, valueIndex, subFit, subIndex }: { label: string; value: string; sub?: string; valueColor?: string; subColor?: string; a11yLabel?: string; valueFit?: FitResult; valueIndex: number; subFit?: FitResult; subIndex: number }) {
+  const { fontScale } = useWindowDimensions();
+  const valueOwn = ownSize(FIGURE_PT, fontScale, FIGURE_MAX_SCALE);
+  const subOwn = ownSize(SUB_PT, fontScale, CARD_TEXT_MAX_SCALE);
   return (
     <View style={styles.figure} accessible accessibilityLabel={a11yLabel ?? `${label}, ${value}, ${sub ?? ''}`}>
       <CardLabel text={label} />
-      <Text variant="score.md" color={valueColor} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
-      {sub !== undefined ? <Text variant="caption" maxFontSizeMultiplier={CARD_TEXT_MAX_SCALE} color={subColor} style={styles.figureSub} numberOfLines={1}>{sub}</Text> : null}
+      {valueFit ? (
+        <Text variant="score.md" color={valueColor} numberOfLines={1} allowFontScaling={false} style={{ fontSize: valueFit.fontPt, lineHeight: Math.round(ownSize(FIGURE_LINE, fontScale, FIGURE_MAX_SCALE) * (valueFit.fontPt / valueOwn)) }}>{valueFit.texts[valueIndex]}</Text>
+      ) : (
+        <Text variant="score.md" color={valueColor} numberOfLines={1}>{value}</Text>
+      )}
+      {sub !== undefined ? (
+        <Text variant="caption" color={subColor} style={[styles.figureSub, subFit ? { fontSize: subFit.fontPt, lineHeight: Math.round(ownSize(SUB_LINE, fontScale, CARD_TEXT_MAX_SCALE) * (subFit.fontPt / subOwn)) } : null]} numberOfLines={1} allowFontScaling={subFit ? false : undefined} maxFontSizeMultiplier={subFit ? undefined : CARD_TEXT_MAX_SCALE}>{subFit ? subFit.texts[subIndex] : sub}</Text>
+      ) : null}
     </View>
   );
 }

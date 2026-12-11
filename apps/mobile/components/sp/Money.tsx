@@ -5,6 +5,7 @@ import { type, TypeVariant } from '@/constants/tokens';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney, MoneySign } from '@/components/sp/logic/money';
 import { fontScaleKey } from '@/components/sp/logic/remeasureKey';
+import { cappedTextProps } from '@/components/sp/logic/cappedType';
 
 // Stockpile — <Money> (§9A, "One design, two themes", 2026-09-29). SOURCE OF TRUTH: DESIGN_DIRECTION §9A / §2.
 // Non-negotiables: tabular-nums, never wraps, U+2212 minus before the
@@ -46,6 +47,10 @@ export function Money({
   const typeStyle = type[size as TypeVariant];
 
   const text = formatMoney(value, { sign, alignSign, compact });
+  // The size cap of the variant it draws (constants/tokens/type.ts maxScale: score.* 1.2-1.3x, hero/money 1.2x, display 1.6x):
+  // <Money> had none, so at the largest text sizes its amount outgrew the box it sat in (number fit, 2026-12-11). Past the cap
+  // it is an explicit size (cappedType.ts), the same as the sp Text primitive.
+  const capped = cappedTextProps(typeStyle, fontScale, typeStyle.maxScale);
 
   let textColor: string;
   if (!colorBySign) {
@@ -73,8 +78,12 @@ export function Money({
           letterSpacing: typeStyle.letterSpacing,
           color: textColor,
         },
+        capped.style,
       ]}
+      allowFontScaling={capped.allowFontScaling}
+      maxFontSizeMultiplier={capped.maxFontSizeMultiplier}
       numberOfLines={1}
+      ellipsizeMode="clip"
       adjustsFontSizeToFit
       minimumFontScale={minFontScale}
     >

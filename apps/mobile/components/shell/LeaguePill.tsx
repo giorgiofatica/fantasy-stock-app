@@ -102,9 +102,11 @@ const styles = StyleSheet.create({
   label: {
     flexShrink: 1,
   },
+  // 8pt (space[3]) of space either side of the "+18", measured from the glyphs (number fit, 2026-12-11); it never shrinks, the name does.
   badge: {
     borderRadius: radius.pill,
     paddingHorizontal: space[3],
+    flexShrink: 0,
   },
   badgeText: {
     fontVariant: ['tabular-nums'],

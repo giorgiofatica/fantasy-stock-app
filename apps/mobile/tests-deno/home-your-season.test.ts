@@ -8,7 +8,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { SOURCES } from './sourceManifest.generated.ts';
 import {
   anchorIndex, buildSeasonTiles, initialOffset, openingLayout, seasonStripShown, thisWeekNumber, tileHint, tileLabel, tileTargetsMatchup, tileWidth,
-  tileMinHeight, LABEL_MAX_SCALE, SCORE_MAX_SCALE, GLYPH_MAX_SCALE, ROW_LEAD, TILE_GAP, SCROLLED_LEAD, type SeasonMatchupRow, type SeasonTile, type SeasonWeeklyResult,
+  tileMinHeight, LABEL_MAX_SCALE, SCORE_MAX_SCALE, GLYPH_MAX_SCALE, ROW_LEAD, TILE_GAP, TILE_PAD, SCROLLED_LEAD, type SeasonMatchupRow, type SeasonTile, type SeasonWeeklyResult,
 } from '../lib/home/yourSeason.ts';
 import type { PhaseResult } from '../lib/home/homePhase.ts';
 import { type as typeTokens } from '../constants/tokens/type.ts';
@@ -168,19 +168,21 @@ Deno.test('rows that are not mine are ignored', () => {
 // ── Where the row opens ─────────────────────────────────────────────────────
 const pitchOf = (fs: number) => tileWidth(fs) + TILE_GAP;
 
-Deno.test('the row opens at 0 while it fits (weeks 1-6 at Large on a 390 or 402pt screen)', () => {
+Deno.test('the row opens at 0 while it fits (weeks 1-4 at Large on a 390 or 402pt screen; the tile is 72 wide since the number rule)', () => {
   for (const vw of [390, 402]) {
-    for (let n = 1; n <= 6; n++) assertEquals(initialOffset({ tileCount: 8, anchorIndex: n - 1, fontScale: 1, viewportWidth: vw }), 0, `week ${n} on ${vw}`);
+    for (let n = 1; n <= 4; n++) assertEquals(initialOffset({ tileCount: 8, anchorIndex: n - 1, fontScale: 1, viewportWidth: vw }), 0, `week ${n} on ${vw}`);
+    // Week 5 no longer fits at 72pt: the row scrolls to it.
+    assert(initialOffset({ tileCount: 8, anchorIndex: 4, fontScale: 1, viewportWidth: vw }) > 0, `week 5 on ${vw}`);
   }
 });
 
 Deno.test('the opening offset is whole tiles: a tile boundary parked at the 6pt lead, so no tile (or fragment of one) is cut at the left', () => {
   const lift = ROW_LEAD - SCROLLED_LEAD;
-  // Week 11 at Large on a 390pt screen: Wk 6 first (k = 5).
-  assertEquals(initialOffset({ tileCount: 14, anchorIndex: 10, fontScale: 1, viewportWidth: 390 }), 5 * pitchOf(1) + lift);
+  // Week 11 at Large on a 390pt screen: Wk 7 first (k = 6; five 72pt tiles fit, not six).
+  assertEquals(initialOffset({ tileCount: 14, anchorIndex: 10, fontScale: 1, viewportWidth: 390 }), 6 * pitchOf(1) + lift);
   // The playoff / eliminated shapes the gate found with a fragment: 8 tiles anchored on the last, 7 on the last.
-  assertEquals(initialOffset({ tileCount: 8, anchorIndex: 7, fontScale: 1, viewportWidth: 390 }), 2 * pitchOf(1) + lift);
-  assertEquals(initialOffset({ tileCount: 7, anchorIndex: 6, fontScale: 1, viewportWidth: 390 }), 1 * pitchOf(1) + lift);
+  assertEquals(initialOffset({ tileCount: 8, anchorIndex: 7, fontScale: 1, viewportWidth: 390 }), 3 * pitchOf(1) + lift);
+  assertEquals(initialOffset({ tileCount: 7, anchorIndex: 6, fontScale: 1, viewportWidth: 390 }), 2 * pitchOf(1) + lift);
   assertEquals(SCROLLED_LEAD, TILE_GAP); // the tile before the first one shown ends exactly at the screen's edge
 });
 
@@ -222,8 +224,8 @@ Deno.test('every opening, at every size and screen: a tile boundary, the anchor 
 Deno.test('the trailing padding is the 20pt gutter unless the opening needs more (an anchor at the end of the row)', () => {
   assertEquals(openingLayout({ tileCount: 14, anchorIndex: 10, fontScale: 1, viewportWidth: 390 }).trailing, ROW_LEAD);
   assertEquals(openingLayout({ tileCount: 8, anchorIndex: 2, fontScale: 1, viewportWidth: 390 }).trailing, ROW_LEAD);
-  // Seven tiles anchored on the last at Large: offset 74 + 390 = 464 is 30pt past the tiles' end (434), more than the gutter.
-  assertEquals(openingLayout({ tileCount: 7, anchorIndex: 6, fontScale: 1, viewportWidth: 390 }).trailing, 464 - 434);
+  // Five tiles anchored on the last at Large: offset 92 + 390 = 482 is 78pt past the tiles' end (404), more than the gutter.
+  assertEquals(openingLayout({ tileCount: 5, anchorIndex: 4, fontScale: 1, viewportWidth: 390 }).trailing, 482 - 404);
   assertEquals(openingLayout({ tileCount: 0, anchorIndex: -1, fontScale: 1, viewportWidth: 390 }), { offset: 0, trailing: ROW_LEAD });
 });
 
@@ -233,14 +235,15 @@ Deno.test('the anchor is this week, else the last drawn tile', () => {
   assertEquals(anchorIndex([t[0], { kind: 'played', week: 2, result: 'L', gain: -1 }]), 1);
 });
 
-Deno.test('tile size: 54 x 76 at Large; width and height scale with text size up to 2.1x, no further', () => {
-  assertEquals([tileWidth(1), tileMinHeight(1)], [54, 76]);
-  assertEquals(tileWidth(2), 108);
-  assertEquals(tileWidth(3.1), 54 * 2.1);
+Deno.test('tile size: 72 x 76 at Large (54 before the number rule: 8pt of padding a side keeps 56pt for the letters); width and height scale with text size up to 2.1x, no further', () => {
+  assertEquals([tileWidth(1), tileMinHeight(1)], [72, 76]);
+  assertEquals(tileWidth(2), 144);
+  assertEquals(tileWidth(3.1), 72 * 2.1);
   assertEquals(tileWidth(3.1), tileWidth(5));
   assertEquals(tileMinHeight(3.1), 76 * 2.1);
-  assertEquals(tileWidth(0.8), 54); // never smaller than Large
-  assert(tileWidth(NaN) === 54);
+  assertEquals(tileWidth(0.8), 72); // never smaller than Large
+  assert(tileWidth(NaN) === 72);
+  assertEquals(TILE_PAD, 8); // the rule: 8pt from the box's edge to the letters (was 2)
 });
 
 // ── Taps ────────────────────────────────────────────────────────────────────
@@ -281,9 +284,15 @@ Deno.test('the component: keyed by the font scale, a header + button title, a on
   assert(src.includes('<View key={fontScaleKey(fontScale)} style={styles.root} testID="your-season">'));
   assert(src.includes('accessibilityLabel={YOUR_SEASON_TITLE}') && src.includes('accessibilityHint={OPENS_SCHEDULE_HINT}'));
   assert(src.includes('<View accessibilityRole="header">'));
-  assert(src.includes('numberOfLines={1}\n          adjustsFontSizeToFit\n          minimumFontScale={SCORE_MIN_FONT_SCALE}'));
+  // The score is FITTED by the number rule (seasonScoreFit: one size for the strip, cents all or none), an explicit size with font
+  // scaling off, one line, no shrink-to-fit by iOS and no keepMoney (a single line never breaks).
+  const score = src.slice(src.indexOf('variant="score.sm"'), src.indexOf('variant="score.sm"') + 700);
+  assert(score.includes('allowFontScaling={false}') && score.includes('numberOfLines={1}') && !score.includes('adjustsFontSizeToFit'));
+  assert(score.includes('style={[styles.score, { fontSize: scorePt,'));
+  assert(src.includes('seasonScoreFit(playedGains, fontScale)'));
+  assert(src.includes('paddingHorizontal: TILE_PAD,'));
   assert(src.includes('maxFontSizeMultiplier={GLYPH_MAX_SCALE}'));
-  assert(src.includes('keepMoney(formatMoney(tile.gain, { sign: \'always\' }))'));
+  assert(!src.includes('keepMoney('));
   assert(src.includes('contentOffset={{ x: offset, y: 0 }}'));
   assert(src.includes('showsHorizontalScrollIndicator={false}'));
   assert(!src.includes('pagingEnabled') && !src.includes('snapTo'));
@@ -364,6 +373,6 @@ Deno.test('inside a tile the label never outranks the value: "Wk N" and "Live" c
   assertEquals(SCORE_MAX_SCALE, LABEL_MAX_SCALE);
   assert(SCORE_MAX_SCALE >= LABEL_MAX_SCALE && SCORE_MAX_SCALE < GLYPH_MAX_SCALE);
   assert(pure.includes('export const SCORE_MAX_SCALE = LABEL_MAX_SCALE;'));
-  const score = src.slice(src.indexOf('variant="score.sm"'), src.indexOf('variant="score.sm"') + 400);
-  assert(score.includes('maxFontSizeMultiplier={SCORE_MAX_SCALE}') && score.includes('adjustsFontSizeToFit') && score.includes('minimumFontScale={SCORE_MIN_FONT_SCALE}'));
+  // The score is capped at SCORE_MAX_SCALE where its OWN size is computed (seasonScoreFit: ownSize(SCORE_PT, fontScale, SCORE_MAX_SCALE)).
+  assert(pure.includes('ownPt: ownSize(SCORE_PT, fontScale, SCORE_MAX_SCALE),'));
 });

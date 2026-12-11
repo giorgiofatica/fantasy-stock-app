@@ -95,9 +95,9 @@ Deno.test('wiring: the raw RN Texts outside the primitive (PhaseChip, ScoreDigit
   assertEquals(chip.includes('maxFontSizeMultiplier={tagStyle.maxScale}'), false);
 
   assert(digits.includes('const capped = cappedTextProps(typeStyle, fontScale, typeStyle.maxScale);'));
-  assert(digits.includes('fontSize={capped.style?.fontSize ?? typeStyle.fontSize}'));
-  assert(digits.includes('lineHeight={capped.style?.lineHeight ?? typeStyle.lineHeight}'));
-  assert(digits.includes('allowFontScaling={capped.allowFontScaling}'));
+  assert(digits.includes('fontSize={fit?.fontPt ?? capped.style?.fontSize ?? typeStyle.fontSize}'), 'the number rule\'s fitted size wins, else the capped one');
+  assert(digits.includes('lineHeight={fit?.lineHeight ?? capped.style?.lineHeight ?? typeStyle.lineHeight}'));
+  assert(digits.includes('allowFontScaling={fit ? false : capped.allowFontScaling}'));
   assert(digits.includes('allowFontScaling={allowFontScaling}'));
   assertEquals(digits.includes('maxFontSizeMultiplier={typeStyle.maxScale}'), false);
 });
@@ -109,6 +109,8 @@ Deno.test('inventory: no raw react-native Text sets a cap outside the files that
   const rawRN = /import\s*\{[^}]*\bText as RNText\b[^}]*\}\s*from 'react-native'|import\s*\{[^}]*\bText\b[^}]*\}\s*from 'react-native'/;
   const allowed = new Set([
     'components/sp/Text.tsx',
+    // <Money>'s size cap (number fit, 2026-12-11): the same explicit size past the cap.
+    'components/sp/Money.tsx',
     'components/home/RollingMoney.tsx',
     'components/sp/PhaseChip.tsx',
     'components/sp/game/ScoreDigits.tsx',

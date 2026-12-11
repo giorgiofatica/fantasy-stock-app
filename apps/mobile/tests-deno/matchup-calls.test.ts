@@ -150,8 +150,10 @@ Deno.test('XL: a stacked roster number is fitted by measurement (fitScale, floor
   assertEquals(fitScale(null, 200), 1, 'unmeasured: full size, never a guess');
   assertEquals(fitScale(50, 400), 0.7, 'never under the floor (17 × 1.3 × 0.7 ≥ 11)');
   const src = SOURCES['components/sp/gn/RosterRow.tsx'];
-  assert(src.includes('const stackedScale = fitScale(numWidth, estimateMoneyWidth(gainText, SCORE_MD_PT * Math.min(fontScale, SCORE_MD_MAX)));'));
-  assert(src.includes('style={[{ fontSize: SCORE_MD_PT * stackedScale }, mirror ? styles.textEnd : null]}'));
+  // The roster half's gain now goes through the number rule (numberFit.ts): the real glyph widths, one explicit size, the cents drop.
+  assert(src.includes('const gainFit = fitAmounts({ texts: [gainText], room: numRoom,'));
+  assert(src.includes('style={[{ fontSize: gainFit.fontPt,'));
+  assert(!src.includes('fitScale('), 'the estimate-based fit is gone from the roster row');
 });
 
 Deno.test('a 1-point season line: the dot at the RIGHT end (now), the scale centred on the dashed base', () => {
@@ -176,7 +178,7 @@ Deno.test('names: one line beside the avatar while it fits at 75%, else the stac
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes('export const NAME_STACKED_MAX_SCALE = 1.3;'));
   assert(sb.includes('maxFontSizeMultiplier={nameCap}'));
-  assert(sb.includes('const nameCap = scoreboardNameCap({\n    stacked,'), 'the Scoreboard passes its real stacked state');
+  assert(sb.includes('const nameCap = scoreboardNameCap({') && sb.includes('stacked, totalText: printed'), 'the Scoreboard passes its real stacked state');
   const args = { totalText: '+$1,233,153.00', totalPt: 32 * 1.2, innerWidth: 143, namePt: 15 };
   assertEquals(scoreboardNameCap({ ...args, stacked: false }), 1.6, 'beside the avatar: the name ceiling');
   assert(scoreboardNameCap({ ...args, stacked: true }) < 1.3, 'stacked: held under the total');

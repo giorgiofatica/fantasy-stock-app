@@ -1,5 +1,6 @@
 // lib/weekStatus.ts
 
+import { formatMoney } from '../components/sp/logic/money';
 import { resolveWeekWindow, type MarketCalendarSession } from './time/marketWeek';
 
 interface HolidayInfo {
@@ -171,7 +172,7 @@ export function formatSeasonStartShort(league: League | null, marketCalendar: Ma
   return start ? formatShortMonthDay(start) : 'Soon';
 }
 
-/** "+$1.23" / "-$3,000.00" / "$0.00" — the one signed-money formatter for
+/** "+$1.23" / "−$3,000.00" (U+2212) / "$0.00" — the one signed-money formatter for
  * every gain/loss figure in the app. Before this, each screen built the sign
  * and the `$` separately (`{x >= 0 ? '+' : ''}${formatCurrency(x)}`), and
  * `formatCurrency`'s own `toLocaleString` already prints a leading `-` for a
@@ -189,14 +190,10 @@ export function formatSeasonStartShort(league: League | null, marketCalendar: Ma
  * that rounds to exactly zero (e.g. -0.005, which is -0.4999...994 once
  * doubles round it) comes out as an unsigned "$0.00", not "-$0.01". */
 export function formatSignedCurrency(value: number): string {
-  const cents = Math.round(value * 100);
-  const magnitude = (Math.abs(cents) / 100).toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-  if (cents > 0) return `+$${magnitude}`;
-  if (cents < 0) return `-$${magnitude}`;
-  return `$${magnitude}`;
+  // Rounded to whole cents HERE (Math.round's ties go toward +Infinity, which lineupLedger's scoreCents relies on), then
+  // printed by formatMoney, the one money formatter: a loss wears the app's real minus (U+2212), never an ASCII hyphen (number
+  // fit, 2026-12-11). Re-rounding an amount already in whole cents cannot move it.
+  return formatMoney(Math.round(value * 100) / 100, { sign: 'always' });
 }
 
 /** Whether the server would accept a trade for a league in this phase.

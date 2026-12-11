@@ -12,6 +12,7 @@ import { keepMoney, keepOutcomeLine } from '@/lib/game/keepDots';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
+import { scoreboardTotalsFit, HALF_PAD, TOTAL_PT, TOTAL_MAX_SCALE } from '@/components/sp/logic/scoreboardFit';
 import { NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, nameBesideAvatar, scoreboardNameCap, scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { SEASON_TILE_UNSCORED } from '@/lib/home/homeCopy';
@@ -92,12 +93,11 @@ const NAME_MAX_SCALE = 1.6;
 /** Stacked (the name under its avatar, the total under it at XL): the name caps at 1.3× so a
  * total is never smaller than its own name (the W4 delta gate). */
 export const NAME_STACKED_MAX_SCALE = 1.3;
-/** The totals: score.xl 32pt (compact score.lg 28pt), both capped at 1.2× (tokens/type.ts). */
-const TOTAL_PT = { hero: 32, compact: 28 } as const;
-const TOTAL_MAX_SCALE = 1.2;
+// The totals (score.xl 32pt, compact score.lg 28pt, capped at 1.2×) are fitted by the number rule as ONE group
+// (components/sp/logic/scoreboardFit.ts): the same size, the widest one's; own size, then 80%, then the cents drop; a near tie
+// keeps them. The size is explicit (never iOS's shrink-to-fit).
 /** The name's size per variant (body 15, callout 13), the half's padding and the who gap. */
 const NAME_PT = { hero: 15, compact: 13 } as const;
-const HALF_PAD = space[5];
 const WHO_GAP = space[3];
 /** The leads-by line under the card. */
 export const LINE_MAX_SCALE = 1.3;
@@ -115,10 +115,21 @@ export function Scoreboard({ you, opponent, final = false, size = 'hero', mine =
   // The chevron's column: drawn when the game opens, kept empty when asked (chevronGutter).
   const trailing = !!openGame || chevronGutter;
   const halfWidth = (cardWidth - (trailing ? GAME_CHEVRON_W : 0)) / 2;
+  const { fontScale } = useWindowDimensions();
   // A side the server recorded as holding no stocks: its total is the dash, and VoiceOver reads the
   // name alone (the line says "had no stocks"), never "$0.00" (finalLine's noStocks).
   const noStocks = { you: !bye && !unscored && !!model?.noStocks?.you, opp: !bye && !unscored && !!model?.noStocks?.opp };
   const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean) => `${name}${isYou ? ', you' : ''}${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}.`;
+  // The two totals, ONE group: a dash (never posted, or no stocks) is no amount and leaves the group.
+  const totalsFit = scoreboardTotalsFit({
+    size,
+    fontScale,
+    halfWidth,
+    sides: [
+      unscored || noStocks.you ? null : formatMoney(you.gain, { sign: 'always' }),
+      bye || !opponent || unscored || noStocks.opp ? null : formatMoney(opponent.gain, { sign: 'always' }),
+    ],
+  });
   const label = unscored
     ? `${you.name}${mine ? ', you' : ''}. ${opponent?.name ?? ''}.`
     : bye
@@ -129,13 +140,13 @@ export function Scoreboard({ you, opponent, final = false, size = 'hero', mine =
     <View style={styles.wrap}>
       <GameBox open={openGame} label={label}>
         <Card style={styles.card} accessible={!interactive && !openGame} accessibilityLabel={interactive || openGame ? undefined : label} onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)}>
-          <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} />
+          <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} total={{ text: totalsFit.texts[0], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight }} />
           {bye || !opponent ? (
             <View style={[styles.half, styles.byeHalf]} testID="scoreboard-bye">
               <Text variant="callout" color={colors.text2} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.byeLabel}>{bye?.label ?? ''}</Text>
             </View>
           ) : (
-            <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} />
+            <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} total={{ text: totalsFit.texts[1], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight }} />
           )}
           {openGame ? (
             <View style={styles.gameChevron}>
@@ -177,7 +188,10 @@ function HalfBox({ open, label, style, testID, children }: { open?: ScoreboardOp
   );
 }
 
-function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean }) {
+/** A half's total as the group fitted it (number fit): its text (null: the dash), and the ONE size both halves share. */
+interface HalfTotal { text: string | null; fontPt: number; lineHeight: number }
+
+function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false, total }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean; total: HalfTotal }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const you = side === 'you';
@@ -193,8 +207,11 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
   // No figure (never posted, or recorded as holding no stocks): the season tile's dash in text2.
   const dashed = unscored || noStocks;
   const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });
+  // What is PRINTED: the fitted form (whole dollars when the group dropped its cents); the label above keeps the full amount.
+  const printed = dashed ? SEASON_TILE_UNSCORED : total.text ?? totalText;
   const nameCap = scoreboardNameCap({
-    stacked, totalText, totalPt: TOTAL_PT[size] * Math.min(fontScale, TOTAL_MAX_SCALE), innerWidth: halfWidth - 2 * HALF_PAD, namePt: NAME_PT[size],
+    // The name follows the total's FITTED size (already exact, so no further estimate: an infinite room).
+    stacked, totalText: printed, totalPt: dashed ? TOTAL_PT[size] * Math.min(fontScale, TOTAL_MAX_SCALE) : total.fontPt, innerWidth: dashed ? halfWidth - 2 * HALF_PAD : Number.POSITIVE_INFINITY, namePt: NAME_PT[size],
   });
   return (
     <HalfBox
@@ -223,8 +240,15 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
           {team.name}
         </Text>
       </View>
-      <Text variant={size === 'compact' ? 'score.lg' : 'score.xl'} adjustsFontSizeToFit minimumFontScale={0.6} color={dashed ? colors.text2 : undefined} style={mirror ? styles.right : null}>
-        {totalText}
+      <Text
+        variant={size === 'compact' ? 'score.lg' : 'score.xl'}
+        color={dashed ? colors.text2 : undefined}
+        // The fitted size is explicit and already holds the text scale and the cap; one line, clipped never "…".
+        style={[mirror ? styles.right : null, dashed ? null : { fontSize: total.fontPt, lineHeight: total.lineHeight }]}
+        allowFontScaling={dashed ? undefined : false}
+        numberOfLines={1}
+      >
+        {printed}
       </Text>
     </HalfBox>
   );

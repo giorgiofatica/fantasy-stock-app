@@ -42,6 +42,8 @@ interface DigitColumnProps {
   leadChangeSpring: WithSpringConfig;
   allowFontScaling: boolean;
   maxFontSizeMultiplier?: number;
+  /** The size is the number rule's fitted one: no per-digit shrink-to-fit. */
+  fitted?: boolean;
 }
 
 function DigitColumn({
@@ -58,6 +60,7 @@ function DigitColumn({
   leadChangeSpring,
   allowFontScaling,
   maxFontSizeMultiplier,
+  fitted = false,
 }: DigitColumnProps) {
   const progress = useSharedValue(entry.changed ? 0 : 1);
 
@@ -105,7 +108,7 @@ function DigitColumn({
         // below 0.6x) rather than letting it overflow -- once the column
         // above actually has a bounded width to measure against.
         numberOfLines={1}
-        adjustsFontSizeToFit
+        adjustsFontSizeToFit={!fitted}
         minimumFontScale={0.6}
       >
         {entry.char}
@@ -121,9 +124,13 @@ export interface ScoreDigitsProps {
   /** Game-only "score slam" overshoot for a lead-change moment (§9: lively
    * is importable only from game components — this is that import site). */
   slam?: boolean;
+  /** The size the number-fit rule chose for this amount's GROUP (components/sp/logic/numberFit.ts), in points, with its line height:
+   * explicit, it already holds the text scale and the cap, so font scaling is off and no per-digit shrink-to-fit runs (each digit
+   * fitting on its own never fits the total as a whole). Absent: the variant's own capped size, as before. */
+  fit?: { fontPt: number; lineHeight: number };
 }
 
-export function ScoreDigits({ text, variant = 'score.md', color: colorProp, slam = false }: ScoreDigitsProps) {
+export function ScoreDigits({ text, variant = 'score.md', color: colorProp, slam = false, fit }: ScoreDigitsProps) {
   const { colors } = useTheme();
   const prevTextRef = useRef(text);
   const diff = digitDiff(prevTextRef.current, text);
@@ -150,8 +157,8 @@ export function ScoreDigits({ text, variant = 'score.md', color: colorProp, slam
           key={`${index}-${diff.length}-${remountKey}`}
           entry={entry}
           fontFamily={typeStyle.fontFamily}
-          fontSize={capped.style?.fontSize ?? typeStyle.fontSize}
-          lineHeight={capped.style?.lineHeight ?? typeStyle.lineHeight}
+          fontSize={fit?.fontPt ?? capped.style?.fontSize ?? typeStyle.fontSize}
+          lineHeight={fit?.lineHeight ?? capped.style?.lineHeight ?? typeStyle.lineHeight}
           textColor={textColor}
           reduced={reduced}
           duration={duration.base}
@@ -159,8 +166,9 @@ export function ScoreDigits({ text, variant = 'score.md', color: colorProp, slam
           withTiming={withTiming}
           slam={slam}
           leadChangeSpring={leadChangeSpring}
-          allowFontScaling={capped.allowFontScaling}
-          maxFontSizeMultiplier={capped.maxFontSizeMultiplier}
+          allowFontScaling={fit ? false : capped.allowFontScaling}
+          maxFontSizeMultiplier={fit ? undefined : capped.maxFontSizeMultiplier}
+          fitted={fit !== undefined}
         />
       ))}
     </Animated.View>

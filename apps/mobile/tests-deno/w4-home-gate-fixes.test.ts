@@ -123,7 +123,7 @@ Deno.test('This week at XL: "vs {name}" stacks under its avatar on ONE line, shr
   assertEquals(stackedNameCap({ totalText: '+$1,233,153,000.00', totalPt: 33.6, innerWidth: 60, namePt: 13 }), 1);
   const card = SOURCES['components/home/ThisWeekCard.tsx'];
   assert(card.includes('const oppStacked = halvesWidth > 0 && !nameBesideAvatar(oppLabel, besideRoom, NAME_PT * fontScale);'));
-  assert(card.includes('const oppNameCap = stackedNameCap({ totalText: oppText, totalPt: SCORE_PT * Math.min(fontScale, SCORE_MAX_SCALE), innerWidth: halfInner, namePt: NAME_PT });'));
+  assert(card.includes('const oppNameCap = stackedNameCap({ totalText: oppShown, totalPt: totalsFit.fontPt, innerWidth: Number.POSITIVE_INFINITY, namePt: NAME_PT });'));
   assert(card.includes('numberOfLines={1} adjustsFontSizeToFit minimumFontScale={NAME_MIN_SCALE} maxFontSizeMultiplier={oppNameCap}'));
   assert(card.includes('oppStacked ? styles.whoStackedMirror : styles.whoMirror'));
   assert(card.includes('const oppLabel = vsOpponentLabel(opponentName);')); // "vs" kept

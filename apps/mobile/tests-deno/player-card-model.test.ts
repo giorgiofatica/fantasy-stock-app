@@ -371,9 +371,9 @@ Deno.test('XL: the card keeps its TWO figure columns at every size and caps its 
   assert(sb.includes('maxFontSizeMultiplier={LINE_MAX_SCALE}') && sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the leads-by line stays under the totals');
   const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);
   assert((row.match(/maxFontSizeMultiplier=\{ROW_TEXT_MAX_SCALE\}/g) ?? []).length >= 2, 'ticker and company capped');
-  assert(row.includes('maxFontSizeMultiplier={PCT_MAX_SCALE}') && row.includes('const PCT_MAX_SCALE = 1.3;'), 'the percent never outgrows the gain');
+  assert(row.includes('ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE)') && row.includes('const PCT_MAX_SCALE = 1.3;'), 'the percent never outgrows the gain (its size is capped, then fitted)');
   assert(row.includes('stacked ? [styles.numStacked, mirror ? styles.alignEnd : styles.alignStart]'), 'stacked numbers on the outer edge, no 64% cap');
   // The unpriced note is gone from Matchup (an unknown total counts nothing at cost: the "–" says it).
   assert(!SOURCES['app/(tabs)/matchup.tsx'].includes('{note}') && !SOURCES['app/(tabs)/matchup.tsx'].includes('unpricedNote'), 'no at-cost note on Matchup');
-  assert(row.includes('minimumFontScale={0.7}') && 17 * 0.7 >= 11, 'a seven-figure week shrinks, never under 11pt');
+  assert(row.includes('const gainFit = fitAmounts(') && !row.includes('minimumFontScale'), 'a seven-figure week is fitted by the number rule (80%, floor 11pt, then whole dollars), never iOS\'s shrink');
 });

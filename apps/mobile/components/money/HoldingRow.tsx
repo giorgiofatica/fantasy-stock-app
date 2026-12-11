@@ -8,7 +8,8 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { PressableScale } from '@/components/sp/PressableScale';
 import { CategoryPill, ROW_PILL_MAX_SCALE } from '@/components/sp/gn/CategoryPill';
 import type { Category } from '@/components/sp/logic/gameNight';
-import { VALUE_PT, valueScale } from '@/components/sp/logic/holdingFit';
+import { TRAIL_SHARE, VALUE_LINE, VALUE_MAX_SCALE, VALUE_PT } from '@/components/sp/logic/holdingFit';
+import { fitAmounts, ownSize } from '@/components/sp/logic/numberFit';
 import { TickerBadge } from '@/components/sp/gn/TickerBadge';
 import { keepShares } from '@/lib/game/keepDots';
 import type { HoldingRow as HoldingRowData } from '@/lib/money/portfolioView';
@@ -24,6 +25,9 @@ import type { HoldingRow as HoldingRowData } from '@/lib/money/portfolioView';
 /** The row's small text never outgrows the ticker beside it, nor the value: 1.3× at most. */
 export const ROW_TEXT_MAX_SCALE = 1.3;
 const NBSP = '\u00a0';
+/** Today's percent: caption 12pt / 16 (the row's 1.3x cap). */
+const TODAY_PT = 12;
+const TODAY_LINE = 16;
 // The disc's ticker (<TickerBadge>, pick A: no floor) and the value (floor 0.75) are fitted by a MEASURED scale
 // (components/sp/logic/holdingFit), never by iOS's adjustsFontSizeToFit: on a frame not yet laid out it
 // shrank the first row's two texts to ~40% at AX5 (the finished manager portfolio, DL gate 2026-11-18).
@@ -44,6 +48,14 @@ export const HoldingRow = forwardRef<View, HoldingRowProps>(function HoldingRow(
   const [rowWidth, setRowWidth] = useState<number | null>(null);
   const tone = row.todayTone ? colors[row.todayTone] : colors.text2;
   const pillText = pill && 'slot' in pill ? pill.slot : null;
+  // The value and today's percent are FITTED by the number rule (numberFit.ts), from the real glyph widths and the trail's measured
+  // room (45% of the row): own size, then 80% (never under 11pt), then the cents drop (a percent only shrinks). An explicit size,
+  // never iOS's adjustsFontSizeToFit, and the percent no longer wraps. Unmeasured, both stay at their own size.
+  const trailRoom = rowWidth === null ? null : rowWidth * TRAIL_SHARE;
+  const valueOwn = ownSize(VALUE_PT, fontScale, VALUE_MAX_SCALE);
+  const valueFit = fitAmounts({ texts: [row.valueText], room: trailRoom, ownPt: valueOwn, face: 'ExtraBold' });
+  const todayOwn = ownSize(TODAY_PT, fontScale, ROW_TEXT_MAX_SCALE);
+  const todayFit = fitAmounts({ texts: [row.todayText ?? ''], room: trailRoom, ownPt: todayOwn, face: 'Bold', dropCents: false });
   const label = `${row.symbol}, ${row.name}, ${row.quantityText} shares, ${row.valueText}${row.todayText ? `, ${row.todayText} today` : ''}`;
   const inner = (
     <>
@@ -70,9 +82,9 @@ export const HoldingRow = forwardRef<View, HoldingRowProps>(function HoldingRow(
       </View>
       <View style={styles.trail}>
         {/* A money number: 700 (800 is for game numbers, §9C rule 5). */}
-        <Text variant="score.sm" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={1} style={[styles.money, { fontSize: VALUE_PT * valueScale(rowWidth, row.valueText, fontScale) }]}>{row.valueText}</Text>
+        <Text variant="score.sm" allowFontScaling={false} numberOfLines={1} style={[styles.money, { fontSize: valueFit.fontPt, lineHeight: Math.round(ownSize(VALUE_LINE, fontScale, VALUE_MAX_SCALE) * (valueFit.fontPt / valueOwn)) }]}>{valueFit.texts[0]}</Text>
         {row.todayText ? (
-          <Text variant="caption" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} color={tone} style={[styles.bold, styles.tabular]}>{row.todayText}</Text>
+          <Text variant="caption" allowFontScaling={false} numberOfLines={1} color={tone} style={[styles.bold, styles.tabular, { fontSize: todayFit.fontPt, lineHeight: Math.round(ownSize(TODAY_LINE, fontScale, ROW_TEXT_MAX_SCALE) * (todayFit.fontPt / todayOwn)) }]}>{todayFit.texts[0]}</Text>
         ) : null}
       </View>
     </>

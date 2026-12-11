@@ -46,7 +46,7 @@ Deno.test('the portfolio view and the stock sheet take their pair from formatGai
   const view = src('lib/money/portfolioView.ts');
   assertEquals((view.match(/formatGainPair\(/g) ?? []).length, 2, 'since the draft and today');
   assert(view.includes('gainText = pair.text;') && view.includes('todayText = pair.text;'));
-  assert(src('components/money/StockSheetBody.tsx').includes('value={formatGainPair(position.gain, position.gainPct).text}'));
+  assert(src('components/money/StockSheetBody.tsx').includes('const pair = formatGainPair(position.gain, position.gainPct);'));
 });
 
 // ── Guard 1: no dot between a dollar gain and its percent ───────────────────
