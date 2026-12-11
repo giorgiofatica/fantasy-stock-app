@@ -18,7 +18,7 @@ league", Giorgio picked B on board #call-season-step, 2026-11-10; the limit line
   consecutive screenshots match. The Season values come from the DEV-only knob
   `EXPO_PUBLIC_CREATE_SEASON=<managers>,<weeks>,<playoff teams>` (`lib/shell/captureKnobs.ts`, read only in
   `captureDev.ts`, pinned by `tests-deno/season-step.test.ts`).
-- Sizes: **L** = `large`, **AX5** = `accessibility-extra-extra-extra-large` (Giorgio's phone). `-end-` = scrolled to the
+- Sizes: **L** = `large`, **AX5** = `accessibility-extra-extra-extra-large` (Giorgio's phone was at AX5 as of 11-02; his 12-10 recording measured at L). `-end-` = scrolled to the
   end of the page by `EXPO_PUBLIC_SHELL_SCROLL_END=1`.
 - File names: `season-<state>-17-<l|ax5>-<light|dark>.png`.
 
