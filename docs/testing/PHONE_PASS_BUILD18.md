@@ -110,22 +110,26 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
   owns: "Owned by {name}". Cancel.
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "search works, all four showed up". That covers the placeholder and Cancel, the no-match pair, "You own this" and "Owned by {name}". No recording seen for this step.)*
-- [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
+- [x] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
-- [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "top movers works, shows today's changes". No recording seen for this step.)*
+- [x] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
   Tap "Watching". Right: both are there, each with one status line and a price. Tap one star
   again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
   watch it here."
-- [ ] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "both showed up and removing them worked". No recording seen for this step.)*
+- [x] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
   shows a "Final" chip and "Value", not "Value · today"; Matchup shows the season's weeks with
   "My matchup" and "All matchups", and tapping a week opens it with one line saying why it was
-  won, for example "{name} won by $X"; on Stocks no row has a "+", each ends in an arrow.
+  won, for example "{name} won by $X" (a week scored before the outcome-reason column existed shows a line only when it is provably true, a dollar win or "Dead even"; an empty-roster win in such a week shows only the withheld line "Stock-by-stock results aren't available for this week."); on Stocks no row has a "+", each ends in an arrow.
   Switch back to the season league. Tick as **unreachable** if you have no finished league.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:47 London recording (35 seconds; a finished test league): Portfolio shows the "Final" chip and "Value"; Matchup lists the season's weeks (SF, Wk 6 down to 1) with My matchup and All matchups, and All matchups shows "won by $…" lines and "Dead even"; Stocks has no "+" and each row ends in an arrow and a star. One part read differently: he opened Wk 5, an empty-roster win, and the card showed NO why-line, only "Stock-by-stock results aren't available for this week." The Orchestrator: that is by design in build 18, because `outcomeLine.ts` keeps the earlier rule for weeks scored before the `outcome_reason` column (migration `20261208000000`) and shows a line only when it is provably true; this league was scored before then. Not a defect. I read the file's header on `main` and it says the same. Recorder: the step text above was amended to say so.)*
 
 ## Part B · League D, a new league, any time
 
-- [ ] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
+- [x] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
   is on. (Steps 21 and 35 need it.)
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "notifications are on". No recording or screenshot seen for this step.)*
 - [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
   **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
   in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
