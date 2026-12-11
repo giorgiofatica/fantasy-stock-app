@@ -113,10 +113,11 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 - [x] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "top movers works, shows today's changes". No recording seen for this step.)*
-- [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
+- [x] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
   Tap "Watching". Right: both are there, each with one status line and a price. Tap one star
   again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
   watch it here."
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "both showed up and removing them worked". No recording seen for this step.)*
 - [ ] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
   shows a "Final" chip and "Value", not "Value · today"; Matchup shows the season's weeks with
   "My matchup" and "All matchups", and tapping a week opens it with one line saying why it was
