@@ -2059,6 +2059,19 @@ building anything, and don't reopen a rule without him.
     - **C:** search is the first icon in the row of category chips; tapping it swaps that
       row for a search field with Cancel and shows a plain list of results. D (a search
       field always visible above the chips) was not picked.
+    - **The search field has a way to clear what was typed** (2026-12-11, on build 18's
+      Stocks search, step 11 of the phone pass; typed in the Orchestrator's chat, relayed
+      to the Planner and checked against that chat's transcript): "search works, all four
+      showed up. one thing to add, in the search bar there should be a way to clear the
+      text. right now i have to manually hit the backspace on my keyboard."
+      - Ruled: a search field with text in it can be emptied in one tap.
+      - A reading, the Orchestrator's and the Planner's, his to overrule: it is the small
+        × inside the field's right end, as iOS draws it, shown only while the field has
+        text. No new words. "Cancel" stays and still leaves search.
+      - A reading on scope, his to overrule: all three search fields get it. The app has
+        three, built two ways: the Stocks search he was using (its own field in
+        `components/stocks/StocksScreen.tsx`), and the draft room's and the draft queue's
+        (both `components/SymbolSearchField.tsx`).
     - A row, as drawn: the stock's logo, ticker, "name · category", and its price. The chips
       are "All" then our categories, scrolling sideways; a chip filters the list.
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
