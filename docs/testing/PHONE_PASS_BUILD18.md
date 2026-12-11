@@ -6,7 +6,7 @@ first time here**: the whole Stocks tab, the watchlist, Top movers, claims, the 
 crests, your own invite code, local time, the hours work, the new intro cards and "Open Mail".
 
 Drafted by the Planner from the code at `f1f11424`. The words in quotes are the app's own,
-read from the code. Nothing here has been run on a phone yet. Kept with placeholders: the
+read from the code. Nothing here had been run on a phone when it was drafted. [Recorder, 2026-12-11: progress is ticked below from the Orchestrator's reports; step 1 passed.] Kept with placeholders: the
 throwaway email as `you+t5@gmail.com`, no invite codes, no names.
 
 **How this list works**
@@ -51,13 +51,14 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 
 ## Part A · your account, any time
 
-- [ ] **Step 1. Install build 18 over the old one.** In TestFlight, update to 1.3.0 (18).
+- [x] **Step 1. Install build 18 over the old one.** In TestFlight, update to 1.3.0 (18).
   **Don't delete the app.** Open it. Right: TestFlight shows 1.3.0 (18); you are still signed
-  in; no intro cards.
+  in; no intro cards. *(Passed, reported 2026-12-11 by the Orchestrator.)*
 - [ ] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
   seconds a sheet opens by itself and a crest turns over: "Rookie", "You made your account."
   Close it. Force-quit and reopen. Right: it does not open again. (An account that existed
   before crests gets this one reveal and no others.)
+  *(Reported 2026-12-11, the Orchestrator: the sheet opened by itself on first open. The force-quit half is still open, so the box stays unticked.)*
 - [ ] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
   Right, on Profile: the row reads "N of 20" with a small crest beside it. Right, on the
   screen: a large crest with "Wearing" under it; the headings "Standard", "Firsts",

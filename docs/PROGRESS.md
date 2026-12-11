@@ -23,6 +23,26 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-11
+
+**Shipped**
+- Nothing to prod and no new build. The newest iOS build is still 1.3.0 (18) (`eas build:list`).
+
+**Merged, not confirmed live**
+- #724 and #726 (app, in NO build): the walkthrough cards as one fixed square with every page filled, and the "i" pop-ups as one page. Whether they ship as build 19 or over the air is Giorgio's call. #723 (rules) and #725 (design boards): docs only.
+
+**Decided** (`PRODUCT_RULES.md`)
+- The "i" pop-ups beside a choice are one page (pick A, 12-10).
+
+**Phone pass (the Orchestrator's account)**
+- Step 1 passed (build 18 over 17, still signed in, no intro cards). Step 2 is half seen: the Rookie crest opened by itself; the force-quit half is still open.
+
+**Waiting on Giorgio**
+- Build 19 or an over-the-air update for the walkthrough cards and "i" pop-ups.
+
+**Next**
+- Step 2's second half, then step 3. The hours code's first-run query is still owed.
+
 ## 2026-12-10
 
 **Shipped**
@@ -30,6 +50,7 @@ Entries begin with the Recorder's first pass.
 
 **Merged**
 - #717 (the record through 12-09), #718 (Home reads the batch quote's official closes) and #719 ("Open Mail"). #718 and #719 are in build 18; none has a migration or a function change.
+- #720 (my record of build 18, 14:34Z), #721 (the build 18 phone pass, one list of 47 steps, 14:46Z) and #722 (rules: the walkthrough card is one fixed square, every page filled; his phone was at the default text size on 12-10, 15:30Z).
 
 **Decided** (`PRODUCT_RULES.md`)
 - Home and the stock sheet use the same official close.
