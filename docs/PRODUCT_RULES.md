@@ -220,6 +220,8 @@ building anything, and don't reopen a rule without him.
     leaning more towards the game night as like the color palette and the styling."
   - Matchup: "I like the way that the game night one looks. I like the way that where you
     are is kind of shaded. And then I like the way that it says like the leads by and stuff".
+    *(The "leads by" line under a live week's scoreboard is cut, 2026-12-11; see "On
+    Matchup, each side of the scoreboard…".)*
   - Draft: "the game night one, I don't love the most… I do think it's just a little too
     similar to Sleeper in the sense that the squares are like color coded like that. I like
     the game night one. Look, but with the broadcast touch of having like it color coded just
@@ -318,7 +320,9 @@ building anything, and don't reopen a rule without him.
   gate; board `#call-mx-order`, `#call-mx-empty`, `#call-mx-bye`, `#call-mx-withheld`).
   Giorgio picked **B** on all four, one at a time from the board images, and accepted the three
   new strings exactly as drawn:
-  - **The row order says what it is:** one small line between the scoreboard and the rows,
+  - *(The line is cut, 2026-12-11: "i dont like the "ordered by wednesday closed"…"; see
+    "On Matchup, each side of the scoreboard…". The order and its timing stand.)*
+    **The row order says what it is:** one small line between the scoreboard and the rows,
     "Ordered by Wednesday's close", naming the last close whose trading has ended. It becomes
     "Thursday's close" once that day's trading ends (the re-order timing, his "after trading
     ends" ruling: PR #252). Rows still never re-order live.
@@ -974,11 +978,55 @@ building anything, and don't reopen a rule without him.
       "our take on that kind of fantasy football style matchup window".
     - The amounts in the two scores follow the number rule above (one size for the pair;
       nothing closer than 8 pt to the box's edge).
-    - Not settled by his words: what a name does when it is too long for its side even on
-      its own row. The Design Lead draws that case on `#call-score-sides-c`, the board
-      that shows him the look before it is built; his answer there is recorded here.
+    - **The look, shown to him: "almost", and two lines go** (the same day, typed in the
+      Orchestrator's chat on the Design Lead's board `#call-score-sides-c`, on
+      `design/number-gap-1211`; relayed to the Planner and checked against that chat's
+      transcript): "almost, i dont like the "ordered by wednesday closed" or "blank leads
+      by X amount". once again these are instances of trying to overexplain and adding in
+      these small exttra sentences everywhere. no more of that"
+      - **Cut from Matchup, his words:** the line between the scoreboard and the rows,
+        "Ordered by Wednesday's close" (any day), and the line under a live week's
+        scoreboard, "{name} leads by $X". Both were in the app already.
+      - **The layout, a reading** (the Orchestrator's, which the Planner shares, his to
+        overrule): "almost" with no other objection is a yes to what the board drew. Each
+        side's first row is the crest and the total, mirrored; the name is on its own row
+        below, on its side's outer edge. A name too long for its row gets smaller, down to
+        11 pt, then splits into two even lines; it is never cut with "…". ESPN's grey
+        line under the name (the manager and the record) is not added.
+      - **What the two cuts reverse.** Both lines were his own earlier picks, so nothing
+        else in these rules is broken by cutting them:
+        - "Ordered by Wednesday's close": his "B" on `#call-mx-order` (2026-10-12/13, "The
+          row order says what it is"). The order itself, and when it changes (after a
+          day's trading ends), are unchanged; only the sentence naming it goes.
+        - "{name} leads by $X": his words on the direction board (2026-10-12, "I like the
+          way that it says like the leads by and stuff"). Who leads is read from the two
+          totals.
+      - **Not ruled, and not cut by this:** the line under a FINISHED week's scoreboard
+        ("{winner} won by $X", "Dead even", and the four lines of 2026-11-19 that say why
+        a week was won when dollars did not decide it), "Bye week · no result", and the
+        line for a week whose result is withheld. He named neither kind. They go on the
+        Design Lead's list (next rule) for his yes or no.
+      - For the build, the Planner's reading, his to overrule: VoiceOver's label for the
+        scoreboard goes on saying who leads and by how much. His objection is to small
+        sentences on the screen; a spoken label is not one.
     - The ESPN screenshot is a reference only. It is not in the repo and is not drawn into
       any board; third-party screens stay in the local references folder.
+- **No small extra sentences that explain, and that holds for lines already in the app**
+  (2026-12-11, typed in the Orchestrator's chat on `#call-score-sides-c`, in the sentence
+  recorded just above): "once again these are instances of trying to overexplain and
+  adding in these small exttra sentences everywhere. no more of that"
+  - It is the third time he has said it, and the first time about lines that were already
+    shipped: no heading with a grey explainer under it (2026-11-10), a claim's row does not
+    stack small grey lines (2026-12-09), and now this. The two lines he named on Matchup
+    were both his own earlier picks.
+  - For every new screen and board: a small sentence that explains what the screen
+    already shows is not drawn. The Planner and the Design Lead take such lines out before
+    a board reaches him.
+  - What stays as ruled: an "i" beside a choice that is not obvious, the reason beside a
+    thing he cannot do, and facts a screen has no other way to show.
+  - **Not widened to other existing lines.** He named two lines on Matchup; no other line
+    is cut by these words. The Design Lead makes one list of every line of this kind in
+    the app, for one yes or no from him. Until then they stay.
 - **A calm Home** (2026-10-12, option A "same content, calmer", board `#call-calm-home`),
   after Giorgio's first look at 1.2.0: "this UI on the home screen is awful. section bubbles
   are touching, it feels clunky, and there is too much going on". Same content, calmer:
