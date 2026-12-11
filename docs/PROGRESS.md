@@ -35,7 +35,7 @@ Entries begin with the Recorder's first pass.
 - The "i" pop-ups beside a choice are one page (pick A, 12-10).
 
 **Phone pass (the Orchestrator's account)**
-- Steps 1 to 6 passed (build 18 over 17; the crest sheet once; Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border.
+- Steps 1 to 6 passed (build 18 over 17; the crest sheet (seen on first open; the auto-open itself not directly observed); Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border. The Planner (not on `main` yet): the crest rule is ruled (every symbol inside the shield's border); the other two are open.
 
 **Waiting on Giorgio**
 - Build 19 or an over-the-air update for the walkthrough cards and "i" pop-ups.

@@ -58,7 +58,7 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   seconds a sheet opens by itself and a crest turns over: "Rookie", "You made your account."
   Close it. Force-quit and reopen. Right: it does not open again. (An account that existed
   before crests gets this one reveal and no others.)
-  *(Passed, reported 2026-12-11 by the Orchestrator: after a force-quit and reopen the sheet did not open again.)*
+  *(Reported 2026-12-11 by the Orchestrator. First half: the reveal was seen on first open (his 12-10 recording, 14:56 London, begins with the Rookie sheet already up); the auto-open itself was not directly observed. Force-quit half: it did not reopen, on his word.)*
 - [x] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
   Right, on Profile: the row reads "N of 20" with a small crest beside it. Right, on the
   screen: a large crest with "Wearing" under it; the headings "Standard", "Firsts",
