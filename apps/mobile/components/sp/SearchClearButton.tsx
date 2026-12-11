@@ -6,7 +6,7 @@
 //
 // A tap empties the text and gives the focus back to the field (the keyboard stays up); the caller does the emptying, exactly as if the
 // last character had been deleted. The touch area is 44 x 44 whatever the glyph, and it stays 44 wide at AX5 so typed text never runs under it.
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from './Icon';
 import { useTheme } from './ThemeProvider';
 import { COPY } from '@/lib/money/moneyCopy';
@@ -15,9 +15,15 @@ import { COPY } from '@/lib/money/moneyCopy';
 export const SEARCH_CLEAR_HIT = 44;
 const DISC = 22;
 const GLYPH = 14;
+/** The disc follows the typed text's size (the Design Lead, 2026-12-11), up to this much: 22pt grows to about 31pt at AX5. The 44pt
+ * touch area never changes. */
+export const SEARCH_CLEAR_MAX_SCALE = 1.4;
+export const clearDiscPt = (fontScale: number): number => DISC * Math.min(Math.max(fontScale, 1), SEARCH_CLEAR_MAX_SCALE);
 
 export function SearchClearButton({ onPress, style }: { onPress: () => void; style?: StyleProp<ViewStyle> }) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const disc = clearDiscPt(fontScale);
   return (
     <Pressable
       accessibilityRole="button"
@@ -26,8 +32,8 @@ export function SearchClearButton({ onPress, style }: { onPress: () => void; sty
       style={[styles.hit, style]}
       testID="search-clear"
     >
-      <View style={[styles.disc, { backgroundColor: colors.text2 }]}>
-        <Icon name="close" size="caption" tone="surface" pt={GLYPH} />
+      <View style={[styles.disc, { backgroundColor: colors.text2, width: disc, height: disc, borderRadius: disc / 2 }]}>
+        <Icon name="close" size="caption" tone="surface" pt={(GLYPH * disc) / DISC} />
       </View>
     </Pressable>
   );

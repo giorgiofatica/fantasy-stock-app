@@ -4,10 +4,10 @@
  * Run: `cd apps/mobile/tests-deno && deno test --allow-read .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { NUMBER_GAP, amountWidth, FIT_FLOOR_PT } from '../components/sp/logic/numberFit.ts';
+import { NUMBER_GAP, amountWidth, FIT_FLOOR_PT, fitGroup } from '../components/sp/logic/numberFit.ts';
 import { formatMoney } from '../components/sp/logic/money.ts';
-import { estimateNameWidth } from '../components/sp/logic/gameNight.ts';
-import { scoreboardTotalsFit, nameFit, nameNeedsTwoLines, splitNameEvenly, crestFootprint, CREST, CREST_GAP, HALF_PAD, TIE_GAP_GIVE, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
+import { estimateNameWidth, rosterColumns } from '../components/sp/logic/gameNight.ts';
+import { scoreboardTotalsFit, gamesTotalsGroup, nameFit, nameNeedsTwoLines, splitNameEvenly, crestFootprint, CREST, CREST_GAP, HALF_PAD, TIE_GAP_GIVE, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
 import { SCORE_PT, TILE_PAD, TILE_WIDTH, seasonScoreFit, tileWidth } from '../lib/home/yourSeason.ts';
 import { formatSignedCurrency } from '../lib/weekStatus.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -263,4 +263,63 @@ Deno.test('names are sized by us: down to 11pt in the half\'s room, never wider 
   }
   // Room unknown (not laid out): its own size.
   assertEquals(nameFit('FearlessMongoose999', 19.5, 0), { fontPt: 19.5, twoLines: false });
+});
+
+// ── a COLUMN is the group, not a row (the Design Lead's ruling at 42099c7f, 2026-12-11) ──────────────────────────────────────────
+
+Deno.test('All matchups: every total in the week\'s list is ONE group: one size, one cents choice (never "+$214 / +$90" over "+$33.80 / +$24.75")', () => {
+  const half = 195;
+  const games: [string, string][] = [[M(213.6), M(90.45)], [M(33.8), M(24.75)], [M(-24), M(15)], [M(98765.43), M(1234.5)]];
+  const group = gamesTotalsGroup(games);
+  assertEquals(group.sides.length, 8);
+  assertEquals(group.pairs, [[0, 1], [2, 3], [4, 5], [6, 7]]);
+  const fit = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: half, sides: group.sides, pairs: group.pairs });
+  const printed = fit.texts.filter((t): t is string => t !== null);
+  assertEquals(printed.length, 8);
+  assert(printed.every((t) => t.includes('.')) || printed.every((t) => !t.includes('.')), `mixed cents: ${printed.join(' ')}`);
+  // Each card, fitted on its own, would differ: the list does not.
+  const own0 = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: half, sides: [games[0][0], games[0][1]] });
+  const own1 = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: half, sides: [games[1][0], games[1][1]] });
+  assert(own0.fontPt !== own1.fontPt || own0.texts[0] !== own1.texts[0], 'precondition: cards fitted alone would differ');
+  // The list as a whole reads the same for every card: pick any card's slots and they equal the group's.
+  assert(fit.fontPt <= own0.fontPt && fit.fontPt <= own1.fontPt, 'the widest total of the list sets the size');
+  // The card reads its own slots (at) out of the group, never its neighbours'.
+  const src = (f: string) => SOURCES[f];
+  const sb = strip(src('components/sp/gn/Scoreboard.tsx'));
+  assert(sb.includes('const at = totalsGroup ? totalsGroup.at : 0;') && sb.includes('texts: [groupFit.texts[at], groupFit.texts[at + 1]]'));
+  const m = strip(src('app/(tabs)/matchup.tsx'));
+  assert(m.includes('const group = gamesTotalsGroup(games.map(') && m.includes('totalsGroup={{ ...group, at: 2 * gameIndex++ }}'));
+  // A bye draws no total and is not in the group.
+  assert(m.includes('const games = state.rows.filter((r) => r.b);'));
+});
+
+Deno.test('Matchup\'s stock rows: each column is ONE group of gains and ONE of percents (one size, one cents choice down the column)', () => {
+  const rows = [
+    { left: { weekGain: 1915.12, weekPct: 15.92 }, right: { weekGain: 302.33, weekPct: 7.7 } },
+    { left: { weekGain: 123456.78, weekPct: 3.5 }, right: null },
+    { left: { weekGain: null, weekPct: null }, right: { weekGain: 202.4, weekPct: 1.2 } },
+    { left: { weekGain: 5, weekPct: 1, figures: false }, right: { weekGain: -9.5, weekPct: -0.3 } },
+  ];
+  const cols = rosterColumns(rows);
+  assertEquals(cols.left.gains, [M(1915.12), M(123456.78), null, null], 'an unknown week and a withheld one are no amount');
+  assertEquals(cols.right.gains, [M(302.33), null, M(202.4), M(-9.5)]);
+  assertEquals(cols.left.pcts.length, 4);
+  assertEquals(cols.left.pcts[2], null);
+  // The row that is not the widest still takes the widest's size and form.
+  const room = 90;
+  const g = fitGroup({ texts: cols.left.gains, room, ownPt: 22, face: 'ExtraBold' });
+  const alone = fitGroup({ texts: [cols.left.gains[0]], room, ownPt: 22, face: 'ExtraBold' });
+  assert(g.fontPt < alone.fontPt || g.texts[0] !== alone.texts[0], 'row 1 follows the column\'s widest');
+  assertEquals(g.texts[1] === null, false);
+  const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);
+  assert(row.includes('const gainFit = column && figs') && row.includes('const pctFit = column && figs'), 'the week gain and the percent are each a column group');
+  assert(row.includes('texts: [g.texts[column.at] ?? gainText]') && row.includes('texts: [g.texts[column.at] ?? pctText]'));
+  const ros = strip(SOURCES['components/game/MatchupRoster.tsx']);
+  assert(ros.includes('const columns = rosterColumns(allRows);') && ros.includes('columns={{ ...columns, at: rowAt++ }}'), 'across the slot groups too');
+});
+
+Deno.test('the clear (x) disc follows the typed text, capped at 1.4x; the touch area stays 44', () => {
+  const b = src('components/sp/SearchClearButton.tsx');
+  assert(b.includes('export const SEARCH_CLEAR_MAX_SCALE = 1.4;') && b.includes('DISC * Math.min(Math.max(fontScale, 1), SEARCH_CLEAR_MAX_SCALE)'));
+  assert(b.includes('width: disc, height: disc, borderRadius: disc / 2') && b.includes('width: SEARCH_CLEAR_HIT, height: SEARCH_CLEAR_HIT'));
 });

@@ -149,7 +149,7 @@ Deno.test('XL: a stacked roster number is fitted by measurement (fitScale, floor
   assertEquals(fitScale(50, 400), 0.7, 'never under the floor (17 × 1.3 × 0.7 ≥ 11)');
   const src = SOURCES['components/sp/gn/RosterRow.tsx'];
   // The roster half's gain now goes through the number rule (numberFit.ts): the real glyph widths, one explicit size, the cents drop.
-  assert(src.includes('const gainFit = fitAmounts({ texts: [gainText], room: numRoom,'));
+  assert(src.includes('fitAmounts({ texts: [gainText], room: numRoom,') && src.includes("fitGroup({ texts: column.gains, room: numRoom,"), 'alone, or as its column\'s group');
   assert(src.includes('style={[{ fontSize: gainFit.fontPt,'));
   assert(!src.includes('fitScale('), 'the estimate-based fit is gone from the roster row');
 });

@@ -1,8 +1,8 @@
 // Stockpile — the Scoreboard's two totals (beside each crest, #call-score-sides-c) under the NUMBER FIT rule (numberFit.ts; Giorgio, 2026-12-11, #call-number-fit "B").
-// A game's two totals are ONE group: the same size, the widest one's; the cents all or none; and a NEAR TIE keeps its cents (a
+// A game's two totals are ONE group (a week's whole list of games is one group in All matchups): the same size, the widest one's; the cents all or none; and a NEAR TIE keeps its cents (a
 // game's totals are compared, so dropping them must never hide who leads). Pure, for tests-deno. The same card draws Matchup's
 // scoreboard (hero), All matchups' games and the recap's (compact), and Home's This week's (ThisWeekCard has its own digits).
-import { NUMBER_GAP, fitAmounts, ownSize, type FitResult } from './numberFit';
+import { NUMBER_GAP, fitGroup, ownSize, type FitResult } from './numberFit';
 import { estimateNameWidth } from './gameNight';
 
 export type ScoreboardSize = 'hero' | 'compact';
@@ -36,22 +36,29 @@ export interface TotalsFit {
 /**
  * `sides`: each side's amount in FULL form (formatMoney, sign always), or null when it draws no amount. `halfWidth` is one half's
  * measured width (0 / unknown until laid out: the amounts keep their own size, never shrunk on a guess).
+ *
+ * One card is a group of two. A week's LIST of games is ONE group (the Design Lead's ruling, 2026-12-11: a column is the group, not a
+ * row): pass every card's two sides in order, with `pairs` = each card's [first, second] slot, so only a card's own two totals can hide a
+ * leader. The caller picks its own slots out of `texts`.
  */
-export function scoreboardTotalsFit(opts: { size: ScoreboardSize; fontScale: number; halfWidth: number; sides: readonly (string | null)[] }): TotalsFit {
-  const { size, fontScale, halfWidth, sides } = opts;
+export function scoreboardTotalsFit(opts: { size: ScoreboardSize; fontScale: number; halfWidth: number; sides: readonly (string | null)[]; pairs?: readonly (readonly [number, number])[] }): TotalsFit {
+  const { size, fontScale, halfWidth, sides, pairs } = opts;
   const own = ownSize(TOTAL_PT[size], fontScale, TOTAL_MAX_SCALE);
-  const amounts = sides.filter((s): s is string => s !== null);
   // The room for the letters: the half less its two paddings, the crest's footprint and the gap after it.
   const room = halfWidth > 0 ? halfWidth - 2 * Math.max(HALF_PAD, NUMBER_GAP) - crestFootprint(size) - CREST_GAP : null;
-  const fit = fitAmounts({ texts: amounts, room, ownPt: own, face: 'ExtraBold', compare: amounts.length > 1, tieSlack: TIE_GAP_GIVE });
-  let next = 0;
+  const fit = fitGroup({ texts: sides, room, ownPt: own, face: 'ExtraBold', compare: true, tieSlack: TIE_GAP_GIVE, pairs: pairs ?? (sides.length === 2 ? [[0, 1]] : undefined) });
   return {
-    texts: sides.map((s) => (s === null ? null : fit.texts[next++])),
+    texts: fit.texts,
     fontPt: fit.fontPt,
     lineHeight: Math.round(ownSize(TOTAL_LINE[size], fontScale, TOTAL_MAX_SCALE) * (fit.fontPt / own)),
     step: fit.step,
     gapGivesWay: fit.gapGivesWay === true,
   };
+}
+
+/** A list of games' sides as ONE group: every card's two slots in order, and each card's pair of slots. */
+export function gamesTotalsGroup(games: readonly (readonly [string | null, string | null])[]): { sides: (string | null)[]; pairs: [number, number][] } {
+  return { sides: games.flatMap((g) => [g[0], g[1]]), pairs: games.map((_, i) => [2 * i, 2 * i + 1] as [number, number]) };
 }
 
 // ── The team name, row 2 of a half: shrinks to fit down to 11pt, never "…" ───────────────────────────────────────────────────

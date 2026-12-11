@@ -101,6 +101,9 @@ export interface FitInput {
   /** The last step of a near tie (the Design Lead's note, 2026-12-11): points of room the box's inner gap can give back (8pt down
    *  to 4pt) when a near-tie pair still does not fit at 11pt with its cents. 0 / absent: the gap never gives way. */
   tieSlack?: number;
+  /** WHICH amounts are compared, as index pairs into `texts` (a list of games: each game's two totals, never a total against another
+   *  game's). Absent with `compare`: every pair. */
+  pairs?: readonly (readonly [number, number])[];
 }
 
 export type FitStep = 'own' | 'shrunk' | 'dollars' | 'unmeasured';
@@ -116,7 +119,8 @@ export interface FitResult {
 }
 
 /** Two amounts that differ but read the same once rounded to the dollar: dropping the cents would hide who leads. */
-export function hidesLeader(full: readonly string[], dollars: readonly string[]): boolean {
+export function hidesLeader(full: readonly string[], dollars: readonly string[], pairs?: readonly (readonly [number, number])[]): boolean {
+  if (pairs) return pairs.some(([i, j]) => full[i] !== undefined && full[j] !== undefined && full[i] !== full[j] && dollars[i] === dollars[j]);
   for (let i = 0; i < full.length; i++) {
     for (let j = i + 1; j < full.length; j++) {
       if (full[i] !== full[j] && dollars[i] === dollars[j]) return true;
@@ -126,7 +130,7 @@ export function hidesLeader(full: readonly string[], dollars: readonly string[])
 }
 
 /** The ladder, for one group of amounts that share a size. */
-export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compare = false, dropCents = true, tieSlack = 0 }: FitInput): FitResult {
+export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compare = false, dropCents = true, tieSlack = 0, pairs }: FitInput): FitResult {
   const full = [...texts];
   if (room == null || !(room > 0) || full.length === 0) return { fontPt: ownPt, texts: full, step: 'unmeasured' };
   const need = (ts: readonly string[]) => Math.min(ownPt, ...ts.map((s) => sizeToFit(s, face, room, letterSpacing)));
@@ -144,12 +148,39 @@ export function fitAmounts({ texts, room, ownPt, face, letterSpacing = 0, compar
   const dollars = full.map(wholeDollarMoney);
   // A near tie keeps its cents, at the smaller size, down to 11pt; still too wide there, the box's inner gap gives way (8 to 4pt):
   // the amount is never cut and never wraps.
-  if (compare && hidesLeader(full, dollars)) {
+  if (compare && hidesLeader(full, dollars, pairs)) {
     if (size >= floorPt || !(tieSlack > 0)) return { fontPt: Math.max(size, floorPt), texts: full, step: 'shrunk' };
     const wide = Math.min(ownPt, ...full.map((s) => sizeToFit(s, face, room + tieSlack, letterSpacing)));
     return { fontPt: Math.max(wide, floorPt), texts: full, step: 'shrunk', gapGivesWay: true };
   }
   return { fontPt: Math.max(need(dollars), floorPt), texts: dollars, step: 'dollars' };
+}
+
+export interface GroupFit extends Omit<FitResult, 'texts'> {
+  /** What each slot prints, in the order given: its form (full, or whole dollars), or null for a slot that draws no amount. */
+  texts: (string | null)[];
+}
+
+/**
+ * One group of amounts that share ONE size and ONE cents choice, spread over slots that may draw nothing (a dash, a bye, an unknown
+ * week: null, which leaves the group). A column of stock rows, or every total in a week's list of games, is such a group (the Design
+ * Lead's ruling, 2026-12-11: a COLUMN is the group, not a row). `pairs` index the SLOTS (before nulls leave): the totals of one game,
+ * so only those can hide a leader.
+ */
+export function fitGroup(input: Omit<FitInput, 'texts' | 'pairs'> & { texts: readonly (string | null)[]; pairs?: readonly (readonly [number, number])[] }): GroupFit {
+  const { texts, pairs, ...rest } = input;
+  const slotToAmount = new Map<number, number>();
+  const amounts: string[] = [];
+  texts.forEach((t, i) => {
+    if (t === null) return;
+    slotToAmount.set(i, amounts.length);
+    amounts.push(t);
+  });
+  const mapped = pairs
+    ?.map(([a, b]) => [slotToAmount.get(a), slotToAmount.get(b)] as const)
+    .filter((p): p is readonly [number, number] => p[0] !== undefined && p[1] !== undefined);
+  const fit = fitAmounts({ ...rest, texts: amounts, compare: rest.compare && (pairs ? (mapped?.length ?? 0) > 0 : amounts.length > 1), pairs: mapped });
+  return { ...fit, texts: texts.map((t, i) => (t === null ? null : fit.texts[slotToAmount.get(i)!])) };
 }
 
 /** The size a Text draws at: its base size at the phone's text scale, the variant's cap applied (RN's maxFontSizeMultiplier). */

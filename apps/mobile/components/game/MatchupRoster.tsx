@@ -7,6 +7,7 @@ import { space } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { GroupHead, PlayerCard, RosterRow, type PlayerCardOwnership } from '@/components/sp/gn';
 import { LINE_MAX_SCALE } from '@/components/sp/gn/Scoreboard';
+import { rosterColumns } from '@/components/sp/logic/gameNight';
 import { RosterRowsSkeleton } from '@/components/game/LoadingSkeletons';
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { useStockSheet } from '@/components/money/MoneyHost';
@@ -234,6 +235,11 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
     }
   }
 
+  // Each column of stock rows is ONE group of amounts: one size and one cents choice down the column (the Design Lead's ruling,
+  // 2026-12-11), across the slot groups too.
+  const allRows = view.groups.flatMap((g) => g.rows);
+  const columns = rosterColumns(allRows);
+  let rowAt = 0;
   return (
     <View style={styles.roster}>
       {/* No "Ordered by Wednesday's close" line (Giorgio, 2026-12-11: "no more of that"): the order itself, and when it changes
@@ -249,6 +255,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
               opponentName={right?.name ?? ''}
               single={!sides.opp}
               markEmpty={g.label !== null}
+              columns={{ ...columns, at: rowAt++ }}
             />
           ))}
         </Fragment>

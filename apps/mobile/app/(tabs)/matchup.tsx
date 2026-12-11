@@ -15,6 +15,8 @@ import { BarsRefresh } from '@/components/shell/BarsRefresh';
 import { useStockSheet } from '@/components/money/MoneyHost';
 import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { Scoreboard } from '@/components/sp/gn';
+import { scoreboardNoStocks, scoreboardTotalSides } from '@/components/sp/gn/Scoreboard';
+import { gamesTotalsGroup } from '@/components/sp/logic/scoreboardFit';
 import { type ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
 import { MatchupRoster, type RosterLedger } from '@/components/game/MatchupRoster';
 import { FinishedWeek } from '@/components/game/FinishedWeek';
@@ -188,6 +190,14 @@ function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStat
   if (pane === 'error') {
     return <LoadFailure title={COPY.allMatchupsLoadFailed} message={MONEY_COPY.loadRetryMessage} onRetry={state.retry} />;
   }
+  // Every total in the week's list is ONE group: one size and one cents choice for all of them (the Design Lead's ruling,
+  // 2026-12-11: a column is the group, not a row), so "+$214 / +$90" never sits over "+$33.80 / +$24.75". A bye draws no total.
+  const games = state.rows.filter((r) => r.b);
+  const group = gamesTotalsGroup(games.map((r) => {
+    const side = { you: { name: r.a.name, crestId: r.a.crestId, gain: r.a.gain }, opponent: { name: r.b!.name, crestId: r.b!.crestId, gain: r.b!.gain } };
+    return scoreboardTotalSides({ ...side, noStocks: scoreboardNoStocks({ ...side, final: r.final, verdict: r.verdict, outcome: r.outcome }) });
+  }));
+  let gameIndex = 0;
   return (
     <View style={styles.stack}>
       {state.rows.map((r, i) => (!r.b ? (
@@ -204,6 +214,7 @@ function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStat
           final={r.final}
           verdict={r.verdict}
           outcome={r.outcome}
+          totalsGroup={{ ...group, at: 2 * gameIndex++ }}
           you={{ name: r.a.name, crestId: r.a.crestId, gain: r.a.gain }}
           opponent={{ name: r.b.name, crestId: r.b.crestId, gain: r.b.gain }}
         />

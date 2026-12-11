@@ -70,6 +70,10 @@ export interface GnScoreboardProps {
    * as before, with its single combined label. */
   openYou?: ScoreboardOpen;
   openOpponent?: ScoreboardOpen;
+  /** All matchups: this week's whole list of games is ONE group of totals (one size, one cents choice; the Design Lead's ruling,
+   * 2026-12-11: a column is the group, not a row). Every card's two sides in order (gamesTotalsGroup), and where THIS card's pair
+   * starts. Absent: the card's own two totals are the group. */
+  totalsGroup?: { sides: readonly (string | null)[]; pairs: readonly (readonly [number, number])[]; at: number };
   /** The whole game opens something (the Matchup recap's All matchups: that week's game): the
    * card is one button with a trailing chevron. Not combined with openYou / openOpponent. */
   openGame?: ScoreboardOpen;
@@ -106,7 +110,28 @@ const ROW_GAP = 10;
 /** The leads-by line under the card. */
 export const LINE_MAX_SCALE = 1.3;
 
-export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, lineSpokenOnly = false, bye, openYou, openOpponent, openGame, unscored = false, chevronGutter = false, verdict, outcome }: GnScoreboardProps) {
+/** A card's two totals in FULL form (formatMoney, sign always), null where a side draws no amount: never posted, no stocks, a bye's
+ * missing side. The same two the card fits, so a list can group them (gamesTotalsGroup). */
+export function scoreboardTotalSides({ you, opponent, bye, unscored, noStocks }: {
+  you: { gain: number };
+  opponent: { gain: number } | null;
+  bye?: unknown;
+  unscored?: boolean;
+  noStocks: { you: boolean; opp: boolean };
+}): [string | null, string | null] {
+  return [
+    unscored || noStocks.you ? null : formatMoney(you.gain, { sign: 'always' }),
+    bye || !opponent || unscored || noStocks.opp ? null : formatMoney(opponent.gain, { sign: 'always' }),
+  ];
+}
+
+/** Which sides the server recorded as holding no stocks (a dash, never "$0.00"): from the final's model. */
+export function scoreboardNoStocks(props: Pick<GnScoreboardProps, 'you' | 'opponent' | 'final' | 'verdict' | 'outcome' | 'bye' | 'unscored'>): { you: boolean; opp: boolean } {
+  const model = props.opponent ? scoreboardModel(props.you, props.opponent, props.final ?? false, props.verdict, props.outcome) : null;
+  return { you: !props.bye && !props.unscored && !!model?.noStocks?.you, opp: !props.bye && !props.unscored && !!model?.noStocks?.opp };
+}
+
+export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, lineSpokenOnly = false, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome }: GnScoreboardProps) {
   const { colors } = useTheme();
   const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;
   const line: string | null = bye || !model ? bye?.line ?? '' : model.line;
@@ -124,18 +149,14 @@ export function Scoreboard({ you, opponent, final = false, size = 'hero', mine =
   const { fontScale } = useWindowDimensions();
   // A side the server recorded as holding no stocks: its total is the dash, and VoiceOver reads the
   // name alone (the line says "had no stocks"), never "$0.00" (finalLine's noStocks).
-  const noStocks = { you: !bye && !unscored && !!model?.noStocks?.you, opp: !bye && !unscored && !!model?.noStocks?.opp };
+  const noStocks = scoreboardNoStocks({ you, opponent, final, verdict, outcome, bye, unscored });
   const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean) => `${name}${isYou ? ', you' : ''}${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}.`;
-  // The two totals, ONE group: a dash (never posted, or no stocks) is no amount and leaves the group.
-  const totalsFit = scoreboardTotalsFit({
-    size,
-    fontScale,
-    halfWidth,
-    sides: [
-      unscored || noStocks.you ? null : formatMoney(you.gain, { sign: 'always' }),
-      bye || !opponent || unscored || noStocks.opp ? null : formatMoney(opponent.gain, { sign: 'always' }),
-    ],
-  });
+  // The two totals, ONE group (or, in All matchups, one group with the whole list's): a dash (never posted, or no stocks) is no amount
+  // and leaves the group.
+  const ownSides = scoreboardTotalSides({ you, opponent, bye, unscored, noStocks });
+  const at = totalsGroup ? totalsGroup.at : 0;
+  const groupFit = scoreboardTotalsFit({ size, fontScale, halfWidth, sides: totalsGroup ? totalsGroup.sides : ownSides, pairs: totalsGroup?.pairs });
+  const totalsFit = { ...groupFit, texts: [groupFit.texts[at], groupFit.texts[at + 1]] };
   const label = unscored
     ? `${you.name}${mine ? ', you' : ''}. ${opponent?.name ?? ''}.`
     : bye
