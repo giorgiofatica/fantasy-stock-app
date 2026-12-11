@@ -72,6 +72,7 @@ import { preDraftPortfolio } from '@/lib/money/preDraftPortfolio';
 import { Button } from '@/components/sp/Button';
 import { keepMoney, keepTime } from '@/lib/game/keepDots';
 import { useAmountFit } from '@/components/sp/useAmountFit';
+import { FittedHeroValue } from './FittedHeroValue';
 
 /** gain/loss/zero -> its theme colour (C-6: the same mapping Home's hero uses). */
 function toneColor(colors: ThemeColors, tone: 'gain' | 'loss' | 'zero' | null): string {
@@ -301,7 +302,7 @@ export function PortfolioScreen() {
                 element each: RollingMoney renders one Text per character. A finished season's
                 value never changes, so it is plain text (it never rolls). */}
             {over ? (
-              <Text variant="money" accessibilityRole="header" accessibilityLabel={`${v.valueLabel}, Final, ${v.valueText}`} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID="portfolio-final-value">{v.valueText}</Text>
+              <FittedHeroValue text={v.valueText} accessibilityLabel={`${v.valueLabel}, Final, ${v.valueText}`} testID="portfolio-final-value" />
             ) : (
               <View accessible accessibilityRole="header" accessibilityLabel={`${v.valueLabel}, ${v.valueText}`}>
                 <RollingMoney text={v.valueText} size="money" rollKey={rollKey} />
