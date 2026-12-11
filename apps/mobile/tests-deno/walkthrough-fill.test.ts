@@ -131,6 +131,7 @@ Deno.test('fill: both lines start together, run to the finish line, and yours en
     assert(g.you.endsWith(`${g.youEnd.x} ${g.youEnd.y}`) && g.opp.endsWith(`${g.oppEnd.x} ${g.oppEnd.y}`));
     assert(g.youEnd.y < g.oppEnd.y - 40, 'yours finishes clearly higher');
     assert(g.badge.x + g.badge.r <= width, 'the W stays inside the picture');
+    assert(g.badge.y - g.badge.r >= 0, 'the W is not clipped at the top');
     assert(g.oppEnd.y + g.discR <= height, 'the lower disc stays inside');
     for (const flag of g.flags) assert(flag.x >= g.finishX - 4 && flag.x + flag.w <= g.finishX + 4 && flag.y + flag.h <= height);
     assert(g.flags.length >= 6, 'a chequered line, not a bar');
