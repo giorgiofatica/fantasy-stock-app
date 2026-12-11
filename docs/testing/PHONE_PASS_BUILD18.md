@@ -150,13 +150,14 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   Right: a card titled "The draft can’t start yet", saying fewer than 4 teams have joined, with
   "Invite code", the same code as step 17 and "Share invite code". If it isn't there yet, wait
   five minutes and look again.
-- [ ] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
+- [x] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
   with the app in the background, a notification arrives for League D: "The draft room can't
   open yet: …. Fix it before …, or the draft is postponed." Right: the time is **one hour before
   your draft time**, as your phone reads it, and ends in your zone's label. Wrong: it reads in
   Eastern time on a phone that is not on Eastern time, or carries no label. (If your draft was
   less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
   the draft is postponed." instead; the same check applies.)
+  *(Passed, out of order (steps 16 to 20 are not yet reported), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
 - [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
   time two days from now. Right: the row shows the new time with your zone's label. (This keeps
   League D open for step 45. It will say Postponed some days later; that is expected and needs
