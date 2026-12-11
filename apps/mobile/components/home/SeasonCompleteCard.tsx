@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useEffect } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { router } from 'expo-router';
 import { Icon } from '@/components/sp/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -16,6 +16,7 @@ import { ListRow } from '@/components/sp/ListRow';
 import { Money } from '@/components/sp/Money';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
+import { seasonTilesFit } from '@/lib/home/seasonCompleteTiles';
 // `lively` (spring.lively) is scoped to game components by convention
 // (§9: "importable only from game components"), but the spec explicitly
 // calls for it here — "Season complete: the trophy springs in once
@@ -86,6 +87,14 @@ export function SeasonCompleteCard({
   const { fontScale } = useWindowDimensions();
   const tileStyle = fontScale >= FULL_WIDTH_FONT_SCALE ? [styles.tile, styles.tileStacked] : styles.tile;
   const result = useSeasonResult(leagueId);
+  // The two money tiles are ONE group under the number-fit rule (lib/home/seasonCompleteTiles.ts): one size, cents all or none. Their
+  // room is measured (a tile's width; the best-week row wraps its amount under "Week N · " when they do not fit side by side), so the amounts keep their own size until the
+  // first layout settles it. Never a shrink-to-fit that clips digits.
+  const [tileW, setTileW] = useState<{ season: number | null; best: number | null }>({ season: null, best: null });
+  const measure = useCallback((key: 'season' | 'best') => (e: LayoutChangeEvent) => {
+    const w = e.nativeEvent.layout.width;
+    setTileW((prev) => (prev[key] !== null && Math.abs((prev[key] as number) - w) < 0.5 ? prev : { ...prev, [key]: w }));
+  }, []);
   // GS-4: the headline's place is the final standings' (League › Standings' order), so a
   // 1st seed who lost the Final reads "2nd place" here too, never "1st place".
   const bracket = useBracket(leagueId, playoffTeams, standings, true);
@@ -165,6 +174,9 @@ export function SeasonCompleteCard({
   const participated = result ? result.caller_participated : true;
   const headline = isChampion ? CHAMPION_LABEL : finalPlace !== null ? placeLabel(finalPlace) : null;
   const core = coreCompleteTiles(seasonGain, finalRank, standingsCount, record);
+  const bestGain = result?.best_week_number != null && result.best_week_gain != null ? result.best_week_gain : null;
+  const tilesFit = seasonTilesFit({ gain: core.seasonGain, bestGain, fontScale, seasonW: tileW.season, bestW: tileW.best });
+  const moneyFit = (text: string | null) => (text === null ? undefined : { text, fontPt: tilesFit.fontPt, lineHeight: tilesFit.lineHeight });
 
   return (
     <Card style={styles.card}>
@@ -217,14 +229,16 @@ export function SeasonCompleteCard({
           <View style={[styles.tilesGrid, { backgroundColor: colors.inset }]}>
             <View style={tileStyle}>
               <Text variant="caption" tone="secondary">{core.seasonGainTitle}</Text>
-              <Money value={core.seasonGain} size="headline" colorBySign sign="always" />
+              <View onLayout={measure('season')}>
+                <Money value={core.seasonGain} size="headline" colorBySign sign="always" fit={moneyFit(tilesFit.texts[0])} />
+              </View>
             </View>
             {result?.best_week_number != null && result.best_week_gain != null ? (
               <View style={tileStyle}>
                 <Text variant="caption" tone="secondary">{BEST_WEEK_TILE_TITLE}</Text>
-                <View style={styles.inlineRow}>
+                <View style={styles.inlineRow} onLayout={measure('best')}>
                   <Text variant="headline">{keepWeek(bestWeekLine(result.best_week_number))} · </Text>
-                  <Money value={result.best_week_gain} size="headline" colorBySign sign="always" />
+                  <Money value={result.best_week_gain} size="headline" colorBySign sign="always" fit={moneyFit(tilesFit.texts[1])} />
                 </View>
               </View>
             ) : null}

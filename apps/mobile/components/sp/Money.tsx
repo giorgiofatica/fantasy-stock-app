@@ -23,14 +23,14 @@ export interface MoneyProps {
   /** Colour the amount by gain/loss/zero (§9 color.data.*). Off by default —
    * most money on screen (holdings, prices) isn't a gain/loss figure. */
   colorBySign?: boolean;
-  /** Floor for adjustsFontSizeToFit, as a fraction of the base size (0-1).
-   * Keeps a long compact-off amount from shrinking to unreadable. */
-  minFontScale?: number;
+  /** The number-fit result for this amount (components/sp/logic/numberFit.ts): the text to print and the ONE explicit size of the
+   * group it belongs to. With it the amount draws at that size with font scaling off. Without it the amount keeps its own size, never
+   * shrunk on a guess: <Money> does not know its box, so it neither shrinks nor clips (Copilot, PR #730). */
+  fit?: { text: string; fontPt: number; lineHeight: number };
   testID?: string;
 }
 
 const DEFAULT_SIZE: MoneySize = 'body';
-const DEFAULT_MIN_FONT_SCALE = 0.7;
 
 export function Money({
   value,
@@ -39,14 +39,14 @@ export function Money({
   alignSign,
   compact,
   colorBySign = false,
-  minFontScale = DEFAULT_MIN_FONT_SCALE,
+  fit,
   testID,
 }: MoneyProps) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const typeStyle = type[size as TypeVariant];
 
-  const text = formatMoney(value, { sign, alignSign, compact });
+  const text = fit ? fit.text : formatMoney(value, { sign, alignSign, compact });
   // The size cap of the variant it draws (constants/tokens/type.ts maxScale: score.* 1.2-1.3x, hero/money 1.2x, display 1.6x):
   // <Money> had none, so at the largest text sizes its amount outgrew the box it sat in (number fit, 2026-12-11). Past the cap
   // it is an explicit size (cappedType.ts), the same as the sp Text primitive.
@@ -78,14 +78,12 @@ export function Money({
           letterSpacing: typeStyle.letterSpacing,
           color: textColor,
         },
-        capped.style,
+        fit ? { fontSize: fit.fontPt, lineHeight: fit.lineHeight } : capped.style,
       ]}
-      allowFontScaling={capped.allowFontScaling}
-      maxFontSizeMultiplier={capped.maxFontSizeMultiplier}
+      allowFontScaling={fit ? false : capped.allowFontScaling}
+      maxFontSizeMultiplier={fit ? undefined : capped.maxFontSizeMultiplier}
       numberOfLines={1}
       ellipsizeMode="clip"
-      adjustsFontSizeToFit
-      minimumFontScale={minFontScale}
     >
       {text}
     </RNText>

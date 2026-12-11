@@ -470,203 +470,204 @@ import s466 from '../lib/home/ordinal.ts' with { type: 'text' };
 import s467 from '../lib/home/preDraftMembers.ts' with { type: 'text' };
 import s468 from '../lib/home/preDraftRead.ts' with { type: 'text' };
 import s469 from '../lib/home/scoreTone.ts' with { type: 'text' };
-import s470 from '../lib/home/seasonFixture.ts' with { type: 'text' };
-import s471 from '../lib/home/seasonGain.ts' with { type: 'text' };
-import s472 from '../lib/home/sinceClose.ts' with { type: 'text' };
-import s473 from '../lib/home/teamValue.ts' with { type: 'text' };
-import s474 from '../lib/home/todayChange.ts' with { type: 'text' };
-import s475 from '../lib/home/useDraftingData.ts' with { type: 'text' };
-import s476 from '../lib/home/useHomeLeague.ts' with { type: 'text' };
-import s477 from '../lib/home/usePreDraftData.ts' with { type: 'text' };
-import s478 from '../lib/home/useSeasonResult.ts' with { type: 'text' };
-import s479 from '../lib/home/yourSeason.ts' with { type: 'text' };
-import s480 from '../lib/inputRemount.ts' with { type: 'text' };
-import s481 from '../lib/invite/arrivalView.ts' with { type: 'text' };
-import s482 from '../lib/invite/autoJoin.ts' with { type: 'text' };
-import s483 from '../lib/invite/inviteCopy.ts' with { type: 'text' };
-import s484 from '../lib/invite/inviteFixture.ts' with { type: 'text' };
-import s485 from '../lib/invite/inviteJoin.ts' with { type: 'text' };
-import s486 from '../lib/invite/inviteLink.ts' with { type: 'text' };
-import s487 from '../lib/invite/invitePreview.ts' with { type: 'text' };
-import s488 from '../lib/invite/invitePreviewApi.ts' with { type: 'text' };
-import s489 from '../lib/invite/inviteWaitingSeed.ts' with { type: 'text' };
-import s490 from '../lib/invite/joinDeadlines.ts' with { type: 'text' };
-import s491 from '../lib/invite/joinRowsMotion.ts' with { type: 'text' };
-import s492 from '../lib/invite/pendingInvite.ts' with { type: 'text' };
-import s493 from '../lib/invite/pendingInviteStore.ts' with { type: 'text' };
-import s494 from '../lib/invite/pendingInviteTypes.ts' with { type: 'text' };
-import s495 from '../lib/invite/pendingTakeover.ts' with { type: 'text' };
-import s496 from '../lib/invite/pendingTakeoverStore.ts' with { type: 'text' };
-import s497 from '../lib/invite/takeoverLink.ts' with { type: 'text' };
-import s498 from '../lib/invite/useArrivalInvite.ts' with { type: 'text' };
-import s499 from '../lib/invite/usePendingInvite.ts' with { type: 'text' };
-import s500 from '../lib/invite/waitingSpinner.ts' with { type: 'text' };
-import s501 from '../lib/inviteCode.ts' with { type: 'text' };
-import s502 from '../lib/join/devFixture.ts' with { type: 'text' };
-import s503 from '../lib/join/joinFixtureGate.ts' with { type: 'text' };
-import s504 from '../lib/join/joinPreview.ts' with { type: 'text' };
-import s505 from '../lib/join/joinedFacts.ts' with { type: 'text' };
-import s506 from '../lib/links/webDomain.ts' with { type: 'text' };
-import s507 from '../lib/market/calendarRead.ts' with { type: 'text' };
-import s508 from '../lib/market/hoursFixture.ts' with { type: 'text' };
-import s509 from '../lib/market/hoursKnob.ts' with { type: 'text' };
-import s510 from '../lib/market/marketFacts.ts' with { type: 'text' };
-import s511 from '../lib/market/marketWatch.ts' with { type: 'text' };
-import s512 from '../lib/marketHours.ts' with { type: 'text' };
-import s513 from '../lib/matchupScreenState.ts' with { type: 'text' };
-import s514 from '../lib/money/barsFault.ts' with { type: 'text' };
-import s515 from '../lib/money/budgetFigures.ts' with { type: 'text' };
-import s516 from '../lib/money/buyQuantity.ts' with { type: 'text' };
-import s517 from '../lib/money/buyRowLine.ts' with { type: 'text' };
-import s518 from '../lib/money/buyingPower.ts' with { type: 'text' };
-import s519 from '../lib/money/captureScript.ts' with { type: 'text' };
-import s520 from '../lib/money/cashSpent.ts' with { type: 'text' };
-import s521 from '../lib/money/categoryNames.ts' with { type: 'text' };
-import s522 from '../lib/money/cleanCompanyName.ts' with { type: 'text' };
-import s523 from '../lib/money/devFixture.ts' with { type: 'text' };
-import s524 from '../lib/money/draftable.ts' with { type: 'text' };
-import s525 from '../lib/money/fixtureMode.ts' with { type: 'text' };
-import s526 from '../lib/money/formatShares.ts' with { type: 'text' };
-import s527 from '../lib/money/ledgerCache.ts' with { type: 'text' };
-import s528 from '../lib/money/marketOpensLabel.ts' with { type: 'text' };
-import s529 from '../lib/money/marketSessions.ts' with { type: 'text' };
-import s530 from '../lib/money/moneyCopy.ts' with { type: 'text' };
-import s531 from '../lib/money/playerPortfolio.ts' with { type: 'text' };
-import s532 from '../lib/money/portfolioChart.ts' with { type: 'text' };
-import s533 from '../lib/money/portfolioLedger.ts' with { type: 'text' };
-import s534 from '../lib/money/portfolioModel.ts' with { type: 'text' };
-import s535 from '../lib/money/portfolioSeam.ts' with { type: 'text' };
-import s536 from '../lib/money/portfolioView.ts' with { type: 'text' };
-import s537 from '../lib/money/preDraftPortfolio.ts' with { type: 'text' };
-import s538 from '../lib/money/prevClose.ts' with { type: 'text' };
-import s539 from '../lib/money/previewAnswer.ts' with { type: 'text' };
-import s540 from '../lib/money/priceReads.ts' with { type: 'text' };
-import s541 from '../lib/money/quoteState.ts' with { type: 'text' };
-import s542 from '../lib/money/recordTrade.ts' with { type: 'text' };
-import s543 from '../lib/money/recordTradeOutcome.ts' with { type: 'text' };
-import s544 from '../lib/money/refusals.ts' with { type: 'text' };
-import s545 from '../lib/money/reviewMachine.ts' with { type: 'text' };
-import s546 from '../lib/money/reviewModel.ts' with { type: 'text' };
-import s547 from '../lib/money/reviewPresentation.ts' with { type: 'text' };
-import s548 from '../lib/money/salePicker.ts' with { type: 'text' };
-import s549 from '../lib/money/seasonEnd.ts' with { type: 'text' };
-import s550 from '../lib/money/seasonStart.ts' with { type: 'text' };
-import s551 from '../lib/money/sheetRequests.ts' with { type: 'text' };
-import s552 from '../lib/money/stockChartSeries.ts' with { type: 'text' };
-import s553 from '../lib/money/stockSearchOwnership.ts' with { type: 'text' };
-import s554 from '../lib/money/stockSheetApi.ts' with { type: 'text' };
-import s555 from '../lib/money/stockSheetFacts.ts' with { type: 'text' };
-import s556 from '../lib/money/stockSheetModel.ts' with { type: 'text' };
-import s557 from '../lib/money/stressFixture.ts' with { type: 'text' };
-import s558 from '../lib/money/teamPortfolioView.ts' with { type: 'text' };
-import s559 from '../lib/money/tierContract.ts' with { type: 'text' };
-import s560 from '../lib/money/tradeBodies.ts' with { type: 'text' };
-import s561 from '../lib/money/tradeFill.ts' with { type: 'text' };
-import s562 from '../lib/money/tradeGate.ts' with { type: 'text' };
-import s563 from '../lib/money/tradeHistory.ts' with { type: 'text' };
-import s564 from '../lib/money/useMoneyStockSearch.ts' with { type: 'text' };
-import s565 from '../lib/money/usePlayerPortfolioData.ts' with { type: 'text' };
-import s566 from '../lib/money/usePortfolioData.ts' with { type: 'text' };
-import s567 from '../lib/money/usePortfolioLedger.ts' with { type: 'text' };
-import s568 from '../lib/money/useSeasonEnd.ts' with { type: 'text' };
-import s569 from '../lib/money/useStockChartData.ts' with { type: 'text' };
-import s570 from '../lib/money/useStockSheetData.ts' with { type: 'text' };
-import s571 from '../lib/money/useTradeSubmit.ts' with { type: 'text' };
-import s572 from '../lib/motion/magicMove.ts' with { type: 'text' };
-import s573 from '../lib/notifications.ts' with { type: 'text' };
-import s574 from '../lib/passwordReveal.ts' with { type: 'text' };
-import s575 from '../lib/plCoverage.ts' with { type: 'text' };
-import s576 from '../lib/playoffs.ts' with { type: 'text' };
-import s577 from '../lib/pushSession.ts' with { type: 'text' };
-import s578 from '../lib/pushTokenStore.ts' with { type: 'text' };
-import s579 from '../lib/pushZoneWatch.ts' with { type: 'text' };
-import s580 from '../lib/readResult.ts' with { type: 'text' };
-import s581 from '../lib/recoveryLink.ts' with { type: 'text' };
-import s582 from '../lib/refusalSplit.ts' with { type: 'text' };
-import s583 from '../lib/shell/activeLeague.ts' with { type: 'text' };
-import s584 from '../lib/shell/announceNotice.ts' with { type: 'text' };
-import s585 from '../lib/shell/captureDev.ts' with { type: 'text' };
-import s586 from '../lib/shell/captureKnobs.ts' with { type: 'text' };
-import s587 from '../lib/shell/captureOpponent.ts' with { type: 'text' };
-import s588 from '../lib/shell/captureQtyScale.ts' with { type: 'text' };
-import s589 from '../lib/shell/confirmedChip.ts' with { type: 'text' };
-import s590 from '../lib/shell/deadLinkCopy.ts' with { type: 'text' };
-import s591 from '../lib/shell/devFixture.ts' with { type: 'text' };
-import s592 from '../lib/shell/firstRun.ts' with { type: 'text' };
-import s593 from '../lib/shell/firstTimeTipPolicy.ts' with { type: 'text' };
-import s594 from '../lib/shell/fitText.ts' with { type: 'text' };
-import s595 from '../lib/shell/fixtureIds.ts' with { type: 'text' };
-import s596 from '../lib/shell/fixtureRoute.ts' with { type: 'text' };
-import s597 from '../lib/shell/gamertag.ts' with { type: 'text' };
-import s598 from '../lib/shell/leagueRead.ts' with { type: 'text' };
-import s599 from '../lib/shell/leagueSheet.ts' with { type: 'text' };
-import s600 from '../lib/shell/notificationRoute.ts' with { type: 'text' };
-import s601 from '../lib/shell/onboardingSeenBySession.ts' with { type: 'text' };
-import s602 from '../lib/shell/openMail.ts' with { type: 'text' };
-import s603 from '../lib/shell/pendingRoute.ts' with { type: 'text' };
-import s604 from '../lib/shell/profileBack.ts' with { type: 'text' };
-import s605 from '../lib/shell/pushAsk.ts' with { type: 'text' };
-import s606 from '../lib/shell/pushAskPolicy.ts' with { type: 'text' };
-import s607 from '../lib/shell/readSequence.ts' with { type: 'text' };
-import s608 from '../lib/shell/resetCaptureView.ts' with { type: 'text' };
-import s609 from '../lib/shell/resumeTarget.ts' with { type: 'text' };
-import s610 from '../lib/shell/savedChoice.ts' with { type: 'text' };
-import s611 from '../lib/shell/savedChoiceStore.ts' with { type: 'text' };
-import s612 from '../lib/shell/screenTopInset.ts' with { type: 'text' };
-import s613 from '../lib/shell/shellBarLayout.ts' with { type: 'text' };
-import s614 from '../lib/shell/signInTransition.ts' with { type: 'text' };
-import s615 from '../lib/shell/themeDip.ts' with { type: 'text' };
-import s616 from '../lib/shell/usernameApi.ts' with { type: 'text' };
-import s617 from '../lib/shell/usernameMachine.ts' with { type: 'text' };
-import s618 from '../lib/shell/usernameRules.ts' with { type: 'text' };
-import s619 from '../lib/stakesLine.ts' with { type: 'text' };
-import s620 from '../lib/stocks/rowQuotes.ts' with { type: 'text' };
-import s621 from '../lib/stocks/seamStocks.ts' with { type: 'text' };
-import s622 from '../lib/stocks/stocksList.ts' with { type: 'text' };
-import s623 from '../lib/stocks/topMovers.ts' with { type: 'text' };
-import s624 from '../lib/stocks/useRowPrices.ts' with { type: 'text' };
-import s625 from '../lib/stocks/useRowQuotes.ts' with { type: 'text' };
-import s626 from '../lib/stocks/useSearchOwnership.ts' with { type: 'text' };
-import s627 from '../lib/stocks/useStocksList.ts' with { type: 'text' };
-import s628 from '../lib/stocks/useTopMovers.ts' with { type: 'text' };
-import s629 from '../lib/stocks/useWatchSlots.ts' with { type: 'text' };
-import s630 from '../lib/stocks/useWatchlist.ts' with { type: 'text' };
-import s631 from '../lib/stocks/watchSlots.ts' with { type: 'text' };
-import s632 from '../lib/stocks/watchlist.ts' with { type: 'text' };
-import s633 from '../lib/stocks/watchlistStore.ts' with { type: 'text' };
-import s634 from '../lib/supabase.ts' with { type: 'text' };
-import s635 from '../lib/symbolSearch.ts' with { type: 'text' };
-import s636 from '../lib/time/deviceZone.ts' with { type: 'text' };
-import s637 from '../lib/time/etParts.ts' with { type: 'text' };
-import s638 from '../lib/time/localTime.ts' with { type: 'text' };
-import s639 from '../lib/time/marketWeek.ts' with { type: 'text' };
-import s640 from '../lib/time/useDeviceTimeZone.ts' with { type: 'text' };
-import s641 from '../lib/tooManyTries.ts' with { type: 'text' };
-import s642 from '../lib/useAuth.ts' with { type: 'text' };
-import s643 from '../lib/useLeagues.ts' with { type: 'text' };
-import s644 from '../lib/usePortfolio.ts' with { type: 'text' };
-import s645 from '../lib/useStockNames.ts' with { type: 'text' };
-import s646 from '../lib/useStockPrices.ts' with { type: 'text' };
-import s647 from '../lib/useSymbolSearch.ts' with { type: 'text' };
-import s648 from '../lib/uuid.ts' with { type: 'text' };
-import s649 from '../lib/weekStatus.ts' with { type: 'text' };
-import s650 from '../constants/Colors.ts' with { type: 'text' };
-import s651 from '../constants/brand.ts' with { type: 'text' };
-import s652 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
-import s653 from '../constants/passwordRules.ts' with { type: 'text' };
-import s654 from '../constants/theme/colors.ts' with { type: 'text' };
-import s655 from '../constants/theme/index.ts' with { type: 'text' };
-import s656 from '../constants/theme/shadows.ts' with { type: 'text' };
-import s657 from '../constants/theme/spacing.ts' with { type: 'text' };
-import s658 from '../constants/theme/typography.ts' with { type: 'text' };
-import s659 from '../constants/tokens/color.ts' with { type: 'text' };
-import s660 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
-import s661 from '../constants/tokens/elevation.ts' with { type: 'text' };
-import s662 from '../constants/tokens/index.ts' with { type: 'text' };
-import s663 from '../constants/tokens/motion.ts' with { type: 'text' };
-import s664 from '../constants/tokens/radius.ts' with { type: 'text' };
-import s665 from '../constants/tokens/space.ts' with { type: 'text' };
-import s666 from '../constants/tokens/type.ts' with { type: 'text' };
+import s470 from '../lib/home/seasonCompleteTiles.ts' with { type: 'text' };
+import s471 from '../lib/home/seasonFixture.ts' with { type: 'text' };
+import s472 from '../lib/home/seasonGain.ts' with { type: 'text' };
+import s473 from '../lib/home/sinceClose.ts' with { type: 'text' };
+import s474 from '../lib/home/teamValue.ts' with { type: 'text' };
+import s475 from '../lib/home/todayChange.ts' with { type: 'text' };
+import s476 from '../lib/home/useDraftingData.ts' with { type: 'text' };
+import s477 from '../lib/home/useHomeLeague.ts' with { type: 'text' };
+import s478 from '../lib/home/usePreDraftData.ts' with { type: 'text' };
+import s479 from '../lib/home/useSeasonResult.ts' with { type: 'text' };
+import s480 from '../lib/home/yourSeason.ts' with { type: 'text' };
+import s481 from '../lib/inputRemount.ts' with { type: 'text' };
+import s482 from '../lib/invite/arrivalView.ts' with { type: 'text' };
+import s483 from '../lib/invite/autoJoin.ts' with { type: 'text' };
+import s484 from '../lib/invite/inviteCopy.ts' with { type: 'text' };
+import s485 from '../lib/invite/inviteFixture.ts' with { type: 'text' };
+import s486 from '../lib/invite/inviteJoin.ts' with { type: 'text' };
+import s487 from '../lib/invite/inviteLink.ts' with { type: 'text' };
+import s488 from '../lib/invite/invitePreview.ts' with { type: 'text' };
+import s489 from '../lib/invite/invitePreviewApi.ts' with { type: 'text' };
+import s490 from '../lib/invite/inviteWaitingSeed.ts' with { type: 'text' };
+import s491 from '../lib/invite/joinDeadlines.ts' with { type: 'text' };
+import s492 from '../lib/invite/joinRowsMotion.ts' with { type: 'text' };
+import s493 from '../lib/invite/pendingInvite.ts' with { type: 'text' };
+import s494 from '../lib/invite/pendingInviteStore.ts' with { type: 'text' };
+import s495 from '../lib/invite/pendingInviteTypes.ts' with { type: 'text' };
+import s496 from '../lib/invite/pendingTakeover.ts' with { type: 'text' };
+import s497 from '../lib/invite/pendingTakeoverStore.ts' with { type: 'text' };
+import s498 from '../lib/invite/takeoverLink.ts' with { type: 'text' };
+import s499 from '../lib/invite/useArrivalInvite.ts' with { type: 'text' };
+import s500 from '../lib/invite/usePendingInvite.ts' with { type: 'text' };
+import s501 from '../lib/invite/waitingSpinner.ts' with { type: 'text' };
+import s502 from '../lib/inviteCode.ts' with { type: 'text' };
+import s503 from '../lib/join/devFixture.ts' with { type: 'text' };
+import s504 from '../lib/join/joinFixtureGate.ts' with { type: 'text' };
+import s505 from '../lib/join/joinPreview.ts' with { type: 'text' };
+import s506 from '../lib/join/joinedFacts.ts' with { type: 'text' };
+import s507 from '../lib/links/webDomain.ts' with { type: 'text' };
+import s508 from '../lib/market/calendarRead.ts' with { type: 'text' };
+import s509 from '../lib/market/hoursFixture.ts' with { type: 'text' };
+import s510 from '../lib/market/hoursKnob.ts' with { type: 'text' };
+import s511 from '../lib/market/marketFacts.ts' with { type: 'text' };
+import s512 from '../lib/market/marketWatch.ts' with { type: 'text' };
+import s513 from '../lib/marketHours.ts' with { type: 'text' };
+import s514 from '../lib/matchupScreenState.ts' with { type: 'text' };
+import s515 from '../lib/money/barsFault.ts' with { type: 'text' };
+import s516 from '../lib/money/budgetFigures.ts' with { type: 'text' };
+import s517 from '../lib/money/buyQuantity.ts' with { type: 'text' };
+import s518 from '../lib/money/buyRowLine.ts' with { type: 'text' };
+import s519 from '../lib/money/buyingPower.ts' with { type: 'text' };
+import s520 from '../lib/money/captureScript.ts' with { type: 'text' };
+import s521 from '../lib/money/cashSpent.ts' with { type: 'text' };
+import s522 from '../lib/money/categoryNames.ts' with { type: 'text' };
+import s523 from '../lib/money/cleanCompanyName.ts' with { type: 'text' };
+import s524 from '../lib/money/devFixture.ts' with { type: 'text' };
+import s525 from '../lib/money/draftable.ts' with { type: 'text' };
+import s526 from '../lib/money/fixtureMode.ts' with { type: 'text' };
+import s527 from '../lib/money/formatShares.ts' with { type: 'text' };
+import s528 from '../lib/money/ledgerCache.ts' with { type: 'text' };
+import s529 from '../lib/money/marketOpensLabel.ts' with { type: 'text' };
+import s530 from '../lib/money/marketSessions.ts' with { type: 'text' };
+import s531 from '../lib/money/moneyCopy.ts' with { type: 'text' };
+import s532 from '../lib/money/playerPortfolio.ts' with { type: 'text' };
+import s533 from '../lib/money/portfolioChart.ts' with { type: 'text' };
+import s534 from '../lib/money/portfolioLedger.ts' with { type: 'text' };
+import s535 from '../lib/money/portfolioModel.ts' with { type: 'text' };
+import s536 from '../lib/money/portfolioSeam.ts' with { type: 'text' };
+import s537 from '../lib/money/portfolioView.ts' with { type: 'text' };
+import s538 from '../lib/money/preDraftPortfolio.ts' with { type: 'text' };
+import s539 from '../lib/money/prevClose.ts' with { type: 'text' };
+import s540 from '../lib/money/previewAnswer.ts' with { type: 'text' };
+import s541 from '../lib/money/priceReads.ts' with { type: 'text' };
+import s542 from '../lib/money/quoteState.ts' with { type: 'text' };
+import s543 from '../lib/money/recordTrade.ts' with { type: 'text' };
+import s544 from '../lib/money/recordTradeOutcome.ts' with { type: 'text' };
+import s545 from '../lib/money/refusals.ts' with { type: 'text' };
+import s546 from '../lib/money/reviewMachine.ts' with { type: 'text' };
+import s547 from '../lib/money/reviewModel.ts' with { type: 'text' };
+import s548 from '../lib/money/reviewPresentation.ts' with { type: 'text' };
+import s549 from '../lib/money/salePicker.ts' with { type: 'text' };
+import s550 from '../lib/money/seasonEnd.ts' with { type: 'text' };
+import s551 from '../lib/money/seasonStart.ts' with { type: 'text' };
+import s552 from '../lib/money/sheetRequests.ts' with { type: 'text' };
+import s553 from '../lib/money/stockChartSeries.ts' with { type: 'text' };
+import s554 from '../lib/money/stockSearchOwnership.ts' with { type: 'text' };
+import s555 from '../lib/money/stockSheetApi.ts' with { type: 'text' };
+import s556 from '../lib/money/stockSheetFacts.ts' with { type: 'text' };
+import s557 from '../lib/money/stockSheetModel.ts' with { type: 'text' };
+import s558 from '../lib/money/stressFixture.ts' with { type: 'text' };
+import s559 from '../lib/money/teamPortfolioView.ts' with { type: 'text' };
+import s560 from '../lib/money/tierContract.ts' with { type: 'text' };
+import s561 from '../lib/money/tradeBodies.ts' with { type: 'text' };
+import s562 from '../lib/money/tradeFill.ts' with { type: 'text' };
+import s563 from '../lib/money/tradeGate.ts' with { type: 'text' };
+import s564 from '../lib/money/tradeHistory.ts' with { type: 'text' };
+import s565 from '../lib/money/useMoneyStockSearch.ts' with { type: 'text' };
+import s566 from '../lib/money/usePlayerPortfolioData.ts' with { type: 'text' };
+import s567 from '../lib/money/usePortfolioData.ts' with { type: 'text' };
+import s568 from '../lib/money/usePortfolioLedger.ts' with { type: 'text' };
+import s569 from '../lib/money/useSeasonEnd.ts' with { type: 'text' };
+import s570 from '../lib/money/useStockChartData.ts' with { type: 'text' };
+import s571 from '../lib/money/useStockSheetData.ts' with { type: 'text' };
+import s572 from '../lib/money/useTradeSubmit.ts' with { type: 'text' };
+import s573 from '../lib/motion/magicMove.ts' with { type: 'text' };
+import s574 from '../lib/notifications.ts' with { type: 'text' };
+import s575 from '../lib/passwordReveal.ts' with { type: 'text' };
+import s576 from '../lib/plCoverage.ts' with { type: 'text' };
+import s577 from '../lib/playoffs.ts' with { type: 'text' };
+import s578 from '../lib/pushSession.ts' with { type: 'text' };
+import s579 from '../lib/pushTokenStore.ts' with { type: 'text' };
+import s580 from '../lib/pushZoneWatch.ts' with { type: 'text' };
+import s581 from '../lib/readResult.ts' with { type: 'text' };
+import s582 from '../lib/recoveryLink.ts' with { type: 'text' };
+import s583 from '../lib/refusalSplit.ts' with { type: 'text' };
+import s584 from '../lib/shell/activeLeague.ts' with { type: 'text' };
+import s585 from '../lib/shell/announceNotice.ts' with { type: 'text' };
+import s586 from '../lib/shell/captureDev.ts' with { type: 'text' };
+import s587 from '../lib/shell/captureKnobs.ts' with { type: 'text' };
+import s588 from '../lib/shell/captureOpponent.ts' with { type: 'text' };
+import s589 from '../lib/shell/captureQtyScale.ts' with { type: 'text' };
+import s590 from '../lib/shell/confirmedChip.ts' with { type: 'text' };
+import s591 from '../lib/shell/deadLinkCopy.ts' with { type: 'text' };
+import s592 from '../lib/shell/devFixture.ts' with { type: 'text' };
+import s593 from '../lib/shell/firstRun.ts' with { type: 'text' };
+import s594 from '../lib/shell/firstTimeTipPolicy.ts' with { type: 'text' };
+import s595 from '../lib/shell/fitText.ts' with { type: 'text' };
+import s596 from '../lib/shell/fixtureIds.ts' with { type: 'text' };
+import s597 from '../lib/shell/fixtureRoute.ts' with { type: 'text' };
+import s598 from '../lib/shell/gamertag.ts' with { type: 'text' };
+import s599 from '../lib/shell/leagueRead.ts' with { type: 'text' };
+import s600 from '../lib/shell/leagueSheet.ts' with { type: 'text' };
+import s601 from '../lib/shell/notificationRoute.ts' with { type: 'text' };
+import s602 from '../lib/shell/onboardingSeenBySession.ts' with { type: 'text' };
+import s603 from '../lib/shell/openMail.ts' with { type: 'text' };
+import s604 from '../lib/shell/pendingRoute.ts' with { type: 'text' };
+import s605 from '../lib/shell/profileBack.ts' with { type: 'text' };
+import s606 from '../lib/shell/pushAsk.ts' with { type: 'text' };
+import s607 from '../lib/shell/pushAskPolicy.ts' with { type: 'text' };
+import s608 from '../lib/shell/readSequence.ts' with { type: 'text' };
+import s609 from '../lib/shell/resetCaptureView.ts' with { type: 'text' };
+import s610 from '../lib/shell/resumeTarget.ts' with { type: 'text' };
+import s611 from '../lib/shell/savedChoice.ts' with { type: 'text' };
+import s612 from '../lib/shell/savedChoiceStore.ts' with { type: 'text' };
+import s613 from '../lib/shell/screenTopInset.ts' with { type: 'text' };
+import s614 from '../lib/shell/shellBarLayout.ts' with { type: 'text' };
+import s615 from '../lib/shell/signInTransition.ts' with { type: 'text' };
+import s616 from '../lib/shell/themeDip.ts' with { type: 'text' };
+import s617 from '../lib/shell/usernameApi.ts' with { type: 'text' };
+import s618 from '../lib/shell/usernameMachine.ts' with { type: 'text' };
+import s619 from '../lib/shell/usernameRules.ts' with { type: 'text' };
+import s620 from '../lib/stakesLine.ts' with { type: 'text' };
+import s621 from '../lib/stocks/rowQuotes.ts' with { type: 'text' };
+import s622 from '../lib/stocks/seamStocks.ts' with { type: 'text' };
+import s623 from '../lib/stocks/stocksList.ts' with { type: 'text' };
+import s624 from '../lib/stocks/topMovers.ts' with { type: 'text' };
+import s625 from '../lib/stocks/useRowPrices.ts' with { type: 'text' };
+import s626 from '../lib/stocks/useRowQuotes.ts' with { type: 'text' };
+import s627 from '../lib/stocks/useSearchOwnership.ts' with { type: 'text' };
+import s628 from '../lib/stocks/useStocksList.ts' with { type: 'text' };
+import s629 from '../lib/stocks/useTopMovers.ts' with { type: 'text' };
+import s630 from '../lib/stocks/useWatchSlots.ts' with { type: 'text' };
+import s631 from '../lib/stocks/useWatchlist.ts' with { type: 'text' };
+import s632 from '../lib/stocks/watchSlots.ts' with { type: 'text' };
+import s633 from '../lib/stocks/watchlist.ts' with { type: 'text' };
+import s634 from '../lib/stocks/watchlistStore.ts' with { type: 'text' };
+import s635 from '../lib/supabase.ts' with { type: 'text' };
+import s636 from '../lib/symbolSearch.ts' with { type: 'text' };
+import s637 from '../lib/time/deviceZone.ts' with { type: 'text' };
+import s638 from '../lib/time/etParts.ts' with { type: 'text' };
+import s639 from '../lib/time/localTime.ts' with { type: 'text' };
+import s640 from '../lib/time/marketWeek.ts' with { type: 'text' };
+import s641 from '../lib/time/useDeviceTimeZone.ts' with { type: 'text' };
+import s642 from '../lib/tooManyTries.ts' with { type: 'text' };
+import s643 from '../lib/useAuth.ts' with { type: 'text' };
+import s644 from '../lib/useLeagues.ts' with { type: 'text' };
+import s645 from '../lib/usePortfolio.ts' with { type: 'text' };
+import s646 from '../lib/useStockNames.ts' with { type: 'text' };
+import s647 from '../lib/useStockPrices.ts' with { type: 'text' };
+import s648 from '../lib/useSymbolSearch.ts' with { type: 'text' };
+import s649 from '../lib/uuid.ts' with { type: 'text' };
+import s650 from '../lib/weekStatus.ts' with { type: 'text' };
+import s651 from '../constants/Colors.ts' with { type: 'text' };
+import s652 from '../constants/brand.ts' with { type: 'text' };
+import s653 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
+import s654 from '../constants/passwordRules.ts' with { type: 'text' };
+import s655 from '../constants/theme/colors.ts' with { type: 'text' };
+import s656 from '../constants/theme/index.ts' with { type: 'text' };
+import s657 from '../constants/theme/shadows.ts' with { type: 'text' };
+import s658 from '../constants/theme/spacing.ts' with { type: 'text' };
+import s659 from '../constants/theme/typography.ts' with { type: 'text' };
+import s660 from '../constants/tokens/color.ts' with { type: 'text' };
+import s661 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
+import s662 from '../constants/tokens/elevation.ts' with { type: 'text' };
+import s663 from '../constants/tokens/index.ts' with { type: 'text' };
+import s664 from '../constants/tokens/motion.ts' with { type: 'text' };
+import s665 from '../constants/tokens/radius.ts' with { type: 'text' };
+import s666 from '../constants/tokens/space.ts' with { type: 'text' };
+import s667 from '../constants/tokens/type.ts' with { type: 'text' };
 
 // [path, text] pairs, not a path-keyed object literal (see the generator).
 const ENTRIES: [string, string][] = [
@@ -1140,203 +1141,204 @@ const ENTRIES: [string, string][] = [
   ['lib/home/preDraftMembers.ts', s467],
   ['lib/home/preDraftRead.ts', s468],
   ['lib/home/scoreTone.ts', s469],
-  ['lib/home/seasonFixture.ts', s470],
-  ['lib/home/seasonGain.ts', s471],
-  ['lib/home/sinceClose.ts', s472],
-  ['lib/home/teamValue.ts', s473],
-  ['lib/home/todayChange.ts', s474],
-  ['lib/home/useDraftingData.ts', s475],
-  ['lib/home/useHomeLeague.ts', s476],
-  ['lib/home/usePreDraftData.ts', s477],
-  ['lib/home/useSeasonResult.ts', s478],
-  ['lib/home/yourSeason.ts', s479],
-  ['lib/inputRemount.ts', s480],
-  ['lib/invite/arrivalView.ts', s481],
-  ['lib/invite/autoJoin.ts', s482],
-  ['lib/invite/inviteCopy.ts', s483],
-  ['lib/invite/inviteFixture.ts', s484],
-  ['lib/invite/inviteJoin.ts', s485],
-  ['lib/invite/inviteLink.ts', s486],
-  ['lib/invite/invitePreview.ts', s487],
-  ['lib/invite/invitePreviewApi.ts', s488],
-  ['lib/invite/inviteWaitingSeed.ts', s489],
-  ['lib/invite/joinDeadlines.ts', s490],
-  ['lib/invite/joinRowsMotion.ts', s491],
-  ['lib/invite/pendingInvite.ts', s492],
-  ['lib/invite/pendingInviteStore.ts', s493],
-  ['lib/invite/pendingInviteTypes.ts', s494],
-  ['lib/invite/pendingTakeover.ts', s495],
-  ['lib/invite/pendingTakeoverStore.ts', s496],
-  ['lib/invite/takeoverLink.ts', s497],
-  ['lib/invite/useArrivalInvite.ts', s498],
-  ['lib/invite/usePendingInvite.ts', s499],
-  ['lib/invite/waitingSpinner.ts', s500],
-  ['lib/inviteCode.ts', s501],
-  ['lib/join/devFixture.ts', s502],
-  ['lib/join/joinFixtureGate.ts', s503],
-  ['lib/join/joinPreview.ts', s504],
-  ['lib/join/joinedFacts.ts', s505],
-  ['lib/links/webDomain.ts', s506],
-  ['lib/market/calendarRead.ts', s507],
-  ['lib/market/hoursFixture.ts', s508],
-  ['lib/market/hoursKnob.ts', s509],
-  ['lib/market/marketFacts.ts', s510],
-  ['lib/market/marketWatch.ts', s511],
-  ['lib/marketHours.ts', s512],
-  ['lib/matchupScreenState.ts', s513],
-  ['lib/money/barsFault.ts', s514],
-  ['lib/money/budgetFigures.ts', s515],
-  ['lib/money/buyQuantity.ts', s516],
-  ['lib/money/buyRowLine.ts', s517],
-  ['lib/money/buyingPower.ts', s518],
-  ['lib/money/captureScript.ts', s519],
-  ['lib/money/cashSpent.ts', s520],
-  ['lib/money/categoryNames.ts', s521],
-  ['lib/money/cleanCompanyName.ts', s522],
-  ['lib/money/devFixture.ts', s523],
-  ['lib/money/draftable.ts', s524],
-  ['lib/money/fixtureMode.ts', s525],
-  ['lib/money/formatShares.ts', s526],
-  ['lib/money/ledgerCache.ts', s527],
-  ['lib/money/marketOpensLabel.ts', s528],
-  ['lib/money/marketSessions.ts', s529],
-  ['lib/money/moneyCopy.ts', s530],
-  ['lib/money/playerPortfolio.ts', s531],
-  ['lib/money/portfolioChart.ts', s532],
-  ['lib/money/portfolioLedger.ts', s533],
-  ['lib/money/portfolioModel.ts', s534],
-  ['lib/money/portfolioSeam.ts', s535],
-  ['lib/money/portfolioView.ts', s536],
-  ['lib/money/preDraftPortfolio.ts', s537],
-  ['lib/money/prevClose.ts', s538],
-  ['lib/money/previewAnswer.ts', s539],
-  ['lib/money/priceReads.ts', s540],
-  ['lib/money/quoteState.ts', s541],
-  ['lib/money/recordTrade.ts', s542],
-  ['lib/money/recordTradeOutcome.ts', s543],
-  ['lib/money/refusals.ts', s544],
-  ['lib/money/reviewMachine.ts', s545],
-  ['lib/money/reviewModel.ts', s546],
-  ['lib/money/reviewPresentation.ts', s547],
-  ['lib/money/salePicker.ts', s548],
-  ['lib/money/seasonEnd.ts', s549],
-  ['lib/money/seasonStart.ts', s550],
-  ['lib/money/sheetRequests.ts', s551],
-  ['lib/money/stockChartSeries.ts', s552],
-  ['lib/money/stockSearchOwnership.ts', s553],
-  ['lib/money/stockSheetApi.ts', s554],
-  ['lib/money/stockSheetFacts.ts', s555],
-  ['lib/money/stockSheetModel.ts', s556],
-  ['lib/money/stressFixture.ts', s557],
-  ['lib/money/teamPortfolioView.ts', s558],
-  ['lib/money/tierContract.ts', s559],
-  ['lib/money/tradeBodies.ts', s560],
-  ['lib/money/tradeFill.ts', s561],
-  ['lib/money/tradeGate.ts', s562],
-  ['lib/money/tradeHistory.ts', s563],
-  ['lib/money/useMoneyStockSearch.ts', s564],
-  ['lib/money/usePlayerPortfolioData.ts', s565],
-  ['lib/money/usePortfolioData.ts', s566],
-  ['lib/money/usePortfolioLedger.ts', s567],
-  ['lib/money/useSeasonEnd.ts', s568],
-  ['lib/money/useStockChartData.ts', s569],
-  ['lib/money/useStockSheetData.ts', s570],
-  ['lib/money/useTradeSubmit.ts', s571],
-  ['lib/motion/magicMove.ts', s572],
-  ['lib/notifications.ts', s573],
-  ['lib/passwordReveal.ts', s574],
-  ['lib/plCoverage.ts', s575],
-  ['lib/playoffs.ts', s576],
-  ['lib/pushSession.ts', s577],
-  ['lib/pushTokenStore.ts', s578],
-  ['lib/pushZoneWatch.ts', s579],
-  ['lib/readResult.ts', s580],
-  ['lib/recoveryLink.ts', s581],
-  ['lib/refusalSplit.ts', s582],
-  ['lib/shell/activeLeague.ts', s583],
-  ['lib/shell/announceNotice.ts', s584],
-  ['lib/shell/captureDev.ts', s585],
-  ['lib/shell/captureKnobs.ts', s586],
-  ['lib/shell/captureOpponent.ts', s587],
-  ['lib/shell/captureQtyScale.ts', s588],
-  ['lib/shell/confirmedChip.ts', s589],
-  ['lib/shell/deadLinkCopy.ts', s590],
-  ['lib/shell/devFixture.ts', s591],
-  ['lib/shell/firstRun.ts', s592],
-  ['lib/shell/firstTimeTipPolicy.ts', s593],
-  ['lib/shell/fitText.ts', s594],
-  ['lib/shell/fixtureIds.ts', s595],
-  ['lib/shell/fixtureRoute.ts', s596],
-  ['lib/shell/gamertag.ts', s597],
-  ['lib/shell/leagueRead.ts', s598],
-  ['lib/shell/leagueSheet.ts', s599],
-  ['lib/shell/notificationRoute.ts', s600],
-  ['lib/shell/onboardingSeenBySession.ts', s601],
-  ['lib/shell/openMail.ts', s602],
-  ['lib/shell/pendingRoute.ts', s603],
-  ['lib/shell/profileBack.ts', s604],
-  ['lib/shell/pushAsk.ts', s605],
-  ['lib/shell/pushAskPolicy.ts', s606],
-  ['lib/shell/readSequence.ts', s607],
-  ['lib/shell/resetCaptureView.ts', s608],
-  ['lib/shell/resumeTarget.ts', s609],
-  ['lib/shell/savedChoice.ts', s610],
-  ['lib/shell/savedChoiceStore.ts', s611],
-  ['lib/shell/screenTopInset.ts', s612],
-  ['lib/shell/shellBarLayout.ts', s613],
-  ['lib/shell/signInTransition.ts', s614],
-  ['lib/shell/themeDip.ts', s615],
-  ['lib/shell/usernameApi.ts', s616],
-  ['lib/shell/usernameMachine.ts', s617],
-  ['lib/shell/usernameRules.ts', s618],
-  ['lib/stakesLine.ts', s619],
-  ['lib/stocks/rowQuotes.ts', s620],
-  ['lib/stocks/seamStocks.ts', s621],
-  ['lib/stocks/stocksList.ts', s622],
-  ['lib/stocks/topMovers.ts', s623],
-  ['lib/stocks/useRowPrices.ts', s624],
-  ['lib/stocks/useRowQuotes.ts', s625],
-  ['lib/stocks/useSearchOwnership.ts', s626],
-  ['lib/stocks/useStocksList.ts', s627],
-  ['lib/stocks/useTopMovers.ts', s628],
-  ['lib/stocks/useWatchSlots.ts', s629],
-  ['lib/stocks/useWatchlist.ts', s630],
-  ['lib/stocks/watchSlots.ts', s631],
-  ['lib/stocks/watchlist.ts', s632],
-  ['lib/stocks/watchlistStore.ts', s633],
-  ['lib/supabase.ts', s634],
-  ['lib/symbolSearch.ts', s635],
-  ['lib/time/deviceZone.ts', s636],
-  ['lib/time/etParts.ts', s637],
-  ['lib/time/localTime.ts', s638],
-  ['lib/time/marketWeek.ts', s639],
-  ['lib/time/useDeviceTimeZone.ts', s640],
-  ['lib/tooManyTries.ts', s641],
-  ['lib/useAuth.ts', s642],
-  ['lib/useLeagues.ts', s643],
-  ['lib/usePortfolio.ts', s644],
-  ['lib/useStockNames.ts', s645],
-  ['lib/useStockPrices.ts', s646],
-  ['lib/useSymbolSearch.ts', s647],
-  ['lib/uuid.ts', s648],
-  ['lib/weekStatus.ts', s649],
-  ['constants/Colors.ts', s650],
-  ['constants/brand.ts', s651],
-  ['constants/confirmEmailCopy.ts', s652],
-  ['constants/passwordRules.ts', s653],
-  ['constants/theme/colors.ts', s654],
-  ['constants/theme/index.ts', s655],
-  ['constants/theme/shadows.ts', s656],
-  ['constants/theme/spacing.ts', s657],
-  ['constants/theme/typography.ts', s658],
-  ['constants/tokens/color.ts', s659],
-  ['constants/tokens/contrastPairs.ts', s660],
-  ['constants/tokens/elevation.ts', s661],
-  ['constants/tokens/index.ts', s662],
-  ['constants/tokens/motion.ts', s663],
-  ['constants/tokens/radius.ts', s664],
-  ['constants/tokens/space.ts', s665],
-  ['constants/tokens/type.ts', s666],
+  ['lib/home/seasonCompleteTiles.ts', s470],
+  ['lib/home/seasonFixture.ts', s471],
+  ['lib/home/seasonGain.ts', s472],
+  ['lib/home/sinceClose.ts', s473],
+  ['lib/home/teamValue.ts', s474],
+  ['lib/home/todayChange.ts', s475],
+  ['lib/home/useDraftingData.ts', s476],
+  ['lib/home/useHomeLeague.ts', s477],
+  ['lib/home/usePreDraftData.ts', s478],
+  ['lib/home/useSeasonResult.ts', s479],
+  ['lib/home/yourSeason.ts', s480],
+  ['lib/inputRemount.ts', s481],
+  ['lib/invite/arrivalView.ts', s482],
+  ['lib/invite/autoJoin.ts', s483],
+  ['lib/invite/inviteCopy.ts', s484],
+  ['lib/invite/inviteFixture.ts', s485],
+  ['lib/invite/inviteJoin.ts', s486],
+  ['lib/invite/inviteLink.ts', s487],
+  ['lib/invite/invitePreview.ts', s488],
+  ['lib/invite/invitePreviewApi.ts', s489],
+  ['lib/invite/inviteWaitingSeed.ts', s490],
+  ['lib/invite/joinDeadlines.ts', s491],
+  ['lib/invite/joinRowsMotion.ts', s492],
+  ['lib/invite/pendingInvite.ts', s493],
+  ['lib/invite/pendingInviteStore.ts', s494],
+  ['lib/invite/pendingInviteTypes.ts', s495],
+  ['lib/invite/pendingTakeover.ts', s496],
+  ['lib/invite/pendingTakeoverStore.ts', s497],
+  ['lib/invite/takeoverLink.ts', s498],
+  ['lib/invite/useArrivalInvite.ts', s499],
+  ['lib/invite/usePendingInvite.ts', s500],
+  ['lib/invite/waitingSpinner.ts', s501],
+  ['lib/inviteCode.ts', s502],
+  ['lib/join/devFixture.ts', s503],
+  ['lib/join/joinFixtureGate.ts', s504],
+  ['lib/join/joinPreview.ts', s505],
+  ['lib/join/joinedFacts.ts', s506],
+  ['lib/links/webDomain.ts', s507],
+  ['lib/market/calendarRead.ts', s508],
+  ['lib/market/hoursFixture.ts', s509],
+  ['lib/market/hoursKnob.ts', s510],
+  ['lib/market/marketFacts.ts', s511],
+  ['lib/market/marketWatch.ts', s512],
+  ['lib/marketHours.ts', s513],
+  ['lib/matchupScreenState.ts', s514],
+  ['lib/money/barsFault.ts', s515],
+  ['lib/money/budgetFigures.ts', s516],
+  ['lib/money/buyQuantity.ts', s517],
+  ['lib/money/buyRowLine.ts', s518],
+  ['lib/money/buyingPower.ts', s519],
+  ['lib/money/captureScript.ts', s520],
+  ['lib/money/cashSpent.ts', s521],
+  ['lib/money/categoryNames.ts', s522],
+  ['lib/money/cleanCompanyName.ts', s523],
+  ['lib/money/devFixture.ts', s524],
+  ['lib/money/draftable.ts', s525],
+  ['lib/money/fixtureMode.ts', s526],
+  ['lib/money/formatShares.ts', s527],
+  ['lib/money/ledgerCache.ts', s528],
+  ['lib/money/marketOpensLabel.ts', s529],
+  ['lib/money/marketSessions.ts', s530],
+  ['lib/money/moneyCopy.ts', s531],
+  ['lib/money/playerPortfolio.ts', s532],
+  ['lib/money/portfolioChart.ts', s533],
+  ['lib/money/portfolioLedger.ts', s534],
+  ['lib/money/portfolioModel.ts', s535],
+  ['lib/money/portfolioSeam.ts', s536],
+  ['lib/money/portfolioView.ts', s537],
+  ['lib/money/preDraftPortfolio.ts', s538],
+  ['lib/money/prevClose.ts', s539],
+  ['lib/money/previewAnswer.ts', s540],
+  ['lib/money/priceReads.ts', s541],
+  ['lib/money/quoteState.ts', s542],
+  ['lib/money/recordTrade.ts', s543],
+  ['lib/money/recordTradeOutcome.ts', s544],
+  ['lib/money/refusals.ts', s545],
+  ['lib/money/reviewMachine.ts', s546],
+  ['lib/money/reviewModel.ts', s547],
+  ['lib/money/reviewPresentation.ts', s548],
+  ['lib/money/salePicker.ts', s549],
+  ['lib/money/seasonEnd.ts', s550],
+  ['lib/money/seasonStart.ts', s551],
+  ['lib/money/sheetRequests.ts', s552],
+  ['lib/money/stockChartSeries.ts', s553],
+  ['lib/money/stockSearchOwnership.ts', s554],
+  ['lib/money/stockSheetApi.ts', s555],
+  ['lib/money/stockSheetFacts.ts', s556],
+  ['lib/money/stockSheetModel.ts', s557],
+  ['lib/money/stressFixture.ts', s558],
+  ['lib/money/teamPortfolioView.ts', s559],
+  ['lib/money/tierContract.ts', s560],
+  ['lib/money/tradeBodies.ts', s561],
+  ['lib/money/tradeFill.ts', s562],
+  ['lib/money/tradeGate.ts', s563],
+  ['lib/money/tradeHistory.ts', s564],
+  ['lib/money/useMoneyStockSearch.ts', s565],
+  ['lib/money/usePlayerPortfolioData.ts', s566],
+  ['lib/money/usePortfolioData.ts', s567],
+  ['lib/money/usePortfolioLedger.ts', s568],
+  ['lib/money/useSeasonEnd.ts', s569],
+  ['lib/money/useStockChartData.ts', s570],
+  ['lib/money/useStockSheetData.ts', s571],
+  ['lib/money/useTradeSubmit.ts', s572],
+  ['lib/motion/magicMove.ts', s573],
+  ['lib/notifications.ts', s574],
+  ['lib/passwordReveal.ts', s575],
+  ['lib/plCoverage.ts', s576],
+  ['lib/playoffs.ts', s577],
+  ['lib/pushSession.ts', s578],
+  ['lib/pushTokenStore.ts', s579],
+  ['lib/pushZoneWatch.ts', s580],
+  ['lib/readResult.ts', s581],
+  ['lib/recoveryLink.ts', s582],
+  ['lib/refusalSplit.ts', s583],
+  ['lib/shell/activeLeague.ts', s584],
+  ['lib/shell/announceNotice.ts', s585],
+  ['lib/shell/captureDev.ts', s586],
+  ['lib/shell/captureKnobs.ts', s587],
+  ['lib/shell/captureOpponent.ts', s588],
+  ['lib/shell/captureQtyScale.ts', s589],
+  ['lib/shell/confirmedChip.ts', s590],
+  ['lib/shell/deadLinkCopy.ts', s591],
+  ['lib/shell/devFixture.ts', s592],
+  ['lib/shell/firstRun.ts', s593],
+  ['lib/shell/firstTimeTipPolicy.ts', s594],
+  ['lib/shell/fitText.ts', s595],
+  ['lib/shell/fixtureIds.ts', s596],
+  ['lib/shell/fixtureRoute.ts', s597],
+  ['lib/shell/gamertag.ts', s598],
+  ['lib/shell/leagueRead.ts', s599],
+  ['lib/shell/leagueSheet.ts', s600],
+  ['lib/shell/notificationRoute.ts', s601],
+  ['lib/shell/onboardingSeenBySession.ts', s602],
+  ['lib/shell/openMail.ts', s603],
+  ['lib/shell/pendingRoute.ts', s604],
+  ['lib/shell/profileBack.ts', s605],
+  ['lib/shell/pushAsk.ts', s606],
+  ['lib/shell/pushAskPolicy.ts', s607],
+  ['lib/shell/readSequence.ts', s608],
+  ['lib/shell/resetCaptureView.ts', s609],
+  ['lib/shell/resumeTarget.ts', s610],
+  ['lib/shell/savedChoice.ts', s611],
+  ['lib/shell/savedChoiceStore.ts', s612],
+  ['lib/shell/screenTopInset.ts', s613],
+  ['lib/shell/shellBarLayout.ts', s614],
+  ['lib/shell/signInTransition.ts', s615],
+  ['lib/shell/themeDip.ts', s616],
+  ['lib/shell/usernameApi.ts', s617],
+  ['lib/shell/usernameMachine.ts', s618],
+  ['lib/shell/usernameRules.ts', s619],
+  ['lib/stakesLine.ts', s620],
+  ['lib/stocks/rowQuotes.ts', s621],
+  ['lib/stocks/seamStocks.ts', s622],
+  ['lib/stocks/stocksList.ts', s623],
+  ['lib/stocks/topMovers.ts', s624],
+  ['lib/stocks/useRowPrices.ts', s625],
+  ['lib/stocks/useRowQuotes.ts', s626],
+  ['lib/stocks/useSearchOwnership.ts', s627],
+  ['lib/stocks/useStocksList.ts', s628],
+  ['lib/stocks/useTopMovers.ts', s629],
+  ['lib/stocks/useWatchSlots.ts', s630],
+  ['lib/stocks/useWatchlist.ts', s631],
+  ['lib/stocks/watchSlots.ts', s632],
+  ['lib/stocks/watchlist.ts', s633],
+  ['lib/stocks/watchlistStore.ts', s634],
+  ['lib/supabase.ts', s635],
+  ['lib/symbolSearch.ts', s636],
+  ['lib/time/deviceZone.ts', s637],
+  ['lib/time/etParts.ts', s638],
+  ['lib/time/localTime.ts', s639],
+  ['lib/time/marketWeek.ts', s640],
+  ['lib/time/useDeviceTimeZone.ts', s641],
+  ['lib/tooManyTries.ts', s642],
+  ['lib/useAuth.ts', s643],
+  ['lib/useLeagues.ts', s644],
+  ['lib/usePortfolio.ts', s645],
+  ['lib/useStockNames.ts', s646],
+  ['lib/useStockPrices.ts', s647],
+  ['lib/useSymbolSearch.ts', s648],
+  ['lib/uuid.ts', s649],
+  ['lib/weekStatus.ts', s650],
+  ['constants/Colors.ts', s651],
+  ['constants/brand.ts', s652],
+  ['constants/confirmEmailCopy.ts', s653],
+  ['constants/passwordRules.ts', s654],
+  ['constants/theme/colors.ts', s655],
+  ['constants/theme/index.ts', s656],
+  ['constants/theme/shadows.ts', s657],
+  ['constants/theme/spacing.ts', s658],
+  ['constants/theme/typography.ts', s659],
+  ['constants/tokens/color.ts', s660],
+  ['constants/tokens/contrastPairs.ts', s661],
+  ['constants/tokens/elevation.ts', s662],
+  ['constants/tokens/index.ts', s663],
+  ['constants/tokens/motion.ts', s664],
+  ['constants/tokens/radius.ts', s665],
+  ['constants/tokens/space.ts', s666],
+  ['constants/tokens/type.ts', s667],
 ];
 
 /** Every app source file, by path relative to apps/mobile, as text. */
