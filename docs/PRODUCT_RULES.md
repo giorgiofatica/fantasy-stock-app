@@ -453,6 +453,32 @@ building anything, and don't reopen a rule without him.
   the Design Lead shows him the form on the board, and the words in it are new copy for him.
   It is rule 13 in `docs/design/UX_RULES.md` and a row in the gate checklist, so the gate
   checks both directions: no explainer under a heading, and no unexplained choice of ours.
+- **An "i" popup beside a choice is one page: the line, then the picture (A)** (2026-12-10,
+  typed in the Orchestrator's chat on the Design Lead's board `#call-info-fill`, at
+  `design/board-fixes-1209` @ `6c26975e`; relayed to the Planner and checked against that
+  chat's transcript). Asked "A or B?", he answered: "A, i hate the fact that B is just all
+  words"
+  - Why it was asked: the same day he ruled that every information popup is one fixed,
+    more square card that each page fills about evenly (under "A short walkthrough the
+    first time you open a screen", below), and said "yes" to the "i" popups beside a choice
+    taking that card. In it, a page holding a line alone is mostly empty.
+  - **A, picked:** one page. The option's name, his line of 2026-11-11, then the approved
+    picture filling the rest of the card (370 by 370 pt on his phone). No dots and nothing
+    to swipe. The × in the corner closes it.
+  - **B, not picked:** two pages as before, the line set large on the first and the
+    picture on the second.
+  - **This ends the two rules below for these popups:** "The "i" popup has two pages" and
+    "No button in the "i" popup: just the dots" (both 2026-11-11). The Orchestrator told
+    him so when asking. The first-visit walkthroughs keep their pages and their dots.
+  - **Words:** all the lines below stay as he approved them, word for word. In the Matchup
+    popup's picture the two small headings, "Week 3" and "After the regular season", are
+    cut, as he approved for the walkthrough's copy of that picture.
+  - At the largest text size the card keeps its size and the content scrolls inside it.
+  - The Planner's reading, his to overrule: the pictures' spoken descriptions below are
+    unchanged and are read on the one page. Matchup's still says "in week 3" and "After
+    the regular season"; only the headings drawn in the picture are cut.
+  - Covers the "i" beside a league type, a stake mode, Draft order, Playoff teams and the
+    non-draftable setting, in Create league and League settings.
 - **The "i" popup has two pages** (2026-11-11, picking B on the "i" board): "i like version
   B with the see an example and the second potential slide". Page 1 is the option's name, the
   short line; page 2 is the name and the visual. The × in the corner closes it from either
