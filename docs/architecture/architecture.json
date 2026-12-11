@@ -2,21 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "c989439d8b23a52f312e1f3965d7c389351cdbd9",
-    "commitShort": "c989439d",
+    "commit": "1cacc27d73b58bbcebcc229fb1df5abefdb52cf6",
+    "commitShort": "1cacc27d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/number-fit-crest-inset",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-11T20:14:44Z",
-    "sourceHash": "sha256:0d1471abcfdca115c39a514a2622907d4e33a0093c10ecc2e6b13dbbb1148528",
+    "timestamp": "2026-12-11T20:23:03Z",
+    "sourceHash": "sha256:148b05d73048ec190a7601e5b82dfb64cf580ff0b4d0094a8006c6d60ef8ce58",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 47,
+    "ageHours": 47.2,
     "ageDays": 2,
     "staleAfterDays": 14,
     "stale": false,
@@ -29636,7 +29636,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:113"
+        "apps/mobile/app/(tabs)/matchup.tsx:115"
       ],
       "via": [
         "useRosterData"
@@ -29654,7 +29654,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:113"
+        "apps/mobile/app/(tabs)/matchup.tsx:115"
       ],
       "via": [
         "useRosterData"
@@ -29672,7 +29672,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:113"
+        "apps/mobile/app/(tabs)/matchup.tsx:115"
       ],
       "via": [
         "useRosterData"
@@ -29690,7 +29690,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:113"
+        "apps/mobile/app/(tabs)/matchup.tsx:115"
       ],
       "via": [
         "useRosterData"
@@ -33980,10 +33980,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:113 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:113 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:113 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:113 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:115 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:115 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:115 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:115 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
