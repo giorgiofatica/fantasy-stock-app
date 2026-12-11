@@ -130,10 +130,11 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 - [x] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
   is on. (Steps 21 and 35 need it.)
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "notifications are on". No recording or screenshot seen for this step.)*
-- [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
+- [x] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
   **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
   in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
   the time you picked. Create it.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes, Tomorrow · 10:00 AM GMT". The picker's choices read in that form, with his zone's label. He picked Sat 2026-12-12 10:00 AM GMT, his own choice instead of the first quarter hour at least 3 hours out, so the part of the step about that quarter hour was not followed; the part that is checked, the form and the label, passed. No screenshot seen for this step.)*
 - [ ] **Step 17. The done screen shows your own code.** Right: "League D is ready"; "Invite
   code" with a code; "Share"; "Go to the league". While the code loads, a grey bar holds its
   place and Share is greyed; nothing jumps when the code arrives. Tap Share. Right: the sheet's
