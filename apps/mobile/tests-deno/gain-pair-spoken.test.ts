@@ -55,8 +55,8 @@ Deno.test('each surface\'s label is built from the spoken form', () => {
   assert(pp.includes('label={`${v.gainSpoken} ${v.sinceDraftLabel}`}'), 'manager portfolio: since the draft');
   assert(pp.includes('label={`${v.todaySpoken} today`}'), 'manager portfolio: today');
   const sheet = strip(SOURCES['components/money/StockSheetBody.tsx']);
-  assert(sheet.includes('spoken={formatGainPair(position.gain, position.gainPct).spoken}'), 'stock sheet: Your position, Gain');
-  assert(sheet.includes('accessibilityLabel={`${label}, ${spoken ?? value}`}'), 'the Figure speaks `spoken` when given');
+  assert(sheet.includes('const spoken = [texts[0], texts[1], texts[2], pair.spoken];'), 'stock sheet: Your position, Gain');
+  assert(sheet.includes('accessibilityLabel={`${label}, ${spoken}`}'), 'the Figure speaks `spoken` (the full amount), never the fitted text');
 });
 
 Deno.test('guard: NO accessibility label anywhere is built from a gain pair\'s shown text', () => {

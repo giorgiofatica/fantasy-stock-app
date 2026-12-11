@@ -43,6 +43,7 @@ import { BRACKET_HREF, seasonOverPrimary } from '@/lib/home/calmHome';
 import { seasonStripShown } from '@/lib/home/yourSeason';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
+import { CAPTURE_SEASON_GAIN } from '@/lib/shell/captureSeasonGain';
 
 /** Run it back stays off until its backend (PR #94) is live: see runItBackEnabled. */
 const RUN_IT_BACK_ON = runItBackEnabled(process.env.EXPO_PUBLIC_RUN_IT_BACK);
@@ -189,7 +190,7 @@ function HomeBody({
         wins={myStanding?.wins ?? 0}
         losses={myStanding?.losses ?? 0}
         ties={myStanding?.ties ?? 0}
-        seasonGain={myStanding?.points_for ?? 0}
+        seasonGain={CAPTURE_SEASON_GAIN?.season ?? myStanding?.points_for ?? 0}
         playoffTeams={league?.playoff_teams ?? null}
         // phase.numWeeks, not league.num_weeks (B7 bullet 3): the value that
         // decided this phase's own round labels. In the dev fixtures, league

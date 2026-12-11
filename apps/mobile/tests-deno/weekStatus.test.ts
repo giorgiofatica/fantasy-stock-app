@@ -284,7 +284,7 @@ Deno.test('formatSignedCurrency: negative value puts "-" before the "$", not aft
   // The bug this guards: `{x >= 0 ? '+' : ''}${formatCurrency(x)}` rendered
   // "$-3,000.00" because formatCurrency's own toLocaleString already prints
   // the minus sign, landing it after the literal "$".
-  assertEquals(formatSignedCurrency(-3000), '-$3,000.00');
+  assertEquals(formatSignedCurrency(-3000), '\u2212$3,000.00');
 });
 
 Deno.test('formatSignedCurrency: exact zero has no sign at all', () => {

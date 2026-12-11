@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 
 import { supabase } from '../supabase';
 import { MATCHUP_FIXTURE_VARIANT, SEAM_ON, captureFailsOnce } from './devSeam';
+import { CAPTURE_OPPONENT_NAME } from '../shell/captureOpponent';
 import { SEAM_LEAGUE } from './seamTables';
 import { checkRowsComplete } from './readGuard';
 import { fetchCategories } from '../categoryData';
@@ -134,7 +135,7 @@ export function useRosterData(leagueId: string | null, me: string | null, opp: s
 
   if (SEAM_ON) {
     return {
-      ledger: me && !seamLedgerFails ? fixtureLedger(VARIANT, me, opp ?? SEAM_LEAGUE.gianluigi) : null,
+      ledger: me && !seamLedgerFails ? fixtureLedger(VARIANT, me, opp ?? SEAM_LEAGUE.gianluigi, CAPTURE_OPPONENT_NAME) : null,
       ledgerStatus: me ? (seamLedgerFails ? 'error' : 'ready') : 'loading',
       slots,
       retry,

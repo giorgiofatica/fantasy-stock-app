@@ -8,9 +8,9 @@ import { PressableScale } from '@/components/sp/PressableScale';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney, formatPercent } from '@/components/sp/logic/money';
-import { rosterHalfLabel, rosterHalfParts, rosterHalfShow, toneOf } from '@/components/sp/logic/gameNight';
+import { rosterHalfLabel, rosterHalfParts, rosterHalfShow, toneOf, type RosterColumn, type RosterColumns } from '@/components/sp/logic/gameNight';
 import { useLargeText } from '@/components/sp/useLargeText';
-import { estimateMoneyWidth, fitScale } from '@/components/sp/logic/fitScale';
+import { fitAmounts, fitGroup, ownSize } from '@/components/sp/logic/numberFit';
 
 // Stockpile — <RosterRow> and <GroupHead>, Game Night (§9C; Giorgio's Matchup ruling: "it
 // lists your stocks as if they are like a football roster … and it stacks them up").
@@ -54,6 +54,9 @@ export interface RosterRowProps {
    * unslotted league there are no slots — a side with fewer stocks this week (a mid-week sale)
    * just leaves space. Default true. */
   markEmpty?: boolean;
+  /** The roster's two columns as ONE group each (rosterColumns), and which row this is: every row of a column shares one size and one
+   * cents choice (the Design Lead's ruling, 2026-12-11). Absent: the row fits on its own. */
+  columns?: RosterColumns & { at: number };
 }
 
 /** Giorgio's approved copy (#call-mx-empty, B): an open slot reads "Empty". */
@@ -64,25 +67,31 @@ const ROW_TEXT_MAX_SCALE = 1.6;
 /** score.md: 17pt, capped at 1.3× (constants/tokens/type.ts). */
 const SCORE_MD_PT = 17;
 const SCORE_MD_MAX = 1.3;
+const SCORE_MD_LINE = 22;
+/** The percent under it: caption 12pt / 16. */
+const CAPTION_PT = 12;
+const CAPTION_LINE = 16;
+/** The number slot is at most this share of its half (styles.num maxWidth '64%'). */
+const NUM_SHARE = 0.64;
 /** The week percent's ceiling: the gain's own (score.md caps at 1.3×). */
 const PCT_MAX_SCALE = 1.3;
 
 /** The empty centre column (the 4pt scale). */
 const CENTRE_GAP = space[4];
 
-export function RosterRow({ left, right, opponentName, gutter = space[6], single = false, markEmpty = true }: RosterRowProps) {
+export function RosterRow({ left, right, opponentName, gutter = space[6], single = false, markEmpty = true, columns }: RosterRowProps) {
   if (single) {
     return (
       <View style={styles.row}>
-        <Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" single />
+        <Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" single column={columns && { ...columns.left, at: columns.at }} />
       </View>
     );
   }
   return (
     <View style={styles.row}>
-      <Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" markEmpty={markEmpty} />
+      <Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" markEmpty={markEmpty} column={columns && { ...columns.left, at: columns.at }} />
       <View style={{ width: CENTRE_GAP }} />
-      <Half half={right} mirror shaded={false} gutter={gutter} whose={opponentName} markEmpty={markEmpty} />
+      <Half half={right} mirror shaded={false} gutter={gutter} whose={opponentName} markEmpty={markEmpty} column={columns && { ...columns.right, at: columns.at }} />
     </View>
   );
 }
@@ -90,13 +99,14 @@ export function RosterRow({ left, right, opponentName, gutter = space[6], single
 /** VoiceOver's label for a half: whose it is first, then the stock and its week. */
 export { rosterHalfLabel };
 
-function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty = true }: { half: RosterHalf | null; mirror: boolean; shaded: boolean; gutter: number; whose: string; single?: boolean; markEmpty?: boolean }) {
+function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty = true, column }: { half: RosterHalf | null; mirror: boolean; shaded: boolean; gutter: number; whose: string; single?: boolean; markEmpty?: boolean; column?: RosterColumn & { at: number } }) {
   const { colors } = useTheme();
   // At the large text sizes a half stacks: the stock over its week (side by side, a long
   // number left the ticker no room).
   const stacked = useLargeText();
   const { fontScale } = useWindowDimensions();
   const [numWidth, setNumWidth] = useState<number | null>(null);
+  const [halfWidth, setHalfWidth] = useState<number | null>(null);
   const slab = [
     styles.half,
     // Off the OUTER edge: the half extends past the gutter, its padding keeps the text put.
@@ -126,7 +136,21 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
   const show = rosterHalfShow(half);
   const figs = show.kind === 'figures' ? show : null;
   const gainText = show.kind === 'figures' ? formatMoney(show.gain, { sign: 'always' }) : show.kind === 'unknown' ? show.text : '';
-  const stackedScale = fitScale(numWidth, estimateMoneyWidth(gainText, SCORE_MD_PT * Math.min(fontScale, SCORE_MD_MAX)));
+  // The week's amount and its percent are FITTED by the number rule (numberFit.ts): own size, then 80% (never under 11pt), then the
+  // cents drop (a percent only shrinks). Stacked, the number slot is the half's full width (measured); side by side it is at most
+  // 64% of the half less its two paddings. Nothing is shrunk before a width is known, and never by iOS's adjustsFontSizeToFit.
+  const numRoom = stacked ? numWidth : halfWidth === null ? null : NUM_SHARE * (halfWidth - gutter - space[4]);
+  // A column is the group, not a row (the Design Lead's ruling, 2026-12-11): with `column`, every row of the column is fitted against all
+  // of its amounts, so the column shares ONE size and ONE cents choice; the row takes its own slot's form.
+  const gainOwn = ownSize(SCORE_MD_PT, fontScale, SCORE_MD_MAX);
+  const pctOwn = ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE);
+  const pctText = figs ? formatPercent(figs.pct, { sign: 'always' }) : '';
+  const gainFit = column && figs
+    ? (() => { const g = fitGroup({ texts: column.gains, room: numRoom, ownPt: gainOwn, face: 'ExtraBold' }); return { fontPt: g.fontPt, texts: [g.texts[column.at] ?? gainText] }; })()
+    : fitAmounts({ texts: [gainText], room: numRoom, ownPt: gainOwn, face: 'ExtraBold', dropCents: figs !== null });
+  const pctFit = column && figs
+    ? (() => { const g = fitGroup({ texts: column.pcts, room: numRoom, ownPt: pctOwn, face: 'Bold', dropCents: false }); return { fontPt: g.fontPt, texts: [g.texts[column.at] ?? pctText] }; })()
+    : fitAmounts({ texts: [pctText], room: numRoom, ownPt: pctOwn, face: 'Bold', dropCents: false });
   const toneColor = figs ? colors[toneOf(figs.gain)] : colors.text2;
   const name = (
     <View style={[styles.name, mirror ? styles.alignEnd : null]}>
@@ -141,19 +165,20 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
       style={stacked ? [styles.numStacked, mirror ? styles.alignEnd : styles.alignStart] : [styles.num, mirror ? null : styles.alignEnd]}
       onLayout={stacked ? (e) => setNumWidth(e.nativeEvent.layout.width) : undefined}
     >
-      {/* A seven-figure week shrinks to fit its half, never under 11pt (17 × 0.7). */}
-      {stacked ? (
-        // Stacked: fitted to the measured width by fitScale (floor 0.7), not iOS's
-        // adjustsFontSizeToFit — which, on a frame not yet laid out, shrank the first row's
-        // week to ~3pt, far past its own minimumFontScale (the W4 XL capture).
-        <Text variant="score.md" color={toneColor} numberOfLines={1} style={[{ fontSize: SCORE_MD_PT * stackedScale }, mirror ? styles.textEnd : null]}>{gainText}</Text>
-      ) : (
-        <Text variant="score.md" color={toneColor} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{gainText}</Text>
-      )}
+      {/* The week: the number rule's size and form, explicit (it holds the text scale and the cap), one line, never "…". */}
+      <Text
+        variant="score.md"
+        color={toneColor}
+        numberOfLines={1}
+        allowFontScaling={false}
+        style={[{ fontSize: gainFit.fontPt, lineHeight: Math.round(ownSize(SCORE_MD_LINE, fontScale, SCORE_MD_MAX) * (gainFit.fontPt / ownSize(SCORE_MD_PT, fontScale, SCORE_MD_MAX))) }, mirror ? styles.textEnd : null]}
+      >
+        {gainFit.texts[0]}
+      </Text>
       {/* The percent caps at 1.3× — the gain (score.md, 1.3×) is never the smaller of the two. An
           unknown week has no percent line. */}
       {figs ? (
-        <Text variant="caption" color={toneColor} style={styles.pct} numberOfLines={1} maxFontSizeMultiplier={PCT_MAX_SCALE}>{formatPercent(figs.pct, { sign: 'always' })}</Text>
+        <Text variant="caption" color={toneColor} style={[styles.pct, { fontSize: pctFit.fontPt, lineHeight: Math.round(ownSize(CAPTION_LINE, fontScale, PCT_MAX_SCALE) * (pctFit.fontPt / ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE))) }]} numberOfLines={1} allowFontScaling={false}>{pctFit.texts[0]}</Text>
       ) : null}
     </View>
   );
@@ -163,14 +188,14 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
 
   if (!half.onPress) {
     return (
-      <View testID={shaded ? 'roster-yours' : undefined} style={[slab, layout]} accessible accessibilityLabel={a11y}>
+      <View testID={shaded ? 'roster-yours' : undefined} style={[slab, layout]} accessible accessibilityLabel={a11y} onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
         {content[0]}
         {content[1]}
       </View>
     );
   }
   return (
-    <PressableScale testID={shaded ? 'roster-yours' : undefined} style={[slab, layout]} onPress={half.onPress} accessibilityRole="button" accessibilityLabel={a11y}>
+    <PressableScale testID={shaded ? 'roster-yours' : undefined} style={[slab, layout]} onPress={half.onPress} accessibilityRole="button" accessibilityLabel={a11y} onLayout={(e) => setHalfWidth(e.nativeEvent.layout.width)}>
       {content[0]}
       {content[1]}
     </PressableScale>

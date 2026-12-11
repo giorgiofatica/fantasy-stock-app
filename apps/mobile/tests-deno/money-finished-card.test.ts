@@ -67,7 +67,7 @@ Deno.test('finished card: no Price, no Week gain, no Sell/Save; the chart gets t
   const s = src('../components/sp/gn/PlayerCard.tsx');
   assert(s.includes('const over = seasonEnd != null;'));
   assert(s.includes('const action = over ? null : cardAction(props);'), 'no Sell or Save in a finished season');
-  assert(/\{over \? null : \(\s*<View style=\{\[styles\.strip, \{ backgroundColor: colors\.inset \}\]\}>\s*<Figure label="Price"[\s\S]*?<Figure label="Week gain"/.test(s), 'the two figures are one block, gone when over');
+  assert(/\{over \? null : \(\s*<View style=\{\[styles\.strip, \{ backgroundColor: colors\.inset \}\]\}[\s\S]*?<Figure label="Price"[\s\S]*?<Figure label="Week gain"/.test(s), 'the two figures are one block, gone when over');
   assert(s.includes('endEt={seasonEnd}'), 'the chart is bounded to the season\'s last day');
   // Kept: the header, "Yours", How you got it, the credit.
   assert(s.includes('>Yours</Text>') && s.includes('howTitle(') && s.includes('MONEY_COPY.alpacaCredit'));
@@ -88,7 +88,7 @@ Deno.test('finished chart: no range buttons, no live dot, the gain measured to t
 
 Deno.test('live card is unchanged: Price, Week gain, six ranges and the action are all still there', () => {
   const card = src('../components/sp/gn/PlayerCard.tsx');
-  assert(card.includes('<Figure label="Price" value={formatMoney(price)}'));
+  assert(card.includes('<Figure label="Price" value={priceText}'));
   assert(card.includes('<Figure label="Week gain"'));
   assert(card.includes('seasonEnd = null,'), 'absent seasonEnd = a live season');
   const chart = src('../components/money/StockChart.tsx');

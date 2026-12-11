@@ -151,7 +151,9 @@ const styles = StyleSheet.create({
   },
   labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[1], maxWidth: '100%' },
   labelText: { flexShrink: 1 },
-  badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  // The badge hugs its number: 8pt of space either side of the glyphs (number fit, 2026-12-11), a floor of 18pt, and a height that
+  // GROWS with the text (it was a fixed 18pt, which clipped the digits at the larger text sizes). It never shrinks: the label does.
+  badge: { minWidth: 18, minHeight: 18, paddingHorizontal: space[3], borderRadius: 999, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   badgeText: { fontWeight: '800', fontVariant: ['tabular-nums'] },
   indicator: {
     position: 'absolute',
