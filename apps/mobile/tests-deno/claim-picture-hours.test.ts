@@ -43,7 +43,7 @@ Deno.test('wiring: the picture reads the calendar and types no time; unknown lea
   const src = Deno.readTextFileSync(new URL('../components/game/WalkthroughVisuals.tsx', import.meta.url));
   assert(src.includes('marketOpensLabel(nextOpening(serverNow(market), marketCalendar), zone)'));
   assert(src.includes('if (!opens) return null;'));
-  assertEquals((src.match(/right=\{<ClaimFills \/>\}/g) ?? []).length, 2);
+  assertEquals((src.match(/right=\{<ClaimFills \/>\}/g) ?? []).length, 1, 'the one row every claim is drawn with');
   assert(!/\d{1,2}:\d{2} [AP]M/.test(src), 'no typed clock time');
 });
 
@@ -52,5 +52,5 @@ Deno.test('the picture\'s "+" is the claim colour, as the "+" on the Stocks list
   const src = Deno.readTextFileSync(new URL('../components/game/WalkthroughVisuals.tsx', import.meta.url));
   assert(src.includes('const claimPlus = <Dot bg={colors.claim} ink={colors.onClaim} glyph="+" />;'));
   assert(!src.includes('warnText'), 'no stand-in tone left');
-  assertEquals((src.match(/lead=\{claimPlus\}/g) ?? []).length, 3, 'two claim rows and the drop picture\'s add');
+  assertEquals((src.match(/lead=\{claimPlus\}/g) ?? []).length, 3, 'the claim rows and the two drop pictures\' add');
 });

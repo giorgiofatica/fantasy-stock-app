@@ -204,23 +204,23 @@ Deno.test("Portfolio page 2 (\"Sell any time the market's open.\") shows the SEL
     assertEquals(page2.picture, 'sell', `${v}: page 2's picture is the sell mark`);
     assertFalse(page2.picture === 'buy', `${v}: a "+" under a sell line`);
   }
-  // And the drawing: 'sell' is the buy row (same symbol and price) led by the minus, never the plus; 'buy' stays the plus.
+  // And the drawing: 'sell' is the buy LIST (same stocks and prices) led by the minus, never the plus; 'buy' stays the plus.
   const visuals = code(SOURCES['components/game/WalkthroughVisuals.tsx']);
-  const draw = (pic: string) => visuals.match(new RegExp(`case '${pic}':[\\s\\S]*?return wrap\\((<Row [^>]*/>)\\);`))?.[1] ?? '';
-  assertEquals(draw('sell'), '<Row lead={minus} sym="AMGN" right={price} />');
-  assertEquals(draw('buy'), '<Row lead={plus} sym="AMGN" right={price} />');
+  const draw = (pic: string) => visuals.match(new RegExp(`case '${pic}':\\s*return <>\\{(list\\([a-z]+\\))\\}</>;`))?.[1] ?? '';
+  assertEquals(draw('sell'), 'list(minus)');
+  assertEquals(draw('buy'), 'list(plus)');
   // Nothing else on the Portfolio page changes: still no words of its own and no spoken description.
   assertEquals(NEW_LINES.sellOpen, SELL_OPEN);
 });
 
-Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own picture and its approved description; the other nine are hidden', () => {
+Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own picture and its approved description; the other ten are hidden', () => {
   // The Planner\'s condition and the Design Lead\'s picture-by-picture pass (2026-12-01): a VoiceOver user learns what a sighted one does.
   assertEquals({ ...PICTURE_INFO }, { budget: 'cap', tiers: 'tiers', tiersCat: 'tiers', equal: 'equal', match: 'matchup' });
-  const all: WalkthroughPicture[] = ['buy', 'sell', 'claim', 'drop', 'budget', 'tiers', 'tiersCat', 'equal', 'clock', 'week', 'match', 'saleBudget', 'saleTiers', 'saleEqual'];
+  const all: WalkthroughPicture[] = ['buy', 'sell', 'claim', 'drop', 'dropEqual', 'budget', 'tiers', 'tiersCat', 'equal', 'clock', 'week', 'match', 'saleBudget', 'saleTiers', 'saleEqual'];
   const reused = all.filter((p) => pictureInfo(p) !== null).sort();
   const hidden = all.filter((p) => pictureInfo(p) === null).sort();
   assertEquals(reused, ['budget', 'equal', 'match', 'tiers', 'tiersCat']);
-  assertEquals(hidden, ['buy', 'claim', 'clock', 'drop', 'saleBudget', 'saleEqual', 'saleTiers', 'sell', 'week']);
+  assertEquals(hidden, ['buy', 'claim', 'clock', 'drop', 'dropEqual', 'saleBudget', 'saleEqual', 'saleTiers', 'sell', 'week']);
   // The description is the approved VO_* line of that popup, by reference: zero new spoken copy.
   assertEquals(INFO_POPUPS[PICTURE_INFO.budget].voice, 'Example: one share each of F, NVDA, MSFT and COST costs $1,628.10, under a $2,500 cap.');
   assertEquals(INFO_POPUPS[PICTURE_INFO.tiers].voice, 'Example: slot 1 takes stocks under $50, like F. Slot 2, $50 to $300, like NVDA. Slot 3, $300 and up, like COST.');
@@ -228,7 +228,7 @@ Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own pictur
   assertEquals(INFO_POPUPS[PICTURE_INFO.match].voice, 'Example: in week 3 you gain $24.10 and Marco R. loses $8.30, so you win the week. After the regular season, the top 4 play off.');
   // The popup reads that description for a reused picture, and hides every other picture.
   const popup = code(SOURCES['components/game/InfoPopup.tsx']);
-  assert(popup.includes('accessibilityLabel={INFO_POPUPS[info].voice}') && popup.includes('<InfoPicture info={info} />'), 'a format picture is the real one, with its approved words');
+  assert(popup.includes('accessibilityLabel={INFO_POPUPS[info].voice}') && popup.includes('<InfoPicture info={info} walkthrough snug={snug} />'), 'a format picture is the real one, with its approved words');
   assert(/accessibilityElementsHidden importantForAccessibility="no-hide-descendants"\s*>\s*<WalkthroughPictureView picture=\{picture as HiddenPicture\}/.test(popup), 'the rest are hidden');
   // No picture has a spoken description of its own in the new files.
   for (const path of ['lib/game/walkthroughs.ts', 'components/game/WalkthroughVisuals.tsx']) assertFalse(/accessibilityLabel/.test(code(SOURCES[path])), `${path} adds a spoken description`);
@@ -236,14 +236,14 @@ Deno.test('VoiceOver: the four format pictures REUSE Create league\'s own pictur
 
 Deno.test('every picture drawn for the eye has a case (and the four format pictures are not drawn twice)', () => {
   const visuals = SOURCES['components/game/WalkthroughVisuals.tsx'];
-  for (const pic of ['buy', 'sell', 'claim', 'drop', 'clock', 'week', 'saleBudget', 'saleTiers', 'saleEqual'] as const) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
+  for (const pic of ['buy', 'sell', 'claim', 'drop', 'dropEqual', 'clock', 'week', 'saleBudget', 'saleTiers', 'saleEqual'] as const) assert(new RegExp(`case '${pic}'`).test(visuals), `no picture drawn for ${pic}`);
   for (const pic of Object.keys(PICTURE_INFO)) assertFalse(new RegExp(`case '${pic}'`).test(visuals), `${pic} is Create league's picture, not a second drawing`);
 });
 
-Deno.test('the claim picture has no numbers: both rows lead with the claim\'s plus (Giorgio, "remove numbers")', () => {
+Deno.test('the claim picture has no numbers: every row leads with the claim\'s plus (Giorgio, "remove numbers")', () => {
   const visuals = code(SOURCES['components/game/WalkthroughVisuals.tsx']);
   const claim = visuals.slice(visuals.indexOf("case 'claim':"), visuals.indexOf("case 'drop':"));
-  assertEquals((claim.match(/lead=\{claimPlus\}/g) ?? []).length, 2);
+  assert(/CLAIM_SYMBOLS\.map\(\(sym\) => \(\s*<Row key=\{sym\} lead=\{claimPlus\}/.test(claim), 'one row shape for all three claims');
   assertFalse(/num\(/.test(claim), 'no 1 or 2 in the claim picture');
 });
 
@@ -575,7 +575,7 @@ Deno.test('popup: ONE card for every popup, with no pinned bottom and no filled 
   assertFalse(/\bbottom:\s*Math\.max/.test(src), 'the large-text branch no longer pins the card to the bottom');
   assertFalse(src.includes('pagerFill'), 'the pager never fills the card');
   assert(/maxHeight:\s*maxCard/.test(src), 'the card is capped to the room instead');
-  assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow: DOTS_ROW });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
+  assert(src.includes('const room = pageRoom({ maxCard, headerHeight, dotsRow });') && src.includes('popupFit({ pageHeight: heights[page - 1], available: room })'), 'the page gets the room left after the pinned header and the dots');
   // An option's popup and a walkthrough go through the SAME card, so one rule fits both.
   assertEquals((src.match(/function PopupCard/g) ?? []).length, 1);
   assert(src.includes("spec.kind === 'info'") && src.includes('walkthroughPages(spec.screen, spec.version, week?.text)'));
@@ -597,9 +597,9 @@ Deno.test('popup header: the room a page gets is what the pinned header and the 
   assertEquals(popupFit({ pageHeight: 700, available: pageRoom({ maxCard, headerHeight: 100, dotsRow: 56 }) }).scrolls, true);
 });
 
-Deno.test('popup header: the title and the x are the card\'s pinned header, with no fill of its own; no page carries a title', () => {
+Deno.test('popup header: the title is written once; where it is held above the pages it has no fill of its own, and the x is pinned', () => {
   const src = code(SOURCES['components/game/InfoPopup.tsx']);
-  // ONE title, in the header, before the pager: so it cannot scroll with a page.
+  // ONE title, written before the pager (above the default size a walkthrough puts it atop each page: walkthrough-fill.test.ts).
   assertEquals((src.match(/variant="title"/g) ?? []).length, 1, 'the title is drawn once');
   const headerAt = src.indexOf('testID="info-header"');
   const pagerAt = src.indexOf('ref={pager}');
@@ -608,7 +608,7 @@ Deno.test('popup header: the title and the x are the card\'s pinned header, with
   assertFalse(/\{head\}/.test(src), 'no page repeats a title (the old per-page head is gone)');
   // The header has NO fill: the card is already the surface, the pager clips below the header, and an opaque fill on the header painted
   // over the card's 1 px hairline rim along the title row (DL re-gate on #667, Light and Dark). It is measured so the pager gets what it leaves.
-  assert(/<View\s*style=\{styles\.header\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}\s*testID="info-header"/.test(src), 'the header is styles.header alone, measured');
+  assert(/<View\s*style=\{\[styles\.header, fixedSquare && styles\.headerSquare\]\}\s*onLayout=\{\(e\) => setHeaderHeight\(Math\.ceil\(e\.nativeEvent\.layout\.height\)\)\}\s*testID="info-header"/.test(src), 'the header is styles.header (tightened on the square card), measured');
   const headerOpen = src.lastIndexOf('<View', headerAt);
   const headerTag = src.slice(headerOpen, src.indexOf('>', headerAt));
   assertFalse(/backgroundColor|colors\.surface|colors\.inset/.test(headerTag), 'no fill on the header: an opaque one hides the card\'s rim');
