@@ -2,21 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "6994b3ff072bc917a7a98924960d7a1f8d525daf",
-    "commitShort": "6994b3ff",
+    "commit": "d0d2775bf13fb804ea3c2b95555e0dcaa7049b86",
+    "commitShort": "d0d2775b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/number-fit-crest-inset",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-11T21:20:44Z",
-    "sourceHash": "sha256:0b1073e6a462d7551b3bba23bee860b4d45a0cc6d9f15459b3af6c130665526f",
+    "timestamp": "2026-12-11T21:24:14Z",
+    "sourceHash": "sha256:0b040a95fbbaa6cc1bb471da75a6fef364046b9132a433a1c12b68dc22091010",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 48.1,
+    "ageHours": 48.2,
     "ageDays": 2,
     "staleAfterDays": 14,
     "stale": false,
@@ -29425,7 +29425,7 @@
       "payload": "rpc('get_season_result')",
       "callSites": [
         "apps/mobile/lib/home/useSeasonResult.ts:8",
-        "apps/mobile/lib/home/useSeasonResult.ts:97"
+        "apps/mobile/lib/home/useSeasonResult.ts:98"
       ]
     },
     {
@@ -33888,7 +33888,7 @@
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
-      "apps/mobile/lib/home/useSeasonResult.ts:97 -> get_season_result",
+      "apps/mobile/lib/home/useSeasonResult.ts:98 -> get_season_result",
       "apps/mobile/lib/money/usePortfolioLedger.ts:22 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
