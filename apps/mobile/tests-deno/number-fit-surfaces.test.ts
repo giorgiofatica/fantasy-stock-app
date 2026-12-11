@@ -348,5 +348,5 @@ Deno.test('All matchups: ONE near-tie game keeps the cents for the WHOLE list, o
   const dropped = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: 125, sides: noTie.sides, pairs: noTie.pairs });
   assert(dropped.texts.every((t) => t !== null && !t.includes('.')), `no near tie: whole dollars ${dropped.texts.join(' ')}`);
   // The capture knob is dev-only.
-  assert(strip(SOURCES['lib/shell/captureQtyScale.ts']).includes('__DEV__\n  ? (() => {'));
+  assert(strip(SOURCES['lib/shell/captureQtyScale.ts']).includes('= __DEV__ ? process.env.EXPO_PUBLIC_CAPTURE_QTY_SCALE'));
 });
