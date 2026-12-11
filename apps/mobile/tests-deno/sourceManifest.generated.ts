@@ -590,84 +590,85 @@ import s586 from '../lib/shell/captureDev.ts' with { type: 'text' };
 import s587 from '../lib/shell/captureKnobs.ts' with { type: 'text' };
 import s588 from '../lib/shell/captureOpponent.ts' with { type: 'text' };
 import s589 from '../lib/shell/captureQtyScale.ts' with { type: 'text' };
-import s590 from '../lib/shell/confirmedChip.ts' with { type: 'text' };
-import s591 from '../lib/shell/deadLinkCopy.ts' with { type: 'text' };
-import s592 from '../lib/shell/devFixture.ts' with { type: 'text' };
-import s593 from '../lib/shell/firstRun.ts' with { type: 'text' };
-import s594 from '../lib/shell/firstTimeTipPolicy.ts' with { type: 'text' };
-import s595 from '../lib/shell/fitText.ts' with { type: 'text' };
-import s596 from '../lib/shell/fixtureIds.ts' with { type: 'text' };
-import s597 from '../lib/shell/fixtureRoute.ts' with { type: 'text' };
-import s598 from '../lib/shell/gamertag.ts' with { type: 'text' };
-import s599 from '../lib/shell/leagueRead.ts' with { type: 'text' };
-import s600 from '../lib/shell/leagueSheet.ts' with { type: 'text' };
-import s601 from '../lib/shell/notificationRoute.ts' with { type: 'text' };
-import s602 from '../lib/shell/onboardingSeenBySession.ts' with { type: 'text' };
-import s603 from '../lib/shell/openMail.ts' with { type: 'text' };
-import s604 from '../lib/shell/pendingRoute.ts' with { type: 'text' };
-import s605 from '../lib/shell/profileBack.ts' with { type: 'text' };
-import s606 from '../lib/shell/pushAsk.ts' with { type: 'text' };
-import s607 from '../lib/shell/pushAskPolicy.ts' with { type: 'text' };
-import s608 from '../lib/shell/readSequence.ts' with { type: 'text' };
-import s609 from '../lib/shell/resetCaptureView.ts' with { type: 'text' };
-import s610 from '../lib/shell/resumeTarget.ts' with { type: 'text' };
-import s611 from '../lib/shell/savedChoice.ts' with { type: 'text' };
-import s612 from '../lib/shell/savedChoiceStore.ts' with { type: 'text' };
-import s613 from '../lib/shell/screenTopInset.ts' with { type: 'text' };
-import s614 from '../lib/shell/shellBarLayout.ts' with { type: 'text' };
-import s615 from '../lib/shell/signInTransition.ts' with { type: 'text' };
-import s616 from '../lib/shell/themeDip.ts' with { type: 'text' };
-import s617 from '../lib/shell/usernameApi.ts' with { type: 'text' };
-import s618 from '../lib/shell/usernameMachine.ts' with { type: 'text' };
-import s619 from '../lib/shell/usernameRules.ts' with { type: 'text' };
-import s620 from '../lib/stakesLine.ts' with { type: 'text' };
-import s621 from '../lib/stocks/rowQuotes.ts' with { type: 'text' };
-import s622 from '../lib/stocks/seamStocks.ts' with { type: 'text' };
-import s623 from '../lib/stocks/stocksList.ts' with { type: 'text' };
-import s624 from '../lib/stocks/topMovers.ts' with { type: 'text' };
-import s625 from '../lib/stocks/useRowPrices.ts' with { type: 'text' };
-import s626 from '../lib/stocks/useRowQuotes.ts' with { type: 'text' };
-import s627 from '../lib/stocks/useSearchOwnership.ts' with { type: 'text' };
-import s628 from '../lib/stocks/useStocksList.ts' with { type: 'text' };
-import s629 from '../lib/stocks/useTopMovers.ts' with { type: 'text' };
-import s630 from '../lib/stocks/useWatchSlots.ts' with { type: 'text' };
-import s631 from '../lib/stocks/useWatchlist.ts' with { type: 'text' };
-import s632 from '../lib/stocks/watchSlots.ts' with { type: 'text' };
-import s633 from '../lib/stocks/watchlist.ts' with { type: 'text' };
-import s634 from '../lib/stocks/watchlistStore.ts' with { type: 'text' };
-import s635 from '../lib/supabase.ts' with { type: 'text' };
-import s636 from '../lib/symbolSearch.ts' with { type: 'text' };
-import s637 from '../lib/time/deviceZone.ts' with { type: 'text' };
-import s638 from '../lib/time/etParts.ts' with { type: 'text' };
-import s639 from '../lib/time/localTime.ts' with { type: 'text' };
-import s640 from '../lib/time/marketWeek.ts' with { type: 'text' };
-import s641 from '../lib/time/useDeviceTimeZone.ts' with { type: 'text' };
-import s642 from '../lib/tooManyTries.ts' with { type: 'text' };
-import s643 from '../lib/useAuth.ts' with { type: 'text' };
-import s644 from '../lib/useLeagues.ts' with { type: 'text' };
-import s645 from '../lib/usePortfolio.ts' with { type: 'text' };
-import s646 from '../lib/useStockNames.ts' with { type: 'text' };
-import s647 from '../lib/useStockPrices.ts' with { type: 'text' };
-import s648 from '../lib/useSymbolSearch.ts' with { type: 'text' };
-import s649 from '../lib/uuid.ts' with { type: 'text' };
-import s650 from '../lib/weekStatus.ts' with { type: 'text' };
-import s651 from '../constants/Colors.ts' with { type: 'text' };
-import s652 from '../constants/brand.ts' with { type: 'text' };
-import s653 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
-import s654 from '../constants/passwordRules.ts' with { type: 'text' };
-import s655 from '../constants/theme/colors.ts' with { type: 'text' };
-import s656 from '../constants/theme/index.ts' with { type: 'text' };
-import s657 from '../constants/theme/shadows.ts' with { type: 'text' };
-import s658 from '../constants/theme/spacing.ts' with { type: 'text' };
-import s659 from '../constants/theme/typography.ts' with { type: 'text' };
-import s660 from '../constants/tokens/color.ts' with { type: 'text' };
-import s661 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
-import s662 from '../constants/tokens/elevation.ts' with { type: 'text' };
-import s663 from '../constants/tokens/index.ts' with { type: 'text' };
-import s664 from '../constants/tokens/motion.ts' with { type: 'text' };
-import s665 from '../constants/tokens/radius.ts' with { type: 'text' };
-import s666 from '../constants/tokens/space.ts' with { type: 'text' };
-import s667 from '../constants/tokens/type.ts' with { type: 'text' };
+import s590 from '../lib/shell/captureSeasonGain.ts' with { type: 'text' };
+import s591 from '../lib/shell/confirmedChip.ts' with { type: 'text' };
+import s592 from '../lib/shell/deadLinkCopy.ts' with { type: 'text' };
+import s593 from '../lib/shell/devFixture.ts' with { type: 'text' };
+import s594 from '../lib/shell/firstRun.ts' with { type: 'text' };
+import s595 from '../lib/shell/firstTimeTipPolicy.ts' with { type: 'text' };
+import s596 from '../lib/shell/fitText.ts' with { type: 'text' };
+import s597 from '../lib/shell/fixtureIds.ts' with { type: 'text' };
+import s598 from '../lib/shell/fixtureRoute.ts' with { type: 'text' };
+import s599 from '../lib/shell/gamertag.ts' with { type: 'text' };
+import s600 from '../lib/shell/leagueRead.ts' with { type: 'text' };
+import s601 from '../lib/shell/leagueSheet.ts' with { type: 'text' };
+import s602 from '../lib/shell/notificationRoute.ts' with { type: 'text' };
+import s603 from '../lib/shell/onboardingSeenBySession.ts' with { type: 'text' };
+import s604 from '../lib/shell/openMail.ts' with { type: 'text' };
+import s605 from '../lib/shell/pendingRoute.ts' with { type: 'text' };
+import s606 from '../lib/shell/profileBack.ts' with { type: 'text' };
+import s607 from '../lib/shell/pushAsk.ts' with { type: 'text' };
+import s608 from '../lib/shell/pushAskPolicy.ts' with { type: 'text' };
+import s609 from '../lib/shell/readSequence.ts' with { type: 'text' };
+import s610 from '../lib/shell/resetCaptureView.ts' with { type: 'text' };
+import s611 from '../lib/shell/resumeTarget.ts' with { type: 'text' };
+import s612 from '../lib/shell/savedChoice.ts' with { type: 'text' };
+import s613 from '../lib/shell/savedChoiceStore.ts' with { type: 'text' };
+import s614 from '../lib/shell/screenTopInset.ts' with { type: 'text' };
+import s615 from '../lib/shell/shellBarLayout.ts' with { type: 'text' };
+import s616 from '../lib/shell/signInTransition.ts' with { type: 'text' };
+import s617 from '../lib/shell/themeDip.ts' with { type: 'text' };
+import s618 from '../lib/shell/usernameApi.ts' with { type: 'text' };
+import s619 from '../lib/shell/usernameMachine.ts' with { type: 'text' };
+import s620 from '../lib/shell/usernameRules.ts' with { type: 'text' };
+import s621 from '../lib/stakesLine.ts' with { type: 'text' };
+import s622 from '../lib/stocks/rowQuotes.ts' with { type: 'text' };
+import s623 from '../lib/stocks/seamStocks.ts' with { type: 'text' };
+import s624 from '../lib/stocks/stocksList.ts' with { type: 'text' };
+import s625 from '../lib/stocks/topMovers.ts' with { type: 'text' };
+import s626 from '../lib/stocks/useRowPrices.ts' with { type: 'text' };
+import s627 from '../lib/stocks/useRowQuotes.ts' with { type: 'text' };
+import s628 from '../lib/stocks/useSearchOwnership.ts' with { type: 'text' };
+import s629 from '../lib/stocks/useStocksList.ts' with { type: 'text' };
+import s630 from '../lib/stocks/useTopMovers.ts' with { type: 'text' };
+import s631 from '../lib/stocks/useWatchSlots.ts' with { type: 'text' };
+import s632 from '../lib/stocks/useWatchlist.ts' with { type: 'text' };
+import s633 from '../lib/stocks/watchSlots.ts' with { type: 'text' };
+import s634 from '../lib/stocks/watchlist.ts' with { type: 'text' };
+import s635 from '../lib/stocks/watchlistStore.ts' with { type: 'text' };
+import s636 from '../lib/supabase.ts' with { type: 'text' };
+import s637 from '../lib/symbolSearch.ts' with { type: 'text' };
+import s638 from '../lib/time/deviceZone.ts' with { type: 'text' };
+import s639 from '../lib/time/etParts.ts' with { type: 'text' };
+import s640 from '../lib/time/localTime.ts' with { type: 'text' };
+import s641 from '../lib/time/marketWeek.ts' with { type: 'text' };
+import s642 from '../lib/time/useDeviceTimeZone.ts' with { type: 'text' };
+import s643 from '../lib/tooManyTries.ts' with { type: 'text' };
+import s644 from '../lib/useAuth.ts' with { type: 'text' };
+import s645 from '../lib/useLeagues.ts' with { type: 'text' };
+import s646 from '../lib/usePortfolio.ts' with { type: 'text' };
+import s647 from '../lib/useStockNames.ts' with { type: 'text' };
+import s648 from '../lib/useStockPrices.ts' with { type: 'text' };
+import s649 from '../lib/useSymbolSearch.ts' with { type: 'text' };
+import s650 from '../lib/uuid.ts' with { type: 'text' };
+import s651 from '../lib/weekStatus.ts' with { type: 'text' };
+import s652 from '../constants/Colors.ts' with { type: 'text' };
+import s653 from '../constants/brand.ts' with { type: 'text' };
+import s654 from '../constants/confirmEmailCopy.ts' with { type: 'text' };
+import s655 from '../constants/passwordRules.ts' with { type: 'text' };
+import s656 from '../constants/theme/colors.ts' with { type: 'text' };
+import s657 from '../constants/theme/index.ts' with { type: 'text' };
+import s658 from '../constants/theme/shadows.ts' with { type: 'text' };
+import s659 from '../constants/theme/spacing.ts' with { type: 'text' };
+import s660 from '../constants/theme/typography.ts' with { type: 'text' };
+import s661 from '../constants/tokens/color.ts' with { type: 'text' };
+import s662 from '../constants/tokens/contrastPairs.ts' with { type: 'text' };
+import s663 from '../constants/tokens/elevation.ts' with { type: 'text' };
+import s664 from '../constants/tokens/index.ts' with { type: 'text' };
+import s665 from '../constants/tokens/motion.ts' with { type: 'text' };
+import s666 from '../constants/tokens/radius.ts' with { type: 'text' };
+import s667 from '../constants/tokens/space.ts' with { type: 'text' };
+import s668 from '../constants/tokens/type.ts' with { type: 'text' };
 
 // [path, text] pairs, not a path-keyed object literal (see the generator).
 const ENTRIES: [string, string][] = [
@@ -1261,84 +1262,85 @@ const ENTRIES: [string, string][] = [
   ['lib/shell/captureKnobs.ts', s587],
   ['lib/shell/captureOpponent.ts', s588],
   ['lib/shell/captureQtyScale.ts', s589],
-  ['lib/shell/confirmedChip.ts', s590],
-  ['lib/shell/deadLinkCopy.ts', s591],
-  ['lib/shell/devFixture.ts', s592],
-  ['lib/shell/firstRun.ts', s593],
-  ['lib/shell/firstTimeTipPolicy.ts', s594],
-  ['lib/shell/fitText.ts', s595],
-  ['lib/shell/fixtureIds.ts', s596],
-  ['lib/shell/fixtureRoute.ts', s597],
-  ['lib/shell/gamertag.ts', s598],
-  ['lib/shell/leagueRead.ts', s599],
-  ['lib/shell/leagueSheet.ts', s600],
-  ['lib/shell/notificationRoute.ts', s601],
-  ['lib/shell/onboardingSeenBySession.ts', s602],
-  ['lib/shell/openMail.ts', s603],
-  ['lib/shell/pendingRoute.ts', s604],
-  ['lib/shell/profileBack.ts', s605],
-  ['lib/shell/pushAsk.ts', s606],
-  ['lib/shell/pushAskPolicy.ts', s607],
-  ['lib/shell/readSequence.ts', s608],
-  ['lib/shell/resetCaptureView.ts', s609],
-  ['lib/shell/resumeTarget.ts', s610],
-  ['lib/shell/savedChoice.ts', s611],
-  ['lib/shell/savedChoiceStore.ts', s612],
-  ['lib/shell/screenTopInset.ts', s613],
-  ['lib/shell/shellBarLayout.ts', s614],
-  ['lib/shell/signInTransition.ts', s615],
-  ['lib/shell/themeDip.ts', s616],
-  ['lib/shell/usernameApi.ts', s617],
-  ['lib/shell/usernameMachine.ts', s618],
-  ['lib/shell/usernameRules.ts', s619],
-  ['lib/stakesLine.ts', s620],
-  ['lib/stocks/rowQuotes.ts', s621],
-  ['lib/stocks/seamStocks.ts', s622],
-  ['lib/stocks/stocksList.ts', s623],
-  ['lib/stocks/topMovers.ts', s624],
-  ['lib/stocks/useRowPrices.ts', s625],
-  ['lib/stocks/useRowQuotes.ts', s626],
-  ['lib/stocks/useSearchOwnership.ts', s627],
-  ['lib/stocks/useStocksList.ts', s628],
-  ['lib/stocks/useTopMovers.ts', s629],
-  ['lib/stocks/useWatchSlots.ts', s630],
-  ['lib/stocks/useWatchlist.ts', s631],
-  ['lib/stocks/watchSlots.ts', s632],
-  ['lib/stocks/watchlist.ts', s633],
-  ['lib/stocks/watchlistStore.ts', s634],
-  ['lib/supabase.ts', s635],
-  ['lib/symbolSearch.ts', s636],
-  ['lib/time/deviceZone.ts', s637],
-  ['lib/time/etParts.ts', s638],
-  ['lib/time/localTime.ts', s639],
-  ['lib/time/marketWeek.ts', s640],
-  ['lib/time/useDeviceTimeZone.ts', s641],
-  ['lib/tooManyTries.ts', s642],
-  ['lib/useAuth.ts', s643],
-  ['lib/useLeagues.ts', s644],
-  ['lib/usePortfolio.ts', s645],
-  ['lib/useStockNames.ts', s646],
-  ['lib/useStockPrices.ts', s647],
-  ['lib/useSymbolSearch.ts', s648],
-  ['lib/uuid.ts', s649],
-  ['lib/weekStatus.ts', s650],
-  ['constants/Colors.ts', s651],
-  ['constants/brand.ts', s652],
-  ['constants/confirmEmailCopy.ts', s653],
-  ['constants/passwordRules.ts', s654],
-  ['constants/theme/colors.ts', s655],
-  ['constants/theme/index.ts', s656],
-  ['constants/theme/shadows.ts', s657],
-  ['constants/theme/spacing.ts', s658],
-  ['constants/theme/typography.ts', s659],
-  ['constants/tokens/color.ts', s660],
-  ['constants/tokens/contrastPairs.ts', s661],
-  ['constants/tokens/elevation.ts', s662],
-  ['constants/tokens/index.ts', s663],
-  ['constants/tokens/motion.ts', s664],
-  ['constants/tokens/radius.ts', s665],
-  ['constants/tokens/space.ts', s666],
-  ['constants/tokens/type.ts', s667],
+  ['lib/shell/captureSeasonGain.ts', s590],
+  ['lib/shell/confirmedChip.ts', s591],
+  ['lib/shell/deadLinkCopy.ts', s592],
+  ['lib/shell/devFixture.ts', s593],
+  ['lib/shell/firstRun.ts', s594],
+  ['lib/shell/firstTimeTipPolicy.ts', s595],
+  ['lib/shell/fitText.ts', s596],
+  ['lib/shell/fixtureIds.ts', s597],
+  ['lib/shell/fixtureRoute.ts', s598],
+  ['lib/shell/gamertag.ts', s599],
+  ['lib/shell/leagueRead.ts', s600],
+  ['lib/shell/leagueSheet.ts', s601],
+  ['lib/shell/notificationRoute.ts', s602],
+  ['lib/shell/onboardingSeenBySession.ts', s603],
+  ['lib/shell/openMail.ts', s604],
+  ['lib/shell/pendingRoute.ts', s605],
+  ['lib/shell/profileBack.ts', s606],
+  ['lib/shell/pushAsk.ts', s607],
+  ['lib/shell/pushAskPolicy.ts', s608],
+  ['lib/shell/readSequence.ts', s609],
+  ['lib/shell/resetCaptureView.ts', s610],
+  ['lib/shell/resumeTarget.ts', s611],
+  ['lib/shell/savedChoice.ts', s612],
+  ['lib/shell/savedChoiceStore.ts', s613],
+  ['lib/shell/screenTopInset.ts', s614],
+  ['lib/shell/shellBarLayout.ts', s615],
+  ['lib/shell/signInTransition.ts', s616],
+  ['lib/shell/themeDip.ts', s617],
+  ['lib/shell/usernameApi.ts', s618],
+  ['lib/shell/usernameMachine.ts', s619],
+  ['lib/shell/usernameRules.ts', s620],
+  ['lib/stakesLine.ts', s621],
+  ['lib/stocks/rowQuotes.ts', s622],
+  ['lib/stocks/seamStocks.ts', s623],
+  ['lib/stocks/stocksList.ts', s624],
+  ['lib/stocks/topMovers.ts', s625],
+  ['lib/stocks/useRowPrices.ts', s626],
+  ['lib/stocks/useRowQuotes.ts', s627],
+  ['lib/stocks/useSearchOwnership.ts', s628],
+  ['lib/stocks/useStocksList.ts', s629],
+  ['lib/stocks/useTopMovers.ts', s630],
+  ['lib/stocks/useWatchSlots.ts', s631],
+  ['lib/stocks/useWatchlist.ts', s632],
+  ['lib/stocks/watchSlots.ts', s633],
+  ['lib/stocks/watchlist.ts', s634],
+  ['lib/stocks/watchlistStore.ts', s635],
+  ['lib/supabase.ts', s636],
+  ['lib/symbolSearch.ts', s637],
+  ['lib/time/deviceZone.ts', s638],
+  ['lib/time/etParts.ts', s639],
+  ['lib/time/localTime.ts', s640],
+  ['lib/time/marketWeek.ts', s641],
+  ['lib/time/useDeviceTimeZone.ts', s642],
+  ['lib/tooManyTries.ts', s643],
+  ['lib/useAuth.ts', s644],
+  ['lib/useLeagues.ts', s645],
+  ['lib/usePortfolio.ts', s646],
+  ['lib/useStockNames.ts', s647],
+  ['lib/useStockPrices.ts', s648],
+  ['lib/useSymbolSearch.ts', s649],
+  ['lib/uuid.ts', s650],
+  ['lib/weekStatus.ts', s651],
+  ['constants/Colors.ts', s652],
+  ['constants/brand.ts', s653],
+  ['constants/confirmEmailCopy.ts', s654],
+  ['constants/passwordRules.ts', s655],
+  ['constants/theme/colors.ts', s656],
+  ['constants/theme/index.ts', s657],
+  ['constants/theme/shadows.ts', s658],
+  ['constants/theme/spacing.ts', s659],
+  ['constants/theme/typography.ts', s660],
+  ['constants/tokens/color.ts', s661],
+  ['constants/tokens/contrastPairs.ts', s662],
+  ['constants/tokens/elevation.ts', s663],
+  ['constants/tokens/index.ts', s664],
+  ['constants/tokens/motion.ts', s665],
+  ['constants/tokens/radius.ts', s666],
+  ['constants/tokens/space.ts', s667],
+  ['constants/tokens/type.ts', s668],
 ];
 
 /** Every app source file, by path relative to apps/mobile, as text. */
