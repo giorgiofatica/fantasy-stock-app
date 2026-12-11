@@ -83,14 +83,16 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   is no Next button. If a page is longer than the card, the title and the × stay put while the
   page scrolls. Close with the ×. Leave the tab and come back: it does not open again.
   *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: it opened by itself with two pages and the right lines in GMT, swiped, closed with the ×, and did not reopen.)*
-- [ ] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
+- [x] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
   pop-up opens on page 1. Your mark has not moved. Home has no "i".
-- [ ] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:18 London recording: Home has no "i"; on Matchup the "i" left of his crest opens the Matchup pop-up on page 1 and his crest does not move; it also opens from All matchups.)*
+- [x] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
   "Portfolio", two pages. Page 1 is the line for your league's kind: "A sale puts its cash back
   in your budget.", or "A sale frees its slot for another stock in that range.", or "A slot
   holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."
   Page 2: "Sell any time the market’s open.", over a picture of a row with a red "−". Close it.
   The "i" reopens it.
+  *(Passed, reported 2026-12-11 by the Orchestrator. Pages, from his recording of 12-10: the Portfolio walkthrough opened by itself; page 1 "A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."; page 2 "Sell any time the market's open." over a red "−" row. The "i" reopening it is on his word ("yes it opened again").)*
 - [ ] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
   "Stocks", four pages. Page 1: "While the market’s open, tap + to buy." Page 2: "After the
   close, + makes a claim. Claims fill at the next open, in waiver order." The picture on page 2
