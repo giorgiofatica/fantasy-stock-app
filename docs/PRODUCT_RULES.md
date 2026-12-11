@@ -3618,6 +3618,18 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
       ("approved, yes to both lines"). It joins the other 20 when personal invites are
       built ("other 20 now and we work on the invite system in conjuction").
+  - **Every crest's symbol sits fully inside the shield's border** (2026-12-11, on Profile
+    › Crests in build 18, typed in the Orchestrator's chat; relayed to the Planner and
+    checked against that chat's transcript): "top scorer badge has the mountaing overlapping
+    the crest. all symbols need to be properly inside of the borders of the crest"
+    - The rule, for all crests: no part of a crest's symbol touches or crosses the shield's
+      border, at any size the app draws it.
+    - The fault he saw: Top Scorer's mountain runs over the border.
+    - The icons were approved as drawn on 2026-12-03. This does not reopen which symbol a
+      crest has; it is about where the symbol sits. The Design Lead audits all the crests
+      against the rule and says, for each one that breaks it, whether the drawing or the
+      build is at fault. A symbol that has to be redrawn to fit is shown to him before it
+      stands.
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
