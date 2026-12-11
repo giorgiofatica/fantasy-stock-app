@@ -913,9 +913,13 @@ building anything, and don't reopen a rule without him.
         that differs only in its cents must not come out looking equal. If one would drop
         its cents and that would hide who is ahead, both keep them at the smaller size.
         No earlier rule lets a result look like a tie that is not one.
-      - Within one group of like boxes, either every amount shows cents or none does, so
-        a row never mixes "−$793.32" with "−$12,793". This follows from his "one size"
-        rule for the group; the Design Lead confirms it on the stills.
+      - ~~Within one group of like boxes, either every amount shows cents or none does;
+        this follows from his "one size" rule for the group.~~ **Withdrawn the same day:**
+        it does not follow. The Design Lead pointed out that the phone he said "B" to
+        showed "−$12,793" beside "+$59.42", and the board's own words are "loses its cents,
+        its neighbours keep theirs". So what he picked is that only the amount that will
+        not fit drops its cents. Whether a group should never mix is a separate question,
+        asked of him in one sentence by the Orchestrator; his answer is recorded here.
     - Still to come: the Design Lead's audit of every box and card, and the build. The
       distance and the fitting rule go into `design/DESIGN_DIRECTION.md` beside the card
       padding, which is the Design Lead's to write.
@@ -3677,10 +3681,22 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       border, at any size the app draws it.
     - The fault he saw: Top Scorer's mountain runs over the border.
     - The icons were approved as drawn on 2026-12-03. This does not reopen which symbol a
-      crest has; it is about where the symbol sits. The Design Lead audits all the crests
-      against the rule and says, for each one that breaks it, whether the drawing or the
-      build is at fault. A symbol that has to be redrawn to fit is shown to him before it
-      stands.
+      crest has; it is about where the symbol sits.
+    - **The distance, and the six that move** (the same day, typed in the Orchestrator's
+      chat on the Design Lead's board `#call-crest-inset`, on `design/number-gap-1211`,
+      added at `7256100e`, and relayed to the Planner). Asked "yes or no to keeping every
+      symbol a set distance inside the border, with the six that are too close drawn
+      slightly smaller and lifted?", he answered: "yes"
+      - **The distance:** a symbol's ink stays at least 1.5 units inside the shield's
+        border, on the 24-unit grid the crests are drawn on, at every size (the standard
+        crest: inside its outline). That is 1.25 pt on the smallest crest the app draws
+        (20 pt) and 6.5 pt on the largest (104 pt).
+      - **Six move, and keep their drawings:** each is drawn slightly smaller and a little
+        higher. Top Scorer crossed the border; Draft Day touched it; Wooden Spoon, Veteran,
+        First Win and Playoff Bound were too close. All six sat low in the shield, where it
+        narrows.
+      - **The other 15 are unchanged.** The fault was in the drawings' placement, not in
+        the build.
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
