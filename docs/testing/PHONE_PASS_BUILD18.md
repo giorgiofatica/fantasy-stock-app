@@ -130,37 +130,44 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 - [x] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
   is on. (Steps 21 and 35 need it.)
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "notifications are on". No recording or screenshot seen for this step.)*
-- [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
+- [x] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
   **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
   in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
   the time you picked. Create it.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes, Tomorrow · 10:00 AM GMT". The picker's choices read in that form, with his zone's label. He picked Sat 2026-12-12 10:00 AM GMT, his own choice instead of the first quarter hour at least 3 hours out, so the part of the step about that quarter hour was not followed; the part that is checked, the form and the label, passed. No screenshot seen for this step.)*
 - [ ] **Step 17. The done screen shows your own code.** Right: "League D is ready"; "Invite
   code" with a code; "Share"; "Go to the league". While the code loads, a grey bar holds its
   place and Share is greyed; nothing jumps when the code arrives. Tap Share. Right: the sheet's
   text is "Join my league with code" and that code, then a link that ends in `/join/` and the
   same code. Cancel the sheet. Write the code down: step 45 needs it.
-- [ ] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
+  *(Share text checked; done screen not observed. Reported 2026-12-11 by the Orchestrator, from his screenshot at 22:13 London: the Share sheet (Messages) text reads "Join my league with code" and the code (the value is not written here). NOT observed: the done screen itself ("League D is ready", and the grey bar while the code loads); he was past it before the step was given. Also not seen: the link's `/join/` path, because Messages folded the link line into a rich preview card ("Stockpile · fantasy-stock-app.vercel.app"). The Orchestrator read in the code that build 18 sends the sentence, a new line, then `${WEB_BASE}/join/${code}`; I read `inviteShareMessage` in `lib/invite/inviteLink.ts` at `f1f11424` and it says the same. That is the code, not the device. Left unticked, at the Orchestrator's decision: the done screen is the step's main assertion. It is to be seen on the next league he creates, or on a throwaway create.)*
+- [x] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
   Members card has "Invite code", the same code and "Share". In League settings, the
   "Invite code" row has the same code, and the "Draft time" row shows your time with your
   zone's label.
-- [ ] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 22:15 London screenshot and a 6-second recording (League D): Home's Members card reads "1 of 4 joined" with "Invite code", the code and "Share"; League settings' "Draft time" row reads "Sat, Dec 12 · 10:00 AM GMT", and League info's "Invite code" row has the same code with Share. No finding. Home also showed "DRAFT 11h 45m · Sat, Dec 12 · 10:00 AM GMT" and "Build your queue". The code's value is not written here. Whether this is the code the done screen showed is not checked: step 17's done screen was not observed.)*
+- [x] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
   Right: a pop-up titled "Draft", two pages. Page 2: "Out of time? We pick for you: your queue
   first, then the best stock that fits your league's rules." Close it. The "i" reopens it.
-- [ ] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes it opened again", which is the "i" reopening the Draft pop-up. That it opened by itself on the first visit is inferred from the word "again", not observed. He did not read page 2's wording back, so that part is unchecked. No recording or screenshot seen for this step.)*
+- [x] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
   Right: a card titled "The draft can’t start yet", saying fewer than 4 teams have joined, with
   "Invite code", the same code as step 17 and "Share invite code". If it isn't there yet, wait
   five minutes and look again.
-- [ ] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
+  *(Passed, out of order, reported 2026-12-11 by the Orchestrator, from his screenshot at 22:03 London (League D, League tab): a card headed "NEEDS YOU BEFORE 9:00 AM GMT TOMORROW", titled "The draft can't start yet", with "Fewer than 4 teams have joined", "Invite code", the code, and "Share invite code". That it is the same code as step 17 was not checked here: step 17 is not yet reported. Also on screen, two small lines, "Draft room opens in 10h 56m · The draft starts at 10:00 AM GMT." and "Your queue · 0 of 50 · Prices at Friday's close.", which the Orchestrator calls candidates for the Design Lead's cut list, not findings. The code's value is deliberately not written here.)*
+- [x] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
   with the app in the background, a notification arrives for League D: "The draft room can't
   open yet: …. Fix it before …, or the draft is postponed." Right: the time is **one hour before
   your draft time**, as your phone reads it, and ends in your zone's label. Wrong: it reads in
   Eastern time on a phone that is not on Eastern time, or carries no label. (If your draft was
   less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
   the draft is postponed." instead; the same check applies.)
-- [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
+  *(Passed, out of order (when reported, steps 16 to 20 had not been), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
+- [x] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
   time two days from now. Right: the row shows the new time with your zone's label. (This keeps
   League D open for step 45. It will say Postponed some days later; that is expected and needs
   nothing from you.)
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator at about 22:20 London: "done, shows Sun, Dec 13 · 10:00 AM GMT". League D's draft is now Sun 2026-12-13 10:00 AM GMT, two days after the day he set it; the row carries his zone's label. No screenshot seen for this step. Part B ends here, with step 17 unticked.)*
 
 ## Part C · claims, only while the market is closed
 
