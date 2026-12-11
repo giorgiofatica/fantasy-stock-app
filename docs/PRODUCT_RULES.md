@@ -876,7 +876,8 @@ building anything, and don't reopen a rule without him.
     week's matchup. Until a past-week matchup screen exists (Matchup shows only the current
     week today), this week's tile opens Matchup, and every other tile opens League › Schedule.
   - New strings, approved as written (2026-11-03): "Your season", "Wk 1" … "Wk 14".
-- **OPEN: one rule for the gap between what is inside a card or box and its border**
+- **One rule for the gap between what is inside a card or box and its border; an amount
+  that will not fit drops its cents (B)**
   (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Home;
   relayed to the Planner and checked against that chat's transcript): "the numbers in the
   weekly results need to be resized. this should be an audit for all boxes or cards like
@@ -888,9 +889,36 @@ building anything, and don't reopen a rule without him.
   - What he asked for, in his words: the numbers in those tiles resized; an audit of every
     box or card like it; and one set rule for the app on the distance between a number or
     text and the border of the card or box it sits in.
-  - Not decided: the distance itself, and what a number does when it is too long for its
-    box at that distance. The Design Lead is making the audit and a board; his pick is
-    recorded here when he answers.
+  - **Decided the same day** (typed in the Orchestrator's chat on the Design Lead's board
+    `#call-number-fit`, at `design/number-gap-1211` @ `cffdc971`, and relayed to the
+    Planner). Asked "A or B?", he answered: "B"
+    - **The rule, the same in both options:**
+      - Nothing inside a box comes closer than 8 pt to the box's edge, measured from the
+        letters and not from the box's padding. Cards keep their 16 pt.
+      - Amounts that sit side by side in like boxes (the season tiles, the two totals of a
+        game, a column of rows) are one size: the size the widest one needs.
+      - Money never wraps and is never cut with "…".
+      - The season tiles go from 54 to 72 pt wide.
+    - **B, picked: an amount that will not fit drops its cents.** It first gets smaller,
+      down to 80% of its size and never under 11 pt. If it still will not fit, it loses
+      its cents, rounded to the dollar: "−$12,793", "−$1,128". Boxes keep their size. The
+      full amount stays on that week's own screen, and VoiceOver reads the full amount.
+    - **A, not picked:** keep the cents; the amount shrinks to the 11-pt floor, and a row
+      of tiles widens together rather than go under 12 pt.
+    - **The 8 pt, a reading** (the Orchestrator's, which the Planner shares): he was told
+      that 8 pt is the Design Lead's proposal and that he could name another number. He
+      answered only "B" and named none, so 8 pt stands. His to change.
+    - The Planner's two notes for the build, his to overrule:
+      - Where two amounts are compared side by side (the two totals of a game), a pair
+        that differs only in its cents must not come out looking equal. If one would drop
+        its cents and that would hide who is ahead, both keep them at the smaller size.
+        No earlier rule lets a result look like a tie that is not one.
+      - Within one group of like boxes, either every amount shows cents or none does, so
+        a row never mixes "−$793.32" with "−$12,793". This follows from his "one size"
+        rule for the group; the Design Lead confirms it on the stills.
+    - Still to come: the Design Lead's audit of every box and card, and the build. The
+      distance and the fitting rule go into `design/DESIGN_DIRECTION.md` beside the card
+      padding, which is the Design Lead's to write.
   - What exists to build on (the Planner's search; none of it sets this distance as a rule):
     `design/DESIGN_DIRECTION.md` has card padding 16 and the 4-pt space scale, and says
     money never wraps and shrinks to fit with a floor; the 11-pt floor covers text that
