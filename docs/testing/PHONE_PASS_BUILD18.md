@@ -110,8 +110,9 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
   owns: "Owned by {name}". Cancel.
   *(Passed on his word, reported 2026-12-11 by the Orchestrator: "search works, all four showed up". That covers the placeholder and Cancel, the no-match pair, "You own this" and "Owned by {name}". No recording seen for this step.)*
-- [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
+- [x] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "top movers works, shows today's changes". No recording seen for this step.)*
 - [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
   Tap "Watching". Right: both are there, each with one status line and a price. Tap one star
   again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
