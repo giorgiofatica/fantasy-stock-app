@@ -876,6 +876,39 @@ building anything, and don't reopen a rule without him.
     week's matchup. Until a past-week matchup screen exists (Matchup shows only the current
     week today), this week's tile opens Matchup, and every other tile opens League › Schedule.
   - New strings, approved as written (2026-11-03): "Your season", "Wk 1" … "Wk 14".
+- **OPEN: one rule for the gap between what is inside a card or box and its border**
+  (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Home;
+  relayed to the Planner and checked against that chat's transcript): "the numbers in the
+  weekly results need to be resized. this should be an audit for all boxes or cards like
+  this. if the number is big like one that is 5 digits and then a +/-, the number is too
+  close to the border and is weird. there should be a set formatting rule for the app about
+  how much distance there is between a number or text inside of a card/box and the border."
+  - What he was looking at: Home › "Your season", where a week's score such as "−$793.32"
+    runs to the edges of its tile.
+  - What he asked for, in his words: the numbers in those tiles resized; an audit of every
+    box or card like it; and one set rule for the app on the distance between a number or
+    text and the border of the card or box it sits in.
+  - Not decided: the distance itself, and what a number does when it is too long for its
+    box at that distance. The Design Lead is making the audit and a board; his pick is
+    recorded here when he answers.
+  - What exists to build on (the Planner's search; none of it sets this distance as a rule):
+    `design/DESIGN_DIRECTION.md` has card padding 16 and the 4-pt space scale, and says
+    money never wraps and shrinks to fit with a floor; the 11-pt floor covers text that
+    shrinks to fit. In the code the season tile has 2 pt of side padding, so a score
+    that shrinks to fit ends 2 pt from the tile's edge.
+- **OPEN: on Matchup, the two sides of the scoreboard are laid out the same way**
+  (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Matchup;
+  relayed and checked the same way): "for the matchup tab, i dont like that fact that my
+  username is along side the badge and the opponents is below. it looks weird that the
+  score and name can be on different lines"
+  - What he was looking at: the scoreboard at the top of Matchup. His side had his crest
+    beside his name; the other side had the crest above the name, so the names and the
+    scores of the two sides sat on different lines.
+  - Why it happens today (the Planner's reading of the code): each side decides by itself
+    whether its name fits beside its crest, and puts the crest above the name when it does
+    not. A short name and a long name therefore get different layouts.
+  - Not decided: which single layout both sides take. The Design Lead is making a board
+    where there is a real choice; his pick is recorded here when he answers.
 - **A calm Home** (2026-10-12, option A "same content, calmer", board `#call-calm-home`),
   after Giorgio's first look at 1.2.0: "this UI on the home screen is awful. section bubbles
   are touching, it feels clunky, and there is too much going on". Same content, calmer:
