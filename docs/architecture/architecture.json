@@ -2,13 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d0d2775bf13fb804ea3c2b95555e0dcaa7049b86",
-    "commitShort": "d0d2775b",
+    "commit": "fcf05417f55c5cc778dc9e8e1986c4a9f0ab6be9",
+    "commitShort": "fcf05417",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/number-fit-crest-inset",
+    "branch": "vfy-numberfit",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-11T21:24:14Z",
+    "timestamp": "2026-12-11T21:25:17Z",
     "sourceHash": "sha256:0b040a95fbbaa6cc1bb471da75a6fef364046b9132a433a1c12b68dc22091010",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
