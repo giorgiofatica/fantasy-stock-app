@@ -924,7 +924,8 @@ building anything, and don't reopen a rule without him.
     money never wraps and shrinks to fit with a floor; the 11-pt floor covers text that
     shrinks to fit. In the code the season tile has 2 pt of side padding, so a score
     that shrinks to fit ends 2 pt from the tile's edge.
-- **OPEN: on Matchup, the two sides of the scoreboard are laid out the same way**
+- **On Matchup, each side of the scoreboard is the crest and the score, with the name on
+  its own line below (ESPN's shape)**
   (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Matchup;
   relayed and checked the same way): "for the matchup tab, i dont like that fact that my
   username is along side the badge and the opponents is below. it looks weird that the
@@ -935,8 +936,30 @@ building anything, and don't reopen a rule without him.
   - Why it happens today (the Planner's reading of the code): each side decides by itself
     whether its name fits beside its crest, and puts the crest above the name when it does
     not. A short name and a long name therefore get different layouts.
-  - Not decided: which single layout both sides take. The Design Lead is making a board
-    where there is a real choice; his pick is recorded here when he answers.
+  - **Decided the same day; neither drawn option was picked** (typed in the
+    Orchestrator's chat on the Design Lead's board `#call-score-sides`, with a screenshot
+    of ESPN's fantasy matchup screen; relayed to the Planner and checked against that
+    chat's transcript): "this is espn look, lets emulate this. badge and score then the
+    longer username below"
+    - The board drew two layouts. A: the crest above the name on both sides, the total
+      under it. B: the crest beside the name on both sides, a long name shrinking and then
+      cut with "…". He took neither and pointed at ESPN's.
+    - **The rule:** on each side, the first row is the crest and the score. The manager's
+      name sits on its own row below them. Both sides are always built the same way, so the
+      two scores are on one line and the two names are on one line, whatever their length.
+    - The Orchestrator's reading of the screenshot, which the Planner shares, his to
+      overrule: the two sides mirror each other (yours crest then score, theirs score then
+      crest), and each name spans its side and lines up with that side's outer edge.
+    - It follows the standing rule that a league's screens are modelled on fantasy
+      football (`design/FANTASY_CONVENTIONS.md`), and his 2026-10 direction that Matchup is
+      "our take on that kind of fantasy football style matchup window".
+    - The amounts in the two scores follow the number rule above (one size for the pair;
+      nothing closer than 8 pt to the box's edge).
+    - Not settled by his words: what a name does when it is too long for its side even on
+      its own row. The Design Lead draws that case on `#call-score-sides-c`, the board
+      that shows him the look before it is built; his answer there is recorded here.
+    - The ESPN screenshot is a reference only. It is not in the repo and is not drawn into
+      any board; third-party screens stay in the local references folder.
 - **A calm Home** (2026-10-12, option A "same content, calmer", board `#call-calm-home`),
   after Giorgio's first look at 1.2.0: "this UI on the home screen is awful. section bubbles
   are touching, it feels clunky, and there is too much going on". Same content, calmer:
