@@ -365,8 +365,8 @@ Deno.test('XL: the card keeps its TWO figure columns at every size and caps its 
   assert(!/useLargeText|stacked/.test(card), "two columns at AX5 too (Giorgio's phone is the largest accessibility size): no stacking");
   assert(card.includes('const CARD_TEXT_MAX_SCALE = 1.6;'));
   const sb = strip(SOURCES['components/sp/gn/Scoreboard.tsx']);
-  assert(sb.includes('maxFontSizeMultiplier={NAME_MAX_SCALE}'));
-  assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / ownNamePt)}') && sb.includes('ellipsizeMode="clip"'), 'the name shrinks to 11pt, never "Gianluigi" / "B." and never "…"');
+  assert(sb.includes('const NAME_MAX_SCALE = 1.3;') && sb.includes('Math.min(fontScale, NAME_MAX_SCALE)'), 'the name stops growing at 1.3x');
+  assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}') && sb.includes('ellipsizeMode="clip"'), 'the name shrinks to 11pt, never "Gianluigi" / "B." and never "…"');
   assert(sb.includes('{twoLines ? splitNameEvenly(team.name) : team.name}'), 'only a name too wide at 11pt splits, in two even lines');
   assert(sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the finished weeks\' line stays under the totals');
   const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);

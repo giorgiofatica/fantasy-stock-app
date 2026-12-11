@@ -40,6 +40,7 @@ import { PressableScale } from '@/components/sp/PressableScale';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useInputRemountKey } from '@/components/sp/useInputRemountKey';
+import { SearchClearButton } from '@/components/sp/SearchClearButton';
 import { VALUE_PT, valueScale } from '@/components/sp/logic/holdingFit';
 import { TickerBadge } from '@/components/sp/gn/TickerBadge';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
@@ -386,11 +387,13 @@ function SearchField({ query, onChange, onCancel }: { query: string; onChange: (
   // The scale goes in the props too, or a remounted field can reuse a recycled native view that keeps its old
   // placeholder size (remeasureKey.ts, "The PLACEHOLDER").
   const searchFont = searchRemount.fontProps(SEARCH_INPUT_FONT_SIZE);
+  const inputRef = useRef<TextInput>(null);
   return (
     <View style={styles.searchRow}>
       <View style={[styles.field, { backgroundColor: colors.inset, borderColor: focused ? colors.accent : colors.rim }]}>
         <Icon name="search" size="body" tone="text2" />
         <TextInput
+          ref={inputRef}
           key={searchRemount.key}
           style={[styles.input, { color: colors.text }, searchFont && { fontSize: searchFont.fontSize }]}
           allowFontScaling={searchFont ? searchFont.allowFontScaling : undefined}
@@ -401,9 +404,6 @@ function SearchField({ query, onChange, onCancel }: { query: string; onChange: (
           placeholderTextColor={colors.text2}
           autoCapitalize="none"
           autoCorrect={false}
-          // A clear (x) whenever the field has text (Giorgio, 2026-12-11: "a way to clear the text"): iOS's own, so it keeps focus and
-          // the keyboard, empties the text through onChangeText(''), and VoiceOver reads it. Cancel is unchanged.
-          clearButtonMode="while-editing"
           autoFocus={searchRemount.autoFocus}
           numberOfLines={1}
           onFocus={() => {
@@ -417,6 +417,17 @@ function SearchField({ query, onChange, onCancel }: { query: string; onChange: (
           accessibilityLabel={COPY.stockSearchPlaceholder}
           testID="stocks-search-field"
         />
+        {/* A clear (x) while the field has text (Giorgio, 2026-12-11: "a way to clear the text"): empties it like deleting the last character,
+            keeps the focus and the keyboard. Ours, not iOS's, so it follows a live text-size change (SearchClearButton.tsx). */}
+        {focused && query.length > 0 && (
+          <SearchClearButton
+            style={styles.clear}
+            onPress={() => {
+              onChange('');
+              inputRef.current?.focus();
+            }}
+          />
+        )}
       </View>
       <Pressable accessibilityRole="button" onPress={onCancel} hitSlop={8} style={styles.cancel} testID="stocks-search-cancel">
         <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.semi}>Cancel</Text>
@@ -694,6 +705,8 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space[5], borderRadius: radius.pill },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   field: { flex: 1, minWidth: 0, minHeight: 48, borderRadius: radius.lg, borderWidth: 1.5, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: 14 },
+  // The 44 pt touch area tucks into the field's own padding, so the glyph sits where the old native x did.
+  clear: { marginLeft: -space[3], marginRight: -10 },
   input: { flex: 1, minHeight: 44, fontSize: SEARCH_INPUT_FONT_SIZE, fontFamily: 'Archivo-Medium' },
   cancel: { minHeight: 44, justifyContent: 'center' },
   results: { gap: space[1] },

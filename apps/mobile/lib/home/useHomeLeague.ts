@@ -38,6 +38,7 @@ import { standardWeekSessions, type MarketCalendarSession } from '../time/market
 import { HOURS_KNOB } from '../market/hoursKnob';
 import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
+import { CAPTURE_OPPONENT_NAME } from '../shell/captureOpponent';
 import { seatify } from '../game/seamAccountDeletion';
 import { parseQuoteCloses, parseQuoteStates, type OfficialClose, type QuoteState } from '../money/quoteState';
 import { crestifyFixture } from '../crests/devCrestFixture';
@@ -126,7 +127,7 @@ const XL_STANDINGS: GetHomeLeagueResult['standings'] = [
   { user_id: 'luca', rank: 3, wins: 3, losses: 2, ties: 0, points_for: 4280.1, display_name: 'Luca V.', is_bot: false },
   { user_id: 'marco', rank: 4, wins: 2, losses: 3, ties: 0, points_for: -980.25, display_name: 'Marco T.', is_bot: false },
   { user_id: 'chiara', rank: 5, wins: 2, losses: 3, ties: 0, points_for: -2215.3, display_name: 'Chiara R.', is_bot: false },
-  { user_id: 'gianluigi', rank: 6, wins: 1, losses: 4, ties: 0, points_for: -15235.76, display_name: 'Gianluigi B.', is_bot: false },
+  { user_id: 'gianluigi', rank: 6, wins: 1, losses: 4, ties: 0, points_for: -15235.76, display_name: CAPTURE_OPPONENT_NAME ?? 'Gianluigi B.', is_bot: false },
 ];
 
 /** The stress fixture's standings (W4 gate, §9B): 20-character names, ≥ $1,000,000 gains
@@ -373,7 +374,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
       ? [
           { user_id: FIXTURE_USER_ID, rank: 1, wins: 0, losses: 0, ties: 0, points_for: 0, display_name: 'Roberto B.', is_bot: false },
           { user_id: 'paolo', rank: 2, wins: 0, losses: 0, ties: 0, points_for: 0, display_name: 'Paolo M.', is_bot: false },
-          { user_id: 'gianluigi', rank: 3, wins: 0, losses: 0, ties: 0, points_for: 0, display_name: 'Gianluigi B.', is_bot: false },
+          { user_id: 'gianluigi', rank: 3, wins: 0, losses: 0, ties: 0, points_for: 0, display_name: CAPTURE_OPPONENT_NAME ?? 'Gianluigi B.', is_bot: false },
         ]
       : // B2 (Design Lead, 2026-09-30): a realistic 6-manager league (the
         // board's, matching FIXTURE_LEAGUE.playoffTeams=6), IN RANK ORDER —
@@ -430,7 +431,7 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
             user_id: 'gianluigi', rank: 6,
             wins: isScored ? 1 + w6.losses : 1, losses: isScored ? 4 + w6.wins : 4, ties: isScored ? w6.ties : 0,
             points_for: regularSeasonComplete ? cents(-142.35 + (week6Gains.team2_gain ?? 0)) : -142.35,
-            display_name: 'Gianluigi B.', is_bot: false,
+            display_name: CAPTURE_OPPONENT_NAME ?? 'Gianluigi B.', is_bot: false,
           },
         ],
   };

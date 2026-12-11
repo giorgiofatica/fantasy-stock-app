@@ -16,6 +16,7 @@ import { fontScaleKey } from '@/components/sp/logic/remeasureKey';
 import { cappedTextProps } from '@/components/sp/logic/cappedType';
 import { QUEUE_ROW_TEXT_MAX_SCALE } from '@/lib/game/queueRow';
 import { useInputRemountKey } from '@/components/sp/useInputRemountKey';
+import { SearchClearButton, SEARCH_CLEAR_HIT } from '@/components/sp/SearchClearButton';
 import { useSymbolSearch, type UseSymbolSearchOptions } from '@/lib/useSymbolSearch';
 import type { ShapedSearchResult } from '@/lib/symbolSearch';
 import { useCaptureAction } from '@/lib/money/captureScript';
@@ -123,6 +124,7 @@ export default function SymbolSearchField({
   const { fontScale } = useWindowDimensions();
   const remountKey = fontScaleKey(fontScale);
   const inputRemount = useInputRemountKey(autoFocus ? true : undefined);
+  const showClear = value.length > 0 && inputRemount.focused;
   // The scale goes in the props too: a remounted field can reuse a recycled native view that keeps its
   // old placeholder size otherwise (remeasureKey.ts, "The PLACEHOLDER").
   const inputFont = inputRemount.fontProps(INPUT_FONT_SIZE);
@@ -166,35 +168,47 @@ export default function SymbolSearchField({
 
   return (
     <View ref={containerRef} style={styles.container}>
-      <TextInput
-        ref={inputRef}
-        key={inputRemount.key}
-        autoFocus={inputRemount.autoFocus}
-        style={[styles.textInput, { backgroundColor: colors.inset, color: colors.text, borderColor: colors.border }, inputFont && { fontSize: inputFont.fontSize }]}
-        allowFontScaling={inputFont ? inputFont.allowFontScaling : undefined}
-        value={value}
-        onChangeText={handleChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={colors.text2}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        // A clear (x) whenever the field has text (Giorgio, 2026-12-11): iOS's own, so it keeps focus and the keyboard and empties the
-        // text through onChangeText('') (the same path as deleting the last character: the results close).
-        clearButtonMode="while-editing"
-        onFocus={() => {
-          phase.current = nextPhase(phase.current, 'focus');
-          inputRemount.onFocus();
-          if (value && value.toUpperCase() !== selectedSymbol.toUpperCase()) setShowResults(true);
-        }}
-        onBlur={() => {
-          phase.current = nextPhase(phase.current, 'blur');
-          inputRemount.onBlur();
-          onBlur?.();
-        }}
-      />
-      {(loading || extraLoading) && value.length > 0 && (
-        <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} />
-      )}
+      <View style={styles.inputWrap}>
+        <TextInput
+          ref={inputRef}
+          key={inputRemount.key}
+          autoFocus={inputRemount.autoFocus}
+          style={[styles.textInput, { backgroundColor: colors.inset, color: colors.text, borderColor: colors.border }, showClear && styles.textInputWithClear, inputFont && { fontSize: inputFont.fontSize }]}
+          allowFontScaling={inputFont ? inputFont.allowFontScaling : undefined}
+          value={value}
+          onChangeText={handleChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={colors.text2}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          onFocus={() => {
+            phase.current = nextPhase(phase.current, 'focus');
+            inputRemount.onFocus();
+            if (value && value.toUpperCase() !== selectedSymbol.toUpperCase()) setShowResults(true);
+          }}
+          onBlur={() => {
+            phase.current = nextPhase(phase.current, 'blur');
+            inputRemount.onBlur();
+            onBlur?.();
+          }}
+        />
+        {(loading || extraLoading) && value.length > 0 && (
+          <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} />
+        )}
+        {/* A clear (x) while the field has text (Giorgio, 2026-12-11): empties it like deleting the last character (the results close), keeps the
+            focus and the keyboard. Ours, not iOS's, so it follows a live text-size change (SearchClearButton.tsx). */}
+        {showClear && (
+          <SearchClearButton
+            style={styles.clear}
+            onPress={() => {
+              inputRef.current?.clear();
+              onChangeText('');
+              setShowResults(false);
+              inputRef.current?.focus();
+            }}
+          />
+        )}
+      </View>
 
       {visible && results.length > 0 && (
         <View key={`results-${remountKey}`} style={[styles.resultsContainer, { backgroundColor: colors.surface }, elevation.card]}>
@@ -268,13 +282,18 @@ export default function SymbolSearchField({
 
 const INPUT_FONT_SIZE = 18;
 /** The spinner's distance from the field's right edge: past iOS's clear (x), which takes ~30pt there. */
-const SPINNER_RIGHT = 44;
+const SPINNER_RIGHT = SEARCH_CLEAR_HIT;
 
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
     zIndex: 10,
   },
+  // The input, its spinner and its clear (x) share one box, so the x and spinner sit on the INPUT's edge (the results list is the next sibling).
+  inputWrap: { position: 'relative' },
+  // The x's 44 pt is reserved while it shows, so typed text never runs under it (AX5 too).
+  textInputWithClear: { paddingRight: SEARCH_CLEAR_HIT + 4 },
+  clear: { position: 'absolute', top: 0, bottom: 0, right: 0 },
   textInput: {
     borderRadius: 8,
     padding: 14,
@@ -282,7 +301,7 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     borderWidth: 1,
   },
-  // The spinner sits LEFT of the clear (x): both live at the field's right end while it has text, the x being iOS's own.
+  // The spinner sits LEFT of the clear (x): both live at the field's right end while it has text.
   spinner: {
     position: 'absolute',
     right: SPINNER_RIGHT,

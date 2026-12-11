@@ -12,7 +12,7 @@ import { keepMoney, keepOutcomeLine } from '@/lib/game/keepDots';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
-import { scoreboardTotalsFit, nameNeedsTwoLines, splitNameEvenly, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
+import { scoreboardTotalsFit, nameFit, splitNameEvenly, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
 import { scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { SEASON_TILE_UNSCORED } from '@/lib/home/homeCopy';
@@ -100,6 +100,8 @@ const NAME_MAX_SCALE = 1.3;
 // keeps them. The size is explicit (never iOS's shrink-to-fit).
 /** The name's size per variant (body 15, callout 13) and the gap between a half's two rows. */
 const NAME_PT = { hero: 15, compact: 13 } as const;
+/** The name's line height at its own size (the body / callout lines the Text variants carry). */
+const NAME_LINE = { hero: 22, compact: 18 } as const;
 const ROW_GAP = 10;
 /** The leads-by line under the card. */
 export const LINE_MAX_SCALE = 1.3;
@@ -208,10 +210,11 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
   const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });
   // What is PRINTED: the fitted form (whole dollars when the group dropped its cents); the label keeps the full amount.
   const printed = dashed ? SEASON_TILE_UNSCORED : total.text ?? totalText;
-  // Row 2, the name: on its own line across the half, shrunk to fit down to 11pt (RN's shrink-to-fit, the floor as a fraction of
-  // the size it starts at), never "…"; only a name still too wide at 11pt (20 capitals) goes onto two even lines.
-  const ownNamePt = NAME_PT[size] * Math.min(fontScale, NAME_MAX_SCALE);
-  const twoLines = nameNeedsTwoLines(team.name, halfWidth - 2 * HALF_PAD);
+  // Row 2, the name: on its own line across the half, sized to fit down to 11pt, never "…"; only a name still too wide at 11pt (20
+  // capitals) goes onto two even lines (scoreboardFit.nameFit says why the size is ours and not RN's shrink-to-fit).
+  const scale = Math.min(fontScale, NAME_MAX_SCALE);
+  const ownNamePt = NAME_PT[size] * scale;
+  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD);
   const crest = CREST[size];
   return (
     <HalfBox
@@ -248,12 +251,13 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
       <Text
         variant={size === 'compact' ? 'callout' : 'body'}
         numberOfLines={twoLines ? 2 : 1}
+        // The explicit size already holds the text scale (capped) and the fit; the row's height stays the line's at its own size.
+        allowFontScaling={false}
         adjustsFontSizeToFit
-        minimumFontScale={Math.min(1, NAME_FLOOR_PT / ownNamePt)}
+        minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}
         ellipsizeMode="clip"
-        maxFontSizeMultiplier={NAME_MAX_SCALE}
         color={seatInk}
-        style={[styles.name, mirror ? styles.right : null, you ? { fontWeight: YOUR_NAME_WEIGHT } : styles.oppName]}
+        style={[styles.name, { fontSize: namePt, lineHeight: Math.round(NAME_LINE[size] * scale) }, mirror ? styles.right : null, you ? { fontWeight: YOUR_NAME_WEIGHT } : styles.oppName]}
       >
         {twoLines ? splitNameEvenly(team.name) : team.name}
       </Text>

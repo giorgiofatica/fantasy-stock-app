@@ -54,6 +54,8 @@ export const COPY = {
   buyAStock: 'Buy a stock',
   stockSearchTitle: 'Buy a stock',
   stockSearchPlaceholder: 'Search by ticker or name',
+  // The search fields' clear (x), spoken only (Giorgio, 2026-12-11; the Design Lead's label).
+  searchClear: 'Clear search',
   // E-7 (3e UX audit, board verbatim): names what was searched and what to try.
   // (Replaces the earlier noMatchingStocks fragment, now unused.)
   noStockMatches: (query: string) => `No stock matches “${query}”.`,

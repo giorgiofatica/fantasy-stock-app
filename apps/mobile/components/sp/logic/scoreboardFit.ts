@@ -75,3 +75,19 @@ export function splitNameEvenly(name: string): string {
   const half = Math.ceil(letters.length / 2);
   return `${letters.slice(0, half).join('')}\n${letters.slice(half).join('')}`;
 }
+
+/**
+ * The name's drawn size, worked out here and not left to RN's `adjustsFontSizeToFit`: on iOS that shrink does not act at all on a
+ * Dynamic-Type-scaled, capped Text (at AX5 "FearlessMongoose999" stayed at its full 19.5pt and was cut at the card's edge, even with the
+ * floor lowered), so the name gets an explicit size, the amounts' way. Its own size when it fits; otherwise the size that fits `inner`,
+ * never under 11pt; a name still too wide at 11pt goes on two even lines and is sized to its longer line. The width estimate runs a
+ * little wide (gameNight.estimateNameWidth), so the name can come out a touch smaller than it had to, never cut.
+ */
+export function nameFit(name: string, ownPt: number, inner: number): { fontPt: number; twoLines: boolean } {
+  if (!(inner > 0)) return { fontPt: ownPt, twoLines: false };
+  const twoLines = nameNeedsTwoLines(name, inner);
+  const lines = twoLines ? splitNameEvenly(name).split('\n') : [name];
+  const widest = Math.max(...lines.map((l) => estimateNameWidth(l, ownPt)));
+  if (widest <= inner) return { fontPt: ownPt, twoLines };
+  return { fontPt: Math.min(ownPt, Math.max(NAME_FLOOR_PT, Math.floor((ownPt * inner) / widest * 10) / 10)), twoLines };
+}

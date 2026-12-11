@@ -6,7 +6,8 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { NUMBER_GAP, amountWidth, FIT_FLOOR_PT } from '../components/sp/logic/numberFit.ts';
 import { formatMoney } from '../components/sp/logic/money.ts';
-import { scoreboardTotalsFit, nameNeedsTwoLines, splitNameEvenly, crestFootprint, CREST, CREST_GAP, HALF_PAD, TIE_GAP_GIVE, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
+import { estimateNameWidth } from '../components/sp/logic/gameNight.ts';
+import { scoreboardTotalsFit, nameFit, nameNeedsTwoLines, splitNameEvenly, crestFootprint, CREST, CREST_GAP, HALF_PAD, TIE_GAP_GIVE, TOTAL_PT } from '../components/sp/logic/scoreboardFit.ts';
 import { SCORE_PT, TILE_PAD, TILE_WIDTH, seasonScoreFit, tileWidth } from '../lib/home/yourSeason.ts';
 import { formatSignedCurrency } from '../lib/weekStatus.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -198,24 +199,68 @@ Deno.test('Matchup\'s live card draws no "leads by" line, and VoiceOver still sa
 
 // ── the search fields' clear (x) (Giorgio, 2026-12-11: "a way to clear the text") ────────────────────────────────────────────
 
-Deno.test('every search TextInput has iOS\'s clear button while editing (Stocks, and the shared field the draft room and queue use)', () => {
+Deno.test('every search field has the clear (x): Stocks, and the shared field the draft room and queue use', () => {
   const found: string[] = [];
   for (const [file, text] of Object.entries(SOURCES)) {
     if (!/^(app|components)\//.test(file)) continue;
     const s = strip(text);
     // A search TextInput is one that carries the shared search placeholder or the search-field testID.
     for (const m of s.matchAll(/<TextInput\b[\s\S]*?\/>/g)) {
-      const block = m[0];
-      if (/stockSearchPlaceholder|placeholder=\{placeholder\}|stocks-search-field/.test(block)) {
+      if (/stockSearchPlaceholder|placeholder=\{placeholder\}|stocks-search-field/.test(m[0])) {
         found.push(file);
-        assert(block.includes('clearButtonMode="while-editing"'), `${file}: a search field without a clear (x)`);
+        // iOS's native x keeps the size it had when the text size changes under a FOCUSED field (live L to AX5 left a speck, AX5 to L a disc
+        // bigger than the field), so the clear is our own view (SearchClearButton.tsx), shown while the field has text and focus.
+        assert(!/clearButtonMode/.test(s), `${file}: iOS's own clear button does not follow a live text-size change`);
+        assert(s.includes('<SearchClearButton'), `${file}: a search field without a clear (x)`);
+        assert(/onChange(Text)?\(''\)/.test(s) && s.includes('inputRef.current?.focus()'), `${file}: the x empties the text and keeps the focus`);
       }
     }
   }
   assertEquals(found.sort(), ['components/SymbolSearchField.tsx', 'components/stocks/StocksScreen.tsx']);
 });
 
+Deno.test('the clear (x): labelled, 44 pt to touch, and the field leaves it room', () => {
+  const b = src('components/sp/SearchClearButton.tsx');
+  assert(b.includes('accessibilityLabel={COPY.searchClear}') && b.includes('export const SEARCH_CLEAR_HIT = 44;'));
+  assert(b.includes('width: SEARCH_CLEAR_HIT, height: SEARCH_CLEAR_HIT'));
+  assert(src('lib/money/moneyCopy.ts').includes("searchClear: 'Clear search',"));
+  const f = src('components/SymbolSearchField.tsx');
+  assert(f.includes('showClear && styles.textInputWithClear') && f.includes('paddingRight: SEARCH_CLEAR_HIT + 4'), 'typed text never runs under the x');
+  assert(f.includes('value.length > 0 && inputRemount.focused'), 'the x shows while the field has text and focus');
+  assert(src('components/stocks/StocksScreen.tsx').includes('focused && query.length > 0 && ('));
+});
+
 Deno.test('the loading spinner sits left of the clear (x) in the shared search field', () => {
   const f = src('components/SymbolSearchField.tsx');
-  assert(f.includes('const SPINNER_RIGHT = 44;') && f.includes('right: SPINNER_RIGHT,'));
+  assert(f.includes('const SPINNER_RIGHT = SEARCH_CLEAR_HIT;') && f.includes('right: SPINNER_RIGHT,'));
+  // Both are children of the input's own box, so they sit on the input's edge, not the results list's.
+  const wrap = f.slice(f.indexOf('<View style={styles.inputWrap}>'), f.indexOf('{visible && results.length > 0'));
+  assert(wrap.includes('<ActivityIndicator') && wrap.includes('<SearchClearButton'));
+});
+
+Deno.test('names are sized by us: down to 11pt in the half\'s room, never wider than it, two lines only past 11pt (AX5: RN\'s shrink did nothing)', () => {
+  const inner = 150; // a 390pt phone's half less its two 12pt pads is about this
+  // Fits at its own size: untouched.
+  assertEquals(nameFit('Roberto B.', 19.5, inner), { fontPt: 19.5, twoLines: false });
+  // The longest real username at AX5's 19.5pt: shrunk onto one line, never under 11pt.
+  const long = nameFit('FearlessMongoose999', 19.5, inner);
+  assert(!long.twoLines && long.fontPt >= 11 && long.fontPt < 19.5, `FearlessMongoose999 at ${long.fontPt}`);
+  assert(estimateNameWidth('FearlessMongoose999', long.fontPt) <= inner + 1e-9, 'never wider than the room');
+  // A 20-capital name: two even lines, each fitted; never under 11pt.
+  const caps = nameFit('MAMMOTHWOMBATWARLORD', 19.5, inner);
+  assert(caps.twoLines && caps.fontPt >= 11);
+  for (const l of splitNameEvenly('MAMMOTHWOMBATWARLORD').split('\n')) assert(estimateNameWidth(l, caps.fontPt) <= inner + 1e-9);
+  // Every size and width: the drawn width never exceeds the room, the size never leaves 11 .. own.
+  for (const name of ['Gianluigi B.', 'FearlessMongoose999', 'MAMMOTHWOMBATWARLORD', 'Wwwwwwwwwwwwwwwwwwww']) {
+    for (const own of [13, 15, 17.5, 19.5]) {
+      for (const room of [100, 130, 150, 170]) {
+        const r = nameFit(name, own, room);
+        assert(r.fontPt >= Math.min(11, own) && r.fontPt <= own, `${name} ${own}/${room}: ${r.fontPt}`);
+        const widest = Math.max(...(r.twoLines ? splitNameEvenly(name).split('\n') : [name]).map((l) => estimateNameWidth(l, r.fontPt)));
+        assert(widest <= room + 1e-9 || r.fontPt === 11, `${name} ${own}/${room}: ${widest} > ${room} at ${r.fontPt}`);
+      }
+    }
+  }
+  // Room unknown (not laid out): its own size.
+  assertEquals(nameFit('FearlessMongoose999', 19.5, 0), { fontPt: 19.5, twoLines: false });
 });
