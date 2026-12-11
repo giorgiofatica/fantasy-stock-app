@@ -323,3 +323,30 @@ Deno.test('the clear (x) disc follows the typed text, capped at 1.4x; the touch 
   assert(b.includes('export const SEARCH_CLEAR_MAX_SCALE = 1.4;') && b.includes('DISC * Math.min(Math.max(fontScale, 1), SEARCH_CLEAR_MAX_SCALE)'));
   assert(b.includes('width: disc, height: disc, borderRadius: disc / 2') && b.includes('width: SEARCH_CLEAR_HIT, height: SEARCH_CLEAR_HIT'));
 });
+
+Deno.test('All matchups: ONE near-tie game keeps the cents for the WHOLE list, one size, nothing under 11pt, then the 8 to 4pt gap (Design Lead, 2026-12-11)', () => {
+  // AX5: a 5-digit list with a near tie (−$12,128.10 vs −$12,128.40) in game 2 only.
+  const games: [string, string][] = [[M(12345.67), M(23456.78)], [M(-12128.1), M(-12128.4)], [M(54321.09), M(9876.54)], [M(15000.5), M(-8000.25)]];
+  const group = gamesTotalsGroup(games);
+  for (const half of [195, 170, 150, 135, 125]) {
+    const fit = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: half, sides: group.sides, pairs: group.pairs });
+    const printed = fit.texts.filter((t): t is string => t !== null);
+    assertEquals(printed.length, 8);
+    assert(printed.every((t) => t.includes('.')), `every card keeps its cents at half ${half}: ${printed.join(' ')}`);
+    assertEquals(printed, group.sides, 'the full forms, untouched');
+    assert(fit.fontPt >= 11, `never under 11pt at half ${half}: ${fit.fontPt}`);
+  }
+  // It shrinks together toward 11pt, then the inner gap gives way (8 to 4pt).
+  const wide = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: 195, sides: group.sides, pairs: group.pairs });
+  const narrow = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: 135, sides: group.sides, pairs: group.pairs });
+  const floor = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: 125, sides: group.sides, pairs: group.pairs });
+  assert(wide.fontPt > narrow.fontPt && narrow.fontPt >= floor.fontPt);
+  assertEquals(floor.fontPt, 11);
+  assertEquals([wide.gapGivesWay, narrow.gapGivesWay, floor.gapGivesWay], [false, false, true]);
+  // The same five-digit list WITHOUT the near tie drops the cents for everybody (nothing to hide), so the near-tie game is what keeps them.
+  const noTie = gamesTotalsGroup([[M(12345.67), M(23456.78)], [M(-12128.1), M(-9000.4)], [M(54321.09), M(9876.54)], [M(15000.5), M(-8000.25)]]);
+  const dropped = scoreboardTotalsFit({ size: 'compact', fontScale: 3.1, halfWidth: 125, sides: noTie.sides, pairs: noTie.pairs });
+  assert(dropped.texts.every((t) => t !== null && !t.includes('.')), `no near tie: whole dollars ${dropped.texts.join(' ')}`);
+  // The capture knob is dev-only.
+  assert(strip(SOURCES['lib/shell/captureQtyScale.ts']).includes('__DEV__\n  ? (() => {'));
+});

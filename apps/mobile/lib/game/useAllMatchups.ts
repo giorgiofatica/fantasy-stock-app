@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
 import { seamTable, seamInvoke } from './seamCalls';
 import { useAuth } from '../useAuth';
+import { captureQtyScaleFor } from '../shell/captureQtyScale';
 import { buildAllMatchups, type AllMatchupRow } from './allMatchups';
 import type { HomeLedgerRow } from '../home/buildHomeViewModel';
 import { checkRowsComplete } from './readGuard';
@@ -84,7 +85,7 @@ export function useAllMatchups(
         if (tradesRes.error) throw tradesRes.error;
         if (!checkRowsComplete((tradesRes.data ?? []).length, tradesRes.count ?? null).ok) throw new Error('trades read incomplete');
 
-        const snapshots = (snapRes.data ?? []).map((r) => ({ ...r, user_id: String(r.user_id) })) as (HomeLedgerRow & { user_id: string })[];
+        const snapshots = (snapRes.data ?? []).map((r) => ({ ...r, user_id: String(r.user_id), quantity: Number(r.quantity) * captureQtyScaleFor(String(r.user_id), user.id) })) as (HomeLedgerRow & { user_id: string })[];
         const trades = (tradesRes.data ?? []).map((r) => ({ ...r, user_id: String(r.user_id) })) as (HomeLedgerRow & { user_id: string })[];
         const symbols = Array.from(new Set([...snapshots.map((s) => s.symbol), ...trades.map((t) => t.symbol)]));
         let prices: Record<string, number> = {};
