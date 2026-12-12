@@ -26,8 +26,8 @@
 // - Before the season: the hero is the value alone ("$0.00 · Season starts …" goes), and the card has no scores and no bar. The week's
 //   opening stands where the bar does ("Mon 2:30 PM GMT", centred, zone named as always). One time, where today there are two lines
 //   with the same moment. If the time can't be read, the card shows the two names only. Reverses his 2026-12-05 "A" wording.
-// - A bye: "No matchup this week" stays (it is the card); "Week N starts …" under it goes with the one he cut.
-// - Out of the playoffs, missed them, a bye to a later round: unchanged (one headline, plus "See the bracket").
+// - [REPLACED by #call-lean-home-more, approved the same day: no card, the tile says "Bye"] A bye: "No matchup this week" stays (it is the card); "Week N starts …" under it goes with the one he cut.
+// - [REPLACED by #call-lean-home-more: only "Missed the playoffs" keeps its card] Out of the playoffs, missed them, a bye to a later round: unchanged (one headline, plus "See the bracket").
 // - APPROVED (Giorgio, 2026-12-12, "yes to home"). The bye, out-of-the-playoffs and undrawn states are on #call-lean-home-more.
 // - NOT drawn, so NOT covered by a yes: "Scoring", an opponent not set yet, a missing price, before and during the draft, season complete.
 // - StandingsCard.tsx: the header goes ("Standings", "Through Week N", chevron). The rows still open each team; the League tab opens the

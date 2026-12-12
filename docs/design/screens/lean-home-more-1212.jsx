@@ -1,7 +1,8 @@
 // ══════════════ #call-lean-home-more: Home's other states, the same way (2026-12-12) ══════════════
 // He approved Home without the small lines (#call-lean-screens, "yes to home"). These are the states that board didn't show.
 //
-// BUILD (Home, when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes to the rest of home".
+// BUILD:
 // - Scoring (phase 'scoring'): the card keeps its two names and grey blocks; "Results post a few minutes after Friday's close."
 //   goes; this week's tile reads "Scoring" under its ring (the chip's word without the dots).
 // - playoff_pending: the other half is a dashed circle and "To be decided" (BracketView's own words), no grey blocks, no line; the
@@ -22,6 +23,7 @@
 // - SeasonCompleteCard.tsx: "Season complete", "You won …" and the four labelled tiles go; the season gain stays as Home's own gain
 //   line. Record and place are in the final standings; every week and playoff game is in Matchup's season recap. If the place isn't
 //   proved yet (no headline), "Season complete" IS the headline. RunItBackCard: the button alone.
+// - PreDraftCard.tsx, your own name under your crest: `colors.youText`, not `colors.you` (3.47:1 on Dark). A plain defect.
 // - VoiceOver keeps the cut facts: the round, the seats, "Season complete", "Invite code".
 // - NOT drawn: the postponed draft, no draft time, the draft order card, the renewal cards, loading and failure screens.
 (function () {
@@ -99,7 +101,7 @@
           {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}><b style={{ fontSize: 17, fontWeight: 600 }}>Members</b><span style={{ fontSize: 13, color: grey }}>4 of 6 joined</span></div>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: X > 1.3 ? '8px 4px' : 4, justifyContent: X > 1.3 ? 'flex-start' : 'space-between' }}>
             <Seat you name="stockpile" /><Seat name="Savvy" /><Seat name="Lucky" /><Seat name="Snappy" />
-            {clean ? <Seat open /> : <span style={{ width: 50 }} />}{clean ? <Seat open /> : <span style={{ width: 50 }} />}
+            {clean ? <Seat open /> : <span style={{ width: 50, height: 44, display: 'grid', placeItems: 'center' }}><span style={{ width: 36, height: 36, borderRadius: 18, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)', display: 'grid', placeItems: 'center', fontSize: 13, color: grey }}>+2</span></span>}{clean ? <Seat open /> : <span style={{ width: 50 }} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', background: 'var(--c-inset)', borderRadius: 10, padding: '8px 8px 8px 14px', marginTop: 14, minHeight: 44 }}>
             <span style={{ flex: 1 }}>{clean ? null : <span style={{ display: 'block', fontSize: 13, color: grey }}>Invite code</span>}<b style={{ fontSize: s(15), letterSpacing: 2 }}>ABC123</b></span>
@@ -173,7 +175,7 @@
   );
   // The parts, for #call-lean-home-last.
   window.KSLHM = { Seat, Btn, Complete, box, tag };
-  window.KSLeanHomeMore = () => (
+  const Board = ({ archived }) => (
     <section className="b-sec" id="call-lean-home-more" aria-labelledby="call-lean-home-more-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-more-h">Your call: the rest of Home, the same way</h2><p className="b-job">You said yes to Home. These are the moments that board didn’t show.</p></div></header>
       {pair('pd', 'predraft', 'Before the draft', [['“Draft”', 'what the countdown is counting to. It moved onto the date.'], ['The dashed circles', 'two seats still open. They replace “4 of 6 joined”.']])}
@@ -186,7 +188,8 @@
       {pair('ou', 'out', 'Out of the playoffs', [['The L under “Semifinals”', 'where your run ended.'], ['Not on Home any more', 'the “See the bracket” button. The bracket is on the League tab.']])}
       {pair('mi', 'missed', 'Missed the playoffs', [['“Missed the playoffs”', 'nothing else on Home says it.']])}
       {pair('co', 'complete', 'The season is over', [['“season gain”', 'which number it is, the same words as during the season.'], ['Not on Home any more', 'best week, your record and the playoff games. The final standings and Matchup’s list of weeks have them.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}>{archived ? <><b>Decided (2026-12-12):</b> “yes to the rest of home”. Build follows the BUILD block in lean-home-more-1212.jsx.</> : <><b>Answer with:</b> yes, or name what to change.</>}</p>
     </section>
   );
+  window.KSLeanHomeMoreArchived = () => <Board archived />;
 })();

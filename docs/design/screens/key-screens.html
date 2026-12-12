@@ -22476,8 +22476,8 @@ window.KS_REFS = {
 // - Before the season: the hero is the value alone ("$0.00 · Season starts …" goes), and the card has no scores and no bar. The week's
 //   opening stands where the bar does ("Mon 2:30 PM GMT", centred, zone named as always). One time, where today there are two lines
 //   with the same moment. If the time can't be read, the card shows the two names only. Reverses his 2026-12-05 "A" wording.
-// - A bye: "No matchup this week" stays (it is the card); "Week N starts …" under it goes with the one he cut.
-// - Out of the playoffs, missed them, a bye to a later round: unchanged (one headline, plus "See the bracket").
+// - [REPLACED by #call-lean-home-more, approved the same day: no card, the tile says "Bye"] A bye: "No matchup this week" stays (it is the card); "Week N starts …" under it goes with the one he cut.
+// - [REPLACED by #call-lean-home-more: only "Missed the playoffs" keeps its card] Out of the playoffs, missed them, a bye to a later round: unchanged (one headline, plus "See the bracket").
 // - APPROVED (Giorgio, 2026-12-12, "yes to home"). The bye, out-of-the-playoffs and undrawn states are on #call-lean-home-more.
 // - NOT drawn, so NOT covered by a yes: "Scoring", an opponent not set yet, a missing price, before and during the draft, season complete.
 // - StandingsCard.tsx: the header goes ("Standings", "Through Week N", chevron). The rows still open each team; the League tab opens the
@@ -23143,7 +23143,8 @@ window.KS_REFS = {
 // ══════════════ #call-lean-home-more: Home's other states, the same way (2026-12-12) ══════════════
 // He approved Home without the small lines (#call-lean-screens, "yes to home"). These are the states that board didn't show.
 //
-// BUILD (Home, when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes to the rest of home".
+// BUILD:
 // - Scoring (phase 'scoring'): the card keeps its two names and grey blocks; "Results post a few minutes after Friday's close."
 //   goes; this week's tile reads "Scoring" under its ring (the chip's word without the dots).
 // - playoff_pending: the other half is a dashed circle and "To be decided" (BracketView's own words), no grey blocks, no line; the
@@ -23164,6 +23165,7 @@ window.KS_REFS = {
 // - SeasonCompleteCard.tsx: "Season complete", "You won …" and the four labelled tiles go; the season gain stays as Home's own gain
 //   line. Record and place are in the final standings; every week and playoff game is in Matchup's season recap. If the place isn't
 //   proved yet (no headline), "Season complete" IS the headline. RunItBackCard: the button alone.
+// - PreDraftCard.tsx, your own name under your crest: `colors.youText`, not `colors.you` (3.47:1 on Dark). A plain defect.
 // - VoiceOver keeps the cut facts: the round, the seats, "Season complete", "Invite code".
 // - NOT drawn: the postponed draft, no draft time, the draft order card, the renewal cards, loading and failure screens.
 (function () {
@@ -23241,7 +23243,7 @@ window.KS_REFS = {
           {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}><b style={{ fontSize: 17, fontWeight: 600 }}>Members</b><span style={{ fontSize: 13, color: grey }}>4 of 6 joined</span></div>}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: X > 1.3 ? '8px 4px' : 4, justifyContent: X > 1.3 ? 'flex-start' : 'space-between' }}>
             <Seat you name="stockpile" /><Seat name="Savvy" /><Seat name="Lucky" /><Seat name="Snappy" />
-            {clean ? <Seat open /> : <span style={{ width: 50 }} />}{clean ? <Seat open /> : <span style={{ width: 50 }} />}
+            {clean ? <Seat open /> : <span style={{ width: 50, height: 44, display: 'grid', placeItems: 'center' }}><span style={{ width: 36, height: 36, borderRadius: 18, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)', display: 'grid', placeItems: 'center', fontSize: 13, color: grey }}>+2</span></span>}{clean ? <Seat open /> : <span style={{ width: 50 }} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', background: 'var(--c-inset)', borderRadius: 10, padding: '8px 8px 8px 14px', marginTop: 14, minHeight: 44 }}>
             <span style={{ flex: 1 }}>{clean ? null : <span style={{ display: 'block', fontSize: 13, color: grey }}>Invite code</span>}<b style={{ fontSize: s(15), letterSpacing: 2 }}>ABC123</b></span>
@@ -23315,7 +23317,7 @@ window.KS_REFS = {
   );
   // The parts, for #call-lean-home-last.
   window.KSLHM = { Seat, Btn, Complete, box, tag };
-  window.KSLeanHomeMore = () => (
+  const Board = ({ archived }) => (
     <section className="b-sec" id="call-lean-home-more" aria-labelledby="call-lean-home-more-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-more-h">Your call: the rest of Home, the same way</h2><p className="b-job">You said yes to Home. These are the moments that board didn’t show.</p></div></header>
       {pair('pd', 'predraft', 'Before the draft', [['“Draft”', 'what the countdown is counting to. It moved onto the date.'], ['The dashed circles', 'two seats still open. They replace “4 of 6 joined”.']])}
@@ -23328,9 +23330,10 @@ window.KS_REFS = {
       {pair('ou', 'out', 'Out of the playoffs', [['The L under “Semifinals”', 'where your run ended.'], ['Not on Home any more', 'the “See the bracket” button. The bracket is on the League tab.']])}
       {pair('mi', 'missed', 'Missed the playoffs', [['“Missed the playoffs”', 'nothing else on Home says it.']])}
       {pair('co', 'complete', 'The season is over', [['“season gain”', 'which number it is, the same words as during the season.'], ['Not on Home any more', 'best week, your record and the playoff games. The final standings and Matchup’s list of weeks have them.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}>{archived ? <><b>Decided (2026-12-12):</b> “yes to the rest of home”. Build follows the BUILD block in lean-home-more-1212.jsx.</> : <><b>Answer with:</b> yes, or name what to change.</>}</p>
     </section>
   );
+  window.KSLeanHomeMoreArchived = () => <Board archived />;
 })();
 
 </script>
@@ -25774,7 +25777,6 @@ window.KS_REFS = {
     ['call-lean-league', 'League without the small lines', () => window.KSLeanLeague],
     ['call-lean-portfolio', 'Portfolio without the small lines', () => window.KSLeanPortfolio],
     ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
-    ['call-lean-home-more', 'The rest of Home, the same way', () => window.KSLeanHomeMore],
     ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
     ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
@@ -25789,6 +25791,7 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-home-more', title: 'The rest of Home, the same way', decision: '"yes to the rest of home": before and during the draft, scoring, a missing price, a week off, opponent not known, out of or missed the playoffs, season over. On a week off and after a playoff loss the card goes and the week tile says it. Build follows the BUILD block in lean-home-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeMoreArchived },
     { id: 'call-lean-matchup', title: 'Matchup without the small lines', decision: '"i liked the cleaned up version presented": a finished game shows W or L by each name; the winner band and every "leads by" and "won by" line go; the four tiebreak lines stay. Build follows the BUILD block in lean-matchup-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupArchived },
     { id: 'call-lean-screens', title: 'Home without the small lines', decision: '"yes to home": no meta line, card header, card lines or section titles; this week\'s tile says the state, the result or the round; before the season the start time stands on the week card. Build follows the BUILD block in lean-screens-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanScreensArchived },
     { id: 'call-cut-list', title: 'Cut every small sentence?', decision: 'Withdrawn, not answered: the default is now cut, so there is no list to judge. Folded into #call-lean-screens.', date: '2026-12-12', rec: null, render: () => window.KSCutListArchived },
@@ -26054,7 +26057,6 @@ window.KS_REFS = {
           {window.KSLeanLeague ? <window.KSLeanLeague /> : null}
           {window.KSLeanPortfolio ? <window.KSLeanPortfolio /> : null}
           {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
-          {window.KSLeanHomeMore ? <window.KSLeanHomeMore /> : null}
           {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
           {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}
           {window.KSCrestInset ? <window.KSCrestInset /> : null}

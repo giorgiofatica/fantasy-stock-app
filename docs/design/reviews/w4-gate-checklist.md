@@ -123,7 +123,9 @@ asks, even with unsaved changes, so a discard question there is the finding.
   or "Standings" title. This week's tile says the state (Live / Closed / Scoring), then the final
   letter and your amount, or the playoff round's name, and the strip opens with that tile fully in
   view at L, XXXL and AX5. Any small line not in that block fails the gate. The states that board
-  doesn't show are on `#call-lean-home-more`, still with Giorgio. Where the older check below
+  doesn't show are on `#call-lean-home-more` (approved the same day): on a bye or after a playoff
+  loss there is no card, so the tile that says it must be in view at AX5 or the screen says nothing.
+  Home around the draft and the next season is on `#call-lean-home-last`, still with Giorgio. Where the older check below
   disagrees, this one wins.
 - **Check:** the team value is the one standout (`hero`, 46/800); This week is the rimmed card
   with 28pt scores; Standings is the rimmed card with your row's tint;
