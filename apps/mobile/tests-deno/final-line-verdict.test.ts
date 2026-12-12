@@ -103,8 +103,8 @@ Deno.test('wiring: the four finished boards pass the verdict; VoiceOver follows 
   assert(SOURCES['components/game/SeasonRecap.tsx'].includes('                  final\n                  verdict={g.verdict}\n'));
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes('const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;'));
-  assert(sb.includes('const hasLine = showLineProp && !unscored && !blank && !tbd && line !== null;'));
+  assert(sb.includes('const hasLine = !unscored && !blank && !tbd && line !== null;'));
   // The spoken label carries the line whenever there is one, drawn or not (Matchup's live card draws none, VoiceOver still says it).
   assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
-  assert(sb.includes('const showLine = hasLine && !lineSpokenOnly;'));
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model) : null;'), 'drawn only for a tiebreak (2026-12-12)');
 });

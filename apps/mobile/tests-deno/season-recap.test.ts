@@ -231,8 +231,6 @@ Deno.test('status line: out in a round, or missed the playoffs; nothing for the 
   // Capped at the rows' 1.3x (DL re-gate): at AX5 the line is context and never outweighs the rows.
   assert(src.includes('{line ? <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>{line}</Text> : null}'));
   assert(SOURCES['components/game/ScheduleList.tsx'].includes('export const ROW_TEXT_CAP = 1.3;'));
-  // The tab's existing string, verbatim.
-  assert(SOURCES['app/(tabs)/matchup.tsx'].includes(`: "You didn't make the playoffs.";`));
 });
 
 Deno.test("a card opened from the recap's detail is the finished-season card (#545): no Price, Week gain or ranges", () => {
@@ -289,7 +287,7 @@ Deno.test('a never-posted game keeps both sides, with the dash for each total (r
   assert(/\n\s+chevronGutter\n/.test(unscored), "the chevron's column stays, empty, so it lines up with posted games (DL P2)");
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes("const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });"));
-  assert(sb.includes('const hasLine = showLineProp && !unscored && !blank && !tbd && line !== null;'), 'no leader, no line');
+  assert(sb.includes('const hasLine = !unscored && !blank && !tbd && line !== null;'), 'no leader, no line');
   assert(sb.includes('{totalText}'));
   // The empty gutter takes the chevron's width out of the halves, exactly as a chevron does.
   assert(sb.includes('const trailing = !!openGame || chevronGutter;'));

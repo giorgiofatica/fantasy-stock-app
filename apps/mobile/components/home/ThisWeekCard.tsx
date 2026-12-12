@@ -5,7 +5,6 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { router } from 'expo-router';
 
 import { space } from '@/constants/tokens';
-import { RIM_WIDTH } from '@/constants/tokens/elevation';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
@@ -13,7 +12,7 @@ import { formatMoney } from '@/components/sp/logic/money';
 import { leaderOf, type Leader } from '@/components/sp/logic/tug';
 import { HALF_PAD } from '@/components/sp/logic/scoreboardFit';
 import { TugBar } from '@/components/sp/game/TugBar';
-import { Scoreboard } from '@/components/sp/gn/Scoreboard';
+import { Scoreboard, ScoreboardFootLine } from '@/components/sp/gn/Scoreboard';
 import { keepTime } from '@/lib/game/keepDots';
 import { TO_BE_DECIDED, YOU_LABEL, thisWeekAccessibilityLabel, sideUnpricedCaption } from '@/lib/home/homeCopy';
 import { THIS_WEEK_HREF, OPENS_MATCHUP_HINT } from '@/lib/home/calmHome';
@@ -99,9 +98,7 @@ export function ThisWeekCard({
   let foot = null;
   if (preSeason) {
     foot = opensAt ? (
-      <View style={[styles.opens, { borderTopColor: colors.rim }]} testID="this-week-opens">
-        <Text variant="headline" maxFontSizeMultiplier={OPENS_MAX_SCALE} style={styles.opensText}>{keepTime(opensAt)}</Text>
-      </View>
+      <ScoreboardFootLine testID="this-week-opens">{keepTime(opensAt)}</ScoreboardFootLine>
     ) : null;
   } else if (!bare) {
     foot = (
@@ -122,7 +119,6 @@ export function ThisWeekCard({
       opponent={pending ? null : { name: opponentName, crestId: opponentCrestId, gain: opponent.gain }}
       blank={scoring ? 'skeleton' : preSeason || pending ? 'empty' : undefined}
       tbd={pending ? TO_BE_DECIDED : undefined}
-      showLine={false}
       rollTotals
       foot={foot}
       underlay={<Animated.View style={[styles.wash, { backgroundColor: colors.accentWash }, washStyle]} pointerEvents="none" />}
@@ -134,22 +130,12 @@ export function ThisWeekCard({
 // The board: a 6pt bar, 14pt above and below, ending on the halves' padding.
 const TUG_HEIGHT = 6;
 const FOOT_PAD = 14;
-const OPENS_MAX_SCALE = 1.6;
 
 const styles = StyleSheet.create({
   foot: {
     gap: space[3],
     paddingVertical: FOOT_PAD,
     paddingHorizontal: HALF_PAD,
-  },
-  opens: {
-    borderTopWidth: RIM_WIDTH,
-    padding: HALF_PAD,
-    alignItems: 'center',
-  },
-  opensText: {
-    fontWeight: '700',
-    textAlign: 'center',
   },
   wash: {
     ...StyleSheet.absoluteFillObject,

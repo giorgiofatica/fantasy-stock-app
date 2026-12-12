@@ -91,7 +91,7 @@ Deno.test('All matchups: a bye is the bye — the team and "Bye week · no resul
   const src = SOURCES['app/(tabs)/matchup.tsx'];
   assert(src.includes('{state.rows.map((r, i) => (!r.b ? ('));
   assert(src.includes('<ByeGame key='));
-  assert(SOURCES['components/game/ByeGame.tsx'].includes('const line = COPY.byeNoResult;'));
+  assert(SOURCES['components/game/ByeGame.tsx'].includes('spoken={COPY.byeNoResult}'), 'not drawn since 2026-12-12, still said');
   assert(!src.includes("r.b?.name ?? ''"), 'no nameless opponent');
 });
 
@@ -171,7 +171,7 @@ Deno.test('names: on their own line under crest and score, shrunk to 11pt, never
   assert(15 * NAME_MIN_SCALE >= 11 && 13 * NAME_MIN_SCALE_COMPACT >= 11, 'names never shrink under the 11pt floor');
   // The Scoreboard (#call-score-sides-c): name row under the crest and total, across the half, on its outer edge.
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
-  assert(sb.includes('nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD)'), 'the size is ours: RN\'s shrink does not act on a scaled, capped Text (AX5)');
+  assert(sb.includes('nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD - badgeRoom)'), 'the size is ours: RN\'s shrink does not act on a scaled, capped Text (AX5)');
   assert(sb.includes('allowFontScaling={false}') && sb.includes('fontSize: namePt'), 'an explicit size, the amounts\' way');
   assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}') && sb.includes('ellipsizeMode="clip"'), 'down to 11pt, never "…"');
   assert(sb.includes('numberOfLines={twoLines ? 2 : 1}') && sb.includes('{twoLines ? splitNameEvenly(team.name) : team.name}'));

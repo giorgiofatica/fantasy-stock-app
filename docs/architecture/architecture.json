@@ -2,21 +2,142 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "676b8bdd3020bc8267ae53a9a1f51fe69f011043",
-    "commitShort": "676b8bdd",
+    "commit": "4aeceeee599030523ee7c5874c030c2b054c57fc",
+    "commitShort": "4aeceeee",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/lean-home-matchup",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-12T13:09:07Z",
-    "sourceHash": "sha256:9f2d14761b6f1d54d4350cbe10a02b2bd96666760d672e4097f60dc6570e1d2f",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/ByeGame.tsx"
+      },
+      {
+        "code": "D",
+        "path": "apps/mobile/components/game/FinalBanner.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/game/FinishedWeek.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/home/ThisWeekCard.tsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/components/sp/gn/ResultBadge.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/gn/Scoreboard.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/gameNight.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/sp/logic/scoreboardFit.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/finalBanner.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/priceNotice.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/game/resultBadge.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/ax5-playoff-lines-stake-dash.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/final-banner.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/final-line-verdict.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/final-reveal.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/keep-money.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/keep-time.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/leaguemate-team-view.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/local-time.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/matchup-calls.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/matchup-lean.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/matchup-unpriced.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/number-fit-surfaces.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/result-letters-neutral.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/season-recap.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/top-bar-scrolls.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/week-result.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-12T13:15:13Z",
+    "sourceHash": "sha256:e428bb727c325c60d7bd2ab11c76c58633ca0c1b1c3fad4986e77991f954f977",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 63.9,
+    "ageHours": 64,
     "ageDays": 2.7,
     "staleAfterDays": 14,
     "stale": false,
@@ -29636,7 +29757,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29654,7 +29775,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29672,7 +29793,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29690,7 +29811,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -33980,10 +34101,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",

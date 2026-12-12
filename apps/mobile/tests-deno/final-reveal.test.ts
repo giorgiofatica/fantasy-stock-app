@@ -9,7 +9,7 @@
 import { assert } from 'jsr:@std/assert';
 import { SOURCES } from './sourceManifest.generated.ts';
 
-Deno.test('the banner mounts only after the reveal is decided, per league-week (source guards)', () => {
+Deno.test('the badges rise only after the reveal is decided, per league-week (source guards)', () => {
   const hook = SOURCES['lib/game/useRevealOnce.ts'];
   assert(hook.includes('export interface RevealState {'));
   assert(hook.includes("const key = leagueId && week !== null && isFinal ? revealKey(leagueId, week) : null;"));
@@ -20,10 +20,10 @@ Deno.test('the banner mounts only after the reveal is decided, per league-week (
   const screen = SOURCES['app/(tabs)/matchup.tsx'];
   assert(screen.includes("if (view.kind === 'final' && final) {"));
   assert(screen.includes('reveal={reveal}'));
-  const fw = SOURCES['components/game/FinishedWeek.tsx'];
-  assert(fw.includes('{reveal.decided ? <FinalBanner play={reveal.play}'));
+  assert(SOURCES['components/game/FinishedWeek.tsx'].includes('reveal={reveal}'));
+  assert(SOURCES['components/sp/gn/Scoreboard.tsx'].includes('{!reveal || reveal.decided ? <ResultBadge look={badge} scale={scale} play={!!reveal?.play} />'));
   // The recap's week detail never replays the reveal.
   assert(SOURCES['app/matchup-week.tsx'].includes('const NO_REVEAL = { decided: true, play: false } as const;'));
-  // Why: the banner's start pose is read once, on mount.
-  assert(SOURCES['components/game/FinalBanner.tsx'].includes('const progress = useSharedValue(play && !reduced ? 0 : 1);'));
+  // Why: the badge's start pose is read once, on mount.
+  assert(SOURCES['components/sp/gn/ResultBadge.tsx'].includes('const progress = useSharedValue(play && !reduced ? 0 : 1);'));
 });

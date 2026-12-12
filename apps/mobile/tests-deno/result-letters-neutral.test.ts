@@ -4,11 +4,12 @@
  * #call-result-colour, PR #578: "A and keep blue"; docs/PRODUCT_RULES.md, the 2026-11-20 entry).
  * Pick A covers three places: Home's "Your season" tiles, League › Schedule's rows (covered in
  * recap-neutral-letters.test.ts with the recap, the same row), and the Matchup "i" popup's W.
- * Pick 1 leaves the finished week's banner as it was: blue (your colour) on a week you won,
- * grey on a week you lost or tied. The blue is your colour, not a result colour.
+ * Pick 1 keeps your colour for a week you won: since 2026-12-12 on your own W badge (the banner
+ * is gone). The blue is your colour, not a result colour.
  * Run: `cd apps/mobile/tests-deno && deno test .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { resultBadge } from '../lib/game/resultBadge.ts';
 import { resultLetterInk, type WeekResult } from '../lib/game/weekResult.ts';
 import { color } from '../constants/tokens/color.ts';
 import { type } from '../constants/tokens/type.ts';
@@ -16,7 +17,7 @@ import { SOURCES } from './sourceManifest.generated.ts';
 
 const SEASON = 'components/home/YourSeason.tsx';
 const INFO = 'components/game/InfoVisuals.tsx';
-const BANNER = 'components/game/FinalBanner.tsx';
+const BADGE = 'components/sp/gn/ResultBadge.tsx';
 
 const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 
@@ -65,13 +66,10 @@ Deno.test('Matchup "i" popup: the W beside the winner is bold in the normal text
   assert(!picture.includes('color={colors.gain}>W<'));
 });
 
-Deno.test('the finished week banner is unchanged (pick 1): your blue when you won, sunken grey when you lost or tied', () => {
-  const src = code(SOURCES[BANNER]);
-  assert(src.includes("const won = model.outcome === 'won';"));
-  assert(src.includes('const fill = won ? colors.you : colors.sunken;'));
-  assert(src.includes('const ink = won ? colors.onYou : colors.text;'));
-  // The banner's colour is yours, not a result colour: it never goes through the letter ink,
-  // and never draws in the gain or loss colour.
+Deno.test('the finished week\'s badge keeps pick 1\'s blue: yours when you won, never the gain or loss colour', () => {
+  // The banner went on 2026-12-12; its blue is now the fill of your own W badge.
+  assertEquals(resultBadge('W', true).fill, 'you');
+  const src = code(SOURCES[BADGE]);
   assert(!src.includes('resultLetterInk'));
   assert(!src.includes('colors.gain') && !src.includes('colors.loss'));
 });

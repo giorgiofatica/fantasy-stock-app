@@ -232,16 +232,16 @@ Deno.test('a manager row is a button with a hint, a 44pt target at the largest s
   assert(SOURCES['components/home/StandingsCard.tsx'].includes('hint={href ? teamLinkLabel({ name: r.displayName, isYou: r.isYou }) : undefined}'));
 });
 
-Deno.test('the Matchup header: each WHOLE half is one button (label = its reading, hint = the Planner\'s words), the line stays text', () => {
+Deno.test('the Matchup header: each WHOLE half is one button (label = its reading, hint = the Planner\'s words), what isn\'t drawn is said by yours', () => {
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes('accessible={!interactive && !button}'));
   // The half's own box is the button, with press feedback only (its shading/ring/layout are the plain half's).
   assert(sb.includes('<PressableScale testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={open.hint} onPress={open.onPress} style={style}>'));
   // (A side the server recorded as holding no stocks is read by name alone: no "$0.00" is spoken.)
-  assert(sb.includes("label={`${silent ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}"));
+  assert(sb.includes("label={`${silent ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${badge ? `, ${badge.spoken}` : ''}${spokenLine ? ` ${spokenLine}` : ''}`}"));
   assert(sb.includes('const silent = noStocks || !!blank;'));
-  // A cut line (Matchup's live card) is said by your half: who leads and by how much, in its label (Planner, 2026-12-11).
-  assert(sb.includes("const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;"));
+  // What isn't drawn is said by your half: who leads and by how much (Planner, 2026-12-11), and any fact the card no longer shows.
+  assert(sb.includes("const spokenLine = interactive ? [hasLine && drawn === null ? `${line}.` : null, spoken].filter(Boolean).join(' ') || undefined : undefined;"));
   assert(sb.includes('spokenLine={spokenLine} blank='));
   // Inert (All matchups' compact boards) keeps the single combined label.
   assert(sb.includes('accessibilityLabel={interactive || button ? undefined : label}'));

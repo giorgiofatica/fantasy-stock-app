@@ -51,6 +51,12 @@ export function scoreboardModel(you: ScoreSide, opp: ScoreSide, final: boolean, 
   return { leader: dollarLeader, line: `${dollarLeader === 'you' ? you.name : opp.name} leads by ${margin}` };
 }
 
+/** The one sentence still DRAWN under a card (Giorgio, 2026-12-12): a finished week's tiebreak reason, the four `reasoned`
+ * lines. Every other line ("leads by", "won by", "Dead even") is VoiceOver's alone. */
+export function cardLine(model: ScoreboardModel): string | null {
+  return model.reasoned ? model.line : null;
+}
+
 // ── RosterRow (Matchup) ──────────────────────────────────────────────────────────
 
 /** What a roster half draws, in order: the stock's name, and its week number unless the half

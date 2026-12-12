@@ -98,3 +98,15 @@ export function nameFit(name: string, ownPt: number, inner: number): { fontPt: n
   if (widest <= inner) return { fontPt: ownPt, twoLines };
   return { fontPt: Math.min(ownPt, Math.max(NAME_FLOOR_PT, Math.floor((ownPt * inner) / widest * 10) / 10)), twoLines };
 }
+
+// ── A finished game's W / L / T badge, beside a name ─────────────────────────
+export const RESULT_BADGE_PT = 11;
+export const RESULT_BADGE_PAD = 8;
+export const RESULT_BADGE_H = 20;
+/** The badge letters at weight 800, in ems. */
+const BADGE_LETTER_EM: Record<'W' | 'L' | 'T', number> = { W: 1, L: 0.6, T: 0.68 };
+
+/** The badge's width at a text scale: the letter and 8pt either side. The name's room gives it up (with the 8pt gap). */
+export function resultBadgeWidth(result: 'W' | 'L' | 'T', scale: number): number {
+  return Math.ceil(BADGE_LETTER_EM[result] * RESULT_BADGE_PT * scale) + 2 * RESULT_BADGE_PAD;
+}

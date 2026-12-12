@@ -633,7 +633,8 @@ Deno.test('I. the call sites pass the zone through (the words each screen prints
   has('app/(tabs)/index.tsx', 'marketResumesAt(phase.resumesAt, zone)');
   has('app/(tabs)/index.tsx', 'nextWeekStartsLabel(week + 1, phase.nextStart, zone)');
   has('app/(tabs)/index.tsx', 'preSeasonStartsLabel(phase.seasonStartsAt, zone)');
-  has('app/(tabs)/matchup.tsx', 'preSeasonStartsLabel(phase && phase.kind === \'pre_season\' ? phase.seasonStartsAt : null, zone)');
+  has('app/(tabs)/matchup.tsx', 'weekOpensTime(startsAt, zone)');
+  has('app/(tabs)/matchup.tsx', 'preSeasonStartsLabel(startsAt, zone)');
   has('app/(tabs)/league.tsx', 'deadlineCopy(ds.startsAt, serverNow, zone)');
   has('app/(tabs)/league.tsx', 'leagueCountdownCopy(view.countdown, ds.startsAt, serverNow, zone)');
   has('components/home/PreDraftCard.tsx', 'whenLabel(new Date(startsAt).getTime(), zone)');
