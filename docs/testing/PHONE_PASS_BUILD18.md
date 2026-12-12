@@ -169,7 +169,7 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   and within a few minutes a notification arrives, "The draft is now …" or "The draft is set
   for …". **That notification is the proof it saved.** (This keeps League D open for step 45. It
   will say Postponed some days later; that is expected and needs nothing from you.)
-  *([CORRECTED 2026-12-12, UNTICKED: picked time shown, but not saved on the server; to be re-run. This step was ticked on 2026-12-11 on his word ("done, shows Sun, Dec 13 · 10:00 AM GMT"), and the note said League D's draft was now that time. That was wrong: the Orchestrator's evidence (his lock-screen screenshot, Sat 2026-12-12 10:33 London) shows the server still held Sat 10:00 AM GMT, and League D was postponed at 9:00 AM GMT. It has no draft time until he sets one.])*
+  *([CORRECTED 2026-12-12, UNTICKED: not done yet; to be run before step 45. This step was ticked on 2026-12-11 on his word ("done, shows Sun, Dec 13 · 10:00 AM GMT"), and the note said League D's draft was now that time. That was wrong: on 2026-12-12 he said, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account). His two messages conflict; why is not guessed at. No app defect. The Orchestrator's evidence (his lock-screen screenshot, Sat 2026-12-12 10:33 London) shows the server still held Sat 10:00 AM GMT, and League D was postponed at 9:00 AM GMT. It has no draft time until he sets one.])*
 
 ## Part C · claims, only while the market is closed
 
