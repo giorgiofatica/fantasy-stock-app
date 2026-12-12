@@ -396,6 +396,12 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-lean-league', 'League without the small lines', () => window.KSLeanLeague],
+    ['call-lean-portfolio', 'Portfolio without the small lines', () => window.KSLeanPortfolio],
+    ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
+    ['call-lean-home-more', 'The rest of Home, the same way', () => window.KSLeanHomeMore],
+    ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
+    ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -408,13 +414,21 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-matchup', title: 'Matchup without the small lines', decision: '"i liked the cleaned up version presented": a finished game shows W or L by each name; the winner band and every "leads by" and "won by" line go; the four tiebreak lines stay. Build follows the BUILD block in lean-matchup-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupArchived },
+    { id: 'call-lean-screens', title: 'Home without the small lines', decision: '"yes to home": no meta line, card header, card lines or section titles; this week\'s tile says the state, the result or the round; before the season the start time stands on the week card. Build follows the BUILD block in lean-screens-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanScreensArchived },
+    { id: 'call-cut-list', title: 'Cut every small sentence?', decision: 'Withdrawn, not answered: the default is now cut, so there is no list to judge. Folded into #call-lean-screens.', date: '2026-12-12', rec: null, render: () => window.KSCutListArchived },
+    { id: 'call-home-thisweek', title: 'Home’s This week like Matchup', decision: 'Withdrawn, not answered: folded into #call-lean-screens.', date: '2026-12-12', rec: null, render: () => window.KSHomeThisWeekArchived },
+    { id: 'call-score-sides-c', title: 'Crest and score, then the name', decision: 'Yes to the layout, with two lines cut: "almost, i dont like the \"ordered by wednesday closed\" or \"blank leads by X amount\" ... no more of that". Build follows the BUILD block in number-fit-1211.jsx.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSScoreSidesCArchived },
+    { id: 'call-crest-inset', title: 'Every symbol inside its crest', decision: '"yes": a symbol\'s ink stays at least 1.5 grid units inside the gold border; Top Scorer, Draft Day, Wooden Spoon, Veteran, First Win and Playoff Bound drawn smaller and higher (drawings unchanged); the other 14 unchanged. Build follows the BUILD block in crest-inset-1211.jsx.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInsetArchived },
+    { id: 'call-score-sides', title: 'Both sides of the scoreboard built the same', decision: 'Neither A nor B: he sent ESPN\'s Matchup, "this is espn look, lets emulate this. badge and score then the longer username below". Redrawn as #call-score-sides-c.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSScoreSidesArchived },
+    { id: 'call-number-fit', title: 'The gap inside a box, and a number too big for it', decision: '"B": nothing in a box within 8 pt of its edge (letters to border); amounts side by side are one size; an amount that won\'t fit at 80% of its size loses its cents (−$12,793); boxes keep their size; season tiles 54 -> 72 pt. Build follows the BUILD block in number-fit-1211.jsx. A not picked.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSNumberFitArchived },
     { id: 'call-info-fill', title: 'The “i” pop-ups in the square card', decision: '"A, i hate the fact that B is just all words": one page, the line with the picture filling the 370 x 370 card, no dots (replaces the 11-11 two pages). Build follows the BUILD block in info-fill-1210.jsx. B not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSInfoFillArchived },
     { id: 'call-walkthrough-fill', title: 'One square card, every page filling it', decision: '"yes, ok to drop the headings": one 370 x 370 card, centred, the same on every page of all four walkthroughs; each picture fills what the words leave; Matchup 1 = the week as a race; Matchup 2 drops "WEEK 3" and "AFTER THE REGULAR SEASON". Build follows the BUILD block in walkthrough-fill-1210.jsx.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtFillArchived },
     { id: 'call-walkthrough-size', title: 'The walkthrough card’s one size', decision: 'Neither: "there shouldnt be weird white space ... the second card is basically all white space, cant happen". One fixed, more square card stays; every page is redrawn to fill it evenly (#call-walkthrough-fill). A (a third, pages scroll) and B (fits the tallest page) not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtSizeArchived },
     { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
     { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
     { id: 'call-pending-label', title: 'The “PENDING” label on Claims', decision: '"A": keep it, as today. Remove not picked; no change to the build.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSPendingLabelArchived },
-    { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
+    { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek (REMOVED 2026-12-12: "yes remove it"; the swipe stays).', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
     { id: 'call-claims-waiting', title: 'A claim on a stock with no live price yet', decision: '"yes that\'s the rule": the claim waits and fills the minute a real price appears, at the latest the Monday 6:30 AM PT open; one grey line, "Selling KO · fills by Mon 6:30 AM PT" ("by" approved). B (fails) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsWaitingArchived },
     { id: 'call-one-get-started', title: 'One “Get started”', decision: '"A", "We can use the word next": the last intro card\'s button says "Next"; the next screen keeps its "Get started" heading. B (drop the heading) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSOneGetStartedArchived },
     { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
@@ -659,6 +673,16 @@
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
+          {window.KSNumberFit ? <window.KSNumberFit /> : null}
+          {window.KSScoreSides ? <window.KSScoreSides /> : null}
+          {window.KSScoreSidesC ? <window.KSScoreSidesC /> : null}
+          {window.KSLeanLeague ? <window.KSLeanLeague /> : null}
+          {window.KSLeanPortfolio ? <window.KSLeanPortfolio /> : null}
+          {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
+          {window.KSLeanHomeMore ? <window.KSLeanHomeMore /> : null}
+          {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
+          {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}
+          {window.KSCrestInset ? <window.KSCrestInset /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}

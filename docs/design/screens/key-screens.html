@@ -19007,13 +19007,14 @@ window.KS_REFS = {
   const ALL = KINDS.flatMap(([, list]) => list.map(([k]) => k));
   const KIND_OF = Object.fromEntries(KINDS.flatMap(([kind, list]) => list.map(([k]) => [k, kind])));
 
-  function Crest({ k, size }) {
+  /** `fit` ({ s, dy }) redraws the icon at another scale / lift (the 12-11 inset board); absent, the approved 0.56 at 12.3. */
+  function Crest({ k, size, fit }) {
     const earned = k !== 'mark';
     const SH = window.KSShieldOutline;
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px`, '--kf': KIND_COLOUR[KIND_OF[k]] }}>
         <path d={SH} fill={FIELD} />
-        <g transform="translate(12 12.3) scale(0.56) translate(-12 -12)">{ICON[k]}</g>
+        <g transform={fit ? `translate(12 ${12.3 + fit.dy}) scale(${fit.s}) translate(-12 -12)` : "translate(12 12.3) scale(0.56) translate(-12 -12)"}>{ICON[k]}</g>
         {earned ? <path d={SH} fill="none" stroke={GOLD} strokeWidth="1.5" transform="translate(12 12.1) scale(0.88) translate(-12 -12.1)" /> : null}
         <path d={SH} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="0.8" />
       </svg>
@@ -21689,6 +21690,2082 @@ window.KS_REFS = {
 
 </script>
 <script type="text/babel" data-presets="react">
+// Stockpile key-screens board — two calls from Giorgio's build 18 notes (2026-12-11, 4:38/4:39 PM London, his phone at
+// the default size). His words, verbatim:
+//   1. "the numbers in the weekly results need to be resized. this should be an audit for all boxes or cards like this. if
+//      the number is big like one that is 5 digits and then a +/-, the number is too close to the border and is weird. there
+//      should be a set formatting rule for the app about how much distance there is between a number or text inside of a
+//      card/box and the border."
+//   2. "for the matchup tab, i dont like that fact that my username is along side the badge and the opponents is below. it
+//      looks weird that the score and name can be on different lines"
+//
+// #call-number-fit (note 1): DECIDED 2026-12-11, his whole reply: "B". He named no other gap, so the 8 pt stands.
+// BUILD:
+// - The gap: nothing inside a box (card, tile, row, pill, chip, a scoreboard half) comes closer than 8 pt to the box's
+//   edge, measured from the LETTERS to the border (glyph to border, from pixels), on every side. Cards keep their 16 pt.
+// - One size per group: amounts side by side in like boxes are drawn at ONE size, the size the widest of them needs (the
+//   season tiles; a game's two totals, on Matchup, All matchups and Home's This week; a column of rows).
+// - Money is one line, never wraps and is never cut with "…". The ladder for an amount that does not fit (B):
+//   1. its own size; 2. smaller, down to 80% of its size (never below 11 pt); 3. still too wide: drop the cents, rounded
+//   to the dollar (formatMoney: a whole-dollar form, "−$12,793", "+$1,128"), and fit again (steps 1-2). The box never
+//   grows. VoiceOver and the week's own screen keep the full
+//   amount with cents. (A, "keep the cents, tiles widen", was not picked.)
+// - Rule 2, cents ALL or NONE in a group (his "yes", 2026-12-11): if one amount in a group drops its cents, the whole
+//   group does: a row of season tiles reads "−$12,793 · −$1,128 · +$59", never "−$12,793" beside "+$59.42". The
+//   Planner recorded it as ruled for the row of season tiles; "every group of like boxes" (a game's two totals, a column
+//   of rows) is the reading this note builds to. The group is fitted as one: one size, one cents/no-cents choice.
+//   Gate ruling (DL, 2026-12-11, build 42099c7f): a COLUMN is the group, not a row. All matchups' cards in a week are one
+//   group (every total on the list); Matchup's stock rows are two groups (your column, their column). A list where the
+//   first card drops its cents and the next keep them is the mix rule 2 rules out.
+//   Nested groups (DL, 2026-12-11): when a group holds pairs (All matchups' list holds each game's two totals), a near tie
+//   in ANY pair keeps the cents for the WHOLE group, which then shrinks together toward 11 pt (then the 8 -> 4 pt gap).
+//   No pair is exempted: one close game changes every card, by design, so the list never mixes. Gate still: All
+//   matchups at AX5 with one near-tie game among 5-digit totals.
+// - Pills and badges ("+3", the claims count): the 8 pt holds on the left and right; top and bottom are the text's own
+//   line height (an 8 pt top and bottom would make an 18 pt badge 30 pt tall).
+// - Rule 1, a near tie keeps its cents (the Planner's reading, his to overrule): a game's two totals never read as a tie
+//   they aren't. If dropping the cents would make the two rounded totals equal while the amounts differ (−$12,128.10 vs
+//   −$12,128.40), the pair keeps its cents, both of them, and step 2 continues below 80%, down to 11 pt.
+// - The last step (derived, DL 2026-12-11): if a near-tie pair still does not fit at 11 pt with its cents, the box's
+//   inner gap gives way, 8 pt down to 4 pt; the amount is still never cut and never wraps. Measured: at 11 pt
+//   "−$123,456.78" is 75.5 pt and the narrowest game box (the scoreboard beside its crest, #call-score-sides-c) gives
+//   109 pt, so it cannot fire below a million dollars there; All matchups' compact rows are the one box to measure at build.
+//   Checked on the archived board's two near-tie phones (This week at AX5) and the B tile still (no mixing).
+// - The season tile: 54 -> 72 pt wide (x the existing tileScale at larger text), paddingHorizontal 8 (was 2). At 72 the
+//   week's amount fits at 12 pt with its cents up to "−$793.32"; "−$12,793.32" becomes "−$12,793".
+// - Where it lands (the audit, main @ 8bdddd5b; file:line = the cause):
+//   1. Home > Your season tiles: components/home/YourSeason.tsx:223 paddingHorizontal 2; :125-133 the score fits alone
+//      (SCORE_MIN_FONT_SCALE 0.7, lib/home/yourSeason.ts:182); TILE_WIDTH 54 at lib/home/yourSeason.ts:164.
+//   2. Matchup > My matchup scoreboard: components/sp/gn/Scoreboard.tsx:226-228, each total fits alone (min 0.6) and is
+//      cut above about 1.05x text size; the two totals take one size.
+//   3. League > All matchups (and the recap's games): the same component at size compact (SeasonRecap.tsx:80-100).
+//   4. Home > This week: components/home/ThisWeekCard.tsx:192-194, 213-215 via components/sp/game/ScoreDigits.tsx:146-166
+//      (each character fits on its own, so the total is never fitted as a whole); one size for both totals.
+//   5. Home > Standings rows and League > Standings: components/sp/gn/ManagerRow.tsx:139/155 (score.sm, numberOfLines 1,
+//      no fit: cut at larger sizes).
+//   6. League > Schedule rows: components/game/ScheduleList.tsx:105-106; League > Bracket: components/game/BracketView.tsx:96
+//      (no fit).
+//   7. Matchup > the stock rows: components/sp/gn/RosterRow.tsx:149/151 (fits); the percent line :156 has no fit.
+//   8. Player card figures: components/sp/gn/PlayerCard.tsx:216 (fits), its small line :217 (no fit); the stock sheet's
+//      figures: components/money/StockSheetBody.tsx:855 (wraps today; becomes one line, fitted).
+//   9. Portfolio rows and the cash-from-sales line: components/money/HoldingRow.tsx:73 (measured fit), :75 (wraps);
+//      components/money/PortfolioScreen.tsx:357 (no fit); Trade history: components/money/TradeHistoryScreen.tsx:74.
+//   10. Season complete tiles: components/home/SeasonCompleteCard.tsx:220, 227 via <Money> (components/sp/Money.tsx:34-84,
+//      no maxFontSizeMultiplier): give it the app's cap.
+//   11. Stocks rows, claims, the sale picker (MoversList.tsx:170-178, WatchingList.tsx:194-197, SalePicker.tsx:93,
+//      ClaimComposer.tsx:333): prices are 4 digits at most; check the 8 pt, no other change.
+//   12. The league pill "+18" (components/shell/LeaguePill.tsx:72-77) and the claims badge
+//      (components/sp/SegmentedControl.tsx:111-114, a fixed 18 pt height): counts, not money; check the 8 pt and let the
+//      badge's height grow with the text.
+// - The common cause: components/sp/Text.tsx:38,69 forces numberOfLines 1 on money / score variants but does not add
+//   shrink-to-fit, so a bare score Text is cut instead of shrunk; and <Money> has no size cap. Fix it there once.
+// - Also: lib/weekStatus.ts:191 formatSignedCurrency uses an ASCII hyphen and toLocaleString (used by lib/home/homeCopy.ts
+//   and lib/game/lineupLedger.ts); move it onto formatMoney's U+2212 minus while in there.
+// - Gate: each surface with a 5-digit signed amount at L, XXXL and AX5; the gap measured glyph to border from pixels.
+//
+// #call-score-sides-c (note 2, second round): he answered A/B with neither, sending ESPN's Matchup screen: "this is espn
+//   look, lets emulate this. badge and score then the longer username below". Drawn: each half row 1 = crest 32 + total
+//   (yours crest then total; theirs total then crest), row 2 = the username across the half on its outer edge; padding 12;
+//   totals start at score.lg 28 and follow #call-number-fit B (room 109 pt at 402 wide: $1,000+ shows whole dollars).
+//   The name shrinks to fit its row down to 11 pt and only then splits into two even lines at the middle letter (wide 20-capital names); never "…".
+//   DECIDED 2026-12-11 (the layout yes) with two CUTS, his words: "almost, i dont like the "ordered by wednesday closed" or
+//   "blank leads by X amount". once again these are instances of trying to overexplain and adding in these small exttra
+//   sentences everywhere. no more of that". BUILD: remove "Ordered by Wednesday's close" and "{name} leads by $X" from
+//   under the Matchup scoreboard (and their spacing). The near-tie rule (#call-number-fit rule 1) is unchanged: with no
+//   lead line, it simply keeps both scores' cents. ESPN's grey manager/record line is NOT added. Home's This week: the same
+//   layout (crest 24 + total, then "You" / the opponent's name; "vs" goes) is a separate yes/no; its name follows the
+//   same rule (shrink to 11 pt, then two even lines, never "…"). Lists (Standings, stock names) keep today's "…".
+//
+// #call-score-sides (note 2): the Matchup scoreboard's two halves always share one structure.
+//   A, crest above the name on both sides, the total under it (today's "stacked" side, made the only layout).
+//   B, crest beside the name on both sides; a name that will not fit shrinks to 75%, then is cut with "…".
+//
+// Every amount here is fitted by measuring Archivo in the page (fit() below), not by eye.
+(function () {
+  const { useEffect, useState } = React;
+  const { Icon, ICON } = window.KSKit;
+  const { Fit } = window.KSGN;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const AX5 = 3.1;
+  const DEV = { w: 402, h: 874 };
+  const MINUS = '−';
+  const GAP = 8; // the rule: letters to the box's edge
+  const FLOOR = 11; // the app's smallest text
+
+  // ── Measuring: one hidden span, Archivo with tabular figures, as the app draws money. ──
+  let span = null;
+  function tw(s, px, wt) {
+    if (!span) {
+      span = document.createElement('span');
+      Object.assign(span.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', left: '-9999px', top: '0', fontFamily: 'Archivo, sans-serif', fontVariantNumeric: 'tabular-nums' });
+      document.body.appendChild(span);
+    }
+    span.style.fontSize = `${px}px`;
+    span.style.fontWeight = String(wt);
+    span.textContent = s;
+    return span.getBoundingClientRect().width;
+  }
+  function useFonts() {
+    const [, set] = useState(0);
+    useEffect(() => { let on = true; document.fonts.ready.then(() => on && set(1)); return () => { on = false; }; }, []);
+  }
+  const money = (v, cents = true) => {
+    const a = Math.abs(v);
+    const body = cents ? a.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(a).toLocaleString('en-US');
+    return `${v < 0 ? MINUS : v > 0 ? '+' : ''}$${body}`;
+  };
+  const tone = (v) => (v < 0 ? 'var(--c-loss)' : v > 0 ? 'var(--c-gain)' : 'var(--c-text-2)');
+
+  /** A group of amounts that share one size. `inner` is each box's room for the letters. Returns { size, texts }.
+   * A: shrink to the 11 pt floor. B: shrink to 80% (>= 11 pt), then drop the cents of any amount that still won't fit. */
+  function fit(values, inner, base, wt, opt) {
+    const floorA = FLOOR;
+    const floorB = Math.max(FLOOR, base * 0.8);
+    let texts = values.map((v) => money(v));
+    const need = (ts) => Math.min(base, ...ts.map((s) => (base * inner) / tw(s, base, wt)));
+    let size = need(texts);
+    if (opt === 'B' && size < floorB) {
+      // Rule 2 (his "yes", 2026-12-11): cents are all or none in a group, so the whole group drops them together.
+      // Rule 1: a game's two totals that would then read equal while the amounts differ keep their cents, both of them,
+      // at the smaller size (down to 11 pt), so no false tie sits beside a W and an L.
+      const falseTie = values.length === 2 && values[0] !== values[1] && money(values[0], false) === money(values[1], false);
+      if (!falseTie) texts = values.map((v) => money(v, false));
+      size = need(texts);
+    }
+    return { size: Math.max(size, opt === 'B' ? FLOOR : floorA), texts };
+  }
+
+  // ── Crests: yours (violet, ladder-like candle) ringed; theirs the plain default mark. ──
+  function Crest({ size, you }) {
+    if (you) {
+      return (
+        <span style={{ width: size + 8, height: size + 8, borderRadius: '50%', boxShadow: '0 0 0 2px var(--c-you)', display: 'grid', placeItems: 'center', flex: `0 0 ${size + 8}px`, background: 'var(--c-bg)' }}>
+          <window.KSShield tone="violet" sym="candle" part="plain" size={size * 0.9} />
+        </span>
+      );
+    }
+    return (
+      <span style={{ width: size + 8, height: size + 8, display: 'grid', placeItems: 'center', flex: `0 0 ${size + 8}px` }}>
+        <svg width={size * 0.9} height={size * 0.9} viewBox="0 0 24 24"><path d={window.KSShieldOutline} fill="#F4F5F8" stroke="rgba(0,0,0,.28)" strokeWidth="0.8" /><rect x="7.2" y="12" width="2.4" height="5" rx="1" fill="#1E9E6A" /><rect x="10.8" y="9.5" width="2.4" height="7.5" rx="1" fill="#1E9E6A" /><rect x="14.4" y="7" width="2.4" height="10" rx="1" fill="#1E9E6A" /></svg>
+      </span>
+    );
+  }
+
+  const OS = ({ time = '4:38' }) => <div className="ks-os"><span>{time}</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  function TabBar({ on }) {
+    const STORE = 'M4.5 4h15l1.5 5H3z M5 11.5V20h14v-8.5';
+    const tb = (d, l) => <span key={l} style={{ display: 'grid', justifyItems: 'center', gap: 2, color: l === on ? 'var(--c-accent)' : 'var(--c-text-2)', fontSize: 10, fontWeight: 600 }}><Icon d={d} size={22} width={2} />{l}</span>;
+    return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 78, background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', paddingTop: 8, zIndex: 3 }}>{tb(ICON.home, 'Home')}{tb(ICON.matchup, 'Matchup')}{tb(ICON.league, 'League')}{tb(ICON.portfolio, 'Portfolio')}{tb(STORE, 'Stocks')}</div>;
+  }
+  const sc = (px, x, cap) => px * Math.min(x, cap ?? x);
+  function Header({ x, info }) {
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0 14px' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 22, boxShadow: 'inset 0 0 0 1.5px var(--c-border)', background: 'var(--c-surface)' }}>
+          <b style={{ fontSize: sc(17, x, 1.3), fontWeight: 700 }}>League B</b>
+          <span style={{ fontSize: sc(12, x, 1.3), fontWeight: 600, padding: '1px 8px', borderRadius: 10, background: 'var(--c-accent-tint)', color: 'var(--c-accent)' }}>+18</span>
+          <Icon d={ICON.chevron} size={16} width={2} />
+        </span>
+        <span style={{ flex: 1 }} />
+        {info ? <span style={{ color: 'var(--c-text-2)' }}><Icon d={ICON.info} size={22} width={1.8} /></span> : null}
+        <window.KSShield tone="violet" sym="candle" part="plain" size={34} />
+      </div>
+    );
+  }
+  function Phone({ t = 'light', grey, label, tab, top = 0, time, over, children }) {
+    return (
+      <Th t={t}>
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS time={time} />
+          <div style={{ position: 'absolute', top: 54, left: 0, right: 0, bottom: 78, overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: -top, left: 20, right: 20 }}>{children}</div>
+          </div>
+          <TabBar on={tab} />
+          {over || null}
+          <span className="ks-home-ind" style={{ zIndex: 10 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  // ── Home (build 18's look) with a 5-digit week ──
+  const HOME = {
+    you: -12345.67, opp: -1102.54, opponent: 'SavvyCondor997',
+    tiles: [{ wk: 1, r: 'L', g: -12793.32 }, { wk: 2, r: 'L', g: -1127.84 }, { wk: 3, r: 'L', g: 59.42 }, { wk: 4, live: true }, { wk: 5, opp: 'LuckyZebra895' }, { wk: 6, opp: 'SnappyOtter12' }, { wk: 7, opp: 'SavvyCondor997' }],
+    standings: [['1', 'SavvyCondor997', '3–0', -10607.2], ['2', 'LuckyZebra895', '2–1', -622.82]],
+  };
+  const CARD_W = DEV.w - 40;
+  const HALF = CARD_W / 2;
+
+  function ThisWeek({ x, opt, today, youG = HOME.you, oppG = HOME.opp, espn, noLead }) {
+    const base = sc(28, x, 1.2);
+    // Today: each half's own fit, 16 + 12 pt padding; the rule: the same paddings (already over 8), one shared size.
+    // espn (#call-score-sides-c): the crest (24, ringed footprint 32) shares row 1 with the total; padding 16 outer / 12 inner.
+    const inner = espn ? HALF - 28 - 32 - 8 : HALF - 28;
+    const shared = fit([youG, oppG], inner, base, 800, opt);
+    const own = (v) => Math.max(base * 0.6, Math.min(base, (base * inner) / tw(money(v), base, 800)));
+    const sizes = today ? [own(youG), own(oppG)] : [shared.size, shared.size];
+    const texts = today ? [money(youG), money(oppG)] : shared.texts;
+    const nm = sc(15, x, 1.6);
+    return (
+      <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', overflow: 'hidden', marginBottom: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', padding: '16px 16px 12px' }}>
+          <span className="dr-tag" style={{ color: 'var(--c-accent)', fontSize: sc(11, x, 1.4) }}>This week</span>
+          <span style={{ flex: 1 }} />
+          <span className="dr-tag" style={{ color: 'var(--c-live-text)', background: 'var(--c-accent-tint)', padding: '6px 12px', borderRadius: 16, fontSize: sc(11, x, 1.4) }}>● Live</span>
+          <Icon d={ICON.right} size={18} width={2} />
+        </div>
+        {espn ? (
+          <div style={{ display: 'flex' }}>
+            <div style={{ flex: 1, minWidth: 0, background: 'var(--c-you-tint)', padding: '12px 12px 14px 16px', display: 'grid', gap: 8, justifyItems: 'start' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Crest size={24} you /><span className="dr-num" style={{ fontSize: sizes[0], fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{texts[0]}</span></span>
+              <b style={{ fontSize: nm, fontWeight: 700 }}>You</b>
+            </div>
+            <div style={{ flex: 1, minWidth: 0, padding: '12px 16px 14px 12px', display: 'grid', gap: 8, justifyItems: 'end' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span className="dr-num" style={{ fontSize: sizes[1], fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{texts[1]}</span><Crest size={24} /></span>
+              {(() => {
+                // The same name rule as the scoreboard: shrink to fit down to 11 pt, then two even lines; never "…".
+                const room = HALF - 28;
+                const px = Math.max(FLOOR, Math.min(nm, (nm * room) / tw(HOME.opponent, nm, 400)));
+                const split = tw(HOME.opponent, px, 400) > room;
+                const h = Math.ceil(HOME.opponent.length / 2);
+                return <span style={{ fontSize: px, color: 'var(--c-text-2)', whiteSpace: 'nowrap', textAlign: 'right' }}>{split ? <>{HOME.opponent.slice(0, h)}<br />{HOME.opponent.slice(h)}</> : HOME.opponent}</span>;
+              })()}
+            </div>
+          </div>
+        ) : (
+        <div style={{ display: 'flex' }}>
+          <div style={{ flex: 1, minWidth: 0, background: 'var(--c-you-tint)', padding: '12px 12px 14px 16px', display: 'grid', gap: 8, justifyItems: 'start' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Crest size={28} you /><b style={{ fontSize: nm, fontWeight: 700 }}>You</b></span>
+            <span className="dr-num" style={{ fontSize: sizes[0], fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{texts[0]}</span>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, padding: '12px 16px 14px 12px', display: 'grid', gap: 8, justifyItems: 'end' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8, maxWidth: '100%', minWidth: 0 }}><span style={{ textAlign: 'right', fontSize: nm, color: 'var(--c-text-2)', lineHeight: 1.25, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>vs<br />{HOME.opponent}</span><Crest size={28} /></span>
+            <span className="dr-num" style={{ fontSize: sizes[1], fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{texts[1]}</span>
+          </div>
+        </div>
+        )}
+        <div style={{ padding: '14px 16px 16px' }}>
+          <div style={{ height: 8, borderRadius: 4, background: 'var(--c-opp)', overflow: 'hidden' }}><div style={{ width: '31%', height: '100%', background: 'var(--c-you)' }} /></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 12, fontSize: sc(13, x, 1.3), flexWrap: 'wrap', gap: 4 }}>{noLead ? null : <span>{youG < oppG ? 'You trail by ' : 'You lead by '}<b>{money(Math.abs(youG - oppG)).replace(/^[+\u2212]/, '')}</b></span>}<span style={{ color: 'var(--c-text-2)' }}>Ends Fri 9:00 PM GMT</span></div>
+        </div>
+      </div>
+    );
+  }
+
+  function Tiles({ x, opt, today }) {
+    const k = Math.min(Math.max(x, 1), 2.1);
+    const amtPx = sc(12, x, 1.4);
+    const played = HOME.tiles.filter((t) => t.r);
+    let w; let texts; let size;
+    if (today) {
+      w = 54 * k;
+      const inner = w - 4;
+      texts = played.map((t) => money(t.g));
+      size = null; // each fits on its own, to 0.7
+      var own = (s) => Math.max(amtPx * 0.7, Math.min(amtPx, (amtPx * inner) / tw(s, amtPx, 700)));
+    } else if (opt === 'A') {
+      texts = played.map((t) => money(t.g));
+      size = amtPx;
+      w = Math.max(72 * k, Math.ceil(Math.max(...texts.map((s) => tw(s, amtPx, 700)))) + 2 * GAP);
+    } else {
+      w = 72 * k;
+      const f = fit(played.map((t) => t.g), w - 2 * GAP, amtPx, 700, 'B');
+      texts = f.texts; size = f.size;
+    }
+    const pad = today ? 2 : GAP;
+    const tile = (t, i) => {
+      const isLive = t.live; const up = !!t.opp;
+      const edge = isLive ? '0 0 0 1.5px var(--c-you)' : 'inset 0 0 0 1px var(--d-rim)';
+      let mid; let bottom;
+      if (t.r) {
+        const s = texts[played.indexOf(t)];
+        mid = <b style={{ fontSize: sc(22, x, 2.0), lineHeight: 1.15, fontWeight: 800 }}>{t.r}</b>;
+        bottom = <span className="dr-num" style={{ fontSize: today ? own(s) : size, fontWeight: 700, color: tone(t.g), whiteSpace: 'nowrap' }}>{s}</span>;
+      } else if (isLive) {
+        mid = <span style={{ width: 9 * k, height: 9 * k, borderRadius: '50%', background: 'var(--c-live)' }} />;
+        bottom = <span style={{ fontSize: sc(12, x, 1.4), fontWeight: 600, color: 'var(--c-live-text)' }}>Live</span>;
+      } else {
+        mid = <Crest size={22 * k} />;
+        bottom = <span style={{ fontSize: sc(12, x, 1.4), color: 'var(--c-text-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{t.opp}</span>;
+      }
+      return (
+        <div key={i} style={{ width: w, flex: `0 0 ${w}px`, minHeight: 76 * k, borderRadius: 12, background: isLive ? 'var(--c-you-tint)' : up ? 'transparent' : 'var(--c-surface)', boxShadow: edge, display: 'grid', justifyItems: 'center', alignContent: 'space-between', padding: `4px ${pad}px`, boxSizing: 'border-box' }}>
+          <span style={{ fontSize: sc(12, x, 1.4), color: 'var(--c-text-2)' }}>Wk {t.wk}</span>
+          {mid}{bottom}
+        </div>
+      );
+    };
+    return (
+      <div style={{ marginBottom: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}><b style={{ fontSize: sc(17, x, 1.6), fontWeight: 600, flex: 1 }}>Your season</b><Icon d={ICON.right} size={18} width={2} /></div>
+        <div style={{ display: 'flex', gap: 6, width: 700 }}>{HOME.tiles.map(tile)}</div>
+      </div>
+    );
+  }
+
+  function Standings({ x }) {
+    return (
+      <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: '16px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 10 }}><b style={{ fontSize: sc(22, x, 1.6), flex: 1 }}>Standings</b><span style={{ color: 'var(--c-text-2)', fontSize: sc(13, x, 1.3) }}>Through Week 3</span></div>
+        {HOME.standings.map(([r, n, rec, g]) => (
+          <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }}>
+            <b style={{ width: 16, fontSize: sc(17, x, 1.3) }}>{r}</b><Crest size={22} />
+            <span style={{ flex: 1, minWidth: 0, fontSize: sc(15, x, 1.3), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n}</span>
+            <span style={{ color: 'var(--c-text-2)', fontSize: sc(15, x, 1.3) }}>{rec}</span>
+            <b className="dr-num" style={{ color: tone(g), fontSize: sc(15, x, 1.3), fontWeight: 800 }}>{money(g)}</b>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  function Home({ x = 1, opt, today, t, grey, top, youG, oppG, espn, label, noLead }) {
+    useFonts();
+    return (
+      <Phone t={t} grey={grey} tab="Home" top={top} label={label || `Home, ${today ? 'today' : `option ${opt}`}`}>
+        <Header x={x} />
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: sc(13, x, 1.3), color: 'var(--c-text-2)' }}><span>Your team</span><span>4th of 4 · 0–3 · Week 4 of 11</span></div>
+        <div className="dr-num" style={{ fontSize: sc(46, x, 1.2), lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.01em', margin: '4px 0 6px' }}>$54,879.52</div>
+        <div style={{ fontSize: sc(15, x, 1.3), marginBottom: 22 }}><b style={{ color: 'var(--c-loss)' }}>{MINUS}$12,084.90 ({MINUS}18.05%)</b> season gain</div>
+        <ThisWeek x={x} opt={opt} today={today} youG={youG} oppG={oppG} espn={espn} noLead={noLead} />
+        <Tiles x={x} opt={opt} today={today} />
+        <Standings x={x} />
+      </Phone>
+    );
+  }
+
+  // ── Matchup (call 2) ──
+  const ROWS = [['KEP', 'Korea Electri…', 1129.95, 3.42, 55.18, 5.46, 'PKX', 'POSCO HO…'], ['AMZN', 'Amazon.co…', -2214.66, -1.56, -33.63, -4.44, 'AVAL', 'Grupo Aval…'], ['TEM', 'Tempus AI, I…', -4062.49, -7.95, -37.43, -4.31, 'TSM', 'Taiwan Semi…'], ['MS', 'Morgan Stan…', -1023.51, -2.62, -21.64, -2.34, 'MUFG', 'Mitsubishi U…']];
+  function Rows({ x }) {
+    return ROWS.map(([t1, n1, g1, p1, g2, p2, t2, n2]) => (
+      <div key={t1} style={{ display: 'flex', margin: '0 -20px 10px', minHeight: 64 }}>
+        <div style={{ flex: 1, minWidth: 0, background: 'var(--c-you-tint)', borderRadius: '0 12px 12px 0', padding: '12px 12px 12px 20px', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ flex: 1, minWidth: 0 }}><b style={{ fontSize: sc(17, x, 1.3), display: 'block' }}>{t1}</b><span style={{ fontSize: sc(13, x, 1.3), color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{n1}</span></span>
+          <span style={{ textAlign: 'right' }}><b className="dr-num" style={{ display: 'block', color: tone(g1), fontSize: sc(17, x, 1.3) * Math.min(1, 96 / tw(money(g1), 17, 800)), fontWeight: 800, whiteSpace: 'nowrap' }}>{money(g1)}</b><span className="dr-num" style={{ color: tone(g1), fontSize: sc(13, x, 1.3), fontWeight: 700 }}>{p1 > 0 ? '+' : MINUS}{Math.abs(p1).toFixed(2)}%</span></span>
+        </div>
+        <div style={{ flex: 1, minWidth: 0, padding: '12px 20px 12px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span><b className="dr-num" style={{ display: 'block', color: tone(g2), fontSize: sc(17, x, 1.3), fontWeight: 800 }}>{money(g2)}</b><span className="dr-num" style={{ color: tone(g2), fontSize: sc(13, x, 1.3), fontWeight: 700 }}>{p2 > 0 ? '+' : MINUS}{Math.abs(p2).toFixed(2)}%</span></span>
+          <span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><b style={{ fontSize: sc(17, x, 1.3), display: 'block' }}>{t2}</b><span style={{ fontSize: sc(13, x, 1.3), color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{n2}</span></span>
+        </div>
+      </div>
+    ));
+  }
+
+  /** One half. layout 'stack' (A) / 'beside' (B) / 'today' (each side picks its own, as build 18). */
+  function Half({ x, name, you, text, totalPx, layout, mirror }) {
+    const crest = 44;
+    const inner = HALF - 32;
+    const nmBase = 15 * Math.min(x, layout === 'stack' ? 1.3 : 1.6);
+    const wt = you ? 700 : 600;
+    const besideRoom = inner - (crest + 8) - 8;
+    const fitsBeside = tw(name, nmBase, wt) * 0.75 <= besideRoom;
+    const stacked = layout === 'stack' || (layout === 'today' && !fitsBeside);
+    const room = stacked ? inner : besideRoom;
+    let nmPx = Math.min(nmBase, (nmBase * room) / tw(name, nmBase, wt));
+    let shown = name;
+    if (nmPx < nmBase * 0.75) {
+      nmPx = nmBase * 0.75;
+      while (shown.length > 1 && tw(`${shown}…`, nmPx, wt) > room) shown = shown.slice(0, -1);
+      shown = `${shown}…`;
+    }
+    const nameEl = <span style={{ fontSize: nmPx, fontWeight: wt, whiteSpace: 'nowrap', color: 'var(--c-text)' }}>{shown}</span>;
+    const who = stacked
+      ? <div style={{ display: 'grid', gap: 8, justifyItems: mirror ? 'end' : 'start' }}><Crest size={crest} you={you} />{nameEl}</div>
+      : <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexDirection: mirror ? 'row-reverse' : 'row' }}><Crest size={crest} you={you} />{nameEl}</div>;
+    return (
+      <div style={{ flex: 1, minWidth: 0, padding: 16, display: 'grid', gap: 8, alignContent: 'start', justifyItems: mirror ? 'end' : 'start', background: you ? 'var(--c-you-tint)' : 'transparent' }}>
+        {who}
+        <span className="dr-num" style={{ fontSize: totalPx, fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15 }}>{text}</span>
+      </div>
+    );
+  }
+  /** #call-score-sides-c (his ESPN reference): row 1 the crest and the total (yours crest then total, theirs total then
+   * crest), row 2 the name across the half, on its outer edge. Crest 32 (ringed footprint 40), half padding 12, so the
+   * total's room is HALF - 24 - 40 - 8; the totals start at score.lg 28 and follow #call-number-fit's B. */
+  const C = { crest: 32, pad: 12 };
+  const roomC = HALF - 2 * C.pad - (C.crest + 8) - 8;
+  function HalfC({ x, name, you, text, totalPx, mirror }) {
+    const inner = HALF - 2 * C.pad;
+    const nmBase = 15 * Math.min(x, 1.3);
+    const wt = you ? 700 : 600;
+    // The name: shrinks to fit its row down to 11 pt; a name still too wide wraps onto a second line. Never "…".
+    const nmPx = Math.max(FLOOR, Math.min(nmBase, (nmBase * inner) / tw(name, nmBase, wt)));
+    const wraps = tw(name, nmPx, wt) > inner;
+    // Two even lines, so no lone letter is left on the second ("MAMMOTHWOMB / ATWARLORD", not "…WARLOR / D").
+    const half = Math.ceil(name.length / 2);
+    const shown = wraps ? <>{name.slice(0, half)}<br />{name.slice(half)}</> : name;
+    return (
+      <div style={{ flex: 1, minWidth: 0, padding: `16px ${C.pad}px`, display: 'grid', gap: 10, alignContent: 'start', justifyItems: mirror ? 'end' : 'start', background: you ? 'var(--c-you-tint)' : 'transparent' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexDirection: mirror ? 'row-reverse' : 'row' }}>
+          <Crest size={C.crest} you={you} />
+          <span className="dr-num" style={{ fontSize: totalPx, fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.1 }}>{text}</span>
+        </div>
+        <span style={{ fontSize: nmPx, fontWeight: wt, whiteSpace: 'nowrap', lineHeight: 1.25, maxWidth: '100%', textAlign: mirror ? 'right' : 'left' }}>{shown}</span>
+      </div>
+    );
+  }
+  function Board({ x, layout, you, opp, cents = true }) {
+    if (layout === 'espn') {
+      const f = fit([you.g, opp.g], roomC, 28 * Math.min(x, 1.2), 800, 'B');
+      return (
+        <div style={{ marginBottom: 14 }}>
+          <div style={{ display: 'flex', borderRadius: 14, overflow: 'hidden', background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)' }}>
+            <HalfC x={x} name={you.n} you text={f.texts[0]} totalPx={f.size} />
+            <HalfC x={x} name={opp.n} text={f.texts[1]} totalPx={f.size} mirror />
+          </div>
+        </div>
+      );
+    }
+    const base = 32 * Math.min(x, 1.2);
+    const f = fit([you.g, opp.g], HALF - 32, base, 800, cents ? 'A' : 'B');
+    return (
+      <div style={{ marginBottom: 14 }}>
+        <div style={{ display: 'flex', borderRadius: 14, overflow: 'hidden', background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)' }}>
+          <Half x={x} name={you.n} you text={f.texts[0]} totalPx={f.size} layout={layout} />
+          <Half x={x} name={opp.n} text={f.texts[1]} totalPx={f.size} layout={layout} mirror />
+        </div>
+      </div>
+    );
+  }
+  function Matchup({ x = 1, layout, you, opp, line, t, grey, label, top, cut }) {
+    useFonts();
+    return (
+      <Phone t={t} grey={grey} tab="Matchup" top={top} label={label}>
+        <Header x={x} info />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 12, background: 'var(--c-inset)', marginBottom: 20, fontSize: sc(15, x, 1.3) }}><span style={{ textAlign: 'center', padding: 8, borderRadius: 10, background: 'var(--c-surface)', fontWeight: 600 }}>My matchup</span><span style={{ textAlign: 'center', padding: 8, color: 'var(--c-text-2)' }}>All matchups</span></div>
+        <Board x={x} layout={layout} you={you} opp={opp} />
+        {cut ? <div style={{ height: 8 }} /> : (
+          <>
+            <div style={{ textAlign: 'center', color: 'var(--c-text-2)', fontSize: sc(13, x, 1.3), marginBottom: 22 }}>{line}</div>
+            <div style={{ textAlign: 'center', color: 'var(--c-text-2)', fontSize: sc(13, x, 1.3), marginBottom: 12 }}>Ordered by Wednesday’s close</div>
+          </>
+        )}
+        {x === 1 ? <Rows x={x} /> : null}
+      </Phone>
+    );
+  }
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+
+  // The audit: every box this rule touches (the explorer pass, 2026-12-11, file:line in the BUILD list of the decision).
+  const AUDIT = [
+    ['Home › Your season tiles', 'the week’s amount runs into the tile’s edges (2 pt today). Tiles 54 → 72 pt, 8 pt each side.'],
+    ['Matchup › My matchup scoreboard', 'a 5-digit total shrinks to about 20 pt, and is cut at larger text sizes. The two totals become one size.'],
+    ['League › All matchups games', 'the same, at the smaller size, beside the chevron.'],
+    ['Home › This week card', 'the two totals fit on their own today (different sizes); they become one size.'],
+    ['Home › Standings rows, League › Standings', 'a 5-digit season total is cut at larger text sizes; it shrinks instead.'],
+    ['League › Schedule rows, League › Bracket', 'the result’s amount is cut at larger text sizes; it shrinks instead.'],
+    ['Matchup › your and their stock rows', 'a 5-digit week’s gain fits by shrinking; its percent line is cut today; it shrinks instead.'],
+    ['Player card figures, stock sheet figures', 'the figure fits; its small line under it is cut today; it shrinks instead.'],
+    ['Portfolio rows and cash line, Trade history', 'amounts fit or wrap today; they keep one line and shrink.'],
+    ['Season complete tiles', 'the amount has no size limit at large text today; it gets the app’s cap.'],
+    ['Stocks rows, claims, sale picker', 'prices are 4 digits at most; already inside the gap.'],
+    ['League pill “+18”, the claims count badge', 'counts, not money; already inside the gap (the badge’s height grows with the text).'],
+  ];
+
+  function CallNumberFit({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-number-fit" aria-labelledby="call-number-fit-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Numbers</span>
+          <div>
+            <h2 id="call-number-fit-h">{archived ? 'Decided: the gap inside a box, and a number too big for it' : 'Your call: the gap inside a box, and a number too big for it'}</h2>
+            <p className="b-job">Every card, tile and row with an amount in it. Shown with a 5-digit week.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>The rule, in both options:</b> nothing in a box comes closer than <b>8 pt</b> to its edge (our proposal: say another number if you want one). Cards keep their 16 pt. Amounts side by side (the season tiles, a game’s two totals) are <b>one size</b>. Money never goes onto two lines and is never cut with “…”.</li>
+          <li><b>The season tiles get wider in both,</b> 54 → 72 pt: at 54 even “−$793.32” can’t keep 8 pt each side. About 5 tiles show instead of 6.</li>
+          <li><b>A, keep the cents:</b> a big amount gets smaller. Tiles widen together rather than shrink their amounts.</li>
+          <li><b>B, drop the cents when it won’t fit:</b> a big amount gets a little smaller, then loses its cents (−$12,793). Boxes keep their size. The week’s own screen shows the full amount.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
+        </ul>
+        <Sub>Today, with a 5-digit week (for reference)</Sub>
+        <div className="b-concepts b-concepts--three">{[
+          fig('today', 'Today', <Home today />, 'The week amounts touch the tiles’ edges (2 pt from the letters to the border).'),
+        ]}</div>
+        <Sub>A or B, at your text size</Sub>
+        <div className="b-concepts">{[
+          fig('a', 'A · keep the cents', <Home opt="A" />, 'Tiles 91 pt wide this season (Week 1’s amount needs it); about 4 show.'),
+          fig('b', 'B · drop the cents when it won’t fit', <Home opt="B" />, 'Tiles 72 pt; Weeks 1 to 3 read −$12,793, −$1,128 and +$59: cents all or none in the row (your “yes”, re-shot 12-11).'),
+        ]}</div>
+        <Sub>The largest text size (the tiles and This week)</Sub>
+        <div className="b-concepts">{[
+          fig('ax-a', 'A · largest text size', <Home opt="A" x={AX5} top={250} />),
+          fig('ax-b', 'B · largest text size', <Home opt="B" x={AX5} top={250} />),
+        ]}</div>
+        <Sub>The whole screen grey</Sub>
+        <div className="b-concepts">{[
+          fig('g-a', 'A · grey', <Home opt="A" grey />),
+          fig('g-b', 'B · grey', <Home opt="B" grey />),
+        ]}</div>
+        {archived ? (
+          <>
+            <Sub>A build rule, checked: a near tie keeps its cents</Sub>
+            <div className="b-concepts">{[
+              fig('tie', 'This week, the largest text size, 30 cents apart', <Home opt="B" x={AX5} top={250} youG={-12128.1} oppG={-12128.4} />, 'Rounded, both would read −$12,128, a tie that isn’t one; so both keep their cents, a size smaller.'),
+              fig('notie', 'The same size, $1,140 apart', <Home opt="B" x={AX5} top={250} youG={-12128.1} oppG={-10988.4} />, 'Apart, the one that won’t fit drops its cents as picked.'),
+            ]}</div>
+          </>
+        ) : null}
+        <details style={{ margin: '18px 0 0' }}>
+          <summary><b>Every box the rule touches ({AUDIT.length})</b></summary>
+          <ul className="b-inv__notes">{AUDIT.map(([w, d]) => <li key={w}><b>{w}:</b> {d}</li>)}</ul>
+        </details>
+      </section>
+    );
+  }
+
+  const PAIR = { you: { n: 'stockpile', g: -223.16 }, opp: { n: 'SavvyCondor997', g: -102.54 } };
+  const LONG = { you: { n: 'stockpile', g: -12345.67 }, opp: { n: 'FearlessMongoose999', g: -1102.54 } };
+  const lead = (p) => `${p.opp.n} leads by ${money(p.you.g - p.opp.g).replace(MINUS, '')}`;
+
+  function CallScoreSides({ archived = false, decidedNote }) {
+    const M = (key, cap, layout, p, extra = {}, note) => fig(key, cap, <Matchup layout={layout} you={p.you} opp={p.opp} line={lead(p)} label={cap} {...extra} />, note);
+    return (
+      <section className="b-sec" id="call-score-sides" aria-labelledby="call-score-sides-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Matchup</span>
+          <div>
+            <h2 id="call-score-sides-h">{archived ? 'Decided: both sides of the scoreboard built the same' : 'Your call: both sides of the scoreboard built the same'}</h2>
+            <p className="b-job">The score at the top of Matchup. The name and the score always sit on the same lines on both sides.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>A, crest above the name, on both sides.</b> The name gets the whole half, so long names fit.</li>
+          <li><b>B, crest beside the name, on both sides.</b> Shorter, but a long name gets smaller, then is cut with “…”.</li>
+          <li><b>The totals</b> are one size and follow your answer on the call above (shown keeping the cents).</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> A or B.</>}</li>
+        </ul>
+        <Sub>Today (for reference)</Sub>
+        <div className="b-concepts b-concepts--three">{[M('t', 'Today', 'today', PAIR, {}, 'Your name fits beside your crest, theirs doesn’t, so their side stacks.')]}</div>
+        <Sub>A or B, your game this week</Sub>
+        <div className="b-concepts">{[M('a1', 'A · crest above', 'stack', PAIR), M('b1', 'B · crest beside', 'beside', PAIR, {}, '“SavvyCondor997” is cut to fit beside the crest.')]}</div>
+        <Sub>A or B, the longest name and a 5-digit total</Sub>
+        <div className="b-concepts">{[M('a2', 'A · crest above', 'stack', LONG), M('b2', 'B · crest beside', 'beside', LONG)]}</div>
+        <Sub>The largest text size</Sub>
+        <div className="b-concepts">{[M('a3', 'A · largest text size', 'stack', PAIR, { x: AX5 }, 'The stock rows below aren’t drawn at this size; they follow the number rule above, whichever you pick.'), M('b3', 'B · largest text size', 'beside', PAIR, { x: AX5 }, 'The same: the stock rows follow the number rule above.')]}</div>
+        <Sub>The whole screen grey</Sub>
+        <div className="b-concepts">{[M('a4', 'A · grey', 'stack', PAIR, { grey: true }), M('b4', 'B · grey', 'beside', PAIR, { grey: true })]}</div>
+      </section>
+    );
+  }
+
+  window.KSNumberFit = () => null;
+  window.KSNumberFitArchived = () => <CallNumberFit archived decidedNote={<><b>Decided (2026-12-11):</b> “B”. The cents go when an amount won’t fit; boxes keep their size. He named no other gap, so the 8 pt stands. A (keep the cents, tiles widen) was not picked.</>} />;
+  window.KSScoreSides = () => null;
+  window.KSScoreSidesArchived = () => <CallScoreSides archived decidedNote={<><b>Answered (2026-12-11): neither.</b> He sent ESPN’s Matchup screen: “this is espn look, lets emulate this. badge and score then the longer username below”. Redrawn on #call-score-sides-c.</>} />;
+
+  function CallScoreSidesC({ archived = false, decidedNote }) {
+    const M = (key, cap, p, extra = {}, note) => fig(key, cap, <Matchup layout="espn" you={p.you} opp={p.opp} line={lead(p)} label={cap} cut={archived} {...extra} />, note);
+    const H = (key, cap, extra = {}, note) => fig(key, cap, <Home opt="B" youG={-223.16} oppG={-102.54} label={cap} {...extra} />, note);
+    return (
+      <section className="b-sec" id="call-score-sides-c" aria-labelledby="call-score-sides-c-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Matchup</span>
+          <div>
+            <h2 id="call-score-sides-c-h">{archived ? 'Decided: crest and score, then the name' : 'Your call: crest and score, then the name'}</h2>
+            <p className="b-job">The score at the top of Matchup, the way your ESPN screen does it, in our style.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>Each side:</b> your crest and score on one line (theirs mirrored: score, then crest), and the name under them, across the whole half. The two sides always line up.</li>
+          <li><b>The scores are a size smaller than today</b> so they fit beside the crest. That leaves less room: a score of $1,000 or more shows whole dollars here (your “B”). Two scores that would then look equal keep their cents.</li>
+          {archived ? <li><b>Cut, his words:</b> “Ordered by Wednesday’s close” and “… leads by …” under the card. ESPN’s grey line under the name isn’t added.</li> : <li><b>No new words.</b> “… leads by …” stays under the card. ESPN’s grey line under the name (manager and record) isn’t added.</li>}
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes or no, and the same for Home below.</>}</li>
+        </ul>
+        <Sub>Matchup, your game this week</Sub>
+        <div className="b-concepts">{[M('c1', 'Your game', PAIR), M('c2', 'The longest name, a 5-digit score', LONG, {}, 'Both scores have lost their cents (your “B”): beside the crest, a score of $1,000 or more shows whole dollars.')]}</div>
+        <Sub>A name too long for its side</Sub>
+        <ul className="b-inv__notes">
+          <li><b>A long name gets smaller</b> to fit its side, down to 11 pt. It’s never cut with “…”.</li>
+          <li><b>Only a name of wide capitals can still be too long</b> at 11 pt (20 letters is the most). It goes onto two even lines.</li>
+        </ul>
+        <div className="b-concepts">{[M('n1', 'The longest name, largest text size', LONG, { x: AX5 }, '“FearlessMongoose999” has got smaller to fit its side; the score has lost its cents.'), M('n2', 'A 20-capital name', { you: LONG.you, opp: { n: 'MAMMOTHWOMBATWARLORD', g: LONG.opp.g } }, {}, 'Too wide even at 11 pt, so it splits into two even lines.')]}</div>
+        <Sub>The largest text size · grey</Sub>
+        <div className="b-concepts">{[M('c3', 'Largest text size', PAIR, { x: AX5 }, 'Both scores lose their cents at this size; the stock rows below aren’t drawn and follow the number rule.'), M('c4', 'Grey', PAIR, { grey: true })]}</div>
+        {archived ? null : <>
+        <Sub>Home’s This week card the same way? (yes or no)</Sub>
+        <ul className="b-inv__notes">
+          <li><b>The same split is on Home:</b> “You” beside your crest, “vs SavvyCondor997” on two lines beside theirs. The same layout fixes it: crest and score, then the name.</li>
+          <li><b>One word goes:</b> “vs” (the two sides already read as a game). Nothing is added.</li>
+          <li><b>Names in the score card are never cut</b>, here or on Matchup: they get smaller to fit, the same as there. Lists (Standings, stock names) keep today’s “…”.</li>
+        </ul>
+        <div className="b-concepts">{[H('h0', 'Home today', { espn: false }), H('h1', 'Home, the same layout', { espn: true }), H('h2', 'Home, largest text size', { espn: true, x: AX5, top: 250 }, '“SavvyCondor997” gets smaller to fit, whole. The season tiles grow with the text, so at this size the whole row fits with its cents. Standings below isn’t part of this: its rows follow the number rule and today’s list names.')]}</div>
+        </>}
+      </section>
+    );
+  }
+  window.KSScoreSidesC = () => null;
+  window.KSScoreSidesCArchived = () => <CallScoreSidesC archived decidedNote={<><b>Decided (2026-12-11):</b> “almost, i dont like the "ordered by wednesday closed" or "blank leads by X amount". once again these are instances of trying to overexplain and adding in these small exttra sentences everywhere. no more of that”. The layout is a yes; both lines under the card are cut. Home’s card is its own call.</>} />;
+
+  /** #call-home-thisweek: Home's This week card in Matchup's decided layout, without its "You trail by" line. */
+  function CallHomeThisWeek({ archived = false, decidedNote }) {
+    const H = (key, cap, extra = {}, note) => fig(key, cap, <Home opt="B" youG={-223.16} oppG={-102.54} label={cap} {...extra} />, note);
+    return (
+      <section className="b-sec" id="call-home-thisweek" aria-labelledby="call-home-thisweek-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Home</span>
+          <div>
+            <h2 id="call-home-thisweek-h">{archived ? 'Decided: This week like Matchup' : 'Your call: This week like Matchup'}</h2>
+            <p className="b-job">Home’s This week card, built the way you picked for Matchup.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>Each side:</b> crest and score on one line, the name under it. “vs” goes.</li>
+          <li><b>Cut:</b> “You trail by $120.62”, the same kind of line you cut on Matchup.</li>
+          <li><b>“Ends Fri 9:00 PM GMT” stays for now.</b> It’s on the cut list below with the rest.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes or no.</>}</li>
+        </ul>
+        <div className="b-concepts">{[H('t0', 'Today', { espn: false }), H('t1', 'Like Matchup', { espn: true, noLead: true })]}</div>
+        <Sub>The largest text size · grey</Sub>
+        <div className="b-concepts">{[H('t2', 'Largest text size', { espn: true, noLead: true, x: AX5, top: 250 }, 'Standings below isn’t part of this.'), H('t3', 'Grey', { espn: true, noLead: true, grey: true })]}</div>
+      </section>
+    );
+  }
+  window.KSHomeThisWeek = () => null;
+  window.KSHomeThisWeekArchived = () => <CallHomeThisWeek archived decidedNote={<><b>Withdrawn (2026-12-12), not answered.</b> Folded into the finished screens (#call-lean-screens).</>} />;
+  // The parts the finished-screens board (lean-screens-1212.jsx) draws with.
+  window.KSNF = { Phone, Header, Crest, HalfC, Rows, useFonts, fit, money, tone, tw, sc, fig, AX5, FLOOR, GAP, MINUS, CARD_W, HALF, C, roomC };
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — the CUT LIST (2026-12-11). Giorgio on #call-score-sides-c, verbatim: "almost, i dont like
+// the "ordered by wednesday closed" or "blank leads by X amount". once again these are instances of trying to overexplain
+// and adding in these small exttra sentences everywhere. no more of that".
+// Every small sentence the app shows today, one row each, for ONE yes/no: "cut all of these". Source: a read-only sweep of
+// apps/mobile (main), file:line per row below; "Only here" marks a line whose cut loses something he cannot read elsewhere
+// on that screen or one tap away (code reading, not a device pass). The crops are DRAWN from the code at his size (L),
+// not device stills: no simulator pass was run for this board.
+// Not on the list (kept, each by an earlier ruling of his): the four tiebreak lines (#call-tiebreak-words "A", the
+// Planner recommends KEEP), the Alpaca credit (PRODUCT_RULES "Market-data credit line"), the one reason under a greyed
+// button (12-01 / 12-09: words only when you can't do something), and failure messages (a price that isn't loading, a
+// screen that didn't load). Labels of figures ("today", "season gain"), headings and button labels are not sentences.
+// Code that writes a line no screen shows (leadChangeChyron, COPY.tiebreakLine, COPY.preSeasonChyron) is not listed.
+// BUILD (on a yes): delete each line and the space it held; where a row is marked "Only here", the build note names what
+// goes with it. Update DESIGN_DIRECTION.md (Scoreboard) and design/reviews/w4-gate-checklist.md (Matchup check) to match.
+(function () {
+  const { useEffect, useState } = React;
+  function useFonts() {
+    const [, set] = useState(0);
+    useEffect(() => { let on = true; document.fonts.ready.then(() => on && set(1)); return () => { on = false; }; }, []);
+  }
+
+  // [where, when, the bold thing above it, the line, align, only-here note, file:line]
+  const ROWS = [
+    ['Matchup', 'Matchup › All matchups, every game', 'during a week', '−$223.16   −$102.54', 'SavvyCondor997 leads by $120.62', 'center', null, 'Scoreboard.tsx:151 (gameNight.ts:51)'],
+    ['Matchup', 'Matchup and All matchups, a finished week', 'week over', '+$412.80   +$190.15', 'stockpile won by $222.65', 'center', null, 'outcomeLine.ts:152'],
+    ['Matchup', 'Matchup and All matchups, a finished week', 'a true tie', '+$88.00   +$88.00', 'Dead even', 'center', null, 'outcomeLine.ts:148, 168'],
+    ['Matchup', 'Matchup, a bye week', 'bye', 'stockpile   Bye week', 'Bye week · no result', 'center', null, 'gameCopy.ts:75'],
+    ['Matchup', 'Matchup, a week without stock results', 'rare', '+$412.80   +$190.15', 'Stock-by-stock results aren’t available for this week.', 'center', 'the space under the scores is left empty, with nothing saying why', 'matchupRosterView.ts:173'],
+    ['Matchup', 'Matchup, after a finished week’s banner', 'week over', 'You win Week 6', 'W · 3–1', 'center', null, 'finalBanner.ts:51'],
+    ['Matchup', 'Matchup, before the draft', 'pre-draft', 'Not started yet', 'Your matchups start when the draft is done.', 'center', null, 'matchup.tsx:260'],
+    ['Matchup', 'Matchup and Home, waiting on a playoff round', 'playoffs', 'Semifinals', 'Your opponent is set when the Wild card results post.', 'center', 'why there is no opponent yet', 'homeCopy.ts:261'],
+    ['Home', 'Home › This week (in its own call above)', 'during a week', '−$223.16   −$102.54', 'You trail by $120.62 at Thursday’s close', 'left', null, 'homeCopy.ts:84'],
+    ['Home', 'Home › This week, right of that line', 'during a week', '−$223.16   −$102.54', 'Ends Fri 9:00 PM GMT  ·  Resumes Fri 2:30 PM GMT  ·  Week 5 starts Mon 2:30 PM GMT', 'left', 'when the week ends, when trading resumes, when the next week starts', 'homeCopy.ts:95, 114, 152'],
+    ['Home', 'Home › This week, Friday before results', 'scoring', 'This week', 'Results post a few minutes after Friday’s close.', 'left', 'when results come (Matchup says only “Scoring…”)', 'homeCopy.ts:121'],
+    ['Home', 'Home › This week, before the season', 'pre-season', 'This week', 'Scoring starts Sun 11:00 PM GMT.', 'left', 'when scoring starts', 'homeCopy.ts:161'],
+    ['Home', 'Home and Matchup, before the season', 'pre-season', '$0.00', 'Season starts Mon 2:30 PM GMT', 'left', 'when the season starts (on both screens; cutting both loses it)', 'homeCopy.ts:173'],
+    ['Home', 'Home › top, under your value', 'always', '$54,879.52', '4th of 4 · 0–3 · Week 4 of 11', 'left', '“Week 4 of 11” (place and record are on Standings)', 'calmHome.ts:113'],
+    ['Home', 'Home › top, Portfolio, This week', 'a price missing', '$54,879.52', '2 holdings counted at cost (no live price yet)', 'left', 'why a value is counted at cost', 'plCoverage.ts (homeCopy.ts:392)'],
+    ['Home', 'Home › Standings and League › Standings', 'after Week 1', 'Standings', 'Through Week 3', 'right', null, 'StandingsCard.tsx:106, StandingsTable.tsx:151'],
+    ['Home', 'Home › the card before the draft, and League’s lobby', 'no draft time', 'No draft time yet', 'Set a draft time in League settings.  /  Giorgio F. will set the draft time.', 'left', 'for a member: who sets the time', 'autoStart.ts:216'],
+    ['Home', 'Home › the card before the draft', 'pre-draft', 'Members', '3 joined · 4 needed to draft', 'left', 'how many are needed to draft', 'homeCopy.ts:197'],
+    ['Home', 'Home › waiting for the draft order', 'pre-draft', 'Draft order', '3 of 4 managers', 'left', null, 'homeCopy.ts:210'],
+    ['Home', 'Home › during the draft', 'drafting', 'Your team so far', 'Round 2 of 8 · Pick 3 · you’re up in 4 picks', 'left', 'when your next pick comes', 'homeCopy.ts:219'],
+    ['Home', 'Home › the season’s over', 'season complete', 'You finished 2nd', 'League B · 4–1', 'left', null, 'homeCopy.ts:290'],
+    ['League', 'League › the draft lobby', 'draft time set', 'Draft room opens in 2:14:07', 'The draft starts at 6:00 PM ET.', 'left', null, 'autoStart.ts:474'],
+    ['League', 'League › Schedule, after the last week', 'playoffs set', 'Week 11', 'Then the playoffs: 4 teams · 2 weeks of playoffs · no byes.', 'left', 'the playoff format', 'playoffs.ts:58'],
+    ['Portfolio', 'Portfolio › above the value', 'cash on hand', '$54,879.52', 'Portfolio value · includes cash', 'left', null, 'moneyCopy.ts:23'],
+    ['Portfolio', 'Portfolio › slots', 'equal-stakes leagues', '6 of 8 slots invested', '$5,000 per slot at the draft', 'left', 'the size of a slot', 'moneyCopy.ts:144'],
+    ['Stocks', 'Stocks › search, nothing found', 'no match', 'No stock matches “ZZZ”.', 'Check the ticker, or try the company name.', 'center', null, 'moneyCopy.ts:60'],
+    ['Stocks', 'Stocks › Watching, empty', 'nothing starred', 'Watching', 'Star a stock to watch it here.', 'center', 'how to add a stock (the list would be blank)', 'moneyCopy.ts:168'],
+    ['Portfolio', 'Trade history, empty', 'no trades', 'No trades yet.', 'Your buys, sells and draft picks will show here.', 'center', null, 'moneyCopy.ts:92'],
+    ['Stocks', 'The buy and sell review, above the button', 'every trade', 'Buy 12 AMD · $1,844.40', 'Prices can move before the order fills.', 'center', 'that the price can change before it fills', 'moneyCopy.ts:11'],
+  ];
+
+  function Crop({ ctx, line, align, cut }) {
+    return (
+      <div className="dr dir-a dir-a-light" style={{ width: 300 }}>
+        <div style={{ background: 'var(--c-surface)', borderRadius: 14, boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: '12px 16px', textAlign: align, fontFamily: 'Archivo, system-ui, sans-serif' }}>
+          <div className="dr-num" style={{ fontSize: 17, fontWeight: 800, color: 'var(--c-text)', whiteSpace: 'pre' }}>{ctx}</div>
+          {cut ? <div style={{ height: 6 }} /> : <div style={{ fontSize: 13, color: 'var(--c-text-2)', marginTop: 6, lineHeight: 1.35 }}>{line}</div>}
+        </div>
+      </div>
+    );
+  }
+  const tag = { display: 'inline-block', fontSize: 11, fontWeight: 800, letterSpacing: '0.04em', textTransform: 'uppercase', padding: '2px 6px', borderRadius: 4, boxShadow: 'inset 0 0 0 1.5px currentColor' };
+
+  function CallCutList({ archived = false, decidedNote }) {
+    useFonts();
+    const only = ROWS.filter((r) => r[6]).length;
+    return (
+      <section className="b-sec" id="call-cut-list" aria-labelledby="call-cut-list-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">All</span>
+          <div>
+            <h2 id="call-cut-list-h">{archived ? 'Decided: the small sentences' : 'Your call: cut every small sentence?'}</h2>
+            <p className="b-job">Every small extra line the app shows today, one row each.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>{ROWS.length} lines.</b> Each row: where it shows, the line as drawn on the screen, and when.</li>
+          <li><b>“Only here”</b> marks the {only} lines whose cut loses something you can’t read anywhere else nearby. It says what.</li>
+          <li><b>Not on the list, kept by your earlier calls:</b> the four tiebreak lines (below), the Alpaca credit, the one reason under a greyed button, and messages when something fails.</li>
+          <li><b>The pictures are drawn from the app’s code</b> at your text size, not phone screenshots.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes (cut all of these), or yes except the ones you name.</>}</li>
+        </ul>
+        <div style={{ display: 'grid', gridTemplateColumns: '28px 230px 300px minmax(0, 1fr)', gap: '14px 18px', alignItems: 'center', marginTop: 18 }}>
+          {ROWS.map((r, i) => (
+            <React.Fragment key={i}>
+              <span style={{ fontWeight: 700, color: 'var(--b-ink-2, #555)', fontVariantNumeric: 'tabular-nums' }}>{i + 1}</span>
+              <span><b>{r[1]}</b><br /><span style={{ color: 'var(--b-ink-2, #555)', fontSize: 13 }}>{r[2]}</span></span>
+              <Crop ctx={r[3]} line={r[4]} align={r[5]} />
+              <span style={{ fontSize: 14 }}>{r[6] ? <><span style={tag}>Only here</span> {r[6]}</> : <span style={{ color: 'var(--b-ink-2, #555)' }}>nothing lost</span>}</span>
+            </React.Fragment>
+          ))}
+        </div>
+        <h3 className="b-sub" style={{ marginTop: 34 }}>Kept: the four tiebreak lines (your “A”, 2026-11-19)</h3>
+        <ul className="b-inv__notes">
+          <li><b>We’d keep these.</b> When dollars don’t decide a week, the line says who went through and why. The totals can’t: without it, two equal totals sit under a banner naming a winner.</li>
+          <li>“Paolo M. won the tiebreak, +1.76% to +0.74%” · “Chiara R. won. Sofia F. had no stocks” · “Tied. Luca V. advances as the higher seed” · “No stocks on either side. Chiara R. advances as the higher seed”</li>
+        </ul>
+        <div style={{ display: 'flex', gap: 24, marginTop: 12 }}>
+          <figure style={{ margin: 0 }}><Crop ctx={'Paolo M. wins Week 6\n+$120.00   +$120.00'} line="Paolo M. won the tiebreak, +1.76% to +0.74%" align="center" /><figcaption><b>Kept</b></figcaption></figure>
+          <figure style={{ margin: 0 }}><Crop ctx={'Paolo M. wins Week 6\n+$120.00   +$120.00'} align="center" cut /><figcaption><b>Cut: a winner with equal totals, and no reason</b></figcaption></figure>
+        </div>
+      </section>
+    );
+  }
+  window.KSCutList = () => null;
+  window.KSCutListArchived = () => <CallCutList archived decidedNote={<><b>Withdrawn (2026-12-12), not answered.</b> The default is now “cut”, so there is no list to judge: the finished screens (#call-lean-screens) show each tab without them.</>} />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-screens: the finished screens, without the small lines (2026-12-12) ══════════════
+// Giorgio, on build 18's Home (League B, week final): "this page shows something i repeatedly mention and its tiresome to
+// keep doing so. there are too many extra little phrases and sub headers floating around. like "Your Team", "4th of 4...",
+// "SavvyCondor wins Week 4", "Week 5 starts". I HATE THOSE. I dont want our user having to read so many little lines and the
+// use of these sub headers screams AI slop."
+//
+// THE DEFAULT IS "CUT". A small line or sub header stays only if a person would be stuck or misled without it; a fact that is
+// really needed first moves into something already on the screen. One design, not options. Replaces #call-cut-list and
+// #call-home-thisweek (both withdrawn, unanswered). Tabs land here one at a time: Home first.
+//
+// BUILD (Home, when he says yes):
+// - HomeHero.tsx: the whole metaRow goes ("Your team" and "4th of 4 · 0–4 · Week 4 of 11"). The value sits where it was; the
+//   gain line is unchanged ("season gain", "· +$Z today", "since the close").
+// - ThisWeekCard.tsx: the header row goes (tag, chip, chevron); the body's footer row goes (lead line, end / resume time,
+//   result line, next-week line). The halves become Matchup's: crest + total, then the name on the outer edge, no "vs".
+//   Then the tug bar, 14 pt above and below, its ends on the halves' 12 pt padding (in line with the crest and the names). The card stays one button to Matchup; VoiceOver still
+//   says the week, both totals, who leads or won.
+// - YourSeason.tsx: the title row goes (every tile but this week's already opens League › Schedule).
+// - yourSeason.ts, this week's tile now carries the week's state: live, the dot + "Live"; market closed, the ring + "Closed";
+//   scoring, the ring + "Scoring"; final, the letter + your amount, like every played week. The "never a score" rule ends when
+//   the week is scored; while it runs, the tile still shows no amount. The final amount joins the row's number-fit group.
+//   The strip must open with this week's tile fully in view at every text size, because the tile now says the state.
+// - Playoffs: a playoff tile's label is the round's name in the app's own words ("Wild card", "Semifinals", "Final"), not "Wk 12".
+//   It keeps 12 pt and the 8 pt padding; the TILE widens to fit the word. The round's only other home on Home was the two lines that go.
+// - A week level on dollars and decided on percent: the card shows the two equal totals; this week's tile says W or L.
+// - Before the season: the hero is the value alone ("$0.00 · Season starts …" goes), and the card has no scores and no bar. The week's
+//   opening stands where the bar does ("Mon 2:30 PM GMT", centred, zone named as always). One time, where today there are two lines
+//   with the same moment. If the time can't be read, the card shows the two names only. Reverses his 2026-12-05 "A" wording.
+// - A bye: "No matchup this week" stays (it is the card); "Week N starts …" under it goes with the one he cut.
+// - Out of the playoffs, missed them, a bye to a later round: unchanged (one headline, plus "See the bracket").
+// - APPROVED (Giorgio, 2026-12-12, "yes to home"). The bye, out-of-the-playoffs and undrawn states are on #call-lean-home-more.
+// - NOT drawn, so NOT covered by a yes: "Scoring", an opponent not set yet, a missing price, before and during the draft, season complete.
+// - StandingsCard.tsx: the header goes ("Standings", "Through Week N", chevron). The rows still open each team; the League tab opens the
+//   table. (The caption also read one week behind once a week is scored: standingsThroughWeek.) VoiceOver: the list keeps "Standings".
+// - Space: hero → card → tiles → Standings, 24 pt between each.
+(function () {
+  const N = window.KSNF;
+  const { Phone, Header, Crest, useFonts, fit, money, tone, tw, sc, fig, FLOOR, GAP, MINUS, HALF, C, roomC } = N;
+  const { Icon, ICON } = window.KSKit;
+  // The largest text size, for our own checks: add ?ax5 to the address.
+  const X = /[?&]ax5\b/.test(window.location.search) ? N.AX5 : 1;
+  // ?checks adds grey and dark frames (ours, never his).
+  const CHECKS = /[?&]checks\b/.test(window.location.search);
+  const TOP = Number((window.location.search.match(/[?&]top=(\d+)/) || [])[1] || 0);
+
+  // League B, Week 4 of 11. The final column is his screenshot; the two earlier moments work back from it.
+  const PAST = [[1, 'L', -793.32], [2, 'L', -127.84], [3, 'L', 59.42]];
+  const NEXT = [[5, 'LuckyZebra895'], [6, 'SnappyOtter12'], [7, 'SavvyCondor997']];
+  const THROUGH3 = [['1', 'SavvyCondor997', '3–0', -607.2], ['2', 'LuckyZebra895', '2–1', -622.82], ['3', 'SnappyOtter12', '1–2', -818.4], ['4', 'stockpile', '0–3', -861.74]];
+  const THROUGH4 = [['1', 'SavvyCondor997', '4–0', -738.53], ['2', 'LuckyZebra895', '3–1', -730.35], ['3', 'SnappyOtter12', '1–3', -964.15], ['4', 'stockpile', '0–4', -1207.42]];
+  const WEEK = {
+    live: { time: '4:38', value: '$4,892.04', season: -1074.14, pct: '17.90', today: -41.06, you: -212.4, opp: -88.15, chip: 'Live', rows: THROUGH3, rec: '0–3',
+      lines: [['You trail by ', '$124.25', ''], 'Ends Fri 9:00 PM GMT'] },
+    closed: { time: '10:12', value: '$4,878.90', season: -1087.28, pct: '18.12', today: -54.2, you: -225.54, opp: -96.72, chip: 'Market closed', rows: THROUGH3, rec: '0–3',
+      lines: [['You trail by ', '$128.82', ' at Wednesday’s close'], 'Resumes Thu 2:30 PM GMT'] },
+    final: { time: '11:31', value: '$4,758.76', season: -1207.42, pct: '20.12', today: null, you: -345.68, opp: -131.33, chip: 'Final', rows: THROUGH4, rec: '0–4',
+      lines: [['SavvyCondor997 wins Week 4', '', ''], 'Week 5 starts Mon 2:30 PM GMT'] },
+  };
+
+  // The playoffs: 4 of 4 teams in, you are 3rd and play the 2nd seed.
+  const R11 = [['1', 'SavvyCondor997', '9–2', 412.6], ['2', 'LuckyZebra895', '6–5', -220.1], ['3', 'stockpile', '4–7', -1102.33], ['4', 'SnappyOtter12', '3–8', -1240.4]];
+  WEEK.playoff = { time: '4:38', value: '$4,961.87', season: -1102.33, pct: '18.37', today: 18.44, you: 64.2, opp: 21.75, chip: 'Live', rows: R11, rec: '4–7', tag: 'Semifinals', opponent: 'LuckyZebra895',
+    meta: '3rd of 4 · 4–7 · Semifinals', through: 11, past: [[8, 'W', 42.1], [9, 'L', -118.6], [10, 'W', 96.35], [11, 'W', 23.4]], cur: 12, next: [],
+    lines: [['You lead by ', '$42.45', ''], 'Ends Fri 9:00 PM GMT'] };
+  WEEK.level = { ...WEEK.final, opp: -345.68, rows: [['1', 'SavvyCondor997', '4–0', -952.88]].concat(THROUGH4.slice(1)).sort((a, b) => Number(a[0]) - Number(b[0])) };
+  WEEK.pre = { time: '11:31', value: '$6,000.00', pre: true, chip: 'Pre-season', tag: 'Week 1', meta: 'Week 1 of 11 · 0–0', opponent: 'SavvyCondor997', start: 'Mon 2:30 PM GMT' };
+
+  const card = { borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', overflow: 'hidden', marginBottom: 24 };
+  const num = (px, extra) => ({ fontSize: px, fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.15, ...extra });
+
+  function Gain({ w }) {
+    if (w.pre) return <div style={{ fontSize: 15, marginBottom: 24 }}><b className="dr-num" style={{ color: 'var(--c-text-2)' }}>$0.00</b> <span style={{ color: 'var(--c-text-2)' }}>· Season starts {w.start}</span></div>;
+    return (
+      <div style={{ fontSize: sc(15, X, 1.3), marginBottom: 24, display: 'flex', flexWrap: 'wrap', columnGap: 4 }}>
+        <b className="dr-num" style={{ color: tone(w.season) }}>{money(w.season)} ({MINUS}{w.pct}%)</b>
+        <span style={{ color: 'var(--c-text-2)' }}>season gain{w.today !== null ? ' ·' : ''}</span>
+        {w.today !== null ? <span><b className="dr-num" style={{ color: tone(w.today) }}>{money(w.today)}</b> <span style={{ color: 'var(--c-text-2)' }}>today</span></span> : null}
+      </div>
+    );
+  }
+  const Bar = ({ w }) => <div style={{ height: 6, borderRadius: 3, background: 'var(--c-opp)', overflow: 'hidden' }}><div style={{ width: `${(100 * (w.you < 0 ? w.opp : w.you)) / (w.opp + w.you)}%`, height: '100%', background: 'var(--c-you)' }} /></div>;
+
+  // Build 18's card, as on his phone.
+  function CardToday({ w }) {
+    const live = w.chip === 'Live';
+    return (
+      <div style={{ ...card, marginBottom: 28 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '16px 16px 12px' }}>
+          <span className="dr-tag" style={{ color: 'var(--c-accent)', fontSize: 12 }}>{w.tag || 'This week'}</span>
+          <span style={{ flex: 1 }} />
+          <span className="dr-tag" style={{ color: live ? 'var(--c-live-text)' : 'var(--c-text)', background: live ? 'var(--c-accent-tint)' : 'var(--c-inset)', padding: '6px 12px', borderRadius: 16, fontSize: 12 }}>{live ? '● ' : ''}{w.chip}</span>
+          <Icon d={ICON.right} size={18} width={2} />
+        </div>
+        <div style={{ display: 'flex' }}>
+          <div style={{ flex: 1, minWidth: 0, background: 'var(--c-you-tint)', padding: '12px 12px 14px 16px', display: 'grid', gap: 10, justifyItems: 'start' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Crest size={24} you /><b style={{ fontSize: 14, fontWeight: 600 }}>You</b></span>
+            <span className="dr-num" style={num(28, w.pre ? { color: 'var(--c-text-2)' } : null)}>{w.msg ? <span style={{ display: 'block', width: 110, height: 28, borderRadius: 8, background: 'var(--c-inset)' }} /> : w.pre ? '$0.00' : money(w.you)}</span>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, padding: '12px 16px 14px 12px', display: 'grid', gap: 10, justifyItems: 'end' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ textAlign: 'right', fontSize: 14, color: 'var(--c-text-2)', lineHeight: 1.25 }}>vs<br />{w.opponent || 'SavvyCondor997'}</span><Crest size={24} /></span>
+            <span className="dr-num" style={num(28, w.pre ? { color: 'var(--c-text-2)' } : null)}>{w.msg ? <span style={{ display: 'block', width: 110, height: 28, borderRadius: 8, background: 'var(--c-inset)' }} /> : w.pre ? '$0.00' : money(w.opp)}</span>
+          </div>
+        </div>
+        {w.pre || w.msg ? <div style={{ padding: '12px 16px 16px', fontSize: 13, color: 'var(--c-text-2)' }}>{w.msg || `Scoring starts ${w.start}.`}</div> : <div style={{ padding: '12px 16px 16px' }}>
+          <Bar w={w} />
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '4px 12px', marginTop: 10, fontSize: 13 }}>
+            <span>{w.lines[0][0]}<b>{w.lines[0][1]}</b>{w.lines[0][2]}</span><span style={{ color: 'var(--c-text-2)' }}>{w.lines[1]}</span>
+          </div>
+          {w.note ? <div style={{ marginTop: 6, fontSize: 13, color: 'var(--c-text-2)' }}>You: 1 holding counted at cost (no live price yet)</div> : null}
+        </div>}
+      </div>
+    );
+  }
+
+  // The finished card: Matchup's two halves and the bar. No words but the two names.
+  function CardClean({ w }) {
+    const f = w.pre || w.msg ? { texts: [null, null] } : fit([w.you, w.opp], roomC, 28 * Math.min(X, 1.2), 800, 'B');
+    const half = (name, text, you) => {
+      const inner = HALF - 2 * C.pad;
+      const base = 15 * Math.min(X, 1.3);
+      const wt = you ? 700 : 600;
+      const px = Math.max(FLOOR, Math.min(base, (base * inner) / tw(name, base, wt)));
+      return (
+        <div style={{ flex: 1, minWidth: 0, padding: `16px ${C.pad}px 14px`, display: 'grid', gap: 8, alignContent: 'start', justifyItems: you ? 'start' : 'end', background: you ? 'var(--c-you-tint)' : 'transparent' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexDirection: you ? 'row' : 'row-reverse' }}>{!you && w.tbd ? <span style={{ width: 32, height: 32, margin: 4, borderRadius: 16, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)' }} /> : <Crest size={C.crest} you={you} />}{text === null ? (w.skel ? <span style={{ width: 104, height: 26, borderRadius: 8, background: you ? 'color-mix(in srgb, var(--c-you) 18%, transparent)' : 'var(--c-inset)' }} /> : null) : <span className="dr-num" style={num(f.size)}>{text}</span>}</div>
+          <span style={{ fontSize: px, fontWeight: wt, whiteSpace: 'nowrap', lineHeight: 1.25 }}>{name}</span>
+        </div>
+      );
+    };
+    return (
+      <div style={card}>
+        <div style={{ display: 'flex' }}>{half('You', f.texts[0], true)}{half(w.opponent || 'SavvyCondor997', f.texts[1], false)}</div>
+        {w.pre ? <div style={{ padding: '12px', textAlign: 'center', fontSize: sc(17, X, 1.6), fontWeight: 700, boxShadow: 'inset 0 1px 0 var(--d-rim)' }}>{w.start}</div> : w.msg ? null : <div style={{ padding: `14px ${C.pad}px` }}><Bar w={w} /></div>}
+      </div>
+    );
+  }
+
+  function Tiles({ w, clean }) {
+    const past = w.past || PAST; const next = w.next || NEXT; const cur = w.cur || 4; const round = clean ? (w.round || (w.tag === 'Semifinals' ? w.tag : null)) : null; const tt = w.tile;
+    const k = Math.min(Math.max(X, 1), 2.1);
+    const small = sc(12, X, 1.4);
+    const isFinal = w.chip === 'Final';
+    const live = w.chip === 'Live';
+    const width = (clean ? 72 : 54) * k;
+    const pad = clean ? GAP : 2;
+    const amounts = past.map((p) => p[2]).concat(clean && isFinal ? [w.you] : []);
+    const f = fit(amounts, width - 2 * pad, small, 700, 'B');
+    const amt = (v, i) => <span className="dr-num" style={{ fontSize: f.size, fontWeight: 700, color: tone(v), whiteSpace: 'nowrap' }}>{f.texts[i]}</span>;
+    const letter = (l) => <b style={{ fontSize: sc(22, X, 2), lineHeight: 1.15, fontWeight: 800 }}>{l}</b>;
+    const tile = (key, wk, mid, bottom, kind, lab0) => { const lab = clean ? lab0 || (kind === 'this' ? round : null) : null; return (
+      <div key={key} style={{ flex: `0 0 ${lab ? Math.max(width, Math.ceil(tw(lab, small, 400)) + 2 * GAP + 2) : width}px`, minHeight: 76 * k, boxSizing: 'border-box', borderRadius: 12, padding: `4px ${pad}px`, display: 'grid', justifyItems: 'center', alignContent: 'space-between',
+        background: kind === 'this' ? 'var(--c-you-tint)' : kind === 'next' ? 'transparent' : 'var(--c-surface)', boxShadow: kind === 'this' ? 'inset 0 0 0 1.5px var(--c-you)' : 'inset 0 0 0 1px var(--d-rim)' }}>
+        <span style={{ fontSize: small, color: 'var(--c-text-2)', whiteSpace: 'nowrap' }}>{lab || `Wk ${wk}`}</span>{mid}{bottom}
+      </div>
+    ); };
+    const dot = { width: 9 * Math.min(X, 2), height: 9 * Math.min(X, 2), borderRadius: '50%', boxSizing: 'border-box' };
+    const word = (s, c) => <span style={{ fontSize: small, fontWeight: 600, color: c, whiteSpace: 'nowrap' }}>{s}</span>;
+    const mid = tt ? (tt.mid === 'ring' ? <span style={{ ...dot, border: '1.5px solid var(--c-text-2)' }} /> : <b style={{ fontSize: sc(17, X, 2), fontWeight: 800 }}>{tt.mid}</b>) : isFinal ? letter('L') : <span style={{ ...dot, ...(live ? { background: 'var(--c-live)' } : { border: '1.5px solid var(--c-text-2)' }) }} />;
+    const bottom = tt ? <span style={{ fontSize: small, fontWeight: 600, color: 'var(--c-text-2)' }}>{(clean && tt.word) || '\u00A0'}</span> : isFinal ? (clean ? amt(w.you, past.length) : <span style={{ fontSize: small }}>&nbsp;</span>)
+      : live ? word('Live', 'var(--c-live-text)') : clean ? word('Closed', 'var(--c-text-2)') : <span style={{ fontSize: small }}>&nbsp;</span>;
+    // #call-lean-home-more only (w.open): the strip opens with the tile that says the state in view, at every text size.
+    const wide = (lab) => (clean && lab ? Math.max(width, Math.ceil(tw(lab, small, 400)) + 2 * GAP + 2) : width);
+    const upTo = past.map((p) => wide(p[3])).concat(w.noThis ? [] : [wide(round)]);
+    const openAt = -Math.max(0, upTo.reduce((a, b) => a + b + 6, 0) - 6 + (w.noThis ? 0 : 20) - 362);
+    return (
+      <div style={{ marginBottom: clean ? 24 : 28 }}>
+        {clean ? null : <div style={{ display: 'flex', alignItems: 'center', marginBottom: 12 }}><b style={{ fontSize: 17, fontWeight: 800, flex: 1 }}>Your season</b><Icon d={ICON.right} size={18} width={2} /></div>}
+        <div style={{ display: 'flex', gap: 6, width: 1200, marginLeft: w.open ? openAt : clean && w.past ? -(width + 6 + 14) : 0 }}>
+          {past.map(([wk, r, g, lab], i) => tile(wk, wk, letter(r), amt(g, i), 'past', lab))}
+          {w.noThis ? null : tile(cur, cur, mid, bottom, 'this')}
+          {next.map(([wk, n]) => tile(wk, wk, <Crest size={22 * k} />, <span style={{ fontSize: small, color: 'var(--c-text-2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{n}</span>, 'next'))}
+        </div>
+      </div>
+    );
+  }
+
+  function Standings({ w, clean }) {
+    const big = X > 1.3;
+    return (
+      <div style={{ ...card, padding: clean ? '8px 8px 6px' : '16px 8px 8px', marginBottom: 24 }}>
+        {clean ? null : <div style={{ display: 'flex', alignItems: 'center', padding: '0 12px', marginBottom: 8 }}>
+          <b style={{ fontSize: 17, fontWeight: 800, flex: 1 }}>Standings</b>
+          <span style={{ color: 'var(--c-text-2)', fontSize: 13, marginRight: 8 }}>Through Week {w.through || 3}</span>
+          <Icon d={ICON.right} size={18} width={2} />
+        </div>}
+        {w.rows.map(([r, n, rec, g]) => {
+          const me = n === 'stockpile';
+          const name = <span style={{ flex: 1, minWidth: 0, fontSize: sc(15, X, 1.6), fontWeight: me ? 700 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{n}</span>;
+          const nums = <><span style={{ color: 'var(--c-text-2)', fontSize: sc(14, X, 1.6) }}>{rec}</span><b className="dr-num" style={{ color: tone(g), fontSize: sc(15, X, 1.6), fontWeight: 800 }}>{money(g)}</b></>;
+          return (
+            <div key={r} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, padding: big ? '8px 12px' : '0 12px', marginBottom: 2, borderRadius: 10, background: me ? 'var(--c-you-tint)' : 'transparent', boxShadow: me ? 'inset 0 0 0 1.5px var(--c-you)' : 'none' }}>
+              <b style={{ width: sc(16, X, 1.3), fontSize: sc(17, X, 1.3) }}>{r}</b>{me ? <window.KSShield tone="violet" sym="candle" part="plain" size={22} /> : <span style={{ marginLeft: -4, marginRight: -4, display: 'grid' }}><Crest size={22} /></span>}
+              {big ? <span style={{ flex: 1, minWidth: 0, display: 'grid', gap: 2 }}>{name}<span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>{nums}</span></span> : <>{name}{nums}</>}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function Home({ at, clean, grey, t, label }) {
+    useFonts();
+    const w = WEEK[at];
+    return (
+      <Phone t={t} grey={grey} tab="Home" time={w.time} top={TOP} label={label}>
+        <Header x={X} />
+        {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'var(--c-text-2)' }}><span>Your team</span><span>{w.meta || `4th of 4 · ${w.rec} · Week 4 of 11`}</span></div>}
+        <div className="dr-num" style={{ fontSize: sc(46, X, 1.2), lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.01em', margin: clean ? `0 0 ${w.pre ? 20 : 4}px` : '4px 0 6px' }}>{w.value}</div>
+        {clean && w.pre ? null : <Gain w={w} />}
+        {clean ? <CardClean w={w} /> : <CardToday w={w} />}
+        {w.pre ? null : <><Tiles w={w} clean={clean} /><Standings w={w} clean={clean} /></>}
+      </Phone>
+    );
+  }
+
+  const Kept = ({ rows }) => (
+    <div style={{ marginTop: 14, maxWidth: 820 }}>
+      <b>Small words still on the clean one, and why</b>
+      <ul className="b-inv__notes" style={{ marginTop: 6 }}>{rows.map(([k, why]) => <li key={k}><b>{k}:</b> {why}</li>)}</ul>
+    </div>
+  );
+  const pair = (at, title, rows) => (
+    <React.Fragment key={at}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[
+        fig(`${at}-0`, 'Today', <Home at={at} label={`Home today, ${title}`} />),
+        fig(`${at}-1`, 'Clean', <Home at={at} clean label={`Home cleaned, ${title}`} />),
+      ]}</div>
+      <Kept rows={rows} />
+    </React.Fragment>
+  );
+
+  function CallLean({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-lean-screens" aria-labelledby="call-lean-screens-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Home</span>
+          <div>
+            <h2 id="call-lean-screens-h">{archived ? 'Decided: Home without the small lines' : 'Your call: Home without the small lines'}</h2>
+            <p className="b-job">Every small line and sub header is gone unless you’d be lost without it. That includes three titles: “This week”, “Your season” (you approved it on November 3) and “Standings”.</p>
+          </div>
+        </header>
+        {archived ? <ul className="b-inv__notes"><li>{decidedNote}</li></ul> : null}
+        {pair('final', 'The week is over (your screenshot)', [
+          ['“season gain”', 'a red number right under your team’s value looks like today’s loss.'],
+          ['“Wk 4”', 'says which week each box is. Week 4 now shows its amount like the others.'],
+          ['Not on Home any more', 'when the next week opens, and how many weeks the season has (League › Schedule lists them all).'],
+        ])}
+        {pair('live', 'During the week', [
+          ['“season gain”, “today”', 'two amounts side by side; the words tell them apart.'],
+          ['“Wk 4”, “Live”', 'which week it is, and that the scores are still moving.'],
+        ])}
+        {pair('closed', 'Midweek, market closed', [
+          ['“season gain”, “today”', 'the same two amounts.'],
+          ['“Wk 4”, “Closed”', 'why the scores aren’t moving. “Closed” is a new word; it replaces “Market closed”.'],
+        ])}
+        {pair('playoff', 'In the playoffs', [
+          ['“Semifinals”', 'which round you’re in. It takes the place of “Wk 12” on this week’s box.'],
+        ])}
+        {pair('level', 'The dollars are level and the percent decides', [
+          ['The L on this week’s box', 'the only place on Home that says who won.'],
+        ])}
+        {pair('pre', 'Before the season', [
+          ['“Mon 2:30 PM GMT”', 'when your first week starts. Today two lines say it; you chose one of them on December 5 (“Scoring starts…”).'],
+        ])}
+        {CHECKS ? <div className="b-concepts">{[
+          fig('g', 'Check grey live', <Home at="live" clean grey label="Home cleaned, grey" />),
+          fig('gf', 'Check grey closed', <Home at="closed" clean grey label="Home cleaned, closed, grey" />),
+          fig('gp', 'Check grey playoffs', <Home at="playoff" clean grey label="grey" />), fig('dp', 'Check dark pre', <Home at="pre" clean t="dark" label="dark" />),
+          fig('d', 'Check dark final', <Home at="final" clean t="dark" label="Home cleaned, dark" />)]}</div> : null}
+        {archived ? null : <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>}
+      </section>
+    );
+  }
+  window.KSLeanScreensArchived = () => <CallLean archived decidedNote={<><b>Decided (2026-12-12):</b> “yes to home”. Build follows the BUILD block in lean-screens-1212.jsx. The states not drawn here are on #call-lean-home-more.</>} />;
+  // The parts, for #call-lean-home-more.
+  window.KSLH = { X, CHECKS, TOP, WEEK, THROUGH3, THROUGH4, NEXT, PAST, R11, card, num, Gain, CardToday, CardClean, Tiles, Standings, Kept };
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-matchup: Matchup without the small lines (2026-12-12) ══════════════
+// The second tab of the finished screens (#call-lean-screens has his words and the rule: the default is "cut"). During a week
+// My matchup is already his 12-11 pick (crest + score, name below, nothing under the card), so it isn't drawn again.
+//
+// APPROVED (Giorgio, 2026-12-12): "i liked the cleaned up version presented".
+// BUILD:
+// - FinalBanner.tsx goes ("{name} wins Week N", "L · 0–4"), and Scoreboard's line goes everywhere ("{name} won by $X",
+//   "{name} leads by $X", "Dead even"). Both are still said by VoiceOver.
+// - A finished game carries its result on the card: a W / L / T badge beside each name (yours after the name, theirs before
+//   it). 11/800, 8 pt left and right, 20 pt tall, radius 6. The winner's badge is filled (your blue when you won: his
+//   "stays blue" of 2026-11-20, pick 1; `text` ink otherwise); the loser's and a tie's are a 1.5 pt outline. Fill, not only
+//   colour, so it reads in grey. The result comes from the one decider (lib/game/weekResult), never from the two totals.
+// - The once-only reveal (G3) plays on the badges: they rise in where the band did. Reduce Motion: simply there.
+// - The name's room is the half less 24, less the badge and its 8 pt gap; then the same name rule (11 pt, two even lines).
+// - KEPT: the four tiebreak lines (2026-11-19, "A"), only when dollars didn't decide the week:
+//     "{winner} won the tiebreak, +1.76% to +0.74%"
+//     "{winner} won. {loser} had no stocks"
+//     "Tied. {winner} advances as the higher seed" (playoffs)
+//     "No stocks on either side. {winner} advances as the higher seed" (playoffs)
+// - KEPT: the "i" in the header, and page 1 of what it opens. Once Home is built that page is the only place the app gives the
+//   week's hours ("Your week runs Mon 2:30 PM to Fri 9:00 PM GMT. Best performance wins."), so neither may go.
+// - The states not drawn here (bye, pre-season, scoring, a missing price) are on #call-lean-matchup-more, and so are the only
+//   playoff words this board leaves out, the ones My matchup shows when there is no game to draw: "Your opponent is set when the
+//   {round} results post.", "Bye to the {round}" / "Bye this round", "Out in the {round}" / "Out of the playoffs", and
+//   "You didn't make the playoffs." A playoff game that is live or finished follows this board, two tiebreak lines included.
+(function () {
+  const { Phone, Header, Crest, useFonts, fit, money, tone, tw, sc, fig, FLOOR, MINUS, HALF, C, roomC } = window.KSNF;
+  const X = /[?&]ax5\b/.test(window.location.search) ? window.KSNF.AX5 : 1;
+  const CHECKS = /[?&]checks\b/.test(window.location.search);
+
+  const T1 = [['TEM', 'Tempus AI'], ['NFLX', 'Netflix'], ['AMZN', 'Amazon.com'], ['ORCL', 'Oracle'], ['MS', 'Morgan St…'], ['KEP', 'Korea Ele…']];
+  const T2 = [['NKE', 'Nike'], ['PKX', 'POSCO'], ['TSM', 'Taiwan Se…'], ['AVAL', 'Grupo Aval'], ['BABA', 'Alibaba'], ['MUFG', 'Mitsubishi…']];
+  // Each column adds up to the total above it.
+  const LOST = [[-162.49, -11.95, -71.21, -5.2], [-98.3, -7.1, 55.18, 5.46], [-41.66, -3.56, -37.43, -4.31], [-37.96, -3.02, -33.63, -4.44], [-23.51, -2.62, -22.6, -1.9], [18.24, 2.1, -21.64, -2.34]];
+  const WON = [[141.66, 10.4, 55.18, 5.46], [88.24, 6.95, 37.43, 4.31], [62.49, 5.1, 33.63, 4.44], [58.94, 4.7, 22.6, 1.9], [37.96, 3.02, 21.64, 2.34], [23.51, 2.62, 19.67, 1.75]];
+
+  function Badge({ r, you }) {
+    const win = r === 'W';
+    return <b style={{ flex: '0 0 auto', fontSize: sc(11, X, 1.4), fontWeight: 800, lineHeight: 1, padding: '4.5px 8px', borderRadius: 6, boxSizing: 'border-box',
+      color: win ? 'var(--c-bg)' : 'var(--c-text)', background: win ? (you ? 'var(--c-you)' : 'var(--c-text)') : 'transparent', boxShadow: win ? 'none' : 'inset 0 0 0 1.5px var(--c-text-2)' }}>{r}</b>;
+  }
+  // One half: crest + total, then the name (and, once the week is over, its badge).
+  function Half({ team, you, size, text, mirror, compact }) {
+    const inner = HALF - 2 * C.pad;
+    const bpx = sc(11, X, 1.4);
+    const room = inner - (team.r ? tw(team.r, bpx, 800) + 16 + 8 : 0);
+    const base = (compact ? 14 : 15) * Math.min(X, 1.3);
+    const wt = you ? 700 : 600;
+    const px = Math.max(FLOOR, Math.min(base, (base * room) / tw(team.n, base, wt)));
+    const split = tw(team.n, px, wt) > room;
+    const h = Math.ceil(team.n.length / 2);
+    const dir = mirror ? 'row-reverse' : 'row';
+    return (
+      <div style={{ flex: 1, minWidth: 0, padding: `${compact ? 12 : 16}px ${C.pad}px`, display: 'grid', gap: compact ? 8 : 10, alignContent: 'start', justifyItems: mirror ? 'end' : 'start', background: you ? 'var(--c-you-tint)' : 'transparent' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexDirection: dir }}><Crest size={compact ? 24 : C.crest} you={you} /><span className="dr-num" style={{ fontSize: size, fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.1 }}>{text}</span></div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexDirection: dir, minHeight: 20 }}>
+          <span style={{ fontSize: px, fontWeight: wt, whiteSpace: 'nowrap', lineHeight: 1.25, textAlign: mirror ? 'right' : 'left' }}>{split ? <>{team.n.slice(0, h)}<br />{team.n.slice(h)}</> : team.n}</span>
+          {team.r ? <Badge r={team.r} you={you} /> : null}
+        </div>
+      </div>
+    );
+  }
+  // A list of games is one number group: one size, cents all or none.
+  function Games({ games, compact, clean }) {
+    const f = fit(games.flatMap(([a, b]) => [a.g, b.g]), compact ? roomC + 8 : roomC, (compact ? 24 : 28) * Math.min(X, 1.2), 800, 'B');
+    return games.map(([a, b, line, mine], i) => (
+      <div key={i} style={{ marginBottom: clean ? 12 : 16 }}>
+        <div style={{ display: 'flex', borderRadius: 14, overflow: 'hidden', background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)' }}>
+          <Half team={clean ? a : { ...a, r: null }} you={mine} size={f.size} text={f.texts[2 * i]} compact={compact} />
+          <Half team={clean ? b : { ...b, r: null }} size={f.size} text={f.texts[2 * i + 1]} mirror compact={compact} />
+        </div>
+        {clean ? null : <div style={{ textAlign: 'center', color: 'var(--c-text-2)', fontSize: 14, marginTop: 12 }}>{line}</div>}
+      </div>
+    ));
+  }
+  function StockRows({ rows }) {
+    const cell = (tk, nm, g, p, you) => {
+      const who = <span key="w" style={{ flex: 1, minWidth: 0, textAlign: you ? 'left' : 'right' }}><b style={{ fontSize: sc(17, X, 1.3), display: 'block' }}>{tk}</b><span style={{ fontSize: sc(13, X, 1.3), color: 'var(--c-text-2)', whiteSpace: 'nowrap', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nm}</span></span>;
+      const val = <span key="v" style={{ textAlign: you ? 'right' : 'left' }}><b className="dr-num" style={{ display: 'block', color: tone(g), fontSize: sc(16, X, 1.2), fontWeight: 800, whiteSpace: 'nowrap' }}>{money(g, X === 1)}</b><span className="dr-num" style={{ color: tone(g), fontSize: sc(13, X, 1.3), fontWeight: 700 }}>{p > 0 ? '+' : MINUS}{Math.abs(p).toFixed(2)}%</span></span>;
+      return <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, padding: you ? '12px 12px 12px 20px' : '12px 20px 12px 12px', background: you ? 'var(--c-you-tint)' : 'transparent', borderRadius: you ? '0 12px 12px 0' : 0 }}>{you ? [who, val] : [val, who]}</div>;
+    };
+    return rows.map(([g1, p1, g2, p2], i) => <div key={i} style={{ display: 'flex', margin: '0 -20px 8px' }}>{cell(T1[i][0], T1[i][1], g1, p1, true)}{cell(T2[i][0], T2[i][1], g2, p2, false)}</div>);
+  }
+  const Band = ({ won, text, rec }) => <div style={{ display: 'flex', justifyContent: 'space-between', padding: '12px 14px', borderRadius: 10, marginBottom: 16, fontSize: 14, fontWeight: 800, color: won ? 'var(--c-bg)' : 'var(--c-text)', background: won ? 'var(--c-you)' : 'var(--c-inset)' }}><span>{text}</span><span>{rec}</span></div>;
+
+  const me = 'stockpile';
+  const MINE = {
+    lost: { band: { won: false, text: 'SavvyCondor997 wins Week 4', rec: 'L · 0–4' }, game: [{ n: me, g: -345.68, r: 'L' }, { n: 'SavvyCondor997', g: -131.33, r: 'W' }, 'SavvyCondor997 won by $214.35', true], rows: LOST },
+    won: { band: { won: true, text: 'stockpile wins Week 5', rec: 'W · 1–4' }, game: [{ n: me, g: 412.8, r: 'W' }, { n: 'LuckyZebra895', g: 190.15, r: 'L' }, 'stockpile won by $222.65', true], rows: WON },
+  };
+  const ALL = {
+    live: [[{ n: me, g: -212.4 }, { n: 'SavvyCondor997', g: -88.15 }, 'SavvyCondor997 leads by $124.25', true], [{ n: 'LuckyZebra895', g: -64.1 }, { n: 'SnappyOtter12', g: -102.73 }, 'LuckyZebra895 leads by $38.63']],
+    final: [[{ n: me, g: -345.68, r: 'L' }, { n: 'SavvyCondor997', g: -131.33, r: 'W' }, 'SavvyCondor997 won by $214.35', true], [{ n: 'LuckyZebra895', g: -107.53, r: 'W' }, { n: 'SnappyOtter12', g: -145.75, r: 'L' }, 'LuckyZebra895 won by $38.22']],
+  };
+  function Screen({ at, all, clean, t, grey, time, label }) {
+    useFonts();
+    const seg = (on, s) => <span style={{ textAlign: 'center', padding: 8, borderRadius: 10, background: on ? 'var(--c-surface)' : 'transparent', fontWeight: on ? 600 : 400, color: on ? 'var(--c-text)' : 'var(--c-text-2)' }}>{s}</span>;
+    const m = MINE[at];
+    return (
+      <Phone t={t} grey={grey} tab="Matchup" time={time} label={label}>
+        <Header x={X} info />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 12, background: 'var(--c-inset)', marginBottom: 16, fontSize: sc(15, X, 1.3) }}>{seg(!all, 'My matchup')}{seg(all, 'All matchups')}</div>
+        {all ? <Games games={ALL[at]} compact clean={clean} /> : <>{clean ? null : <Band {...m.band} />}<Games games={[m.game]} clean={clean} /><div style={{ height: 4 }} /><StockRows rows={m.rows} /></>}
+      </Phone>
+    );
+  }
+
+  const Kept = ({ rows }) => <div style={{ marginTop: 14, maxWidth: 820 }}><b>Small words still on the clean one, and why</b><ul className="b-inv__notes" style={{ marginTop: 6 }}>{rows.map(([k, why]) => <li key={k}><b>{k}:</b> {why}</li>)}</ul></div>;
+  const pair = (key, title, props, rows) => (
+    <React.Fragment key={key}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[fig(`${key}0`, 'Today', <Screen {...props} label={`Matchup today, ${title}`} />), fig(`${key}1`, 'Clean', <Screen {...props} clean label={`Matchup cleaned, ${title}`} />)]}</div>
+      <Kept rows={rows} />
+    </React.Fragment>
+  );
+  const CO = ['Company names', 'a ticker like PKX doesn’t say what it is.'];
+  // The parts, for #call-lean-matchup-more.
+  window.KSLM = { Games };
+  const Board = ({ archived }) => (
+    <section className="b-sec" id="call-lean-matchup" aria-labelledby="call-lean-matchup-h">
+      <header className="b-sec__head">
+        <span className="b-sec__n b-sec__n--code">Matchup</span>
+        <div>
+          <h2 id="call-lean-matchup-h">Your call: Matchup without the small lines</h2>
+          <p className="b-job">A finished game shows W or L by each name. During the week, My matchup stays as you picked it.</p>
+        </div>
+      </header>
+      {pair('lost', 'The week is over, you lost', { at: 'lost', time: '11:31' }, [['W and L', 'who won; they replace both sentences.'], CO])}
+      {pair('won', 'The week is over, you won', { at: 'won', time: '11:31' }, [['W and L', 'your W keeps the blue you picked for a win.'], CO])}
+      {pair('alllive', 'All matchups, during the week', { at: 'live', all: true, time: '4:38' }, [['None', 'just names and scores.']])}
+      {pair('allfinal', 'All matchups, the week is over', { at: 'final', all: true, time: '11:31' }, [['W and L', 'who won each game.'], ['The tiebreak line (not in this picture)', 'only when two scores tie, to say why one side won.']])}
+      {CHECKS ? <div className="b-concepts">{[fig('g', 'Check grey won', <Screen at="won" clean grey time="11:31" label="grey" />), fig('d', 'Check dark won', <Screen at="won" clean t="dark" time="11:31" label="dark" />), fig('ga', 'Check grey all', <Screen at="final" all clean grey time="11:31" label="grey all" />)]}</div> : null}
+      <p style={{ marginTop: 18 }}>{archived ? <><b>Decided (2026-12-12):</b> “i liked the cleaned up version presented”. Build follows the BUILD block in lean-matchup-1212.jsx.</> : <><b>Answer with:</b> yes, or name what to change.</>}</p>
+    </section>
+  );
+  window.KSLeanMatchupArchived = () => <Board archived />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-league, #call-lean-portfolio, #call-lean-stocks (2026-12-12) ══════════════
+// The last three tabs of the finished screens (#call-lean-screens has his words; the default is "cut").
+//
+// BUILD, League (when he says yes):
+// - StandingsTable.tsx: the whole column head goes ("#", "Through Week N", "W–L", "SEASON GAIN"); the rows start under the tabs.
+//   "Through Week N" was also one week behind on a scored week (leagueThroughWeek); the cut removes the bug here. VoiceOver keeps
+//   "record" and "season gain" on each row.
+// - ScheduleList.tsx: "Then the playoffs: …" goes (League settings has "Playoff teams"), and so do "vs" and "Next".
+// BUILD, Portfolio:
+// - PortfolioScreen.tsx: the value label ("Portfolio value · includes cash") goes, spoken only; "$X per slot at the draft" goes;
+//   "N of M slots invested" shows only while a slot is open; the Holdings title and "Value · today" go.
+// - A finished season keeps its "Final" chip (beside the value). Not drawn.
+// - KEPT by earlier rulings: the Alpaca credit, the period words of the two gain lines (2026-11-17).
+// BUILD, Stocks:
+// - Available rows: the company alone. "· Category" stays only in a league whose slots have a category (it decides what fits).
+// - ClaimsList.tsx: "PENDING" goes (he kept it on 2026-12-09, #call-pending-label A; the board says so). The waiver row reads
+//   "Waiver order" and "3rd of 6" at the right, still the button to the order. A claim's row: "Buy AMGN" over "Sell NVDA" in the
+//   same ink; no grey line. When they fill is said ONCE, in the waiver card's first row ("Fills", "Mon 2:30 PM GMT", the zone always
+//   named, 2026-11-10): every claim is placed for the next open (place_claim), and a missing price holds the whole league's run.
+//   Run dates differ only after a missed run or a calendar change: then that row goes and each claim shows its own time at the right. "Sell NVDA" replaces "Selling NVDA"; the word "fills" moves to the card.
+//   In a budget league "From your budget" goes. A claimed stock on the Available list
+//   reads "Claimed" alone.
+// - Names: cleanCompanyName.ts must also drop the feed's tails with no dash ("Common Stock", "American Depositary Shares",
+//   "Class A Common Stock") and "Limited" / "Holding"; the Available rows don't call it at all today. KEP and HIMS show it too. When the cleaned name IS the ticker ("KT"), there is no second line.
+// - DEFECT (his recording): the waiver row arrives half a second late and pushes the list down. Hold its place from the first frame.
+// - NOT drawn (not covered by a yes): Watching, Top movers, search, empty states, loading and failure screens.
+(function () {
+  const { Phone, Header, Crest, useFonts, money, tone, sc, fig, MINUS, AX5 } = window.KSNF;
+  const { Icon, ICON } = window.KSKit;
+  const X = /[?&]ax5\b/.test(window.location.search) ? AX5 : 1;
+  const CHECKS = /[?&]checks\b/.test(window.location.search);
+  const TOP = Number((window.location.search.match(/[?&]top=(\d+)/) || [])[1] || 0);
+  const grey = 'var(--c-text-2)';
+  // The claim colour isn't in the board's .dr palette (same values as claims-app-1201.jsx and the app's tokens).
+  const CLAIM = { light: '#A34C1B', dark: '#F9A781' }; const INK = { light: '#FDFEFF', dark: '#080D25' };
+  const s = (px, cap = 1.3) => sc(px, X, cap);
+  const big = X > 1.3;
+  const tileBox = (me) => ({ borderRadius: 12, background: me ? 'var(--c-you-tint)' : 'var(--c-surface)', boxShadow: me ? 'inset 0 0 0 1.5px var(--c-you)' : 'none', marginBottom: 6, padding: '0 12px', minHeight: 56, display: 'flex', alignItems: 'center', gap: 8 });
+  const MyCrest = ({ size }) => <span style={{ width: size + 8, display: 'grid', placeItems: 'center', flex: `0 0 ${size + 8}px` }}><window.KSShield tone="violet" sym="candle" part="plain" size={size} /></span>;
+
+  // ── League ──
+  const Tabs = ({ on }) => <div style={{ display: 'flex', gap: 24, margin: '8px 0 20px', fontSize: s(15) }}>{['Standings', 'Schedule', 'History'].map((x) => <span key={x} style={{ paddingBottom: 6, fontWeight: x === on ? 800 : 500, color: x === on ? 'var(--c-text)' : grey, boxShadow: x === on ? 'inset 0 -2px 0 var(--c-accent)' : 'none' }}>{x}</span>)}</div>;
+  const ROWS = [['1', null, 'SavvyCondor997', '4–0', -738.53], ['2', null, 'LuckyZebra895', '3–1', -730.35], ['3', null, 'SnappyOtter12', '1–3', -964.15], ['4', null, 'stockpile', '0–4', -1207.42]];
+  const Settings = () => <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: '16px', display: 'flex', alignItems: 'center', marginTop: 18 }}><b style={{ flex: 1, fontSize: s(15), fontWeight: 600 }}>League settings</b><Icon d={ICON.right} size={18} width={2} /></div>;
+  function Standings({ clean }) {
+    const cap = { fontSize: 12, fontWeight: 800, letterSpacing: '0.04em', color: grey };
+    return (
+      <>
+        {clean ? null : <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, padding: '0 12px', marginBottom: 8 }}><span style={{ ...cap, width: 22 }}>#</span><span style={{ width: 26 }} /><span style={{ flex: 1, fontSize: 12, color: grey }}>Through Week 3</span><span style={cap}>W–L</span><span style={{ ...cap, marginLeft: 6 }}>SEASON GAIN</span></div>}
+        {ROWS.map(([r, mv, n, rec, g]) => {
+          const me = n === 'stockpile';
+          const name = <span style={{ flex: 1, minWidth: 0, fontSize: s(15, 1.5), fontWeight: me ? 700 : 400, whiteSpace: 'nowrap' }}>{n}</span>;
+          const nums = <><span style={{ color: grey, fontSize: s(14, 1.5) }}>{rec}</span><b className="dr-num" style={{ color: tone(g), fontSize: s(15, 1.5), fontWeight: 800, marginLeft: 6 }}>{money(g)}</b></>;
+          return (
+            <div key={r} style={{ ...tileBox(me), padding: big ? '10px 12px' : '0 12px' }}>
+              <b style={{ width: 22, fontSize: s(17), color: r === '1' ? 'var(--c-text)' : grey }}>{r}</b>
+              <span style={{ width: 26, fontSize: s(12), fontWeight: 700, color: mv === null ? grey : mv > 0 ? 'var(--c-gain)' : 'var(--c-loss)', whiteSpace: 'nowrap' }}>{mv === null ? '–' : `${mv > 0 ? '↑' : '↓'}${Math.abs(mv)}`}</span>
+              {me ? <MyCrest size={26} /> : <Crest size={26} />}
+              {big ? <span style={{ flex: 1, display: 'grid' }}>{name}<span style={{ display: 'flex', justifyContent: 'space-between' }}>{nums}</span></span> : <>{name}{nums}</>}
+            </div>
+          );
+        })}
+        <Settings />
+      </>
+    );
+  }
+  const WEEKS = [['1', 'LuckyZebra895', 'L', -793.32], ['2', 'SnappyOtter12', 'L', -127.84], ['3', 'SavvyCondor997', 'L', 59.42], ['4', 'SavvyCondor997', 'live'], ['5', 'LuckyZebra895', 'next'], ['6', 'SnappyOtter12'], ['7', 'SavvyCondor997'], ['8', 'LuckyZebra895'], ['9', 'SnappyOtter12'], ['10', 'SavvyCondor997'], ['11', 'LuckyZebra895']];
+  function Schedule({ clean }) {
+    return (
+      <>
+        {WEEKS.map(([w, opp, r, g]) => (
+          <div key={w} style={{ ...tileBox(false), minHeight: 50 }}>
+            <span className="dr-tag" style={{ width: s(32), fontSize: s(12), color: grey }}>W{w}</span>
+            <Crest size={22} />
+            <span style={{ flex: 1, minWidth: 0, fontSize: s(15), fontWeight: r === 'live' ? 700 : 400, color: g === undefined && r !== 'live' ? grey : 'var(--c-text)', whiteSpace: 'nowrap' }}>{clean ? '' : 'vs '}{opp}</span>
+            {r === 'live' ? <span className="dr-tag" style={{ color: 'var(--c-live-text)', background: 'var(--c-accent-tint)', padding: '5px 10px', borderRadius: 14, fontSize: s(11) }}>● Live</span>
+              : r === 'next' ? (clean ? null : <span style={{ color: grey, fontSize: 14 }}>Next</span>)
+              : r ? <span style={{ display: 'flex', gap: 8, fontSize: s(15) }}><b style={{ fontWeight: 800 }}>{r}</b><b className="dr-num" style={{ color: tone(g), fontWeight: 800 }}>{money(g)}</b></span> : null}
+          </div>
+        ))}
+        {clean ? null : <div style={{ fontSize: 12, color: grey, marginTop: 10 }}>Then the playoffs: 4 teams · 2 weeks of playoffs · no byes.</div>}
+        <Settings />
+      </>
+    );
+  }
+
+  // ── Portfolio ──
+  const HOLD = [['AMZN', 'Amazon.com', '4.1207', 986.4, -0.84], ['ORCL', 'Oracle', '3.9021', 941.15, -1.12], ['MS', 'Morgan Stanley', '6.0318', 918.22, 0.36], ['KEP', 'Korea Electric', '61.22', 902.6, 1.94], ['NFLX', 'Netflix', '7.4406', 801.07, -2.2], ['TEM', 'Tempus AI', '11.08', 329.46, -3.4]];
+  const Disc = ({ tk, size = 40 }) => <span style={{ width: size, height: size, flex: `0 0 ${size}px`, borderRadius: '50%', background: 'var(--c-inset)', display: 'grid', placeItems: 'center', fontSize: tk.length > 4 ? 9 : 12, fontWeight: 800 }}>{tk}</span>;
+  function Chart() {
+    const pts = [[0, 20], [30, 34], [58, 26], [92, 52], [128, 46], [160, 78], [196, 70], [232, 98], [262, 92], [300, 124], [338, 116], [372, 138], [390, 134]];
+    return (
+      <div style={{ margin: '0 -20px' }}>
+        <svg width="402" height="160" viewBox="0 0 402 160" style={{ display: 'block' }}><path d={pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ')} fill="none" stroke="var(--c-loss)" strokeWidth="2.5" strokeLinejoin="round" /><circle cx="390" cy="134" r="5" fill="var(--c-accent)" /></svg>
+        <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0 20px', fontSize: s(12), color: grey }}>{(big ? ['Nov 16', 'Dec 9'] : ['Nov 16', 'Nov 22', 'Nov 28', 'Dec 4', 'Dec 9']).map((d) => <span key={d}>{d}</span>)}</div>
+      </div>
+    );
+  }
+  function Portfolio({ clean, open }) {
+    const pill = (p) => <span key={p} style={{ fontSize: s(13, 1.2), fontWeight: 700, padding: '7px 9px', borderRadius: 16, color: p === 'Season' ? 'var(--c-bg)' : p === '1W' ? 'var(--c-text)' : grey, opacity: p === 'Season' || p === '1W' ? 1 : 0.55, background: p === 'Season' ? 'var(--c-accent)' : 'transparent' }}>{p}</span>;
+    const gain = (v, pct, w) => <div style={{ fontSize: s(15), marginBottom: 4 }}><b className="dr-num" style={{ color: 'var(--c-loss)' }}>{money(v)} ({MINUS}{pct}%)</b> <span style={{ color: grey }}>{w}</span></div>;
+    const slots = open ? '5 of 6 slots invested' : '6 of 6 slots invested';
+    return (
+      <>
+        {clean ? null : <div style={{ fontSize: 13, color: grey, marginTop: 2 }}>Portfolio value · includes cash</div>}
+        <div className="dr-num" style={{ fontSize: s(44, 1.2), fontWeight: 600, lineHeight: 1.1, margin: clean ? '0 0 4px' : '2px 0 4px' }}>$4,878.90</div>
+        {gain(-54.2, '1.10', 'today')}{gain(-1087.28, '18.12', 'since the draft')}
+        <Chart />
+        <div style={{ display: 'flex', gap: 2, margin: '12px 0 20px', whiteSpace: 'nowrap' }}>{['1W', '1M', '3M', '6M', 'Season', 'YTD'].map(pill)}</div>
+        {clean && !open ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: clean ? 12 : 24 }}><b style={{ fontSize: s(14) }}>{slots}</b>{clean ? null : <span style={{ fontSize: 13, color: grey }}>$1,000 per slot at the draft</span>}</div>}
+        {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 4 }}><b style={{ fontSize: 17, fontWeight: 800 }}>Holdings</b><span style={{ fontSize: 13, color: grey }}>Value · today</span></div>}
+        {HOLD.slice(0, open ? 5 : 6).map(([tk, n, sh, v, p]) => (
+          <div key={tk} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56 }}>
+            <Disc tk={tk} /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: s(16), fontWeight: 800 }}>{tk}</b><span style={{ fontSize: s(13), color: grey, whiteSpace: 'nowrap' }}>{n} · {sh} sh</span></span>
+            <span style={{ textAlign: 'right' }}><b className="dr-num" style={{ display: 'block', fontSize: s(15) }}>${v.toFixed(2)}</b><b className="dr-num" style={{ fontSize: s(13), color: tone(p) }}>{p > 0 ? '+' : MINUS}{Math.abs(p).toFixed(2)}%</b></span>
+          </div>
+        ))}
+      </>
+    );
+  }
+
+  // ── Stocks ──
+  const Seg = ({ on }) => <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: 3, borderRadius: 12, background: 'var(--c-inset)', margin: '4px 0 12px', fontSize: s(15, 1.15) }}>{['Available', 'Watching', 'Claims'].map((x) => <span key={x} style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 5, padding: 8, borderRadius: 10, background: x === on ? 'var(--c-surface)' : 'transparent', fontWeight: x === on ? 600 : 400, color: x === on ? 'var(--c-text)' : grey }}>{x}{x === 'Claims' ? <b style={{ fontSize: 12, minWidth: 18, height: 18, borderRadius: 9, background: 'var(--c-text-2)', color: 'var(--c-bg)', display: 'grid', placeItems: 'center' }}>3</b> : null}</span>)}</div>;
+  // His phone, 2026-12-12 11:38, Technology: [ticker, the feed's name as it shows today, the name a person says, price].
+  const AV = [['KT', 'KT Corporation Common Stock', 'KT', 17.43], ['INFY', 'Infosys Limited American Depositary Shares', 'Infosys', 12.89], ['AAPL', 'Apple Inc. - Common Stock', 'Apple', 339.27], ['GOOG', 'Alphabet Inc. - Class C Capital Stock', 'Alphabet', 264.74], ['GOOGL', 'Alphabet Inc. - Class A Common Stock', 'Alphabet', 269.55], ['MSFT', 'Microsoft Corporation - Common Stock', 'Microsoft', 439.48], ['NVDA', 'NVIDIA Corporation - Common Stock', 'NVIDIA', 127.97], ['ASX', 'ASE Technology Holding Co., Ltd. American Depositary Shares', 'ASE Technology', 31.19]];
+  const Star = ({ on }) => <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'var(--c-accent)' : 'none'} stroke={on ? 'var(--c-accent)' : 'var(--c-text-2)'} strokeWidth="2" strokeLinejoin="round"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.600 3.100 1.200-6.200L3 9.600l6.300-.8z" /></svg>;
+  function Available({ clean, t = 'light', before }) {
+    const chip = (l, on) => <span key={l} style={{ padding: '11px 15px', borderRadius: 22, whiteSpace: 'nowrap', fontSize: s(14), fontWeight: 700, background: on ? 'var(--c-accent-tint)' : 'var(--c-inset)', color: on ? 'var(--c-accent)' : grey }}>{l}</span>;
+    return (
+      <>
+        <Seg on="Available" />
+        <div style={{ display: 'flex', gap: 8, width: 700, marginBottom: 10 }}><span style={{ width: 44, height: 44, borderRadius: 22, background: 'var(--c-inset)', display: 'grid', placeItems: 'center' }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="10.500" cy="10.500" r="6.500" /><path d="M15.500 15.500L21 21" /></svg></span>{chip('All')}{chip('Top movers')}{chip('Technology', true)}{chip('Financials')}</div>
+        {AV.map(([tk, raw, n, p], i) => { const claimed = tk === 'INFY' && !before; return (
+          <div key={tk} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 56, padding: '3px 4px' }}>
+            <span style={{ width: 26, height: 26, flex: '0 0 26px', borderRadius: 13, background: claimed ? 'transparent' : CLAIM[t], color: INK[t], display: 'grid', placeItems: 'center', fontSize: 18, lineHeight: 1 }}>{claimed ? '' : '+'}</span>
+            <Disc tk={tk} />
+            <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: s(16), fontWeight: 800 }}>{tk}</b><span style={{ fontSize: s(13), color: claimed ? 'var(--c-text)' : grey, fontWeight: claimed ? 600 : 400, lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{clean && !claimed && n === tk ? null : claimed ? (clean ? 'Claimed' : 'Claimed · fills Mon 2:30 PM GMT') : clean ? n : `${raw} · Technology`}</span></span>
+            <b className="dr-num" style={{ fontSize: s(15) }}>${p.toFixed(2)}</b><Star on={i === 2} />
+          </div>
+        ); })}
+      </>
+    );
+  }
+  const CL = [['INFY', 'TEM'], ['SHOP', 'DNUT'], ['LOW', null]];
+  function Claims({ clean }) {
+    return (
+      <>
+        <Seg on="Claims" />
+        {clean ? (
+          <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: '0 16px', fontSize: s(15), marginBottom: 8 }}>
+            {[['Fills', 'Mon 2:30 PM GMT'], ['Waiver order', '1st of 4', true]].map(([k, v, go]) => <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 50, boxShadow: go ? 'inset 0 1px 0 var(--d-rim)' : 'none' }}><b style={{ flex: 1, fontWeight: 600 }}>{k}</b><b style={{ fontWeight: 800, whiteSpace: 'nowrap' }}>{v}</b>{go ? <Icon d={ICON.right} size={18} width={2} /> : null}</div>)}
+          </div>
+        ) : (
+          <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: 16, display: 'flex', alignItems: 'center', gap: 8, fontSize: s(15), marginBottom: 18 }}>
+            <span style={{ flex: 1 }}>You’re <b>1st</b> of 4 in the waiver order</span><Icon d={ICON.right} size={18} width={2} />
+          </div>
+        )}
+        {clean ? null : <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '0.08em', color: grey }}>PENDING</div>}
+        {CL.map(([b, sell], i) => (
+          <div key={b} style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 68, boxShadow: 'inset 0 -1px 0 var(--d-rim)' }}>
+            <span style={{ width: 16, color: grey, fontSize: s(14), textAlign: 'center' }}>{i + 1}</span><Disc tk={b} />
+            <span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: s(15), fontWeight: 800, whiteSpace: 'nowrap' }}>Buy {b}</b>
+              {clean ? (sell ? <b style={{ display: 'block', fontSize: s(15), fontWeight: 800, marginTop: 2, whiteSpace: 'nowrap' }}>Sell {sell}</b> : null) : <span style={{ fontSize: 13, color: grey }}>{sell ? `Selling ${sell} · ` : ''}fills Mon 2:30 PM GMT</span>}</span>
+            <svg width="18" height="12" viewBox="0 0 18 12" stroke="var(--c-text-2)" strokeWidth="2" strokeLinecap="round"><path d="M1 1h16M1 6h16M1 11h16" /></svg>
+          </div>
+        ))}
+      </>
+    );
+  }
+
+  // ── The claim sheet (his words, 2026-12-12: "there is no pricing there so it is hard to figure out what i need to drop") ──
+  // BUILD, ClaimComposer.tsx:
+  // - Each drop row's `trailing` = quantity × last price, what the whole holding is worth; "–" while there is no price, never $0.00.
+  //   Reverses the file's "no amounts" note (12-01). VoiceOver: "Tempus AI, $593.06".
+  // - No amount on the stock being claimed: in an equal-stakes league that would be ONE share's price over whole holdings.
+  // - The league's name above the rows goes; the close button moves onto the claimed stock's row, so there is no empty line.
+  // - Two defects from his recording, 15 frames a second: "+" opens the stock sheet's grey blocks (0.6 s), then its full page for
+  //   one frame, then this sheet. It must open here at once. Then a grey block stands in for the list for about 2 s and the sheet
+  //   jumps taller. The holdings are known: draw their rows at once, at full height, and let only the amounts arrive.
+  //   When no drop turns out to be needed (a freed slot pays), the server's answer replaces them.
+  const DROPS = [['AMZN', 'Amazon.com', 'Amazon', 986.4], ['DNUT', 'Krispy Kreme', 'Krispy Kreme', 512.18], ['HIMS', 'Hims & Hers Health, Inc. Class A Common Stock', 'Hims & Hers Health', 846.3], ['KEP', 'Korea Electric Power Corporation Common Stock', 'Korea Electric Power', 902.6], ['MS', 'Morgan Stanley Common Stock', 'Morgan Stanley', 918.22], ['TEM', 'Tempus AI', 'Tempus AI', 593.06]];
+  function Sheet({ clean, t = 'light', grey: g, label }) {
+    useFonts();
+    const mark = (k) => <span style={{ width: 24, height: 24, flex: '0 0 24px', borderRadius: 12, display: 'grid', placeItems: 'center', fontSize: 17, fontWeight: 700, lineHeight: 1, ...(k === '+' ? { background: CLAIM[t], color: INK[t] } : k === '−' ? { background: 'var(--c-loss-fill)', color: 'var(--c-on-you)' } : { boxShadow: 'inset 0 0 0 2px var(--c-border-strong)' }) }}>{k}</span>;
+    const X_ = <span style={{ width: 44, height: 44, display: 'grid', placeItems: 'center', marginRight: -10 }}><Icon d={ICON.close} size={20} width={2.2} /></span>;
+    const row = (k, tk, n, right) => <div key={tk} style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 60, padding: big ? '8px 0' : 0, boxSizing: 'border-box', boxShadow: 'inset 0 -1px 0 var(--d-rim)' }}>{mark(k)}<Disc tk={tk} /><span style={{ flex: 1, minWidth: 0 }}><b style={{ display: 'block', fontSize: s(15, 1.6), fontWeight: 800 }}>{tk}</b><span style={{ display: 'block', fontSize: s(13, 1.6), color: grey, lineHeight: 1.25 }}>{n}</span></span>{right}</div>;
+    return (
+      <Screen at="available" time="11:38" before clean={clean} t={t} grey={g} label={label} over={<>
+          <div style={{ position: 'absolute', inset: 0, background: 'rgba(8,13,37,0.45)', zIndex: 8 }} />
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 9, background: 'var(--c-surface)', borderRadius: '24px 24px 0 0', padding: '8px 20px 40px', color: 'var(--c-text)' }}>
+            <div style={{ width: 36, height: 4, borderRadius: 2, background: 'var(--c-border-strong)', margin: `0 auto ${clean ? 8 : 12}px` }} />
+            {clean ? null : <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 14, color: grey, marginBottom: 4 }}>League B{X_}</div>}
+            {row('+', 'INFY', clean ? 'Infosys' : 'Infosys Limited American Depositary Shares', clean ? X_ : null)}
+            {DROPS.map(([tk, raw, n, v]) => row(tk === 'TEM' ? '−' : '', tk, clean ? n : raw, clean ? <b className="dr-num" style={{ fontSize: s(15, 1.6), fontWeight: 800 }}>${v.toFixed(2)}</b> : null))}
+            <div style={{ marginTop: 18, minHeight: 52, borderRadius: 26, background: CLAIM[t], color: INK[t], display: 'grid', placeItems: 'center', fontSize: s(17), fontWeight: 700 }}>Claim</div>
+          </div>
+      </>} />
+    );
+  }
+
+  const BODY = {
+    standings: ['League', () => null, (p) => <><Tabs on="Standings" /><Standings {...p} /></>],
+    schedule: ['League', () => null, (p) => <><Tabs on="Schedule" /><Schedule {...p} /></>],
+    portfolio: ['Portfolio', null, (p) => <Portfolio {...p} />],
+    available: ['Stocks', null, (p) => <Available {...p} />],
+    claims: ['Stocks', null, (p) => <Claims {...p} />],
+  };
+  function Screen({ at, clean, open, t, grey: g, time, label, top = 0, over, before }) {
+    useFonts();
+    const [tab, , body] = BODY[at];
+    return <Phone t={t} grey={g} tab={tab} time={time} top={TOP || top} label={label} over={over}><Header x={X} info={tab !== 'League'} />{body({ clean, open, t, before })}</Phone>;
+  }
+
+  const Kept = ({ rows }) => <div style={{ marginTop: 14, maxWidth: 820 }}><b>Small words still on the clean one, and why</b><ul className="b-inv__notes" style={{ marginTop: 6 }}>{rows.map(([k, why]) => <li key={k}><b>{k}:</b> {why}</li>)}</ul></div>;
+  const pair = (key, title, props, rows, third) => (
+    <React.Fragment key={key}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[fig(`${key}0`, 'Today', <Screen {...props} label={`${title}, today`} />), fig(`${key}1`, 'Clean', <Screen {...props} clean label={`${title}, cleaned`} />), third ? fig(`${key}2`, third[0], <Screen {...props} {...third[1]} clean label={`${title}, ${third[0]}`} />) : null].filter(Boolean)}</div>
+      <Kept rows={rows} />
+      {CHECKS ? <div className="b-concepts">{[fig(`${key}g`, 'Check grey', <Screen {...props} clean grey label="grey" />), fig(`${key}d`, 'Check dark', <Screen {...props} clean t="dark" label="dark" />)]}</div> : null}
+    </React.Fragment>
+  );
+  const Call = ({ id, tab, job, children }) => (
+    <section className="b-sec" id={id} aria-labelledby={`${id}-h`}>
+      <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">{tab}</span><div><h2 id={`${id}-h`}>Your call: {tab} without the small lines</h2><p className="b-job">{job}</p></div></header>
+      {children}
+      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+    </section>
+  );
+  window.KSLeanLeague = () => (
+    <Call id="call-lean-league" tab="League" job="The column labels, “Through Week 3” and the playoffs line are gone.">
+      {pair('st', 'Standings', { at: 'standings', time: '11:31' }, [['None', 'place, crest, name, record and season gain, the same as on Home.']])}
+      {pair('sc', 'Schedule, scrolled down', { at: 'schedule', time: '4:38', top: 170 }, [['“W4”, “Live”', 'which week it is, and which one is being played now.'], ['Not kept: the playoffs line', 'the number of playoff teams is in League settings.']])}
+    </Call>
+  );
+  window.KSLeanPortfolio = () => (
+    <Call id="call-lean-portfolio" tab="Portfolio" job="The labels over the value and over the list are gone.">
+      {pair('pf', 'Portfolio', { at: 'portfolio', time: '10:12' }, [
+        ['“today”, “since the draft”', 'two amounts, one over the other; the words tell them apart.'],
+        ['Company and shares', 'how much of each stock you own.'],
+        ['“5 of 6 slots invested”', 'only when a slot is empty (the last phone). With every slot filled, it’s gone.'],
+        ['“Market data provided by Alpaca”', 'at the very bottom, below this picture. It credits where our prices come from.'],
+      ], ['Clean, one slot empty', { open: true }])}
+    </Call>
+  );
+  window.KSLeanStocks = () => (
+    <Call id="call-lean-stocks" tab="Stocks" job="Every stock gets one short line, a claim gets none, and the stocks you could drop now show what they’re worth.">
+      {pair('av', 'Available (your recording)', { at: 'available', time: '11:38' }, [
+        ['Company name', 'what the ticker is, as people say it: “Microsoft”, not “Microsoft Corporation - Common Stock”.'],
+        ['GOOG and GOOGL both say “Alphabet”', 'they’re two kinds of share in the same company; the ticker tells them apart.'],
+        ['Not kept: the category', 'the buttons on top already sort by it. You picked this row with the category on it in November.'],
+        ['“Claimed”', 'that you already asked for it. When it goes through is on the Claims tab.'],
+        ['The category, in leagues with category slots', 'there it decides which slot a stock can fill.'],
+      ])}
+      <h3 className="b-sub">Picking what to drop</h3>
+      <div className="b-concepts">{[fig('dr0', 'Today', <Sheet label="Claim sheet today" />), fig('dr1', 'Clean', <Sheet clean label="Claim sheet with stock values" />)]}</div>
+      <Kept rows={[
+        ['The amounts', 'what you asked for: what your whole holding is worth, so what dropping it frees up.'],
+        ['No amount on INFY', '$12.89 is one share. Beside whole holdings it would look like a bargain.'],
+      ]} />
+      {CHECKS ? <div className="b-concepts">{[fig('drg', 'Check grey', <Sheet clean grey label="grey" />), fig('drd', 'Check dark', <Sheet clean t="dark" label="dark" />)]}</div> : null}
+      {pair('cl', 'Claims', { at: 'claims', time: '11:39' }, [
+        ['“Fills, Mon 2:30 PM GMT”', 'when your claims go through, said once for all of them. “GMT” stays because you asked for the time zone to always be named.'],
+        ['Not kept: “PENDING”', 'you chose to keep it on December 9. It’s a sub header, so it’s gone here; say so if you still want it.'],
+      ])}
+    </Call>
+  );
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-home-more: Home's other states, the same way (2026-12-12) ══════════════
+// He approved Home without the small lines (#call-lean-screens, "yes to home"). These are the states that board didn't show.
+//
+// BUILD (Home, when he says yes):
+// - Scoring (phase 'scoring'): the card keeps its two names and grey blocks; "Results post a few minutes after Friday's close."
+//   goes; this week's tile reads "Scoring" under its ring (the chip's word without the dots).
+// - playoff_pending: the other half is a dashed circle and "To be decided" (BracketView's own words), no grey blocks, no line; the
+//   tile has the round's name and the ring, no word. Never the "Live" chip.
+// - The strip opens with this week's tile (or the last one played) in view at every text size: in a bye or after a loss, that
+//   tile is the only thing that says so. The same rule as #call-lean-screens; here it is a condition, not a nicety.
+// - Past playoff weeks: their tile carries the round's name too, not "Wk 12".
+// - A missing price: ONE line, under the gain, in the app's words (unpricedNote): it says the total holds a stand-in. The card's
+//   own line shows only when the OPPONENT's stock has no price and yours all do; never both.
+// - bye, playoff_bye, eliminated: no card. The tile says it ("Bye"; "Wild card" + "Bye"; "Semifinals" + L). "See the bracket"
+//   goes: League › Playoffs is the bracket. missed_playoffs keeps its headline, because no tile says it.
+//   (This replaces the bye and bracket notes in #call-lean-screens' BUILD block.)
+// - PreDraftCard.tsx: the "Draft" tag goes and the word joins the date ("Draft Mon, Dec 14 · 5:40 PM GMT"), under the countdown.
+//   "Members" and "4 of 6 joined" go: each open seat is a dashed circle (the crests' own limit still holds; then the "+N" disc, as today).
+//   "Invite code" goes while Share sits beside the code; with no Share (a full league) the label stays, or the code is unexplained.
+// - DraftingCard.tsx: the tag and the chip go. On your turn: the headline and the clock alone, big. Otherwise "You're up in
+//   3 picks" is the headline. "Your team so far", "1 of 6" and the "Rd N" labels go: filled and empty slots say it.
+// - SeasonCompleteCard.tsx: "Season complete", "You won …" and the four labelled tiles go; the season gain stays as Home's own gain
+//   line. Record and place are in the final standings; every week and playoff game is in Matchup's season recap. If the place isn't
+//   proved yet (no headline), "Season complete" IS the headline. RunItBackCard: the button alone.
+// - VoiceOver keeps the cut facts: the round, the seats, "Season complete", "Invite code".
+// - NOT drawn: the postponed draft, no draft time, the draft order card, the renewal cards, loading and failure screens.
+(function () {
+  const { Phone, Header, useFonts, money, tone, sc, fig, Crest } = window.KSNF;
+  const { Icon, ICON } = window.KSKit;
+  const H = window.KSLH;
+  const { X, CHECKS, WEEK, card, Gain, CardToday, CardClean, Tiles, Standings, Kept } = H;
+  const s = (px, cap = 1.3) => sc(px, X, cap);
+  const grey = 'var(--c-text-2)';
+  const F = WEEK.final;
+  const P = WEEK.playoff;
+  const FIVE = [['1', 'SavvyCondor997', '3–0', -607.2], ['2', 'LuckyZebra895', '2–1', -622.82], ['3', 'SnappyOtter12', '1–2', -818.4], ['4', 'QuietHeron44', '1–2', -840.15], ['5', 'stockpile', '0–3', -861.74]];
+  const LAST = [['1', 'SavvyCondor997', '9–2', 412.6], ['2', 'LuckyZebra895', '6–5', -220.1], ['3', 'QuietHeron44', '6–5', -310.75], ['4', 'SnappyOtter12', '5–6', -640.4], ['5', 'stockpile', '4–7', -1102.33]];
+  const ST = {
+    scoring: { ...F, time: '9:02', msg: 'Results post a few minutes after Friday’s close.', skel: true, chip: 'Scoring…', rows: H.THROUGH3, rec: '0–3', tile: { mid: 'ring', word: 'Scoring' } },
+    pending: { ...P, time: '2:31', value: '$4,897.67', today: null, msg: 'Your opponent is set when the Semifinals results post.', tbd: true, tag: 'Final', round: 'Final', opponent: 'Opponent', meta: '3rd of 4 · 4–7 · Final', past: P.past.slice(1).concat([[12, 'W', 64.2, 'Semifinals']]), cur: 13, tile: { mid: 'ring' } },
+    price: { ...WEEK.live, note: true },
+    bye: { ...WEEK.live, season: -902.8, pct: '15.05', value: '$5,097.20', rows: FIVE, meta: '5th of 5 · 0–3 · Week 4 of 11', msgCard: ['No matchup this week', 'Week 5 starts Mon 2:30 PM GMT'], tile: { mid: 'Bye' } },
+    out: { ...P, time: '2:31', meta: '3rd of 4 · 4–7 · Final', value: '$4,897.67', today: -22.4, past: P.past.slice(1).concat([[12, 'L', -88.45, 'Semifinals']]), noThis: true, msgCard: ['Out in the Semifinals', null, 'See the bracket'] },
+    missed: { ...P, time: '2:31', rows: LAST, meta: '5th of 5 · 4–7', value: '$4,897.67', today: -22.4, noThis: true, msgCard: ['Missed the playoffs'] },
+  };
+  const box = { ...card, padding: 20, marginBottom: 24 };
+  const Btn = ({ children, second }) => <div style={{ minHeight: 52, borderRadius: 26, background: second ? 'transparent' : 'var(--c-accent)', boxShadow: second ? 'inset 0 0 0 1.5px var(--c-border-strong)' : 'none', color: second ? 'var(--c-text)' : 'var(--c-bg)', display: 'grid', placeItems: 'center', fontSize: s(17), fontWeight: 600 }}>{children}</div>;
+  const tag = (t, c = 'var(--c-accent)') => <span className="dr-tag" style={{ color: c, fontSize: 12 }}>{t}</span>;
+  const NOTE = '1 holding counted at cost (no live price yet)';
+
+  function InSeason({ w, clean, keepCard }) {
+    const m = w.msgCard;
+    let middle;
+    if (m) {
+      middle = clean && !keepCard ? null : (
+        <div style={box}>
+          <b style={{ display: 'block', fontSize: s(17, 1.6), fontWeight: 600 }}>{m[0]}</b>
+          {!clean && m[1] ? <span style={{ display: 'block', fontSize: 15, color: grey, marginTop: 4 }}>{m[1]}</span> : null}
+          {!clean && m[2] ? <div style={{ width: 180, marginTop: 14 }}><Btn second>{m[2]}</Btn></div> : null}
+        </div>
+      );
+    } else if (clean) {
+      middle = <CardClean w={w.tbd ? { ...w, opponent: 'To be decided' } : w} />;
+    } else {
+      middle = <CardToday w={w} />;
+    }
+    return (
+      <>
+        {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: grey }}><span>Your team</span><span>{w.meta || `4th of 4 · ${w.rec} · Week 4 of 11`}</span></div>}
+        <div className="dr-num" style={{ fontSize: s(46, 1.2), lineHeight: 1.1, fontWeight: 800, letterSpacing: '-0.01em', margin: clean ? '0 0 4px' : '4px 0 6px' }}>{w.value}</div>
+        <Gain w={w} />
+        {w.note ? <div style={{ fontSize: s(13), color: grey, marginTop: -18, marginBottom: 24 }}>{NOTE}</div> : null}
+        {middle}
+        <Tiles w={w} clean={clean} />
+        <Standings w={w} clean={clean} />
+      </>
+    );
+  }
+
+  function Seat({ name, you, open }) {
+    const face = open ? <span style={{ width: 36, height: 36, borderRadius: 18, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)' }} /> : you ? <window.KSShield tone="violet" sym="candle" part="plain" size={34} /> : <Crest size={34} />;
+    return (
+      <span style={{ width: X > 1.3 ? 76 : 50, display: 'grid', justifyItems: 'center', gap: 4 }}>
+        <span style={{ width: 40, height: 44, display: 'grid', placeItems: 'center' }}>{face}</span>
+        <span style={{ fontSize: s(12, 1.2), fontWeight: you ? 700 : 400, color: you ? 'var(--c-you)' : grey, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: X > 1.3 ? 76 : 56 }}>{open ? ' ' : name}</span>
+      </span>
+    );
+  }
+  function PreDraft({ clean }) {
+    return (
+      <>
+        <div style={{ ...box, marginTop: 4 }}>
+          {clean ? null : <div style={{ marginBottom: 6 }}>{tag('Draft')}</div>}
+          <div className="dr-num" style={{ fontSize: s(40, 1.2), fontWeight: 800, lineHeight: 1.1 }}>2d 06h 40m</div>
+          <b style={{ display: 'block', fontSize: s(15, 1.6), margin: '8px 0 16px' }}>{clean ? 'Draft ' : ''}Mon, Dec 14 · 5:40{'\u00A0'}PM{'\u00A0'}GMT</b>
+          <Btn>Build your queue</Btn>
+        </div>
+        <div style={box}>
+          {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}><b style={{ fontSize: 17, fontWeight: 600 }}>Members</b><span style={{ fontSize: 13, color: grey }}>4 of 6 joined</span></div>}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: X > 1.3 ? '8px 4px' : 4, justifyContent: X > 1.3 ? 'flex-start' : 'space-between' }}>
+            <Seat you name="stockpile" /><Seat name="Savvy" /><Seat name="Lucky" /><Seat name="Snappy" />
+            {clean ? <Seat open /> : <span style={{ width: 50 }} />}{clean ? <Seat open /> : <span style={{ width: 50 }} />}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--c-inset)', borderRadius: 10, padding: '8px 8px 8px 14px', marginTop: 14, minHeight: 44 }}>
+            <span style={{ flex: 1 }}>{clean ? null : <span style={{ display: 'block', fontSize: 13, color: grey }}>Invite code</span>}<b style={{ fontSize: s(15), letterSpacing: 2 }}>ABC123</b></span>
+            <span style={{ padding: '10px 18px', borderRadius: 22, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', fontSize: s(15), fontWeight: 600 }}>Share</span>
+          </div>
+        </div>
+      </>
+    );
+  }
+  function Drafting({ clean, mine }) {
+    const picks = mine ? ['AMZN'] : ['AMZN', 'KEP'];
+    const head = { display: 'block', fontSize: s(22, 1.4), fontWeight: 700 };
+    return (
+      <>
+        <div style={{ ...box, marginTop: 4 }}>
+          {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>{tag('Draft is live')}<span className="dr-tag" style={{ color: 'var(--c-live-text)', background: 'var(--c-accent-tint)', padding: '6px 12px', borderRadius: 16, fontSize: 12 }}>● Drafting</span></div>}
+          {mine ? <b style={{ ...head, color: 'var(--c-live-text)' }}>You’re on the clock</b> : clean ? <b style={head}>You’re up in 3 picks</b> : null}
+          {clean && mine ? <div className="dr-num" style={{ fontSize: s(40, 1.2), fontWeight: 800, lineHeight: 1.15 }}>0:34</div> : null}
+          {clean ? null : <span style={{ display: 'block', fontSize: 15, color: grey, marginTop: 4 }}>{mine ? 'Round 2 · Pick 5 · 0:34 left' : 'Round 3 of 6 · Pick 9 · you’re up in 3 picks'}</span>}
+          <div style={{ marginTop: 16 }}><Btn>Go to the draft room</Btn></div>
+        </div>
+        <div style={box}>
+          {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}><b style={{ fontSize: 17, fontWeight: 600 }}>Your team so far</b><span style={{ fontSize: 13, color: grey }}>{picks.length} of 6</span></div>}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => <span key={i} style={{ minHeight: 44, borderRadius: 10, display: 'grid', placeItems: 'center', fontSize: s(15), fontWeight: picks[i] ? 700 : 400, background: picks[i] ? 'var(--c-you)' : 'var(--c-inset)', color: picks[i] ? 'var(--c-on-you)' : grey }}>{picks[i] || (clean ? '' : `Rd ${i + 1}`)}</span>)}
+          </div>
+        </div>
+      </>
+    );
+  }
+  const TROPHY = 'M8 4h8v5a4 4 0 0 1-8 0z M8 5.5H5c0 3 1.2 4.5 3.2 4.8 M16 5.5h3c0 3-1.2 4.5-3.2 4.8 M12 13v4 M8.5 20h7 M9.5 17h5';
+  function Complete({ clean, t, tail }) {
+    const gold = t === 'dark' ? '#ECAE30' : '#AD7300';
+    const cell = (l, v) => <span><span style={{ display: 'block', fontSize: 13, color: grey }}>{l}</span><b style={{ fontSize: 16, fontWeight: 600 }}>{v}</b></span>;
+    const g = (v) => <span className="dr-num" style={{ color: tone(v) }}>{money(v)}</span>;
+    return (
+      <>
+        <div style={{ ...card, marginTop: 4 }}>
+          <div style={{ padding: '24px 16px 20px', display: 'grid', justifyItems: 'center', gap: 8, background: `linear-gradient(${gold}55, ${gold}00)` }}>
+            <span style={{ width: 60, height: 60, borderRadius: 30, background: gold, color: t === 'dark' ? '#080D25' : '#FDFEFF', display: 'grid', placeItems: 'center' }}><Icon d={TROPHY} size={30} width={2} /></span>
+            {clean ? null : tag('Season complete')}
+            <b style={{ fontSize: s(clean ? 34 : 28), fontWeight: 800, lineHeight: 1.15 }}>Champion</b>
+            {clean ? <span style={{ fontSize: s(15, 1.6), textAlign: 'center' }}><b>{g(481.78)} <span style={{ color: tone(1) }}>(+8.03%)</span></b> <span style={{ color: grey }}>season{'\u00A0'}gain</span></span> : <span style={{ fontSize: 15 }}>You won League B</span>}
+          </div>
+          {clean ? null : <div style={{ margin: '0 16px', padding: 14, borderRadius: 12, background: 'var(--c-inset)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>{cell('Season gain', g(481.78))}{cell('Best week', <>Week 6 · {g(351.79)}</>)}{cell('Regular season', '1st of 4 · 8–3')}{cell('Playoffs', '2–0 · won the Final')}</div>}
+          <div style={{ display: 'flex', alignItems: 'center', minHeight: 56, padding: '0 16px', marginTop: clean ? 0 : 6, boxShadow: clean ? 'inset 0 1px 0 var(--d-rim)' : 'none', fontSize: s(15, 1.6) }}><span style={{ flex: 1 }}>See the final standings</span><Icon d={ICON.right} size={18} width={2} /></div>
+        </div>
+        {tail ? tail : clean ? <Btn>Run it back</Btn> : <div style={box}>{tag('Season 2', grey)}<b style={{ display: 'block', fontSize: 17, fontWeight: 600, margin: '6px 0 14px' }}>Run it back?</b><Btn>Run it back</Btn></div>}
+      </>
+    );
+  }
+
+  const CLOCK = { predraft: '11:00', drafting: '5:46', complete: '2:31' };
+  function Home({ at, clean, t, grey: g, label, mine }) {
+    useFonts();
+    const w = ST[at] ? { ...ST[at], open: true } : null;
+    let body;
+    if (at === 'predraft') body = <PreDraft clean={clean} />;
+    else if (at === 'drafting') body = <Drafting clean={clean} mine={mine} />;
+    else if (at === 'complete') body = <Complete clean={clean} t={t} />;
+    else body = <InSeason w={w} clean={clean} keepCard={at === 'missed'} />;
+    return <Phone t={t} grey={g} tab="Home" time={w ? w.time : CLOCK[at]} top={H.TOP} label={label}><Header x={X} />{body}</Phone>;
+  }
+  const pair = (key, at, title, rows, props) => (
+    <React.Fragment key={key}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[fig(`${key}0`, 'Today', <Home at={at} {...props} label={`${title}, today`} />), fig(`${key}1`, 'Clean', <Home at={at} {...props} clean label={`${title}, cleaned`} />)]}</div>
+      <Kept rows={rows} />
+      {CHECKS ? <div className="b-concepts">{[fig(`${key}g`, 'Check grey', <Home at={at} {...props} clean grey label="grey" />), fig(`${key}d`, 'Check dark', <Home at={at} {...props} clean t="dark" label="dark" />)]}</div> : null}
+    </React.Fragment>
+  );
+  // The parts, for #call-lean-home-last.
+  window.KSLHM = { Seat, Btn, Complete, box, tag };
+  window.KSLeanHomeMore = () => (
+    <section className="b-sec" id="call-lean-home-more" aria-labelledby="call-lean-home-more-h">
+      <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-more-h">Your call: the rest of Home, the same way</h2><p className="b-job">You said yes to Home. These are the moments that board didn’t show.</p></div></header>
+      {pair('pd', 'predraft', 'Before the draft', [['“Draft”', 'what the countdown is counting to. It moved onto the date.'], ['The dashed circles', 'two seats still open. They replace “4 of 6 joined”.']])}
+      {pair('dm', 'drafting', 'During the draft, your turn', [['“You’re on the clock”', 'it’s your pick, with the time you have left.'], ['Not on Home any more', 'the round and pick number. They’re in the draft room.']], { mine: true })}
+      {pair('dw', 'drafting', 'During the draft, someone else’s turn', [['“You’re up in 3 picks”', 'how long you have.']])}
+      {pair('sc', 'scoring', 'Friday, scores being counted', [['“Scoring”', 'why the totals are blank.']])}
+      {pair('pr', 'price', 'One of your stocks has no price', [['“1 holding counted at cost”', 'your total isn’t exact until the price is back.']])}
+      {pair('by', 'bye', 'A week off', [['“Bye”', 'no matchup this week. The box says it, so the card goes.']])}
+      {pair('op', 'pending', 'In the playoffs, opponent not known yet', [['“To be decided”', 'the bracket’s own words, where the name will go.']])}
+      {pair('ou', 'out', 'Out of the playoffs', [['The L under “Semifinals”', 'where your run ended.'], ['Not on Home any more', 'the “See the bracket” button. The bracket is on the League tab.']])}
+      {pair('mi', 'missed', 'Missed the playoffs', [['“Missed the playoffs”', 'nothing else on Home says it.']])}
+      {pair('co', 'complete', 'The season is over', [['“season gain”', 'which number it is, the same words as during the season.'], ['Not on Home any more', 'best week, your record and the playoff games. The final standings and Matchup’s list of weeks have them.']])}
+      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+    </section>
+  );
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-matchup-more: Matchup's other states, the same way (2026-12-12) ══════════════
+// He approved Matchup without the small lines (#call-lean-matchup). These are the states that board didn't show.
+//
+// BUILD (app/(tabs)/matchup.tsx, when he says yes):
+// - bye: the card keeps "Bye week" in the other half; the line under it ("Bye week · no result") goes. The stocks stay, one column.
+//   Reverses the line half of his 2026-10-12 pick (#call-mx-bye, B). ByeGame.tsx (All matchups): the same card, "Bye week" in the half.
+// - pre_season: the two crests and names, no "$0.00"; the opening time stands in the card's foot ("Mon 2:30 PM GMT"), exactly as on
+//   Home. "Season starts …" under the card goes. If the time can't be read, names only.
+// - scoring (and a final not posted yet): today the tab is one grey word. It becomes the card: crests, names, grey blocks, and
+//   "Scoring…" in the card's foot, once. No stock rows until the result is in, as today.
+// - playoff_pending: the card, with a dashed circle and "To be decided" (BracketView's words). The sentence goes.
+// - playoff_bye: the card, with "Bye week" in the other half. "Bye to the {round}" goes; the bracket shows the round.
+// - KEPT: the "i" in the header, and page 1 of what it opens. Once Home is built that page is the only place the app gives the
+//   week's hours ("Your week runs Mon 2:30 PM to Fri 9:00 PM GMT. Best performance wins."), so neither may go.
+// - eliminated / missed_playoffs: the line stays, because the tab is empty without it, but as a headline in a card, the same words as
+//   Home ("Missed the playoffs", not "You didn't make the playoffs.").
+// - A missing price (PriceNotice.tsx): the first sentence stays, the second goes. Cuts his 2026-11-19 wording ("We're working on it,
+//   and the totals will update when it's back."). One, two, and three or more stocks: the first sentence of each, word for word.
+// - not_started (before the draft): the icon and one line; "Not started yet" goes.
+// - VoiceOver keeps the cut facts: no result on a bye, the round, "Season starts".
+// - NOT drawn: the season recap (a list of weeks, no small lines), loading and failure screens (left as they are).
+(function () {
+  const { Phone, Header, Crest, useFonts, fit, money, tone, tw, sc, fig, FLOOR, MINUS, HALF, C, roomC } = window.KSNF;
+  const { Icon } = window.KSKit;
+  const { Kept, X, CHECKS } = window.KSLH;
+  const grey = 'var(--c-text-2)';
+  const ME = 'stockpile';
+  const block = (you) => <span style={{ width: 104, height: 26, borderRadius: 8, background: you ? 'color-mix(in srgb, var(--c-you) 18%, transparent)' : 'var(--c-inset)' }} />;
+
+  // One card: your half shaded, theirs plain. b: { n, g } | { bye } | { tbd }.
+  function CardM({ a, b, skel, foot, f, at = 0, mine = true }) {
+    const half = (s, you, text) => {
+      const inner = HALF - 2 * C.pad;
+      const base = 15 * Math.min(X, 1.3);
+      const wt = you ? 700 : 600;
+      const name = s.tbd ? 'To be decided' : s.n;
+      const box = { flex: 1, minWidth: 0, padding: `16px ${C.pad}px`, background: you && mine ? 'var(--c-you-tint)' : 'transparent' };
+      if (s.bye) return <div style={{ ...box, display: 'grid', placeItems: 'center', fontSize: base, color: grey }}>Bye week</div>;
+      const px = Math.max(FLOOR, Math.min(base, (base * inner) / tw(name, base, wt)));
+      return (
+        <div style={{ ...box, display: 'grid', gap: 10, alignContent: 'start', justifyItems: you ? 'start' : 'end' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 40, flexDirection: you ? 'row' : 'row-reverse' }}>
+            {s.tbd ? <span style={{ width: 32, height: 32, margin: 4, borderRadius: 16, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)' }} /> : <Crest size={C.crest} you={you && mine} />}
+            {skel ? block(you) : text ? <span className="dr-num" style={{ fontSize: f.size, fontWeight: 800, whiteSpace: 'nowrap', lineHeight: 1.1 }}>{text}</span> : null}
+          </div>
+          <span style={{ fontSize: px, fontWeight: wt, whiteSpace: 'nowrap', lineHeight: 1.25 }}>{name}</span>
+        </div>
+      );
+    };
+    return (
+      <div style={{ borderRadius: 14, overflow: 'hidden', background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', marginBottom: 12 }}>
+        <div style={{ display: 'flex' }}>{half(a, true, f && a.g !== undefined ? f.texts[at] : null)}{half(b, false, f && b.g !== undefined ? f.texts[at + 1] : null)}</div>
+        {foot ? <div style={{ padding: 12, textAlign: 'center', fontSize: sc(17, X, 1.6), fontWeight: 700, boxShadow: 'inset 0 1px 0 var(--d-rim)' }}>{foot}</div> : null}
+      </div>
+    );
+  }
+  const totals = (gs) => fit(gs, roomC, 28 * Math.min(X, 1.2), 800, 'B');
+
+  // Best first. Yours add up to −$212.40, theirs to −$88.15.
+  const A = [['KEP', 'Korea Ele…', 24.42, 2.1], ['MS', 'Morgan St…', -14.55, -1.42], ['ORCL', 'Oracle', -22.65, -2.18], ['AMZN', 'Amazon.com', -31.1, -3.02], ['NFLX', 'Netflix', -48.22, -4.75], ['TEM', 'Tempus AI', -120.3, -9.64]];
+  const B = [['NKE', 'Nike', 31.2, 3.04], ['PKX', 'POSCO', 12.4, 1.22], ['TSM', 'Taiwan Se…', -18.75, -1.81], ['AVAL', 'Grupo Aval', -27.6, -2.7], ['BABA', 'Alibaba', -38.9, -3.9], ['MUFG', 'Mitsubishi…', -46.5, -4.58]];
+  function Stocks({ left, right, missing }) {
+    const cell = (s, you) => {
+      const gone = s[0] === missing;
+      const who = <span key="w" style={{ flex: 1, minWidth: 0, textAlign: you ? 'left' : 'right' }}><b style={{ fontSize: sc(17, X, 1.3), display: 'block' }}>{s[0]}</b><span style={{ fontSize: sc(13, X, 1.3), color: grey, whiteSpace: 'nowrap', display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s[1]}</span></span>;
+      const val = gone ? <b key="v" style={{ fontSize: sc(16, X, 1.2), color: grey }}>–</b>
+        : <span key="v" style={{ textAlign: you ? 'right' : 'left' }}><b className="dr-num" style={{ display: 'block', color: tone(s[2]), fontSize: sc(16, X, 1.2), fontWeight: 800, whiteSpace: 'nowrap' }}>{money(s[2], X === 1 || !right)}</b><span className="dr-num" style={{ color: tone(s[2]), fontSize: sc(13, X, 1.3), fontWeight: 700 }}>{s[3] > 0 ? '+' : MINUS}{Math.abs(s[3]).toFixed(2)}%</span></span>;
+      return <div style={{ flex: 1, minWidth: 0, minHeight: 44, display: 'flex', alignItems: 'center', gap: 8, padding: you ? '12px 12px 12px 20px' : '12px 20px 12px 12px', background: you ? 'var(--c-you-tint)' : 'transparent', borderRadius: you ? '0 12px 12px 0' : 0 }}>{you ? [who, val] : [val, who]}</div>;
+    };
+    return <div style={{ marginTop: 4 }}>{left.map((s, i) => <div key={s[0]} style={{ display: 'flex', margin: right ? '0 -20px 8px' : '0 0 8px -20px' }}>{cell(s, true)}{right ? cell(right[i], false) : null}</div>)}</div>;
+  }
+  const lone = (s) => <div style={{ fontSize: sc(13, X, 1.3), color: grey }}>{s}</div>;
+  const under = (s) => <div style={{ textAlign: 'center', fontSize: sc(13, X, 1.3), color: grey, margin: '4px 0 16px' }}>{s}</div>;
+  const Head = ({ children }) => <div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: 20, fontSize: sc(17, X, 1.6), fontWeight: 600 }}>{children}</div>;
+  const INFO = 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 11v5 M12 7.8v.2';
+  const TROPHY = 'M8 4h8v5a4 4 0 0 1-8 0z M8 5.5H5c0 3 1.2 4.5 3.2 4.8 M16 5.5h3c0 3-1.2 4.5-3.2 4.8 M12 13v4 M8.5 20h7 M9.5 17h5';
+
+  const me = { n: ME };
+  const foe = { n: 'SavvyCondor997' };
+  const BODY = {
+    bye: (clean) => { const f = totals([-212.4]); return <><CardM a={{ ...me, g: -212.4 }} b={{ bye: true }} f={f} />{clean ? null : under('Bye week · no result')}<Stocks left={A} /></>; },
+    byeall: (clean) => {
+      const f = totals([-212.4, -88.15, -64.1, -102.73]);
+      return (
+        <>
+          <CardM a={{ ...me, g: -212.4 }} b={{ ...foe, g: -88.15 }} f={f} />
+          <CardM mine={false} a={{ n: 'LuckyZebra895', g: -64.1 }} b={{ n: 'SnappyOtter12', g: -102.73 }} f={f} at={2} />
+          {clean ? <CardM mine={false} a={{ n: 'QuietHeron44' }} b={{ bye: true }} />
+            : <div style={{ display: 'flex', alignItems: 'center', gap: 12, borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: '16px 20px' }}><Crest size={28} /><b style={{ flex: 1, fontSize: 14, fontWeight: 600 }}>QuietHeron44</b><span style={{ fontSize: 13, color: grey }}>Bye week · no result</span></div>}
+        </>
+      );
+    },
+    pre: (clean) => clean ? <CardM a={me} b={foe} foot="Mon 2:30 PM GMT" />
+      : <><CardM a={{ ...me, g: 0 }} b={{ ...foe, g: 0 }} f={{ size: 28, texts: ['$0.00', '$0.00'] }} />{under('Season starts Mon 2:30 PM GMT')}</>,
+    scoring: (clean) => clean ? <CardM a={me} b={foe} skel foot="Scoring…" /> : lone('Scoring…'),
+    pending: (clean) => clean ? <CardM a={me} b={{ tbd: true }} /> : lone('Your opponent is set when the Semifinals results post.'),
+    pbye: (clean) => clean ? <CardM a={me} b={{ bye: true }} /> : lone('Bye to the Semifinals'),
+    out: (clean) => clean ? <Head>Out in the Semifinals</Head> : lone('Out in the Semifinals'),
+    missed: (clean) => clean ? <Head>Missed the playoffs</Head> : lone('You didn’t make the playoffs.'),
+    price: (clean) => {
+      const f = totals([-92.1, -88.15]);
+      return (
+        <>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', borderRadius: 14, background: 'var(--c-accent-tint)', padding: '12px 14px', marginBottom: 16, fontSize: sc(13, X, 1.3), lineHeight: 1.4 }}>
+            <span style={{ color: 'var(--c-accent)', display: 'grid', marginTop: 2 }}><Icon d={INFO} size={sc(14, X, 1.3)} width={2} /></span>
+            <span style={{ textWrap: 'pretty' }}>The price for TEM isn’t loading right now.{clean ? null : ' We’re working on it, and the totals will update when it’s back.'}</span>
+          </div>
+          <CardM a={{ ...me, g: -92.1 }} b={{ ...foe, g: -88.15 }} f={f} />
+          <Stocks left={A} right={B} missing="TEM" />
+        </>
+      );
+    },
+    none: (clean) => (
+      <div style={{ display: 'grid', justifyItems: 'center', gap: 12, paddingTop: 180, textAlign: 'center' }}>
+        <span style={{ color: grey }}><Icon d={TROPHY} size={28} width={1.8} /></span>
+        {clean ? <span style={{ fontSize: sc(17, X, 1.6), fontWeight: 600, maxWidth: 280, textWrap: 'balance' }}>Your matchups start when the draft is done.</span>
+          : <><b style={{ fontSize: 20 }}>Not started yet</b><span style={{ fontSize: 15, color: grey }}>Your matchups start when the draft is done.</span></>}
+      </div>
+    ),
+  };
+  const TIME = { bye: '4:38', byeall: '4:38', pre: '11:31', scoring: '9:02', price: '4:38', none: '11:00' };
+  function Screen({ at, clean, t, grey: g, label }) {
+    useFonts();
+    const all = at === 'byeall';
+    const seg = (on, s) => <span style={{ textAlign: 'center', padding: 8, borderRadius: 10, background: on ? 'var(--c-surface)' : 'transparent', fontWeight: on ? 600 : 400, color: on ? 'var(--c-text)' : grey }}>{s}</span>;
+    return (
+      <Phone t={t} grey={g} tab="Matchup" time={TIME[at] || '2:31'} label={label}>
+        <Header x={X} info />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: 3, borderRadius: 12, background: 'var(--c-inset)', marginBottom: 16, fontSize: sc(15, X, 1.3) }}>{seg(!all, 'My matchup')}{seg(all, 'All matchups')}</div>
+        {BODY[at](clean)}
+      </Phone>
+    );
+  }
+  const pair = (at, title, rows) => (
+    <React.Fragment key={at}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[fig(`${at}0`, 'Today', <Screen at={at} label={`Matchup today, ${title}`} />), fig(`${at}1`, 'Clean', <Screen at={at} clean label={`Matchup cleaned, ${title}`} />)]}</div>
+      <Kept rows={rows} />
+      {CHECKS ? <div className="b-concepts">{[fig(`${at}g`, 'Check grey', <Screen at={at} clean grey label="grey" />), fig(`${at}d`, 'Check dark', <Screen at={at} clean t="dark" label="dark" />)]}</div> : null}
+    </React.Fragment>
+  );
+  const CO = ['Company names', 'a ticker like PKX doesn’t say what it is.'];
+  window.KSLeanMatchupMore = () => (
+    <section className="b-sec" id="call-lean-matchup-more" aria-labelledby="call-lean-matchup-more-h">
+      <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Matchup</span><div><h2 id="call-lean-matchup-more-h">Your call: the rest of Matchup, the same way</h2><p className="b-job">You liked the cleaned-up Matchup. These are the moments that board didn’t show.</p></div></header>
+      {pair('none', 'Before the draft', [['“Your matchups start when the draft is done.”', 'why the screen is empty. The heading above it went.']])}
+      {pair('pre', 'Before the season', [['The start time', 'when the scores begin. The same card as Home.']])}
+      {pair('scoring', 'Friday, scores being counted', [['“Scoring…”', 'why the totals are blank.']])}
+      {pair('price', 'One of the stocks has no price', [['“The price for TEM isn’t loading right now.”', 'the totals leave TEM out until it’s back.'], ['This changes your pick from 19 November', '“We’re working on it, and the totals will update when it’s back” goes.'], CO])}
+      {pair('bye', 'A week off', [['“Bye week”', 'why there’s no opponent.'], ['This changes your pick from 12 October', 'the line under the card said it a second time.'], CO])}
+      {pair('byeall', 'All matchups, one team has the week off', [['“Bye week”', 'the same card as every other game.']])}
+      {pair('pbye', 'In the playoffs, first round off', [['“Bye week”', 'why there’s no opponent.']])}
+      {pair('pending', 'In the playoffs, opponent not known yet', [['“To be decided”', 'the bracket’s own words, where the name will go.']])}
+      {pair('out', 'Out of the playoffs', [['“Out in the Semifinals”', 'the screen would be empty without it.']])}
+      {pair('missed', 'Missed the playoffs', [['“Missed the playoffs”', 'the screen would be empty without it. Now the same words as Home.']])}
+      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+    </section>
+  );
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// ══════════════ #call-lean-home-last: Home around the draft and the next season (2026-12-12) ══════════════
+// The last of Home: postponed draft, no draft time, waiting for managers, the draft room open, the renewal cards. Follows
+// #call-lean-home-more (before the draft, season over); if he changes those, these follow.
+//
+// BUILD (when he says yes):
+// - PreDraftCard.tsx, member, postponed: the tag's words become the headline ("Draft postponed"); "{name} will pick a new time." goes.
+// - AutoStartBlockers / DraftBlockersCard.tsx (commissioner): one card, not a card in a card. Postponed: the headline, then what's
+//   wrong, then the buttons. At risk: the tag's words become the headline ("Needs you before 4:40 PM GMT") and "The draft can't start
+//   yet" goes: the deadline is the fact. Changes his 2026-11-16 pick (#call-blockers-card, A), which kept the tag, heading and rows.
+//   Two blockers: each is its line and its control, 20 pt apart. "Invite code" goes where Share sits under the code. Nothing left to
+//   fix: the headline and "Pick a new draft time", unchanged.
+// - No draft time: the commissioner's card is the two buttons; "Draft" and "No draft time yet" go ("Set draft time" says it). A
+//   member's card keeps "No draft time yet"; "{name} will set the draft time." goes.
+// - Waiting for managers: the "Draft order · waiting" box goes whole (its bar and "3 of 4 managers" too). "4 needed to draft" stays as
+//   the one line in the members card, cut from "3 joined · 4 needed to draft". The dashed circle counts to the 4, as "+1" does today.
+// - Dashed circles show only while a seat can still be taken: none in the hour before the draft, as with Share.
+// - Room open (the hour before): "Draft room open · starts in" and "You pick 4th" go; the button says the room is open and the order
+//   is in it. With no Share, the code row goes (no one can join then, and League settings still has the code). This changes the part
+//   of #call-share-locked that kept the code visible, and replaces the "label stays" note in #call-lean-home-more.
+// - HomeRenewalAsk: "Season 2" goes. After "I'm out", the "You're out" chip goes: the checked button says it.
+// - RenewalCountsCard: "Waiting on {names}" is the headline; "Season 2 · running back" and the counts line go ("See who's in" opens
+//   the full list). With no one left to answer, the card goes. More than two names: "Waiting on 3 managers" (NEW words, for the
+//   Planner).
+// - PreDraftCard.tsx, your own name under your crest: `colors.youText`, not `colors.you` (a fill colour; as text on Dark it is below
+//   4.5:1 at this size). The drawings still show `you`, as the app does today.
+// - VoiceOver keeps every cut fact.
+(function () {
+  const { Phone, Header, useFonts, sc, fig } = window.KSNF;
+  const { X, CHECKS, TOP, Kept } = window.KSLH;
+  const { Seat, Btn, Complete, box, tag } = window.KSLHM;
+  const s = (px, cap = 1.3) => sc(px, X, cap);
+  const grey = 'var(--c-text-2)';
+  const T = ({ children, top = 0 }) => <b style={{ display: 'block', fontSize: s(22, 1.4), fontWeight: 700, lineHeight: 1.25, marginTop: top, textWrap: 'balance' }}>{children}</b>;
+  const H = ({ children }) => <b style={{ display: 'block', fontSize: s(17, 1.6), fontWeight: 600, lineHeight: 1.3, textWrap: 'balance' }}>{children}</b>;
+  const big = (c) => <div className="dr-num" style={{ fontSize: s(40, 1.2), fontWeight: 800, lineHeight: 1.1 }}>{c}</div>;
+  const date = (clean) => <b style={{ display: 'block', fontSize: s(15, 1.6), marginTop: 8 }}>{clean ? 'Draft ' : ''}Mon, Dec 14 · 5:40{' '}PM{' '}GMT</b>;
+  const gap = (h) => <div style={{ height: h }} />;
+  const first = { ...box, marginTop: 4 };
+  const NAMES = ['stockpile', 'Savvy', 'Lucky', 'Snappy', 'Quiet'];
+
+  function Members({ clean, n, seats = 6, caption, share = true, line }) {
+    const open = seats - n;
+    const row = { display: 'flex', flexWrap: 'wrap', gap: X > 1.3 ? '8px 4px' : 4 };
+    return (
+      <div style={box}>
+        {clean ? null : <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}><b style={{ fontSize: 17, fontWeight: 600 }}>Members</b><span style={{ fontSize: 13, color: grey }}>{caption}</span></div>}
+        <div style={row}>
+          {NAMES.slice(0, n).map((m, i) => <Seat key={m} you={i === 0} name={m} />)}
+          {clean ? Array.from({ length: share ? open : 0 }, (_, i) => <Seat key={i} open />)
+            : open > 0 ? <span style={{ width: 50, height: 44, display: 'grid', placeItems: 'center' }}><span style={{ width: 36, height: 36, borderRadius: 18, boxSizing: 'border-box', border: '1.5px dashed var(--c-text-2)', display: 'grid', placeItems: 'center', fontSize: 13, color: grey }}>+{open}</span></span> : null}
+        </div>
+        {clean && line ? <div style={{ fontSize: s(15), fontWeight: 600, marginTop: 10 }}>{line}</div> : null}
+        {clean && !share ? null : (
+          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--c-inset)', borderRadius: 10, padding: '8px 8px 8px 14px', marginTop: 14, minHeight: 44 }}>
+            <span style={{ flex: 1 }}>{clean ? null : <span style={{ display: 'block', fontSize: 13, color: grey }}>Invite code</span>}<b style={{ fontSize: s(15), letterSpacing: 2 }}>ABC123</b></span>
+            {share ? <span style={{ padding: '10px 18px', borderRadius: 22, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1.5px var(--c-border-strong)', fontSize: s(15), fontWeight: 600 }}>Share</span> : null}
+          </div>
+        )}
+      </div>
+    );
+  }
+  const warn = { borderRadius: 14, background: 'var(--c-warn-tint)', boxShadow: 'inset 0 0 0 1px var(--c-warn-line)', padding: 16, margin: '4px 0 24px' };
+  const Blocker = ({ clean, risk }) => {
+    const body = <><H>BraveLynx31 left the league</H>{gap(14)}<Btn>Move forward with 5</Btn>{gap(8)}<div style={{ borderRadius: 26, background: 'var(--c-surface)' }}><Btn second>Invite someone new</Btn></div></>;
+    return (
+      <div style={clean ? { ...warn, padding: 20 } : warn}>
+        {clean ? <><T>{risk ? <>Needs you before 4:40{' '}PM{' '}GMT</> : 'The draft is postponed'}</T>{gap(6)}{body}</>
+          : <>{risk ? <div style={{ marginBottom: 6 }}>{tag('Needs you before 4:40 PM GMT', 'var(--c-warn-text)')}</div> : null}<b style={{ fontSize: 17, fontWeight: 700 }}>{risk ? 'The draft can’t start yet' : 'The draft is postponed'}</b><div style={{ borderRadius: 14, background: 'var(--c-surface)', boxShadow: 'inset 0 0 0 1px var(--d-rim)', padding: 14, marginTop: 12 }}>{body}</div></>}
+      </div>
+    );
+  };
+
+  const BODY = {
+    postponed: (c) => <><div style={first}>{c ? <T>Draft postponed</T> : <>{tag('Draft postponed')}<T top={6}>SavvyCondor997 will pick a new time.</T></>}{gap(16)}<Btn>Build your queue</Btn></div><Members clean={c} n={5} caption="5 of 6 joined" /></>,
+    postponedc: (c) => <><Blocker clean={c} /><Members clean={c} n={5} caption="5 of 6 joined" /></>,
+    risk: (c) => <><Blocker clean={c} risk /><div style={box}>{c ? null : <div style={{ marginBottom: 6 }}>{tag('Draft')}</div>}{big('1h 57m')}{date(c)}{gap(16)}<Btn>Build your queue</Btn></div><Members clean={c} n={5} caption="5 of 6 joined" /></>,
+    notime: (c) => <><div style={first}>{c ? null : <>{tag('Draft')}<T top={6}>No draft time yet</T>{gap(16)}</>}<Btn>Set draft time</Btn>{gap(8)}<Btn second>Build your queue</Btn></div><Members clean={c} n={5} caption="5 of 6 joined" /></>,
+    notimem: (c) => <><div style={first}>{c ? null : tag('Draft')}<T top={c ? 0 : 6}>No draft time yet</T>{c ? null : <span style={{ display: 'block', fontSize: 15, color: grey, marginTop: 4 }}>SavvyCondor997 will set the draft time.</span>}{gap(16)}<Btn>Build your queue</Btn></div><Members clean={c} n={5} caption="5 of 6 joined" /></>,
+    waiting: (c) => (
+      <>
+        <div style={first}>
+          {c ? null : <div style={{ marginBottom: 6 }}>{tag('Draft')}</div>}{big('2d 06h 40m')}{date(c)}
+          {c ? null : <div style={{ borderRadius: 12, background: 'var(--c-inset)', padding: 14, marginTop: 16 }}>{tag('Draft order · waiting')}<div style={{ display: 'flex', gap: 6, margin: '10px 0' }}>{[1, 1, 1, 0].map((on, i) => <span key={i} style={{ flex: 1, height: 8, borderRadius: 4, background: on ? 'var(--c-you)' : 'var(--c-track, var(--c-border-strong))' }} />)}</div><span style={{ fontSize: 13 }}>3 of 4 managers</span></div>}
+        </div>
+        <Members clean={c} n={3} seats={4} caption="3 joined · 4 needed to draft" line="4 needed to draft" />
+      </>
+    ),
+    room: (c) => <><div style={first}>{c ? null : <div style={{ marginBottom: 6 }}>{tag('Draft room open · starts in')}</div>}{big('57:50')}{date(c)}{c ? null : <b style={{ display: 'block', fontSize: 15, marginTop: 8, color: 'var(--c-you-text)' }}>You pick 4th</b>}{gap(16)}<Btn>Go to the draft room</Btn></div><Members clean={c} n={5} caption="5 of 6 joined" share={false} /></>,
+    ask: (c, t) => {
+      const two = <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 16 }}><Btn second>I’m out</Btn><Btn>I’m in</Btn></div>;
+      const card = <div style={box}>{c ? null : <div style={{ marginBottom: 6 }}>{tag('Season 2', grey)}</div>}<H>SavvyCondor997 is running{'\u00A0'}it{'\u00A0'}back. Are{'\u00A0'}you{'\u00A0'}in?</H>{two}</div>;
+      return <Complete clean={c} t={t} tail={c ? <div style={{ marginTop: 24 }}>{card}</div> : card} />;
+    },
+    counts: (c) => (
+      <>
+        <div style={first}>
+          {c ? <T>Waiting on BraveLynx31</T> : <>{tag('Season 2 · running back', grey)}<span style={{ display: 'block', fontSize: 15, marginTop: 8 }}>3 running back · 1 new · 1 out · 1 no reply yet</span><span style={{ display: 'block', fontSize: 13, color: grey, marginTop: 4 }}>Waiting on BraveLynx31.</span></>}
+          {gap(16)}<Btn second>See who’s in</Btn>
+        </div>
+        {c ? <div style={{ marginBottom: 24 }}><Btn>Build your queue</Btn></div> : <div style={box}>{tag('Draft')}{gap(14)}<Btn>Build your queue</Btn></div>}
+        <Members clean={c} n={4} caption="4 of 6 joined" />
+      </>
+    ),
+  };
+  const TIME = { risk: '3:43', room: '4:42', ask: '2:31' };
+  function Screen({ at, clean, t, grey: g, label }) {
+    useFonts();
+    return <Phone t={t} grey={g} tab="Home" time={TIME[at] || '11:00'} top={TOP} label={label}><Header x={X} />{BODY[at](clean, t)}</Phone>;
+  }
+  const pair = (at, title, rows) => (
+    <React.Fragment key={at}>
+      <h3 className="b-sub">{title}</h3>
+      <div className="b-concepts">{[fig(`${at}0`, 'Today', <Screen at={at} label={`Home today, ${title}`} />), fig(`${at}1`, 'Clean', <Screen at={at} clean label={`Home cleaned, ${title}`} />)]}</div>
+      <Kept rows={rows} />
+      {CHECKS ? <div className="b-concepts">{[fig(`${at}g`, 'Check grey', <Screen at={at} clean grey label="grey" />), fig(`${at}d`, 'Check dark', <Screen at={at} clean t="dark" label="dark" />)]}</div> : null}
+    </React.Fragment>
+  );
+  window.KSLeanHomeLast = () => (
+    <section className="b-sec" id="call-lean-home-last" aria-labelledby="call-lean-home-last-h">
+      <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-last-h">Your call: Home around the draft and the next season</h2><p className="b-job">The last of Home, cleaned the same way.</p></div></header>
+      {pair('notime', 'No draft time yet, you run the league', [['None', '“Set draft time” says there isn’t one.']])}
+      {pair('notimem', 'No draft time yet, someone else runs it', [['“No draft time yet”', 'why there’s no countdown.']])}
+      {pair('waiting', 'Not enough managers yet', [['“4 needed to draft”', 'the draft can’t happen without one more.'], ['Not on Home any more', 'the draft order box. There’s no order until the fourth manager joins.']])}
+      {pair('room', 'The hour before the draft', [['“Draft”', 'what the countdown is counting to.'], ['Not on Home any more', 'your pick number, which is in the draft room, and the invite code, which no one can use in that hour. It’s still in League settings.']])}
+      {pair('risk', 'Something is stopping the draft, you run the league', [['“Needs you before 4:40 PM GMT”', 'after that, the draft is postponed.'], ['“BraveLynx31 left the league”', 'what you need to fix.'], ['This changes your pick from 16 November', '“The draft can’t start yet” goes; the time is now the heading.']])}
+      {pair('postponedc', 'The draft is postponed, you run the league', [['“BraveLynx31 left the league”', 'what you need to fix.']])}
+      {pair('postponed', 'The draft is postponed, someone else runs it', [['“Draft postponed”', 'why there’s no countdown.']])}
+      {pair('ask', 'The season is over, the league is running it back', [['The question', 'it’s what the two buttons answer.']])}
+      {pair('counts', 'Next season, not everyone has answered', [['“Waiting on BraveLynx31”', 'the draft can’t be set until they answer.'], ['Not on Home any more', 'the counts. “See who’s in” has them.']])}
+      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+    </section>
+  );
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
+// Stockpile key-screens board — every crest symbol fully inside its shield (2026-12-11). Giorgio on build 18's Crests,
+// verbatim: "top scorer badge has the mountaing overlapping the crest. all symbols need to be properly inside of the
+// borders of the crest".
+// MEASURED (headless Chrome, each icon rasterised alone at 20 px per grid unit against the gold rim's inner edge; the
+// standard crest against its outline): on the 24 grid, clearance from the symbol's ink to the rim's inner edge.
+//   Top Scorer (summit) crosses it (24 px of ink on the rim); Draft Day (gavel) 0.10; Wooden Spoon (spoon) 0.35;
+//   Veteran (chevrons) 0.42; First Win (flag) 0.92; Playoff Bound (ladder) 1.29. The other 15 clear it by 1.7 to 2.8
+//   (Back to Back 1.70, Globetrotter 1.91, Mag 7 1.99, the rest 2.0+). Every offender's closest point is low in the
+//   shield, where it narrows.
+// DECIDED 2026-12-11, his whole reply: "yes".
+// BUILD:
+// - The rule: a symbol's ink stays at least 1.5 grid units inside the gold rim's inner edge (the standard crest: inside its
+//   outline). That is 1.25 pt at the smallest crest (20 pt, Profile's row) and 6.5 pt at the largest (104 pt, the sheet).
+// - The six offenders keep their drawings; each is drawn smaller and a little higher, the largest scale that meets the
+//   rule (apps/mobile/lib/crests/crestArt.ts ICON_TRANSFORM becomes per icon: translate(12, 12.3 + dy) scale(s)):
+//   summit s 0.47 dy −1 (1.61 clear; 0.48 measured exactly 1.50, on the line, corrected 12-11); gavel 0.49 −1; spoon 0.52 −1; chevrons 0.52 −1; flag 0.55 −0.75; ladder 0.56 −0.5.
+//   The other 15 are unchanged (0.56 at 12.3).
+// - A test: tests-deno measures nothing visual, so pin the table (FIT) and the 1.5 rule's numbers next to the paths.
+(function () {
+  const { Fit } = window.KSGN;
+  const Crest = window.KSCrest21;
+  const Th = ({ t, children }) => <div className={`dr dir-a${t === 'light' ? ' dir-a-light' : ''}`}>{children}</div>;
+  const FIT = { summit: { s: 0.47, dy: -1 }, gavel: { s: 0.49, dy: -1 }, spoon: { s: 0.52, dy: -1 }, chevrons: { s: 0.52, dy: -1 }, flag: { s: 0.55, dy: -0.75 }, ladder: { s: 0.56, dy: -0.5 } };
+  const OFFENDERS = [['summit', 'crosses the border'], ['gavel', 'touches the border'], ['spoon', 'almost touches'], ['chevrons', 'almost touches'], ['flag', 'close'], ['ladder', 'close']];
+  const names = () => window.KSCrestNames || {};
+  const groups = () => (window.KSCrestKinds || []).map(([kind, list]) => [kind, list.map(([k]) => k).filter((k) => !(window.KSCrestHidden || []).includes(k))]);
+
+  const OS = () => <div className="ks-os"><span>4:41</span><span className="ks-os__island" /><span className="ks-os__icons"><span className="ks-os__bars"><i /><i /><i /><i /></span><span className="ks-os__batt"><i /></span></span></div>;
+  /** Profile › Crests (CrestsScreen.tsx: the worn crest 78 pt with "Wearing", then each kind's tiles, 50 pt cells, crest 34). */
+  function CrestsPhone({ fixed, grey, label }) {
+    const f = (k) => (fixed ? FIT[k] : undefined);
+    return (
+      <Th t="light">
+        <div className="ks-device" role="img" aria-label={label} style={{ filter: grey ? 'grayscale(1)' : 'none' }}>
+          <OS />
+          <div style={{ position: 'absolute', top: 54, left: 20, right: 20 }}>
+            <div style={{ display: 'flex', alignItems: 'center', height: 44, fontSize: 17 }}><span style={{ color: 'var(--c-accent)' }}>‹ Profile</span><b style={{ position: 'absolute', left: 0, right: 0, textAlign: 'center', pointerEvents: 'none' }}>Crests</b></div>
+            <div style={{ display: 'grid', justifyItems: 'center', gap: 2, margin: '10px 0 12px' }}>
+              <Crest k="summit" size={78} fit={f('summit')} />
+              <span className="dr-tag" style={{ color: 'var(--c-you-text)' }}>Wearing</span>
+            </div>
+            {groups().map(([kind, keys]) => (
+              <div key={kind} style={{ display: 'grid', gap: 4, marginBottom: 12 }}>
+                <span className="dr-tag" style={{ color: 'var(--c-text-2)' }}>{kind}</span>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                  {keys.map((k) => (
+                    <span key={k} style={{ width: 50, height: 50, borderRadius: 12, background: 'var(--c-surface)', boxShadow: k === 'summit' ? 'inset 0 0 0 2px var(--c-you)' : 'inset 0 0 0 1px var(--d-rim)', display: 'grid', placeItems: 'center' }}>
+                      <Crest k={k} size={34} fit={f(k)} />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <span className="ks-home-ind" style={{ zIndex: 6 }} />
+        </div>
+      </Th>
+    );
+  }
+
+  /** The six, today beside fixed, large (a diagram, not a screen). */
+  function Six({ size, grey }) {
+    return (
+      <Th t="light">
+        <div role="img" aria-label={`The six crests, today and fixed, at ${size} points`} style={{ background: 'var(--c-bg)', padding: 18, borderRadius: 16, display: 'grid', gridTemplateColumns: `140px repeat(6, ${size + 12}px)`, gap: '10px 8px', alignItems: 'center', width: 'max-content', filter: grey ? 'grayscale(1)' : 'none' }}>
+          <span />
+          {OFFENDERS.map(([k]) => <b key={k} style={{ fontSize: 12.5, textAlign: 'center' }}>{names()[k]}</b>)}
+          <b style={{ fontSize: 13, color: 'var(--c-text-2)' }}>Today</b>
+          {OFFENDERS.map(([k]) => <span key={k} style={{ display: 'grid', placeItems: 'center' }}><Crest k={k} size={size} /></span>)}
+          <b style={{ fontSize: 13 }}>Fixed</b>
+          {OFFENDERS.map(([k]) => <span key={k} style={{ display: 'grid', placeItems: 'center' }}><Crest k={k} size={size} fit={FIT[k]} /></span>)}
+          <span />
+          {OFFENDERS.map(([k, w]) => <span key={k} style={{ fontSize: 11.5, textAlign: 'center', color: 'var(--c-text-2)' }}>Today: {w}</span>)}
+        </div>
+      </Th>
+    );
+  }
+  /** All 20, fixed, at one size. */
+  function All({ size }) {
+    return (
+      <Th t="light">
+        <div role="img" aria-label={`All 20 crests fixed at ${size} points`} style={{ background: 'var(--c-bg)', padding: 14, borderRadius: 14, display: 'flex', flexWrap: 'wrap', gap: size > 30 ? 10 : 8, maxWidth: size > 30 ? 10 * (size + 10) : 'none', width: 'max-content' }}>
+          {groups().flatMap(([, keys]) => keys).map((k) => <Crest key={k} k={k} size={size} fit={FIT[k]} />)}
+        </div>
+      </Th>
+    );
+  }
+
+  const fig = (key, cap, node, note) => (
+    <figure key={key} className="b-fig b-fig--inv" style={{ margin: 0 }}><Fit>{node}</Fit><figcaption><b>{cap}</b>{note ? <span className="b-annot">Review note: {note}</span> : null}</figcaption></figure>
+  );
+  const Sub = ({ children }) => <h3 className="b-sub">{children}</h3>;
+
+  function CallCrestInset({ archived = false, decidedNote }) {
+    return (
+      <section className="b-sec" id="call-crest-inset" aria-labelledby="call-crest-inset-h">
+        <header className="b-sec__head">
+          <span className="b-sec__n b-sec__n--code">Crests</span>
+          <div>
+            <h2 id="call-crest-inset-h">{archived ? 'Decided: every symbol inside its crest' : 'Your call: every symbol inside its crest'}</h2>
+            <p className="b-job">All 20 crests, everywhere they’re drawn. Top Scorer’s mountain crosses the gold border today.</p>
+          </div>
+        </header>
+        <ul className="b-inv__notes">
+          <li><b>The rule:</b> every symbol keeps a clear gap inside the gold border, the same for all 20.</li>
+          <li><b>Six break it today,</b> all at the bottom, where the shield narrows: Top Scorer crosses the border, Draft Day touches it, and Wooden Spoon, Veteran, First Win and Playoff Bound come too close.</li>
+          <li><b>The fix:</b> those six are drawn a little smaller and a little higher. The drawings don’t change. The other 14 stay as they are.</li>
+          <li>{archived ? decidedNote : <><b>Answer with:</b> yes or no.</>}</li>
+        </ul>
+        <Sub>Profile › Crests, today and fixed</Sub>
+        <div className="b-concepts">{[
+          fig('t', 'Today', <CrestsPhone label="Crests, today" />, 'Top Scorer’s mountain runs over the gold border, in the big crest and its tile.'),
+          fig('f', 'Fixed', <CrestsPhone fixed label="Crests, fixed" />),
+        ]}</div>
+        <Sub>The six that change, large</Sub>
+        <div className="b-concepts" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>{[fig('six', 'Today and fixed, at the crest sheet’s size (104 pt)', <Six size={104} />)]}</div>
+        <Sub>All 20 fixed, at the sizes the app draws them</Sub>
+        <div className="b-concepts" style={{ gridTemplateColumns: "minmax(0, 1fr)" }}>{[
+          fig('a104', 'The crest sheet (104 pt)', <All size={104} />),
+          fig('a44', 'The Matchup scoreboard (44 pt)', <All size={44} />),
+          fig('a20', 'Profile’s Crests row (20 pt), the smallest', <All size={20} />),
+        ]}</div>
+        <Sub>The whole screen grey</Sub>
+        <div className="b-concepts">{[fig('g', 'Fixed · grey', <CrestsPhone fixed grey label="Crests, fixed, greyscale" />), fig('g6', 'The six · grey', <Six size={72} grey />)]}</div>
+      </section>
+    );
+  }
+  window.KSCrestInset = () => null;
+  window.KSCrestInsetArchived = () => <CallCrestInset archived decidedNote={<><b>Decided (2026-12-11):</b> “yes”. Every symbol stays 1.5 grid units inside the border; the six are drawn smaller and higher.</>} />;
+})();
+
+</script>
+<script type="text/babel" data-presets="react">
 // Stockpile key-screens board — "Your call: the three intro cards, two directions" (2026-12-09). MOVING.
 // The Planner's brief (12-09): Giorgio rejected the look of the cold-install cards on seeing card 3 ("so bland and so bad
 // and so bleh"). Still standing: three cards, cold install only, Skip remembered, "How it works" in Profile, the three
@@ -21984,8 +24061,8 @@ window.KS_REFS = {
 //   (12, semibold, capped 1.3x) are ONE group centred in the block both ways, at every width; the row's own content moves
 //   with the finger, 1:1, and settles open at 88 pt or shut with the system spring; a full swipe past half the row deletes;
 //   the rows below close up over 250 ms; one light haptic at the delete threshold. Gated on a recording at L and AX5.
-// - The first time a claim is in the list, the row peeks once: it slides 64 pt, shows the trash mark, and springs back. No
-//   words. Never again after that (kept on the phone, like the intro cards' Skip).
+// - REMOVED (Giorgio, 2026-12-12, "yes remove it"): the one-time peek. The row never moves by itself; delete the peek and its
+//   stored flag. The swipe itself is unchanged.
 // - A claim past its fill time (locked) does not move when swiped, and has no grip, as it has no Cancel today.
 // - VoiceOver: the row's actions are "Delete" (and "Move up" / "Move down" with two or more), the same way it reaches the
 //   reorder today; nothing visible changes.
@@ -22099,7 +24176,7 @@ window.KS_REFS = {
           fig('two', 'Two claims', <Phone n={2} label="Two pending claims with drag lines" />, 'The drag lines come back with two or more.'),
           fig('two-s', 'Two claims · the first swiped', <Phone n={2} swiped={0} label="Two pending claims, the first swiped left" />),
         ]}</div>
-        <Sub>Moving · the first time only</Sub>
+        <Sub>Moving · the first time only (removed, 2026-12-12)</Sub>
         <div className="b-concepts">{[
           fig('peek', 'The row peeks once', <Phone n={1} peek label="The first time: the row slides a little to show the red, then back" />, 'Plays on a loop here; on the phone it happens once.'),
           fig('peek-x', 'The row peeks once · your text size', <Phone n={1} x={AX5} peek label="The peek, largest text size" />),
@@ -23694,6 +25771,12 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
+    ['call-lean-league', 'League without the small lines', () => window.KSLeanLeague],
+    ['call-lean-portfolio', 'Portfolio without the small lines', () => window.KSLeanPortfolio],
+    ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
+    ['call-lean-home-more', 'The rest of Home, the same way', () => window.KSLeanHomeMore],
+    ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
+    ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -23706,13 +25789,21 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-matchup', title: 'Matchup without the small lines', decision: '"i liked the cleaned up version presented": a finished game shows W or L by each name; the winner band and every "leads by" and "won by" line go; the four tiebreak lines stay. Build follows the BUILD block in lean-matchup-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupArchived },
+    { id: 'call-lean-screens', title: 'Home without the small lines', decision: '"yes to home": no meta line, card header, card lines or section titles; this week\'s tile says the state, the result or the round; before the season the start time stands on the week card. Build follows the BUILD block in lean-screens-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanScreensArchived },
+    { id: 'call-cut-list', title: 'Cut every small sentence?', decision: 'Withdrawn, not answered: the default is now cut, so there is no list to judge. Folded into #call-lean-screens.', date: '2026-12-12', rec: null, render: () => window.KSCutListArchived },
+    { id: 'call-home-thisweek', title: 'Home’s This week like Matchup', decision: 'Withdrawn, not answered: folded into #call-lean-screens.', date: '2026-12-12', rec: null, render: () => window.KSHomeThisWeekArchived },
+    { id: 'call-score-sides-c', title: 'Crest and score, then the name', decision: 'Yes to the layout, with two lines cut: "almost, i dont like the \"ordered by wednesday closed\" or \"blank leads by X amount\" ... no more of that". Build follows the BUILD block in number-fit-1211.jsx.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSScoreSidesCArchived },
+    { id: 'call-crest-inset', title: 'Every symbol inside its crest', decision: '"yes": a symbol\'s ink stays at least 1.5 grid units inside the gold border; Top Scorer, Draft Day, Wooden Spoon, Veteran, First Win and Playoff Bound drawn smaller and higher (drawings unchanged); the other 14 unchanged. Build follows the BUILD block in crest-inset-1211.jsx.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCrestInsetArchived },
+    { id: 'call-score-sides', title: 'Both sides of the scoreboard built the same', decision: 'Neither A nor B: he sent ESPN\'s Matchup, "this is espn look, lets emulate this. badge and score then the longer username below". Redrawn as #call-score-sides-c.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSScoreSidesArchived },
+    { id: 'call-number-fit', title: 'The gap inside a box, and a number too big for it', decision: '"B": nothing in a box within 8 pt of its edge (letters to border); amounts side by side are one size; an amount that won\'t fit at 80% of its size loses its cents (−$12,793); boxes keep their size; season tiles 54 -> 72 pt. Build follows the BUILD block in number-fit-1211.jsx. A not picked.', date: '2026-12-11', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSNumberFitArchived },
     { id: 'call-info-fill', title: 'The “i” pop-ups in the square card', decision: '"A, i hate the fact that B is just all words": one page, the line with the picture filling the 370 x 370 card, no dots (replaces the 11-11 two pages). Build follows the BUILD block in info-fill-1210.jsx. B not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSInfoFillArchived },
     { id: 'call-walkthrough-fill', title: 'One square card, every page filling it', decision: '"yes, ok to drop the headings": one 370 x 370 card, centred, the same on every page of all four walkthroughs; each picture fills what the words leave; Matchup 1 = the week as a race; Matchup 2 drops "WEEK 3" and "AFTER THE REGULAR SEASON". Build follows the BUILD block in walkthrough-fill-1210.jsx.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtFillArchived },
     { id: 'call-walkthrough-size', title: 'The walkthrough card’s one size', decision: 'Neither: "there shouldnt be weird white space ... the second card is basically all white space, cant happen". One fixed, more square card stays; every page is redrawn to fill it evenly (#call-walkthrough-fill). A (a third, pages scroll) and B (fits the tallest page) not picked.', date: '2026-12-10', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWtSizeArchived },
     { id: 'call-credit-line', title: 'Where “Market data provided by Alpaca” sits', decision: '"B": with the chart, under the 1W…YTD row; only the reason under a greyed button; the credit scrolls at large sizes. Every stock sheet. Not build 18. A (as today) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSCreditLineArchived },
     { id: 'call-intro-cards', title: 'The three intro cards', decision: '"B, put it in build 18": One line, a chart line running through all three cards (you and a friend race to Friday\'s close, yours wins). A (Stage) not picked; "W" the one new mark, "VS" not used.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSIntroCardsArchived },
     { id: 'call-pending-label', title: 'The “PENDING” label on Claims', decision: '"A": keep it, as today. Remove not picked; no change to the build.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSPendingLabelArchived },
-    { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
+    { id: 'call-claims-swipe', title: 'Swipe left to remove a claim', decision: '"yes, put it in build 18", with "the trash icon needs to be centered and the whole operation needs to be formatted and work cleanly": no Cancel; swipe left for a red Delete with a trash mark, centred; drag lines only with two or more claims; a one-time peek (REMOVED 2026-12-12: "yes remove it"; the swipe stays).', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsSwipeArchived },
     { id: 'call-claims-waiting', title: 'A claim on a stock with no live price yet', decision: '"yes that\'s the rule": the claim waits and fills the minute a real price appears, at the latest the Monday 6:30 AM PT open; one grey line, "Selling KO · fills by Mon 6:30 AM PT" ("by" approved). B (fails) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSClaimsWaitingArchived },
     { id: 'call-one-get-started', title: 'One “Get started”', decision: '"A", "We can use the word next": the last intro card\'s button says "Next"; the next screen keeps its "Get started" heading. B (drop the heading) not picked.', date: '2026-12-09', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSOneGetStartedArchived },
     { id: 'call-week-picture-end', title: 'The week picture on a London phone', decision: 'B: "it just needs to reflect the week window". A shorter "Sat" piece after Friday, when the last day the line prints is Saturday. A (ends on Friday) not picked.', date: '2026-12-08', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSWeekPictureEndArchived },
@@ -23957,6 +26048,16 @@ window.KS_REFS = {
           {window.KSCreditLine ? <window.KSCreditLine /> : null}
           {window.KSIntroCards ? <window.KSIntroCards /> : null}
           {window.KSOneGetStarted ? <window.KSOneGetStarted /> : null}
+          {window.KSNumberFit ? <window.KSNumberFit /> : null}
+          {window.KSScoreSides ? <window.KSScoreSides /> : null}
+          {window.KSScoreSidesC ? <window.KSScoreSidesC /> : null}
+          {window.KSLeanLeague ? <window.KSLeanLeague /> : null}
+          {window.KSLeanPortfolio ? <window.KSLeanPortfolio /> : null}
+          {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
+          {window.KSLeanHomeMore ? <window.KSLeanHomeMore /> : null}
+          {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
+          {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}
+          {window.KSCrestInset ? <window.KSCrestInset /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}
           {window.KSPendingLabel ? <window.KSPendingLabel /> : null}

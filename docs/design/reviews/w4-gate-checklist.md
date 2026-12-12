@@ -118,12 +118,19 @@ asks, even with unsaved changes, so a discard question there is the finding.
   themes; "Your season" in each this-week state (live, market closed, scoring, scored, bye,
   playoff bye, playoff pending, eliminated, missed playoffs), with a tie, an unscored past week
   and week ≥ 10 (the opening scroll).
+- **Check, from 2026-12-12 (Giorgio, "yes to home", `#call-lean-screens`; its BUILD block has every
+  detail):** no "Your team" line, no card header or chip, no line under the scores, no "Your season"
+  or "Standings" title. This week's tile says the state (Live / Closed / Scoring), then the final
+  letter and your amount, or the playoff round's name, and the strip opens with that tile fully in
+  view at L, XXXL and AX5. Any small line not in that block fails the gate. The states that board
+  doesn't show are on `#call-lean-home-more`, still with Giorgio. Where the older check below
+  disagrees, this one wins.
 - **Check:** the team value is the one standout (`hero`, 46/800); This week is the rimmed card
-  with 28pt scores and the "Live" chip; Standings is the rimmed card with your row's tint;
+  with 28pt scores; Standings is the rimmed card with your row's tint;
   24pt between blocks. **No chart on Home** (Giorgio, 2026-11-03, PRODUCT_RULES "No chart on
   Home"): the hero, This week, "Your season", Standings, in that order. "Your season": tiles of
-  equal width, a played week's score on one line, this week's tile outlined and never showing a
-  score (its ring is `text2`, its dot only while live), an unscored past week "–" (never W/L,
+  equal width, a played week's score on one line, this week's tile outlined and not showing a
+  score until the week is final (its ring is `text2`, its dot only while live), an unscored past week "–" (never W/L,
   never Bye), the row opening with this week in view and the next tile peeking. At AX5, This
   week is on the first screen.
 
@@ -133,8 +140,11 @@ asks, even with unsaved changes, so a discard question there is the finding.
   league (one list, best first, centre empty); a category league and a price-tier league
   (grouped by slot, the group header centred); a bye week; the playoffs; XL with the longest
   names.
-- **Check:** the scoreboard is names, the two totals, who leads ("{name} leads by {margin}"),
-  nothing else (no win %, bars, projections, records, chart); **your half and your roster
+- **Check:** the scoreboard is names and the two totals (each half crest + total, then the
+  name), nothing else: no "leads by" and no "Ordered by" line during a week (cut 2026-12-11,
+  #call-score-sides-c); a finished game adds a W / L / T badge beside each name and has no winner
+  band and no "won by" line, only a tiebreak line when dollars didn't decide it (2026-12-12,
+  #call-lean-matchup; the states it doesn't show are on #call-lean-matchup-more, still with Giorgio) (no win %, bars, projections, records, chart); **your half and your roster
   column are shaded (`youTint`) in every state, win or lose, and nothing marks a row's winner**
   (Giorgio, 2026-10-12: "it's you … Not whoever's winning"); the order is recomputed at each
   market close and never re-sorts while you look (record a live update: the rows hold still);
