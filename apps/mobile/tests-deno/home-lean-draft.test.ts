@@ -92,3 +92,9 @@ Deno.test('Home\'s blockers card is one card, not a card in a card, its blockers
   assert(blockers.includes('<View key={`${b.code}-${i}`} style={styles.leanBlocker}>'), 'no inner card on Home');
   assert(/leanBlockers: \{\s*gap: space\[6\],/.test(blockers), '20pt between two blockers');
 });
+
+Deno.test('the lines under the countdown and the crests are capped: at AX5 an uncapped callout outgrew the card it sits in', () => {
+  const card = SOURCES['components/home/PreDraftCard.tsx'];
+  assert(card.includes('<Text variant="callout" subOf="headline" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>'));
+  assert(card.includes('<Text variant="callout" subOf="headline" style={styles.bold} accessibilityLabel={membersPlan.spokenLine ?? undefined}>{membersPlan.line}</Text>'));
+});

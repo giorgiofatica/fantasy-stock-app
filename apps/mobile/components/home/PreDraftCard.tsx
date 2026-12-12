@@ -167,7 +167,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
       case 'countdown':
         return <Text variant="score.xl" style={styles.countdown} accessibilityLabel={spokenClock}>{clock}</Text>;
       case 'date':
-        return <Text variant="callout" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;
+        return <Text variant="callout" subOf="headline" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;
       case 'starting':
         return (
           <View style={styles.starting}>
@@ -232,7 +232,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
           ))}
         </View>
         {membersPlan.line ? (
-          <Text variant="callout" style={styles.bold} accessibilityLabel={membersPlan.spokenLine ?? undefined}>{membersPlan.line}</Text>
+          <Text variant="callout" subOf="headline" style={styles.bold} accessibilityLabel={membersPlan.spokenLine ?? undefined}>{membersPlan.line}</Text>
         ) : null}
         {codeRow.row ? (
           <View style={[styles.codeRow, { backgroundColor: colors.sunken }]}>

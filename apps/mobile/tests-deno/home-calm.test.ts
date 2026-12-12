@@ -43,7 +43,7 @@ Deno.test('in season, team value is the only big number: This week scores are th
 Deno.test('before the draft, the countdown is the one big number (score.xl); the date is callout 700', () => {
   const card = SOURCES['components/home/PreDraftCard.tsx'];
   assert(card.includes("case 'countdown':\n        return <Text variant=\"score.xl\" style={styles.countdown} accessibilityLabel={spokenClock}>{clock}</Text>;"));
-  assert(card.includes("case 'date':\n        return <Text variant=\"callout\" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;"));
+  assert(card.includes("case 'date':\n        return <Text variant=\"callout\" subOf=\"headline\" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;"));
   assertEquals(variants(card, 'score.xl'), 1);
   assertEquals(variants(card, 'score.lg') + variants(card, 'score.md'), 0);
 });
