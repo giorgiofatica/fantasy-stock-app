@@ -2088,8 +2088,19 @@ building anything, and don't reopen a rule without him.
       - Approved with it: a claim's row has no "Cancel" button; a swipe to the left shows
         a red block with a trash mark and the word "Delete" (new word, his own); a tap on
         it or a full swipe removes the claim at once; the rows below close up and
-        renumber; the first time a claim is in the list the row peeks once, with no
-        words; a locked claim does not move; no undo.
+        renumber; ~~the first time a claim is in the list the row peeks once, with no
+        words;~~ a locked claim does not move; no undo.
+      - **The one-time peek is removed** (2026-12-12, on build 18; typed in the
+        Orchestrator's chat, relayed to the Planner and checked against that chat's
+        transcript). He had written of the Claims list: "when i went to the claim screen,
+        it automatically slid the claim and revealed the trash icon. not sure if that was
+        intentional or a bug". Asked "The sliding hint on Claims: remove it, yes or no?",
+        he answered: "yes remove it"
+        - The row no longer moves by itself. The swipe, the trash mark, "Delete" and the
+          full swipe all stay as approved.
+        - Told to him before he answered: with the peek gone, nothing on that screen
+          shows that a claim can be deleted. He removed it knowing that.
+        - VoiceOver keeps its "Delete" action on the row.
       - His condition, which the gate holds the build to: the trash mark is centred in
         its block, and the swipe is laid out and moves cleanly. It is judged from a
         recording of the built row, at his text size too, not from stills.
