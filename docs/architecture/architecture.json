@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "810d3db94cce8516003ccfecf18866e471b61926",
-    "commitShort": "810d3db9",
+    "commit": "676b8bdd3020bc8267ae53a9a1f51fe69f011043",
+    "commitShort": "676b8bdd",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "vfy-numberfit",
+    "branch": "feat/lean-home-matchup",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-11T21:46:03Z",
-    "sourceHash": "sha256:f8d6ae2f82152c73e548196fe0fb182b05006ebd4506ea49447d6d8c1ee91017",
+    "timestamp": "2026-12-12T13:09:07Z",
+    "sourceHash": "sha256:9f2d14761b6f1d54d4350cbe10a02b2bd96666760d672e4097f60dc6570e1d2f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 48.6,
-    "ageDays": 2,
+    "ageHours": 63.9,
+    "ageDays": 2.7,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -28620,7 +28620,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('respond_to_renewal')",
       "callSites": [
-        "apps/mobile/components/game/RenewalAsk.tsx:95"
+        "apps/mobile/components/game/RenewalAsk.tsx:100"
       ],
       "via": [
         "seamRpc"
@@ -29304,7 +29304,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/components/home/RunItBackCard.tsx:22"
+        "apps/mobile/components/home/RunItBackCard.tsx:19"
       ],
       "via": [
         "seamRpc"
@@ -29425,7 +29425,7 @@
       "payload": "rpc('get_season_result')",
       "callSites": [
         "apps/mobile/lib/home/useSeasonResult.ts:8",
-        "apps/mobile/lib/home/useSeasonResult.ts:98"
+        "apps/mobile/lib/home/useSeasonResult.ts:96"
       ]
     },
     {
@@ -33846,11 +33846,11 @@
     "rpcs": [
       "apps/mobile/app/(tabs)/league.tsx:151 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
-      "apps/mobile/components/game/RenewalAsk.tsx:95 -> respond_to_renewal (via seamRpc)",
+      "apps/mobile/components/game/RenewalAsk.tsx:100 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> nudge_renewal (via seamRpc, inferred)",
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> remove_renewal_invitee (via seamRpc, inferred)",
-      "apps/mobile/components/home/RunItBackCard.tsx:22 -> renew_league (via seamRpc)",
+      "apps/mobile/components/home/RunItBackCard.tsx:19 -> renew_league (via seamRpc)",
       "apps/mobile/lib/LeagueContext.tsx:177 -> trading_window_status",
       "apps/mobile/lib/LeagueContext.tsx:186 -> trading_calendar_windows",
       "apps/mobile/lib/LeagueContext.tsx:206 -> get_home_summary",
@@ -33888,7 +33888,7 @@
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
-      "apps/mobile/lib/home/useSeasonResult.ts:98 -> get_season_result",
+      "apps/mobile/lib/home/useSeasonResult.ts:96 -> get_season_result",
       "apps/mobile/lib/money/usePortfolioLedger.ts:22 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
