@@ -1068,6 +1068,53 @@ building anything, and don't reopen a rule without him.
     "Final" chip beside the value (his pick of 2026-11-18).
   - For the build, the Design Lead's note, not his words: VoiceOver still says "Portfolio
     value" before the amount.
+- **Stocks without the small lines, the claim sheet included** (2026-12-12; typed in the
+  Orchestrator's chat and relayed to the Planner; a one-word answer, so the Planner found
+  the question in that chat's transcript, not the answer). Asked whether the Design Lead's
+  board `#call-lean-stocks` (`design/lean-screens-1212`) is "a yes as drawn, with no price
+  on the stock you're claiming, or what should change?", he answered: "yes"
+  - **Available:** a row shows the company's short name alone. The category after it goes,
+    except in a league whose slots are tied to a category, where it decides what fits.
+    A stock he has a claim on reads "Claimed" alone.
+  - **Claims:** "PENDING" goes. A claim's row reads "Buy AMGN" over "Sell NVDA" in the same
+    ink, with no grey line. When claims fill is said once, at the top, in a row labelled
+    "Fills" ("Mon 2:30 PM GMT", in the phone's zone) beside his place in the waiver order
+    ("Waiver order", "3rd of 6"), which is still the button to the order. In a budget
+    league "From your budget" goes.
+  - **The claim sheet:** each stock he could give up shows what his holding is worth (the
+    whole holding at the last price; a dash while there is no price, never $0.00). The
+    league's name at the top goes, and the close button moves onto the claimed stock's row.
+  - **No price on the stock being claimed. Settled.** He heard the Design Lead's reason (in
+    an equal-stakes league it would be one share's price, "$12.89", above holdings worth
+    hundreds, and would look like a bargain), the Planner's recommendation to show it, and
+    the Orchestrator's to leave it off. The question named it, and he said yes. The
+    Planner's recommendation was not taken.
+  - **Told to him in words before his yes** (the Orchestrator's account): each stock he
+    could give up shows what his holding is worth; "League B" at the top of the sheet goes;
+    Available rows show the company's short name; the category goes except in leagues
+    whose slots are tied to one (he was told he picked it in November); claims read "Buy
+    INFY" / "Sell TEM" with the fill time once at the top beside the waiver place;
+    "PENDING" goes (he was told he kept it on 2026-12-09).
+  - **On the board, not said to him in words:** a claimed stock on Available reads just
+    "Claimed"; "Fills" is a new row label. Also in the drawing: "Sell" where the row said
+    "Selling", and "Waiver order" with "3rd of 6" where the line read "You're 3rd of 6 in
+    the waiver order".
+  - **What it reverses,** each marked at its own entry: the "PENDING" label he kept
+    (2026-12-09, "A"); the Available row's "name · category" (2026-11-18, "A+C"); "Claimed
+    · fills Mon 9:30 AM ET" on a claimed stock (2026-10-09), on Available only, since
+    Watching was not drawn; and the claim row's one grey line, "Selling KO · fills …".
+  - **Not covered:** Watching, Top movers, search, trade history, the stock sheet, the buy
+    and sell review, and the empty, loading and failure screens.
+  - For the build, the Design Lead's notes, not his words:
+    - The fill time is said once because every claim is placed for the next open. If run
+      dates ever differ (after a missed run or a calendar change), the "Fills" row goes
+      and each claim shows its own time at its right edge.
+    - Company names are cleaned of the feed's tails ("Common Stock", "American Depositary
+      Shares", "Class A Common Stock", "Limited", "Holding"); when the cleaned name is the
+      ticker itself, there is no second line.
+    - Two faults from his recording are fixed with it: the waiver row arrives late and
+      pushes the list down; and "+" briefly opens the stock's sheet before the claim
+      sheet, which then jumps taller.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
@@ -2124,6 +2171,8 @@ building anything, and don't reopen a rule without him.
     - **C:** search is the first icon in the row of category chips; tapping it swaps that
       row for a search field with Cancel and shows a plain list of results. D (a search
       field always visible above the chips) was not picked.
+    - *(2026-12-12, "Stocks without the small lines": the category leaves the row, except
+      in a league whose slots are tied to a category.)*
     - A row, as drawn: the stock's logo, ticker, "name · category", and its price. The chips
       are "All" then our categories, scrolling sideways; a chip filters the list.
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
@@ -2322,7 +2371,9 @@ building anything, and don't reopen a rule without him.
         recording of the built row, at his text size too, not from stills.
       - VoiceOver (the Design Lead's build note, not on the board): the row has a
         "Delete" action beside "Move up" and "Move down".
-    - **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
+    - *(Reversed 2026-12-12, "Stocks without the small lines": "PENDING" goes. He was
+      told he had kept it.)*
+      **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
       Planner's chat on the Design Lead's board `#call-pending-label`, two whole phones of
       the same screen at his text size, one claim on the new row: A keeps the label, B
       removes it: "A"). The Design Lead and the Planner recommended B (the view only ever
@@ -2781,7 +2832,9 @@ building anything, and don't reopen a rule without him.
       of stocks appeared but there is no pricing there so it is hard to figure out what i
       need to drop to make space for this we need to add the stock value so a usrr knows."
       - Ruled: in the composer's list of drops, each stock shows what it is worth.
-      - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
+      - Confirmed by his "yes" to the drawing the same day ("Stocks without the small
+        lines"), where he was told each stock shows "what his holding is worth". First
+        written as a reading, the Orchestrator's, which the Planner shared: the
         figure is the value of the whole holding at the last price, which is what selling
         it frees, and not the price of one share. It sits at the right edge of the row as
         an amount with no words, where the freed-slot row already shows its cash ("TSLA
@@ -2793,9 +2846,10 @@ building anything, and don't reopen a rule without him.
         explaining line, and words only when he cannot do something.
       - It holds in every league format. In a budget league the list still shows only the
         drops that would cover the claim (his "B" above); the value is shown on those.
-      - Not ruled: whether the stock being claimed shows its own price on that screen. The
-        composer shows none today, and a drop's value has nothing beside it to be compared
-        with. Asked of him as one sentence; his answer is recorded here.
+      - ~~Not ruled: whether the stock being claimed shows its own price on that screen.~~
+        **Settled the same day: no price on the stock being claimed** (see "Stocks without
+        the small lines"). The Planner had recommended showing it; he was told so, and
+        took the Design Lead's and the Orchestrator's side.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
