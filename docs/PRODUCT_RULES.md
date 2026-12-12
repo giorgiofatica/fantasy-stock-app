@@ -866,6 +866,8 @@ building anything, and don't reopen a rule without him.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
+  *(The small "Your team" label and the place · record · week line that sat above the value
+  are cut, 2026-12-12; see "Home loses four small lines".)*
 - **No chart on Home; the matchup comes first** (2026-11-03, option A, board
   `#call-home-chart`). Giorgio on 1.3.0 (8): "I don't love the chart on the home screen... I
   don't love the dashed line up top. ...you don't really get a sense of what's going on,
@@ -1023,7 +1025,7 @@ building anything, and don't reopen a rule without him.
         sentences on the screen; a spoken label is not one.
     - The ESPN screenshot is a reference only. It is not in the repo and is not drawn into
       any board; third-party screens stay in the local references folder.
-- **No small extra sentences that explain, and that holds for lines already in the app**
+- **No small extra sentences or sub headers, and that holds for lines already in the app**
   (2026-12-11, typed in the Orchestrator's chat on `#call-score-sides-c`, in the sentence
   recorded just above): "once again these are instances of trying to overexplain and
   adding in these small exttra sentences everywhere. no more of that"
@@ -1036,9 +1038,55 @@ building anything, and don't reopen a rule without him.
     a board reaches him.
   - What stays as ruled: an "i" beside a choice that is not obvious, the reason beside a
     thing he cannot do, and facts a screen has no other way to show.
-  - **Not widened to other existing lines.** He named two lines on Matchup; no other line
-    is cut by these words. The Design Lead makes one list of every line of this kind in
-    the app, for one yes or no from him. Until then they stay.
+  - **Said again, and now about sub headers** (2026-12-12, on League B's Home in build 18;
+    typed in the Orchestrator's chat, relayed to the Planner and checked against that
+    chat's transcript): "this page shows something i repeatedly mention and its tiresome
+    to keep doing so. there are too many extra little phrases and sub headers floating
+    around. like "Your Team", "4th of 4...", "SavvyCondor wins Week 4", "Week 5 starts".
+    I HATE THOSE. I dont want our user having to read so many little lines and the use of
+    these sub headers screams AI slop."
+    - The rule now covers a sub header (a small label over a value or a card) as well as
+      a small sentence.
+    - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
+      default is now "cut". A small line or label stays only if someone would be stuck or
+      misled without it, and whoever wants to keep one says why.
+  - **Not widened to other existing lines.** He has named six: two on Matchup
+    (2026-12-11) and four on Home (2026-12-12, next rule). No other line is cut by these
+    words. The Design Lead draws the rest as one board of finished screens, Home first
+    (the cut list together with Home's "This week" layout), for his yes. Nothing is built
+    before that.
+- **Home loses four small lines** (2026-12-12, his words in the rule just above). Cut from
+  Home:
+  - **"Your team"**, the small label over the team's value.
+  - **The line beside it: place, record and week** ("4th of 4 · 0–4 · Week 4 of 11").
+  - **"{name} wins Week N"** (and "You win Week N"), the line on This week's card once a
+    week is scored.
+  - **"Week N starts …"**, the line on the same card that says when the next week opens.
+  - **What they reverse.** No rule in this file requires any of the four; each was drawn
+    or worded earlier and kept until now:
+    - "Your team" and the place · record · week line came with the Home design he approved
+      (the 2026-10 Home brief, `design/prompts/phase3b2-mobile-home.md`), and stayed under
+      "A calm Home" (2026-10-12, his "A": "same content, calmer"), which says "Nothing is
+      removed from Home; repeats are." These two are now removed.
+    - "{name} wins Week N" and "Week N starts soon" are marked in the app's code as his
+      wording of 2026-10-04; there is no entry for either in this file.
+    - The local-time rule prints the "Week N starts" time in the phone's zone. That rule
+      says how a time is written. It does not require the line.
+  - **What each line was the only place on Home to say.** Not rulings; for the Design
+    Lead's board, so his yes is given knowing them:
+    - The place · record · week line: how long the season is ("of 11") and, in the
+      playoffs, which round it is. Place and record are also on the Standings card, and
+      the week number is on the "Your season" tiles.
+    - "{name} wins Week N": the winner of a week that was level on dollars and decided on
+      percent. The two totals look equal there; the W or L on that week's tile still says.
+    - "Week N starts …": when the next week opens. Nothing else on Home says it.
+  - **Not named by him, so not cut:** the lines of the same kind before a season ("Season
+    starts …", and "Scoring starts Sun 6:00 PM PT.", his "A" of 2026-12-05), the titles
+    "This week", "Your season" and "Standings", and every small line on other screens.
+    They are on the Design Lead's board.
+  - The Planner's reading, his to overrule: VoiceOver goes on saying "Your team" before
+    the value. A spoken label is not a line on the screen, and without it the value is
+    read out as a bare amount.
 - **A calm Home** (2026-10-12, option A "same content, calmer", board `#call-calm-home`),
   after Giorgio's first look at 1.2.0: "this UI on the home screen is awful. section bubbles
   are touching, it feels clunky, and there is too much going on". Same content, calmer:
@@ -1047,7 +1095,8 @@ building anything, and don't reopen a rule without him.
   are two quiet cards that open Matchup and League › Standings; sections never touch (24pt
   between blocks); one primary action per screen. Before the draft and after the season
   follow the same rules (fewer, merged cards; the countdown leads; Run it back or the ask is
-  the only primary). Nothing is removed from Home; repeats are.
+  the only primary). Nothing is removed from Home; repeats are. *(Four small lines are
+  removed, 2026-12-12; see "Home loses four small lines" just above.)*
 - **Portfolio's gain is "since the draft"** (value − cost). It's deliberately a different
   label from "season gain"; never reuse one for the other.
 - **Every chart has the same six ranges: 1W, 1M, 3M, 6M, Season, YTD** (2026-11-17, build 14
