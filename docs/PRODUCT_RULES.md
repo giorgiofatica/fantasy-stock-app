@@ -866,6 +866,11 @@ building anything, and don't reopen a rule without him.
   `#call-lean-screens`, frozen at `design/number-gap-1211` @ `1547ff05`). The board is one
   design, not options, drawn after his words of the same day against small lines and sub
   headers ("Home loses four small lines"). In season, Home is now:
+  - *Where the boards are.* The branch `design/number-gap-1211` is local only and is never
+    pushed, so its commits (cited here and in the rulings of 2026-12-11: `cffdc971`,
+    `7256100e`, `357a2092`, `1547ff05`, `42649af9`, `dbf55ce3`, `5132828e`) do not exist on
+    GitHub. The same boards, with their build notes, are on **`design/lean-screens-1212`**,
+    first as the one commit `8ea545ce`. Read them there.
   - **The value, then the gain line.** Nothing above the value. The gain line is unchanged
     ("season gain", "· +$Z today", "since the close").
   - **This week's card with no heading and no lines under the scores.** Each half is the
@@ -926,7 +931,8 @@ building anything, and don't reopen a rule without him.
 - **The rest of Home, the same way** (2026-12-12; typed in the Orchestrator's chat, relayed
   to the Planner and checked against that chat's transcript). Asked "the rest of Home's
   screens: yes, or what should change?" on the Design Lead's board `#call-lean-home-more`
-  (`design/number-gap-1211`, drawn at `dbf55ce3`), he answered: "yes to the rest of home".
+  (`design/number-gap-1211`, drawn at `dbf55ce3`; now on `design/lean-screens-1212`), he
+  answered: "yes to the rest of home".
   The board draws the Home states that "Home without the small lines" left out:
   - **A week being scored:** the card keeps its two names with grey blocks where the
     scores go; "Results post a few minutes after Friday's close." goes; this week's tile
@@ -967,7 +973,9 @@ building anything, and don't reopen a rule without him.
     decided"; "Missed the playoffs" kept; the invite code without its label; and, found
     by the Planner in the drawing, that on your turn Home's card no longer shows the round
     and the pick number ("Round 2 · Pick 5"). The draft room's own card still does (his
-    words of 2026-10-13 were about that card).
+    words of 2026-10-13 were about that card). **Told to him after his yes** (the
+    Orchestrator's account, the same day): on your turn Home no longer shows the round and
+    pick number, and the draft room still does.
   - **Not covered:** the states on the board `#call-lean-home-last`, which he has not seen:
     a postponed draft, no draft time, the draft order card, the renewal cards, and the
     loading and failure screens.
