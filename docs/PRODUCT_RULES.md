@@ -1021,6 +1021,25 @@ building anything, and don't reopen a rule without him.
     won and by how much; the once-only reveal of a finished week plays on the badges; a
     name beside a badge follows the same rule as on the scoreboard (down to 11 pt, then
     two even lines, never "…").
+- **League without the small lines** (2026-12-12; typed in the Orchestrator's chat, relayed
+  to the Planner and checked against that chat's transcript: "yes to league", a yes to the
+  Design Lead's board `#call-lean-league` as drawn, on `design/lean-screens-1212` @
+  `8ea545ce`).
+  - **Standings:** the row of column labels goes ("#", "Through Week N", "W–L", "SEASON
+    GAIN"). The rows start under the tabs.
+  - **Schedule:** "vs" and "Next" go, and so does the closing line, "Then the playoffs: 4
+    teams · 2 weeks of playoffs · no byes."
+  - **Told to him in words before his yes** (the Orchestrator's account): the Standings
+    label row goes; in Schedule "vs" and "Next" go; the playoffs line goes, so Schedule no
+    longer says how long the playoffs last or whether there are byes, while League settings
+    still shows how many teams make it.
+  - **What it reverses,** marked at its entry: "League › Schedule" (2026-10-05, his "A",
+    "keep it"), which had next week as "vs {name} · Next" and the closing playoffs line.
+    The schedule itself stays: every week in order, on the League tab.
+  - **Not covered:** the draft lobby, History and the bracket.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps "record" and
+    "season gain" on each standings row; and "Through Week N" was one week behind on a
+    scored week, a fault the cut removes here.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
@@ -1325,6 +1344,8 @@ building anything, and don't reopen a rule without him.
   full season schedule, every week in order: past weeks with your result and score, this
   week "● Live", next week "vs {name} · Next", then a closing playoffs line ("Then the
   playoffs: 4 teams · 2 weeks of playoffs · no byes."). Not dropped to Standings + History.
+  *(2026-12-12, "League without the small lines": "vs", "Next" and the closing playoffs
+  line go. The full schedule stays.)*
 
 - **Manager rows** (2026-10-08, S-10): one row style everywhere a list of managers appears
   (League standings, Home's excerpt, History, the lobby, the Run it back list, the bracket).
