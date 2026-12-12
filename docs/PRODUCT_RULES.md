@@ -2548,6 +2548,27 @@ building anything, and don't reopen a rule without him.
         it shows the oldest, which is the one the server uses. Choosing among them comes
         with the server change he put after build 18.
       - With this the whole board `#call-claims-app` is decided.
+    - **Each stock offered as a drop shows its value** (2026-12-12, on the claim composer
+      in build 18, League B, with a recording; typed in the Orchestrator's chat, relayed to
+      the Planner and checked against that chat's transcript): "i went to claim and my list
+      of stocks appeared but there is no pricing there so it is hard to figure out what i
+      need to drop to make space for this we need to add the stock value so a usrr knows."
+      - Ruled: in the composer's list of drops, each stock shows what it is worth.
+      - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
+        figure is the value of the whole holding at the last price, which is what selling
+        it frees, and not the price of one share. It sits at the right edge of the row as
+        an amount with no words, where the freed-slot row already shows its cash ("TSLA
+        slot · $1,492.40"). A holding with no price shows the dash the app uses elsewhere.
+      - What it changes: the composer he approved on 2026-12-01 ("yes, C." and "yes" on
+        `#call-claims-app`) was drawn with no amounts on the drops. His words that day
+        were against a line explaining what a claim buys with what ("too many words"). A
+        figure on a row is not that line, so that ruling stands: still no title, no
+        explaining line, and words only when he cannot do something.
+      - It holds in every league format. In a budget league the list still shows only the
+        drops that would cover the claim (his "B" above); the value is shown on those.
+      - Not ruled: whether the stock being claimed shows its own price on that screen. The
+        composer shows none today, and a drop's value has nothing beside it to be compared
+        with. Asked of him as one sentence; his answer is recorded here.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
