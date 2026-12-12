@@ -858,6 +858,60 @@ building anything, and don't reopen a rule without him.
 
 - **Home shows only the selected league**, with the league pill ("+N" hint) to switch.
   There's no "your other leagues" row.
+- **Home without the small lines, approved as drawn** (2026-12-12; typed in the
+  Orchestrator's chat, relayed to the Planner and checked against that chat's transcript:
+  "yes remove it, and yes to home"; "yes to home" answers the Design Lead's board
+  `#call-lean-screens`, frozen at `design/number-gap-1211` @ `1547ff05`). The board is one
+  design, not options, drawn after his words of the same day against small lines and sub
+  headers ("Home loses four small lines"). In season, Home is now:
+  - **The value, then the gain line.** Nothing above the value. The gain line is unchanged
+    ("season gain", "· +$Z today", "since the close").
+  - **This week's card with no heading and no lines under the scores.** Each half is the
+    Matchup scoreboard's: the crest and the total, then the name on the outer edge, no
+    "vs". Under them, the bar that shows who leads. Gone: the "This week" tag, the "Live" /
+    "Market closed" / "Final" chip, the arrow, and the lines that said who leads and by how
+    much, when the week ends or resumes, who won, and when the next week starts. The card
+    is still one button to Matchup.
+  - **The week tiles with no heading.** "Your season" goes. This week's tile now carries
+    the week's state: "Live" while the market is open, **"Closed"** while it is not (a new
+    word; it replaces the card's "Market closed" chip), and once the week is scored, the
+    letter and your amount like every played week.
+  - **In the playoffs,** a playoff week's tile is labelled with the round's name ("Wild
+    card", "Semifinals", "Final") in place of "Wk 12".
+  - **A week level on dollars and decided on percent:** the card shows the two equal
+    totals, and that week's tile says W or L.
+  - **Before the season:** the value alone, and a card with the two teams, no scores and no
+    bar; the week's opening stands where the bar does ("Mon 2:30 PM GMT", in the phone's
+    zone). If the time cannot be read, the two names only.
+  - **A bye:** "No matchup this week" stays; the line under it for the next week goes.
+  - **The standings rows with no heading.** "Standings", "Through Week N" and the arrow go.
+    A row still opens that team. The full table is on the League tab.
+  - 24 pt between the value, the card, the tiles and the rows.
+  - **Told to him in words before his yes** (the Orchestrator's account): the "Your
+    season" heading goes (his wording of 2026-11-03); "Closed" is a new word; this week's
+    tile shows its amount once final; the "Standings" heading goes, and with it the tap to
+    the full standings; the playoff round is on that week's tile; before the season, the
+    two teams and "Mon 2:30 PM GMT"; Home no longer says when the next week starts or how
+    long the season is.
+  - **On the board, not said to him in words:**
+    - The pre-season card reverses his "A" of 2026-12-05, the line "Scoring starts Sun
+      6:00 PM PT." The board's note says so.
+    - Home no longer says when the running week ends or resumes ("Ends Fri 9:00 PM GMT"),
+      nor, in words, who leads and by how much. The two totals and the bar show the lead;
+      the week's end is on no part of Home.
+  - **What it reverses,** each marked at its own entry: the "Your season" heading and its
+    tap to League › Schedule (2026-11-03); "this week's tile never repeats This week's
+    score" (2026-11-03), which now holds only until the week is scored; the Standings
+    card's tap to League › Standings ("A calm Home", 2026-10-12); and "Scoring starts …"
+    (2026-12-05).
+  - **Not drawn, so not covered by his yes;** these stay as built until he sees them: a
+    week being scored, an opponent not set yet, a stock with no price, Home before and
+    during the draft, a finished season, a bye week as a whole, and a team out of the
+    playoffs.
+  - For the build, the Design Lead's notes, not his words: VoiceOver still says the week,
+    both totals and who leads or won on the card, and the rows keep "Standings" as their
+    spoken name; the row of tiles opens with this week's tile fully in view at every text
+    size, because the tile now says the state.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
@@ -869,6 +923,8 @@ building anything, and don't reopen a rule without him.
   more impactful and useful." His pick: "A". So, in season, Home is: the hero, then This week,
   then **"Your season"**, then Standings. The season chart and its 1W / 1M / Season tabs are
   gone from Home; the money line lives on Portfolio.
+  - *(2026-12-12, "Home without the small lines": the "Your season" heading and its tap to
+    League › Schedule go, and this week's tile shows your amount once the week is scored.)*
   - **"Your season"** is one row of tiles, one per week, scrolling sideways. A played week
     shows "Wk N", W / L / T and your score that week. This week's tile is outlined in your
     colour and never repeats This week's score (it says "Live" while the market is open).
@@ -1685,7 +1741,9 @@ building anything, and don't reopen a rule without him.
       performance wins." It replaces "Your week runs Monday's open to Friday's close.
       Best performance wins."
     - Before the season, the line at the bottom of the week card: "Scoring starts Sun
-      6:00 PM PT." It replaces "Scoring starts at Monday's open."
+      6:00 PM PT." It replaces "Scoring starts at Monday's open." *(Cut 2026-12-12 with
+      his yes to "Home without the small lines": the card shows the week's opening as a
+      bare time. The reversal was noted on the board, not said to him in words.)*
     - The day and the times are not typed: they are the week's first opening and last
       close as the server gives them, shown in the phone's zone with its label. On
       today's hours the same lines read Mon 6:30 AM and Fri 1:00 PM PT (9:30 AM and 4:00
