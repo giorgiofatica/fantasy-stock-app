@@ -176,13 +176,17 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 
 Start this part only when the market is closed: on a weekday **after 4:00 PM ET (9:00 PM
 London)** and before **9:30 AM ET (2:30 PM London)** the next trading day, or at the weekend.
-A London morning is the easy slot. All of it is in the season league.
+A London morning is the easy slot. All of it is in the season league. **Step 23 is the exception: not at the weekend.**
 
 - [ ] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
   beside it reads "Resumes …" with the next open in your zone. Home otherwise reads as it did
   after a close on build 17: at most one figure ending in "today", and "since the close"
   nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
   until the server work for the longer hours is switched on.)
+  **When:** Monday to Thursday after 9:00 PM London, or Tuesday to Friday before 2:30 PM
+  London. **Not at the weekend:** a finished week shows the final result instead.
+  *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
+
 - [ ] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
   (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
   closed. Opens …." with the next open in your zone, and the button reads "Claim". Close the
