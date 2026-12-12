@@ -620,3 +620,15 @@ Deno.test('unscored (one gain posted) stays undecided: no result on the card, th
   assertEquals(vm.weeklyResults.some((r) => r.week === 5), false);
   assertEquals(vm.thisWeek?.result, null); // live week 6: no result yet
 });
+
+Deno.test('a finished season still carries its stake, so the season-over card never invents "0.00%"', () => {
+  const { data, meta, quote, bars } = buildFixtureInput();
+  const vm = buildHomeViewModel({
+    now: new Date('2026-12-12T12:00:00-05:00'), meta: { ...meta, seasonStatus: 'completed' },
+    market: { status: 'closed', reason: 'weekend', nextOpenAt: null }, data, quote, bars, playoffRoundLabelForWeek, marketCalendar: [],
+  });
+  assertEquals(vm.phase.kind, 'complete');
+  // No money views after a season, but the stake the percent divides by is still the season's: 6 slots at $2,000.
+  assertEquals(vm.hero, null);
+  assertEquals(vm.stake, 12000);
+});

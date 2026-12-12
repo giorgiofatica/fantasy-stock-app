@@ -32,7 +32,6 @@ Deno.test('the season-over card: no tiles, the season gain as Home\'s gain line,
   }
   assert(card.includes('{HERO_SEASON_GAIN_LABEL_GLUED}'));
   assert(card.indexOf('{HERO_SEASON_GAIN_LABEL_GLUED}') < card.indexOf('<ListRow title={SEE_FINAL_STANDINGS}'));
-  assert(index.includes('seasonGainPct={seasonGain([gain], null, heroVm?.stake ?? 0).pct}'), 'the percent is of the same stake as the hero\'s');
 });
 
 Deno.test('Run it back is the button alone, and VoiceOver still says which season', () => {
@@ -62,4 +61,11 @@ Deno.test('the counts card: no tag and no counts line on screen; with no one lef
   assert(!counts.includes('variant="tag"') && !counts.includes('{countsLine(r.counts)}</Text>'));
   assert(counts.includes('if (headline === null) return null;'));
   assert(counts.includes('countsLine(r.counts)'), 'VoiceOver keeps the counts');
+});
+
+Deno.test('the season-over gain divides by the season\'s stake, and shows dollars alone when there is none', () => {
+  const home = SOURCES['app/(tabs)/index.tsx'];
+  assert(home.includes('seasonGainPct={viewModel.stake > 0 ? seasonGain([gain], null, viewModel.stake).pct : null}'));
+  const card = SOURCES['components/home/SeasonCompleteCard.tsx'];
+  assert(card.includes("const gainText = seasonGainPct === null ? formatMoney(seasonGain, { sign: 'always' }) : formatGainPair(seasonGain, seasonGainPct).text;"));
 });

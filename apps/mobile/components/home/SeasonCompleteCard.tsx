@@ -12,7 +12,7 @@ import { clearOf } from '@/constants/tokens/color';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
 import { ListRow } from '@/components/sp/ListRow';
-import { formatGainPair, isZeroMoney } from '@/components/sp/logic/money';
+import { formatMoney, formatGainPair, isZeroMoney } from '@/components/sp/logic/money';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
 import { seasonCompleteHead } from '@/lib/home/seasonComplete';
@@ -64,7 +64,8 @@ export interface SeasonCompleteCardProps {
   losses: number;
   ties: number;
   seasonGain: number;
-  seasonGainPct: number;
+  /** Null when the season's stake isn't known: the dollars stand alone, never "0.00%". */
+  seasonGainPct: number | null;
   playoffTeams: number | null;
 }
 
@@ -148,7 +149,7 @@ export function SeasonCompleteCard({
     detail: isChampion ? wonLeagueLine(leagueName) : nonChampionLine(leagueName, record),
   });
   const gainColor = isZeroMoney(seasonGain) ? colors.zero : seasonGain > 0 ? colors.gain : colors.loss;
-  const gainText = formatGainPair(seasonGain, seasonGainPct).text;
+  const gainText = seasonGainPct === null ? formatMoney(seasonGain, { sign: 'always' }) : formatGainPair(seasonGain, seasonGainPct).text;
   // "season gain" never splits across two lines.
   const HERO_SEASON_GAIN_LABEL_GLUED = HERO_SEASON_GAIN_LABEL.replace(' ', '\u00A0');
 

@@ -76,6 +76,18 @@ export function nameNeedsTwoLines(name: string, inner: number): boolean {
   return inner > 0 && estimateNameWidth(name, NAME_FLOOR_PT) > inner;
 }
 
+/** The gap between a name and its W / L / T badge. */
+const BADGE_GAP = 8;
+/** A badged name takes no shrink-to-fit from iOS (see the Scoreboard), so it is fitted a tenth narrower than its room: the
+ * estimate rates the widest capitals a touch under what the heavy face draws. */
+const BADGED_NAME_MARGIN = 0.9;
+
+/** The width a half's name is fitted into (nameFit). `badgeW`: the badge beside it, or null. */
+export function nameRoom(halfWidth: number, badgeW: number | null): number {
+  const inner = halfWidth - 2 * HALF_PAD;
+  return badgeW === null ? inner : (inner - badgeW - BADGE_GAP) * BADGED_NAME_MARGIN;
+}
+
 /** Two even lines, so no lone letter is left on the second ("MAMMOTHWOMB / ATWARLORD", not "MAMMOTHWOMBATWARLOR / D"). */
 export function splitNameEvenly(name: string): string {
   const letters = Array.from(name);

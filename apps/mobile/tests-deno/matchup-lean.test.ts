@@ -7,7 +7,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { SOURCES } from './sourceManifest.generated.ts';
 import { resultBadge, sideResults } from '../lib/game/resultBadge.ts';
 import { cardLine, scoreboardModel } from '../components/sp/logic/gameNight.ts';
-import { resultBadgeWidth } from '../components/sp/logic/scoreboardFit.ts';
+import { resultBadgeWidth, nameFit, nameRoom, HALF_PAD } from '../components/sp/logic/scoreboardFit.ts';
 import { priceNoticeText } from '../lib/game/priceNotice.ts';
 
 /** Code lines only: a comment may quote a cut phrase. */
@@ -34,7 +34,7 @@ Deno.test('the badge takes its width, and its gap, out of the name\'s room', () 
   assert(resultBadgeWidth('W', 1) > resultBadgeWidth('L', 1), 'W is the widest letter');
   assert(resultBadgeWidth('L', 1) >= 16 + 6, '8pt each side plus the letter');
   assert(resultBadgeWidth('W', 1.4) > resultBadgeWidth('W', 1));
-  assert(SOURCES['components/sp/gn/Scoreboard.tsx'].includes('nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD - badgeRoom)'));
+  assert(SOURCES['components/sp/gn/Scoreboard.tsx'].includes('nameFit(team.name, ownNamePt, nameRoom(halfWidth, badge ? resultBadgeWidth(badge.letter, scale) : null))'));
 });
 
 Deno.test('the only sentence still drawn under a card is a tiebreak (all four), on a finished week', () => {
@@ -112,4 +112,21 @@ Deno.test('the missing-price notice is its first sentence, word for word', () =>
 
 Deno.test('the header "i" stays: its first page is where the week\'s hours live now', () => {
   assert(code(TAB).includes('info={blank ? undefined : walkthrough.info}'));
+});
+
+Deno.test('a badged name fits without iOS\'s shrink-to-fit, which collapsed it to about 5pt after a tab switch', () => {
+  const board = code('components/sp/gn/Scoreboard.tsx');
+  assert(board.includes('adjustsFontSizeToFit={!badge}'), 'no shrink-to-fit on a badged name');
+  assert(board.includes('nameFit(team.name, ownNamePt, nameRoom(halfWidth, badge ? resultBadgeWidth(badge.letter, scale) : null))'));
+  // So our own size must leave room for the widest glyph: a W runs about 1.05em in the heavy face, more than the estimate's 0.95.
+  const badgeW = resultBadgeWidth('L', 1);
+  const half = 185;
+  const real = half - 2 * HALF_PAD - badgeW - 8;
+  const wide = 'WWWWWWWWWW';
+  assert(nameFit(wide, 13, nameRoom(half, badgeW)).fontPt * 1.05 * wide.length <= real);
+  // An ordinary name is not shrunk by the margin.
+  assertEquals(nameFit('BraveLynx31', 13, nameRoom(half, badgeW)).fontPt, 13);
+  // Without a badge the room is the half less its padding, as before; unmeasured stays unmeasured.
+  assertEquals(nameRoom(half, null), half - 2 * HALF_PAD);
+  assert(nameRoom(0, badgeW) <= 0);
 });

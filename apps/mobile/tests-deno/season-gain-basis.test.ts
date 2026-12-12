@@ -42,7 +42,9 @@ Deno.test('the one basis: teamValue, portfolioSummary and the views all use the 
 
 Deno.test('wiring: Home passes teamValue\'s stake to seasonGain; both Portfolios build from portfolioSummary', () => {
   const home = SOURCES['lib/home/buildHomeViewModel.ts'];
-  assertEquals(/const stake = teamValue\(/.test(home), true);
+  // One teamValue call, read by the hero (in season) and by the season-over card's stake (after it).
+  assertEquals(/const ledgerValue = \(\) => teamValue\(/.test(home), true);
+  assertEquals(home.includes('const stake = ledgerValue();'), true);
   assertEquals(home.includes('seasonGain(scoredWeeklyGains, currentWeekLiveGain, stake.stake)'), true);
   // Both Portfolios build through teamPortfolioView, which takes the stake from portfolioSummary.
   assertEquals(SOURCES['lib/money/teamPortfolioView.ts'].includes('stake: summary.stake'), true);

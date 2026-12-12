@@ -17,7 +17,7 @@ import { resultBadge, sideResults, type ResultBadgeLook } from '@/lib/game/resul
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
-import { scoreboardTotalsFit, nameFit, splitNameEvenly, resultBadgeWidth, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
+import { scoreboardTotalsFit, nameFit, nameRoom, splitNameEvenly, resultBadgeWidth, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
 import { cardLine, scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { SEASON_TILE_UNSCORED } from '@/lib/home/homeCopy';
@@ -298,7 +298,7 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
   const ownNamePt = NAME_PT[size] * scale;
   // A badge beside the name takes its width and the gap out of the name's room.
   const badgeRoom = badge ? resultBadgeWidth(badge.letter, scale) + space[3] : 0;
-  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD - badgeRoom);
+  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, nameRoom(halfWidth, badge ? resultBadgeWidth(badge.letter, scale) : null));
   const crest = CREST[size];
   const crestName = team.avatarName ?? team.name;
   const silent = noStocks || !!blank;
@@ -308,7 +308,9 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
       numberOfLines={twoLines ? 2 : 1}
       // The explicit size already holds the text scale (capped) and the fit; the row's height stays the line's at its own size.
       allowFontScaling={false}
-      adjustsFontSizeToFit
+      // Not on a badged name: opened after My matchup, iOS shrank those to about 5pt and never grew them back (XXXL, AX5).
+      // The size is already fitted (nameFit), and its width estimate errs wide.
+      adjustsFontSizeToFit={!badge}
       minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}
       ellipsizeMode="clip"
       color={seatInk}

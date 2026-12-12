@@ -182,7 +182,7 @@ function HomeBody({
         losses={myStanding?.losses ?? 0}
         ties={myStanding?.ties ?? 0}
         seasonGain={gain}
-        seasonGainPct={seasonGain([gain], null, heroVm?.stake ?? 0).pct}
+        seasonGainPct={viewModel.stake > 0 ? seasonGain([gain], null, viewModel.stake).pct : null}
         playoffTeams={league?.playoff_teams ?? null}
       />
       {primary === 'run_it_back' ? <RunItBackCard /> : null}
