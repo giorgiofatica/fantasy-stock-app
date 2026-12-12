@@ -365,15 +365,15 @@ Deno.test('XL: the card keeps its TWO figure columns at every size and caps its 
   assert(!/useLargeText|stacked/.test(card), "two columns at AX5 too (Giorgio's phone is the largest accessibility size): no stacking");
   assert(card.includes('const CARD_TEXT_MAX_SCALE = 1.6;'));
   const sb = strip(SOURCES['components/sp/gn/Scoreboard.tsx']);
-  assert(sb.includes('maxFontSizeMultiplier={NAME_MAX_SCALE}'));
-  assert(sb.includes('stacked ? (mirror ? styles.whoStackedMirror : styles.whoStacked)'), 'the avatar sits over the name when it won\'t fit beside it');
-  assert(sb.includes('numberOfLines={1} adjustsFontSizeToFit minimumFontScale={minScale}'), 'one line, never "Gianluigi" / "B."');
-  assert(sb.includes('maxFontSizeMultiplier={LINE_MAX_SCALE}') && sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the leads-by line stays under the totals');
+  assert(sb.includes('const NAME_MAX_SCALE = 1.3;') && sb.includes('Math.min(fontScale, NAME_MAX_SCALE)'), 'the name stops growing at 1.3x');
+  assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}') && sb.includes('ellipsizeMode="clip"'), 'the name shrinks to 11pt, never "Gianluigi" / "B." and never "…"');
+  assert(sb.includes('{twoLines ? splitNameEvenly(team.name) : team.name}'), 'only a name too wide at 11pt splits, in two even lines');
+  assert(sb.includes('export const LINE_MAX_SCALE = 1.3;'), 'the finished weeks\' line stays under the totals');
   const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);
   assert((row.match(/maxFontSizeMultiplier=\{ROW_TEXT_MAX_SCALE\}/g) ?? []).length >= 2, 'ticker and company capped');
-  assert(row.includes('maxFontSizeMultiplier={PCT_MAX_SCALE}') && row.includes('const PCT_MAX_SCALE = 1.3;'), 'the percent never outgrows the gain');
+  assert(row.includes('ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE)') && row.includes('const PCT_MAX_SCALE = 1.3;'), 'the percent never outgrows the gain (its size is capped, then fitted)');
   assert(row.includes('stacked ? [styles.numStacked, mirror ? styles.alignEnd : styles.alignStart]'), 'stacked numbers on the outer edge, no 64% cap');
   // The unpriced note is gone from Matchup (an unknown total counts nothing at cost: the "–" says it).
   assert(!SOURCES['app/(tabs)/matchup.tsx'].includes('{note}') && !SOURCES['app/(tabs)/matchup.tsx'].includes('unpricedNote'), 'no at-cost note on Matchup');
-  assert(row.includes('minimumFontScale={0.7}') && 17 * 0.7 >= 11, 'a seven-figure week shrinks, never under 11pt');
+  assert(row.includes('const gainFit = column && figs') && row.includes('fitGroup({ texts: column.gains') && !row.includes('minimumFontScale'), 'a seven-figure week is fitted by the number rule (80%, floor 11pt, then whole dollars), never iOS\'s shrink');
 });

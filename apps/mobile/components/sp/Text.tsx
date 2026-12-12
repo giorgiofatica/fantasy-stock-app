@@ -37,6 +37,11 @@ export interface TextProps extends RNTextProps {
 // a wrapped scoreboard number is worse than a clipped one.
 const NEVER_WRAP: ReadonlySet<TypeVariant> = new Set(['hero', 'money', 'ticker', 'ticker.card', 'ticker.tile', 'score.xl', 'score.sm', 'score.lg', 'score.md', 'display']);
 
+// The number variants never end in "…" either (number fit, 2026-12-11: "Money ... is never cut with '…'"). An amount that
+// does not fit is FITTED (components/sp/logic/numberFit.ts, useAmountFit), not cut; this is the net under that, so a figure
+// that somehow overflows is clipped, never replaced by an ellipsis that reads as a different number.
+const NUMBER_VARIANTS: ReadonlySet<TypeVariant> = new Set(['hero', 'money', 'score.xl', 'score.lg', 'score.md', 'score.sm']);
+
 export function Text({
   variant,
   tone = 'primary',
@@ -112,6 +117,7 @@ export function Text({
         key={remountKey}
         style={[baseStyle, animatedStyle]}
         numberOfLines={resolvedNumberOfLines}
+        ellipsizeMode={NUMBER_VARIANTS.has(variant) ? 'clip' : undefined}
         allowFontScaling={capped.allowFontScaling}
         maxFontSizeMultiplier={capped.maxFontSizeMultiplier}
         {...rest}
@@ -125,6 +131,7 @@ export function Text({
       key={remountKey}
       style={baseStyle}
       numberOfLines={resolvedNumberOfLines}
+      ellipsizeMode={NUMBER_VARIANTS.has(variant) ? 'clip' : undefined}
       allowFontScaling={capped.allowFontScaling}
       maxFontSizeMultiplier={capped.maxFontSizeMultiplier}
       {...rest}

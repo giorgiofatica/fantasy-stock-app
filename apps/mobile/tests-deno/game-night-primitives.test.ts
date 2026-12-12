@@ -29,14 +29,14 @@ Deno.test('Scoreboard: who leads is in the line — "{name} leads by {margin}" /
   assertEquals(scoreboardModel(you, { ...opp, gain: you.gain }, false), { leader: null, line: 'Dead even' });
 });
 
-Deno.test('Scoreboard: totals in score.xl, YOUR half always shaded (never the leader\'s), your avatar ringed, nothing else', () => {
+Deno.test('Scoreboard: totals in score.lg beside the crest, YOUR half always shaded (never the leader\'s), your avatar ringed, nothing else', () => {
   const src = strip(SOURCES['components/sp/gn/Scoreboard.tsx']);
-  // The Matchup header's totals are score.xl; All matchups' compact games score.lg.
-  assert(src.includes("variant={size === 'compact' ? 'score.lg' : 'score.xl'}"));
+  // Beside each crest, both boards' totals are score.lg (#call-score-sides-c): the Matchup header's and All matchups' compact games.
+  assert(src.includes('variant="score.lg"') && !src.includes("'score.xl'"));
   assert(src.includes('you ? { backgroundColor: colors.youTint } : null'));
   // The shaded half is YOURS: "you" is the side, never whoever leads (All matchups' other
   // games pass mine={false} and shade nothing).
-  assert(src.includes("<Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} />"));
+  assert(src.includes("<Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} total={"));
   // Each half is half the card, less the recap's chevron column when the whole game opens.
   assert(src.includes('const halfWidth = (cardWidth - (trailing ? GAME_CHEVRON_W : 0)) / 2;'));
   assert(!/leadWash|model\.leader ===/.test(src), 'no leader shading');
@@ -58,8 +58,8 @@ Deno.test('RosterRow: no sparkline, no row rule, no winner lighting; your half b
   assert(src.includes('marginLeft: -gutter') && src.includes('marginRight: -gutter'));
   assert(src.includes('borderTopRightRadius: radius.row') && src.includes('borderTopLeftRadius: radius.row'));
   assert(src.includes('shaded ? { backgroundColor: colors.youTint } : null'));
-  assert(src.includes('<Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" markEmpty={markEmpty} />'));
-  assert(src.includes('<Half half={right} mirror shaded={false} gutter={gutter} whose={opponentName} markEmpty={markEmpty} />'));
+  assert(src.includes('<Half half={left} mirror={false} shaded gutter={gutter} whose="Yours" markEmpty={markEmpty} column={columns && { ...columns.left, at: columns.at }} />'));
+  assert(src.includes('<Half half={right} mirror shaded={false} gutter={gutter} whose={opponentName} markEmpty={markEmpty} column={columns && { ...columns.right, at: columns.at }} />'));
   assert(!/colors\.lit\b|litSide|weekGain >/.test(src), 'no per-row winner lighting');
   assert(src.includes('variant="score.md"'));
 });

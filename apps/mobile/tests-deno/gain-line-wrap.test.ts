@@ -176,6 +176,6 @@ Deno.test('the stock sheet\'s "Your position" Gain is ONE Text run (a wrap there
   const sheet = src('components/money/StockSheetBody.tsx');
   const figure = sheet.slice(sheet.indexOf('function Figure('), sheet.indexOf('const styles = StyleSheet.create'));
   assertEquals((figure.match(/<Text\b/g) ?? []).length, 2, 'the label and the value: the value is not split into units');
-  assert(figure.includes('{keepMoney(value)}</Text>'));
-  assert(sheet.includes('value={formatGainPair(position.gain, position.gainPct).text}') && sheet.includes('spoken={formatGainPair(position.gain, position.gainPct).spoken}'));
+  assert(figure.includes('{shown}</Text>'), 'the value is the group\'s fitted text, one Text, numberOfLines 1 (it never wraps)');
+  assert(sheet.includes('const pair = formatGainPair(position.gain, position.gainPct);') && sheet.includes('const texts = [formatShares(position.quantity), formatMoney(position.avgEntry), formatMoney(position.value), pair.text];') && sheet.includes('pair.spoken'));
 });

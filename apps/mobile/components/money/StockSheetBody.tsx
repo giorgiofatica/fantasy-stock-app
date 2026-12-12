@@ -18,7 +18,7 @@
  */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { Skeleton } from '@/components/Skeleton';
@@ -32,6 +32,7 @@ import { Text } from '@/components/sp/Text';
 import { TickerBadge } from '@/components/sp/gn/TickerBadge';
 import { keepMoney, keepShares, keepTime } from '@/lib/game/keepDots';
 import { formatGainPair, formatMoney } from '@/components/sp/logic/money';
+import { NUMBER_GAP, fitAmounts, ownSize } from '@/components/sp/logic/numberFit';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MONEY_FIXTURE, MONEY_FIXTURE_CONFIG, MONEY_PRE_DRAFT } from '@/lib/money/devFixture';
 import { SEAM_ON } from '@/lib/game/devSeam';
@@ -99,6 +100,9 @@ const SEASON_OVER_GATE: TradeGate = { open: false, reason: 'closed', stale: fals
 /** The sheet's small text follows Dynamic Type to 1.6× (the player card's ceiling), so the price
  * stays the sheet's loudest text at XXXL. */
 const SHEET_TEXT_MAX_SCALE = 1.6;
+/** The position figures' value: callout 13pt / 18, 800 (number fit). */
+const FIGURE_PT = 13;
+const FIGURE_LINE = 18;
 
 /** The capture seam's market: the Home fixture's (open on its live Thursday; after the close on
  * live_closed, reopening Friday 9:30 AM ET, as the player card says). */
@@ -773,17 +777,7 @@ export function StockSheetBody({
               <Text variant="headline" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} style={styles.extraBold}>Your position</Text>
               <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary" style={styles.panelCaption}>{ownerLine}</Text>
             </View>
-            <View style={styles.figures}>
-              <Figure label="Shares" value={formatShares(position.quantity)} />
-              <Figure label="Avg entry" value={formatMoney(position.avgEntry)} />
-              <Figure label="Value" value={formatMoney(position.value)} />
-              <Figure
-                label="Gain"
-                value={formatGainPair(position.gain, position.gainPct).text}
-                spoken={formatGainPair(position.gain, position.gainPct).spoken}
-                color={Math.abs(position.gain) < 0.005 ? colors.zero : position.gain > 0 ? colors.gain : colors.loss}
-              />
-            </View>
+            <PositionFigures position={position} gainColor={Math.abs(position.gain) < 0.005 ? colors.zero : position.gain > 0 ? colors.gain : colors.loss} />
           </View>
         ) : (
           <Text variant="callout" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary">{ownerLine}</Text>
@@ -846,13 +840,34 @@ function SheetHeader({ symbol, company, onClose, save }: { symbol: string; compa
   );
 }
 
-/** `spoken`: what VoiceOver says for the value when it differs from what is shown (a gain pair says
- * "+$X, +Y%", never the brackets). */
-function Figure({ label, value, color, spoken }: { label: string; value: string; color?: string; spoken?: string }) {
+/** The position's four figures (a 2 x 2 grid in the inset panel), fitted by the number rule as ONE group (numberFit.ts): one size, the
+ * widest one's; own size, then 80%, then the cents drop (all or none); one line each, never wrapped (it wrapped at large text:
+ * "+$1,128.50 / (+12.34%)"). A cell's room is half the grid less an NUMBER_GAP so two neighbours never touch; measured, so
+ * nothing shrinks on a guess. VoiceOver keeps the full amounts (a gain pair says "+$X, +Y%", never the brackets). */
+function PositionFigures({ position, gainColor }: { position: { quantity: number; avgEntry: number; value: number; gain: number; gainPct: number }; gainColor: string }) {
+  const { fontScale } = useWindowDimensions();
+  const [width, setWidth] = useState<number | null>(null);
+  const pair = formatGainPair(position.gain, position.gainPct);
+  const texts = [formatShares(position.quantity), formatMoney(position.avgEntry), formatMoney(position.value), pair.text];
+  const own = ownSize(FIGURE_PT, fontScale, SHEET_TEXT_MAX_SCALE);
+  const fit = fitAmounts({ texts, room: width === null ? null : width / 2 - NUMBER_GAP, ownPt: own, face: 'ExtraBold' });
+  const style = { fontSize: fit.fontPt, lineHeight: Math.round(ownSize(FIGURE_LINE, fontScale, SHEET_TEXT_MAX_SCALE) * (fit.fontPt / own)) };
+  const spoken = [texts[0], texts[1], texts[2], pair.spoken];
   return (
-    <View style={styles.figure} accessible accessibilityLabel={`${label}, ${spoken ?? value}`}>
+    <View style={styles.figures} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {(['Shares', 'Avg entry', 'Value', 'Gain'] as const).map((label, i) => (
+        <Figure key={label} label={label} shown={fit.texts[i]} fontStyle={style} spoken={spoken[i]} color={i === 3 ? gainColor : undefined} />
+      ))}
+    </View>
+  );
+}
+
+/** `spoken`: what VoiceOver says for the value (the FULL amount, whatever is shown). `shown`: the group's fitted text. */
+function Figure({ label, shown, fontStyle, color, spoken }: { label: string; shown: string; fontStyle: { fontSize: number; lineHeight: number }; color?: string; spoken: string }) {
+  return (
+    <View style={styles.figure} accessible accessibilityLabel={`${label}, ${spoken}`}>
       <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary">{label}</Text>
-      <Text variant="callout" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} color={color} style={[styles.extraBold, styles.tabular]}>{keepMoney(value)}</Text>
+      <Text variant="callout" allowFontScaling={false} numberOfLines={1} color={color} style={[styles.extraBold, styles.tabular, fontStyle]}>{shown}</Text>
     </View>
   );
 }

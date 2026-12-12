@@ -289,7 +289,7 @@ Deno.test('a never-posted game keeps both sides, with the dash for each total (r
   assert(/\n\s+chevronGutter\n/.test(unscored), "the chevron's column stays, empty, so it lines up with posted games (DL P2)");
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes("const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });"));
-  assert(sb.includes('const showLine = showLineProp && !unscored && line !== null;'), 'no leader, no line');
+  assert(sb.includes('const hasLine = showLineProp && !unscored && line !== null;'), 'no leader, no line');
   assert(sb.includes('{totalText}'));
   // The empty gutter takes the chevron's width out of the halves, exactly as a chevron does.
   assert(sb.includes('const trailing = !!openGame || chevronGutter;'));

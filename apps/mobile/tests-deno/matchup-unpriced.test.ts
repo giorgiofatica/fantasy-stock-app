@@ -251,7 +251,7 @@ Deno.test('roster half: the week; the "–" (number slot kept, no percent) for a
   assert(row.includes("rosterHalfParts({ figures: show.kind !== 'none', stacked, mirror })"), 'an unknown half keeps its slot');
   assert(row.includes("show.kind === 'unknown' ? show.text : ''"), 'the slot draws the dash');
   assert(row.includes('const toneColor = figs ? colors[toneOf(figs.gain)] : colors.text2;'), 'secondary, as everywhere else');
-  assert(row.includes('{figs ? (\n        <Text variant="caption" color={toneColor} style={styles.pct}'), 'no percent line for the dash');
+  assert(row.includes('{figs ? (\n        <Text variant="caption" color={toneColor} style={[styles.pct, { fontSize: pctFit.fontPt'), 'no percent line for the dash');
 });
 
 // ── Duration ─────────────────────────────────────────────────────────────────────

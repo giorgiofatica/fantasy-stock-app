@@ -54,100 +54,120 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
 - [x] **Step 1. Install build 18 over the old one.** In TestFlight, update to 1.3.0 (18).
   **Don't delete the app.** Open it. Right: TestFlight shows 1.3.0 (18); you are still signed
   in; no intro cards. *(Passed, reported 2026-12-11 by the Orchestrator.)*
-- [ ] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
+- [x] **Step 2. Your one crest turns over.** Stay on Home and open nothing. Right: within a few
   seconds a sheet opens by itself and a crest turns over: "Rookie", "You made your account."
   Close it. Force-quit and reopen. Right: it does not open again. (An account that existed
   before crests gets this one reveal and no others.)
-  *(Reported 2026-12-11, the Orchestrator: the sheet opened by itself on first open. The force-quit half is still open, so the box stays unticked.)*
-- [ ] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
+  *(Reported 2026-12-11 by the Orchestrator. First half: the reveal was seen on first open (his 12-10 recording, 14:56 London, begins with the Rookie sheet already up); the auto-open itself was not directly observed. Force-quit half: it did not reopen, on his word.)*
+- [x] **Step 3. Profile › Crests.** Tap your mark at the top right, then the "Crests" row.
   Right, on Profile: the row reads "N of 20" with a small crest beside it. Right, on the
   screen: a large crest with "Wearing" under it; the headings "Standard", "Firsts",
   "In season", "End of season", "Across seasons"; 20 tiles; none called Recruiter. Tap a crest
   you hold: its name, its line and "Earned" with a date that includes the year. Tap one you
   don't hold: its line says how to earn it (for example "Win a week.") and there is no date.
-- [ ] **Step 4. Wear a different crest.** On a crest you hold but aren't wearing, tap "Wear".
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: the row reads 17 of 20; all five headings; an unheld crest says how to earn it with no date; no Recruiter; a held crest reads "Earned Dec 1, 2026".)*
+- [x] **Step 4. Wear a different crest.** On a crest you hold but aren't wearing, tap "Wear".
   Right: it changes to "Wearing"; your mark at the top right is now that crest; on Home, League
   › Standings and Matchup your crest stands where your initials were. Tick as **unreachable**
   if Rookie is the only crest you hold.
-- [ ] **Step 5. Home, in the season league.** Right: the chip reads "Live" or "Market closed";
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording: Wear became Wearing (Globetrotter, then Playoff Bound); his mark, Home's "You" and Matchup's scoreboard show the crest.)*
+- [x] **Step 5. Home, in the season league.** Right: the chip reads "Live" or "Market closed";
   the line beside it ("Ends …" or "Resumes …") ends in your zone's label; gains read like
   "+$343.59 (+2.86%)"; W, L and T are bold in the normal text colour, not red or green; there
   is at most one small figure ending in "today", and the words "since the close" appear nowhere.
-- [ ] **Step 6. Matchup opens its walkthrough once.** Tap Matchup. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his Home screenshot in the season league at 4:38 PM London, market open: the Live chip, "Ends Fri 9:00 PM GMT", "−$1,084.90 (−18.08%)", bold black L's, one "−$185.39 today", no "since the close".)*
+- [x] **Step 6. Matchup opens its walkthrough once.** Tap Matchup. Right: a pop-up titled
   "Matchup" opens by itself with two pages. Page 1: "Your week runs …. Best performance wins.",
   with both times in your zone. Page 2: "Each week you play one team, and the bigger dollar gain
   wins. The best records make the playoffs." You change pages by swiping or tapping a dot; there
   is no Next button. If a page is longer than the card, the title and the × stay put while the
   page scrolls. Close with the ×. Leave the tab and come back: it does not open again.
-- [ ] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his recording of 12-10: it opened by itself with two pages and the right lines in GMT, swiped, closed with the ×, and did not reopen.)*
+- [x] **Step 7. The "i" button.** On Matchup, tap the "i" just left of your mark. Right: the same
   pop-up opens on page 1. Your mark has not moved. Home has no "i".
-- [ ] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:18 London recording: Home has no "i"; on Matchup the "i" left of his crest opens the Matchup pop-up on page 1 and his crest does not move; it also opens from All matchups.)*
+- [x] **Step 8. Portfolio opens its walkthrough once.** Tap Portfolio. Right: a pop-up titled
   "Portfolio", two pages. Page 1 is the line for your league's kind: "A sale puts its cash back
   in your budget.", or "A sale frees its slot for another stock in that range.", or "A slot
   holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."
   Page 2: "Sell any time the market’s open.", over a picture of a row with a red "−". Close it.
   The "i" reopens it.
-- [ ] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
+  *(Passed, reported 2026-12-11 by the Orchestrator. Pages, from his recording of 12-10: the Portfolio walkthrough opened by itself; page 1 "A slot holds one stock, so you sell the whole position. The cash stays in this slot to reinvest."; page 2 "Sell any time the market's open." over a red "−" row. The "i" reopening it is on his word ("yes it opened again").)*
+- [x] **Step 9. Stocks opens its walkthrough once.** Tap Stocks. Right: a pop-up titled
   "Stocks", four pages. Page 1: "While the market’s open, tap + to buy." Page 2: "After the
   close, + makes a claim. Claims fill at the next open, in waiver order." The picture on page 2
   has no numbers in it. Pages 3 and 4 are about your league's kind (dropping a stock, then how a
   pick is sized). Close it. The "i" reopens it.
-- [ ] **Step 10. The Stocks screen.** Right, top to bottom: "Stocks"; a switch with "Available",
+  *(Passed, reported 2026-12-11 by the Orchestrator. The four pages opened by themselves in his recording of 12-10. Page 2's picture has fill times ("fills Fri 2:30 PM GMT") and no prices or amounts, which the Orchestrator reads as the step's "no numbers". The "i" reopening it is on his word ("yes it opened again").)*
+- [x] **Step 10. The Stocks screen.** Right, top to bottom: the top bar every tab has (the league pill, the "i" and your crest); a switch with "Available",
   "Watching" and "Claims"; a row of chips: a search mark, "All", "Top movers", then your
   league's categories; then rows, each with a "+", the ticker, "Company · Category", a price and
   a star. At the foot: "Market data provided by Alpaca". Every stock listed is one nobody in the
   league owns.
-- [ ] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:34 London recording (42 seconds): the switch and chips (search, All, Top movers, Technology, Financials…), rows with +, ticker, "Company · Category", price and star; "Market data provided by Alpaca" seen on Watching (Available's list is long and he did not reach its end); Watching's empty state "Star a stock to watch it here."; Claims shows "You're 1st of 4 in the waiver order" and "No claims pending." That every stock listed is one nobody in the league owns cannot be checked from a recording (a server filter); it was not contradicted. Recorder, 2026-12-11: the step's first item was reworded, because the screen shows the league pill, the "i" and the crest, like every tab, not a "Stocks" title.)*
+- [x] **Step 11. Search.** Tap the search mark. Right: the field reads "Search by ticker or
   name", with "Cancel". Type `zzzzq`. Right: "No stock matches “zzzzq”." and "Check the ticker,
   or try the company name." Search a stock you own: "You own this". Search one a leaguemate
   owns: "Owned by {name}". Cancel.
-- [ ] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "search works, all four showed up". That covers the placeholder and Cancel, the no-match pair, "You own this" and "Owned by {name}". No recording seen for this step.)*
+- [x] **Step 12. Top movers.** Tap the "Top movers" chip. Right: the list changes to today's
   biggest moves, each with its change. Tap "All" to go back.
-- [ ] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "top movers works, shows today's changes". No recording seen for this step.)*
+- [x] **Step 13. Star two stocks, then Watching.** Tap the star on two rows; each star fills in.
   Tap "Watching". Right: both are there, each with one status line and a price. Tap one star
   again: that stock leaves the list. Remove the other too. Right: a star and "Star a stock to
   watch it here."
-- [ ] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "both showed up and removing them worked". No recording seen for this step.)*
+- [x] **Step 14. A finished league.** Switch to a league whose season is over. Right: Portfolio
   shows a "Final" chip and "Value", not "Value · today"; Matchup shows the season's weeks with
   "My matchup" and "All matchups", and tapping a week opens it with one line saying why it was
-  won, for example "{name} won by $X"; on Stocks no row has a "+", each ends in an arrow.
+  won, for example "{name} won by $X" (a week scored before the outcome-reason column existed shows a line only when it is provably true, a dollar win or "Dead even"; an empty-roster win in such a week shows only the withheld line "Stock-by-stock results aren't available for this week."); on Stocks no row has a "+", each ends in an arrow.
   Switch back to the season league. Tick as **unreachable** if you have no finished league.
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 19:47 London recording (35 seconds; a finished test league): Portfolio shows the "Final" chip and "Value"; Matchup lists the season's weeks (SF, Wk 6 down to 1) with My matchup and All matchups, and All matchups shows "won by $…" lines and "Dead even"; Stocks has no "+" and each row ends in an arrow and a star. One part read differently: he opened Wk 5, an empty-roster win, and the card showed NO why-line, only "Stock-by-stock results aren't available for this week." The Orchestrator: that is by design in build 18, because `outcomeLine.ts` keeps the earlier rule for weeks scored before the `outcome_reason` column (migration `20261208000000`) and shows a line only when it is provably true; this league was scored before then. Not a defect. I read the file's header on `main` and it says the same. Recorder: the step text above was amended to say so.)*
 
 ## Part B · League D, a new league, any time
 
-- [ ] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
+- [x] **Step 15. Notifications are on.** Settings › Notifications › the app: Allow Notifications
   is on. (Steps 21 and 35 need it.)
-- [ ] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "notifications are on". No recording or screenshot seen for this step.)*
+- [x] **Step 16. Create League D.** Tap the league name at the top left › "Create league".
   **Size 4.** Draft time: the first quarter hour that is **at least 3 hours from now**. Right,
   in the picker: each choice reads like "Today · 3:15 PM" and ends in your zone's label. Note
   the time you picked. Create it.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes, Tomorrow · 10:00 AM GMT". The picker's choices read in that form, with his zone's label. He picked Sat 2026-12-12 10:00 AM GMT, his own choice instead of the first quarter hour at least 3 hours out, so the part of the step about that quarter hour was not followed; the part that is checked, the form and the label, passed. No screenshot seen for this step.)*
 - [ ] **Step 17. The done screen shows your own code.** Right: "League D is ready"; "Invite
   code" with a code; "Share"; "Go to the league". While the code loads, a grey bar holds its
   place and Share is greyed; nothing jumps when the code arrives. Tap Share. Right: the sheet's
   text is "Join my league with code" and that code, then a link that ends in `/join/` and the
   same code. Cancel the sheet. Write the code down: step 45 needs it.
-- [ ] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
+  *(Share text checked; done screen not observed. Reported 2026-12-11 by the Orchestrator, from his screenshot at 22:13 London: the Share sheet (Messages) text reads "Join my league with code" and the code (the value is not written here). NOT observed: the done screen itself ("League D is ready", and the grey bar while the code loads); he was past it before the step was given. Also not seen: the link's `/join/` path, because Messages folded the link line into a rich preview card ("Stockpile · fantasy-stock-app.vercel.app"). The Orchestrator read in the code that build 18 sends the sentence, a new line, then `${WEB_BASE}/join/${code}`; I read `inviteShareMessage` in `lib/invite/inviteLink.ts` at `f1f11424` and it says the same. That is the code, not the device. Left unticked, at the Orchestrator's decision: the done screen is the step's main assertion. It is to be seen on the next league he creates, or on a throwaway create.)*
+- [x] **Step 18. The same code in the other places.** Go to the league. Right: on Home, the
   Members card has "Invite code", the same code and "Share". In League settings, the
   "Invite code" row has the same code, and the "Draft time" row shows your time with your
   zone's label.
-- [ ] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
+  *(Passed, reported 2026-12-11 by the Orchestrator, from his 22:15 London screenshot and a 6-second recording (League D): Home's Members card reads "1 of 4 joined" with "Invite code", the code and "Share"; League settings' "Draft time" row reads "Sat, Dec 12 · 10:00 AM GMT", and League info's "Invite code" row has the same code with Share. No finding. Home also showed "DRAFT 11h 45m · Sat, Dec 12 · 10:00 AM GMT" and "Build your queue". The code's value is not written here. Whether this is the code the done screen showed is not checked: step 17's done screen was not observed.)*
+- [x] **Step 19. The draft walkthrough opens once.** Tap League (League D, before its draft).
   Right: a pop-up titled "Draft", two pages. Page 2: "Out of time? We pick for you: your queue
   first, then the best stock that fits your league's rules." Close it. The "i" reopens it.
-- [ ] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator: "yes it opened again", which is the "i" reopening the Draft pop-up. That it opened by itself on the first visit is inferred from the word "again", not observed. He did not read page 2's wording back, so that part is unchecked. No recording or screenshot seen for this step.)*
+- [x] **Step 20. The "can't start yet" card has your code.** On Home or League, in League D.
   Right: a card titled "The draft can’t start yet", saying fewer than 4 teams have joined, with
   "Invite code", the same code as step 17 and "Share invite code". If it isn't there yet, wait
   five minutes and look again.
-- [ ] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
+  *(Passed, out of order, reported 2026-12-11 by the Orchestrator, from his screenshot at 22:03 London (League D, League tab): a card headed "NEEDS YOU BEFORE 9:00 AM GMT TOMORROW", titled "The draft can't start yet", with "Fewer than 4 teams have joined", "Invite code", the code, and "Share invite code". That it is the same code as step 17 was not checked here: step 17 is not yet reported. Also on screen, two small lines, "Draft room opens in 10h 56m · The draft starts at 10:00 AM GMT." and "Your queue · 0 of 50 · Prices at Friday's close.", which the Orchestrator calls candidates for the Design Lead's cut list, not findings. The code's value is deliberately not written here.)*
+- [x] **Step 21. The push names the time in your zone.** Within about ten minutes of step 16,
   with the app in the background, a notification arrives for League D: "The draft room can't
   open yet: …. Fix it before …, or the draft is postponed." Right: the time is **one hour before
   your draft time**, as your phone reads it, and ends in your zone's label. Wrong: it reads in
   Eastern time on a phone that is not on Eastern time, or carries no label. (If your draft was
   less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
   the draft is postponed." instead; the same check applies.)
-- [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
+  *(Passed, out of order (when reported, steps 16 to 20 had not been), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
+- [x] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
   time two days from now. Right: the row shows the new time with your zone's label. (This keeps
   League D open for step 45. It will say Postponed some days later; that is expected and needs
   nothing from you.)
+  *(Passed on his word, reported 2026-12-11 by the Orchestrator at about 22:20 London: "done, shows Sun, Dec 13 · 10:00 AM GMT". League D's draft is now Sun 2026-12-13 10:00 AM GMT, two days after the day he set it; the row carries his zone's label. No screenshot seen for this step. Part B ends here, with step 17 unticked.)*
 
 ## Part C · claims, only while the market is closed
 

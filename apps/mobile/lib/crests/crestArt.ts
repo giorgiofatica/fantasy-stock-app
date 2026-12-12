@@ -4,7 +4,7 @@
  * docs/design/screens/crest-set-1125.jsx (the 21 icons, colour by kind) and crest-standard-1202.jsx (the standard crest in
  * the app icon's colours, his "A" of 2026-12-03). The drawings are approved as drawn; nothing here is a redraw.
  */
-import type { CrestKind } from './catalog';
+import type { CrestIconKey, CrestKind } from './catalog';
 
 /** One shield outline for everyone, on a 24 grid. */
 export const SHIELD_PATH = 'M12 1.2 L21.6 4.4 V11 C21.6 16.8 17.4 20.9 12 23 C6.6 20.9 2.4 16.8 2.4 11 V4.4 Z';
@@ -31,7 +31,37 @@ export const STANDARD_BARS: readonly (readonly [number, number, number])[] = [[3
 export const STANDARD_BAR_COLOURS: readonly string[] = ['#10b881', '#0faf84', '#0ea288'];
 
 /** The icon sits in the shield at 0.56 scale, centred a little low; the rim is the shield at 0.88. */
-export const ICON_TRANSFORM = 'translate(12 12.3) scale(0.56) translate(-12 -12)';
+export const ICON_SCALE = 0.56;
+export const ICON_CENTRE_Y = 12.3;
+
+/** The rule (his "yes", 2026-12-11, #call-crest-inset): a symbol's ink stays at least this many grid units (of 24) inside the
+ * shield's border — the gold rim's inner edge; the standard crest, its outline's — at every size. That is 1.25 pt at the
+ * smallest crest (20 pt) and 6.5 pt at the largest (104 pt). */
+export const CREST_INSET_MIN = 1.5;
+
+/** The six symbols that broke the rule at the default fit (all low in the shield, where it narrows) are drawn smaller and a
+ * little higher: `s` the scale, `dy` the lift off the centre (docs/design/screens/crest-inset-1211.jsx FIT, measured there:
+ * the largest scale that meets the rule). Every other icon keeps ICON_SCALE at ICON_CENTRE_Y. */
+export const ICON_FIT: Partial<Record<CrestIconKey, { s: number; dy: number }>> = {
+  summit: { s: 0.47, dy: -1 },
+  gavel: { s: 0.49, dy: -1 },
+  spoon: { s: 0.52, dy: -1 },
+  chevrons: { s: 0.52, dy: -1 },
+  flag: { s: 0.55, dy: -0.75 },
+  ladder: { s: 0.56, dy: -0.5 },
+};
+
+/** Where an icon's drawing sits in the shield: its scale, and the y it is centred on. */
+export function iconFit(key: CrestIconKey): { s: number; y: number } {
+  const f = ICON_FIT[key];
+  return f ? { s: f.s, y: Math.round((ICON_CENTRE_Y + f.dy) * 100) / 100 } : { s: ICON_SCALE, y: ICON_CENTRE_Y };
+}
+
+/** The SVG transform that places `key`'s 24-grid drawing in the shield. */
+export function iconTransform(key: CrestIconKey): string {
+  const { s, y } = iconFit(key);
+  return `translate(12 ${y}) scale(${s}) translate(-12 -12)`;
+}
 export const RIM_TRANSFORM = 'translate(12 12.1) scale(0.88) translate(-12 -12.1)';
 
 /** The seven-point star (every Mag 7 stock), computed on the 24 grid. */

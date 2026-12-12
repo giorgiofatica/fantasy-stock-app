@@ -16,6 +16,7 @@ import { formatMoney } from '@/components/sp/logic/money';
 import { leaderOf, type Leader } from '@/components/sp/logic/tug';
 import { chipLook, nameBesideAvatar, NAME_MIN_SCALE, stackedNameCap } from '@/components/sp/logic/gameNight';
 import { ScoreDigits } from '@/components/sp/game/ScoreDigits';
+import { fitAmounts, ownSize } from '@/components/sp/logic/numberFit';
 import { TugBar } from '@/components/sp/game/TugBar';
 import { LiveDot } from '@/components/sp/game/LiveDot';
 import { Skeleton } from '@/components/Skeleton';
@@ -112,7 +113,14 @@ export function ThisWeekCard({
   const halfInner = halvesWidth / 2 - HALF_PAD_IN - HALF_PAD_OUT;
   const besideRoom = halfInner - (AVATAR + 2 * (AVATAR_RING + AVATAR_RING_GAP)) - WHO_GAP;
   const oppStacked = halvesWidth > 0 && !nameBesideAvatar(oppLabel, besideRoom, NAME_PT * fontScale);
-  const oppNameCap = stackedNameCap({ totalText: oppText, totalPt: SCORE_PT * Math.min(fontScale, SCORE_MAX_SCALE), innerWidth: halfInner, namePt: NAME_PT });
+  // The two totals are ONE group under the number rule (numberFit.ts): the same size, the widest one's; own size, then 80%, then
+  // the cents drop (both together); a near tie keeps its cents. Each half's room is the half less its two paddings (12 in, 16 out),
+  // measured, so nothing is shrunk on a guess before the first layout.
+  const scoreOwn = ownSize(SCORE_PT, fontScale, SCORE_MAX_SCALE);
+  const totalsFit = fitAmounts({ texts: [youText, oppText], room: halvesWidth > 0 ? halfInner : null, ownPt: scoreOwn, face: 'ExtraBold', compare: true });
+  const scoreFit = { fontPt: totalsFit.fontPt, lineHeight: Math.round(ownSize(SCORE_LINE, fontScale, SCORE_MAX_SCALE) * (totalsFit.fontPt / scoreOwn)) };
+  const [youShown, oppShown] = totalsFit.texts;
+  const oppNameCap = stackedNameCap({ totalText: oppShown, totalPt: totalsFit.fontPt, innerWidth: Number.POSITIVE_INFINITY, namePt: NAME_PT });
 
   // I12 (Design Lead ruling, 2026-09-29): one caption per side that has an
   // unpriced symbol, reusing plCoverage.ts's wording. Never shown during
@@ -190,7 +198,7 @@ export function ThisWeekCard({
             </Text>
           </View>
           <View style={styles.scoreCell}>
-            {scoring ? <Skeleton width="70%" height={28} /> : <ScoreDigits text={youText} variant="score.lg" color={scoreColor(you.gain, 'you')} />}
+            {scoring ? <Skeleton width="70%" height={28} /> : <ScoreDigits text={youShown} variant="score.lg" fit={scoreFit} color={scoreColor(you.gain, 'you')} />}
           </View>
         </View>
         <View style={[styles.half, styles.halfOpp]}>
@@ -211,7 +219,7 @@ export function ThisWeekCard({
             )}
           </View>
           <View style={[styles.scoreCell, styles.scoreCellRight]}>
-            {scoring ? <Skeleton width="70%" height={28} /> : <ScoreDigits text={oppText} variant="score.lg" color={scoreColor(opponent.gain, 'opp')} />}
+            {scoring ? <Skeleton width="70%" height={28} /> : <ScoreDigits text={oppShown} variant="score.lg" fit={scoreFit} color={scoreColor(opponent.gain, 'opp')} />}
           </View>
         </View>
       </View>
@@ -269,6 +277,7 @@ const WHO_GAP = space[3];
 // The name is callout (13pt); the score is score.lg (28pt, capped at 1.2x).
 const NAME_PT = 13;
 const SCORE_PT = 28;
+const SCORE_LINE = 30;
 const SCORE_MAX_SCALE = 1.2;
 
 const styles = StyleSheet.create({

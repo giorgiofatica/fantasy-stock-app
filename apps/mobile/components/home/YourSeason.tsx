@@ -15,12 +15,12 @@ import { useMotion } from '@/components/sp/motion';
 import { toneOf } from '@/components/sp/logic/gameNight';
 import { formatMoney } from '@/components/sp/logic/money';
 import { fontScaleKey } from '@/components/sp/logic/remeasureKey';
-import { keepMoney } from '@/lib/game/keepDots';
 import { resultLetterInk } from '@/lib/game/weekResult';
 import { LIVE_CHIP, SEASON_TILE_BYE, SEASON_TILE_UNSCORED, YOUR_SEASON_TITLE } from '@/lib/home/homeCopy';
 import { SCHEDULE_HREF, THIS_WEEK_HREF } from '@/lib/home/calmHome';
 import {
   anchorIndex, GLYPH_MAX_SCALE, LABEL_MAX_SCALE, SCORE_MAX_SCALE, openingLayout, OPENS_SCHEDULE_HINT, ROW_LEAD, SCORE_MIN_FONT_SCALE, TILE_GAP, TILE_RADIUS,
+  SCORE_LINE, SCORE_PT, TILE_PAD, seasonScoreFit,
   tileHint, tileLabel, tileMinHeight, tileTargetsMatchup, tileWeekText, tileWidth, type SeasonResult, type SeasonTile,
 } from '@/lib/home/yourSeason';
 
@@ -32,8 +32,9 @@ import {
 //
 // The row bleeds to the screen's edges with a 20pt leading inset (Wk 1 lines up with the
 // content). It opens with this week's tile in view at the right and the next one peeking.
-// Dynamic Type: a tile is 54pt × min(fontScale, 2.1) wide (all the same width), the score is one
-// line that shrinks to fit (money never wraps), the W / L / T caps at 2.0×. The root is keyed
+// Dynamic Type: a tile is 72pt × min(fontScale, 2.1) wide (all the same width), the score is one
+// line fitted by the number rule (components/sp/logic/numberFit.ts: all the scores one size, the widest one's; own size, then
+// 80%, then the cents drop; 8pt from the letters to the tile's edge; money never wraps), the W / L / T caps at 2.0×. The root is keyed
 // by the font scale (a live change leaves containers at the old layout, remeasureKey.ts).
 
 export interface YourSeasonProps {
@@ -50,6 +51,12 @@ export function YourSeason({ tiles, skipEntrance = false }: YourSeasonProps) {
   const { reduced, stagger, spring } = useMotion();
   // The schedule read failed or has no row for you: nothing at all (no title, no skeleton).
   if (tiles.length === 0) return null;
+
+  // The played weeks' amounts are ONE group: one size (the widest's), the cents all or none (number fit).
+  const playedGains = tiles.flatMap((t) => (t.kind === 'played' ? [t.gain] : []));
+  const scoreFit = seasonScoreFit(playedGains, fontScale);
+  const scoreTextByWeek = new Map<number, string>();
+  tiles.filter((t) => t.kind === 'played').forEach((t, i) => scoreTextByWeek.set(t.week, scoreFit.texts[i]));
 
   const { offset, trailing } = openingLayout({ tileCount: tiles.length, anchorIndex: anchorIndex(tiles), fontScale, viewportWidth: width });
   return (
@@ -92,7 +99,7 @@ export function YourSeason({ tiles, skipEntrance = false }: YourSeasonProps) {
                 .reduceMotion(ReduceMotion.System);
           return (
             <Animated.View key={tile.week} entering={entering}>
-              <Tile tile={tile} fontScale={fontScale} />
+              <Tile tile={tile} fontScale={fontScale} scoreText={scoreTextByWeek.get(tile.week)} scorePt={scoreFit.fontPt} />
             </Animated.View>
           );
         })}
@@ -101,7 +108,7 @@ export function YourSeason({ tiles, skipEntrance = false }: YourSeasonProps) {
   );
 }
 
-function Tile({ tile, fontScale }: { tile: SeasonTile; fontScale: number }) {
+function Tile({ tile, fontScale, scoreText, scorePt }: { tile: SeasonTile; fontScale: number; scoreText?: string; scorePt: number }) {
   const { colors } = useTheme();
   const w = tileWidth(fontScale);
   const dot = DOT * Math.min(Math.max(fontScale, 1), 2);
@@ -123,14 +130,14 @@ function Tile({ tile, fontScale }: { tile: SeasonTile; fontScale: number }) {
       bottom = (
         <Text
           variant="score.sm"
-          maxFontSizeMultiplier={SCORE_MAX_SCALE}
           color={colors[toneOf(tile.gain)]}
-          style={styles.score}
+          // The fitted size, explicit (it already holds the phone's text scale and the cap): useAmountFit's props, by hand, because
+          // the strip's group is fitted in the parent. One line (the Text primitive clips a score, never "…"); VoiceOver reads the full amount from the tile.
+          style={[styles.score, { fontSize: scorePt, lineHeight: Math.round((SCORE_LINE * scorePt) / SCORE_PT) }]}
+          allowFontScaling={false}
           numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={SCORE_MIN_FONT_SCALE}
         >
-          {keepMoney(formatMoney(tile.gain, { sign: 'always' }))}
+          {scoreText ?? formatMoney(tile.gain, { sign: 'always' })}
         </Text>
       );
       break;
@@ -220,7 +227,7 @@ const styles = StyleSheet.create({
     borderRadius: TILE_RADIUS,
     paddingTop: space[2],
     paddingBottom: space[2],
-    paddingHorizontal: 2,
+    paddingHorizontal: TILE_PAD,
     alignItems: 'center',
     justifyContent: 'space-between',
     overflow: 'hidden',

@@ -238,7 +238,10 @@ Deno.test('the Matchup header: each WHOLE half is one button (label = its readin
   // The half's own box is the button, with press feedback only (its shading/ring/layout are the plain half's).
   assert(sb.includes('<PressableScale testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={open.hint} onPress={open.onPress} style={style}>'));
   // (A side the server recorded as holding no stocks is read by name alone: no "$0.00" is spoken.)
-  assert(sb.includes("label={noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}"));
+  assert(sb.includes("label={`${noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}"));
+  // A cut line (Matchup's live card) is said by your half: who leads and by how much, in its label (Planner, 2026-12-11).
+  assert(sb.includes("const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;"));
+  assert(sb.includes('spokenLine={spokenLine} />'));
   // Inert (All matchups' compact boards) keeps the single combined label.
   assert(sb.includes('accessibilityLabel={interactive || openGame ? undefined : label}'));
   // The lead line stays separate text, read once the card is split.

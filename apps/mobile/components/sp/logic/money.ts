@@ -128,6 +128,20 @@ export function formatMoney(value: number, options: FormatMoneyOptions = {}): st
   return `${signChar}$${body}`;
 }
 
+/**
+ * An amount already printed by `formatMoney` ("−$12,793.32", "+$1,128.50", "$0.00"), in whole dollars: the cents dropped
+ * and the figure ROUNDED to the dollar ("−$12,793", "+$1,129"), the sign kept. Number fit's step 3 (numberFit.ts). A sign
+ * never stands in front of zero ("−$0.30" -> "$0"). What FOLLOWS the amount is kept as it is, so a gain pair keeps its percent
+ * ("+$1,128.50 (+12.34%)" -> "+$1,129 (+12.34%)"). Text that does not start with an amount comes back unchanged.
+ */
+export function wholeDollarMoney(text: string): string {
+  const m = /^([+− -]?)\$([\d,]+)\.(\d{2})(?=$|\s)(.*)$/.exec(text);
+  if (!m) return text;
+  const [, sign, whole, cents, rest] = m;
+  const dollars = Number(whole.replace(/,/g, '')) + (Number(cents) >= 50 ? 1 : 0);
+  return `${dollars === 0 && sign !== FIGURE_SPACE ? '' : sign}$${groupThousands(String(dollars))}${rest}`;
+}
+
 /** True when `value` rounds to exactly zero cents (the "never signed" case). */
 export function isZeroMoney(value: number): boolean {
   return Math.round(Math.abs(value) * 100) === 0;

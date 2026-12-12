@@ -6,7 +6,7 @@
  * Run: `cd apps/mobile/tests-deno && deno test .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { BYE_HALF, buildRosterView, buildWithheldView, orderLabel, WITHHELD_LINE } from '../lib/game/matchupRosterView.ts';
+import { BYE_HALF, buildRosterView, buildWithheldView, WITHHELD_LINE } from '../lib/game/matchupRosterView.ts';
 import { closesBefore } from '../lib/game/matchupRoster.ts';
 import { boughtWeekTrades, fixtureLedger, fixtureWeekBars, MSFT_BUY } from '../lib/game/matchupFixture.ts';
 import { closeFor, seamTableRows, SEAM_ME } from '../lib/game/seamTables.ts';
@@ -19,7 +19,7 @@ import { standardWeekSessions } from '../lib/time/marketWeek.ts';
 import { GIANLUIGI_HOLDINGS, ROBERTO_HOLDINGS, fixtureQty } from '../lib/home/homeFixtureData.ts';
 import { estimateMoneyWidth, fitScale } from '../components/sp/logic/fitScale.ts';
 import { buildLine } from '../components/sp/logic/lineChart.ts';
-import { estimateNameWidth, NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, nameBesideAvatar, rosterHalfLabel, rosterHalfParts, scoreboardNameCap, stackedNameCap } from '../components/sp/logic/gameNight.ts';
+import { estimateNameWidth, NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, nameBesideAvatar, rosterHalfLabel, rosterHalfParts, stackedNameCap } from '../components/sp/logic/gameNight.ts';
 import { COPY } from '../lib/game/gameCopy.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -41,17 +41,15 @@ const build = (now: Date, opts: { bye?: boolean } = {}) => buildRosterView({
 
 // ── 1. The order label (#call-mx-order, B) ─────────────────────────────────────
 
-Deno.test('order label: "Ordered by Wednesday\'s close" — the close the order USES, none before one settles', () => {
-  assertEquals(orderLabel('2026-09-23'), "Ordered by Wednesday's close");
-  assertEquals(orderLabel('2026-09-21'), "Ordered by Monday's close");
+Deno.test('the close the order USES (view.orderedBy, #252) stays; the "Ordered by …" sentence is CUT (Giorgio, 2026-12-11)', () => {
   // Thursday 1:37 PM: Wednesday's close settled at 8 PM Wednesday.
   assertEquals(build(new Date('2026-09-24T17:37:00Z')).orderedBy, '2026-09-23');
   // Wednesday 6 PM: Wednesday closed but hasn't settled (extended hours), and Tuesday has no
   // bar here — nothing settled orders the rows, so no label.
   assertEquals(build(new Date('2026-09-23T22:00:00Z')).orderedBy, null);
   const src = SOURCES['components/game/MatchupRoster.tsx'];
-  assert(src.includes('{view.orderedBy ? ('), 'no label while the draft order holds');
-  assert(src.includes('{orderLabel(view.orderedBy)}'));
+  assert(!src.includes('orderLabel') && !src.includes('roster-ordered-by'), 'no "Ordered by Wednesday\'s close" line on Matchup');
+  assert(!SOURCES['lib/game/matchupRosterView.ts'].includes('Ordered by'), 'the copy is gone, not just hidden');
 });
 
 // ── 2. Empty slots (#call-mx-empty, B) ─────────────────────────────────────────
@@ -150,8 +148,10 @@ Deno.test('XL: a stacked roster number is fitted by measurement (fitScale, floor
   assertEquals(fitScale(null, 200), 1, 'unmeasured: full size, never a guess');
   assertEquals(fitScale(50, 400), 0.7, 'never under the floor (17 × 1.3 × 0.7 ≥ 11)');
   const src = SOURCES['components/sp/gn/RosterRow.tsx'];
-  assert(src.includes('const stackedScale = fitScale(numWidth, estimateMoneyWidth(gainText, SCORE_MD_PT * Math.min(fontScale, SCORE_MD_MAX)));'));
-  assert(src.includes('style={[{ fontSize: SCORE_MD_PT * stackedScale }, mirror ? styles.textEnd : null]}'));
+  // The roster half's gain now goes through the number rule (numberFit.ts): the real glyph widths, one explicit size, the cents drop.
+  assert(src.includes('fitAmounts({ texts: [gainText], room: numRoom,') && src.includes("fitGroup({ texts: column.gains, room: numRoom,"), 'alone, or as its column\'s group');
+  assert(src.includes('style={[{ fontSize: gainFit.fontPt,'));
+  assert(!src.includes('fitScale('), 'the estimate-based fit is gone from the roster row');
 });
 
 Deno.test('a 1-point season line: the dot at the RIGHT end (now), the scale centred on the dashed base', () => {
@@ -164,23 +164,24 @@ Deno.test('a 1-point season line: the dot at the RIGHT end (now), the scale cent
   assertEquals(two.points[0].x, 0, 'longer lines unchanged');
 });
 
-Deno.test('names: one line beside the avatar while it fits at 75%, else the stacked layout — never "Gianluigi" / "B."', () => {
+Deno.test('names: on their own line under crest and score, shrunk to 11pt, never "…"; only a 20-capital name splits in two even lines', () => {
+  // The pure helpers other cards still use (Home's This week).
   assertEquals(NAME_MIN_SCALE, 0.75);
-  // A 17e at Large: a half is ~175pt, ~83pt beside a 44pt ringed avatar.
   assert(nameBesideAvatar('Gianluigi B.', 83, 15));
-  assert(!nameBesideAvatar('Alessandro Mart.', 83, 15), 'a 16-character name stacks');
+  assert(!nameBesideAvatar('Alessandro Mart.', 83, 15), 'a 16-character name does not fit beside an avatar');
   assert(estimateNameWidth('MW', 15) > estimateNameWidth('il', 15));
-  assert(SOURCES['components/sp/gn/Scoreboard.tsx'].includes('const stacked = halfWidth > 0 && !nameBesideAvatar(team.name, besideRoom, fontPt, minScale);'));
   assert(15 * NAME_MIN_SCALE >= 11 && 13 * NAME_MIN_SCALE_COMPACT >= 11, 'names never shrink under the 11pt floor');
-  // Stacked at XL, a name caps at 1.3× — never larger than the total under it.
+  // The Scoreboard (#call-score-sides-c): name row under the crest and total, across the half, on its outer edge.
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
-  assert(sb.includes('export const NAME_STACKED_MAX_SCALE = 1.3;'));
-  assert(sb.includes('maxFontSizeMultiplier={nameCap}'));
-  assert(sb.includes('const nameCap = scoreboardNameCap({\n    stacked,'), 'the Scoreboard passes its real stacked state');
-  const args = { totalText: '+$1,233,153.00', totalPt: 32 * 1.2, innerWidth: 143, namePt: 15 };
-  assertEquals(scoreboardNameCap({ ...args, stacked: false }), 1.6, 'beside the avatar: the name ceiling');
-  assert(scoreboardNameCap({ ...args, stacked: true }) < 1.3, 'stacked: held under the total');
-  assert(scoreboardNameCap({ ...args, totalText: '+$90.45', stacked: true }) <= 1.3);
+  assert(sb.includes('nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD)'), 'the size is ours: RN\'s shrink does not act on a scaled, capped Text (AX5)');
+  assert(sb.includes('allowFontScaling={false}') && sb.includes('fontSize: namePt'), 'an explicit size, the amounts\' way');
+  assert(sb.includes('minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}') && sb.includes('ellipsizeMode="clip"'), 'down to 11pt, never "…"');
+  assert(sb.includes('numberOfLines={twoLines ? 2 : 1}') && sb.includes('{twoLines ? splitNameEvenly(team.name) : team.name}'));
+  assert(sb.includes('name: {\n    alignSelf: \'stretch\',\n  },') && sb.includes('mirror ? styles.right : null'), 'across the half, aligned to its outer edge');
+  assert(sb.includes('const NAME_MAX_SCALE = 1.3;'));
+  const old = sb.includes('nameBesideAvatar') || sb.includes('scoreboardNameCap') || sb.includes('whoStacked');
+  assert(!old, 'no beside / stacked name layouts any more');
+  // stackedNameCap is still Home's This week's (its name stacks under the avatar there).
   // A seven-figure total on a 17e half (~143pt inside) at XL: shrunk, so the name stays ≤ it.
   const big = stackedNameCap({ totalText: '+$1,233,153.00', totalPt: 32 * 1.2, innerWidth: 143, namePt: 15 });
   const natural = (11 * 0.72 + 3 * 0.3) * 32 * 1.2; // 11 figures/signs, 3 separators

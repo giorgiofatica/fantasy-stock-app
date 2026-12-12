@@ -161,14 +161,6 @@ export function buildWithheldView(input: {
   return { label: null, rows: Array.from({ length: n }, (_, i) => ({ left: mine[i] ?? null, right: theirs[i] ?? null })) };
 }
 
-/** Giorgio's approved copy (#call-mx-order, B): the small line over the rows naming the close
- * the order uses — "Ordered by Wednesday's close". */
-export function orderLabel(closeDateIso: string): string {
-  const [y, m, d] = closeDateIso.split('-').map(Number);
-  const day = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return `Ordered by ${day}'s close`;
-}
-
 /** Giorgio's approved copy (#call-mx-withheld, B). */
 export const WITHHELD_LINE = "Stock-by-stock results aren't available for this week.";
 

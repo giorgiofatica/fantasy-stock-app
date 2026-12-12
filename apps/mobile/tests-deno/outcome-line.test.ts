@@ -268,12 +268,12 @@ Deno.test('wiring: the recap ROWS get no reason (his pick, #574)', () => {
 Deno.test('VoiceOver reads the same line, and a no-stocks side is read without a $0.00', () => {
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   // One `line` feeds both the drawn Text and the spoken label.
-  assert(sb.includes("${showLine ? ` ${line}.` : ''}"));
+  assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
   assert(sb.includes("{keepMoney(model?.reasoned ? keepOutcomeLine(line ?? '') : line ?? '')}"));
   assert(sb.includes('const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean)'));
   assert(sb.includes("${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}"));
   // The half's own button label drops the amount the same way, and the total draws the dash.
-  assert(sb.includes("label={noStocks ? `${team.name}${you ? ', you' : ''}` :"));
+  assert(sb.includes("label={`${noStocks ? `${team.name}${you ? ', you' : ''}` :"));
   assert(sb.includes("const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });"));
 });
 
@@ -321,7 +321,7 @@ Deno.test('wiring: Scoreboard applies keepOutcomeLine at the render only, to rea
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes("{keepMoney(model?.reasoned ? keepOutcomeLine(line ?? '') : line ?? '')}"));
   // The spoken label reads the plain `line`.
-  assert(sb.includes("${showLine ? ` ${line}.` : ''}"));
+  assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
   assert(!/accessibilityLabel[^\n]*keepOutcomeLine/.test(sb));
 });
 

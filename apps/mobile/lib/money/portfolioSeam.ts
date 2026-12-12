@@ -5,6 +5,7 @@
  * agree. Pure (no `__DEV__`, no env): devSeam.ts reads the flags behind SEAM_ON and passes them in (or exports
  * them, DELETED_SEAT_FIXTURE), so tests-deno can pin it. Production never reaches it (usePortfolioData gates on SEAM_ON).
  */
+import { CAPTURE_OPPONENT_NAME } from '../shell/captureOpponent';
 import { seatify } from '../game/seamAccountDeletion';
 import { DELETED_SEAT_FIXTURE } from '../game/devSeam';
 import { fixtureSeasonBars, matchupWeekExtras, MSFT_BUY, seamSheetQuote, type MatchupFixtureVariant } from '../game/matchupFixture';
@@ -189,7 +190,7 @@ export function seamOpenSales(ledger: PortfolioLedger, userId: string): { symbol
  * shared fixture also carries the XL leagues' extra stocks, which would read as a 7th and 8th
  * holding in a 6-slot league). Everyone else's rows are kept (owners in search). */
 function seamPortfolioLedgerRaw(variant: MatchupFixtureVariant, homeFixture: string | null, me: string, opp: string, draftAt: string | null = null, leaguemates = false): PortfolioLedger {
-  const base = fixtureLedger(variant, me, opp);
+  const base = fixtureLedger(variant, me, opp, CAPTURE_OPPONENT_NAME);
   // Capture only: your draft happened at `draftAt` (the one-point Season line on draft day).
   const ledger = draftAt ? { ...base, activity: base.activity.map((a) => (a.user_id === me && a.kind === 'draft' ? { ...a, occurred_at: draftAt } : a)) } : base;
   const roster = variant === 'stress'
