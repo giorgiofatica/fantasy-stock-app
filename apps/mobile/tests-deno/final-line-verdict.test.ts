@@ -106,5 +106,5 @@ Deno.test('wiring: the four finished boards pass the verdict; VoiceOver follows 
   assert(sb.includes('const hasLine = !unscored && !blank && !tbd && line !== null;'));
   // The spoken label carries the line whenever there is one, drawn or not (Matchup's live card draws none, VoiceOver still says it).
   assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
-  assert(sb.includes('const drawn = hasLine && model ? cardLine(model) : null;'), 'drawn only for a tiebreak (2026-12-12)');
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'), 'drawn only for a tiebreak (2026-12-12)');
 });

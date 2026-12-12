@@ -153,18 +153,18 @@ Deno.test('4 Turn card: the callout round line under the headline is gone on som
 
 // ── 5. Blockers card, A ─────────────────────────────────────────────────────
 
-Deno.test('5 Blockers card: one headline; both sentences stay cut (2026-12-12: the deadline is the headline, "can\'t start yet" is gone)', () => {
+Deno.test('5 Blockers card: no line (BOTH sentences cut); the tag and the title stay', () => {
   const c = blockersCardCopy('risk', '6:00 PM ET');
-  assertEquals(c, { title: 'Needs you before 6:00 PM ET' });
+  assertEquals(c, { tag: 'Needs you before 6:00 PM ET', title: 'The draft can’t start yet', line: null });
   const all = JSON.stringify(c);
-  assertFalse(all.includes('Fix these before') || all.includes('when the draft room opens') || all.includes('the draft is postponed') || all.includes('start yet'));
+  assertFalse(all.includes('Fix these before') || all.includes('when the draft room opens') || all.includes('the draft is postponed'));
+  assertEquals(blockersCardCopy('risk', null).tag, 'Needs you before the draft room opens');
 });
 
-Deno.test('5 Blockers card: the headline alone over the blockers, which keep their own lines', () => {
+Deno.test('5 Blockers card: no empty Text is left, and the blocker sub-cards keep their own lines', () => {
   const card = src('components/game/DraftBlockersCard.tsx');
-  assert(card.includes('<Text variant="title">{keepTime(copy.title)}</Text>'));
-  assertFalse(card.includes('copy.line') || card.includes('copy.tag'));
-  assert(card.includes('{view.line}'), 'the blocker line stays');
+  assert(card.includes('{copy.line ? <Text variant="caption" subOf="headline">'), 'rendered only when there is a line');
+  assert(card.includes('{view.line}'), 'the sub-card line stays');
 });
 
 // ── 6. Dead links, B ────────────────────────────────────────────────────────

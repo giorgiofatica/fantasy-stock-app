@@ -196,6 +196,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     <>
       {view?.blockers ? (
         <AutoStartBlockers
+          lean
           auto={auto}
           phase={view.blockers}
           playoffTeams={activeLeague?.playoff_teams ?? null}

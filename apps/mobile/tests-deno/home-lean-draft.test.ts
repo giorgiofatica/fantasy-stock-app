@@ -76,14 +76,19 @@ Deno.test('your own name under your crest is the text shade of your colour', () 
 
 // ── The commissioner's card ────────────────────────────────────────────────
 
-Deno.test('the blockers card has one headline: the deadline, or "The draft is postponed"', () => {
-  assertEquals(blockersCardCopy('risk', '4:40 PM GMT'), { title: 'Needs you before 4:40 PM GMT' });
-  assertEquals(blockersCardCopy('risk', null), { title: 'Needs you before the draft room opens' });
-  assertEquals(blockersCardCopy('postponed', '4:40 PM GMT'), { title: 'The draft is postponed' });
+Deno.test('the blockers card has one headline on Home: the deadline, or "The draft is postponed"', () => {
+  // Home draws `copy.tag ?? copy.title` (the lobby draws both: lean-untouched.test.ts).
+  const headline = (phase: 'risk' | 'postponed', at: string | null) => {
+    const c = blockersCardCopy(phase, at);
+    return c.tag ?? c.title;
+  };
+  assertEquals(headline('risk', '4:40 PM GMT'), 'Needs you before 4:40 PM GMT');
+  assertEquals(headline('risk', null), 'Needs you before the draft room opens');
+  assertEquals(headline('postponed', '4:40 PM GMT'), 'The draft is postponed');
 });
 
-Deno.test('the blockers card is one card, not a card in a card, its blockers 20pt apart', () => {
+Deno.test('Home\'s blockers card is one card, not a card in a card, its blockers 20pt apart', () => {
   const blockers = SOURCES['components/game/DraftBlockersCard.tsx'];
-  assert(!blockers.includes("from '@/components/sp/Card'"), 'no inner card');
-  assert(/blockers: \{\s*gap: space\[6\],/.test(blockers), '20pt between two blockers');
+  assert(blockers.includes('<View key={`${b.code}-${i}`} style={styles.leanBlocker}>'), 'no inner card on Home');
+  assert(/leanBlockers: \{\s*gap: space\[6\],/.test(blockers), '20pt between two blockers');
 });

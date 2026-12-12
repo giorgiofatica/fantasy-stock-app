@@ -8,12 +8,11 @@ import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
 import { Button } from '@/components/sp/Button';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { Skeleton } from '@/components/Skeleton';
 import { useDraftingData } from '@/lib/home/useDraftingData';
 import { TeamSoFarGrid } from '@/components/home/TeamSoFarGrid';
 import { currentPickerFor, picksUntilTurn } from '@/lib/home/draftTurn';
 import {
-  YOURE_ON_THE_CLOCK, onTheClockLine, pickClockText, upNextHeadline, upNextLine, GO_TO_DRAFT_ROOM,
+  YOURE_ON_THE_CLOCK, onTheClockLine, pickClockText, upNextHeadline, upNextLine, GO_TO_DRAFT_ROOM, DRAFTING_TAG,
 } from '@/lib/home/homeCopy';
 
 // Stockpile — <DraftingCard> (Phase 3b-2, state 7 — "draft in progress").
@@ -52,7 +51,7 @@ export function DraftingCard({ leagueId, myUserId, numRounds }: DraftingCardProp
   if (!clock || !order) {
     return (
       <Card style={styles.card}>
-        <Skeleton width="60%" height={28} />
+        <Text variant="tag" style={{ color: colors.liveText }}>{DRAFTING_TAG}</Text>
       </Card>
     );
   }

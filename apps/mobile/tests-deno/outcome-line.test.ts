@@ -321,7 +321,7 @@ Deno.test('the break rules change no words and only the reason lines: the stored
 Deno.test('wiring: only a reasoned line is drawn, with keepOutcomeLine at the render only, before keepMoney', () => {
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes('{keepMoney(keepOutcomeLine(drawn))}'));
-  assert(sb.includes('const drawn = hasLine && model ? cardLine(model) : null;'), 'cardLine lets only the reasoned lines through');
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'), 'cardLine lets only the reasoned lines through');
   // The spoken label reads the plain `line`.
   assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
   assert(!/accessibilityLabel[^\n]*keepOutcomeLine/.test(sb));

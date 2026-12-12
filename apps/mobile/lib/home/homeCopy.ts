@@ -177,6 +177,8 @@ export function draftDateLine(when: string): string {
 }
 export const BUILD_YOUR_QUEUE = 'Build your queue'; // board
 export const YOURE_ON_THE_CLOCK = "You're on the clock"; // board
+/** The drafting card while it loads: loading screens are not approved to change. */
+export const DRAFTING_TAG = 'Draft is live'; // board
 // ── Members / invite / note cards (board, B4) ───────────────────────────────
 export const MEMBERS_TITLE = 'Members'; // board
 /** "6 of 8 joined" (board) -- `capacity` is the league's full roster size

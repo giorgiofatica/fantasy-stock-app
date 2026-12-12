@@ -128,7 +128,7 @@ Deno.test('every button in the card does something: each onPress is a real handl
   assertEquals(buttons.length, 6, 'Share, its disabled twin while the code loads, Try again (a code that could not be read), Move forward, Invite someone new, Pick a new draft time');
   for (const m of buttons) assert(/onPress=\{/.test(m[0]), `a Button with no onPress: ${m[0]}`);
   // The text action is the fifth control: a Pressable with a real handler, and it too reports saving.
-  assert(/<TextAction label=\{view\.moveForward\} onPress=\{\(\) => choose\('move_forward'\)\} disabled=\{busy\} status=\{statusOf\('move_forward'\)\} \/>/.test(CARD));
+  assert(/<TextAction label=\{view\.moveForward\} onPress=\{\(\) => choose\('move_forward'\)\} disabled=\{busy\} status=\{statusOf\('move_forward'\)\} lean=\{lean\} \/>/.test(CARD));
   // The tapped reconfirm button shows the spinner while the choice saves.
   assertEquals(CARD.split("status={statusOf('move_forward')}").length - 1, 2);
   assertEquals(CARD.split("status={statusOf('invite')}").length - 1, 1);
@@ -237,9 +237,10 @@ Deno.test('the foot only when the owning sub-card is gone, or the owner is the f
 Deno.test('the card renders the refusal once: inside its sub-card under the controls, or at the foot, never both', () => {
   assert(CARD.includes('const placement = errorPlacement(error, errorOwner, cards);'));
   // Inside the sub-card, after the controls (fixFor), inside the Card.
-  assert(/\{fixFor\(b\)\}\s*\{placement\.subCard === i \? errorLine : null\}\s*<\/View>/.test(CARD));
+  assert(/\{fixFor\(b\)\}\s*\{placement\.subCard === i \? errorLine : null\}\s*<\/Card>/.test(CARD));
   // At the foot only on the fallback, after the sub-cards and the Pick-a-new-time block.
-  assertEquals(CARD.split('errorLine : null').length - 1, 2, 'sub-card and foot, nothing else');
+  // The lobby's sub-card, Home's blocker (lean) and the foot.
+  assertEquals(CARD.split('errorLine : null').length - 1, 3, 'one per blocker look and the foot, nothing else');
   assert(CARD.indexOf('{placement.foot ? errorLine : null}') > CARD.indexOf('{cards.map((b, i) => ('));
   assert(CARD.indexOf('{placement.foot ? errorLine : null}') > CARD.indexOf('label={PICK_NEW_TIME}'));
   // The live region stays on the one line element.
@@ -390,11 +391,11 @@ Deno.test('the text action keeps a 44pt target, the label at its top, flush unde
   assert(st.includes('minHeight: 44'));
   assert(st.includes("alignItems: 'flex-start'"), 'the label sits at the top of the target');
   assert(st.includes('paddingTop: 9'));
-  // The blocker's gap above (space[4]) is cancelled exactly, so the target starts at the previous sibling's edge, and the card's
+  // The card gap above (space[3]) is cancelled exactly, so the target starts at the previous sibling's edge, and the card's
   // bottom padding below is taken by the target instead of adding to it.
-  assert(st.includes('marginTop: -space[4]'));
-  assert(st.includes('marginBottom: -space[4]'));
-  assert(style('blocker').includes('gap: space[4]'), "the cancelled gap is the blocker's gap");
+  assert(st.includes('marginTop: -space[3]'));
+  assert(st.includes('marginBottom: -space[3]'));
+  assert(style('blocker').includes('gap: space[3]'), 'the cancelled gap is the sub-card gap');
 });
 
 Deno.test('the text action reports a saving choice (spinner, no second press) and dims when another fix is busy', () => {
@@ -475,12 +476,16 @@ Deno.test('the cap is 1.6, the title\'s own ceiling', () => {
   assertEquals(SUB_CARD_LINE_MAX_SCALE, type.headline.maxScale);
 });
 
-Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf title)', () => {
-  const sub = tagOf('{subCardTitle(b)}');
-  assert(sub.includes('variant="callout"') && sub.includes('subOf="title"'), sub);
-  const outer = tagOf('{keepTime(copy.title)}');
-  assert(outer.includes('variant="title"'), outer);
+Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf headline)', () => {
+  // Two looks, each with its own title size: the lobby's sub-card under a headline, Home's blocker under its one title.
+  const subs = [...CARD.matchAll(/<Text [^>]*>\{subCardTitle\(b\)\}/g)].map((m) => m[0]);
+  assertEquals(subs.length, 2);
+  assert(subs.every((t) => t.includes('variant="callout"')), subs.join('\n'));
+  assert(subs.some((t) => t.includes('subOf="headline"')) && subs.some((t) => t.includes('subOf="title"')), subs.join('\n'));
+  assert(tagOf('{keepTime(copy.title)}').includes('variant="headline"'));
+  assert(tagOf('{keepTime(copy.tag ?? copy.title)}').includes('variant="title"'));
   // The Text primitive's own rule: no cap of its own, so it takes the title's.
+  assertEquals(subLineCap(type.callout.maxScale, type.headline.maxScale), 1.6);
   assertEquals(subLineCap(type.callout.maxScale, type.title.maxScale), 1.6);
 });
 

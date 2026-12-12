@@ -189,7 +189,7 @@ Deno.test('scoreboard layout: row 1 crest then total (theirs mirrored), the name
 Deno.test('Matchup\'s live card draws no "leads by" line, and VoiceOver still says it (in your half)', () => {
   // Since 2026-12-12 no caller decides it: only a tiebreak reason is ever drawn (gameNight's cardLine).
   const sb = src('components/sp/gn/Scoreboard.tsx');
-  assert(sb.includes('const drawn = hasLine && model ? cardLine(model) : null;'));
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'));
   assert(sb.includes("const spokenLine = interactive ? [hasLine && drawn === null ? `${line}.` : null, spoken]"));
   assert(!/lineSpokenOnly|showLine=/.test(src('app/(tabs)/matchup.tsx')));
 });

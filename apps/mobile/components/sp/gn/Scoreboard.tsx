@@ -110,6 +110,8 @@ export interface GnScoreboardProps {
   reveal?: { decided: boolean; play: boolean };
   /** Home: the totals' digits roll when they change (DESIGN_DIRECTION "Money value changes"). */
   rollTotals?: boolean;
+  /** Matchup's season recap (not approved to change): the line stays drawn under the card, and no W / L / T badges. */
+  keepsLine?: boolean;
 }
 
 /** The trailing chevron's column when the whole game opens (openGame). */
@@ -153,7 +155,7 @@ export function scoreboardNoStocks(props: Pick<GnScoreboardProps, 'you' | 'oppon
   return { you: !props.bye && !props.unscored && !!model?.noStocks?.you, opp: !props.bye && !props.unscored && !!model?.noStocks?.opp };
 }
 
-export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome, blank, tbd, foot, underlay, cardButton, spoken, rollTotals = false, reveal }: GnScoreboardProps) {
+export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome, blank, tbd, foot, underlay, cardButton, spoken, rollTotals = false, reveal, keepsLine = false }: GnScoreboardProps) {
   const { colors } = useTheme();
   const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;
   const line: string | null = bye || !model ? bye?.line ?? '' : model.line;
@@ -161,9 +163,9 @@ export function Scoreboard({ you, opponent, final = false, size = 'hero', mine =
   // server result the dollars can't honestly state has no line either (scoreboardModel: null).
   const hasLine = !unscored && !blank && !tbd && line !== null;
   // Only a tiebreak reason is drawn (cardLine); VoiceOver says every line either way.
-  const drawn = hasLine && model ? cardLine(model) : null;
+  const drawn = hasLine && model ? cardLine(model, keepsLine) : null;
   // A finished game's results, left first: the badges and what VoiceOver calls each side.
-  const results = final && opponent && !unscored && !blank && !tbd && !bye ? sideResults(you.gain, opponent.gain, verdict) : null;
+  const results = final && !keepsLine && opponent && !unscored && !blank && !tbd && !bye ? sideResults(you.gain, opponent.gain, verdict) : null;
   const youBadge = results ? resultBadge(results[0], mine) : null;
   const oppBadge = results ? resultBadge(results[1], false) : null;
   // Each half's width, measured: decides whether a name fits beside its avatar.

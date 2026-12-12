@@ -52,9 +52,10 @@ export function scoreboardModel(you: ScoreSide, opp: ScoreSide, final: boolean, 
 }
 
 /** The one sentence still DRAWN under a card (Giorgio, 2026-12-12): a finished week's tiebreak reason, the four `reasoned`
- * lines. Every other line ("leads by", "won by", "Dead even") is VoiceOver's alone. */
-export function cardLine(model: ScoreboardModel): string | null {
-  return model.reasoned ? model.line : null;
+ * lines. Every other line ("leads by", "won by", "Dead even") is VoiceOver's alone. `keepsLine` is
+ * Matchup's season recap, which is not approved to change and draws whatever line it has. */
+export function cardLine(model: ScoreboardModel, keepsLine = false): string | null {
+  return keepsLine || model.reasoned ? model.line : null;
 }
 
 // ── RosterRow (Matchup) ──────────────────────────────────────────────────────────

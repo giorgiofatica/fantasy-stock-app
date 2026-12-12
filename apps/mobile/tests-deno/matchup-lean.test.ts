@@ -55,7 +55,8 @@ Deno.test('the only sentence still drawn under a card is a tiebreak (all four), 
 Deno.test('Scoreboard has no switch to draw the other lines back', () => {
   const board = code('components/sp/gn/Scoreboard.tsx');
   assert(!board.includes('lineSpokenOnly') && !board.includes('showLine?:'), 'the two props are gone');
-  assert(board.includes('const drawn = hasLine && model ? cardLine(model) : null;'));
+  // The one switch is the season recap's (lean-untouched.test.ts).
+  assert(board.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'));
 });
 
 Deno.test('the winner band is gone; a finished week says the same words to VoiceOver', () => {
