@@ -547,8 +547,9 @@ building anything, and don't reopen a rule without him.
   - Playoff, level on dollars and percent: **"Tied. Luca V. advances as the higher seed"**
   - Playoff, no stocks on either side: **"No stocks on either side. Chiara R. advances as
     the higher seed"**
-  - Unchanged: a week won on dollars keeps "{winner} won by $X", and a true tie keeps
-    "Dead even".
+  - ~~Unchanged: a week won on dollars keeps "{winner} won by $X", and a true tie keeps
+    "Dead even".~~ *(Both lines are cut, 2026-12-12: a finished game shows W, L or T
+    beside each name; see "Matchup without the small lines". The four lines above stay.)*
   - B (the reason first, e.g. "Tied on dollars. Paolo M. won on percent, +1.76% to +0.74%")
     was not picked.
   - **The season recap row: the W and L are bold and neutral, only the money is coloured,
@@ -577,7 +578,8 @@ building anything, and don't reopen a rule without him.
       money keeps its green or red. B (as before: W green, L red, T grey) was not picked.
     - The finished week's banner, pick 1: it stays blue on a week you won and grey on a
       week you lost or tied. The blue is your colour, not a result colour. 2 (grey for
-      every week) was not picked.
+      every week) was not picked. *(The banner is gone, 2026-12-12; the blue is on your W
+      beside your name on a week you won. See "Matchup without the small lines".)*
     - Left as they are, and not part of the pick: the bracket (winner bold, the other
       grey), the medals, money everywhere, and the standings' up and down arrows.
     - No new words.
@@ -919,6 +921,42 @@ building anything, and don't reopen a rule without him.
     both totals and who leads or won on the card, and the rows keep "Standings" as their
     spoken name; the row of tiles opens with this week's tile fully in view at every text
     size, because the tile now says the state.
+- **Matchup without the small lines: a finished game shows W or L beside each name**
+  (2026-12-12; typed in the Orchestrator's chat, relayed to the Planner and checked against
+  that chat's transcript). Asked "Matchup without the small lines: yes, or what should
+  change?" on the Design Lead's board `#call-lean-matchup` (`design/number-gap-1211`, drawn
+  at `42649af9`), he answered: "i liked the cleaned up version presented"
+  - A reading, the Orchestrator's, which the Planner shares, his to overrule: that is a
+    yes to the board as drawn. He named nothing to change.
+  - **What the board draws,** on a finished game, in My matchup and in All matchups:
+    - A small W, L or T beside each name (yours after the name, theirs before it). The
+      winner's is filled; the loser's and a tie's are an outline. When you won, yours is
+      filled in your blue. The letters are never green or red.
+    - No band above the scoreboard: "{name} wins Week N" and the record beside it go.
+    - No line under the card: "{name} won by $X", "{name} leads by $X" and "Dead even" go,
+      in All matchups too.
+    - **Kept:** the four lines of 2026-11-19 that say who won and why, only on a week that
+      dollars did not decide.
+  - During a week, My matchup is as he approved it on 2026-12-11 (the crest and the
+    score, the name below, nothing under the card). The board did not draw it again.
+  - **Told to him in words before he answered** (the Orchestrator's account): the "{name}
+    wins Week N" banner goes, and every "won by $X" line, in All matchups too; a small W
+    or L beside each name instead; "leads by $X" goes from All matchups; My matchup during
+    the week stays as approved; the blue banner he picked in November goes and his W badge
+    is blue instead; the tiebreak lines stay.
+  - **What it reverses,** each marked at its own entry: "a week won on dollars keeps
+    '{winner} won by $X', and a true tie keeps 'Dead even'" (2026-11-19); and the finished
+    week's banner that "stays blue" (2026-11-20, pick 1). The blue moves to his W. "W, L
+    and T are neutral everywhere" (2026-11-20, "A") stands: no letter is coloured by the
+    result.
+  - **Not drawn, so not covered:** a bye, before the season, a week being scored, the
+    playoff lines ("advances as the higher seed" is one of the four kept lines; the
+    board's other playoff words are not), and a stock with no price.
+  - For the build, the Design Lead's notes, not his words: the W or L comes from the
+    week's recorded result, never from comparing the two totals; VoiceOver still says who
+    won and by how much; the once-only reveal of a finished week plays on the badges; a
+    name beside a badge follows the same rule as on the scoreboard (down to 11 pt, then
+    two even lines, never "…").
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
