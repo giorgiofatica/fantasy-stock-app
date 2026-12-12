@@ -957,7 +957,8 @@ building anything, and don't reopen a rule without him.
   - **Before the draft:** the "Draft" tag goes and the word joins the date under the
     countdown ("Draft Mon, Dec 14 · 5:40 PM GMT"). "Members" and "4 of 6 joined" go; each
     open seat is a dashed circle. The "Invite code" label goes while Share sits beside the
-    code; in a full league, with no Share, the label stays.
+    code; ~~in a full league, with no Share, the label stays.~~ *(Replaced the same day
+    by "The last of Home": with no Share, the code's row is not on Home.)*
   - **During the draft:** the tag and the chip go. On your turn: "You're on the clock" and
     the clock, big, and nothing else. Otherwise the headline is "You're up in 3 picks".
     "Your team so far", "1 of 6" and the "Rd N" labels go; the filled and empty slots say
@@ -980,7 +981,8 @@ building anything, and don't reopen a rule without him.
     words of 2026-10-13 were about that card). **Told to him after his yes** (the
     Orchestrator's account, the same day): on your turn Home no longer shows the round and
     pick number, and the draft room still does.
-  - **Not covered:** the states on the board `#call-lean-home-last`, which he has not seen:
+  - **Approved later the same day** (see "The last of Home"): the states on the board
+    `#call-lean-home-last`, which he had not seen when he said this yes:
     a postponed draft, no draft time, the draft order card, the renewal cards, and the
     loading and failure screens.
   - For the build, the Design Lead's notes, not his words: VoiceOver keeps every cut fact
@@ -1164,6 +1166,48 @@ building anything, and don't reopen a rule without him.
   - **Not covered:** the season recap, and the loading and failure screens.
   - For the build, the Design Lead's note, not his words: VoiceOver keeps the cut facts
     (no result on a bye, the round, "Season starts").
+- **The last of Home: around the draft and the next season** (2026-12-12; typed in the
+  Orchestrator's chat and relayed to the Planner; a one-word answer, checked the same way).
+  Asked "the last of Home … Yes, or what should change?" on the Design Lead's board
+  `#call-lean-home-last` (`design/lean-screens-1212`), he answered: "yes". With it, every
+  board of screens without the small lines shown to him on 2026-12-12 is approved.
+  - **A postponed draft:** for a member the headline is "Draft postponed"; "{name} will
+    pick a new time." goes. For the commissioner: one card, the headline, then what is
+    wrong, then the buttons.
+  - **The commissioner's card when the draft cannot start:** the deadline is the headline,
+    "Needs you before 4:40 PM GMT", and the heading "The draft can't start yet" goes. With
+    nothing left to fix: the headline and "Pick a new draft time", as today.
+  - **No draft time:** the commissioner's card is its two buttons ("Set draft time" says
+    it). A member's card keeps "No draft time yet"; "{name} will set the draft time." goes.
+  - **Not enough managers:** the "Draft order · waiting" box goes whole, with its bar and
+    "3 of 4 managers". "4 needed to draft" stays as the one line in the members card.
+  - **The hour before the draft, with the room open:** "Draft room open · starts in" and
+    "You pick 4th" go; the button says the room is open, and the order is inside it. The
+    invite code leaves Home, since no one can join then; League settings still has it.
+    Open seats stop showing as dashed circles in that hour too.
+  - **Next season:** "Season 2" goes from the ask. After "I'm out", the "You're out" chip
+    goes; the checked button says it. On the counts card "Waiting on BraveLynx31" is the
+    headline; "Season 2 · running back" and the counts line go, and the counts are behind
+    "See who's in". With no one left to answer, the card goes.
+  - **Told to him in words before his yes** (the Orchestrator's account): "Set draft time"
+    for the commissioner, "No draft time yet" / "Draft postponed" for members, who are no
+    longer told who will pick the new time; not enough managers: the progress bar goes,
+    "4 needed to draft" stays; next season: "Waiting on BraveLynx31" stays and the counts
+    move behind "See who's in".
+  - **Named to him as going against his earlier picks,** each marked at its own entry:
+    - In the hour before the draft the invite code leaves Home (2026-10-13, `#call-share-
+      locked`, "B", had "the invite code itself stays visible"), and "You pick 4th" goes
+      from Home too.
+    - The heading "The draft can't start yet" goes and the deadline becomes the heading
+      (2026-11-16, `#call-blockers-card`, "A", kept the tag, the heading and the rows).
+  - **In the build note only, not seen by him: one new wording.** When more than two
+    managers have not answered about next season, the headline reads "Waiting on 3
+    managers". Not approved; it goes in the next copy summary for him.
+  - This replaces one line of "The rest of Home": the "Invite code" label no longer
+    "stays in a full league"; with no Share, the code's row is not on Home at all.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps every cut fact;
+    your own name under your crest takes the text shade of your colour, since the fill
+    shade is too faint as text in Dark.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
@@ -1564,7 +1608,8 @@ building anything, and don't reopen a rule without him.
   "A", in reply to "the commissioner's "The draft can't start yet" card. A or B?"). Both lines
   are cut: "Fix these before {6:00 PM ET}, when the draft room opens." and "If they're still
   open then, the draft is postponed." The "Needs you before {time}" tag, the heading and the
-  blocker rows stay. B, the Design Lead's pick (keep only the postponed line, as the one fact
+  blocker rows stay. *(2026-12-12, "The last of Home": the heading goes and the deadline
+  is the headline. He was told this goes against this pick.)* B, the Design Lead's pick (keep only the postponed line, as the one fact
   shown nowhere else), was not picked; he was told A was "the stricter version if you'd rather
   have no lines anywhere" and chose it.
   - The Planner's reading, not his words: he cut a line that stated a consequence, so "it is
@@ -3231,7 +3276,8 @@ building anything, and don't reopen a rule without him.
 - **Share hides while teams are locked** (2026-10-13; Giorgio picked B (board #call-share-locked),
   relayed by the Orchestrator during the W4 League gate): the invite row's Share is hidden from an
   hour before the draft until the season ends, for members and the commissioner alike; the invite
-  code itself stays visible. Share is shown before the draft (a renewed season too), when a code
+  code itself stays visible *(on Home it no longer does in the hour before the draft,
+  2026-12-12, "The last of Home"; League settings still shows it)*. Share is shown before the draft (a renewed season too), when a code
   can be used; hidden while locked and after the season, until a renewal (a completed season
   refuses a join: preview-league's 'season_completed'). No new copy.
   **No joins once the room opens** (2026-10-14, Giorgio, relayed by the Orchestrator): "once
