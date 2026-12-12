@@ -2171,10 +2171,10 @@ building anything, and don't reopen a rule without him.
     - **C:** search is the first icon in the row of category chips; tapping it swaps that
       row for a search field with Cancel and shows a plain list of results. D (a search
       field always visible above the chips) was not picked.
-    - *(2026-12-12, "Stocks without the small lines": the category leaves the row, except
-      in a league whose slots are tied to a category.)*
     - A row, as drawn: the stock's logo, ticker, "name · category", and its price. The chips
       are "All" then our categories, scrolling sideways; a chip filters the list.
+      *(2026-12-12, "Stocks without the small lines": the category leaves the row, except
+      in a league whose slots are tied to a category.)*
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
       question put to him ("is 'All' approved?"). His answer named only the letters; it is
       treated as approved with the pick, as board copy has been before, and goes in the next
