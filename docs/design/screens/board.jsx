@@ -396,9 +396,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
-    ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
-    ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -411,6 +408,9 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-home-last', title: 'Home around the draft and the next season', decision: '"yes": no draft time, waiting for managers, the hour before the draft, a draft at risk or postponed, and the next season. Build follows the BUILD block in lean-home-last-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeLastArchived },
+    { id: 'call-lean-matchup-more', title: 'The rest of Matchup, the same way', decision: '"yes", the shorter missing-price notice included: before the draft and the season, scoring, a week off, and the playoffs. Build follows the BUILD block in lean-matchup-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupMoreArchived },
+    { id: 'call-lean-stocks', title: 'Stocks without the small lines', decision: '"yes", with no price on the stock being claimed: the company alone on each row, claims with no grey line and no "PENDING", and what each holding is worth when you pick what to drop. Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanStocksArchived },
     { id: 'call-lean-portfolio', title: 'Portfolio without the small lines', decision: '"yes": the label over the value, "$X per slot at the draft", the Holdings title and "Value · today" go; "N of M slots invested" shows only while a slot is open. Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanPortfolioArchived },
     { id: 'call-lean-league', title: 'League without the small lines', decision: '"yes to league": the standings column labels and "Through Week N" go; Schedule loses the playoffs line, "vs" and "Next". Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanLeagueArchived },
     { id: 'call-lean-home-more', title: 'The rest of Home, the same way', decision: '"yes to the rest of home": before and during the draft, scoring, a missing price, a week off, opponent not known, out of or missed the playoffs, season over. On a week off and after a playoff loss the card goes and the week tile says it. Build follows the BUILD block in lean-home-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeMoreArchived },
@@ -676,9 +676,6 @@
           {window.KSNumberFit ? <window.KSNumberFit /> : null}
           {window.KSScoreSides ? <window.KSScoreSides /> : null}
           {window.KSScoreSidesC ? <window.KSScoreSidesC /> : null}
-          {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
-          {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
-          {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}
           {window.KSCrestInset ? <window.KSCrestInset /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}

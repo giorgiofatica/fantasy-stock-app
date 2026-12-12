@@ -125,8 +125,8 @@ asks, even with unsaved changes, so a discard question there is the finding.
   view at L, XXXL and AX5. Any small line not in that block fails the gate. The states that board
   doesn't show are on `#call-lean-home-more` (approved the same day): on a bye or after a playoff
   loss there is no card, so the tile that says it must be in view at AX5 or the screen says nothing.
-  Home around the draft and the next season is on `#call-lean-home-last`, still with Giorgio. Where the older check below
-  disagrees, this one wins.
+  Home around the draft and the next season is on `#call-lean-home-last` (approved the same day).
+  Where the older check below disagrees, this one wins.
 - **Check:** the team value is the one standout (`hero`, 46/800); This week is the rimmed card
   with 28pt scores; Standings is the rimmed card with your row's tint;
   24pt between blocks. **No chart on Home** (Giorgio, 2026-11-03, PRODUCT_RULES "No chart on
@@ -146,7 +146,8 @@ asks, even with unsaved changes, so a discard question there is the finding.
   name), nothing else: no "leads by" and no "Ordered by" line during a week (cut 2026-12-11,
   #call-score-sides-c); a finished game adds a W / L / T badge beside each name and has no winner
   band and no "won by" line, only a tiebreak line when dollars didn't decide it (2026-12-12,
-  #call-lean-matchup; the states it doesn't show are on #call-lean-matchup-more, still with Giorgio) (no win %, bars, projections, records, chart); **your half and your roster
+  #call-lean-matchup; its other states are on #call-lean-matchup-more, approved the same day; the "i" in the header
+  and its first page stay, the only place with the week's hours) (no win %, bars, projections, records, chart); **your half and your roster
   column are shaded (`youTint`) in every state, win or lose, and nothing marks a row's winner**
   (Giorgio, 2026-10-12: "it's you … Not whoever's winning"); the order is recomputed at each
   market close and never re-sorts while you look (record a live update: the rows hold still);
@@ -214,7 +215,12 @@ asks, even with unsaved changes, so a discard question there is the finding.
   Giorgio approves them** (open question); search with owned / available / no free slot rows.
 - **Check, from 2026-12-12** (Giorgio, "yes", `#call-lean-portfolio`): no label over the value, no
   "$X per slot at the draft", no Holdings title, no "Value · today"; "N of M slots invested" only
-  while a slot is open; the period words of the two gain lines and the Alpaca credit stay.
+  while a slot is open; the period words of the two gain lines and the Alpaca credit stay. A finished
+  season's Portfolio and a leaguemate's team keep their labels until their own board is answered.
+- **Stocks, from 2026-12-12** (Giorgio, "yes", `#call-lean-stocks`): a row is the ticker and the
+  company, with the category only where slots have categories; claims have no grey line and no
+  "PENDING", and say when they fill once. Picking what to drop shows what each whole holding is
+  worth, a dash with no price, and no price on the stock being claimed.
 - **Check:** the page is `moneyBg`; the value in `money` (Medium 500); no sparklines; the
   sector/slot pill on rows; the Alpaca credit on every price surface; the card opens from
   every row.

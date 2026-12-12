@@ -186,9 +186,9 @@ Tab bar (4):   Home      Matchup      League      Portfolio
 Header:        [league pill ▾]  on Matchup / League / Portfolio      [avatar] on Home
 ```
 
-- **League and Portfolio, from 2026-12-12**: the same rule (Giorgio, "yes to league" and "yes",
-  `#call-lean-league`, `#call-lean-portfolio`): no column labels, no label over the value, no
-  Holdings title.
+- **League, Portfolio and Stocks, from 2026-12-12**: the same rule (Giorgio, "yes to league", "yes"
+  and "yes", `#call-lean-league`, `#call-lean-portfolio`, `#call-lean-stocks`): no column labels, no
+  label over the value, no Holdings title, no grey line on a claim.
 - **Home, from 2026-12-12**: no small lines and no section titles (Giorgio, "yes to home",
   `#call-lean-screens`): the value and its gain line, the two crests and totals with the bar, the
   week tiles (this week's says the state), the standings rows. Wins over anything older here.

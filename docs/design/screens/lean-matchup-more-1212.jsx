@@ -1,7 +1,8 @@
 // ══════════════ #call-lean-matchup-more: Matchup's other states, the same way (2026-12-12) ══════════════
 // He approved Matchup without the small lines (#call-lean-matchup). These are the states that board didn't show.
 //
-// BUILD (app/(tabs)/matchup.tsx, when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes", the shorter missing-price notice included.
+// BUILD (app/(tabs)/matchup.tsx):
 // - bye: the card keeps "Bye week" in the other half; the line under it ("Bye week · no result") goes. The stocks stay, one column.
 //   Reverses the line half of his 2026-10-12 pick (#call-mx-bye, B). ByeGame.tsx (All matchups): the same card, "Bye week" in the half.
 // - pre_season: the two crests and names, no "$0.00"; the opening time stands in the card's foot ("Mon 2:30 PM GMT"), exactly as on
@@ -140,7 +141,7 @@
     </React.Fragment>
   );
   const CO = ['Company names', 'a ticker like PKX doesn’t say what it is.'];
-  window.KSLeanMatchupMore = () => (
+  window.KSLeanMatchupMoreArchived = () => (
     <section className="b-sec" id="call-lean-matchup-more" aria-labelledby="call-lean-matchup-more-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Matchup</span><div><h2 id="call-lean-matchup-more-h">Your call: the rest of Matchup, the same way</h2><p className="b-job">You liked the cleaned-up Matchup. These are the moments that board didn’t show.</p></div></header>
       {pair('none', 'Before the draft', [['“Your matchups start when the draft is done.”', 'why the screen is empty. The heading above it went.']])}
@@ -153,7 +154,7 @@
       {pair('pending', 'In the playoffs, opponent not known yet', [['“To be decided”', 'the bracket’s own words, where the name will go.']])}
       {pair('out', 'Out of the playoffs', [['“Out in the Semifinals”', 'the screen would be empty without it.']])}
       {pair('missed', 'Missed the playoffs', [['“Missed the playoffs”', 'the screen would be empty without it. Now the same words as Home.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}><b>Decided (2026-12-12):</b> “yes”, the shorter missing-price notice included. Build follows the BUILD block in lean-matchup-more-1212.jsx.</p>
     </section>
   );
 })();

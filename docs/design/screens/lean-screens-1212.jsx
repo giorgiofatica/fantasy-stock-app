@@ -8,7 +8,7 @@
 // really needed first moves into something already on the screen. One design, not options. Replaces #call-cut-list and
 // #call-home-thisweek (both withdrawn, unanswered). Tabs land here one at a time: Home first.
 //
-// BUILD (Home, when he says yes):
+// BUILD (Home; APPROVED by Giorgio, 2026-12-12, "yes to home"):
 // - HomeHero.tsx: the whole metaRow goes ("Your team" and "4th of 4 · 0–4 · Week 4 of 11"). The value sits where it was; the
 //   gain line is unchanged ("season gain", "· +$Z today", "since the close").
 // - ThisWeekCard.tsx: the header row goes (tag, chip, chevron); the body's footer row goes (lead line, end / resume time,

@@ -2,7 +2,8 @@
 // The last of Home: postponed draft, no draft time, waiting for managers, the draft room open, the renewal cards. Follows
 // #call-lean-home-more (before the draft, season over); if he changes those, these follow.
 //
-// BUILD (when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes".
+// BUILD:
 // - PreDraftCard.tsx, member, postponed: the tag's words become the headline ("Draft postponed"); "{name} will pick a new time." goes.
 // - AutoStartBlockers / DraftBlockersCard.tsx (commissioner): one card, not a card in a card. Postponed: the headline, then what's
 //   wrong, then the buttons. At risk: the tag's words become the headline ("Needs you before 4:40 PM GMT") and "The draft can't start
@@ -115,7 +116,7 @@
       {CHECKS ? <div className="b-concepts">{[fig(`${at}g`, 'Check grey', <Screen at={at} clean grey label="grey" />), fig(`${at}d`, 'Check dark', <Screen at={at} clean t="dark" label="dark" />)]}</div> : null}
     </React.Fragment>
   );
-  window.KSLeanHomeLast = () => (
+  window.KSLeanHomeLastArchived = () => (
     <section className="b-sec" id="call-lean-home-last" aria-labelledby="call-lean-home-last-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-last-h">Your call: Home around the draft and the next season</h2><p className="b-job">The last of Home, cleaned the same way.</p></div></header>
       {pair('notime', 'No draft time yet, you run the league', [['None', '“Set draft time” says there isn’t one.']])}
@@ -127,7 +128,7 @@
       {pair('postponed', 'The draft is postponed, someone else runs it', [['“Draft postponed”', 'why there’s no countdown.']])}
       {pair('ask', 'The season is over, the league is running it back', [['The question', 'it’s what the two buttons answer.']])}
       {pair('counts', 'Next season, not everyone has answered', [['“Waiting on BraveLynx31”', 'the draft can’t be set until they answer.'], ['Not on Home any more', 'the counts. “See who’s in” has them.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}><b>Decided (2026-12-12):</b> “yes”. Build follows the BUILD block in lean-home-last-1212.jsx.</p>
     </section>
   );
 })();

@@ -17,7 +17,8 @@
 //   (This replaces the bye and bracket notes in #call-lean-screens' BUILD block.)
 // - PreDraftCard.tsx: the "Draft" tag goes and the word joins the date ("Draft Mon, Dec 14 · 5:40 PM GMT"), under the countdown.
 //   "Members" and "4 of 6 joined" go: each open seat is a dashed circle (the crests' own limit still holds; then the "+N" disc, as today).
-//   "Invite code" goes while Share sits beside the code; with no Share (a full league) the label stays, or the code is unexplained.
+//   "Invite code" goes while Share sits beside the code; with no Share the whole code row goes
+//   (#call-lean-home-last, approved later the same day; it replaces "the label stays").
 // - DraftingCard.tsx: the tag and the chip go. On your turn: the headline and the clock alone, big. Otherwise "You're up in
 //   3 picks" is the headline. "Your team so far", "1 of 6" and the "Rd N" labels go: filled and empty slots say it.
 // - SeasonCompleteCard.tsx: "Season complete", "You won …" and the four labelled tiles go; the season gain stays as Home's own gain

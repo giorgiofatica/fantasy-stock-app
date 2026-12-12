@@ -22458,7 +22458,7 @@ window.KS_REFS = {
 // really needed first moves into something already on the screen. One design, not options. Replaces #call-cut-list and
 // #call-home-thisweek (both withdrawn, unanswered). Tabs land here one at a time: Home first.
 //
-// BUILD (Home, when he says yes):
+// BUILD (Home; APPROVED by Giorgio, 2026-12-12, "yes to home"):
 // - HomeHero.tsx: the whole metaRow goes ("Your team" and "4th of 4 · 0–4 · Week 4 of 11"). The value sits where it was; the
 //   gain line is unchanged ("season gain", "· +$Z today", "since the close").
 // - ThisWeekCard.tsx: the header row goes (tag, chip, chevron); the body's footer row goes (lead line, end / resume time,
@@ -22872,7 +22872,8 @@ window.KS_REFS = {
 // ══════════════ #call-lean-league, #call-lean-portfolio, #call-lean-stocks (2026-12-12) ══════════════
 // The last three tabs of the finished screens (#call-lean-screens has his words; the default is "cut").
 //
-// APPROVED: League (Giorgio, 2026-12-12, "yes to league") and Portfolio (the same day, "yes"). Stocks is still open.
+// APPROVED: League (Giorgio, 2026-12-12, "yes to league"), Portfolio ("yes") and Stocks ("yes", as drawn, with no price
+// on the stock being claimed), all on the same day.
 //
 // BUILD, League:
 // - StandingsTable.tsx: the whole column head goes ("#", "Through Week N", "W–L", "SEASON GAIN"); the rows start under the tabs.
@@ -22882,7 +22883,10 @@ window.KS_REFS = {
 // BUILD, Portfolio:
 // - PortfolioScreen.tsx: the value label ("Portfolio value · includes cash") goes, spoken only; "$X per slot at the draft" goes;
 //   "N of M slots invested" shows only while a slot is open; the Holdings title and "Value · today" go.
-// - A finished season keeps its "Final" chip (beside the value). Not drawn.
+// - TWO SCREENS STAY AS THEY ARE (not on this board; they go on the last one). Both share the code above, so the cuts must be
+//   conditional, not a delete:
+//     Portfolio in a finished season (PortfolioScreen.tsx, `over`): its value label, the "Final" chip and the "Holdings" / "Value" row.
+//     A leaguemate's team (PlayerPortfolioScreen.tsx): its value label and its "Holdings" row, in a live and a finished season.
 // - KEPT by earlier rulings: the Alpaca credit, the period words of the two gain lines (2026-11-17).
 // BUILD, Stocks:
 // - Available rows: the company alone. "· Category" stays only in a league whose slots have a category (it decides what fits).
@@ -22893,6 +22897,11 @@ window.KS_REFS = {
 //   Run dates differ only after a missed run or a calendar change: then that row goes and each claim shows its own time at the right. "Sell NVDA" replaces "Selling NVDA"; the word "fills" moves to the card.
 //   In a budget league "From your budget" goes. A claimed stock on the Available list
 //   reads "Claimed" alone.
+// - ClaimComposer.tsx, the list of drops: each stock shows what the WHOLE holding is worth (shares x last close) at the right, where
+//   the freed-slot row already shows its cash (`Line`'s `trailing`). Every league format: today useSheetPrices is asked only in a
+//   budget league, so it must be asked for the drops everywhere. No price: the app's dash. VoiceOver: the symbol, then the amount.
+//   The stock being claimed shows NO price (2026-12-12). The league's name goes, and the x moves onto the claimed stock's row. The
+//   red reasons, "costs more than your budget" and the freed-slot row are unchanged.
 // - Names: cleanCompanyName.ts must also drop the feed's tails with no dash ("Common Stock", "American Depositary Shares",
 //   "Class A Common Stock") and "Limited" / "Holding"; the Available rows don't call it at all today. KEP and HIMS show it too. When the cleaned name IS the ticker ("KT"), there is no second line.
 // - DEFECT (his recording): the waiver row arrives half a second late and pushes the list down. Hold its place from the first frame.
@@ -23116,8 +23125,8 @@ window.KS_REFS = {
       ], ['Clean, one slot empty', { open: true }])}
     </Call>
   );
-  window.KSLeanStocks = () => (
-    <Call id="call-lean-stocks" tab="Stocks" job="Every stock gets one short line, a claim gets none, and the stocks you could drop now show what they’re worth.">
+  window.KSLeanStocksArchived = () => (
+    <Call decided="“yes”, with no price on the stock being claimed." id="call-lean-stocks" tab="Stocks" job="Every stock gets one short line, a claim gets none, and the stocks you could drop now show what they’re worth.">
       {pair('av', 'Available (your recording)', { at: 'available', time: '11:38' }, [
         ['Company name', 'what the ticker is, as people say it: “Microsoft”, not “Microsoft Corporation - Common Stock”.'],
         ['GOOG and GOOGL both say “Alphabet”', 'they’re two kinds of share in the same company; the ticker tells them apart.'],
@@ -23161,7 +23170,8 @@ window.KS_REFS = {
 //   (This replaces the bye and bracket notes in #call-lean-screens' BUILD block.)
 // - PreDraftCard.tsx: the "Draft" tag goes and the word joins the date ("Draft Mon, Dec 14 · 5:40 PM GMT"), under the countdown.
 //   "Members" and "4 of 6 joined" go: each open seat is a dashed circle (the crests' own limit still holds; then the "+N" disc, as today).
-//   "Invite code" goes while Share sits beside the code; with no Share (a full league) the label stays, or the code is unexplained.
+//   "Invite code" goes while Share sits beside the code; with no Share the whole code row goes
+//   (#call-lean-home-last, approved later the same day; it replaces "the label stays").
 // - DraftingCard.tsx: the tag and the chip go. On your turn: the headline and the clock alone, big. Otherwise "You're up in
 //   3 picks" is the headline. "Your team so far", "1 of 6" and the "Rd N" labels go: filled and empty slots say it.
 // - SeasonCompleteCard.tsx: "Season complete", "You won …" and the four labelled tiles go; the season gain stays as Home's own gain
@@ -23343,7 +23353,8 @@ window.KS_REFS = {
 // ══════════════ #call-lean-matchup-more: Matchup's other states, the same way (2026-12-12) ══════════════
 // He approved Matchup without the small lines (#call-lean-matchup). These are the states that board didn't show.
 //
-// BUILD (app/(tabs)/matchup.tsx, when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes", the shorter missing-price notice included.
+// BUILD (app/(tabs)/matchup.tsx):
 // - bye: the card keeps "Bye week" in the other half; the line under it ("Bye week · no result") goes. The stocks stay, one column.
 //   Reverses the line half of his 2026-10-12 pick (#call-mx-bye, B). ByeGame.tsx (All matchups): the same card, "Bye week" in the half.
 // - pre_season: the two crests and names, no "$0.00"; the opening time stands in the card's foot ("Mon 2:30 PM GMT"), exactly as on
@@ -23482,7 +23493,7 @@ window.KS_REFS = {
     </React.Fragment>
   );
   const CO = ['Company names', 'a ticker like PKX doesn’t say what it is.'];
-  window.KSLeanMatchupMore = () => (
+  window.KSLeanMatchupMoreArchived = () => (
     <section className="b-sec" id="call-lean-matchup-more" aria-labelledby="call-lean-matchup-more-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Matchup</span><div><h2 id="call-lean-matchup-more-h">Your call: the rest of Matchup, the same way</h2><p className="b-job">You liked the cleaned-up Matchup. These are the moments that board didn’t show.</p></div></header>
       {pair('none', 'Before the draft', [['“Your matchups start when the draft is done.”', 'why the screen is empty. The heading above it went.']])}
@@ -23495,7 +23506,7 @@ window.KS_REFS = {
       {pair('pending', 'In the playoffs, opponent not known yet', [['“To be decided”', 'the bracket’s own words, where the name will go.']])}
       {pair('out', 'Out of the playoffs', [['“Out in the Semifinals”', 'the screen would be empty without it.']])}
       {pair('missed', 'Missed the playoffs', [['“Missed the playoffs”', 'the screen would be empty without it. Now the same words as Home.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}><b>Decided (2026-12-12):</b> “yes”, the shorter missing-price notice included. Build follows the BUILD block in lean-matchup-more-1212.jsx.</p>
     </section>
   );
 })();
@@ -23506,7 +23517,8 @@ window.KS_REFS = {
 // The last of Home: postponed draft, no draft time, waiting for managers, the draft room open, the renewal cards. Follows
 // #call-lean-home-more (before the draft, season over); if he changes those, these follow.
 //
-// BUILD (when he says yes):
+// APPROVED (Giorgio, 2026-12-12): "yes".
+// BUILD:
 // - PreDraftCard.tsx, member, postponed: the tag's words become the headline ("Draft postponed"); "{name} will pick a new time." goes.
 // - AutoStartBlockers / DraftBlockersCard.tsx (commissioner): one card, not a card in a card. Postponed: the headline, then what's
 //   wrong, then the buttons. At risk: the tag's words become the headline ("Needs you before 4:40 PM GMT") and "The draft can't start
@@ -23619,7 +23631,7 @@ window.KS_REFS = {
       {CHECKS ? <div className="b-concepts">{[fig(`${at}g`, 'Check grey', <Screen at={at} clean grey label="grey" />), fig(`${at}d`, 'Check dark', <Screen at={at} clean t="dark" label="dark" />)]}</div> : null}
     </React.Fragment>
   );
-  window.KSLeanHomeLast = () => (
+  window.KSLeanHomeLastArchived = () => (
     <section className="b-sec" id="call-lean-home-last" aria-labelledby="call-lean-home-last-h">
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">Home</span><div><h2 id="call-lean-home-last-h">Your call: Home around the draft and the next season</h2><p className="b-job">The last of Home, cleaned the same way.</p></div></header>
       {pair('notime', 'No draft time yet, you run the league', [['None', '“Set draft time” says there isn’t one.']])}
@@ -23631,7 +23643,7 @@ window.KS_REFS = {
       {pair('postponed', 'The draft is postponed, someone else runs it', [['“Draft postponed”', 'why there’s no countdown.']])}
       {pair('ask', 'The season is over, the league is running it back', [['The question', 'it’s what the two buttons answer.']])}
       {pair('counts', 'Next season, not everyone has answered', [['“Waiting on BraveLynx31”', 'the draft can’t be set until they answer.'], ['Not on Home any more', 'the counts. “See who’s in” has them.']])}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}><b>Decided (2026-12-12):</b> “yes”. Build follows the BUILD block in lean-home-last-1212.jsx.</p>
     </section>
   );
 })();
@@ -25776,9 +25788,6 @@ window.KS_REFS = {
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
-    ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
-    ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
     ['call-open-mail', 'Where “Open Mail” goes', () => window.KSOpenMail],
     ['call-wt-stocks', 'The Stocks walkthrough', () => window.KSWtStocks],
     ['call-wt-draft', 'The draft room walkthrough', () => window.KSWtDraft],
@@ -25791,6 +25800,9 @@ window.KS_REFS = {
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-home-last', title: 'Home around the draft and the next season', decision: '"yes": no draft time, waiting for managers, the hour before the draft, a draft at risk or postponed, and the next season. Build follows the BUILD block in lean-home-last-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeLastArchived },
+    { id: 'call-lean-matchup-more', title: 'The rest of Matchup, the same way', decision: '"yes", the shorter missing-price notice included: before the draft and the season, scoring, a week off, and the playoffs. Build follows the BUILD block in lean-matchup-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupMoreArchived },
+    { id: 'call-lean-stocks', title: 'Stocks without the small lines', decision: '"yes", with no price on the stock being claimed: the company alone on each row, claims with no grey line and no "PENDING", and what each holding is worth when you pick what to drop. Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanStocksArchived },
     { id: 'call-lean-portfolio', title: 'Portfolio without the small lines', decision: '"yes": the label over the value, "$X per slot at the draft", the Holdings title and "Value · today" go; "N of M slots invested" shows only while a slot is open. Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanPortfolioArchived },
     { id: 'call-lean-league', title: 'League without the small lines', decision: '"yes to league": the standings column labels and "Through Week N" go; Schedule loses the playoffs line, "vs" and "Next". Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanLeagueArchived },
     { id: 'call-lean-home-more', title: 'The rest of Home, the same way', decision: '"yes to the rest of home": before and during the draft, scoring, a missing price, a week off, opponent not known, out of or missed the playoffs, season over. On a week off and after a playoff loss the card goes and the week tile says it. Build follows the BUILD block in lean-home-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeMoreArchived },
@@ -26056,9 +26068,6 @@ window.KS_REFS = {
           {window.KSNumberFit ? <window.KSNumberFit /> : null}
           {window.KSScoreSides ? <window.KSScoreSides /> : null}
           {window.KSScoreSidesC ? <window.KSScoreSidesC /> : null}
-          {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
-          {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
-          {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}
           {window.KSCrestInset ? <window.KSCrestInset /> : null}
           {window.KSOpenMail ? <window.KSOpenMail /> : null}
           {window.KSClaimsWaiting ? <window.KSClaimsWaiting /> : null}

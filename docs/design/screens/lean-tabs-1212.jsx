@@ -1,7 +1,8 @@
 // ══════════════ #call-lean-league, #call-lean-portfolio, #call-lean-stocks (2026-12-12) ══════════════
 // The last three tabs of the finished screens (#call-lean-screens has his words; the default is "cut").
 //
-// APPROVED: League (Giorgio, 2026-12-12, "yes to league") and Portfolio (the same day, "yes"). Stocks is still open.
+// APPROVED: League (Giorgio, 2026-12-12, "yes to league"), Portfolio ("yes") and Stocks ("yes", as drawn, with no price
+// on the stock being claimed), all on the same day.
 //
 // BUILD, League:
 // - StandingsTable.tsx: the whole column head goes ("#", "Through Week N", "W–L", "SEASON GAIN"); the rows start under the tabs.
@@ -11,7 +12,10 @@
 // BUILD, Portfolio:
 // - PortfolioScreen.tsx: the value label ("Portfolio value · includes cash") goes, spoken only; "$X per slot at the draft" goes;
 //   "N of M slots invested" shows only while a slot is open; the Holdings title and "Value · today" go.
-// - A finished season keeps its "Final" chip (beside the value). Not drawn.
+// - TWO SCREENS STAY AS THEY ARE (not on this board; they go on the last one). Both share the code above, so the cuts must be
+//   conditional, not a delete:
+//     Portfolio in a finished season (PortfolioScreen.tsx, `over`): its value label, the "Final" chip and the "Holdings" / "Value" row.
+//     A leaguemate's team (PlayerPortfolioScreen.tsx): its value label and its "Holdings" row, in a live and a finished season.
 // - KEPT by earlier rulings: the Alpaca credit, the period words of the two gain lines (2026-11-17).
 // BUILD, Stocks:
 // - Available rows: the company alone. "· Category" stays only in a league whose slots have a category (it decides what fits).
@@ -22,6 +26,11 @@
 //   Run dates differ only after a missed run or a calendar change: then that row goes and each claim shows its own time at the right. "Sell NVDA" replaces "Selling NVDA"; the word "fills" moves to the card.
 //   In a budget league "From your budget" goes. A claimed stock on the Available list
 //   reads "Claimed" alone.
+// - ClaimComposer.tsx, the list of drops: each stock shows what the WHOLE holding is worth (shares x last close) at the right, where
+//   the freed-slot row already shows its cash (`Line`'s `trailing`). Every league format: today useSheetPrices is asked only in a
+//   budget league, so it must be asked for the drops everywhere. No price: the app's dash. VoiceOver: the symbol, then the amount.
+//   The stock being claimed shows NO price (2026-12-12). The league's name goes, and the x moves onto the claimed stock's row. The
+//   red reasons, "costs more than your budget" and the freed-slot row are unchanged.
 // - Names: cleanCompanyName.ts must also drop the feed's tails with no dash ("Common Stock", "American Depositary Shares",
 //   "Class A Common Stock") and "Limited" / "Holding"; the Available rows don't call it at all today. KEP and HIMS show it too. When the cleaned name IS the ticker ("KT"), there is no second line.
 // - DEFECT (his recording): the waiver row arrives half a second late and pushes the list down. Hold its place from the first frame.
@@ -245,8 +254,8 @@
       ], ['Clean, one slot empty', { open: true }])}
     </Call>
   );
-  window.KSLeanStocks = () => (
-    <Call id="call-lean-stocks" tab="Stocks" job="Every stock gets one short line, a claim gets none, and the stocks you could drop now show what they’re worth.">
+  window.KSLeanStocksArchived = () => (
+    <Call decided="“yes”, with no price on the stock being claimed." id="call-lean-stocks" tab="Stocks" job="Every stock gets one short line, a claim gets none, and the stocks you could drop now show what they’re worth.">
       {pair('av', 'Available (your recording)', { at: 'available', time: '11:38' }, [
         ['Company name', 'what the ticker is, as people say it: “Microsoft”, not “Microsoft Corporation - Common Stock”.'],
         ['GOOG and GOOGL both say “Alphabet”', 'they’re two kinds of share in the same company; the ticker tells them apart.'],
