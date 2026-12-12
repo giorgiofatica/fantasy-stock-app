@@ -327,6 +327,8 @@ building anything, and don't reopen a rule without him.
   - **The bye week:** the scoreboard card with your half as usual (avatar, name, this week's
     total), "Bye week" in the opponent's half, the shipped line "Bye week · no result" under
     the card, then your stocks in one column, best week first. No other new words.
+    *(2026-12-12, "The rest of Matchup": the line under the card goes; "Bye week" in the
+    half stays.)*
   - **A final whose stock-by-stock figures can't be shown** (they don't reconcile to the posted
     score): the scoreboard, then "Stock-by-stock results aren't available for this week.", then
     both lineups as ticker and company only, no figures, in draft order, your side shaded.
@@ -656,6 +658,8 @@ building anything, and don't reopen a rule without him.
       first wording shown, "i think the banner needs to say something about arent loading
       right now and we are working to update it or something. so the user knows we are being
       proactive. and that the total will be updated with that when its done".
+      - *(2026-12-12, "The rest of Matchup": the second sentence of each wording below is
+        cut. The notice is the first sentence alone. He was told it was his own wording.)*
       - Approved copy (wording "A"): **"Prices for AAPL and JPM aren't loading right now.
         We're working on it, and the totals will update when they're back."** With one
         stock: **"The price for AAPL isn't loading right now. We're working on it, and the
@@ -1011,7 +1015,8 @@ building anything, and don't reopen a rule without him.
     week's banner that "stays blue" (2026-11-20, pick 1). The blue moves to his W. "W, L
     and T are neutral everywhere" (2026-11-20, "A") stands: no letter is coloured by the
     result.
-  - **Not drawn, so not covered:** a bye, before the season, a week being scored, a stock
+  - **Not drawn on this board; approved later the same day** (see "The rest of
+    Matchup"): a bye, before the season, a week being scored, a stock
     with no price, and what My matchup shows when there is no playoff game to draw.
     - The Design Lead's answer to the Planner's question (2026-12-12, the board's note
       corrected at `5132828e`): a playoff game that is live or finished follows this
@@ -1115,6 +1120,50 @@ building anything, and don't reopen a rule without him.
     - Two faults from his recording are fixed with it: the waiver row arrives late and
       pushes the list down; and "+" briefly opens the stock's sheet before the claim
       sheet, which then jumps taller.
+- **The rest of Matchup, the same way; the missing-price notice is one sentence**
+  (2026-12-12; typed in the Orchestrator's chat and relayed to the Planner; a one-word
+  answer, so the Planner found the question in that chat's transcript, not the answer).
+  Asked "the rest of Matchup's screens. Yes, including the shorter missing-price notice, or
+  what should change?" on the Design Lead's board `#call-lean-matchup-more`
+  (`design/lean-screens-1212`), he answered: "yes"
+  - **Before the season:** the two crests and names, no "$0.00", and the week's opening at
+    the foot of the card ("Mon 2:30 PM GMT"), as on Home. "Season starts …" under the card
+    goes. If the time cannot be read, the names only.
+  - **While results come in:** the matchup stays on screen (crests, names, grey blocks)
+    with "Scoring…" once at the foot of the card. Today the tab is one grey word.
+  - **A bye:** "Bye week" stays in the other half of the card; "Bye week · no result" under
+    it goes. The same card in All matchups.
+  - **The playoffs, when there is no game to show:** each is a card. An opponent not set
+    yet: a dashed circle and "To be decided". A playoff bye: "Bye week" in the other half
+    ("Bye to the Semifinals" goes; the bracket shows the round). Knocked out: "Out in the
+    Semifinals" as a headline. Missed them: "Missed the playoffs", Home's words, in place
+    of "You didn't make the playoffs."
+  - **A missing price:** the notice keeps its first sentence and loses its second. "The
+    price for TEM isn't loading right now." stays; "We're working on it, and the totals
+    will update when it's back." goes. The same for two stocks and for three or more: the
+    first sentence of each, word for word.
+  - **Before the draft:** "Not started yet" goes; "Your matchups start when the draft is
+    done." stays.
+  - **Kept:** the "i" in the header and its first page (recorded under "Matchup without
+    the small lines").
+  - **Told to him in words before his yes** (the Orchestrator's account): before the
+    season, the two teams and "Mon 2:30 PM GMT", no $0.00s; while results come in, the
+    matchup stays on screen with "Scoring…"; "Bye week" stays in the card and "Bye week ·
+    no result" goes; the playoff lines become cards ("Out in the Semifinals", "To be
+    decided"); the missing-price notice keeps its first sentence and loses "We're working
+    on it, and the totals will update when it's back." He was told he had asked for that
+    second sentence in November, and that the Orchestrator would still cut it.
+  - **On the board, not said to him in words:** before the draft, "Not started yet" goes;
+    a bye in All matchups; "You didn't make the playoffs." becomes "Missed the playoffs";
+    a playoff bye reads "Bye week" instead of "Bye to the Semifinals".
+  - **What it reverses,** each marked at its own entry: the second sentence of the
+    missing-price notice (his own wording of 2026-11-19); and "Bye week · no result" under
+    the bye card (2026-10-12, `#call-mx-bye`, "B").
+  - No new words: every line on this board is already in the app (the Design Lead's
+    check; "Bye week" is the bye card's own).
+  - **Not covered:** the season recap, and the loading and failure screens.
+  - For the build, the Design Lead's note, not his words: VoiceOver keeps the cut facts
+    (no result on a bye, the round, "Season starts").
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
