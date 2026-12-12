@@ -237,7 +237,7 @@ Deno.test('the foot only when the owning sub-card is gone, or the owner is the f
 Deno.test('the card renders the refusal once: inside its sub-card under the controls, or at the foot, never both', () => {
   assert(CARD.includes('const placement = errorPlacement(error, errorOwner, cards);'));
   // Inside the sub-card, after the controls (fixFor), inside the Card.
-  assert(/\{fixFor\(b\)\}\s*\{placement\.subCard === i \? errorLine : null\}\s*<\/Card>/.test(CARD));
+  assert(/\{fixFor\(b\)\}\s*\{placement\.subCard === i \? errorLine : null\}\s*<\/View>/.test(CARD));
   // At the foot only on the fallback, after the sub-cards and the Pick-a-new-time block.
   assertEquals(CARD.split('errorLine : null').length - 1, 2, 'sub-card and foot, nothing else');
   assert(CARD.indexOf('{placement.foot ? errorLine : null}') > CARD.indexOf('{cards.map((b, i) => ('));
@@ -390,11 +390,11 @@ Deno.test('the text action keeps a 44pt target, the label at its top, flush unde
   assert(st.includes('minHeight: 44'));
   assert(st.includes("alignItems: 'flex-start'"), 'the label sits at the top of the target');
   assert(st.includes('paddingTop: 9'));
-  // The card gap above (space[3]) is cancelled exactly, so the target starts at the previous sibling's edge, and the card's
+  // The blocker's gap above (space[4]) is cancelled exactly, so the target starts at the previous sibling's edge, and the card's
   // bottom padding below is taken by the target instead of adding to it.
-  assert(st.includes('marginTop: -space[3]'));
-  assert(st.includes('marginBottom: -space[3]'));
-  assert(style('blocker').includes('gap: space[3]'), 'the cancelled gap is the sub-card gap');
+  assert(st.includes('marginTop: -space[4]'));
+  assert(st.includes('marginBottom: -space[4]'));
+  assert(style('blocker').includes('gap: space[4]'), "the cancelled gap is the blocker's gap");
 });
 
 Deno.test('the text action reports a saving choice (spinner, no second press) and dims when another fix is busy', () => {
@@ -475,13 +475,13 @@ Deno.test('the cap is 1.6, the title\'s own ceiling', () => {
   assertEquals(SUB_CARD_LINE_MAX_SCALE, type.headline.maxScale);
 });
 
-Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf headline)', () => {
+Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf title)', () => {
   const sub = tagOf('{subCardTitle(b)}');
-  assert(sub.includes('variant="callout"') && sub.includes('subOf="headline"'), sub);
+  assert(sub.includes('variant="callout"') && sub.includes('subOf="title"'), sub);
   const outer = tagOf('{keepTime(copy.title)}');
-  assert(outer.includes('variant="headline"'), outer);
+  assert(outer.includes('variant="title"'), outer);
   // The Text primitive's own rule: no cap of its own, so it takes the title's.
-  assertEquals(subLineCap(type.callout.maxScale, type.headline.maxScale), 1.6);
+  assertEquals(subLineCap(type.callout.maxScale, type.title.maxScale), 1.6);
 });
 
 Deno.test('the lines, the stepper label and the refusal carry the 1.6 cap; no sub-line is left "subOf callout" (uncapped)', () => {

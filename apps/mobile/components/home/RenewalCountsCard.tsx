@@ -5,19 +5,20 @@ import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
 import { Button } from '@/components/sp/Button';
 import { radius, space } from '@/constants/tokens';
-import { countsLine, waitingOnSentence } from '@/lib/game/renewal';
+import { countsLine, waitingHeadline, waitingOnSentence } from '@/lib/game/renewal';
 import type { RosterResult } from '@/lib/game/useRenewalRoster';
 
-/** R4 (Home, the commissioner while replies come in): the counts line, "Waiting on …",
- * and [See who's in], which opens the reconcile list on the League tab. Render only: Home
- * reads the roster once and shares it with PreDraftCard (GS-11). */
+/** R4 (Home, the commissioner while replies come in): "Waiting on …" and [See who's in],
+ * which opens the reconcile list on the League tab. The tag and the counts line are
+ * spoken only (Giorgio, 2026-12-12); with no one left to answer the card goes. Render
+ * only: Home reads the roster once and shares it with PreDraftCard (GS-11). */
 export function RenewalCountsCard({ roster: r }: { roster: Extract<RosterResult, { full_list: true }> }) {
   const waiting = r.people.filter((p) => p.group === 'pending').map((p) => p.display_name);
+  const headline = waitingHeadline(waiting);
+  if (headline === null) return null;
   return (
     <Card style={styles.card}>
-      <Text variant="tag" tone="secondary">{`Season 2 · running back`}</Text>
-      <Text variant="callout" subOf="tag">{countsLine(r.counts)}</Text>
-      {waiting.length > 0 ? <Text variant="caption" tone="secondary" subOf="tag">{waitingOnSentence(waiting)}</Text> : null}
+      <Text variant="title" accessibilityLabel={`Season 2 · running back. ${countsLine(r.counts)}. ${waitingOnSentence(waiting)}`}>{headline}</Text>
       <View style={styles.action}>
         <Button label="See who's in" variant="secondary" onPress={() => router.push('/(tabs)/league')} />
       </View>

@@ -64,9 +64,7 @@ function fixtureChampion(): SeasonResultRow {
 
 /** B6's non-champion capture (Design Lead, 2026-09-30): "2nd place" --
  * runner_up, not eliminated (2nd place means LOST the Final, a distinct
- * RPC status from being knocked out earlier -- playoffTileLine's
- * 'runner_up' case ignores exit_round entirely, since it's always the
- * Final by definition). */
+ * RPC status from being knocked out earlier: it is always the Final. */
 function fixtureRunnerUp(): SeasonResultRow {
   return {
     status: 'complete', reason: null, detail_scope: 'full', season_number: 1,

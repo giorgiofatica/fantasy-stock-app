@@ -186,9 +186,9 @@ Deno.test('GS-11: PreDraftCard has no draft block and no Set draft time while re
   assertEquals(homeNoDateBlock(false, false), false);
   const card = SOURCES['components/home/PreDraftCard.tsx'];
   assert(card.includes('const setsTime = homeSetsDraftTime(!!view?.noDate, ds.isCommissioner, repliesPending);'));
-  assert(card.includes('homeNoDateBlock(true, repliesPending) ? ('));
-  // The title sits inside that gate.
-  assert(card.indexOf('homeNoDateBlock(true, repliesPending) ? (') < card.indexOf('<Text variant="title">{NO_DATE_TITLE}</Text>'));
+  // The headline is drawn only through that gate.
+  assert(card.includes('const noDateShown = !!view?.noDate && homeNoDateBlock(true, repliesPending);'));
+  assert(card.includes('noDate: noDateShown && (!setsTime || !!waiting),'));
 });
 
 Deno.test('GS-11: Members and the invite code stay while replies are pending (nothing else reads the flag)', () => {
@@ -196,7 +196,7 @@ Deno.test('GS-11: Members and the invite code stay while replies are pending (no
   const uses = card.split('repliesPending').length - 1;
   // The prop, its default, the setsTime rule and the no-date gate: nothing else.
   assertEquals(uses, 4, `repliesPending is read ${uses} times`);
-  assert(card.includes('{MEMBERS_TITLE}'));
+  assert(card.includes('<View style={styles.membersRow}>'));
   assert(card.includes('{INVITE_CODE_LABEL}'));
 });
 

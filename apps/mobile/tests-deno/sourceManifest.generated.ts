@@ -471,7 +471,7 @@ import s467 from '../lib/home/ordinal.ts' with { type: 'text' };
 import s468 from '../lib/home/preDraftMembers.ts' with { type: 'text' };
 import s469 from '../lib/home/preDraftRead.ts' with { type: 'text' };
 import s470 from '../lib/home/scoreTone.ts' with { type: 'text' };
-import s471 from '../lib/home/seasonCompleteTiles.ts' with { type: 'text' };
+import s471 from '../lib/home/seasonComplete.ts' with { type: 'text' };
 import s472 from '../lib/home/seasonFixture.ts' with { type: 'text' };
 import s473 from '../lib/home/seasonGain.ts' with { type: 'text' };
 import s474 from '../lib/home/sinceClose.ts' with { type: 'text' };
@@ -1144,7 +1144,7 @@ const ENTRIES: [string, string][] = [
   ['lib/home/preDraftMembers.ts', s468],
   ['lib/home/preDraftRead.ts', s469],
   ['lib/home/scoreTone.ts', s470],
-  ['lib/home/seasonCompleteTiles.ts', s471],
+  ['lib/home/seasonComplete.ts', s471],
   ['lib/home/seasonFixture.ts', s472],
   ['lib/home/seasonGain.ts', s473],
   ['lib/home/sinceClose.ts', s474],

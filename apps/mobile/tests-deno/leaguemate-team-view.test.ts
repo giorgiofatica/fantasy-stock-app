@@ -234,23 +234,24 @@ Deno.test('a manager row is a button with a hint, a 44pt target at the largest s
 
 Deno.test('the Matchup header: each WHOLE half is one button (label = its reading, hint = the Planner\'s words), the line stays text', () => {
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
-  assert(sb.includes('accessible={!interactive && !openGame}'));
+  assert(sb.includes('accessible={!interactive && !button}'));
   // The half's own box is the button, with press feedback only (its shading/ring/layout are the plain half's).
   assert(sb.includes('<PressableScale testID={testID} accessibilityRole="button" accessibilityLabel={label} accessibilityHint={open.hint} onPress={open.onPress} style={style}>'));
   // (A side the server recorded as holding no stocks is read by name alone: no "$0.00" is spoken.)
-  assert(sb.includes("label={`${noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}"));
+  assert(sb.includes("label={`${silent ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}"));
+  assert(sb.includes('const silent = noStocks || !!blank;'));
   // A cut line (Matchup's live card) is said by your half: who leads and by how much, in its label (Planner, 2026-12-11).
   assert(sb.includes("const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;"));
-  assert(sb.includes('spokenLine={spokenLine} />'));
+  assert(sb.includes('spokenLine={spokenLine} blank='));
   // Inert (All matchups' compact boards) keeps the single combined label.
-  assert(sb.includes('accessibilityLabel={interactive || openGame ? undefined : label}'));
+  assert(sb.includes('accessibilityLabel={interactive || button ? undefined : label}'));
   // The lead line stays separate text, read once the card is split.
   assert(sb.includes("importantForAccessibility={interactive ? 'auto' : 'no'}"));
 });
 
 Deno.test('a bye half is inert (a plain View with no hint), and the compact All-matchups boards pass no handlers', () => {
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
-  const bye = sb.slice(sb.indexOf('{bye || !opponent ? ('), sb.indexOf('<Half side="opp" team={opponent}'));
+  const bye = sb.slice(sb.indexOf(') : bye || !opponent ? ('), sb.indexOf('<Half side="opp" team={opponent}'));
   assert(bye.includes('<View style={[styles.half, styles.byeHalf]} testID="scoreboard-bye">'));
   assert(!/PressableScale|open/.test(bye));
   const m = SOURCES['app/(tabs)/matchup.tsx'];
@@ -261,20 +262,13 @@ Deno.test('a bye half is inert (a plain View with no hint), and the compact All-
   assert(all.includes('size="compact"'));
 });
 
-Deno.test("Home's Standings: the HEADER is the Standings link (hit slop to 44pt, the header's box untouched), each row opens its team", () => {
+Deno.test("Home's Standings: no header link (2026-12-12); the list keeps its spoken name and each row opens its team", () => {
   const card = SOURCES['components/home/StandingsCard.tsx'];
-  const header = card.slice(card.indexOf('<PressableScale'), card.indexOf('</PressableScale>'));
-  assert(header.includes('onPress={() => router.push(STANDINGS_HREF)}'));
-  assert(header.includes('accessibilityHint="Opens Standings"'));
-  assert(header.includes('hitSlop={HEADER_HIT_SLOP}'));
-  assert(card.includes('const HEADER_HIT_SLOP = { top: 11, bottom: 11 } as const;'));
-  // "Don't change minHeight or padding; the header must not move": no minHeight on the header style.
-  const headerStyle = card.slice(card.indexOf('  header: {'), card.indexOf('  title: {'));
-  assert(!headerStyle.includes('minHeight'));
-  // Rows go to teams, never to Standings: the Standings push appears once (the header).
-  // (The other push is the DEV capture hook replaying the header's tap.)
-  assertEquals((card.match(/onPress=\{\(\) => router\.push\(STANDINGS_HREF\)\}/g) ?? []).length, 1);
+  assert(card.includes('<View accessible accessibilityRole="header" accessibilityLabel={STANDINGS_CARD_TITLE}'));
+  assert(!card.includes('STANDINGS_HREF') && !card.includes('<PressableScale') && !card.includes('chevronRight'));
+  assert(!/>\s*\{STANDINGS_CARD_TITLE\}\s*</.test(card), 'the title is never drawn');
   // Every row (bots included) opens its team: no row-kind exception in the wiring.
+  assert(card.includes('onPress={href ? () => router.push(href) : undefined}'));
   assert(!/isBot/.test(card.slice(card.indexOf('const href = teamHref'), card.indexOf('</Animated.View>'))));
 });
 

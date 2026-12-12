@@ -106,6 +106,8 @@ export interface HomeViewModelInput {
 }
 
 export interface HeroViewModel {
+  /** What the season gain's percent is a percent of (lib/home/teamValue). */
+  stake: number;
   value: number;
   seasonGainDollars: number;
   seasonGainPct: number;
@@ -456,6 +458,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     myUserId: meta.myUserId, phase, currentWeek: meta.currentWeek, matchups: data.matchups, weeklyResults,
     nameOf: (id) => data.standings.find((x) => x.user_id === id)?.display_name || 'Opponent',
     crestOf: (id) => data.standings.find((x) => x.user_id === id)?.crest_id ?? null,
+    roundOf: (week) => input.playoffRoundLabelForWeek(week, meta.numWeeks, meta.playoffTeams),
   });
 
   const stake = teamValue({
@@ -524,6 +527,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
 
   const hero: HeroViewModel = {
     value: stake.value,
+    stake: stake.stake,
     seasonGainDollars, seasonGainPct,
     today: today.total,
     sinceClose,

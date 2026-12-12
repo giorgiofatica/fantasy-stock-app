@@ -118,7 +118,7 @@ Deno.test('every clock time the app draws in wrapping text never splits at any w
     'League draft card tag (scheduled)': leagueCountdownCopy('scheduled', DRAFT, SUNDAY, 'America/New_York').tag,
     'League draft card tag (room open)': leagueCountdownCopy('room_open', DRAFT, SUNDAY, 'America/New_York').tag,
     'Commissioner deadline line': deadlineCopy(DRAFT, SUNDAY, 'America/New_York').line,
-    'Blockers (risk) tag': blockersCardCopy('risk', timeLabel(Date.parse(DRAFT), 'America/New_York')).tag ?? '',
+    'Blockers (risk) headline': blockersCardCopy('risk', timeLabel(Date.parse(DRAFT), 'America/New_York')).title,
     'Draft picker line': pickerLine(Date.parse(DRAFT), SUNDAY - 3 * 86400000, 'America/New_York').value,
     'League settings Leave row': leaveRowView('before_draft', false, DRAFT, 'America/New_York').sub ?? '',
     'Leave sheet bullet': leaveSheetCopy('before_draft', { leagueName: 'Stock Scudetto', commissionerName: 'Giorgio F.', seasonNumber: 1, draftDate: DRAFT, memberCount: 5 }, 'America/New_York')?.bullets[1] ?? '',
@@ -152,13 +152,12 @@ Deno.test('the copy itself is unchanged: the plain strings still carry plain spa
 // Unused producers (marketHours' "Pre-market (opens 9:30 AM ET)", gameCopy.endsFriday, formatShortDateTime) have no
 // consumer, so there is no render to guard.
 const RENDER_SITES: Record<string, RegExp[]> = {
-  'components/home/ThisWeekCard.tsx': [/\{keepTime\(keepWeek\(rightLabel\)\)\}/],
-  'components/home/HomeHero.tsx': [/<Text variant="callout" tone="secondary">\{keepTime\(preSeasonLabel\)\}<\/Text>/],
+  'components/home/ThisWeekCard.tsx': [/\{keepTime\(opensAt\)\}/],
   'components/home/PhaseMessageCard.tsx': [/\{keepTime\(line\)\}/],
-  'components/home/PreDraftCard.tsx': [/\{keepTime\(dateLabel!\)\}/],
+  'components/home/PreDraftCard.tsx': [/\{keepTime\(draftDateLine\(dateLabel!\)\)\}/],
   'components/game/DraftComplete.tsx': [/finished \? keepTime\(keepWeek\(weekLine\)\)/],
   'components/game/DraftCountdownCard.tsx': [/lines\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/, /notes\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/],
-  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.tag\)\}/, /\{keepTime\(copy\.title\)\}/, /\{keepTime\(copy\.line\)\}/],
+  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.title\)\}/],
   'components/game/DraftDateSheet.tsx': [/\{keepTime\(line\.value\)\}/],
   'components/game/LeaveLeagueSheets.tsx': [/\{keepTime\(view\.sub\)\}/, /\{keepTime\(b\)\}/],
   'components/sp/PhaseChip.tsx': [/\{keepTime\(phaseChipUppercase\(label\) \? meta\.label\.toUpperCase\(\) : meta\.label\)\}/],

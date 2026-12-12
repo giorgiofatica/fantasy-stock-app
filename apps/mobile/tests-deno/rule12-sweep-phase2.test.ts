@@ -64,16 +64,15 @@ Deno.test('every line the sweep CUTs is gone from the mobile source (rows 1-13, 
   for (const [row, text] of cut) assertFalse(app.includes(text), `row ${row}: "${text}" is still in the source`);
 });
 
-Deno.test('acceptance 4 (superseded 2026-11-16): the at-risk card keeps its eyebrow and title and has no line under the title', () => {
+Deno.test('acceptance 4 (superseded 2026-11-16, then 2026-12-12): the at-risk card is its deadline headline and no line under it', () => {
   const auto = strip(SOURCES['lib/game/autoStart.ts']);
-  assert(auto.includes('tag: `Needs you before ${at}`,'));
-  assert(auto.includes("title: 'The draft can’t start yet',"));
-  // Superseded 2026-11-16 (board #call-blockers-card, A): both sentences under the title are cut. The eyebrow and the title stay.
+  assert(auto.includes("`Needs you before ${deadlineLabel ?? 'the draft room opens'}`"));
+  assertFalse(auto.includes('The draft can’t start yet'));
   assertFalse(auto.includes('Fix these before'));
   assertFalse(auto.includes('the draft is postponed.`'));
   const card = strip(SOURCES['components/game/DraftBlockersCard.tsx']);
-  assert(card.includes('{copy.line ? <Text variant="caption" subOf="headline">{keepTime(copy.line)}</Text> : null}'), 'the line still renders');
-  assert(card.includes('{copy.tag ? <Text variant="tag" color={colors.warnText}>{keepTime(copy.tag)}</Text> : null}'), 'and so does the eyebrow');
+  assert(card.includes('<Text variant="title">{keepTime(copy.title)}</Text>'));
+  assertFalse(card.includes('copy.tag') || card.includes('copy.line'), 'no eyebrow, no line');
 });
 
 Deno.test('row 1: the postponed card is the title and, once nothing blocks, the button; row 8: the other two cuts apply', () => {

@@ -1,0 +1,63 @@
+/**
+ * Home without the small lines, after the season (Giorgio, 2026-12-12; boards
+ * #call-lean-home-more and -last): the season-over card is a headline and Home's own gain
+ * line, the next-season cards lose their tags, and VoiceOver keeps what the screen drops.
+ */
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { seasonCompleteHead } from '../lib/home/seasonComplete.ts';
+import { waitingHeadline } from '../lib/game/renewal.ts';
+import { SOURCES } from './sourceManifest.generated.ts';
+
+const card = SOURCES['components/home/SeasonCompleteCard.tsx'];
+const index = SOURCES['app/(tabs)/index.tsx'];
+
+Deno.test('the headline is Champion or your place; "Season complete" is spoken only', () => {
+  assertEquals(seasonCompleteHead({ champion: true, place: 1, detail: 'You won League B' }), {
+    headline: 'Champion', spoken: 'Season complete. Champion. You won League B.',
+  });
+  assertEquals(seasonCompleteHead({ champion: false, place: 2, detail: 'League B · 8–3' }), {
+    headline: '2nd place', spoken: 'Season complete. 2nd place. League B · 8–3.',
+  });
+});
+
+Deno.test('no proved place: "Season complete" IS the headline, and it is not said twice', () => {
+  assertEquals(seasonCompleteHead({ champion: false, place: null, detail: 'League B · 8–3' }), {
+    headline: 'Season complete', spoken: 'Season complete. League B · 8–3.',
+  });
+});
+
+Deno.test('the season-over card: no tiles, the season gain as Home\'s gain line, then the final standings', () => {
+  for (const gone of ['tilesGrid', 'BEST_WEEK_TILE_TITLE', 'PLAYOFFS_TILE_TITLE', 'coreCompleteTiles', 'seasonTilesFit']) {
+    assert(!card.includes(gone), `${gone} is still on the card`);
+  }
+  assert(card.includes('{HERO_SEASON_GAIN_LABEL_GLUED}'));
+  assert(card.indexOf('{HERO_SEASON_GAIN_LABEL_GLUED}') < card.indexOf('<ListRow title={SEE_FINAL_STANDINGS}'));
+  assert(index.includes('seasonGainPct={seasonGain([gain], null, heroVm?.stake ?? 0).pct}'), 'the percent is of the same stake as the hero\'s');
+});
+
+Deno.test('Run it back is the button alone, and VoiceOver still says which season', () => {
+  const run = SOURCES['components/home/RunItBackCard.tsx'];
+  assert(!run.includes('<Card') && !run.includes('<Text'));
+  assert(run.includes('accessibilityLabel="Season 2. Run it back"'));
+});
+
+Deno.test('the ask on Home: no "Season 2" tag, no "You\'re out" chip; the League tab\'s is unchanged', () => {
+  assert(/<HomeRenewalAsk\s+lean\s/.test(index));
+  assert(!/<HomeRenewalAsk\s+lean/.test(SOURCES['app/(tabs)/league.tsx']));
+  const ask = SOURCES['components/game/RenewalAsk.tsx'];
+  assert(ask.includes('{lean ? null : ('), 'the tag and the chip are one block, left out on Home');
+});
+
+Deno.test('who is still to answer is the headline: names up to two, then a count', () => {
+  assertEquals(waitingHeadline(['BraveLynx31']), 'Waiting on BraveLynx31');
+  assertEquals(waitingHeadline(['Andrea P.', 'Sam']), 'Waiting on Andrea P., Sam');
+  assertEquals(waitingHeadline(['a', 'b', 'c']), 'Waiting on 3 managers');
+  assertEquals(waitingHeadline([]), null);
+});
+
+Deno.test('the counts card: no tag and no counts line on screen; with no one left to answer, no card', () => {
+  const counts = SOURCES['components/home/RenewalCountsCard.tsx'];
+  assert(!counts.includes('variant="tag"') && !counts.includes('{countsLine(r.counts)}</Text>'));
+  assert(counts.includes('if (headline === null) return null;'));
+  assert(counts.includes('countsLine(r.counts)'), 'VoiceOver keeps the counts');
+});

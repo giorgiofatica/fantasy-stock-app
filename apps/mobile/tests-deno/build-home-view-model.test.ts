@@ -121,7 +121,7 @@ Deno.test('honesty check: the scored weeks Your season reads add up to the hero 
   }
 });
 
-Deno.test('Your season: this week is the one this-week tile and carries no score', () => {
+Deno.test('Your season: this week is the one this-week tile and carries no score while it runs', () => {
   const { data, meta, quote, bars } = buildFixtureInput();
   const now = new Date('2026-09-24T13:37:00-04:00'); // Thu 1:37 PM ET, live
   const vm = buildHomeViewModel({
@@ -131,7 +131,7 @@ Deno.test('Your season: this week is the one this-week tile and carries no score
   const thisTiles = vm.seasonTiles.filter((t) => t.kind === 'this');
   assertEquals(thisTiles.length, 1);
   assertEquals(thisTiles[0].week, 6);
-  assertEquals('gain' in thisTiles[0], false);
+  assertEquals(thisTiles[0].kind === 'this' && thisTiles[0].gain, null);
 });
 
 Deno.test('phase is live_open (Thursday, market open) and the this-week card has both sides', () => {

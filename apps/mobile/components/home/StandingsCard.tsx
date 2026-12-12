@@ -5,17 +5,11 @@ import { router } from 'expo-router';
 
 import { radius, space } from '@/constants/tokens';
 import { Card } from '@/components/sp/Card';
-import { Icon } from '@/components/sp/Icon';
-import { PressableScale } from '@/components/sp/PressableScale';
-import { Text } from '@/components/sp/Text';
-import { useTheme } from '@/components/sp/ThemeProvider';
 import { ManagerRow } from '@/components/sp/gn';
 import { useMotion } from '@/components/sp/motion';
 import { teamHref, teamLinkLabel } from '@/lib/game/teamLink';
 import { useCaptureAction } from '@/lib/money/captureScript';
-import { STANDINGS_CARD_TITLE, standingsThroughWeekCaption } from '@/lib/home/homeCopy';
-import { STANDINGS_HREF, throughWeekShown } from '@/lib/home/calmHome';
-import { keepWeek } from '@/lib/game/keepDots';
+import { STANDINGS_CARD_TITLE } from '@/lib/home/homeCopy';
 
 // Stockpile — <StandingsCard> (Phase 3b-2, board "Home"). Top 3 plus the
 // caller's own row if outside it. Rank/record/gain come STRAIGHT from
@@ -25,17 +19,12 @@ import { keepWeek } from '@/lib/game/keepDots';
 //
 // H4: rows use `stagger.delayFor(i)` on enter (capped at 8, per the token).
 //
-// A calm Home (2026-10-12): the whole card opens League on Standings (a chevron after
-// "Through Week N"); League reads `segment`, so it lands there even if it was left on
-// Schedule.
+// No header (Giorgio, 2026-12-12): "Standings", "Through Week N" and the chevron are gone. Each row opens
+// that manager's team, and the League tab opens the table. VoiceOver keeps the name as a heading.
 //
 // Game Night (§9C, W4; the board's StandingsExcerpt): the rimmed card; the rows are the
 // one manager row (ManagerRow, its Home excerpt: no movement column — movement is League's
 // alone, S-10 — and a 24pt avatar), divided by space, never by rules.
-
-/** The header row is ~22pt tall; 11pt above and below reaches 44pt (the rows below start 8pt under it,
- * so the last 3pt overlap theirs, where the row on top wins). */
-const HEADER_HIT_SLOP = { top: 11, bottom: 11 } as const;
 
 export interface StandingRow {
   userId: string;
@@ -53,10 +42,6 @@ export interface StandingRow {
 
 export interface StandingsCardProps {
   rows: StandingRow[];
-  /** The last COMPLETED week (not the league's total week count — code
-   * review, 2026-09-29 found this receiving `numWeeks`, so the caption
-   * always said "Through Week 14" regardless of which week was live). */
-  throughWeek: number;
   /** True when this mount was caused by a LEAGUE SWITCH, not Home's first
    * open (H5, Design Lead ruling 2026-09-29, Blocking 1) — rows render at
    * their final position with no stagger to replay. */
@@ -67,10 +52,8 @@ function record(r: StandingRow): string {
   return `${r.wins}–${r.losses}${r.ties ? `–${r.ties}` : ''}`;
 }
 
-export function StandingsCard({ rows, throughWeek, skipEntrance = false }: StandingsCardProps) {
-  const { colors } = useTheme();
+export function StandingsCard({ rows, skipEntrance = false }: StandingsCardProps) {
   // DEV capture only (captureScript): the same push an excerpt row's tap runs.
-  useCaptureAction('homeheader', () => router.push(STANDINGS_HREF));
   useCaptureAction('hometeam', (id) => {
     const r = rows.find((x) => x.userId === id);
     const href = r ? teamHref({ userId: r.userId, name: r.displayName, isYou: r.isYou }) : null;
@@ -86,29 +69,8 @@ export function StandingsCard({ rows, throughWeek, skipEntrance = false }: Stand
 
   return (
     <Card style={styles.card}>
-      {/* The header is the link to League › Standings; each row below opens THAT manager's team
-          (yours: your Portfolio), so the card is no longer one button (the leaguemate team view). */}
-      <PressableScale
-        onPress={() => router.push(STANDINGS_HREF)}
-        accessibilityRole="button"
-        accessibilityLabel={throughWeekShown(throughWeek) ? `${STANDINGS_CARD_TITLE}, ${standingsThroughWeekCaption(throughWeek)}` : STANDINGS_CARD_TITLE}
-        accessibilityHint="Opens Standings"
-        // The §9B 44pt target by hit slop, so the header's own box (and the card) doesn't move.
-        hitSlop={HEADER_HIT_SLOP}
-        style={styles.header}
-        testID="standings-card-header"
-      >
-        {/* The board's excerpt title: 17/800 (headline is 17/600). */}
-        <Text variant="headline" style={styles.title}>{STANDINGS_CARD_TITLE}</Text>
-        <View style={styles.headerRight}>
-          {throughWeekShown(throughWeek) ? (
-            <Text variant="caption" tone="secondary" style={styles.headerCaption} subOf="headline">
-              {keepWeek(standingsThroughWeekCaption(throughWeek))}
-            </Text>
-          ) : null}
-          <Icon name="chevronRight" size="callout" tone="text2" />
-        </View>
-      </PressableScale>
+      {/* The list's spoken name. A sliver over the card's top padding: nothing is drawn and nothing moves. */}
+      <View accessible accessibilityRole="header" accessibilityLabel={STANDINGS_CARD_TITLE} style={styles.spokenTitle} testID="standings-card-title" />
       <View style={styles.rows}>
         {displayed.map((r, i) => {
           const entering = reduced || skipEntrance
@@ -143,38 +105,17 @@ export function StandingsCard({ rows, throughWeek, skipEntrance = false }: Stand
 }
 
 const styles = StyleSheet.create({
-  // The board's excerpt: the rows run nearly to the card's edge (8), the header inset
-  // to line up with the rows' rank column (8 + 8 = 16, the card's own 16).
+  // The board's excerpt: the rows run nearly to the card's edge (8 all round).
   card: {
-    paddingTop: space[5],
-    paddingHorizontal: space[3],
-    paddingBottom: space[3],
-    gap: space[3],
+    padding: space[3],
     borderRadius: radius.lg,
   },
-  // At large text the caption and chevron drop to their own line rather than push the
-  // chevron off the card or break the caption mid-word (capture pass, XL/XXXL).
-  header: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    // The title's left edge on the rows' rank glyphs: the card's 8 + ManagerRow's 12.
-    paddingHorizontal: space[4],
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    columnGap: space[3],
-    rowGap: space[1],
-  },
-  title: {
-    fontWeight: '800',
-  },
-  headerRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    flexShrink: 1,
-  },
-  headerCaption: {
-    flexShrink: 1,
+  spokenTitle: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: space[3],
   },
   // The rows sit 2pt apart (space, never a rule line, §9C rule 2).
   rows: {

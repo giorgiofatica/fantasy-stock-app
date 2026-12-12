@@ -28,7 +28,8 @@ Deno.test('no game screen mounts a bare sp Card (it has no padding of its own)',
   }
   assert(SOURCES['components/game/ScheduleList.tsx'].includes("row: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 56, paddingVertical: space[4], paddingHorizontal: space[4], borderRadius: radius.row },"));
   assert(SOURCES['components/game/HistoryList.tsx'].includes('<ManagerRow'));
-  for (const f of ['RenewalCountsCard', 'RunItBackCard']) {
+  // Run it back on Home is the button alone since 2026-12-12: no card to pad.
+  for (const f of ['RenewalCountsCard']) {
     assert(SOURCES[`components/home/${f}.tsx`].includes('card: { borderRadius: radius.lg, padding: space[5], gap: space[2] },'), f);
   }
 });

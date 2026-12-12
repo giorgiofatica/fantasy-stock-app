@@ -5,6 +5,8 @@ import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle }
 import { radius, space } from '@/constants/tokens';
 import { Avatar, AVATAR_RING, AVATAR_RING_GAP } from '@/components/sp/Avatar';
 import { useSeatInk } from '@/components/sp/useSeatInk';
+import { ScoreDigits } from '@/components/sp/game/ScoreDigits';
+import { Skeleton } from '@/components/Skeleton';
 import { Card } from '@/components/sp/Card';
 import { PressableScale } from '@/components/sp/PressableScale';
 import { Icon } from '@/components/sp/Icon';
@@ -31,8 +33,8 @@ import type { RecordedOutcome } from '@/lib/game/outcomeLine';
 // (`lineSpokenOnly`). A finished week keeps its "won by" line until the cut list is ruled.
 //
 // The opponent is marked by POSITION (the right half), not colour: its avatar is the slate
-// `opp`, its total plain `text` like yours. Beside the old components/sp/game/Scoreboard
-// (Home's This week still uses that one); W4 moves Matchup onto this.
+// `opp`, its total plain `text` like yours. Home's This week card draws these same halves
+// (Giorgio, 2026-12-12, "Home without the small lines"), with its tug bar in `foot`.
 
 /** A WHOLE half as one button (the leaguemate team view; Design Lead, 2026-10-16): yours opens
  * your Portfolio, theirs opens their team. VoiceOver keeps the half's reading as its label
@@ -44,7 +46,8 @@ export interface ScoreboardOpen {
 }
 
 export interface GnScoreboardProps {
-  you: ScoreSide & { avatarUri?: string | null };
+  /** `avatarName`: whose initials the crest falls back to, when `name` is a word like "You". */
+  you: ScoreSide & { avatarUri?: string | null; avatarName?: string };
   /** null only with `bye` (a bye week has no opponent). */
   opponent: (ScoreSide & { avatarUri?: string | null }) | null;
   final?: boolean;
@@ -92,6 +95,21 @@ export interface GnScoreboardProps {
    * the left side: lib/game/outcomeLine's recordedOutcome). The line under the card is keyed on it
    * (finalLine); without it, or with a reason it doesn't know, the line keeps #566's rule. */
   outcome?: RecordedOutcome;
+  /** Nothing to total yet: before the season ('empty') or while the week is being scored ('skeleton', grey blocks). The names and
+   * crests stand alone; no amount is drawn or spoken, and no line. */
+  blank?: 'empty' | 'skeleton';
+  /** A playoff week whose opponent isn't set yet: their half is a dashed circle and this word, with no total. */
+  tbd?: string;
+  /** Under the two halves, inside the card (Home's tug bar; a time or "Scoring…"). */
+  foot?: ReactNode;
+  /** Behind the two halves (Home's lead-change wash). */
+  underlay?: ReactNode;
+  /** The whole card is one button with the caller's own reading, and no chevron (Home's This week card). */
+  cardButton?: { label: string; hint: string; onPress: () => void };
+  /** Added to the card's reading: a fact the card shows only in its foot, or no longer shows. */
+  spoken?: string | null;
+  /** Home: the totals' digits roll when they change (DESIGN_DIRECTION "Money value changes"). */
+  rollTotals?: boolean;
 }
 
 /** The trailing chevron's column when the whole game opens (openGame). */
@@ -107,6 +125,9 @@ const NAME_PT = { hero: 15, compact: 13 } as const;
 /** The name's line height at its own size (the body / callout lines the Text variants carry). */
 const NAME_LINE = { hero: 22, compact: 18 } as const;
 const ROW_GAP = 10;
+/** The grey block that stands for a total while the week is being scored. */
+const BLOCK_W = 104;
+const BLOCK_H = 26;
 /** The leads-by line under the card. */
 export const LINE_MAX_SCALE = 1.3;
 
@@ -131,13 +152,13 @@ export function scoreboardNoStocks(props: Pick<GnScoreboardProps, 'you' | 'oppon
   return { you: !props.bye && !props.unscored && !!model?.noStocks?.you, opp: !props.bye && !props.unscored && !!model?.noStocks?.opp };
 }
 
-export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, lineSpokenOnly = false, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome }: GnScoreboardProps) {
+export function Scoreboard({ you, opponent, final = false, size = 'hero', mine = true, showLine: showLineProp = true, lineSpokenOnly = false, bye, openYou, openOpponent, openGame, totalsGroup, unscored = false, chevronGutter = false, verdict, outcome, blank, tbd, foot, underlay, cardButton, spoken, rollTotals = false }: GnScoreboardProps) {
   const { colors } = useTheme();
   const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;
   const line: string | null = bye || !model ? bye?.line ?? '' : model.line;
   // A never-posted game has no leader and no line: only the two sides and the dash. A final whose
   // server result the dollars can't honestly state has no line either (scoreboardModel: null).
-  const hasLine = showLineProp && !unscored && line !== null;
+  const hasLine = showLineProp && !unscored && !blank && !tbd && line !== null;
   // Drawn under the card unless the caller cut it (lineSpokenOnly); VoiceOver says it either way.
   const showLine = hasLine && !lineSpokenOnly;
   // Each half's width, measured: decides whether a name fits beside its avatar.
@@ -153,37 +174,60 @@ export function Scoreboard({ you, opponent, final = false, size = 'hero', mine =
   const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean) => `${name}${isYou ? ', you' : ''}${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}.`;
   // The two totals, ONE group (or, in All matchups, one group with the whole list's): a dash (never posted, or no stocks) is no amount
   // and leaves the group.
-  const ownSides = scoreboardTotalSides({ you, opponent, bye, unscored, noStocks });
+  const ownSides: readonly (string | null)[] = blank || tbd ? [null, null] : scoreboardTotalSides({ you, opponent, bye, unscored, noStocks });
   const at = totalsGroup ? totalsGroup.at : 0;
   const groupFit = scoreboardTotalsFit({ size, fontScale, halfWidth, sides: totalsGroup ? totalsGroup.sides : ownSides, pairs: totalsGroup?.pairs });
   const totalsFit = { ...groupFit, texts: [groupFit.texts[at], groupFit.texts[at + 1]] };
-  const label = unscored
-    ? `${you.name}${mine ? ', you' : ''}. ${opponent?.name ?? ''}.`
+  const names = `${you.name}${mine ? ', you' : ''}. ${tbd ?? opponent?.name ?? bye?.label ?? ''}.`;
+  const base = unscored || blank || tbd
+    ? names
     : bye
     ? `${you.name}, you, ${formatMoney(you.gain, { sign: 'always' })}. ${line}.`
     : `${spokenSide(you.name, you.gain, noStocks.you, mine)} ${spokenSide(opponent?.name ?? '', opponent?.gain ?? 0, noStocks.opp, false)}${hasLine ? ` ${line}.` : ''}`;
+  const label = spoken ? `${base} ${spoken}` : base;
   // Tappable halves: the card is no longer one element, so a cut line is said by the first half (name, total, who leads by how much).
   const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;
 
+  const stacked = !!(foot || underlay);
+  const halves = (
+    <>
+      <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} total={{ text: totalsFit.texts[0], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} spokenLine={spokenLine} blank={tbd ? 'empty' : blank} roll={rollTotals} footed={!!foot} />
+      {tbd ? (
+        <View style={[styles.half, size === 'compact' ? styles.halfCompact : null, styles.halfRight]} testID="scoreboard-tbd">
+          <View style={styles.ringFootprint}>
+            <View style={{ width: CREST[size], height: CREST[size], borderRadius: CREST[size] / 2, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.text2 }} />
+          </View>
+          <Text variant={size === 'compact' ? 'callout' : 'body'} color={colors.text2} maxFontSizeMultiplier={NAME_MAX_SCALE} style={[styles.name, styles.right]}>{tbd}</Text>
+        </View>
+      ) : bye || !opponent ? (
+        <View style={[styles.half, styles.byeHalf]} testID="scoreboard-bye">
+          <Text variant="callout" color={colors.text2} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.byeLabel}>{bye?.label ?? ''}</Text>
+        </View>
+      ) : (
+        <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} total={{ text: totalsFit.texts[1], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} blank={blank} roll={rollTotals} footed={!!foot} />
+      )}
+      {openGame ? (
+        <View style={styles.gameChevron}>
+          <Icon name="chevronRight" size="callout" tone="text2" />
+        </View>
+      ) : chevronGutter ? (
+        <View style={styles.gameChevron} testID="scoreboard-chevron-gutter" />
+      ) : null}
+    </>
+  );
+  const button = cardButton ?? (openGame ? { ...openGame, label } : undefined);
+
   return (
     <View style={styles.wrap}>
-      <GameBox open={openGame} label={label}>
-        <Card style={styles.card} accessible={!interactive && !openGame} accessibilityLabel={interactive || openGame ? undefined : label} onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)}>
-          <Half side={mine ? 'you' : 'opp'} team={you} mirror={false} size={size} halfWidth={halfWidth} open={openYou} unscored={unscored} noStocks={noStocks.you} total={{ text: totalsFit.texts[0], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} spokenLine={spokenLine} />
-          {bye || !opponent ? (
-            <View style={[styles.half, styles.byeHalf]} testID="scoreboard-bye">
-              <Text variant="callout" color={colors.text2} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.byeLabel}>{bye?.label ?? ''}</Text>
-            </View>
-          ) : (
-            <Half side="opp" team={opponent} mirror size={size} halfWidth={halfWidth} open={openOpponent} unscored={unscored} noStocks={noStocks.opp} total={{ text: totalsFit.texts[1], fontPt: totalsFit.fontPt, lineHeight: totalsFit.lineHeight, tight: totalsFit.gapGivesWay }} />
-          )}
-          {openGame ? (
-            <View style={styles.gameChevron}>
-              <Icon name="chevronRight" size="callout" tone="text2" />
-            </View>
-          ) : chevronGutter ? (
-            <View style={styles.gameChevron} testID="scoreboard-chevron-gutter" />
-          ) : null}
+      <GameBox open={button} label={button?.label ?? label}>
+        <Card style={stacked ? styles.cardStack : styles.card} accessible={!interactive && !button} accessibilityLabel={interactive || button ? undefined : label} onLayout={(e) => setCardWidth(e.nativeEvent.layout.width)}>
+          {stacked ? (
+            <>
+              {underlay}
+              <View style={styles.card}>{halves}</View>
+              {foot}
+            </>
+          ) : halves}
         </Card>
       </GameBox>
       {showLine ? (
@@ -221,7 +265,7 @@ function HalfBox({ open, label, style, testID, children }: { open?: ScoreboardOp
  * near tie closed the crest-to-total gap (8 to 4pt) to keep its cents. */
 interface HalfTotal { text: string | null; fontPt: number; lineHeight: number; tight: boolean }
 
-function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false, total, spokenLine }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean; total: HalfTotal; spokenLine?: string }) {
+function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noStocks = false, total, spokenLine, blank, roll = false, footed = false }: { side: 'you' | 'opp'; team: ScoreSide & { avatarUri?: string | null; avatarName?: string }; mirror: boolean; size: 'hero' | 'compact'; halfWidth: number; open?: ScoreboardOpen; unscored?: boolean; noStocks?: boolean; total: HalfTotal; spokenLine?: string; blank?: 'empty' | 'skeleton'; roll?: boolean; footed?: boolean }) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const you = side === 'you';
@@ -237,37 +281,47 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
   const ownNamePt = NAME_PT[size] * scale;
   const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, halfWidth - 2 * HALF_PAD);
   const crest = CREST[size];
+  const crestName = team.avatarName ?? team.name;
+  const silent = noStocks || !!blank;
   return (
     <HalfBox
       open={open}
-      label={`${noStocks ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}
+      label={`${silent ? `${team.name}${you ? ', you' : ''}` : `${team.name}${you ? ', you' : ''}, ${totalText}`}${spokenLine ? ` ${spokenLine}` : ''}`}
       testID={you ? 'scoreboard-you' : undefined}
       style={[
         styles.half,
         size === 'compact' ? styles.halfCompact : null,
         mirror ? styles.halfRight : styles.halfLeft,
+        // With something under the halves, your shading ends on a straight edge.
+        footed ? styles.halfFooted : null,
         you ? { backgroundColor: colors.youTint } : null,
       ]}
     >
       <View style={[styles.top, mirror ? styles.topMirror : null, total.tight ? { gap: CREST_GAP - TIE_GAP_GIVE } : null]}>
         {you ? (
-          <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={crest} tone="you" ring />
+          <Avatar name={crestName} uri={team.avatarUri} crest={team.crestId} size={crest} tone="you" ring />
         ) : (
           // The same footprint as your ringed crest, so both totals sit on one line.
           <View style={styles.ringFootprint}>
-            <Avatar name={team.name} uri={team.avatarUri} crest={team.crestId} size={crest} tone="opp" />
+            <Avatar name={crestName} uri={team.avatarUri} crest={team.crestId} size={crest} tone="opp" />
           </View>
         )}
-        <Text
-          variant="score.lg"
-          color={dashed ? colors.text2 : undefined}
-          // The fitted size is explicit and already holds the text scale and the cap; one line, clipped never "…".
-          style={[styles.total, dashed ? null : { fontSize: total.fontPt, lineHeight: total.lineHeight }]}
-          allowFontScaling={dashed ? undefined : false}
-          numberOfLines={1}
-        >
-          {printed}
-        </Text>
+        {blank === 'skeleton' ? (
+          <Skeleton width={BLOCK_W} height={BLOCK_H} borderRadius={8} style={styles.block} />
+        ) : blank ? null : roll && !dashed ? (
+          <ScoreDigits text={printed} variant="score.lg" fit={total} color={colors.text} />
+        ) : (
+          <Text
+            variant="score.lg"
+            color={dashed ? colors.text2 : undefined}
+            // The fitted size is explicit and already holds the text scale and the cap; one line, clipped never "…".
+            style={[styles.total, dashed ? null : { fontSize: total.fontPt, lineHeight: total.lineHeight }]}
+            allowFontScaling={dashed ? undefined : false}
+            numberOfLines={1}
+          >
+            {printed}
+          </Text>
+        )}
       </View>
       <Text
         variant={size === 'compact' ? 'callout' : 'body'}
@@ -292,6 +346,9 @@ const styles = StyleSheet.create({
   },
   card: {
     flexDirection: 'row',
+  },
+  cardStack: {
+    flexDirection: 'column',
   },
   gameChevron: {
     width: GAME_CHEVRON_W,
@@ -319,6 +376,10 @@ const styles = StyleSheet.create({
     borderTopRightRadius: radius.lg,
     borderBottomRightRadius: radius.lg,
   },
+  halfFooted: {
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
   // Row 1: the crest and the total (yours crest then total; theirs mirrored).
   top: {
     flexDirection: 'row',
@@ -330,6 +391,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row-reverse',
   },
   total: {
+    flexShrink: 1,
+  },
+  block: {
     flexShrink: 1,
   },
   // Row 2: the name across the half, on its outer edge.

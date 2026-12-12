@@ -273,7 +273,8 @@ Deno.test('VoiceOver reads the same line, and a no-stocks side is read without a
   assert(sb.includes('const spokenSide = (name: string, gain: number, empty: boolean, isYou: boolean)'));
   assert(sb.includes("${empty ? '' : `, ${formatMoney(gain, { sign: 'always' })}`}"));
   // The half's own button label drops the amount the same way, and the total draws the dash.
-  assert(sb.includes("label={`${noStocks ? `${team.name}${you ? ', you' : ''}` :"));
+  assert(sb.includes("label={`${silent ? `${team.name}${you ? ', you' : ''}` :"));
+  assert(sb.includes('const silent = noStocks || !!blank;'));
   assert(sb.includes("const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });"));
 });
 

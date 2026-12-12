@@ -209,7 +209,7 @@ Deno.test('the room and Home show the SAME team grid; the room\'s is the board\'
   assertEquals(room.includes('<TeamSoFarGrid title={YOUR_ROSTER} caption={keepMoney(keepDots(caption))} symbols={mine.symbols} numRounds={rounds} />'), true);
   assertEquals(room.indexOf('<SymbolSearchField') < room.indexOf('<TeamSoFarGrid title={YOUR_ROSTER}'), true);
   assertEquals(SOURCES['app/(tabs)/league.tsx'].includes('notionalPerSlot={activeLeague?.notional_per_slot ?? null}'), true);
-  assertEquals(SOURCES['components/home/DraftingCard.tsx'].includes('<TeamSoFarGrid symbols={myPicks} numRounds={numRounds} />'), true);
+  assertEquals(SOURCES['components/home/DraftingCard.tsx'].includes('<TeamSoFarGrid bare symbols={myPicks} numRounds={numRounds} />'), true);
   assertEquals(SOURCES['lib/game/useDraftRoom.ts'].includes("select('pick_number, symbol, pick_source, entry_price')"), true);
 });
 

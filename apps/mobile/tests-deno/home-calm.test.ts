@@ -9,8 +9,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
-  THIS_WEEK_HREF, STANDINGS_HREF, BRACKET_HREF, OPENS_MATCHUP_HINT, leagueSegmentFromParam, seasonOverPrimary, preDraftBlocks,
-  type PreDraftFlags,
+  THIS_WEEK_HREF, STANDINGS_HREF, OPENS_MATCHUP_HINT, leagueSegmentFromParam, seasonOverPrimary,
 } from '../lib/home/calmHome.ts';
 import { HERO_SEASON_GAIN_LABEL, HERO_TODAY_LABEL, LIVE_CHIP } from '../lib/home/homeCopy.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -21,13 +20,14 @@ const variants = (src: string, v: string) => (code(src).match(new RegExp(`varian
 
 // ── One big number ─────────────────────────────────────────────────────────
 
-Deno.test('in season, team value is the only big number: This week scores are score.lg (28pt) in every state', () => {
-  // W4 (Game Night): §9C renamed the 28pt score `score.lg` (`score.md` is now the 17pt row size).
+Deno.test('in season, team value is the only big number: This week scores are the shared score.lg (28pt) halves in every state', () => {
+  // The card draws no amount of its own (2026-12-12): both totals come from Matchup's halves.
   const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  assertEquals(variants(card, 'score.lg'), 2);
-  assertEquals(variants(card, 'score.md') + variants(card, 'score.xl') + variants(card, 'hero'), 0);
-  // The skeleton matches the 28pt scores, so nothing jumps when they land.
-  assertEquals((card.match(/<Skeleton width="70%" height=\{28\} \/>/g) ?? []).length, 2);
+  for (const v of ['score.lg', 'score.md', 'score.xl', 'hero']) assertEquals(variants(card, v), 0, v);
+  assert(card.includes('<Scoreboard') && card.includes('rollTotals'));
+  const board = SOURCES['components/sp/gn/Scoreboard.tsx'];
+  assert(board.includes('<ScoreDigits text={printed} variant="score.lg" fit={total} color={colors.text} />'));
+  assertEquals(variants(board, 'score.xl') + variants(board, 'hero'), 0);
   // Standings has no score type at all ("Your season" sets its own 22pt glyph, never a hero-size number).
   for (const f of ['components/home/StandingsCard.tsx']) {
     assertEquals(variants(SOURCES[f], 'score.md') + variants(SOURCES[f], 'score.lg') + variants(SOURCES[f], 'score.xl'), 0, f);
@@ -42,8 +42,8 @@ Deno.test('in season, team value is the only big number: This week scores are sc
 
 Deno.test('before the draft, the countdown is the one big number (score.xl); the date is callout 700', () => {
   const card = SOURCES['components/home/PreDraftCard.tsx'];
-  assert(card.includes("case 'countdown':\n        return <Text variant=\"score.xl\" style={styles.countdown}>{clock}</Text>;"));
-  assert(card.includes("case 'date':\n        return <Text variant=\"callout\" style={styles.bold}>{keepTime(dateLabel!)}</Text>;"));
+  assert(card.includes("case 'countdown':\n        return <Text variant=\"score.xl\" style={styles.countdown} accessibilityLabel={spokenClock}>{clock}</Text>;"));
+  assert(card.includes("case 'date':\n        return <Text variant=\"callout\" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;"));
   assertEquals(variants(card, 'score.xl'), 1);
   assertEquals(variants(card, 'score.lg') + variants(card, 'score.md'), 0);
 });
@@ -96,28 +96,23 @@ Deno.test('Home, in season: the hero stands alone, then This week, then Your sea
 
 // ── Tap through ────────────────────────────────────────────────────────────
 
-Deno.test('This week opens Matchup: the whole card, a button with the hint, a chevron after the chip', () => {
+Deno.test('This week opens Matchup: the whole card, one button with the hint, and no chevron or chip', () => {
   assertEquals(THIS_WEEK_HREF, '/(tabs)/matchup');
   assertEquals(OPENS_MATCHUP_HINT, 'Opens Matchup');
   const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  const press = card.indexOf('<PressableScale\n      onPress={() => router.push(THIS_WEEK_HREF)}');
-  assert(press > 0, 'the card is wrapped in a PressableScale that opens Matchup');
-  assert(press < card.indexOf('<Card style={styles.card}>'), 'the press wraps the whole card');
-  assert(card.indexOf('</Card>\n    </PressableScale>') > 0);
-  assert(card.includes('accessibilityRole="button"') && card.includes('accessibilityHint={OPENS_MATCHUP_HINT}'));
-  assert(card.indexOf('{liveChipLabel ?? LIVE_CHIP}') < card.indexOf('<Icon name="chevronRight" size="callout" tone="text2" />'));
+  assert(card.includes('cardButton={{ label: a11yLabel, hint: OPENS_MATCHUP_HINT, onPress: () => router.push(THIS_WEEK_HREF) }}'));
+  assert(!card.includes('chevronRight') && !card.includes('chipLook'));
+  const board = SOURCES['components/sp/gn/Scoreboard.tsx'];
+  assert(board.includes('const button = cardButton ?? (openGame ? { ...openGame, label } : undefined);'));
+  assert(board.includes('<GameBox open={button} label={button?.label ?? label}>'), 'the press wraps the whole card, foot included');
+  assert(board.indexOf('{foot}') > board.indexOf('<GameBox open={button}') && board.indexOf('{foot}') < board.indexOf('</GameBox>'));
 });
 
-Deno.test('Standings opens League on Standings: the header (a button), a chevron after "Through Week N"; each row opens its team', () => {
+Deno.test('Standings has no header (2026-12-12): no title, no "Through Week N", no chevron; each row opens its team', () => {
   assertEquals(STANDINGS_HREF, { pathname: '/(tabs)/league', params: { segment: 'standings' } });
   const card = SOURCES['components/home/StandingsCard.tsx'];
-  // The leaguemate team view: the card is no longer one button. The HEADER is the Standings
-  // link (inside the card, a 44pt target); the rows below are buttons to their managers' teams.
-  const press = card.indexOf('onPress={() => router.push(STANDINGS_HREF)}');
-  assert(press > card.indexOf('<Card style={styles.card}>'));
-  assert(press < card.indexOf('<ManagerRow'));
-  assert(card.includes('testID="standings-card-header"'));
-  assert(card.indexOf('{standingsThroughWeekCaption(throughWeek)}') < card.indexOf('<Icon name="chevronRight"'));
+  assert(!card.includes('standingsThroughWeekCaption') && !card.includes('<Icon') && !card.includes('standings-card-header'));
+  assert(card.indexOf('testID="standings-card-title"') < card.indexOf('<ManagerRow'), 'VoiceOver meets the name before the rows');
 });
 
 Deno.test("League reads ?segment= (as Matchup reads 'all') and clears it, so a second tap lands too", () => {
@@ -134,10 +129,10 @@ Deno.test("League reads ?segment= (as Matchup reads 'all') and clears it, so a s
 
 // ── The live chip ──────────────────────────────────────────────────────────
 
-Deno.test('the live chip reads "Live", playoff or not (the week is in the hero meta)', () => {
+Deno.test('"Live" is said once, on this week\'s tile: no chip on the card', () => {
   assertEquals(LIVE_CHIP, 'Live');
-  assert(home.includes('liveChipLabel: LIVE_CHIP, tag };'));
-  assert(!home.includes('· Live`'));
+  assert(!home.includes('LIVE_CHIP'));
+  assert(SOURCES['lib/home/yourSeason.ts'].includes("case 'live': return LIVE_CHIP;"));
   assert(!SOURCES['lib/home/homeCopy.ts'].includes('PLAYOFF_LIVE_CHIP'));
 });
 
@@ -157,11 +152,10 @@ Deno.test('the season-over card has no filled button: "See the final standings" 
   const card = SOURCES['components/home/SeasonCompleteCard.tsx'];
   assert(!code(card).includes('<Button'), 'no Button in the season-over card');
   assert(card.includes("<ListRow title={SEE_FINAL_STANDINGS} wrapTitle onPress={() => router.push('/(tabs)/league')} />"));
-  // One card: the medallion block, the tiles on their `inset` panel, the row. Game Night
-  // (§9C rule 2): no hairlines — separation by surface, never by rules.
+  // One card: the medallion block, then the row under a rim (the tiles went, 2026-12-12).
   assertEquals((code(card).match(/<Card\b/g) ?? []).length, 1);
   assert(!code(card).includes('styles.hairline') && !code(card).includes('colors.line'));
-  const order = ['<View style={styles.medallionBlock}>', '<View style={[styles.tilesGrid, { backgroundColor: colors.inset }]}>', '<ListRow'];
+  const order = ['<View style={styles.medallionBlock}>', '<View style={[styles.standings, { borderTopColor: colors.rim }]}>', '<ListRow'];
   let at = 0;
   for (const piece of order) {
     const i = card.indexOf(piece, at);
@@ -181,52 +175,19 @@ Deno.test('the season-over card has no filled button: "See the final standings" 
 
 // ── Before the draft ───────────────────────────────────────────────────────
 
-const F = (o: Partial<PreDraftFlags>): PreDraftFlags => ({
-  memberPostponed: false, noDate: false, date: false, roomOpenTag: false, countdown: false, starting: false,
-  pick: false, waiting: false, buttons: false, ...o,
-});
-
-Deno.test('with a draft time the countdown leads: countdown, date, then the button (rule 12, the sweep row 5: no pick-clock line, no order line, no no-buying caption)', () => {
-  assertEquals(
-    preDraftBlocks(F({ countdown: true, date: true, buttons: true })),
-    ['countdown', 'date', 'buttons'],
-  );
-  // Room open: its tag heads the countdown, your position follows.
-  assertEquals(
-    preDraftBlocks(F({ roomOpenTag: true, countdown: true, date: true, pick: true, buttons: true })),
-    ['roomOpenTag', 'countdown', 'date', 'pick', 'buttons'],
-  );
-});
-
-Deno.test('rule 12, rows 5 and 6: waiting hides the button; no draft time and a member\'s postponed card carry no extra line, and the sources are gone', () => {
-  const waiting = preDraftBlocks(F({ date: true, waiting: true }));
-  assert(!waiting.includes('buttons'));
-  assertEquals(preDraftBlocks(F({ noDate: true, buttons: true })), ['noDate', 'buttons']);
-  assertEquals(preDraftBlocks(F({ memberPostponed: true, buttons: true })), ['postponedTitle', 'buttons']);
+Deno.test('the draft card renders in preDraftBlocks\' order, with no chip and none of the lines the sweep cut', () => {
   const card = SOURCES['components/home/PreDraftCard.tsx'];
+  assert(!card.includes('PRE_DRAFT_CHIP') && !SOURCES['lib/home/homeCopy.ts'].includes('PRE_DRAFT_CHIP'));
+  assert(!/Postponed\s*<\/Text>/.test(card), 'no "Postponed" chip text');
+  assert(!card.includes('styles.dot'));
+  assert(card.includes('{blocks.map((b) => <View key={b}>{renderBlock(b)}</View>)}'));
   for (const gone of ['NO_BUYING_BEFORE_DRAFT', 'pickClockLine', 'orderSetLine', 'orderWaitingLine', 'PICK_A_TIME_HOME', 'styles.noBuying', 'preDraftChipShown']) {
     assert(!card.includes(gone), `${gone} is still on the card`);
   }
   assert(card.includes('buttons: !waiting,'));
 });
 
-Deno.test('the "Pre-draft" chip and the "Postponed" chip are gone (the tag already says "Draft postponed"); the card renders in preDraftBlocks\' order', () => {
-  const card = SOURCES['components/home/PreDraftCard.tsx'];
-  assert(!card.includes('PRE_DRAFT_CHIP') && !SOURCES['lib/home/homeCopy.ts'].includes('PRE_DRAFT_CHIP'));
-  assert(!/Postponed\s*<\/Text>/.test(card), 'no "Postponed" chip text');
-  assert(!card.includes('styles.dot'));
-  assert(card.includes('{blocks.map((b) => <View key={b}>{renderBlock(b)}</View>)}'));
-});
-
 // ── Found in the capture pass ─────────────────────────────────────────────
-
-Deno.test('Standings header: at large text the caption and chevron wrap to their own line, never off the card', () => {
-  const card = SOURCES['components/home/StandingsCard.tsx'];
-  assert(/header:\s*\{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/.test(card));
-  assert(/headerRight:\s*\{[^}]*flexShrink: 1,/.test(card));
-  assert(/headerCaption:\s*\{\s*flexShrink: 1,/.test(card));
-  assert(card.includes('<Text variant="caption" tone="secondary" style={styles.headerCaption} subOf="headline">'));
-});
 
 Deno.test("the static end dot is never clipped: the Game Night Chart keeps its whole halo on screen", () => {
   // W4: Home's line is the gn <Chart>; its end dot (r 4.5 + the 9pt halo) is clamped inside
@@ -236,12 +197,9 @@ Deno.test("the static end dot is never clipped: the Game Night Chart keeps its w
   assert(chart.includes('x: Math.min(Math.max(geometry.end.x, HALO_R + 1), width - HALO_R - 1)'));
 });
 
-// W8 tap-through (F6): "See the bracket" on an eliminated player's Home card opened League on whichever
-// segment it was left on (Standings), with no bracket in view. It now carries ?segment=playoffs.
-Deno.test('"See the bracket" opens League on the Playoffs segment', () => {
-  assertEquals(BRACKET_HREF, { pathname: '/(tabs)/league', params: { segment: 'playoffs' } });
-  assertEquals(leagueSegmentFromParam(BRACKET_HREF.params.segment), 'playoffs', 'League reads the param');
+Deno.test('a bye, a playoff bye and elimination draw no card on Home (2026-12-12); only "Missed the playoffs" keeps one', () => {
   const index = SOURCES['app/(tabs)/index.tsx'];
-  assert(index.includes('actionLabel={SEE_THE_BRACKET} onAction={() => router.push(BRACKET_HREF)}'));
-  assert(!index.includes("onAction={() => router.push('/(tabs)/league')}"), 'no bare League push on a labelled destination');
+  for (const k of ['bye', 'playoff_bye', 'eliminated']) assert(!index.includes(`phase.kind === '${k}'`), k);
+  assert(index.includes('<PhaseMessageCard lines={[MISSED_PLAYOFFS_MESSAGE]} />'));
+  assertEquals((index.match(/<PhaseMessageCard/g) ?? []).length, 1);
 });

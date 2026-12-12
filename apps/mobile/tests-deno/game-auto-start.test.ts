@@ -197,17 +197,13 @@ const SOFIA = { code: 'roster_reconfirm_required', departed: [{ name: 'Sofia F.'
 const PLAYOFF = { code: 'playoff_teams_exceeds_members', playoffTeams: 8, members: 7 };
 
 Deno.test('blockers card, at risk (board BlockersCard risk)', () => {
-  assertEquals(blockersCardCopy('risk', '6:00 PM ET'), {
-    tag: 'Needs you before 6:00 PM ET',
-    title: 'The draft can’t start yet',
-    // Board #call-blockers-card, A (Giorgio 2026-11-16): both sentences are cut; the eyebrow and the title stay.
-    line: null,
-  });
+  // #call-lean-home-last (2026-12-12): the deadline is the headline.
+  assertEquals(blockersCardCopy('risk', '6:00 PM ET'), { title: 'Needs you before 6:00 PM ET' });
 });
 
 Deno.test('blockers card, postponed: the title alone (rule 12, the sweep row 1: no "POSTPONED" tag, no line, no note under the button)', () => {
-  assertEquals(blockersCardCopy('postponed', '6:00 PM ET'), { tag: null, title: 'The draft is postponed', line: null });
-  assertEquals(blockersCardCopy('postponed', null), { tag: null, title: 'The draft is postponed', line: null });
+  assertEquals(blockersCardCopy('postponed', '6:00 PM ET'), { title: 'The draft is postponed' });
+  assertEquals(blockersCardCopy('postponed', null), { title: 'The draft is postponed' });
   assertEquals(PICK_NEW_TIME, 'Pick a new draft time');
 });
 

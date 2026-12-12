@@ -86,7 +86,7 @@ Deno.test('a re-read (pull, T−1h, a fix) keeps the postponed card on screen wh
 // ── The wiring ──
 
 Deno.test('Home draws its draft card through homeShowsDraftCard, never a default-to-shown', () => {
-  assert(HOME.includes("{homeShowsDraftCard(view, ds.status === 'error') ? ("));
+  assert(HOME.includes("{homeShowsDraftCard(view, ds.status === 'error') && blocks.length > 0 ? ("));
   assert(!HOME.includes("view?.blockers === 'postponed' ? null"));
 });
 

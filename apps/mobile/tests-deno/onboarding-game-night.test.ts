@@ -271,7 +271,7 @@ Deno.test('the blockers card shows "Share invite code" only under the one rule; 
   assert(src('components/game/AutoStartBlockers.tsx').includes('onShareInvite={f.shareShown ? f.shareInvite : null}'));
   const card = src('components/game/DraftBlockersCard.tsx');
   assert(card.includes('{onShareInvite ? <Button label="Share invite code"'));
-  assert(card.includes('<InviteCodeText variant="headline" selectable code={inviteCode} />'));
+  assert(card.includes('<InviteCodeText variant="headline" selectable accessibilityLabel={`Invite code ${inviteCode}`} code={inviteCode} />'));
   assert(src('lib/game/useDraftAutoStart.ts').includes('const shareShown = inviteShareShownFor('));
 });
 

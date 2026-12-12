@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 
@@ -6,26 +7,26 @@ import { radius, space } from '@/constants/tokens';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
 import { Button } from '@/components/sp/Button';
-import { LiveDot } from '@/components/sp/game/LiveDot';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { chipLook } from '@/components/sp/logic/gameNight';
+import { Skeleton } from '@/components/Skeleton';
 import { useDraftingData } from '@/lib/home/useDraftingData';
 import { TeamSoFarGrid } from '@/components/home/TeamSoFarGrid';
 import { currentPickerFor, picksUntilTurn } from '@/lib/home/draftTurn';
 import {
-  YOURE_ON_THE_CLOCK, onTheClockLine, upNextLine, GO_TO_DRAFT_ROOM, DRAFTING_TAG, DRAFTING_CHIP,
+  YOURE_ON_THE_CLOCK, onTheClockLine, pickClockText, upNextHeadline, upNextLine, GO_TO_DRAFT_ROOM,
 } from '@/lib/home/homeCopy';
 
 // Stockpile — <DraftingCard> (Phase 3b-2, state 7 — "draft in progress").
 // One fetch of get_draft_clock + get_draft_order on mount — no live
-// polling (the seconds-left figure is a snapshot; the draft room itself
-// is where a manager watches it tick down and picks). Home's job here is
-// just "should I go to the draft room right now", not to BE the draft
-// room. The fetch itself (and its DEV-ONLY fixture seam) lives in
+// polling (the draft room itself is where a manager picks). Home's job
+// here is just "should I go to the draft room right now", not to BE the
+// draft room. The fetch itself (and its DEV-ONLY fixture seam) lives in
 // useDraftingData, not here — Design Lead ruling, 2026-09-30.
 //
-// Game Night (§9C, W4): the rimmed card, the live chip, "You're on the clock" in the live
-// colour (cyan / teal: your turn), Go to the draft room as the one primary.
+// Home without the small lines (Giorgio, 2026-12-12): no "Draft is live" tag or
+// "Drafting" chip, no round-and-pick line. On your turn: "You're on the clock"
+// and the clock, big (it counts down from the fetched deadline). Otherwise one
+// headline, "You're up in 3 picks". VoiceOver still says the round and pick.
 
 export interface DraftingCardProps {
   leagueId: string;
@@ -36,56 +37,55 @@ export interface DraftingCardProps {
 export function DraftingCard({ leagueId, myUserId, numRounds }: DraftingCardProps) {
   const { colors } = useTheme();
   const { clock, order, myPicks } = useDraftingData(leagueId, myUserId);
-  // §9C Chip: the draft is live, so the accent chip (`accentTint` + `liveText`) with its dot.
-  const chip = chipLook('live', colors);
+  const deadlineAt = clock?.deadlineAt ?? null;
+  const serverNow = clock?.serverNow ?? null;
+  // Seconds since this clock was read: the big figure counts down, never stands still.
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    setElapsed(0);
+    if (!deadlineAt) return;
+    const readAt = Date.now();
+    const id = setInterval(() => setElapsed(Math.floor((Date.now() - readAt) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [deadlineAt, serverNow]);
 
   if (!clock || !order) {
     return (
       <Card style={styles.card}>
-        <Text variant="tag" style={{ color: colors.liveText }}>{DRAFTING_TAG}</Text>
+        <Skeleton width="60%" height={28} />
       </Card>
     );
   }
 
   const turn = currentPickerFor(order, clock.picksMade, numRounds);
   const isMyTurn = turn.pickerId === myUserId;
-  const deadline = clock.deadlineAt ? new Date(clock.deadlineAt).getTime() : null;
-  const now = new Date(clock.serverNow).getTime();
-  const secondsLeft = deadline != null ? Math.max(0, Math.round((deadline - now) / 1000)) : clock.pickSeconds;
-
+  const atRead = deadlineAt ? (new Date(deadlineAt).getTime() - new Date(clock.serverNow).getTime()) / 1000 : null;
+  const secondsLeft = atRead != null ? Math.max(0, Math.round(atRead) - elapsed) : clock.pickSeconds;
+  // -1: your last pick is made and the draft goes on. Nothing to count down to, so no headline.
+  const away = isMyTurn ? 0 : picksUntilTurn(order, clock.picksMade, numRounds, myUserId);
 
   return (
     <>
       <Card style={styles.card}>
-        <View style={styles.header}>
-          <Text variant="tag" style={{ color: colors.liveText }}>{DRAFTING_TAG}</Text>
-          <View style={[styles.chip, { backgroundColor: chip.fill }]}>
-            <LiveDot size={7} />
-            <Text variant="tag" style={{ color: chip.ink }}>{DRAFTING_CHIP}</Text>
-          </View>
-        </View>
-
         {isMyTurn ? (
-          <>
+          <View accessible accessibilityLabel={`${YOURE_ON_THE_CLOCK}. ${onTheClockLine(turn.round, turn.overallPick, secondsLeft)}`}>
             {/* B5 (Design Lead, 2026-09-30): the board's "You're on the
                 clock" is in the live-text colour, not accent blue. */}
             <Text variant="title" style={{ color: colors.liveText }}>
               {YOURE_ON_THE_CLOCK}
             </Text>
-            <Text variant="callout" tone="secondary" subOf="title">
-              {onTheClockLine(turn.round, turn.overallPick, secondsLeft)}
-            </Text>
-          </>
-        ) : (
-          <Text variant="callout" tone="secondary">
-            {upNextLine(turn.round, numRounds, turn.overallPick, picksUntilTurn(order, clock.picksMade, numRounds, myUserId))}
+            <Text variant="score.xl" style={styles.clock}>{pickClockText(secondsLeft)}</Text>
+          </View>
+        ) : away > 0 ? (
+          <Text variant="title" accessibilityLabel={upNextLine(turn.round, numRounds, turn.overallPick, away)}>
+            {upNextHeadline(away)}
           </Text>
-        )}
+        ) : null}
 
         <Button label={GO_TO_DRAFT_ROOM} onPress={() => router.push('/(tabs)/league')} variant="primary" />
       </Card>
 
-      <TeamSoFarGrid symbols={myPicks} numRounds={numRounds} />
+      <TeamSoFarGrid bare symbols={myPicks} numRounds={numRounds} />
     </>
   );
 }
@@ -96,18 +96,7 @@ const styles = StyleSheet.create({
     gap: space[3],
     borderRadius: radius.lg,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space[2],
-    minHeight: 24,
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-    borderRadius: radius.pill,
+  clock: {
+    fontVariant: ['tabular-nums'],
   },
 });

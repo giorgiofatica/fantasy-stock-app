@@ -97,7 +97,6 @@ Deno.test('the primitive: money text variants clip, never "…"; <Money> has its
 const FITTED: Record<string, string> = {
   'components/home/YourSeason.tsx': 'seasonScoreFit(',
   'components/sp/gn/Scoreboard.tsx': 'scoreboardTotalsFit(',
-  'components/home/ThisWeekCard.tsx': 'fitAmounts(',
   'components/sp/gn/RosterRow.tsx': 'fitAmounts(',
   'components/sp/gn/PlayerCard.tsx': 'fitAmounts(',
   'components/money/StockSheetBody.tsx': 'fitAmounts(',

@@ -427,28 +427,16 @@ export function reconfirmView(b: Blocker, memberCount: number): ReconfirmView {
   };
 }
 
-/** UX rule 12 (the sweep, row 1): a postponed card has NO tag and NO line, only its title. "POSTPONED" said the title twice, and
- * "The league wasn't ready at 6:00 PM ET. Fix these, then pick a new draft time." said what the fix cards and the button already say.
- * The at-risk card keeps its eyebrow and its "Fix these before …" line (row 8, superseded by step 25 (b); another build gives them the day). */
+/** One headline, nothing above or under it (Giorgio, 2026-12-12, "The last of Home"): at risk the deadline IS the headline
+ * ("Needs you before 4:40 PM GMT"; "The draft can't start yet" is gone), postponed it says so. */
 export interface BlockersCardCopy {
-  tag: string | null;
   title: string;
-  line: string | null;
 }
 
-/** Board BlockersCard. `deadlineLabel` is the room-open time with its day ("6:00 PM PT today"; deadlineLabel()). */
+/** Board #call-lean-home-last. `deadlineLabel` is the room-open time with its day ("6:00 PM PT today"; deadlineLabel()). */
 export function blockersCardCopy(phase: 'risk' | 'postponed', deadlineLabel: string | null): BlockersCardCopy {
-  if (phase === 'risk') {
-    const at = deadlineLabel ?? 'the draft room opens';
-    return {
-      tag: `Needs you before ${at}`,
-      title: 'The draft can’t start yet',
-      // Board #call-blockers-card, A (Giorgio 2026-11-16, "A"): both lines are cut ("Fix these before …, when the draft room opens." and
-      // "If they're still open then, the draft is postponed."). The eyebrow, the title and the blocker cards stay.
-      line: null,
-    };
-  }
-  return { tag: null, title: 'The draft is postponed', line: null };
+  if (phase === 'risk') return { title: `Needs you before ${deadlineLabel ?? 'the draft room opens'}` };
+  return { title: 'The draft is postponed' };
 }
 
 export const PICK_NEW_TIME = 'Pick a new draft time';

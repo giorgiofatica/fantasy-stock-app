@@ -22,15 +22,17 @@ export interface RenewalAskProps {
   answered?: RenewalAnswer | null;
   /** A new answer was saved. */
   onAnswered: (response: RenewalAnswer) => void;
+  /** Home (2026-12-12): the question alone, no "Season 2" tag, no "You're out" chip (the checked button says it). */
+  lean?: boolean;
 }
 
 /** The ask (R3, the Season 1 player): "{name} is running it back. Are you in?"
  * [I'm out] [I'm in], with the note that the answer can change until the draft is set.
  * A player who said I'm out keeps it, answer marked (GS-14, board RibMemberPrompt 1b). */
-export function RenewalAsk({ leagueId, commissionerName, answered = null, onAnswered }: RenewalAskProps) {
+export function RenewalAsk({ leagueId, commissionerName, answered = null, onAnswered, lean }: RenewalAskProps) {
   return (
     <Card style={styles.card}>
-      <RenewalAskBody leagueId={leagueId} commissionerName={commissionerName} answered={answered} onSaved={onAnswered} />
+      <RenewalAskBody leagueId={leagueId} commissionerName={commissionerName} answered={answered} onSaved={onAnswered} lean={lean} />
     </Card>
   );
 }
@@ -45,23 +47,26 @@ export interface RenewalAskBodyProps {
   /** Where the parts go. The default is one run (the card). The Change sheet passes its own, to scroll
    * the question and pin the choice, its refusal and the note under it (SheetBody). */
   layout?: (parts: { body: ReactNode; footer: ReactNode }) => ReactNode;
+  lean?: boolean;
 }
 
 /** The ask's content, shared verbatim by the card (RenewalAsk) and the member list's
  * Change sheet (GS-10, RenewalChangeSheet): the board draws no separate sheet. */
-export function RenewalAskBody({ leagueId, commissionerName, answered, onSaved, onSame, layout }: RenewalAskBodyProps) {
+export function RenewalAskBody({ leagueId, commissionerName, answered, onSaved, onSame, layout, lean = false }: RenewalAskBodyProps) {
   const { colors } = useTheme();
   const body = (
     <>
-      <View style={styles.header}>
-        <Text variant="tag" tone="secondary">{ASK_TAG}</Text>
-        {answered === 'out' ? (
-          <View style={[styles.chip, { backgroundColor: colors.inset }]}>
-            <Text variant="tag" tone="secondary">{YOURE_OUT_CHIP}</Text>
-          </View>
-        ) : null}
-      </View>
-      <Text variant="headline">{askQuestion(commissionerName)}</Text>
+      {lean ? null : (
+        <View style={styles.header}>
+          <Text variant="tag" tone="secondary">{ASK_TAG}</Text>
+          {answered === 'out' ? (
+            <View style={[styles.chip, { backgroundColor: colors.inset }]}>
+              <Text variant="tag" tone="secondary">{YOURE_OUT_CHIP}</Text>
+            </View>
+          ) : null}
+        </View>
+      )}
+      <Text variant="headline" accessibilityLabel={lean ? `${ASK_TAG}. ${askQuestion(commissionerName)}` : undefined}>{askQuestion(commissionerName)}</Text>
     </>
   );
   // The action: the two answers, a refusal under them, and the note about changing the answer.

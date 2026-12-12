@@ -26,7 +26,7 @@ Deno.test('the hero line ("Champion", "2nd place") is the card\'s tag: it takes 
   assert(card.includes('export const HERO_MAX_SCALE = typeScale.tag.maxScale;'), 'the hero cap IS the tag token\'s maxScale (the one PhaseChip uses)');
   assertEquals(TYPE.tag.maxScale, 1.4, 'the chips\' ceiling');
   assert(src('components/sp/PhaseChip.tsx').includes('cappedTextProps(tagStyle, fontScale, tagStyle.maxScale)'), 'and the chips really use that token (through the sp capped-size path)');
-  const heroes = card.match(/<Text variant="score\.lg"[^>]*>/g) ?? [];
+  const heroes = card.match(/<Text variant="(?:display|score\.lg)"[^>]*>/g) ?? [];
   assertEquals(heroes.length, 2, 'both hero lines (a participant\'s place, a non-participant\'s champion)');
   for (const h of heroes) {
     assert(h.includes('maxFontSizeMultiplier={HERO_MAX_SCALE}'), `a hero line carries the chip cap: ${h.slice(0, 70)}`);
@@ -45,8 +45,10 @@ Deno.test('S3 as arithmetic: the hero title is never smaller than its subtitle a
   const subtitle = TYPE.callout.fontSize * hero;
   assert(subtitle <= title * 0.8, `the title (${title}pt) clearly outranks its subtitle (${subtitle}pt, at most 80% of it): the S3 rule, with room`);
   assert(subtitle >= TYPE.callout.fontSize * 1.6, 'but the subtitle is not squeezed below a readable growth (≥ 1.6×)');
-  const subs = card.match(/<Text variant="callout" maxFontSizeMultiplier=\{SUBTITLE_MAX_SCALE\}>/g) ?? [];
-  assertEquals(subs.length, 2, 'both subtitle lines carry the cap');
+  // The gain line (three runs of one sentence) and the non-participant's "Won {league}".
+  const subs = card.match(/<Text variant="callout" maxFontSizeMultiplier=\{SUBTITLE_MAX_SCALE\}[^>]*>/g) ?? [];
+  assertEquals(subs.length, (card.match(/<Text variant="callout"/g) ?? []).length, 'every subtitle line carries the cap');
+  assertEquals(subs.length, 4);
 });
 
 Deno.test('"See the final standings" is a button row: its title wraps at a Button label\'s ceiling, never truncating', () => {

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Icon } from '@/components/sp/Icon';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -11,12 +11,11 @@ import { radius, space, type as typeScale } from '@/constants/tokens';
 import { clearOf } from '@/constants/tokens/color';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
-import { FULL_WIDTH_FONT_SCALE } from '@/components/sp/Button';
 import { ListRow } from '@/components/sp/ListRow';
-import { Money } from '@/components/sp/Money';
+import { formatGainPair, isZeroMoney } from '@/components/sp/logic/money';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
-import { seasonTilesFit } from '@/lib/home/seasonCompleteTiles';
+import { seasonCompleteHead } from '@/lib/home/seasonComplete';
 // `lively` (spring.lively) is scoped to game components by convention
 // (§9: "importable only from game components"), but the spec explicitly
 // calls for it here — "Season complete: the trophy springs in once
@@ -25,32 +24,25 @@ import { seasonTilesFit } from '@/lib/home/seasonCompleteTiles';
 import { lively } from '@/components/sp/game/motion';
 import { useSeasonResult } from '@/lib/home/useSeasonResult';
 import {
-  playoffTileLine, PLAYOFFS_TILE_TITLE, BEST_WEEK_TILE_TITLE,
-  SEASON_COMPLETE_TITLE, CHAMPION_LABEL, wonLeagueLine, placeLabel, nonChampionLine, championAnnounceLine, coreCompleteTiles,
-  playoffRecordLine, bestWeekLine, SEE_FINAL_STANDINGS,
+  SEASON_COMPLETE_TITLE, CHAMPION_LABEL, wonLeagueLine, nonChampionLine, championAnnounceLine, SEE_FINAL_STANDINGS,
+  HERO_SEASON_GAIN_LABEL,
 } from '@/lib/home/homeCopy';
-import { playoffRoundLabelForWeek } from '@/lib/playoffs';
 import { useBracket } from '@/lib/game/useBracket';
 import { seasonCompletePlace } from '@/lib/game/finalStandings';
-import { keepWeek } from '@/lib/game/keepDots';
 
-// Stockpile — <SeasonCompleteCard> (Phase 3b-2, state 8). Rebuilt to match
-// the board's HomeComplete exactly (Design Lead ruling, 2026-09-30, B6),
-// on real get_season_result data (#77 merged) via useSeasonResult. Ships
-// its HONEST MINIMUM (rank, record, season gain -- from get_home_summary,
-// already available) only for a season whose get_season_result call
-// errors or returns a non-'complete' status (a league whose current
-// season predates #77, or genuinely inconsistent data) -- never a
-// half-filled tile mixing the two sources.
+// Stockpile — <SeasonCompleteCard> (Phase 3b-2, state 8; the board's HomeComplete, Design
+// Lead ruling 2026-09-30, B6). The place comes from the final standings and get_season_result
+// (useSeasonResult); a season it cannot answer for shows no place.
 //
-// A calm Home (2026-10-12): ONE card. The medallion block (a 60pt disc), the tiles, then
-// "See the final standings" as a row with a chevron. No filled button: Run it back
-// (commissioner) or the ask (member) is the screen's only primary (lib/home/calmHome
-// seasonOverPrimary).
+// Home without the small lines (Giorgio, 2026-12-12, #call-lean-home-more): the medallion,
+// "Champion" or your place, Home's own gain line, "See the final standings". No "Season
+// complete" tag, no "You won …", no tiles: record and place are in the final standings, the
+// weeks in Matchup's season recap. With no proved place, "Season complete" is the headline.
+// No filled button: Run it back (commissioner) or the ask (member) is the screen's only
+// primary (lib/home/calmHome seasonOverPrimary).
 //
-// Game Night (§9C, W4): the rimmed card; the tiles on an `inset` panel (radius 14) instead
-// of between hairlines (rule 2); the champion's disc and wash in `medalGold` with its own
-// `onMedal` ink (rule 4); the headline at 28pt (`score.lg`).
+// Game Night (§9C, W4): the rimmed card; the champion's disc and wash in `medalGold` with
+// its own `onMedal` ink (rule 4).
 
 /** The hero line ("Champion", "2nd place") is the card's TAG: it takes the chips' own ceiling (type.tag.maxScale, as PhaseChip does), so it
  * shows whole at XXXL ("Champ…" at the old 2.4×). The line under it keeps growing, but only to SUBTITLE_MAX_SCALE: at the chip's 1.4× the
@@ -62,10 +54,9 @@ export interface SeasonCompleteCardProps {
   leagueId: string;
   leagueName: string;
   seasonNumber: number | null;
-  /** Your REGULAR-SEASON rank (the "Regular season" tile). The headline's place is the
-   * final standings' (GS-4), worked out here from the playoff result. */
+  /** Your REGULAR-SEASON rank. The headline's place is the final standings' (GS-4),
+   * worked out here from the playoff result. */
   finalRank: number;
-  standingsCount: number;
   myUserId: string;
   /** The regular-season standings (the seeding), for the final standings' order. */
   standings: { user_id: string; rank: number; display_name: string }[];
@@ -73,28 +64,16 @@ export interface SeasonCompleteCardProps {
   losses: number;
   ties: number;
   seasonGain: number;
+  seasonGainPct: number;
   playoffTeams: number | null;
-  numWeeks: number | null;
 }
 
 export function SeasonCompleteCard({
-  leagueId, leagueName, seasonNumber, finalRank, standingsCount, myUserId, standings, wins, losses, ties, seasonGain, playoffTeams, numWeeks,
+  leagueId, leagueName, seasonNumber, finalRank, myUserId, standings, wins, losses, ties, seasonGain, seasonGainPct, playoffTeams,
 }: SeasonCompleteCardProps) {
   const { colors } = useTheme();
   const { reduced } = useMotion();
-  // At accessibility sizes the tiles stack, one per row: two across, each half was narrower than its own caption and
-  // "Season gain" broke mid-word ("Seaso / n gain"; label-no-midword round, the Design Lead's rule).
-  const { fontScale } = useWindowDimensions();
-  const tileStyle = fontScale >= FULL_WIDTH_FONT_SCALE ? [styles.tile, styles.tileStacked] : styles.tile;
   const result = useSeasonResult(leagueId);
-  // The two money tiles are ONE group under the number-fit rule (lib/home/seasonCompleteTiles.ts): one size, cents all or none. Their
-  // room is measured (a tile's width; the best-week row wraps its amount under "Week N · " when they do not fit side by side), so the amounts keep their own size until the
-  // first layout settles it. Never a shrink-to-fit that clips digits.
-  const [tileW, setTileW] = useState<{ season: number | null; best: number | null }>({ season: null, best: null });
-  const measure = useCallback((key: 'season' | 'best') => (e: LayoutChangeEvent) => {
-    const w = e.nativeEvent.layout.width;
-    setTileW((prev) => (prev[key] !== null && Math.abs((prev[key] as number) - w) < 0.5 ? prev : { ...prev, [key]: w }));
-  }, []);
   // GS-4: the headline's place is the final standings' (League › Standings' order), so a
   // 1st seed who lost the Final reads "2nd place" here too, never "1st place".
   const bracket = useBracket(leagueId, playoffTeams, standings, true);
@@ -149,15 +128,6 @@ export function SeasonCompleteCard({
 
   const record = `${wins}–${losses}${ties ? `–${ties}` : ''}`;
 
-  const playoffResultLine = result
-    ? playoffTileLine(
-        result.playoff_result,
-        result.playoff_result === 'eliminated' && result.playoff_exit_round
-          ? playoffRoundLabelForWeek((numWeeks ?? 0) + result.playoff_exit_round, numWeeks, playoffTeams)
-          : null,
-      )
-    : null;
-
   const trophyStyle = useAnimatedStyle(() => ({
     transform: [{ scale: trophyScale.value }],
     opacity: trophyScale.value,
@@ -172,11 +142,15 @@ export function SeasonCompleteCard({
   // minimum fallback is in play): both of those paths already assume the
   // caller participated, by construction.
   const participated = result ? result.caller_participated : true;
-  const headline = isChampion ? CHAMPION_LABEL : finalPlace !== null ? placeLabel(finalPlace) : null;
-  const core = coreCompleteTiles(seasonGain, finalRank, standingsCount, record);
-  const bestGain = result?.best_week_number != null && result.best_week_gain != null ? result.best_week_gain : null;
-  const tilesFit = seasonTilesFit({ gain: core.seasonGain, bestGain, fontScale, seasonW: tileW.season, bestW: tileW.best });
-  const moneyFit = (text: string | null) => (text === null ? undefined : { text, fontPt: tilesFit.fontPt, lineHeight: tilesFit.lineHeight });
+  const head = seasonCompleteHead({
+    champion: isChampion,
+    place: finalPlace,
+    detail: isChampion ? wonLeagueLine(leagueName) : nonChampionLine(leagueName, record),
+  });
+  const gainColor = isZeroMoney(seasonGain) ? colors.zero : seasonGain > 0 ? colors.gain : colors.loss;
+  const gainText = formatGainPair(seasonGain, seasonGainPct).text;
+  // "season gain" never splits across two lines.
+  const HERO_SEASON_GAIN_LABEL_GLUED = HERO_SEASON_GAIN_LABEL.replace(' ', '\u00A0');
 
   return (
     <Card style={styles.card}>
@@ -195,24 +169,23 @@ export function SeasonCompleteCard({
         <Animated.View style={trophyStyle}>
           <Icon name="trophy" size="medallion" tone={isChampion ? 'onMedal' : 'surface'} discTone={isChampion ? 'medalGold' : 'text2'} discPt={60} />
         </Animated.View>
-        <Text variant="tag" style={{ color: colors.liveText }}>
-          {SEASON_COMPLETE_TITLE}
-        </Text>
         {participated ? (
           <>
-            {/* S3 (Design Lead gate, 2026-10-05): score.md caps at 1.2x while the
-                subtitle below grows freely, so at XXXL the title rendered smaller
-                than its own subtitle. The title's cap now matches the subtitle's reach. */}
             {/* GS-4: a place is shown only once the playoff result proves it (never the regular-season rank). */}
-            {headline !== null ? (
-              <Text variant="score.lg" maxFontSizeMultiplier={HERO_MAX_SCALE} style={styles.headline}>
-                {headline}
-              </Text>
-            ) : null}
-            <Text variant="callout" maxFontSizeMultiplier={SUBTITLE_MAX_SCALE}>{isChampion ? wonLeagueLine(leagueName) : nonChampionLine(leagueName, record)}</Text>
+            <Text variant="display" maxFontSizeMultiplier={HERO_MAX_SCALE} style={styles.headline} accessibilityLabel={head.spoken}>
+              {head.headline}
+            </Text>
+            <Text variant="callout" maxFontSizeMultiplier={SUBTITLE_MAX_SCALE} style={styles.headline}>
+              <Text variant="callout" maxFontSizeMultiplier={SUBTITLE_MAX_SCALE} style={{ color: gainColor, fontWeight: '700' }}>{gainText}</Text>
+              <Text variant="callout" maxFontSizeMultiplier={SUBTITLE_MAX_SCALE} tone="secondary">{' '}{HERO_SEASON_GAIN_LABEL_GLUED}</Text>
+            </Text>
           </>
         ) : (
+          // Not drawn on the lean board (you did not play this season): as it was.
           <>
+            <Text variant="tag" style={{ color: colors.liveText }}>
+              {SEASON_COMPLETE_TITLE}
+            </Text>
             {/* A name is not a chip: it wraps (numberOfLines 0) rather than truncating at the ceiling. */}
             <Text variant="score.lg" maxFontSizeMultiplier={HERO_MAX_SCALE} numberOfLines={0} style={styles.headline}>
               {result?.champion_display_name ?? CHAMPION_LABEL}
@@ -222,44 +195,9 @@ export function SeasonCompleteCard({
         )}
         </View>
 
-      {participated ? (
-        <>
-          {/* §9C rule 2: separation by surface, never by rules — the tiles sit on an `inset`
-              panel (the key-figures strip's look), not between hairlines. */}
-          <View style={[styles.tilesGrid, { backgroundColor: colors.inset }]}>
-            <View style={tileStyle}>
-              <Text variant="caption" tone="secondary">{core.seasonGainTitle}</Text>
-              <View onLayout={measure('season')}>
-                <Money value={core.seasonGain} size="headline" colorBySign sign="always" fit={moneyFit(tilesFit.texts[0])} />
-              </View>
-            </View>
-            {result?.best_week_number != null && result.best_week_gain != null ? (
-              <View style={tileStyle}>
-                <Text variant="caption" tone="secondary">{BEST_WEEK_TILE_TITLE}</Text>
-                <View style={styles.inlineRow} onLayout={measure('best')}>
-                  <Text variant="headline">{keepWeek(bestWeekLine(result.best_week_number))} · </Text>
-                  <Money value={result.best_week_gain} size="headline" colorBySign sign="always" fit={moneyFit(tilesFit.texts[1])} />
-                </View>
-              </View>
-            ) : null}
-            <View style={tileStyle}>
-              <Text variant="caption" tone="secondary">{core.regularSeasonTitle}</Text>
-              <Text variant="headline">{core.regularSeasonLine}</Text>
-            </View>
-            {/* detail_scope='standings_only' (a past season) never gets exit-round
-             * indexing; playoffResultLine is null for that case unless the podium
-             * itself (champion/runner_up) already answers it. */}
-            {playoffResultLine ? (
-              <View style={tileStyle}>
-                <Text variant="caption" tone="secondary">{PLAYOFFS_TILE_TITLE}</Text>
-                <Text variant="headline">{playoffRecordLine(result?.playoff_wins ?? null, result?.playoff_losses ?? null, playoffResultLine)}</Text>
-              </View>
-            ) : null}
-          </View>
-        </>
-      ) : null}
-
-      <ListRow title={SEE_FINAL_STANDINGS} wrapTitle onPress={() => router.push('/(tabs)/league')} />
+      <View style={[styles.standings, { borderTopColor: colors.rim }]}>
+        <ListRow title={SEE_FINAL_STANDINGS} wrapTitle onPress={() => router.push('/(tabs)/league')} />
+      </View>
       {/* B4 (Design Lead gate, 2026-10-05): no "Start next season" here. The
        * start_new_league_season path is revoked, so a button for it is dead;
        * the "Run it back?" card (3c) owns the primary. */}
@@ -272,7 +210,7 @@ const styles = StyleSheet.create({
     paddingTop: space[6],
     paddingHorizontal: space[6],
     paddingBottom: space[2],
-    gap: space[5],
+    gap: space[4],
     borderRadius: radius.lg,
     overflow: 'hidden',
   },
@@ -289,28 +227,7 @@ const styles = StyleSheet.create({
   headline: {
     textAlign: 'center',
   },
-  tilesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space[5],
-    padding: space[4],
-    borderRadius: radius.lg,
-  },
-  // Two across (a 2 × 2 grid of the four tiles) inside the inset panel; a tile too wide
-  // for its half (large text) takes the whole row.
-  tile: {
-    flexBasis: '40%',
-    flexGrow: 1,
-    minWidth: 130,
-    gap: space[1],
-  },
-  // One per row from the accessibility scale (a tile's caption is wider than half the panel there).
-  tileStacked: {
-    flexBasis: '100%',
-  },
-  inlineRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
+  standings: {
+    borderTopWidth: 1,
   },
 });

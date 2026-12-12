@@ -20,7 +20,6 @@ import { tiedWeekLine } from '../game/finalBanner';
 import { formatLocalTime } from '../time/localTime';
 import { sinceCloseLabel } from './sinceClose';
 
-
 // ── D1 hero (Concept A, decided 2026-09-29) — board, verbatim ─────────────
 // "+$343.59 · +2.86% season gain · +$121.26 today"
 export const HERO_SEASON_GAIN_LABEL = 'season gain'; // board
@@ -33,13 +32,16 @@ export const HERO_SINCE_CLOSE_LABEL = sinceCloseLabel;
  * label names the LINE's value (zero), not a computed figure. */
 export const CHART_ZERO_LABEL = '$0'; // board
 export const STANDINGS_CARD_TITLE = 'Standings'; // board
-/** The season strip's title and tile labels (Giorgio, approved as written, 2026-11-03). */
-export const YOUR_SEASON_TITLE = 'Your season'; // giorgio
+/** The season strip's tile labels (Giorgio, approved as written, 2026-11-03). The strip has no title (2026-12-12). */
 export function seasonTileWeekLabel(week: number): string {
   return `Wk ${week}`; // giorgio
 }
 /** The bye tile's word (the chart's old glyph string; "Bye" in League › Schedule too). */
 export const SEASON_TILE_BYE = 'Bye';
+/** This week's tile says the week's state (Home without the small lines, 2026-12-12). "Closed" replaces the card's "Market closed"
+ * chip; "Scoring" is the card's chip without its dots. "Live" is LIVE_CHIP. */
+export const SEASON_TILE_CLOSED = 'Closed'; // giorgio (2026-12-12)
+export const SEASON_TILE_SCORING = 'Scoring'; // giorgio (2026-12-12)
 /** A past week with no score yet is a dash, never a W or an L. */
 export const SEASON_TILE_UNSCORED = '–';
 /** `throughWeek` is the already-resolved "last completed week" (week - 1
@@ -72,17 +74,15 @@ export function standingsThroughWeek(phase: PhaseResult): number {
 }
 
 // ── This-week card (state 1/2/3/4) — board, verbatim ───────────────────────
-export const THIS_WEEK_TAG = 'This week'; // board
 /** The live chip reads just "Live" with the dot (a calm Home, 2026-10-12; first ruled
  * for playoff weeks as B7, 2026-09-30): the week (or round) is already in the hero's
  * meta and the card's tag, so "Week 6 · Live" said it a second time. */
 export const LIVE_CHIP = 'Live'; // board
 export const YOU_LABEL = 'You'; // board
+/** The other side of a playoff week whose opponent isn't set yet (the bracket's own words). */
+export const TO_BE_DECIDED = 'To be decided'; // the app's words (BracketView), 2026-12-12
 export function vsOpponentLabel(oppName: string): string {
   return `vs ${oppName}`; // board
-}
-export function leadLabel(ahead: boolean): string {
-  return ahead ? 'You lead by' : 'You trail by'; // board
 }
 /** "Mon 9:30 AM PT": an instant's weekday and time in the phone's zone, labelled (lib/time/localTime.ts). Null when unreadable. */
 function weekdayTime(iso: string, zone: string): string | null {
@@ -98,7 +98,6 @@ export function endsAtLabel(weekEndIso: string, zone: string): string {
 }
 
 // ── State 2: market closed — board, verbatim ────────────────────────────────
-export const MARKET_CLOSED_CHIP = 'Market closed'; // board
 /** "at Thursday's close" from the last closed session's close instant, in
  * ET. It is the tail of the lead line ("You lead by $X at Thursday's
  * close"), never a standalone label, so it carries no leading ellipsis
@@ -121,20 +120,7 @@ export function marketResumesAt(resumesAtIso: string | null, zone: string): stri
 export const SCORING_CHIP = 'Scoring…'; // board
 export const SCORING_MESSAGE = "Results post a few minutes after Friday's close."; // board
 
-/** The week card's line where it shows no score: the caller's; none at all for null; the Friday message only when none was given. */
-export function cardMessage(given: string | null | undefined): string | null {
-  return given === undefined ? SCORING_MESSAGE : given;
-}
-
-/** Whether the week card draws its body. A card that shows no score (`bare`: scoring or before the season) holds only the line above;
- * with none, the empty body would still cost the card's gap, so it ends 28 pt under the header instead of its own 16. A card with
- * scores always has its tug bar or footer row. */
-export function cardBodyShown(card: { bare: boolean; message: string | null }): boolean {
-  return !card.bare || card.message !== null;
-}
-
 // ── State 4: week final, scored — NOT on the board. new-flagged. ───────────
-export const SCORED_CHIP = 'Final'; // giorgio (approved 2026-10-04)
 export function scoredResultLine(result: WeekResult, week: number, opponentName?: string): string {
   // spec: "You win Week 6" / "{opponent} wins Week 6" — board copy pattern
   // (onboarding card 3), reused verbatim; the subject swap was approved by Giorgio 2026-10-04.
@@ -160,12 +146,14 @@ export function nextWeekStartsLabel(week: number, when: string | null, zone: str
 // Rule 12 (the sweep, "Swept the same way"): "No leader yet." is cut (0 to 0 says it); the time stays.
 /** "Scoring starts Sun 6:00 PM PT." (Giorgio, 2026-12-05, "A"): week 1's first opening as the server gives it, in the phone's
  * zone. Null when it cannot be read: the line is then not drawn. */
+/** The same instant alone, for the foot of the week card ("Mon 2:30 PM GMT"). Null when unreadable: the card shows the names. */
+export function weekOpensTime(opensAt: string | null, zone: string): string | null {
+  return opensAt ? weekdayTime(opensAt, zone) : null;
+}
 export function scoringStartsLine(opensAt: string | null, zone: string): string | null {
   const when = opensAt ? weekdayTime(opensAt, zone) : null;
   return when ? `Scoring starts ${when}.` : null;
 }
-export const PRE_SEASON_TAG = 'Week 1'; // board
-export const PRE_SEASON_CHIP = 'Pre-season'; // board
 /** "Season starts Mon 6:30 AM PT" (board, in the phone's zone) from the REAL market-open
  * instant -- `startsAtIso` must already be resolved (buildHomeViewModel's
  * B3 fix), never schedule.ts's nominal leagueStartDate directly, or this
@@ -177,16 +165,16 @@ export function preSeasonStartsLabel(startsAtIso: string | null, zone: string): 
   return `Season starts ${formatted}`; // board
 }
 
-
 // ── States 6/7: pre-draft / drafting — board, verbatim where noted ─────────
 // CORRECTION (Design Lead, 2026-09-30, B4): "Before the draft"/"Draft in
 // progress" are the BOARD'S OWN FIGURE CAPTIONS (docs/design/screens/
 // inventory-board.jsx's <Fit caption="...">), not on-screen copy -- an
 // earlier pass here wrongly accepted them as such. The real on-screen
 // copy is the card's tag + chip pair, below.
-export const PRE_DRAFT_TAG = 'Draft'; // board
-export const DRAFTING_TAG = 'Draft is live'; // board
-export const DRAFTING_CHIP = 'Drafting'; // board
+/** "Draft Mon, Dec 14 · 5:40 PM GMT": the date says what it is, since the card has no tag (2026-12-12). */
+export function draftDateLine(when: string): string {
+  return `Draft ${when}`; // giorgio
+}
 export const BUILD_YOUR_QUEUE = 'Build your queue'; // board
 export const YOURE_ON_THE_CLOCK = "You're on the clock"; // board
 // ── Members / invite / note cards (board, B4) ───────────────────────────────
@@ -204,16 +192,25 @@ export function membersNeededCaption(count: number, needed: number): string {
   return `${count} joined · ${needed} needed to draft`; // board
 }
 export const INVITE_CODE_LABEL = 'Invite code'; // board
-// ── OrderWaiting (board, B4) ─────────────────────────────────────────────
-export const DRAFT_ORDER_WAITING_TAG = 'Draft order · waiting'; // board
-/** "3 of 4 managers" (board) -- the OrderWaiting progress bar's own caption. */
+/** The one line left while managers are missing (2026-12-12). */
+export function neededToDraftLine(min: number): string {
+  return `${min} needed to draft`; // giorgio
+}
+/** "3 of 4 managers" (board): the League tab's order card. */
 export function managersProgressCaption(count: number, min: number): string {
   return `${count} of ${min} managers`; // board
 }
+/** The pick clock alone, "0:34": the big figure on your turn. */
+export function pickClockText(secondsLeft: number): string {
+  return `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
+}
+/** Spoken only on Home since 2026-12-12. */
 export function onTheClockLine(round: number, pick: number, secondsLeft: number): string {
-  const m = Math.floor(secondsLeft / 60);
-  const s = secondsLeft % 60;
-  return `Round ${round} · Pick ${pick} · ${m}:${String(s).padStart(2, '0')} left`; // board
+  return `Round ${round} · Pick ${pick} · ${pickClockText(secondsLeft)} left`; // board
+}
+/** The one headline while you wait (Giorgio, 2026-12-12). */
+export function upNextHeadline(picksAway: number): string {
+  return `You're up in ${picksAway} ${picksAway === 1 ? 'pick' : 'picks'}`; // giorgio
 }
 /** "Round 2 of 6 · Pick 11 · you're up in 3 picks" (Design Lead, UX rule 10: the round says "of" the total). */
 export function upNextLine(round: number, rounds: number, pick: number, picksAway: number): string {
@@ -233,11 +230,6 @@ export function roundSlotLabel(round: number): string {
 
 // ── State 9: bye week — NOT on the board. new-flagged. ──────────────────────
 export const BYE_MESSAGE = 'No matchup this week'; // giorgio
-/** Same formatting/null-handling as {@link nextWeekStartsLabel} — a bye's
- * `nextStart` is null whenever there's no schedule row after it yet. */
-export function byeNextWeekLabel(week: number, when: string | null, zone: string): string {
-  return nextWeekStartsLabel(week, when, zone); // giorgio (same pattern as scored -> next)
-}
 
 // ── State 10: playoffs — NOT on the board. new-flagged. ─────────────────────
 export function byeToRoundLabel(round: string | null): string {
@@ -253,7 +245,6 @@ export function eliminatedLabel(round: string | null): string {
   if (round === 'Wild card') return 'Out in the Wild card round'; // giorgio
   return `Out in the ${round}`; // giorgio
 }
-export const SEE_THE_BRACKET = 'See the bracket'; // giorgio
 export const MISSED_PLAYOFFS_MESSAGE = 'Missed the playoffs'; // giorgio
 /** A current-week playoff row with no opponent yet — the previous round
  * hasn't posted its results (Design Lead ruling, 2026-09-30). NEW COPY,
@@ -266,26 +257,8 @@ export function playoffPendingLine(previousRound: string | null): string {
 // by the Orchestrator (2026-09-29); render only fields get_season_result
 // actually returns. ───────────────────────────────────────────────────────
 export const SEASON_COMPLETE_TITLE = 'Season complete'; // board
-export function playoffTileLine(
-  result: 'champion' | 'runner_up' | 'eliminated' | 'missed' | null,
-  exitRoundLabel: string | null,
-): string | null {
-  switch (result) {
-    case 'champion': return 'won the Final';
-    case 'runner_up': return 'lost in the Final';
-    case 'eliminated': return exitRoundLabel ? `lost in the ${exitRoundLabel}` : null;
-    case 'missed': return 'missed the playoffs';
-    default: return null; // unknown (standings_only, or absent) — hide the tile, never guess
-  }
-}
-export const REGULAR_SEASON_TILE_TITLE = 'Regular season'; // giorgio
-export const PLAYOFFS_TILE_TITLE = 'Playoffs'; // giorgio
-export const BEST_WEEK_TILE_TITLE = 'Best week'; // giorgio
-export const SEASON_GAIN_TILE_TITLE = 'Season gain'; // board, reused
-
 // ── B6 (Design Lead, 2026-09-30): the board's HomeComplete, on real
-// get_season_result data (#77 merged) -- a trophy medallion, champion/
-// non-champion headline, four tiles, and two buttons. ──────────────────────
+// get_season_result data (#77 merged): the champion or place headline. ──────
 export const CHAMPION_LABEL = 'Champion'; // board
 export function wonLeagueLine(leagueName: string): string {
   return `You won ${leagueName}`; // giorgio (approved 2026-10-04)
@@ -303,42 +276,6 @@ export function nonChampionLine(leagueName: string, record: string): string {
  * NEW COPY, flagged -- no board reference for this case. */
 export function championAnnounceLine(leagueName: string): string {
   return `Won ${leagueName}`; // giorgio
-}
-/** "1st of 6" (S6, Design Lead ruling, 2026-09-30: ordinals, never "1 of 6"). */
-export function regularSeasonTileLine(rank: number, standingsCount: number, record: string): string {
-  return `${ordinal(rank)} of ${standingsCount} · ${record}`; // board
-}
-/** "2–0 · won the Final" -- `resultLine` is playoffTileLine's own suffix;
- * the record prefix is dropped (never "undefined–undefined") when the RPC
- * didn't supply playoff_wins/playoff_losses (detail_scope='standings_only'). */
-export function playoffRecordLine(wins: number | null, losses: number | null, resultLine: string): string {
-  return wins != null && losses != null ? `${wins}–${losses} · ${resultLine}` : resultLine; // board
-}
-/** "Week 11 · +$412.08" -- board's Best week tile is one line, not two. */
-export function bestWeekLine(week: number): string {
-  return `Week ${week}`; // board (paired with a separate Money element for the gain)
-}
-
-/** Orchestrator ruling (2026-09-30): the two tiles that DON'T need
- * get_season_result (Season gain, Regular season) must show the SAME
- * number and the SAME label whether or not that RPC succeeded -- the
- * "honest minimum" fallback is real data from get_home_summary, not a
- * degraded guess. Computed by ONE function, used by both
- * SeasonCompleteCard render paths, so the two can't drift apart: there is
- * no second formula to keep in sync. */
-export interface CoreCompleteTiles {
-  seasonGainTitle: string;
-  seasonGain: number;
-  regularSeasonTitle: string;
-  regularSeasonLine: string;
-}
-export function coreCompleteTiles(seasonGain: number, finalRank: number, standingsCount: number, record: string): CoreCompleteTiles {
-  return {
-    seasonGainTitle: SEASON_GAIN_TILE_TITLE,
-    seasonGain,
-    regularSeasonTitle: REGULAR_SEASON_TILE_TITLE,
-    regularSeasonLine: regularSeasonTileLine(finalRank, standingsCount, record),
-  };
 }
 export const SEE_FINAL_STANDINGS = 'See the final standings'; // board
 export const START_NEXT_SEASON = 'Start next season'; // board
@@ -417,9 +354,12 @@ export function heroAccessibilityLabel(
   caption: string | null,
   /** The longer hours' second figure ("+$8.40"), spoken after today's. */
   sinceText: string | null = null,
+  /** Rank, record and week: no longer drawn over the value (2026-12-12), still said. */
+  meta: string | null = null,
 ): string {
   const parts = [
     `Your team, ${valueText}.`,
+    ...(meta ? [`${meta}.`] : []),
     `${gainSpoken} ${HERO_SEASON_GAIN_LABEL}.`,
   ];
   if (todayText) parts.push(`${todayText} ${HERO_TODAY_LABEL}.`);

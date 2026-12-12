@@ -92,10 +92,7 @@ Deno.test('the copy itself is unchanged: the plain strings still carry a plain s
 // League's "Through Week N" column head) have numberOfLines={1} and cannot break, so they are not listed (a no-break
 // space there only moved the last digit by a fraction of a pixel: 329 px at AX5).
 const RENDER_SITES: Record<string, RegExp[]> = {
-  'components/home/StandingsCard.tsx': [/\{keepWeek\(standingsThroughWeekCaption\(throughWeek\)\)\}/],
-  'components/home/ThisWeekCard.tsx': [/resultLine != null \? keepWeek\(resultLine\)/, /\{keepTime\(keepWeek\(rightLabel\)\)\}/],
   'components/game/DraftComplete.tsx': [/finished \? keepTime\(keepWeek\(weekLine\)\)/, /label=\{keepWeek\(bye \? SEE_WEEK_ONE_MATCHUPS : SEE_WEEK_ONE_MATCHUP\)\}/],
-  'components/home/SeasonCompleteCard.tsx': [/\{keepWeek\(bestWeekLine\(result\.best_week_number\)\)\} · /],
   'components/game/BracketView.tsx': [/keepWeek\(`\$\{round\.label\} · playoff week \$\{round\.round\}`\)/],
 };
 
@@ -107,11 +104,6 @@ for (const [path, patterns] of Object.entries(RENDER_SITES)) {
     for (const p of patterns) assert(p.test(src), `${path}: ${p}`);
   });
 }
-
-Deno.test('Home Standings header: VoiceOver still reads the plain caption', () => {
-  const src = SOURCES['components/home/StandingsCard.tsx'];
-  assert(/accessibilityLabel=\{throughWeekShown\(throughWeek\) \? `\$\{STANDINGS_CARD_TITLE\}, \$\{standingsThroughWeekCaption\(throughWeek\)\}`/.test(src));
-});
 
 Deno.test('League\'s column head is one line (numberOfLines={1}), so it is left alone: no keepWeek, no pixel change', () => {
   const src = SOURCES['components/game/StandingsTable.tsx'];

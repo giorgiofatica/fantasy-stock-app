@@ -18,9 +18,11 @@ export interface HomeRenewalAskProps {
   successorId: string;
   isCommissioner: boolean;
   commissionerName: string;
+  /** Home's: the question alone (the League tab keeps its tag until its own board). */
+  lean?: boolean;
 }
 
-export function HomeRenewalAsk({ successorId, isCommissioner, commissionerName }: HomeRenewalAskProps) {
+export function HomeRenewalAsk({ successorId, isCommissioner, commissionerName, lean }: HomeRenewalAskProps) {
   const [key, setKey] = useState(0);
   const { refresh, setActiveLeagueId } = useLeagueContext();
   const st = useRenewalRoster(isCommissioner ? null : successorId, isCommissioner ? null : RENEWAL_FIXTURE_CALLER, key);
@@ -38,6 +40,7 @@ export function HomeRenewalAsk({ successorId, isCommissioner, commissionerName }
   };
   return (
     <RenewalAsk
+      lean={lean}
       leagueId={successorId}
       commissionerName={commissionerName}
       answered={st.roster ? renewalAskAnswer(st.roster) : null}

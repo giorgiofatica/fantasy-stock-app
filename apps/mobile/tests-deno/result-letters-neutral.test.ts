@@ -49,7 +49,8 @@ Deno.test('Home "Your season": the letter stays bold (score.lg, extra bold)', ()
 
 Deno.test('Home "Your season": the score keeps its sign colour', () => {
   const played = between(SOURCES[SEASON], "case 'played':", "case 'unscored':");
-  assert(played.includes('color={colors[toneOf(tile.gain)]}'));
+  assert(played.includes('bottom = score(tile.gain);'));
+  assert(SOURCES[SEASON].includes('color={colors[toneOf(gain)]}'));
 });
 
 Deno.test('Matchup "i" popup: the W beside the winner is bold in the normal text ink; the figures keep their sign', () => {

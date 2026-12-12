@@ -19,7 +19,7 @@ import { standardWeekSessions } from '../lib/time/marketWeek.ts';
 import { GIANLUIGI_HOLDINGS, ROBERTO_HOLDINGS, fixtureQty } from '../lib/home/homeFixtureData.ts';
 import { estimateMoneyWidth, fitScale } from '../components/sp/logic/fitScale.ts';
 import { buildLine } from '../components/sp/logic/lineChart.ts';
-import { estimateNameWidth, NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, nameBesideAvatar, rosterHalfLabel, rosterHalfParts, stackedNameCap } from '../components/sp/logic/gameNight.ts';
+import { estimateNameWidth, NAME_MIN_SCALE, NAME_MIN_SCALE_COMPACT, rosterHalfLabel, rosterHalfParts, stackedNameCap } from '../components/sp/logic/gameNight.ts';
 import { COPY } from '../lib/game/gameCopy.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -165,10 +165,8 @@ Deno.test('a 1-point season line: the dot at the RIGHT end (now), the scale cent
 });
 
 Deno.test('names: on their own line under crest and score, shrunk to 11pt, never "…"; only a 20-capital name splits in two even lines', () => {
-  // The pure helpers other cards still use (Home's This week).
+  // The floors the shrink-to-fit names across the app share.
   assertEquals(NAME_MIN_SCALE, 0.75);
-  assert(nameBesideAvatar('Gianluigi B.', 83, 15));
-  assert(!nameBesideAvatar('Alessandro Mart.', 83, 15), 'a 16-character name does not fit beside an avatar');
   assert(estimateNameWidth('MW', 15) > estimateNameWidth('il', 15));
   assert(15 * NAME_MIN_SCALE >= 11 && 13 * NAME_MIN_SCALE_COMPACT >= 11, 'names never shrink under the 11pt floor');
   // The Scoreboard (#call-score-sides-c): name row under the crest and total, across the half, on its outer edge.
@@ -181,7 +179,7 @@ Deno.test('names: on their own line under crest and score, shrunk to 11pt, never
   assert(sb.includes('const NAME_MAX_SCALE = 1.3;'));
   const old = sb.includes('nameBesideAvatar') || sb.includes('scoreboardNameCap') || sb.includes('whoStacked');
   assert(!old, 'no beside / stacked name layouts any more');
-  // stackedNameCap is still Home's This week's (its name stacks under the avatar there).
+  // stackedNameCap is still the League table's (lib/game/leagueView).
   // A seven-figure total on a 17e half (~143pt inside) at XL: shrunk, so the name stays ≤ it.
   const big = stackedNameCap({ totalText: '+$1,233,153.00', totalPt: 32 * 1.2, innerWidth: 143, namePt: 15 });
   const natural = (11 * 0.72 + 3 * 0.3) * 32 * 1.2; // 11 figures/signs, 3 separators

@@ -13,30 +13,27 @@ const HOME_FILES = ['app/(tabs)/index.tsx', ...Object.keys(SOURCES).filter((p) =
 
 Deno.test('shading B on This week: YOUR half is youTint in every state; the opponent half has no fill', () => {
   const card = code(SOURCES['components/home/ThisWeekCard.tsx']);
-  // Your half: unconditional — not keyed on who leads.
-  assert(card.includes('<View testID="this-week-you" style={[styles.half, styles.halfYou, { backgroundColor: colors.youTint }]}>'));
-  // Theirs: position (the right half), never a fill.
-  assert(card.includes('<View style={[styles.half, styles.halfOpp]}>'));
-  // No leader-following shade anywhere on the card (Giorgio: "Not whoever's winning").
-  assert(!/leader\s*===?\s*'you'\s*\?\s*\{?\s*backgroundColor/.test(card));
-  assert(!card.includes('leadWash') && !card.includes('colors.lit'));
-  // The scores are plain text (zero in grey), never coloured by side or by leader.
-  assert(card.includes("preSeason || scoreTone(gain, side) === 'zero' ? colors.zero : colors.text"));
+  // The halves are Matchup's; the card is always your game (`mine` defaults to true).
+  assert(card.includes('<Scoreboard') && !card.includes('mine='));
+  assert(!card.includes('youTint') && !card.includes('colors.lit'), 'no shade of the card\'s own');
+  const board = code(SOURCES['components/sp/gn/Scoreboard.tsx']);
+  assert(board.includes('you ? { backgroundColor: colors.youTint } : null,'));
+  assert(!/leader\s*===?\s*'you'\s*\?\s*\{?\s*backgroundColor/.test(board), 'not whoever is winning');
 });
 
-Deno.test('This week: your avatar ringed in `you`, theirs the slate `opp` in the same footprint', () => {
+Deno.test('This week: your crest ringed in `you` (your initials, under "You"), theirs the slate `opp` in the same footprint', () => {
   const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  assert(card.includes('<Avatar name={youName} crest={youCrestId} size={AVATAR} tone="you" ring />'));
-  assert(card.includes('<Avatar name={opponentName} crest={opponentCrestId} size={AVATAR} tone="opp" />'));
-  assert(card.includes('padding: AVATAR_RING + AVATAR_RING_GAP,'));
-  assertEquals(SOURCES['components/home/ThisWeekCard.tsx'].includes('const TUG_HEIGHT = 6;'), true);
+  assert(card.includes('you={{ name: YOU_LABEL, avatarName: youName, crestId: youCrestId, gain: you.gain }}'));
+  const board = SOURCES['components/sp/gn/Scoreboard.tsx'];
+  assert(board.includes('<Avatar name={crestName} uri={team.avatarUri} crest={team.crestId} size={crest} tone="you" ring />'));
+  assert(board.includes('<Avatar name={crestName} uri={team.avatarUri} crest={team.crestId} size={crest} tone="opp" />'));
+  assert(board.includes('padding: AVATAR_RING + AVATAR_RING_GAP,'));
+  assert(card.includes('const TUG_HEIGHT = 6;'));
 });
 
-Deno.test('chips are the §9C Chip: live = accentTint + liveText with the dot; others inset + text', () => {
-  // PreDraftCard's "Postponed" chip is cut (rule 12, the sweep row 6), so it is not in this list any more.
-  for (const f of ['components/home/ThisWeekCard.tsx', 'components/home/DraftingCard.tsx']) {
-    assert(SOURCES[f].includes('chipLook('), f);
-    assert(!/styles\.chip, \{ backgroundColor: colors\.inset \}/.test(SOURCES[f]), `${f}: a hand-coloured chip`);
+Deno.test('no state chip on Home\'s week or draft cards (2026-12-12: the card and the tiles say the state)', () => {
+  for (const f of ['components/home/ThisWeekCard.tsx', 'components/home/DraftingCard.tsx', 'components/home/PreDraftCard.tsx']) {
+    assert(!SOURCES[f].includes('chipLook(') && !SOURCES[f].includes('styles.chip'), f);
   }
 });
 
@@ -47,7 +44,6 @@ Deno.test('every fill reads its own ink (§9C rule 4): your fills are `you` + `o
   assert(!grid.includes('colors.youText, borderColor') && !grid.includes('color: colors.surface'));
   const pre = SOURCES['components/home/PreDraftCard.tsx'];
   assert(pre.includes("<Avatar name={m.displayName} crest={m.crestId} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />"));
-  assert(pre.includes('i < memberCount ? colors.you : colors.track'));
 });
 
 Deno.test('Home uses tokens only: no colour literals, no text-transform style, no 999 or 14 radius literals', () => {
