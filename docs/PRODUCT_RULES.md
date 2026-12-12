@@ -896,9 +896,16 @@ building anything, and don't reopen a rule without him.
   - **On the board, not said to him in words:**
     - The pre-season card reverses his "A" of 2026-12-05, the line "Scoring starts Sun
       6:00 PM PT." The board's note says so.
-    - Home no longer says when the running week ends or resumes ("Ends Fri 9:00 PM GMT"),
-      nor, in words, who leads and by how much. The two totals and the bar show the lead;
-      the week's end is on no part of Home.
+    - Home no longer says when the running week ends or when trading resumes ("Ends Fri
+      9:00 PM GMT", "Resumes Thu 2:30 PM GMT"), nor, in words, who leads and by how much.
+      The two totals and the bar show the lead; the week's end is on no part of Home.
+      **Told to him after his yes** (the Orchestrator's account, the same day): Home also
+      stops saying when the week ends or trading resumes; the "i" on Matchup still gives
+      the week's hours.
+    - A fact, checked in the app's code on main: no screen prints when the running week
+      ends except Home's card. Matchup does not. The week's hours are on the first page
+      of Matchup's "i" ("Your week runs Mon … to Fri …"), and nowhere else once this is
+      built.
   - **What it reverses,** each marked at its own entry: the "Your season" heading and its
     tap to League › Schedule (2026-11-03); "this week's tile never repeats This week's
     score" (2026-11-03), which now holds only until the week is scored; the Standings
