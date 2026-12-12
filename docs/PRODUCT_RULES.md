@@ -949,9 +949,10 @@ building anything, and don't reopen a rule without him.
     week's banner that "stays blue" (2026-11-20, pick 1). The blue moves to his W. "W, L
     and T are neutral everywhere" (2026-11-20, "A") stands: no letter is coloured by the
     result.
-  - **Not drawn, so not covered:** a bye, before the season, a week being scored, the
-    playoff lines ("advances as the higher seed" is one of the four kept lines; the
-    board's other playoff words are not), and a stock with no price.
+  - **Not drawn, so not covered:** a bye, before the season, a week being scored, "the
+    playoff lines", and a stock with no price. The board's note does not say which
+    playoff lines it means, and two of the four kept lines are playoff lines ("… advances
+    as the higher seed"). The Design Lead is asked which words are left out.
   - For the build, the Design Lead's notes, not his words: the W or L comes from the
     week's recorded result, never from comparing the two totals; VoiceOver still says who
     won and by how much; the once-only reveal of a finished week plays on the badges; a
