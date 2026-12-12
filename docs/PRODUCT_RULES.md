@@ -1003,10 +1003,19 @@ building anything, and don't reopen a rule without him.
     week's banner that "stays blue" (2026-11-20, pick 1). The blue moves to his W. "W, L
     and T are neutral everywhere" (2026-11-20, "A") stands: no letter is coloured by the
     result.
-  - **Not drawn, so not covered:** a bye, before the season, a week being scored, "the
-    playoff lines", and a stock with no price. The board's note does not say which
-    playoff lines it means, and two of the four kept lines are playoff lines ("… advances
-    as the higher seed"). The Design Lead is asked which words are left out.
+  - **Not drawn, so not covered:** a bye, before the season, a week being scored, a stock
+    with no price, and what My matchup shows when there is no playoff game to draw.
+    - The Design Lead's answer to the Planner's question (2026-12-12, the board's note
+      corrected at `5132828e`): a playoff game that is live or finished follows this
+      board, and all four kept lines stay, the two playoff ones included ("… advances as
+      the higher seed").
+    - Left out, and on the board `#call-lean-matchup-more`, which he has not answered:
+      "Your opponent is set when the {round} results post.", "Bye to the {round}" and "Bye
+      this round", "Out in the {round}", "Out in the Wild card round" and "Out of the
+      playoffs", and "You didn't make the playoffs."
+  - **The "i" in Matchup's header stays, and so does its first page** (the Design Lead's
+    build note, the same commit). Once the new Home is built, that page is the only place
+    in the app that prints the week's hours.
   - For the build, the Design Lead's notes, not his words: the W or L comes from the
     week's recorded result, never from comparing the two totals; VoiceOver still says who
     won and by how much; the once-only reveal of a finished week plays on the badges; a
