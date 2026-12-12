@@ -208,7 +208,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
-  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back.)*
+  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.**)*
 - [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
 - [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.

@@ -33,6 +33,8 @@ Entries begin with the Recorder's first pass.
 - Step 24 passed on his word (rust "+" buttons, a "Claim" button); the closed-market line was not read back.
 - Step 25 passed from his recording: a claim placed (buy INFY, drop TEM, fills Monday). Step 27 partly seen, unticked until three claims are in.
 - Opened from the recording: the drop list shows no value (he ruled it must), a waiver card that arrives late and pushes the list, and whether the first-time slide stays (STATUS items 65 to 67). Nothing built.
+- Decided: "yes remove it, and yes to home": the one-time claims slide goes, and the cleaned-up Home is approved. Neither built.
+- Also open from the recording: grey blocks and a jump when "+" opens the claim sheet, and long company names (STATUS items 68, 69).
 - Next: step 26. Steps 17 and 23 are open.
 
 ## 2026-12-11
