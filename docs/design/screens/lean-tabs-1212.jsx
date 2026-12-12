@@ -1,7 +1,9 @@
 // ══════════════ #call-lean-league, #call-lean-portfolio, #call-lean-stocks (2026-12-12) ══════════════
 // The last three tabs of the finished screens (#call-lean-screens has his words; the default is "cut").
 //
-// BUILD, League (when he says yes):
+// APPROVED: League (Giorgio, 2026-12-12, "yes to league") and Portfolio (the same day, "yes"). Stocks is still open.
+//
+// BUILD, League:
 // - StandingsTable.tsx: the whole column head goes ("#", "Through Week N", "W–L", "SEASON GAIN"); the rows start under the tabs.
 //   "Through Week N" was also one week behind on a scored week (leagueThroughWeek); the cut removes the bug here. VoiceOver keeps
 //   "record" and "season gain" on each row.
@@ -220,21 +222,21 @@
       {CHECKS ? <div className="b-concepts">{[fig(`${key}g`, 'Check grey', <Screen {...props} clean grey label="grey" />), fig(`${key}d`, 'Check dark', <Screen {...props} clean t="dark" label="dark" />)]}</div> : null}
     </React.Fragment>
   );
-  const Call = ({ id, tab, job, children }) => (
+  const Call = ({ id, tab, job, children, decided }) => (
     <section className="b-sec" id={id} aria-labelledby={`${id}-h`}>
       <header className="b-sec__head"><span className="b-sec__n b-sec__n--code">{tab}</span><div><h2 id={`${id}-h`}>Your call: {tab} without the small lines</h2><p className="b-job">{job}</p></div></header>
       {children}
-      <p style={{ marginTop: 18 }}><b>Answer with:</b> yes, or name what to change.</p>
+      <p style={{ marginTop: 18 }}>{decided ? <><b>Decided (2026-12-12):</b> {decided} Build follows the BUILD block in lean-tabs-1212.jsx.</> : <><b>Answer with:</b> yes, or name what to change.</>}</p>
     </section>
   );
-  window.KSLeanLeague = () => (
-    <Call id="call-lean-league" tab="League" job="The column labels, “Through Week 3” and the playoffs line are gone.">
+  window.KSLeanLeagueArchived = () => (
+    <Call decided="“yes to league”." id="call-lean-league" tab="League" job="The column labels, “Through Week 3” and the playoffs line are gone.">
       {pair('st', 'Standings', { at: 'standings', time: '11:31' }, [['None', 'place, crest, name, record and season gain, the same as on Home.']])}
       {pair('sc', 'Schedule, scrolled down', { at: 'schedule', time: '4:38', top: 170 }, [['“W4”, “Live”', 'which week it is, and which one is being played now.'], ['Not kept: the playoffs line', 'the number of playoff teams is in League settings.']])}
     </Call>
   );
-  window.KSLeanPortfolio = () => (
-    <Call id="call-lean-portfolio" tab="Portfolio" job="The labels over the value and over the list are gone.">
+  window.KSLeanPortfolioArchived = () => (
+    <Call decided="“yes”." id="call-lean-portfolio" tab="Portfolio" job="The labels over the value and over the list are gone.">
       {pair('pf', 'Portfolio', { at: 'portfolio', time: '10:12' }, [
         ['“today”, “since the draft”', 'two amounts, one over the other; the words tell them apart.'],
         ['Company and shares', 'how much of each stock you own.'],

@@ -396,8 +396,6 @@
   // memory and reloads blank (Giorgio's report, 2026-11-11). An entry with no component falls
   // back to mounting the whole calls block.
   const OPEN = [
-    ['call-lean-league', 'League without the small lines', () => window.KSLeanLeague],
-    ['call-lean-portfolio', 'Portfolio without the small lines', () => window.KSLeanPortfolio],
     ['call-lean-stocks', 'Stocks without the small lines', () => window.KSLeanStocks],
     ['call-lean-matchup-more', 'The rest of Matchup, the same way', () => window.KSLeanMatchupMore],
     ['call-lean-home-last', 'Home around the draft and the next season', () => window.KSLeanHomeLast],
@@ -413,6 +411,8 @@
   // ── The Archive: every decided call, newest first, stamped. A call moves here the moment
   // its decision is recorded in PRODUCT_RULES. `render` resolves to the section's component. ──
   const ARCHIVE = [
+    { id: 'call-lean-portfolio', title: 'Portfolio without the small lines', decision: '"yes": the label over the value, "$X per slot at the draft", the Holdings title and "Value · today" go; "N of M slots invested" shows only while a slot is open. Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanPortfolioArchived },
+    { id: 'call-lean-league', title: 'League without the small lines', decision: '"yes to league": the standings column labels and "Through Week N" go; Schedule loses the playoffs line, "vs" and "Next". Build follows the BUILD block in lean-tabs-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanLeagueArchived },
     { id: 'call-lean-home-more', title: 'The rest of Home, the same way', decision: '"yes to the rest of home": before and during the draft, scoring, a missing price, a week off, opponent not known, out of or missed the playoffs, season over. On a week off and after a playoff loss the card goes and the week tile says it. Build follows the BUILD block in lean-home-more-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanHomeMoreArchived },
     { id: 'call-lean-matchup', title: 'Matchup without the small lines', decision: '"i liked the cleaned up version presented": a finished game shows W or L by each name; the winner band and every "leads by" and "won by" line go; the four tiebreak lines stay. Build follows the BUILD block in lean-matchup-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanMatchupArchived },
     { id: 'call-lean-screens', title: 'Home without the small lines', decision: '"yes to home": no meta line, card header, card lines or section titles; this week\'s tile says the state, the result or the round; before the season the start time stands on the week card. Build follows the BUILD block in lean-screens-1212.jsx.', date: '2026-12-12', rec: 'PRODUCT_RULES (the Planner)', render: () => window.KSLeanScreensArchived },
@@ -676,8 +676,6 @@
           {window.KSNumberFit ? <window.KSNumberFit /> : null}
           {window.KSScoreSides ? <window.KSScoreSides /> : null}
           {window.KSScoreSidesC ? <window.KSScoreSidesC /> : null}
-          {window.KSLeanLeague ? <window.KSLeanLeague /> : null}
-          {window.KSLeanPortfolio ? <window.KSLeanPortfolio /> : null}
           {window.KSLeanStocks ? <window.KSLeanStocks /> : null}
           {window.KSLeanMatchupMore ? <window.KSLeanMatchupMore /> : null}
           {window.KSLeanHomeLast ? <window.KSLeanHomeLast /> : null}

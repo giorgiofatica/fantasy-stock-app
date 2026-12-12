@@ -205,11 +205,16 @@ asks, even with unsaved changes, so a discard question there is the finding.
   History; XL (names wrap onto two lines, the open P2).
 - **Check:** each manager row a `surface` tile 6pt apart, your row `youTint` + the 1.5pt
   ring, bold name, no "(you)"; movement as drawn chevrons + number; season gain coloured by
-  sign; no grid lines.
+  sign; no grid lines. **From 2026-12-12** (Giorgio, "yes to league", `#call-lean-league`): no
+  column labels and no "Through Week N" over the standings; in Schedule no "vs", no "Next" and no
+  playoffs line. VoiceOver still says "record" and "season gain" on each row.
 
 ### Portfolio, the stock sheet, Buy a stock
 - **States:** live, closed, cash from a sale, after a buy; the chart and range pills **only if
   Giorgio approves them** (open question); search with owned / available / no free slot rows.
+- **Check, from 2026-12-12** (Giorgio, "yes", `#call-lean-portfolio`): no label over the value, no
+  "$X per slot at the draft", no Holdings title, no "Value · today"; "N of M slots invested" only
+  while a slot is open; the period words of the two gain lines and the Alpaca credit stay.
 - **Check:** the page is `moneyBg`; the value in `money` (Medium 500); no sparklines; the
   sector/slot pill on rows; the Alpaca credit on every price surface; the card opens from
   every row.
