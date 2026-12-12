@@ -1048,6 +1048,26 @@ building anything, and don't reopen a rule without him.
   - For the build, the Design Lead's notes, not his words: VoiceOver keeps "record" and
     "season gain" on each standings row; and "Through Week N" was one week behind on a
     scored week, a fault the cut removes here.
+- **Portfolio without the small lines** (2026-12-12; typed in the Orchestrator's chat and
+  relayed to the Planner; a one-word answer, so it could not be found in that chat's
+  transcript by search, though the question was). Asked "Portfolio without the small lines.
+  Yes, or what should change?" on the Design Lead's board `#call-lean-portfolio`
+  (`design/lean-screens-1212`), he answered: "yes"
+  - **Gone:** the label over the value ("Portfolio value · includes cash"); "$1,000 per
+    slot at the draft"; the "Holdings" heading and its "Value · today" label.
+  - **"5 of 6 slots invested" shows only while a slot is empty.** With every slot filled
+    it is not drawn.
+  - **Kept:** the two gain lines with their period words ("today", "since the draft", his
+    ruling of 2026-11-17), each holding's company and shares, and the market data credit.
+  - **Told to him in words before his yes** (the Orchestrator's account): the four things
+    that go, the slots line only while a slot is empty, and the three things that stay,
+    as listed above.
+  - No entry in this file required any of the lines that go.
+  - **Not covered:** trade history, and the empty, loading and failure screens. Also not
+    drawn, by the board's own note: Portfolio in a finished season, which keeps its
+    "Final" chip beside the value (his pick of 2026-11-18).
+  - For the build, the Design Lead's note, not his words: VoiceOver still says "Portfolio
+    value" before the amount.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
