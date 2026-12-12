@@ -161,7 +161,6 @@ Deno.test('rows 14-15 and the unlisted lines: what the DL ruled KEEP stays, word
   assert(money.includes('budgetLeftToSpend: (amount: string) => `${amount} of your budget is left to spend.`,'), '$… of your budget is left to spend.');
   assert(money.includes('alreadyOwned: (owner: string, symbol: string) => `${owner} already owns ${symbol}.`,'), 'the first sentence of the refusal');
   assert(money.includes('ownerBlocksBuy: (name: string, symbol: string) => `${name} owns ${symbol}.`,'));
-  assert(strip(SOURCES['components/game/ScheduleList.tsx']).includes('Then the playoffs: {playoffLine}.'), 'the Schedule\'s "Then the playoffs: …"');
   assert(strip(SOURCES['lib/game/autoStart.ts']).includes("isCommissioner ? 'Set a draft time in League settings.'"), '(d) "Set a draft time in League settings."');
   assert(strip(SOURCES['lib/game/autoStart.ts']).includes('line: `The draft starts at ${timeLabel(t, zone)}.`,'), '(e) the at-risk "Draft room opens in" card\'s line');
   // "After the playoffs" is cut everywhere (Standings' header and History); "Champion {name}" and "Not finished yet" stay in History.

@@ -2,115 +2,67 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4aeceeee599030523ee7c5874c030c2b054c57fc",
-    "commitShort": "4aeceeee",
+    "commit": "a99d7fcee0d5e109c73ebbe153da77464ed70c15",
+    "commitShort": "a99d7fce",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/lean-home-matchup",
+    "branch": "feat/lean-league-portfolio",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/(tabs)/matchup.tsx"
+        "path": "apps/mobile/app/(tabs)/league.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ByeGame.tsx"
-      },
-      {
-        "code": "D",
-        "path": "apps/mobile/components/game/FinalBanner.tsx"
+        "path": "apps/mobile/components/game/ScheduleList.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/FinishedWeek.tsx"
+        "path": "apps/mobile/components/game/StandingsTable.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/home/ThisWeekCard.tsx"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/components/sp/gn/ResultBadge.tsx"
+        "path": "apps/mobile/components/sp/gn/ManagerRow.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/gn/Scoreboard.tsx"
+        "path": "apps/mobile/lib/game/leagueView.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/logic/gameNight.ts"
+        "path": "apps/mobile/lib/home/calmHome.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/logic/scoreboardFit.ts"
+        "path": "apps/mobile/lib/home/homeCopy.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/game/finalBanner.ts"
+        "path": "apps/mobile/tests-deno/game-draft-room.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/game/priceNotice.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/game/resultBadge.ts"
+        "path": "apps/mobile/tests-deno/home-copy.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/ax5-playoff-lines-stake-dash.test.ts"
+        "path": "apps/mobile/tests-deno/keep-week.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/final-banner.test.ts"
+        "path": "apps/mobile/tests-deno/league-game-night.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "apps/mobile/tests-deno/league-lean.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/final-line-verdict.test.ts"
+        "path": "apps/mobile/tests-deno/recap-neutral-letters.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/final-reveal.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-money.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-time.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/leaguemate-team-view.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/local-time.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-calls.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/matchup-lean.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-unpriced.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/number-fit-surfaces.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/result-letters-neutral.test.ts"
+        "path": "apps/mobile/tests-deno/rule12-sweep-phase2.test.ts"
       },
       {
         "code": "M",
@@ -118,27 +70,19 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/top-bar-scrolls.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/week-result.test.ts"
+        "path": "apps/mobile/tests-deno/w4-home-gate-fixes.test.ts"
       }
     ],
-    "timestamp": "2026-12-12T13:15:13Z",
-    "sourceHash": "sha256:e428bb727c325c60d7bd2ab11c76c58633ca0c1b1c3fad4986e77991f954f977",
+    "timestamp": "2026-12-12T21:56:44Z",
+    "sourceHash": "sha256:af08e6564ecaedd698336ed3fe4db85dfdf31c3ad40ffdf83130c73a1e5f4938",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 64,
-    "ageDays": 2.7,
+    "ageHours": 72.7,
+    "ageDays": 3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -29594,7 +29538,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/app/(tabs)/league.tsx:151"
+        "apps/mobile/app/(tabs)/league.tsx:150"
       ],
       "via": [
         "seamRpc"
@@ -33965,7 +33909,7 @@
       "apps/web/src/pages/JoinLeague.jsx:49 -> join-league"
     ],
     "rpcs": [
-      "apps/mobile/app/(tabs)/league.tsx:151 -> renew_league (via seamRpc)",
+      "apps/mobile/app/(tabs)/league.tsx:150 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
       "apps/mobile/components/game/RenewalAsk.tsx:100 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",

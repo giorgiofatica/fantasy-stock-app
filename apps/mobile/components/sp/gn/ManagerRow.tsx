@@ -56,9 +56,11 @@ interface ManagerRowBase {
   /** League (W4), stacked rows: the name, record and tag's Dynamic Type cap, so none outgrows
    * the season gain (leagueView stackedRowTextCap). */
   textCap?: number;
-  /** League (W4): the record column's width, the list's widest, so the "W–L" head lines up. */
+  /** VoiceOver says "record" before the W–L: Standings has no column head to say it (2026-12-12). */
+  sayRecord?: boolean;
+  /** League (W4): the record column's width, the list's widest, so the records sit in one column. */
   recordWidth?: number;
-  /** League (W4): the gain column's width, the head's if wider than 86 (leagueView gainColumnWidth). */
+  /** League (W4): the gain column's width, the list's widest (leagueView gainColumnWidth). */
   gainWidth?: number;
   /** Rank 1 reads in `text` (it leads); false when nothing is scored yet, so every rank is text2. */
   rankLeads?: boolean;
@@ -76,7 +78,7 @@ export type ManagerRowProps = ManagerRowBase & (
 );
 
 export function ManagerRow(props: ManagerRowProps) {
-  const { rank, delta, name, avatarUri, crestId, isYou = false, onPress, hint, excerpt = false, showMove = !excerpt, medal = false, tag = null, stacked: stackedProp, textCap, recordWidth, gainWidth, rankLeads = true } = props;
+  const { rank, delta, name, avatarUri, crestId, isYou = false, onPress, hint, excerpt = false, showMove = !excerpt, medal = false, tag = null, stacked: stackedProp, textCap, recordWidth, gainWidth, rankLeads = true, sayRecord = false } = props;
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   // Before any early return: a hook (the medal disc's size; League's final standings).
@@ -103,7 +105,7 @@ export function ManagerRow(props: ManagerRowProps) {
   const move = movement(delta);
   const medalInfo = medal ? MEDAL[rank] : undefined;
   const gainText = formatMoney(seasonGain, { sign: 'always' });
-  const a11y = `${medalInfo ? `${medalInfo.label}, ` : ''}${rank}, ${name}${youA11y(isYou)}${tag ? `, ${tag}` : ''}, ${showMove && known ? `${move.a11y}, ` : ''}${record}, ${gainText} season gain`;
+  const a11y = `${medalInfo ? `${medalInfo.label}, ` : ''}${rank}, ${name}${youA11y(isYou)}${tag ? `, ${tag}` : ''}, ${showMove && known ? `${move.a11y}, ` : ''}${sayRecord ? 'record ' : ''}${record}, ${gainText} season gain`;
 
   const body = (
     <>

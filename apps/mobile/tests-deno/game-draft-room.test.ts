@@ -425,11 +425,10 @@ Deno.test('standings: one fixed-width rank cell for disc and numeral; the Run it
 
 Deno.test('the League tab standings are tiles on the page, never a grid in a card (W4, §9C; source guard)', () => {
   // G-12's padded card is superseded by the board's Game Night frame: each manager a
-  // `surface` tile (ManagerRow) 6pt apart, the column head on the tiles' grid.
+  // `surface` tile (ManagerRow) 6pt apart. No column head since 2026-12-12 (league-lean.test.ts).
   const table = SOURCES['components/game/StandingsTable.tsx'];
   assertEquals(table.includes('<Card'), false);
   assertEquals(table.includes('rows: { gap: MANAGER_ROW_GAP },'), true);
-  assertEquals(table.includes("head: { flexDirection: 'row', alignItems: 'flex-end', gap: ROW_GAP, paddingHorizontal: ROW_PAD },"), true);
 });
 
 

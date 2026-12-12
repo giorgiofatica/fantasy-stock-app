@@ -69,12 +69,6 @@ export function preDraftBlocks(f: PreDraftFlags): PreDraftBlock[] {
   return out;
 }
 
-/** "Through Week N" names the last completed week; in Week 1 there is none yet (N = 0), so the
- * label is hidden (no new copy); the chevron and the card still open Standings (W4 gate). */
-export function throughWeekShown(throughWeek: number): boolean {
-  return throughWeek > 0;
-}
-
 // ── The hero's lines in a league without weeks ─────────────────────────────
 /**
  * Which of the hero's lines are drawn. A league without weeks (leagueHasWeeks false: a Duration
