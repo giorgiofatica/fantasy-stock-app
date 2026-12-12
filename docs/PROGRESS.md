@@ -30,7 +30,8 @@ Entries begin with the Recorder's first pass.
 - Later the same morning step 22 passed: he saved a new time for League D (asked for Mon 12-14 10:00 AM GMT; the time was not read back) and the draft-time notification arrived.
 - Step 23 (Home after the close) could not be seen: the week is final, so Home shows the result. Unticked; to be run on a weekday evening or morning.
 - Open from his Home screenshot: "Through Week 3" on Standings is wrong once Week 4 is final (STATUS item 63), and his ruling on small lines and sub headers on Home (item 64; the Design Lead is redrawing, nothing built).
-- Next: step 24. Steps 17 and 23 are open.
+- Step 24 passed on his word (rust "+" buttons, a "Claim" button); the closed-market line was not read back.
+- Next: step 25. Steps 17 and 23 are open.
 
 ## 2026-12-11
 

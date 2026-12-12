@@ -187,10 +187,11 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   London. **Not at the weekend:** a finished week shows the final result instead.
   *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
 
-- [ ] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
+- [x] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
   (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
   closed. Opens …." with the next open in your zone, and the button reads "Claim". Close the
   sheet.
+  *(Passed 2026-12-12, London, League B, on his word (the Orchestrator's account): "yes, rust + and the button says claim". He did not read back the "Market's closed. Opens …" line or its time, so that part is unchecked. No screenshot seen.)*
 - [ ] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
   and an ×, the stock you are picking up, and the button "Claim". If your roster has no room,
   your stocks are listed under it: tap the one to drop and it shows "−". In an Equal stakes
