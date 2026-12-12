@@ -27,7 +27,8 @@ Entries begin with the Recorder's first pass.
 
 - **Correction:** phone pass step 22 (move League D's draft two days out) is **not** done, against what #732 recorded. He says, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account), which conflicts with his 12-11 message that the row showed Sunday; why is not guessed at. So League D got the one-hour reminder and then "The draft is postponed" for Saturday's 9:00 AM GMT room time, correctly. It has no draft time until he sets one. No app defect.
 - Seen working live: the one-hour reminder and the postponed notification, both in his zone with the GMT label.
-- Next: step 22, with Save, before step 45. The new "The draft is …" notification is the proof. Steps 17 and 22 are open.
+- Later the same morning step 22 passed: he saved a new time for League D (asked for Mon 12-14 10:00 AM GMT; the time was not read back) and the draft-time notification arrived.
+- Next: Part C, step 23. Step 17 is still open.
 
 ## 2026-12-11
 

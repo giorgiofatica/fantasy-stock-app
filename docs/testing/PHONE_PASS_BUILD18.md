@@ -163,13 +163,14 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   less than two hours away it reads "One hour left to fix your league. If it isn't ready by …,
   the draft is postponed." instead; the same check applies.)
   *(Passed, out of order (when reported, steps 16 to 20 had not been), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
-- [ ] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
+- [x] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
   time two days from now, **then tap Save** (the row shows the picked time before it is saved,
   and closing with the × drops it). Right: the row shows the new time with your zone's label,
-  and within a few minutes a notification arrives, "The draft is now …" or "The draft is set
+  and a notification arrives (allow about 3 to 5 minutes), "The draft is now …" or "The draft is set
   for …". **That notification is the proof it saved.** (This keeps League D open for step 45. It
   will say Postponed some days later; that is expected and needs nothing from you.)
   *([CORRECTED 2026-12-12, UNTICKED: not done yet; to be run before step 45. This step was ticked on 2026-12-11 on his word ("done, shows Sun, Dec 13 · 10:00 AM GMT"), and the note said League D's draft was now that time. That was wrong: on 2026-12-12 he said, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account). His two messages conflict; why is not guessed at. No app defect. The Orchestrator's evidence (his lock-screen screenshot, Sat 2026-12-12 10:33 London) shows the server still held Sat 10:00 AM GMT, and League D was postponed at 9:00 AM GMT. It has no draft time until he sets one.])*
+  *(Passed 2026-12-12, London morning, reported by the Orchestrator, on his word: first "i changed it but no notification came through", then a few minutes later "nevermind it just did". The League D draft-time notification arrived after he saved a new time, so the save is shown by the server's effect. He was asked for Mon, Dec 14 · 10:00 AM GMT; he did not read the notification's wording or time back and sent no screenshot, so which time the server holds is not confirmed. The wait is by design: the notice waits for 2 quiet minutes (`TIME_SET_QUIET_MS` in `draft-order-notify/plan.ts`), then goes out on the next run of the notify job, which runs every minute.)*
 
 ## Part C · claims, only while the market is closed
 
