@@ -192,7 +192,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   closed. Opens …." with the next open in your zone, and the button reads "Claim". Close the
   sheet.
   *(Passed 2026-12-12, London, League B, on his word (the Orchestrator's account): "yes, rust + and the button says claim". He did not read back the "Market's closed. Opens …" line or its time, so that part is unchecked. No screenshot seen.)*
-- [ ] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
+- [x] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
   and an ×, the stock you are picking up, and the button "Claim". If your roster has no room,
   your stocks are listed under it: tap the one to drop and it shows "−". In an Equal stakes
   league with a slot already freed there is no choice, only a row reading "{ticker} slot" with
@@ -200,6 +200,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   "Claimed · fills …" with the next open in your zone; "Claims" on the switch shows 1. If a line
   such as "Selling any one stock won't cover {ticker}." shows instead, note it and pick another
   stock.
+  *(Passed 2026-12-12, 11:38 London, League B, from his screen recording, which the Orchestrator read frame by frame: the "+" on INFY opened the sheet with "League B", the ×, the INFY row and "Claim"; six holdings were listed to drop; he tapped TEM and it showed "−"; after "Claim", INFY's row had no "+" and read "Claimed · fills Mon 2:30 PM GMT", and "Claims" showed 1.)*
 - [ ] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
   shows 3.
 - [ ] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
@@ -207,6 +208,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
+  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back.)*
 - [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
 - [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.

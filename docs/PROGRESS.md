@@ -31,7 +31,9 @@ Entries begin with the Recorder's first pass.
 - Step 23 (Home after the close) could not be seen: the week is final, so Home shows the result. Unticked; to be run on a weekday evening or morning.
 - Open from his Home screenshot: "Through Week 3" on Standings is wrong once Week 4 is final (STATUS item 63), and his ruling on small lines and sub headers on Home (item 64; the Design Lead is redrawing, nothing built).
 - Step 24 passed on his word (rust "+" buttons, a "Claim" button); the closed-market line was not read back.
-- Next: step 25. Steps 17 and 23 are open.
+- Step 25 passed from his recording: a claim placed (buy INFY, drop TEM, fills Monday). Step 27 partly seen, unticked until three claims are in.
+- Opened from the recording: the drop list shows no value (he ruled it must), a waiver card that arrives late and pushes the list, and whether the first-time slide stays (STATUS items 65 to 67). Nothing built.
+- Next: step 26. Steps 17 and 23 are open.
 
 ## 2026-12-11
 
