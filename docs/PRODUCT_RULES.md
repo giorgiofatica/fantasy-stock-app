@@ -885,7 +885,9 @@ building anything, and don't reopen a rule without him.
   - **Before the season:** the value alone, and a card with the two teams, no scores and no
     bar; the week's opening stands where the bar does ("Mon 2:30 PM GMT", in the phone's
     zone). If the time cannot be read, the two names only.
-  - **A bye:** "No matchup this week" stays; the line under it for the next week goes.
+  - ~~**A bye:** "No matchup this week" stays; the line under it for the next week
+    goes.~~ *(Replaced the same day by "The rest of Home": no card on a bye; the tile
+    says it.)*
   - **The standings rows with no heading.** "Standings", "Through Week N" and the arrow go.
     A row still opens that team. The full table is on the League tab.
   - 24 pt between the value, the card, the tiles and the rows.
@@ -921,6 +923,58 @@ building anything, and don't reopen a rule without him.
     both totals and who leads or won on the card, and the rows keep "Standings" as their
     spoken name; the row of tiles opens with this week's tile fully in view at every text
     size, because the tile now says the state.
+- **The rest of Home, the same way** (2026-12-12; typed in the Orchestrator's chat, relayed
+  to the Planner and checked against that chat's transcript). Asked "the rest of Home's
+  screens: yes, or what should change?" on the Design Lead's board `#call-lean-home-more`
+  (`design/number-gap-1211`, drawn at `dbf55ce3`), he answered: "yes to the rest of home".
+  The board draws the Home states that "Home without the small lines" left out:
+  - **A week being scored:** the card keeps its two names with grey blocks where the
+    scores go; "Results post a few minutes after Friday's close." goes; this week's tile
+    reads "Scoring".
+  - **A playoff opponent not set yet:** the other side is a dashed circle and "To be
+    decided" (the bracket's own words); the line under it goes; the tile has the round's
+    name.
+  - **A stock with no price:** one line under the gain, in the app's own words ("1 holding
+    counted at cost (no live price yet)"), stays. The card says so itself only when it is
+    the opponent's stock that has no price and all of yours do; never both.
+  - **A bye, a playoff bye, and out of the playoffs:** no card. That week's tile says it
+    ("Bye"; the round's name and "Bye"; the round's name and L). "See the bracket" goes;
+    the bracket is on the League tab. This replaces the bye line recorded under "Home
+    without the small lines" earlier the same day.
+  - **Missed the playoffs:** the headline "Missed the playoffs" stays, because no tile
+    says it.
+  - **Past playoff weeks:** their tiles carry the round's name too.
+  - **Before the draft:** the "Draft" tag goes and the word joins the date under the
+    countdown ("Draft Mon, Dec 14 · 5:40 PM GMT"). "Members" and "4 of 6 joined" go; each
+    open seat is a dashed circle. The "Invite code" label goes while Share sits beside the
+    code; in a full league, with no Share, the label stays.
+  - **During the draft:** the tag and the chip go. On your turn: "You're on the clock" and
+    the clock, big, and nothing else. Otherwise the headline is "You're up in 3 picks".
+    "Your team so far", "1 of 6" and the "Rd N" labels go; the filled and empty slots say
+    it.
+  - **A finished season:** "Season complete", "You won …" and the four labelled tiles go.
+    Home is "Champion" or where you finished, the season gain as Home's own gain line, the
+    final standings, and "Run it back" as a button by itself. If the place is not proved
+    yet, "Season complete" is the headline.
+  - **Told to him in words before his yes** (the Orchestrator's account): before and
+    during the draft the headings go (the countdown, who has joined, your picks; on your
+    turn "You're on the clock" and the time); on a bye or out of the playoffs the extra
+    card goes, with "See the bracket"; a finished season is "Champion" or where you
+    finished, the season gain, the final standings and "Run it back", and the best week,
+    the record and the playoff result leave Home (they are still in the final standings
+    and in Matchup's past weeks); "1 holding counted at cost (no live price yet)" stays.
+  - **On the board, not said to him in words:** the week being scored; the opponent "To be
+    decided"; "Missed the playoffs" kept; the invite code without its label; and, found
+    by the Planner in the drawing, that on your turn Home's card no longer shows the round
+    and the pick number ("Round 2 · Pick 5"). The draft room's own card still does (his
+    words of 2026-10-13 were about that card).
+  - **Not covered:** the states on the board `#call-lean-home-last`, which he has not seen:
+    a postponed draft, no draft time, the draft order card, the renewal cards, and the
+    loading and failure screens.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps every cut fact
+    (the round, the seats, "Season complete", "Invite code"); and the row of tiles must
+    open with this week's tile, or the last one played, in view at every text size,
+    because on a bye or after a loss that tile is the only thing that says so.
 - **Matchup without the small lines: a finished game shows W or L beside each name**
   (2026-12-12; typed in the Orchestrator's chat, relayed to the Planner and checked against
   that chat's transcript). Asked "Matchup without the small lines: yes, or what should
