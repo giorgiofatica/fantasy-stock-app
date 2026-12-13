@@ -201,14 +201,15 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   such as "Selling any one stock won't cover {ticker}." shows instead, note it and pick another
   stock.
   *(Passed 2026-12-12, 11:38 London, League B, from his screen recording, which the Orchestrator read frame by frame: the "+" on INFY opened the sheet with "League B", the ×, the INFY row and "Claim"; six holdings were listed to drop; he tapped TEM and it showed "−"; after "Claim", INFY's row had no "+" and read "Claimed · fills Mon 2:30 PM GMT", and "Claims" showed 1.)*
-- [ ] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
+- [x] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
   shows 3.
+  *(Passed 2026-12-13, League B, on his word (the Orchestrator's account): "yes claims show 3", three claims pending. No screenshot seen.)*
 - [ ] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
   slides a little to the left and back by itself, once, showing red behind it. Then, top to
   bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
-  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.**)*
+  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.** 2026-12-13: for build 18 the slide is recorded as SEEN (it had already played on his first visit, in the 12-12 recording); it goes in the next build. The rest of the step, the list with all three claims, is not yet reported.)*
 - [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
 - [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.

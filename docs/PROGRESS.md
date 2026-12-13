@@ -23,6 +23,12 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-13
+
+- Phone pass step 26 passed on his word: three claims pending in League B.
+- Step 27's one-time slide counts as seen for this build (removed in the next). The rest of the step is not yet reported.
+- Next: step 27. Steps 17 and 23 are open.
+
 ## 2026-12-12
 
 - **Correction:** phone pass step 22 (move League D's draft two days out) is **not** done, against what #732 recorded. He says, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account), which conflicts with his 12-11 message that the row showed Sunday; why is not guessed at. So League D got the one-hour reminder and then "The draft is postponed" for Saturday's 9:00 AM GMT room time, correctly. It has no draft time until he sets one. No app defect.
