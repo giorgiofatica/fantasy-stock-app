@@ -55,7 +55,7 @@ import { WatchingList } from '@/components/stocks/WatchingList';
 import { ClaimsList } from '@/components/stocks/ClaimsList';
 import { useClaimRows, type ClaimRows } from '@/lib/claims/useClaimRows';
 import { Skeleton } from '@/components/Skeleton';
-import { keepMoney, keepTime } from '@/lib/game/keepDots';
+import { keepMoney } from '@/lib/game/keepDots';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { fetchCategories } from '@/lib/categoryData';
@@ -86,6 +86,7 @@ import {
   isNearEnd,
   listView,
   priceUnderName,
+  availableLine,
   rowCategoryName,
   rowLabel,
   rowPriceText,
@@ -100,7 +101,6 @@ import {
 const SEARCH_TEXT_MAX_SCALE = 1.6;
 /** The search field's text size (pt, before Dynamic Type): the style below and the scale-aware props both read it. */
 const SEARCH_INPUT_FONT_SIZE = 17;
-const NBSP = ' ';
 /** The skeleton's rows while the first page loads (search's existing skeleton had 3; the list asked for 8). */
 const SKELETON_ROWS = 8;
 /** The "+": a 26pt disc in a 44pt target (the board). */
@@ -559,6 +559,7 @@ function AvailableList({ list, categories, seasonOver, claimRows, wl, onStar }: 
             plus={plus}
             claimTime={claimRows.time}
             claimedLine={claimRows.lineFor(row.symbol)}
+            categorySlots={claimRows.categorySlots}
             saved={isSaved(wl.watch, row.symbol)}
             onStar={() => onStar(row.symbol)}
             onOpen={() => openSheet(row, 'stocks-row')}
@@ -591,7 +592,7 @@ function AvailableList({ list, categories, seasonOver, claimRows, wl, onStar }: 
   );
 }
 
-/** One stock: the "+" at the left edge, the ticker disc, the ticker, "Company · Category", the price. */
+/** One stock: the "+" at the left edge, the ticker disc, the ticker, the company (availableLine), the price. */
 function StockRow({
   row,
   category,
@@ -599,6 +600,7 @@ function StockRow({
   plus,
   claimTime,
   claimedLine,
+  categorySlots,
   saved,
   onStar,
   onOpen,
@@ -610,8 +612,9 @@ function StockRow({
   priceText: string;
   plus: boolean;
   claimTime: boolean;
-  /** Your claim on this stock: it reads this in place of "Company · Category" and has no "+" (it must not look available). */
+  /** Your claim on this stock: the row reads "Claimed", speaks this line, and has no "+" (it must not look available). */
   claimedLine: string | null;
+  categorySlots: boolean;
   saved: boolean;
   onStar: () => void;
   onOpen: () => void;
@@ -623,7 +626,7 @@ function StockRow({
   // The row's width, once laid out (null until then: full size, never a guess; no iOS adjustsFontSizeToFit on an unlaid row).
   const [rowWidth, setRowWidth] = useState<number | null>(null);
   const under = priceUnderName(fontScale);
-  const sub = claimedLine ?? (category ? `${row.name}${NBSP}· ${category}` : row.name);
+  const sub = availableLine({ symbol: row.symbol, name: row.name, category, categorySlots, claimed: claimedLine !== null });
   const price = (
     <Text
       testID="stocks-row-price"
@@ -658,7 +661,7 @@ function StockRow({
         <TickerBadge symbol={row.symbol} />
         <View style={styles.lead}>
           <Text variant="ticker" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{row.symbol}</Text>
-          {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2} style={claimedLine ? styles.bold : undefined}>{claimedLine ? keepTime(claimedLine) : sub}</Text> : null}
+          {sub ? <Text variant="caption" tone={claimedLine ? undefined : 'secondary'} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2} style={claimedLine ? styles.bold : undefined}>{sub}</Text> : null}
           {under ? price : null}
         </View>
         {under ? null : <View style={styles.trail}>{price}</View>}

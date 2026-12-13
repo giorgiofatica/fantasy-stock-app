@@ -6,7 +6,6 @@
  *     the claim at once, and the rows below close up and renumber. No undo.
  *   - The grip, and the press-and-hold drag, only with TWO OR MORE pending claims.
  *   - A locked claim (its run's open has passed: the server refuses a cancel) does not move when swiped, and has no grip.
- *   - The first time a claim is in the list, the row peeks once (the block as the swipe shows it), remembered on the phone.
  *   - VoiceOver: "Delete" beside "Move up" / "Move down".
  *
  * The geometry helpers are worklets (they run on the UI thread inside the swipe); the 'worklet' directive is a plain string to Deno.
@@ -14,10 +13,6 @@
 
 /** How far a swiped row settles open: the red block's width at rest (the board's 88 pt). */
 export const DELETE_OPEN_WIDTH = 88;
-/** How far the one-time peek slides the row (the board's 64 pt). */
-export const PEEK_WIDTH = 64;
-/** The phone remembers the peek played under this key (AsyncStorage), for every league and every person on it. */
-export const PEEK_SEEN_KEY = 'claims:swipe-peek-seen:v1';
 
 /** "Delete" is 12 pt (the board's size) before the phone's text size scales it. */
 export const DELETE_TEXT_PT = 12;
@@ -67,22 +62,6 @@ export function rowNumbers(order: readonly string[], removing: string | null): M
     out.set(symbol, n);
   }
   return out;
-}
-
-/**
- * Whether the one-time peek plays now. `seen` is the phone's stored flag (null until it has been read: never play on an unread flag).
- * It plays only on a row that can actually be swiped, and not under Reduce Motion (the row would only jump).
- */
-export function shouldPeek(seen: boolean | null, pendingCount: number, firstLocked: boolean, reducedMotion: boolean): boolean {
-  return seen === false && pendingCount >= 1 && !firstLocked && !reducedMotion;
-}
-
-/**
- * Which row peeks: the FIRST row that can be swiped (PR #708 review). A locked claim never moves, so when the first claim is
- * locked and a later one is not, the later one peeks; none when every claim is locked. Returns its index, or -1.
- */
-export function peekRowIndex(locked: readonly boolean[]): number {
-  return locked.findIndex((l) => !l);
 }
 
 /** What a finished delete leaves: 'gone' (the server took it), or 'restore' (refused, failed, or never sent): the row comes back. */

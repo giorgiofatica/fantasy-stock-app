@@ -81,3 +81,28 @@ Deno.test('buyQuantity: one-share modes are always exactly 1', () => {
 Deno.test('buyQuantity: a sale-proceeds source sizes by its amount', () => {
   assertEquals(buyQuantity({ kind: 'proceeds', amount: JPM_PROCEEDS, price: VIST_PRICE }), VIST_BUY?.quantity);
 });
+
+// Lean Stocks (2026-12-12): the feed also writes its share description with no dash.
+Deno.test('cleanCompanyName drops the feed tails that have no dash (the board\'s real names)', () => {
+  const names: [string, string][] = [
+    ['KT Corporation Common Stock', 'KT'],
+    ['Infosys Limited American Depositary Shares', 'Infosys'],
+    ['Apple Inc. - Common Stock', 'Apple'],
+    ['Alphabet Inc. - Class C Capital Stock', 'Alphabet'],
+    ['Alphabet Inc. - Class A Common Stock', 'Alphabet'],
+    ['ASE Technology Holding Co., Ltd. American Depositary Shares', 'ASE Technology'],
+    ['Hims & Hers Health, Inc. Class A Common Stock', 'Hims & Hers Health'],
+    ['Korea Electric Power Corporation Common Stock', 'Korea Electric Power'],
+    ['Morgan Stanley Common Stock', 'Morgan Stanley'],
+    ['Sea Limited American Depositary Shares, each representing one Class A Ordinary Share', 'Sea'],
+  ];
+  for (const [raw, clean] of names) assertEquals(cleanCompanyName(raw), clean, raw);
+});
+
+Deno.test('cleanCompanyName never cuts a name to nothing, and keeps words that are part of it', () => {
+  for (const raw of ['Common Stock', 'American Depositary Shares', 'Limited', 'Holding', 'Class A Common Stock']) {
+    assertEquals(cleanCompanyName(raw) !== '', true, raw);
+  }
+  assertEquals(cleanCompanyName('Booking Holdings Inc. Common Stock'), 'Booking Holdings');
+  assertEquals(cleanCompanyName('Fortress Investment Group LLC'), 'Fortress Investment Group');
+});
