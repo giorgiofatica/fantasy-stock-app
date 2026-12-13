@@ -27,6 +27,7 @@ Entries begin with the Recorder's first pass.
 
 - Phone pass step 26 passed on his word: three claims pending in League B.
 - Step 27's one-time slide counts as seen for this build (removed in the next). The rest of the step is not yet reported.
+- PR #734 opened: lean Home and Matchup (`27b1e756`, client only), not merged, in no build. The Orchestrator reports a Design Lead pass and a clean re-run (tsc, lint, mobile and supabase Deno tests, map, gitleaks); I ran none of them. League and Portfolio, then Stocks and claims, to follow.
 - Next: step 27. Steps 17 and 23 are open.
 
 ## 2026-12-12
