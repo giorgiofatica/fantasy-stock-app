@@ -528,7 +528,7 @@ function AvailableList({ list, categories, seasonOver, claimRows, wl, onStar }: 
   // DEV capture only (captureScript): the same handler a tap on a row's "+" runs.
   useCaptureAction('plus', (sym) => {
     const row = latest.current.rows.find((r) => r.symbol === sym);
-    if (row) openSheet(row, 'stocks-plus', true);
+    if (row) (claimRows.time ? openClaim(row) : openSheet(row, 'stocks-plus', true));
   });
   useCaptureAction('row', (sym) => {
     const row = latest.current.rows.find((r) => r.symbol === sym);

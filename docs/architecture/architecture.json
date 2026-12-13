@@ -2,42 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e7ad4cd310d2561378bc12bc42d806a70ef55793",
-    "commitShort": "e7ad4cd3",
+    "commit": "cd049106710536a657cffc13226418cc9d730df6",
+    "commitShort": "cd049106",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/lean-stocks-claims",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+        "path": "apps/mobile/components/money/PortfolioScreen.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/StockSheetBody.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/composer.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/useClaimRows.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/useClaims.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/stockSheetApi.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/claims-sheet-lean.test.ts"
+        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
       }
     ],
-    "timestamp": "2026-12-13T16:39:59Z",
+    "timestamp": "2026-12-13T16:41:45Z",
     "sourceHash": "sha256:13bf2d3ae88a9461d54dd02377d65815aad3d2c31f4eb3586da0a0d4f585407d",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
