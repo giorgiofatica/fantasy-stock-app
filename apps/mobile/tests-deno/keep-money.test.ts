@@ -111,10 +111,6 @@ const SURFACES: { surface: string; file: string; pin: string; strings: string[] 
   { surface: 'Create league summary', file: 'app/create-league.tsx', pin: 'value={keepMoney(keepDots(stakesLine(state.stakeMode, {', strings: [keepDots(stakesLine('fixed_notional', { notionalPerSlot: 1000 })), keepDots(stakesLine('budget_cap', { budgetAmount: 10000 }))] },
   { surface: 'Renewal review (Stakes row)', file: 'components/game/RenewalReview.tsx', pin: '{keepMoney(value)}', strings: [`${formatMoney(1000)} a slot`, `${formatMoney(2345678.9)} a slot`] },
   {
-    surface: 'Portfolio rows', file: 'components/money/PortfolioScreen.tsx', pin: '{keepMoney(v.perSlotText)}',
-    strings: [COPY.perSlotAtDraft(formatMoney(2000.01)), formatMoney(12345.67), COPY.oneSaleReady(formatMoney(3538500), 'S049'), COPY.twoSalesReady(formatMoney(2194.91), 'NVDA', formatMoney(1890.12), 'TSLA'), COPY.budgetLeftToSpend(formatMoney(1240))],
-  },
-  {
     surface: 'Stock sheet', file: 'components/money/StockSheetBody.tsx', pin: '{keepMoney(keepShares(model.sell.summary))}',
     strings: [`${formatMoney(11.69, { sign: 'always' })} · ${formatPercent(3.81, { sign: 'always' })}`, `${formatMoney(-194.9, { sign: 'always' })} · ${formatPercent(-9.74, { sign: 'always' })}`, formatMoney(1234567.89), COPY.sellAll(formatShares(6.8942), formatMoney(2194.91))],
   },
@@ -190,7 +186,7 @@ const SITE_COUNTS: Record<string, number> = {
   'app/create-league.tsx': 1, 'app/join-league.tsx': 2, 'components/game/DraftComplete.tsx': 1, 'components/game/DraftRoom.tsx': 2,
   'components/game/RenewalReview.tsx': 1, 'components/game/ScheduleList.tsx': 2,
   'components/game/ActivityCards.tsx': 1, 'components/money/ClaimComposer.tsx': 1,
-  'components/money/PortfolioScreen.tsx': 2, 'components/money/SalePicker.tsx': 1,
+  'components/money/PortfolioScreen.tsx': 1, 'components/money/SalePicker.tsx': 1,
   'components/money/StockSheetBody.tsx': 4, 'components/money/TradeHistoryScreen.tsx': 2, 'components/money/TradeReviewPanel.tsx': 5,
   'components/sp/gn/ManagerRow.tsx': 4, 'components/sp/gn/PlayerCard.tsx': 1, 'components/sp/gn/Scoreboard.tsx': 1,
   'components/stocks/MoversList.tsx': 2, 'components/stocks/SearchRow.tsx': 1, 'components/stocks/StocksScreen.tsx': 1, 'components/stocks/WatchingList.tsx': 2,

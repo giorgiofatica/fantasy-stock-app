@@ -37,7 +37,6 @@ export interface PortfolioViewInput {
   holdings: ViewHolding[];
   numRounds: number;
   /** fixed_notional leagues show the slot language; others don't. */
-  perSlotNotional: number | null;
   stakeMode: 'fixed_notional' | 'budget_cap' | 'price_tiers' | null;
   /** The "Buy a stock" row's second line (E-4): per sale/slot, already composed
    * from the preview + ledger reads the hook makes anyway. Omitted entirely by
@@ -87,7 +86,6 @@ export interface PortfolioView {
   todaySpoken: string | null;
   todayTone: 'gain' | 'loss' | 'zero' | null;
   slotsText: string | null;
-  perSlotText: string | null;
   cashText: string | null;
   /** cashText's two halves, for the row layout: "Cash from sales" · "$1,234.56". */
   cashValueText: string | null;
@@ -183,8 +181,8 @@ export function buildPortfolioView(i: PortfolioViewInput): PortfolioView {
     todayPctText,
     todaySpoken,
     todayTone,
-    slotsText: fixed ? COPY.slotsInvested(held.length, i.numRounds) : null,
-    perSlotText: fixed && i.perSlotNotional != null ? COPY.perSlotAtDraft(formatMoney(i.perSlotNotional)) : null,
+    // Only while a slot is open (2026-12-12): a full roster says so by itself.
+    slotsText: fixed && held.length < i.numRounds ? COPY.slotsInvested(held.length, i.numRounds) : null,
     cashText: showCash ? `${COPY.cashFromSales} ${formatMoney(i.cash)}` : null,
     cashValueText: showCash ? formatMoney(i.cash) : null,
     buyRowText: !finished && i.buyRow ? buyRowLine(i.buyRow)?.text ?? null : null,
