@@ -51,7 +51,7 @@ Deno.test('who is still to answer is the headline, in the app\'s own words past 
   assertEquals(waitingHeadline(['BraveLynx31']), 'Waiting on BraveLynx31');
   assertEquals(waitingHeadline(['Andrea P.', 'Sam']), 'Waiting on Andrea P., Sam');
   // More than two: the app's own line, names and all. The build note's "Waiting on 3 managers" is not approved (2026-12-12).
-  assertEquals(waitingHeadline(['a', 'b', 'c']), 'Waiting on a, b, c.');
+  assertEquals(waitingHeadline(['a', 'b', 'c']), 'Waiting on a, b, c');
   assertEquals(waitingHeadline(['a', 'b', 'Sam P.']), 'Waiting on a, b, Sam P.');
   assertEquals(waitingHeadline([]), null);
 });

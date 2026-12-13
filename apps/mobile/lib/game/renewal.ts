@@ -21,11 +21,10 @@ export function waitingOnSentence(names: readonly string[]): string {
   return list.endsWith('.') ? list : `${list}.`;
 }
 
-/** The counts card's headline on Home (2026-12-12): "Waiting on {names}". Past two names it is the app's own sentence,
- * unchanged (the build note's count was never shown to Giorgio). Null with no one left to answer: the card goes. */
+/** The counts card's headline on Home (2026-12-12): "Waiting on {names}", with no period at any length (a heading; names past
+ * two stay, since the build note's count was never shown to Giorgio). Null with no one left to answer: the card goes. */
 export function waitingHeadline(names: readonly string[]): string | null {
-  if (names.length === 0) return null;
-  return names.length > 2 ? waitingOnSentence(names) : `Waiting on ${names.join(', ')}`;
+  return names.length === 0 ? null : `Waiting on ${names.join(', ')}`;
 }
 
 export type RenewalGroup = 'in' | 'new' | 'out' | 'pending';

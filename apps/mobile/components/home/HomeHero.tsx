@@ -7,7 +7,6 @@ import { space, type } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
-import { Icon } from '@/components/sp/Icon';
 import { gainGap } from '@/components/sp/logic/gainGap';
 import { formatGainPair, formatMoney, formatPercent, GAIN_PAIR_CLOSE, GAIN_PAIR_OPEN, isZeroMoney } from '@/components/sp/logic/money';
 import { RollingMoney } from '@/components/home/RollingMoney';
@@ -216,10 +215,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
         )}
 
         {preSeasonLabel == null && caption ? (
-          <Text variant="caption" tone="secondary">
-            <Icon name="info" size="caption" tone="text2" />{' '}
-            {caption}
-          </Text>
+          <Text variant="caption" tone="secondary">{caption}</Text>
         ) : null}
       </View>
     </Animated.View>

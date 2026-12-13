@@ -1,9 +1,10 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, space, typeFontFamily } from '@/constants/tokens';
 import { BUTTON_LABEL_MAX_SCALE, Button, type ButtonStatus } from '@/components/sp/Button';
+import { buttonRadius } from '@/components/sp/logic/buttonStatus';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
 import { keepLastPair, keepTime } from '@/lib/game/keepDots';
@@ -124,24 +125,27 @@ export function DraftBlockersCard({
   // The code over its Share: the invite blocker and the not-enough-members one are the same row. On Home's card the code needs
   // no label over Share (#call-lean-home-last); VoiceOver still says "Invite code", and without Share the label is drawn.
   const codeUnlabelled = lean && !!onShareInvite;
+  // Home's buttons are the board's full ones, and an outline one gets the surface under it (the warn tint showed through).
+  const buttonSize = lean ? 'md' : 'sm';
+  const onTint = (button: ReactNode) => (lean ? <View style={[styles.tintFill, { backgroundColor: colors.surface }]}>{button}</View> : button);
   const inviteRow = () =>
     inviteCode ? (
       <View style={styles.invite}>
         {codeUnlabelled ? null : <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>}
         <InviteCodeText variant="headline" selectable accessibilityLabel={codeUnlabelled ? `Invite code ${inviteCode}` : undefined} code={inviteCode} />
-        {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" onPress={onShareInvite} /> : null}
+        {onShareInvite ? onTint(<Button label="Share invite code" variant="secondary" size={buttonSize} onPress={onShareInvite} />) : null}
       </View>
     ) : inviteFailed && onRetryInvite ? (
       <View style={styles.invite}>
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
-        <Button label="Try again" variant="secondary" size="sm" onPress={onRetryInvite} />
+        {onTint(<Button label="Try again" variant="secondary" size={buttonSize} onPress={onRetryInvite} />)}
       </View>
     ) : inviteLoading ? (
       <View style={styles.invite}>
         {codeUnlabelled ? null : <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>}
         <InviteCodeSkeleton variant="headline" />
         {/* Share's space stays while the code loads, but only where the ready row shows Share (onShareInvite is null while hidden). */}
-        {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" disabled onPress={onShareInvite} /> : null}
+        {onShareInvite ? onTint(<Button label="Share invite code" variant="secondary" size={buttonSize} disabled onPress={onShareInvite} />) : null}
       </View>
     ) : null;
 
@@ -170,9 +174,9 @@ export function DraftBlockersCard({
       return (
         <View style={styles.actions}>
           {showMoveForward(view.members) ? (
-            <Button label={moveForwardLabel(view.members)} size="sm" onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} />
+            <Button label={moveForwardLabel(view.members)} size={buttonSize} onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} />
           ) : null}
-          <Button label={INVITE_SOMEONE_NEW} variant="secondary" size="sm" onPress={() => choose('invite')} disabled={busy} status={statusOf('invite')} />
+          {onTint(<Button label={INVITE_SOMEONE_NEW} variant="secondary" size={buttonSize} onPress={() => choose('invite')} disabled={busy} status={statusOf('invite')} />)}
         </View>
       );
     }
@@ -214,7 +218,7 @@ export function DraftBlockersCard({
   // Home's blockers: each is its line and its control, no sub-card around it.
   const leanBlockers = cards.map((b, i) => (
     <View key={`${b.code}-${i}`} style={styles.leanBlocker}>
-      <Text variant="callout" subOf="title" style={styles.bold}>{keepLastPair(subCardTitle(b))}</Text>
+      <Text variant="headline">{keepLastPair(subCardTitle(b))}</Text>
       {fixFor(b)}
       {placement.subCard === i ? errorLine : null}
     </View>
@@ -294,6 +298,9 @@ const styles = StyleSheet.create({
   },
   invite: {
     gap: space[2],
+  },
+  tintFill: {
+    borderRadius: buttonRadius('secondary'),
   },
   bold: {
     fontFamily: typeFontFamily.bold,

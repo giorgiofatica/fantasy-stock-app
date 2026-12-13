@@ -92,14 +92,14 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/game/ClaimsReportScreen.tsx:155` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
 | `components/game/ClaimsReportScreen.tsx:163` | Pressable | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
 | `components/game/ClaimsReportScreen.tsx:173` | Pressable | onPress | `inline: () => { setPicked(d); setOpen(null); }` | sheet setOpen(null) |  |
-| `components/game/DraftBlockersCard.tsx:89` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
-| `components/game/DraftBlockersCard.tsx:132` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
-| `components/game/DraftBlockersCard.tsx:137` | Button | onPress | `onRetryInvite` | prop onRetryInvite (the caller's) |  |
-| `components/game/DraftBlockersCard.tsx:144` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) | `true` |
-| `components/game/DraftBlockersCard.tsx:165` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:173` | Button | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:175` | Button | onPress | `inline: () => choose('invite')` | fn choose | `busy` |
-| `components/game/DraftBlockersCard.tsx:251` | Button | onPress | `onPickNewTime` | prop onPickNewTime (the caller's) | `busy` |
+| `components/game/DraftBlockersCard.tsx:90` | Pressable | onPress | `onPress` | prop onPress (the caller's) | `disabled \|\| loading` |
+| `components/game/DraftBlockersCard.tsx:136` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) |  |
+| `components/game/DraftBlockersCard.tsx:141` | Button | onPress | `onRetryInvite` | prop onRetryInvite (the caller's) |  |
+| `components/game/DraftBlockersCard.tsx:148` | Button | onPress | `onShareInvite` | prop onShareInvite (the caller's) | `true` |
+| `components/game/DraftBlockersCard.tsx:169` | TextAction | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:177` | Button | onPress | `inline: () => choose('move_forward')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:179` | Button | onPress | `inline: () => choose('invite')` | fn choose | `busy` |
+| `components/game/DraftBlockersCard.tsx:255` | Button | onPress | `onPickNewTime` | prop onPickNewTime (the caller's) | `busy` |
 | `components/game/DraftClockChip.tsx:57` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/game/DraftComplete.tsx:53` | Button | onPress | `onRetryFinish` | prop onRetryFinish (the caller's) | `finishing` |
 | `components/game/DraftComplete.tsx:84` | Button | onPress | `onSeeMatchup` | prop onSeeMatchup (the caller's) |  |

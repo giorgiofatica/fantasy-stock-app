@@ -13,7 +13,7 @@ Deno.test('a lone last word: names stay whole, and the deadline, the blocker and
   assert(counts.includes('${waitingOnSentence(waiting)}'));
   const blockers = SOURCES['components/game/DraftBlockersCard.tsx'];
   assert(blockers.includes('<Text variant="title" maxFontSizeMultiplier={LEAN_HEADLINE_MAX_SCALE}>{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>'));
-  assert(blockers.includes('<Text variant="callout" subOf="title" style={styles.bold}>{keepLastPair(subCardTitle(b))}</Text>'));
+  assert(blockers.includes('<Text variant="headline">{keepLastPair(subCardTitle(b))}</Text>'));
   // The board's ceiling on that headline: at 1.6 "1:40 PM GMT today" is wider than the card and "today" drops alone.
   assert(blockers.includes('const LEAN_HEADLINE_MAX_SCALE = 1.4;'));
   assert(SOURCES['app/(tabs)/matchup.tsx'].includes('heading={keepLastPair("Your matchups start when the draft is done.")}'));
@@ -66,4 +66,26 @@ Deno.test('one headline-to-button gap (16), one "Missed the playoffs" size, and 
   assert(SOURCES['components/home/DraftingCard.tsx'].includes('<View style={styles.action}>'));
   assert(SOURCES['components/home/PhaseMessageCard.tsx'].includes('maxFontSizeMultiplier={i === 0 ? ROW_TEXT_CAP : undefined}'));
   assert(/standings: \{[^}]*marginHorizontal: -space\[6\],\s*paddingHorizontal: space\[6\],/.test(SOURCES['components/home/SeasonCompleteCard.tsx']));
+});
+
+// The re-gate (2026-12-13): Home's blockers card at the board's size.
+Deno.test('Home\'s blocker card has full buttons; the lobby\'s card keeps its small ones', () => {
+  const blockers = SOURCES['components/game/DraftBlockersCard.tsx'];
+  assert(blockers.includes("const buttonSize = lean ? 'md' : 'sm';"));
+  assert(!blockers.includes('size="sm"'));
+  // Move forward, invite someone new, the code's Share (ready and loading) and its Try again.
+  assertEquals(blockers.split('size={buttonSize}').length - 1, 5);
+});
+
+Deno.test('every outline button on Home\'s blocker card sits on the surface fill, not on the warn tint', () => {
+  const blockers = SOURCES['components/game/DraftBlockersCard.tsx'];
+  assert(blockers.includes('const onTint = (button: ReactNode) => (lean ? <View style={[styles.tintFill, { backgroundColor: colors.surface }]}>{button}</View> : button);'));
+  assertEquals(blockers.match(/variant="secondary"/g)?.length, blockers.match(/onTint\(<Button [^\n]*variant="secondary"/g)?.length);
+  assert(/tintFill: \{\s*borderRadius: buttonRadius\('secondary'\),/.test(blockers));
+});
+
+Deno.test('Home\'s price note is plain grey text, with no info mark', () => {
+  const hero = SOURCES['components/home/HomeHero.tsx'];
+  assert(!hero.includes('name="info"'));
+  assert(hero.includes('<Text variant="caption" tone="secondary">{caption}</Text>'));
 });

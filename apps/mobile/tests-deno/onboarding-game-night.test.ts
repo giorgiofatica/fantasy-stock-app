@@ -270,7 +270,7 @@ Deno.test('a POSTPONED draft is before_draft (no draft time) and Share shows; th
 Deno.test('the blockers card shows "Share invite code" only under the one rule; the code stays', () => {
   assert(src('components/game/AutoStartBlockers.tsx').includes('onShareInvite={f.shareShown ? f.shareInvite : null}'));
   const card = src('components/game/DraftBlockersCard.tsx');
-  assert(card.includes('{onShareInvite ? <Button label="Share invite code"'));
+  assert(card.includes('{onShareInvite ? onTint(<Button label="Share invite code"'));
   assert(card.includes('<InviteCodeText variant="headline" selectable accessibilityLabel={codeUnlabelled ? `Invite code ${inviteCode}` : undefined} code={inviteCode} />'));
   assert(src('lib/game/useDraftAutoStart.ts').includes('const shareShown = inviteShareShownFor('));
 });
