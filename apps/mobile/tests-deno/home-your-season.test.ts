@@ -347,7 +347,8 @@ Deno.test('"Wk N", the state word and "Bye" are one line that shrinks to fit (a 
   const fit = 'numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}';
   assert(src.includes(`style={styles.weekText} maxFontSizeMultiplier={LABEL_MAX_SCALE} ${fit}>{tileWeekText(tile)}`));
   assert(src.includes(`style={styles.state} maxFontSizeMultiplier={LABEL_MAX_SCALE} ${fit}>{state}`));
-  assertEquals((src.match(new RegExp(`style=\\{styles\\.word\\} maxFontSizeMultiplier=\\{GLYPH_MAX_SCALE\\} ${fit.replace(/[{}]/g, '\\$&')}`, 'g')) ?? []).length, 2); // the two "Bye" words; the unscored dash is one glyph
+  assertEquals((src.match(new RegExp(`style=\\{styles\\.word\\} maxFontSizeMultiplier=\\{GLYPH_MAX_SCALE\\} ${fit.replace(/[{}]/g, '\\$&')}`, 'g')) ?? []).length, 1); // another week's "Bye"; this week's is styles.thisBye; the unscored dash is one glyph
+  assert(src.includes(`style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE} ${fit}>{SEASON_TILE_BYE}`));
 });
 
 Deno.test('inside a tile the label never outranks the value: "Wk N" and the state word cap at the chip token (1.4x), the glyph and its slot at 2.0x', () => {
@@ -364,7 +365,8 @@ Deno.test('inside a tile the label never outranks the value: "Wk N" and the stat
   assert(src.includes('style={styles.state} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1}'));
   // The glyph, and "Bye" / the dash standing in the glyph slot: the glyph cap.
   assert(src.includes('<Text variant="score.lg" color={color} maxFontSizeMultiplier={GLYPH_MAX_SCALE} style={styles.glyph}>'));
-  assertEquals((src.match(/style=\{styles\.word\} maxFontSizeMultiplier=\{GLYPH_MAX_SCALE\}/g) ?? []).length, 3); // Bye x2, the dash
+  assertEquals((src.match(/style=\{styles\.word\} maxFontSizeMultiplier=\{GLYPH_MAX_SCALE\}/g) ?? []).length, 2); // another week's Bye, the dash
+  assert(src.includes('style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE}'));
   // The upcoming tile's opponent name is a value-slot label: one line, tail-cut, capped like the labels (never above them).
   assert(src.includes('numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE} style={styles.name}>'));
   assert(src.slice(src.indexOf('style={styles.name}') - 140, src.indexOf('style={styles.name}')).includes('numberOfLines={1}'));

@@ -148,6 +148,8 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     starting: !!countdown?.starting,
     buttons: !waiting,
   });
+  // A button that is all the card holds is drawn alone, like "Run it back".
+  const loneButton = blocks.length === 1 && blocks[0] === 'buttons' && !setsTime;
   // What VoiceOver still hears where the screen dropped a line.
   const spokenClock = countdown ? [`${countdown.tag} ${clock}`, pick].filter(Boolean).join('. ') : undefined;
 
@@ -177,7 +179,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
         );
       case 'buttons':
         return setsTime ? (
-          <View style={styles.stack}>
+          <View style={[styles.stack, styles.primary]}>
             <Button label={SET_DRAFT_TIME} onPress={() => setPicking(true)} variant="primary" status={auto.fixes.busy ? 'loading' : 'idle'} />
             <Button label={BUILD_YOUR_QUEUE} onPress={() => router.push('/(tabs)/league')} variant="secondary" />
             {auto.fixes.fixError ? (
@@ -185,7 +187,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
             ) : null}
           </View>
         ) : (
-          <View style={styles.primary}>
+          <View style={loneButton ? null : styles.primary}>
             <Button label={roomOpen ? GO_TO_DRAFT_ROOM : BUILD_YOUR_QUEUE} onPress={() => router.push('/(tabs)/league')} variant="primary" />
           </View>
         );
@@ -205,9 +207,13 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
 
       {/* Unknown status paints no draft card (never the plain one first); postponed (commissioner) is the blockers card. */}
       {homeShowsDraftCard(view, ds.status === 'error') && blocks.length > 0 ? (
+      <>
+      {loneButton ? renderBlock('buttons') : (
       <Card style={styles.card}>
         {blocks.map((b) => <View key={b}>{renderBlock(b)}</View>)}
       </Card>
+      )}
+      </>
       ) : null}
 
       <Card style={styles.card}>
@@ -243,7 +249,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
                 </Text>
               ) : null}
               {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-              {inviteCode ? <InviteCodeText variant="callout" style={styles.code} accessibilityLabel={`${INVITE_CODE_LABEL} ${inviteCode}`} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} /> : null}
+              {inviteCode ? <InviteCodeText variant="callout" subOf="headline" style={styles.code} accessibilityLabel={`${INVITE_CODE_LABEL} ${inviteCode}`} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" subOf="headline" letterSpacing={2} /> : null}
             </View>
             {slot === 'try_again' ? (
               <View style={styles.codeShare}>
@@ -280,9 +286,9 @@ const styles = StyleSheet.create({
   stack: {
     gap: space[3],
   },
-  // The board's button sits a little apart from the lines above it.
+  // 16 from the headline to the button, as on every Home card (the card's own gap is 8).
   primary: {
-    marginTop: space[2],
+    marginTop: space[5] - space[3],
   },
   countdown: {
     fontVariant: ['tabular-nums'],
@@ -332,6 +338,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: space[4],
     paddingVertical: space[3],
+    // 16 under the crests (the card's own gap is 8).
+    marginTop: space[5] - space[3],
   },
   // maxWidth: the code never runs past the row, so it fits itself to one line (InviteCodeText).
   codeTexts: {

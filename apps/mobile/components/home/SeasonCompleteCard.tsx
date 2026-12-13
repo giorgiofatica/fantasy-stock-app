@@ -230,5 +230,8 @@ const styles = StyleSheet.create({
   },
   standings: {
     borderTopWidth: 1,
+    // Edge to edge, the row kept on the card's inset.
+    marginHorizontal: -space[6],
+    paddingHorizontal: space[6],
   },
 });

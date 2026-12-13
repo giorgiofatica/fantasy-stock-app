@@ -34,7 +34,7 @@ Deno.test('the lobby\'s card still has its eyebrow, title, sub-cards and the cod
 
 Deno.test('Home\'s blockers card is one headline: the deadline at risk, the postponed words after', () => {
   const card = code('components/game/DraftBlockersCard.tsx');
-  assert(card.includes('<Text variant="title">{keepTime(copy.tag ?? copy.title)}</Text>'));
+  assert(card.includes('<Text variant="title">{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>'));
 });
 
 Deno.test('the season recap keeps its lines and draws no badges', () => {

@@ -69,3 +69,13 @@ Deno.test('the season-over gain divides by the season\'s stake, and shows dollar
   const card = SOURCES['components/home/SeasonCompleteCard.tsx'];
   assert(card.includes("const gainText = seasonGainPct === null ? formatMoney(seasonGain, { sign: 'always' }) : formatGainPair(seasonGain, seasonGainPct).text;"));
 });
+
+Deno.test('this week\'s "Bye" is the one thing that says it: 17 heavy in the text ink, up to 2x (DL gate P2)', () => {
+  const strip = SOURCES['components/home/YourSeason.tsx'];
+  assert(strip.includes("else if (tile.middle === 'bye') middle = <Text variant=\"headline\" style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}>{SEASON_TILE_BYE}</Text>;"));
+  assert(/thisBye: \{\s*fontWeight: '800',\s*textAlign: 'center',\s*\},/.test(strip));
+  // Other weeks' byes stay the grey caption.
+  assert(strip.includes('middle = <Text variant="caption" tone="secondary" style={styles.word} maxFontSizeMultiplier={GLYPH_MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}>{SEASON_TILE_BYE}</Text>;'));
+  // The empty bottom line stops where the real words do, so the middle sits level across the row.
+  assert(strip.includes("<Text variant=\"caption\" style={styles.spacer} maxFontSizeMultiplier={LABEL_MAX_SCALE}>{' '}</Text>"));
+});

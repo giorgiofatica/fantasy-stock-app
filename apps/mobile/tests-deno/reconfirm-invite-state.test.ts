@@ -478,12 +478,12 @@ Deno.test('the cap is 1.6, the title\'s own ceiling', () => {
 
 Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf headline)', () => {
   // Two looks, each with its own title size: the lobby's sub-card under a headline, Home's blocker under its one title.
-  const subs = [...CARD.matchAll(/<Text [^>]*>\{subCardTitle\(b\)\}/g)].map((m) => m[0]);
+  const subs = [...CARD.matchAll(/<Text [^>]*>\{(?:keepLastPair\()?subCardTitle\(b\)\)?\}/g)].map((m) => m[0]);
   assertEquals(subs.length, 2);
   assert(subs.every((t) => t.includes('variant="callout"')), subs.join('\n'));
   assert(subs.some((t) => t.includes('subOf="headline"')) && subs.some((t) => t.includes('subOf="title"')), subs.join('\n'));
   assert(tagOf('{keepTime(copy.title)}').includes('variant="headline"'));
-  assert(tagOf('{keepTime(copy.tag ?? copy.title)}').includes('variant="title"'));
+  assert(tagOf('{keepLastPair(keepTime(copy.tag ?? copy.title))}').includes('variant="title"'));
   // The Text primitive's own rule: no cap of its own, so it takes the title's.
   assertEquals(subLineCap(type.callout.maxScale, type.headline.maxScale), 1.6);
   assertEquals(subLineCap(type.callout.maxScale, type.title.maxScale), 1.6);

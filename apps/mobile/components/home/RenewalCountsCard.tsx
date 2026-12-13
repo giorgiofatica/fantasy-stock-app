@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
+import { keepName } from '@/lib/account/keepName';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { Card } from '@/components/sp/Card';
@@ -14,7 +15,7 @@ import type { RosterResult } from '@/lib/game/useRenewalRoster';
  * only: Home reads the roster once and shares it with PreDraftCard (GS-11). */
 export function RenewalCountsCard({ roster: r }: { roster: Extract<RosterResult, { full_list: true }> }) {
   const waiting = r.people.filter((p) => p.group === 'pending').map((p) => p.display_name);
-  const headline = waitingHeadline(waiting);
+  const headline = waitingHeadline(waiting.map((n) => keepName(n)));
   if (headline === null) return null;
   return (
     <Card style={styles.card}>
@@ -29,6 +30,6 @@ export function RenewalCountsCard({ roster: r }: { roster: Extract<RosterResult,
 const styles = StyleSheet.create({
   // The sp Card has no padding or radius of its own (callers set both); bare, the
   // text sat flush on the card edge (final sweep S-1, seen in the capture pass).
-  card: { borderRadius: radius.lg, padding: space[5], gap: space[2] },
-  action: { marginTop: space[2] },
+  card: { borderRadius: radius.lg, padding: space[6], gap: space[2] },
+  action: { marginTop: space[5] - space[2] }, // 16 under the headline
 });

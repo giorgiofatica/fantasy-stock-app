@@ -52,7 +52,7 @@ import type { HomeRawInputs } from '@/lib/home/useHomeLeague';
 import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { BYE_HALF } from '@/lib/game/matchupRosterView';
 import { useRosterData, type RosterData } from '@/lib/game/useRosterData';
-import { keepTime } from '@/lib/game/keepDots';
+import { keepLastPair, keepTime } from '@/lib/game/keepDots';
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { ROW_TEXT_CAP } from '@/components/game/ScheduleList';
 
@@ -273,7 +273,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
   const notice = view.kind === 'scoreboard' || view.kind === 'bye' ? priceNoticeText(missing) : null;
 
   if (view.kind === 'not_started') {
-    return <PhasePlaceholder title="Matchup" icon={() => <Icon name="trophy" size="title" tone="text2" />} heading="Your matchups start when the draft is done." embedded />;
+    return <PhasePlaceholder title="Matchup" icon={() => <Icon name="trophy" size="title" tone="text2" />} heading={keepLastPair("Your matchups start when the draft is done.")} embedded />;
   }
 
   if (view.kind === 'pre_season') {

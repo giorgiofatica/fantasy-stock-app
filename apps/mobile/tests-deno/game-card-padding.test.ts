@@ -30,6 +30,6 @@ Deno.test('no game screen mounts a bare sp Card (it has no padding of its own)',
   assert(SOURCES['components/game/HistoryList.tsx'].includes('<ManagerRow'));
   // Run it back on Home is the button alone since 2026-12-12: no card to pad.
   for (const f of ['RenewalCountsCard']) {
-    assert(SOURCES[`components/home/${f}.tsx`].includes('card: { borderRadius: radius.lg, padding: space[5], gap: space[2] },'), f);
+    assert(SOURCES[`components/home/${f}.tsx`].includes('card: { borderRadius: radius.lg, padding: space[6], gap: space[2] },'), f);
   }
 });

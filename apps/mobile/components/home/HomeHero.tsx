@@ -175,10 +175,10 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                   <Text variant="callout" tone="secondary">{HERO_SEASON_GAIN_LABEL}</Text>
                   <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
                 </View>
-                <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
                 {sinceText ? (
                   <>
                     <View style={[styles.unit, { columnGap: gap }]}>
+                      <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
                       <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
                       <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
                     </View>
@@ -189,7 +189,11 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                     {sinceRest.length ? <Text variant="callout" tone="secondary">{sinceRest.join(' ')}</Text> : null}
                   </>
                 ) : (
-                  <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                  // "today" never leaves its figure.
+                  <View style={[styles.unit, { columnGap: gap }]}>
+                    <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
+                    <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                  </View>
                 )}
               </>
             ) : sinceText ? (

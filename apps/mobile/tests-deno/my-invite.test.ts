@@ -285,7 +285,7 @@ Deno.test('the code skeleton\'s radius is the small-bar radius the other skeleto
 });
 
 Deno.test('every surface draws the skeleton in the code\'s slot while loading, with the code\'s own variant', () => {
-  assert(code('components/home/PreDraftCard.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} />`));
+  assert(code('components/home/PreDraftCard.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" subOf="headline" letterSpacing={2} />`));
   assert(code('app/league-settings.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" />`));
   assert(code('app/create-league.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="title" letterSpacing={2} />`));
   const card = code('components/game/DraftBlockersCard.tsx');
@@ -295,7 +295,7 @@ Deno.test('every surface draws the skeleton in the code\'s slot while loading, w
   // The component itself uses the shared Skeleton (Dark and Reduce Motion handled there), sized by the pure function.
   const comp = code('components/game/InviteCodeSkeleton.tsx');
   assert(comp.includes("import { Skeleton } from '@/components/Skeleton';"));
-  assert(comp.includes('codeSkeletonSize(variant, fontScale, letterSpacing)'));
+  assert(comp.includes('codeSkeletonSize(variant, fontScale, letterSpacing, subOf)'));
 });
 
 Deno.test('the blockers card keeps its row while loading: label plus skeleton, not an absent row', () => {

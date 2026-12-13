@@ -18,6 +18,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
 import { scoreboardTotalsFit, nameFit, nameRoom, splitNameEvenly, resultBadgeWidth, CREST, CREST_GAP, HALF_PAD, NAME_FLOOR_PT, TIE_GAP_GIVE } from '@/components/sp/logic/scoreboardFit';
+import { heavyNameWidth } from '@/components/sp/logic/nameWidth';
 import { cardLine, scoreboardModel, type ScoreSide } from '@/components/sp/logic/gameNight';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { SEASON_TILE_UNSCORED } from '@/lib/home/homeCopy';
@@ -130,6 +131,8 @@ const ROW_GAP = 10;
 /** The grey block that stands for a total while the week is being scored. */
 const BLOCK_W = 104;
 const BLOCK_H = 26;
+const BLOCK_RADIUS = 8;
+const YOUR_BLOCK_ALPHA = 0.18;
 const FOOT_LINE_MAX_SCALE = 1.6;
 /** The line under the card (a tiebreak reason). */
 export const LINE_MAX_SCALE = 1.3;
@@ -298,7 +301,7 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
   const ownNamePt = NAME_PT[size] * scale;
   // A badge beside the name takes its width and the gap out of the name's room.
   const badgeRoom = badge ? resultBadgeWidth(badge.letter, scale) + space[3] : 0;
-  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, nameRoom(halfWidth, badge ? resultBadgeWidth(badge.letter, scale) : null));
+  const { fontPt: namePt, twoLines } = nameFit(team.name, ownNamePt, nameRoom(halfWidth, badge ? resultBadgeWidth(badge.letter, scale) : null), badge ? heavyNameWidth : undefined);
   const crest = CREST[size];
   const crestName = team.avatarName ?? team.name;
   const silent = noStocks || !!blank;
@@ -309,7 +312,7 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
       // The explicit size already holds the text scale (capped) and the fit; the row's height stays the line's at its own size.
       allowFontScaling={false}
       // Not on a badged name: opened after My matchup, iOS shrank those to about 5pt and never grew them back (XXXL, AX5).
-      // The size is already fitted (nameFit), and its width estimate errs wide.
+      // The size is already fitted (nameFit), from the face's own widths.
       adjustsFontSizeToFit={!badge}
       minimumFontScale={Math.min(1, NAME_FLOOR_PT / namePt)}
       ellipsizeMode="clip"
@@ -343,7 +346,11 @@ function Half({ side, team, mirror, size, halfWidth, open, unscored = false, noS
           </View>
         )}
         {blank === 'skeleton' ? (
-          <Skeleton width={BLOCK_W} height={BLOCK_H} borderRadius={8} style={styles.block} />
+          // The board's colours (yours at 18%, theirs `inset`) under the shared pulse, which alone all but vanishes on Dark at its low point.
+          <View style={styles.block}>
+            <View style={[StyleSheet.absoluteFill, styles.blockBase, { backgroundColor: you ? colors.you : colors.inset, opacity: you ? YOUR_BLOCK_ALPHA : 1 }]} />
+            <Skeleton width={BLOCK_W} height={BLOCK_H} borderRadius={BLOCK_RADIUS} />
+          </View>
         ) : blank ? null : roll && !dashed ? (
           <ScoreDigits text={printed} variant="score.lg" fit={total} color={colors.text} />
         ) : (
@@ -425,6 +432,9 @@ const styles = StyleSheet.create({
   },
   block: {
     flexShrink: 1,
+  },
+  blockBase: {
+    borderRadius: BLOCK_RADIUS,
   },
   // Row 2: the name across the half, on its outer edge.
   name: {

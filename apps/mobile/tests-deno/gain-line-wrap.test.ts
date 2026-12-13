@@ -134,14 +134,15 @@ Deno.test('Home hero: the gain rows carry columnGap from gainGap at the callout 
 Deno.test('Home hero: the dot is glued to the unit before it in a non-wrapping row, so it can end a line but never start one', () => {
   const jsx = heroGainJsx();
   const units = [...jsx.matchAll(/<View style=\{\[styles\.unit, \{ columnGap: gap \}\]\}>([\s\S]*?)<\/View>/g)].map((m) => m[1]);
-  // season gain + dot (with today, and before "since the close" alone); today + dot; and the "since the close" amount with its first word (twice, no dot).
-  assertEquals(units.length, 5);
+  // season gain + dot (with today, and before "since the close" alone); the today figure + "today" (+ dot, with a second figure); and the "since the close" amount with its first word (twice, no dot).
+  assertEquals(units.length, 6);
+  assertEquals(units.filter((u) => u.includes('text={todayText}') && u.includes('{HERO_TODAY_LABEL}')).length, 2, '"today" never leaves its figure');
   const dotted = units.filter((u) => u.includes('{HERO_DOT}'));
   assertEquals(dotted.length, 3, 'season gain (twice) and today each end in the dot');
   for (const u of dotted) assert(u.indexOf('{HERO_DOT}') > u.indexOf('<') && !u.trimStart().startsWith('<Text variant="callout" tone="secondary">{HERO_DOT}'), 'the dot is the second thing in its unit');
   assertEquals(units.filter((u) => u.includes('text={sinceText}') && u.includes('{sinceFirst}')).length, 2, 'the amount keeps its first word');
   // …and nothing else stands between the dot and the next figure but the row's gap.
-  assert(/\{HERO_DOT\}<\/Text>\s*<\/View>\s*<RollingMoney text=\{todayText\}/.test(jsx));
+  assert(/\{HERO_DOT\}<\/Text>\s*<\/View>\s*\{sinceText \? \(\s*<>\s*<View[^>]*>\s*<RollingMoney text=\{todayText\}/.test(jsx));
   assert(/unit: \{[^}]*flexDirection: 'row'/.test(src(HERO).replace(/\n/g, ' ')) && !/unit: \{[^}]*flexWrap/.test(src(HERO).replace(/\n/g, ' ')));
 });
 

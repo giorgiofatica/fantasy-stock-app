@@ -81,7 +81,10 @@ export function DraftingCard({ leagueId, myUserId, numRounds }: DraftingCardProp
           </Text>
         ) : null}
 
-        <Button label={GO_TO_DRAFT_ROOM} onPress={() => router.push('/(tabs)/league')} variant="primary" />
+        {/* 16 under the headline (the card's own gap is 8). */}
+        <View style={styles.action}>
+          <Button label={GO_TO_DRAFT_ROOM} onPress={() => router.push('/(tabs)/league')} variant="primary" />
+        </View>
       </Card>
 
       <TeamSoFarGrid bare symbols={myPicks} numRounds={numRounds} />
@@ -93,6 +96,9 @@ const styles = StyleSheet.create({
   card: {
     padding: space[6],
     gap: space[3],
+  },
+  action: {
+    marginTop: space[5] - space[3],
     borderRadius: radius.lg,
   },
   clock: {

@@ -6,7 +6,7 @@ import { radius, space, typeFontFamily } from '@/constants/tokens';
 import { BUTTON_LABEL_MAX_SCALE, Button, type ButtonStatus } from '@/components/sp/Button';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
-import { keepTime } from '@/lib/game/keepDots';
+import { keepLastPair, keepTime } from '@/lib/game/keepDots';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Stepper } from '@/components/game/Stepper';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
@@ -211,7 +211,7 @@ export function DraftBlockersCard({
   // Home's blockers: each is its line and its control, no sub-card around it.
   const leanBlockers = cards.map((b, i) => (
     <View key={`${b.code}-${i}`} style={styles.leanBlocker}>
-      <Text variant="callout" subOf="title" style={styles.bold}>{subCardTitle(b)}</Text>
+      <Text variant="callout" subOf="title" style={styles.bold}>{keepLastPair(subCardTitle(b))}</Text>
       {fixFor(b)}
       {placement.subCard === i ? errorLine : null}
     </View>
@@ -221,7 +221,7 @@ export function DraftBlockersCard({
     <View accessibilityRole="alert" style={[styles.card, lean ? styles.leanCard : null, { backgroundColor: colors.warnTint, borderColor: colors.warnLine }]}>
       {lean ? (
         <>
-          <Text variant="title">{keepTime(copy.tag ?? copy.title)}</Text>
+          <Text variant="title">{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>
           {blocked ? <View style={styles.leanBlockers}>{leanBlockers}</View> : null}
         </>
       ) : (
@@ -244,7 +244,7 @@ export function DraftBlockersCard({
           nothing; while something blocks, the sub-cards above are the whole card. The hour's notice is the time wheel's floor, and a refusal
           shows in place. */}
       {phase === 'postponed' && !blocked ? (
-        <View style={styles.actions}>
+        <View style={[styles.actions, lean ? styles.leanActions : null]}>
           <Button label={PICK_NEW_TIME} onPress={onPickNewTime} disabled={busy} />
         </View>
       ) : null}
@@ -284,6 +284,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     gap: space[3],
+  },
+  // Home: 16 from the headline to the button.
+  leanActions: {
+    marginTop: space[5] - space[3],
   },
   invite: {
     gap: space[2],

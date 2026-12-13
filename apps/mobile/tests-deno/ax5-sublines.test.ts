@@ -105,6 +105,6 @@ Deno.test('the draft room\'s roster header wraps instead of running off the card
   assert(/justifyContent: 'space-between'/.test(header), 'a wrapped caption on its own line starts at the left');
   assert(/alignItems: 'center'/.test(header), 'centred as before the wrap, so Large is pixel-identical to the unwrapped header');
   assert(/columnGap: space\[3\]/.test(header) && /rowGap: space\[1\]/.test(header), 'gaps');
-  const jsx = grid.slice(grid.indexOf('<View style={styles.header}>'), grid.indexOf('<View style={styles.slotGrid}>'));
+  const jsx = grid.slice(grid.indexOf('<View style={styles.header}>'), grid.indexOf('<View style={[styles.slotGrid'));
   assert(!/numberOfLines|ellipsizeMode|adjustsFontSizeToFit/.test(jsx), 'no truncation or shrink-to-fit');
 });

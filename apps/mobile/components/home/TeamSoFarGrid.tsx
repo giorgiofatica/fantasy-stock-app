@@ -46,24 +46,28 @@ export function TeamSoFarGrid({ bare = false, title, caption, symbols, numRounds
           <Text variant="caption" tone="secondary" subOf="headline">{caption}</Text>
         </View>
       )}
-      <View style={styles.slotGrid}>
-        {slots.map((symbol, i) =>
-          symbol ? (
-            <View key={i} style={[styles.slot, twoAcross && styles.slotWide, { backgroundColor: colors.you }]}>
-              <Text variant="callout" numberOfLines={1} style={{ color: colors.onYou, fontWeight: '700' }}>
+      <View style={[styles.slotGrid, bare ? styles.bareGrid : null]}>
+        {slots.map((symbol, i) => {
+          // Home (`bare`): each slot sits in an equal cell, so the row fills the card. The room keeps its own widths.
+          const size = bare ? styles.slotFill : twoAcross ? styles.slotWide : null;
+          const slot = symbol ? (
+            <View key={i} style={[styles.slot, size, { backgroundColor: colors.you }]}>
+              <Text variant="callout" subOf={bare ? 'headline' : undefined} numberOfLines={1} style={{ color: colors.onYou, fontWeight: '700' }}>
                 {symbol}
               </Text>
             </View>
           ) : (
-            <View key={i} accessible={bare} accessibilityLabel={bare ? roundSlotLabel(i + 1) : undefined} style={[styles.slot, twoAcross && styles.slotWide, { backgroundColor: colors.sunken }]}>
+            <View key={i} accessible={bare} accessibilityLabel={bare ? roundSlotLabel(i + 1) : undefined} style={[styles.slot, size, { backgroundColor: colors.sunken }]}>
               {bare ? null : (
                 <Text variant="callout" tone="secondary" numberOfLines={1}>
                   {roundSlotLabel(i + 1)}
                 </Text>
               )}
             </View>
-          ),
-        )}
+          );
+          if (!bare) return slot;
+          return <View key={i} style={twoAcross ? styles.cellWide : styles.cell}>{slot}</View>;
+        })}
       </View>
     </Card>
   );
@@ -96,6 +100,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[2],
+  },
+  // Home's grid: the gaps are the cells' padding, pulled back at the edges.
+  bareGrid: {
+    gap: 0,
+    margin: -space[1],
+  },
+  cell: {
+    width: '33.333%',
+    padding: space[1],
+  },
+  cellWide: {
+    width: '50%',
+    padding: space[1],
+  },
+  slotFill: {
+    width: '100%',
+    flexGrow: 1,
   },
   // XXXL (XL check, 2026-10-05): at large Dynamic Type a 3-across tile is too
   // narrow for a ticker like NVDA, so the grid drops to 2 across.

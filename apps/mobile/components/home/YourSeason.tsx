@@ -150,7 +150,7 @@ function Tile({ tile, width, fontScale, scoreText, scorePt }: { tile: SeasonTile
     case 'this':
       if (tile.middle === 'live') middle = <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: colors.live }} />;
       else if (tile.middle === 'ring') middle = <View style={{ width: dot, height: dot, borderRadius: dot / 2, borderWidth: 1.5, borderColor: colors.text2 }} />;
-      else if (tile.middle === 'bye') middle = <Text variant="caption" tone="secondary" style={styles.word} maxFontSizeMultiplier={GLYPH_MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}>{SEASON_TILE_BYE}</Text>;
+      else if (tile.middle === 'bye') middle = <Text variant="headline" style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}>{SEASON_TILE_BYE}</Text>;
       else if (tile.result) middle = <Glyph letter={tile.result} color={letterInk(tile.result)} />;
       // Once final, your amount; until then the week's state in a word, never a score.
       if (tile.gain != null) bottom = score(tile.gain);
@@ -174,7 +174,7 @@ function Tile({ tile, width, fontScale, scoreText, scorePt }: { tile: SeasonTile
       <Text variant="caption" tone="secondary" style={styles.weekText} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}>{tileWeekText(tile)}</Text>
       <View style={styles.middle}>{middle}</View>
       {/* Every tile keeps the bottom line's height, so the middle sits at one height across the row. */}
-      <View style={styles.bottom}>{bottom ?? <Text variant="caption" style={styles.spacer}>{' '}</Text>}</View>
+      <View style={styles.bottom}>{bottom ?? <Text variant="caption" style={styles.spacer} maxFontSizeMultiplier={LABEL_MAX_SCALE}>{' '}</Text>}</View>
     </PressableScale>
   );
 }
@@ -241,6 +241,11 @@ const styles = StyleSheet.create({
   },
   word: {
     fontWeight: '700',
+    textAlign: 'center',
+  },
+  // This week's "Bye" (2026-12-12): no card says it, so it is drawn as heavy as the week's letter, not as a grey caption.
+  thisBye: {
+    fontWeight: '800',
     textAlign: 'center',
   },
   name: {

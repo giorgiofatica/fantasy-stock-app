@@ -157,7 +157,7 @@ const RENDER_SITES: Record<string, RegExp[]> = {
   'components/home/PreDraftCard.tsx': [/\{keepTime\(draftDateLine\(dateLabel!\)\)\}/],
   'components/game/DraftComplete.tsx': [/finished \? keepTime\(keepWeek\(weekLine\)\)/],
   'components/game/DraftCountdownCard.tsx': [/lines\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/, /notes\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/],
-  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.tag\)\}/, /\{keepTime\(copy\.title\)\}/, /\{keepTime\(copy\.line\)\}/, /\{keepTime\(copy\.tag \?\? copy\.title\)\}/],
+  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.tag\)\}/, /\{keepTime\(copy\.title\)\}/, /\{keepTime\(copy\.line\)\}/, /\{keepLastPair\(keepTime\(copy\.tag \?\? copy\.title\)\)\}/],
   'components/game/DraftDateSheet.tsx': [/\{keepTime\(line\.value\)\}/],
   'components/game/LeaveLeagueSheets.tsx': [/\{keepTime\(view\.sub\)\}/, /\{keepTime\(b\)\}/],
   'components/sp/PhaseChip.tsx': [/\{keepTime\(phaseChipUppercase\(label\) \? meta\.label\.toUpperCase\(\) : meta\.label\)\}/],
