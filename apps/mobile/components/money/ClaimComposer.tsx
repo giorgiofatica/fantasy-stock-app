@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: space[6], paddingBottom: space[5] },
   stack: { gap: space[2] },
   footer: { gap: space[5], paddingHorizontal: space[6], paddingBottom: space[7] },
-  // The x's glyph sits on the amounts' right edge.
+  // The x reaches into the sheet's padding, near the amounts' right edge, as on the board.
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   lineBody: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: space[4] },
   unread: { opacity: 0 },
