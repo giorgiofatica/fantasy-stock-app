@@ -12,8 +12,10 @@ Deno.test('a lone last word: names stay whole, and the deadline, the blocker and
   // VoiceOver keeps the plain names.
   assert(counts.includes('${waitingOnSentence(waiting)}'));
   const blockers = SOURCES['components/game/DraftBlockersCard.tsx'];
-  assert(blockers.includes('<Text variant="title">{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>'));
+  assert(blockers.includes('<Text variant="title" maxFontSizeMultiplier={LEAN_HEADLINE_MAX_SCALE}>{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>'));
   assert(blockers.includes('<Text variant="callout" subOf="title" style={styles.bold}>{keepLastPair(subCardTitle(b))}</Text>'));
+  // The board's ceiling on that headline: at 1.6 "1:40 PM GMT today" is wider than the card and "today" drops alone.
+  assert(blockers.includes('const LEAN_HEADLINE_MAX_SCALE = 1.4;'));
   assert(SOURCES['app/(tabs)/matchup.tsx'].includes('heading={keepLastPair("Your matchups start when the draft is done.")}'));
 });
 

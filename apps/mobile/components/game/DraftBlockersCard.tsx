@@ -78,6 +78,9 @@ export interface DraftBlockersCardProps {
  * The target and the Share button's never overlap. A saving choice shows the same spinner a Button's `loading`
  * shows, and the label keeps its place.
  */
+/** Home's one headline stops where the board draws it: larger, and a deadline with its zone and day outruns the card. */
+const LEAN_HEADLINE_MAX_SCALE = 1.4;
+
 function TextAction({ label, onPress, disabled, status, lean }: { label: string; onPress: () => void; disabled: boolean; status: ButtonStatus; lean: boolean }) {
   const { colors } = useTheme();
   const loading = status === 'loading';
@@ -221,7 +224,7 @@ export function DraftBlockersCard({
     <View accessibilityRole="alert" style={[styles.card, lean ? styles.leanCard : null, { backgroundColor: colors.warnTint, borderColor: colors.warnLine }]}>
       {lean ? (
         <>
-          <Text variant="title">{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>
+          <Text variant="title" maxFontSizeMultiplier={LEAN_HEADLINE_MAX_SCALE}>{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>
           {blocked ? <View style={styles.leanBlockers}>{leanBlockers}</View> : null}
         </>
       ) : (
