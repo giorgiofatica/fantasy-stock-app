@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4aeceeee599030523ee7c5874c030c2b054c57fc",
-    "commitShort": "4aeceeee",
+    "commit": "27b1e756697746b7114de1061cf5e61a59b789ce",
+    "commitShort": "27b1e756",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/lean-home-matchup",
     "dirty": true,
@@ -14,55 +14,7 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ByeGame.tsx"
-      },
-      {
-        "code": "D",
-        "path": "apps/mobile/components/game/FinalBanner.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/game/FinishedWeek.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/home/ThisWeekCard.tsx"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/components/sp/gn/ResultBadge.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/gn/Scoreboard.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/gameNight.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/scoreboardFit.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/finalBanner.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/priceNotice.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/game/resultBadge.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/ax5-playoff-lines-stake-dash.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/final-banner.test.ts"
+        "path": "apps/mobile/lib/game/allMatchups.ts"
       },
       {
         "code": "M",
@@ -70,75 +22,23 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/final-reveal.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-money.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-time.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/leaguemate-team-view.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/local-time.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-calls.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/matchup-lean.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-unpriced.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/number-fit-surfaces.test.ts"
+        "path": "apps/mobile/tests-deno/game-all-matchups.test.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/outcome-line.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/result-letters-neutral.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/season-recap.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/top-bar-scrolls.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/week-result.test.ts"
       }
     ],
-    "timestamp": "2026-12-12T13:15:13Z",
-    "sourceHash": "sha256:e428bb727c325c60d7bd2ab11c76c58633ca0c1b1c3fad4986e77991f954f977",
+    "timestamp": "2026-12-13T16:48:17Z",
+    "sourceHash": "sha256:8efa9589fe327f49b82eac0b7141014966cae496b48caca9f1316a573a760a83",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 64,
-    "ageDays": 2.7,
+    "ageHours": 91.6,
+    "ageDays": 3.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -31279,7 +31179,7 @@
       "payload": ".from('matchups').select()",
       "columns": [],
       "callSites": [
-        "apps/mobile/tests-deno/outcome-line.test.ts:237"
+        "apps/mobile/tests-deno/outcome-line.test.ts:238"
       ]
     },
     {
@@ -34184,7 +34084,7 @@
       "apps/mobile/tests-deno/gn-w4-draft.test.ts:163 -> symbols.select",
       "apps/mobile/tests-deno/leaguemate-team-view.test.ts:201 -> week_snapshots.select",
       "apps/mobile/tests-deno/money-season-end.test.ts:127 -> matchups.select",
-      "apps/mobile/tests-deno/outcome-line.test.ts:237 -> matchups.select",
+      "apps/mobile/tests-deno/outcome-line.test.ts:238 -> matchups.select",
       "apps/mobile/tests-deno/read-result.test.ts:41 -> symbols.select",
       "apps/mobile/tests-deno/season-recap.test.ts:188 -> matchups.select",
       "apps/web/src/Header.jsx:110 -> league_members.select",
