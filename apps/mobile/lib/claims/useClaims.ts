@@ -53,8 +53,8 @@ export function useClaims(leagueId: string | null): UseClaims {
 // A league's slot rules do not change after its draft; a successful read is kept for the session, a failed one is read again.
 const slotCache = new Map<string, SlotRule[]>();
 
-/** The league's draft-slot rules, or null while unread or when the read failed. */
-export function useSlotRules(leagueId: string | null): SlotRule[] | null {
+/** The league's draft-slot rules: undefined until first read, null when the read failed. */
+export function useSlotRules(leagueId: string | null): SlotRule[] | null | undefined {
   const [read, setRead] = useState<{ leagueId: string; slots: SlotRule[] | null } | null>(null);
   useEffect(() => {
     if (!leagueId) return;
@@ -72,12 +72,12 @@ export function useSlotRules(leagueId: string | null): SlotRule[] | null {
       live = false;
     };
   }, [leagueId]);
-  return read && read.leagueId === leagueId ? read.slots : null;
+  return read && read.leagueId === leagueId ? read.slots : undefined;
 }
 
 /** Whether this league can claim now ('open'), cannot yet ('gated', G1), or is not known ('unknown': no claim is offered). */
 export function useClaimMode(leagueId: string | null, stakeMode: string | null | undefined): ClaimMode {
-  return claimMode(stakeMode, useSlotRules(leagueId));
+  return claimMode(stakeMode, useSlotRules(leagueId) ?? null);
 }
 
 /** The league's waiver order: undefined until first read, null when the read failed. `key` re-reads it. */

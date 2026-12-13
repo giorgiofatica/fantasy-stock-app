@@ -22,6 +22,8 @@ export interface ClaimRows {
   mode: ClaimMode;
   /** A slot asks for a category, so a row's category decides what fits (2026-12-12). */
   categorySlots: boolean;
+  /** The slot rules have been read (or failed to): only then is an 'unknown' mode final. */
+  modeRead: boolean;
   nextOpenAt: string | null;
   /** The market row as the claim lines read it (which instant opens which trading day). */
   market: ClaimMarket | null;
@@ -38,7 +40,8 @@ export function useClaimRows(): ClaimRows {
   // The capture seam's league plays Portfolio's stake mode, as the stock sheet does.
   const stakeMode = SEAM_ON ? seamPortfolioLeague(PORTFOLIO_STAKE_VARIANT, MATCHUP_FIXTURE_VARIANT).stake_mode : activeLeague?.stake_mode;
   const slots = useSlotRules(leagueId);
-  const mode = claimMode(stakeMode, slots);
+  const mode = claimMode(stakeMode, slots ?? null);
+  const modeRead = slots !== undefined;
   const categorySlots = slots?.some((s) => s.categoryId !== null) ?? false;
   const claimMarket: ClaimMarket | null = SEAM_ON && SEAM_MARKET_CLOSED ? { next_open_at: SEAM_NEXT_OPEN_AT, next_trading_day: SEAM_RUN_DATE } : market;
   const nextOpenAt = claimMarket?.next_open_at ?? null;
@@ -60,5 +63,5 @@ export function useClaimRows(): ClaimRows {
     const claim = claimOn(claims.state.claims, symbol);
     return claim ? claimedLine(claim, marketCalendar, claimMarket, zone) : null;
   };
-  return { time, mode, categorySlots, nextOpenAt, market: claimMarket, lineFor, claims };
+  return { time, mode, modeRead, categorySlots, nextOpenAt, market: claimMarket, lineFor, claims };
 }

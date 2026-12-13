@@ -78,3 +78,12 @@ export function resolveSheetName(s: {
   if (s.cachedName) return { name: s.cachedName, source: 'cache' };
   return { name: null, source: null };
 }
+
+/**
+ * A sheet the Stocks "+" opened shows the CLAIM from its first frame, while its facts load (lean screens, 2026-12-12: "+" opens
+ * straight on the claim sheet). It stops once the claim is decided, when the sheet could not load, or when the league's slots
+ * were read and failed (nothing could ever decide it): the plain sheet then says what it knows.
+ */
+export function claimPending(input: { start: 'buy' | 'claim' | null | undefined; decided: boolean; loadFailed: boolean; modeRead: boolean; mode: 'open' | 'gated' | 'unknown' }): boolean {
+  return input.start === 'claim' && !input.decided && !input.loadFailed && !(input.modeRead && input.mode === 'unknown');
+}
