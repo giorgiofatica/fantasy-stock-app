@@ -220,6 +220,8 @@ building anything, and don't reopen a rule without him.
     leaning more towards the game night as like the color palette and the styling."
   - Matchup: "I like the way that the game night one looks. I like the way that where you
     are is kind of shaded. And then I like the way that it says like the leads by and stuff".
+    *(The "leads by" line under a live week's scoreboard is cut, 2026-12-11; see "On
+    Matchup, each side of the scoreboard…".)*
   - Draft: "the game night one, I don't love the most… I do think it's just a little too
     similar to Sleeper in the sense that the squares are like color coded like that. I like
     the game night one. Look, but with the broadcast touch of having like it color coded just
@@ -318,10 +320,13 @@ building anything, and don't reopen a rule without him.
   gate; board `#call-mx-order`, `#call-mx-empty`, `#call-mx-bye`, `#call-mx-withheld`).
   Giorgio picked **B** on all four, one at a time from the board images, and accepted the three
   new strings exactly as drawn:
-  - **The row order says what it is:** one small line between the scoreboard and the rows,
-    "Ordered by Wednesday's close", naming the last close whose trading has ended. It becomes
-    "Thursday's close" once that day's trading ends (the re-order timing, his "after trading
-    ends" ruling: PR #252). Rows still never re-order live.
+  - ~~**The row order says what it is:** one small line between the scoreboard and the
+    rows, "Ordered by Wednesday's close", naming the last close whose trading has ended. It
+    becomes "Thursday's close" once that day's trading ends.~~ **The line is cut,
+    2026-12-11** ("i dont like the "ordered by wednesday closed"…"; see "On Matchup, each
+    side of the scoreboard…"). What stands: the rows are ordered by the last close whose
+    trading has ended, they re-order once a day's trading ends (his "after trading ends"
+    ruling: PR #252), and they never re-order live. No words on the screen say so.
   - **An empty slot is marked:** a slot with no stock (sold, not yet replaced) keeps its row
     and its half shows a dashed edge and "Empty"; your half keeps your shade inside it.
   - **The bye week:** the scoreboard card with your half as usual (avatar, name, this week's
@@ -861,6 +866,8 @@ building anything, and don't reopen a rule without him.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
+  *(The small "Your team" label and the place · record · week line that sat above the value
+  are cut, 2026-12-12; see "Home loses four small lines".)*
 - **No chart on Home; the matchup comes first** (2026-11-03, option A, board
   `#call-home-chart`). Giorgio on 1.3.0 (8): "I don't love the chart on the home screen... I
   don't love the dashed line up top. ...you don't really get a sense of what's going on,
@@ -876,6 +883,210 @@ building anything, and don't reopen a rule without him.
     week's matchup. Until a past-week matchup screen exists (Matchup shows only the current
     week today), this week's tile opens Matchup, and every other tile opens League › Schedule.
   - New strings, approved as written (2026-11-03): "Your season", "Wk 1" … "Wk 14".
+- **One rule for the gap between what is inside a card or box and its border; an amount
+  that will not fit drops its cents (B)**
+  (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Home;
+  relayed to the Planner and checked against that chat's transcript): "the numbers in the
+  weekly results need to be resized. this should be an audit for all boxes or cards like
+  this. if the number is big like one that is 5 digits and then a +/-, the number is too
+  close to the border and is weird. there should be a set formatting rule for the app about
+  how much distance there is between a number or text inside of a card/box and the border."
+  - What he was looking at: Home › "Your season", where a week's score such as "−$793.32"
+    runs to the edges of its tile.
+  - What he asked for, in his words: the numbers in those tiles resized; an audit of every
+    box or card like it; and one set rule for the app on the distance between a number or
+    text and the border of the card or box it sits in.
+  - **Decided the same day** (typed in the Orchestrator's chat on the Design Lead's board
+    `#call-number-fit`, at `design/number-gap-1211` @ `cffdc971`, and relayed to the
+    Planner). Asked "A or B?", he answered: "B"
+    - **The rule, the same in both options:**
+      - Nothing inside a box comes closer than 8 pt to the box's edge, measured from the
+        letters and not from the box's padding. Cards keep their 16 pt.
+      - Amounts that sit side by side in like boxes (the season tiles, the two totals of a
+        game, a column of rows) are one size: the size the widest one needs.
+      - Money never wraps and is never cut with "…".
+      - The season tiles go from 54 to 72 pt wide.
+    - **B, picked: an amount that will not fit drops its cents.** It first gets smaller,
+      down to 80% of its size and never under 11 pt. If it still will not fit, it loses
+      its cents, rounded to the dollar: "−$12,793", "−$1,128". Boxes keep their size. The
+      full amount stays on that week's own screen, and VoiceOver reads the full amount.
+    - **A, not picked:** keep the cents; the amount shrinks to the 11-pt floor, and a row
+      of tiles widens together rather than go under 12 pt.
+    - **The 8 pt, a reading** (the Orchestrator's, which the Planner shares): he was told
+      that 8 pt is the Design Lead's proposal and that he could name another number. He
+      answered only "B" and named none, so 8 pt stands. His to change.
+    - The Planner's two notes for the build, his to overrule:
+      - Where two amounts are compared side by side (the two totals of a game), a pair
+        that differs only in its cents must not come out looking equal. If one would drop
+        its cents and that would hide who is ahead, both keep them at the smaller size.
+        No earlier rule lets a result look like a tie that is not one.
+      - ~~Within one group of like boxes, either every amount shows cents or none does;
+        this follows from his "one size" rule for the group.~~ **Withdrawn the same day:**
+        it does not follow. The Design Lead pointed out that the phone he said "B" to
+        showed "−$12,793" beside "+$59.42", and the board's own words are "loses its cents,
+        its neighbours keep theirs". So what he picked is that only the amount that will
+        not fit drops its cents. Whether a group should never mix was then asked of him
+        as its own question (next point).
+    - **In a row of season tiles, cents are all or none** (the same day, typed in the
+      Orchestrator's chat and relayed to the Planner). Asked "In a row of season tiles,
+      when one week is too big and drops its cents, should the other tiles in that row
+      drop their cents too, so the row reads '−$12,793 · −$1,128 · +$59' instead of
+      '−$12,793 · −$1,128 · +$59.42'? Yes or no?", he answered: "yes"
+      - This narrows the phone he said "B" to, which showed the mix: when one tile in the
+        row has to drop its cents, every tile in that row drops them.
+      - **Which groups, beyond the tile row: a reading, not his words.** He was asked
+        about the row of season tiles and that is all his "yes" rules. The Design Lead
+        extended it at the build's gate (2026-12-11, the build note on
+        `design/number-gap-1211` @ `357a2092`), because at the largest text size the build
+        mixed cents down the All matchups list. His to overrule:
+        - A column is one group. On All matchups, every total in a week's list is one
+          group. On Matchup, the stock rows are two groups: your column, and theirs.
+        - A game's two totals are one group, on Matchup and on Home's "This week".
+        - This replaces the Planner's wider reading of the same day ("every group of like
+          boxes the number rule names"), which named no screens.
+      - How it meets the near-tie note above: the two totals of a game are a group of two.
+        If dropping the cents would make them look equal while they differ, the whole
+        group keeps its cents at the smaller size; otherwise the whole group drops them.
+        Either way the two never differ in form.
+      - Two more of the Design Lead's readings from the same build note, his to overrule.
+        If a near-tie pair still does not fit at 11 pt with its cents, the gap inside the
+        box gives way, from 8 pt down to 4 pt, and the amount is still never cut and never
+        wraps. And on a pill or a badge ("+3", the claims count) the 8 pt holds on the
+        left and right only; above and below it is the text's own line height.
+    - Still to come: the Design Lead's audit of every box and card, and the build. The
+      distance and the fitting rule go into `design/DESIGN_DIRECTION.md` beside the card
+      padding, which is the Design Lead's to write.
+  - What exists to build on (the Planner's search; none of it sets this distance as a rule):
+    `design/DESIGN_DIRECTION.md` has card padding 16 and the 4-pt space scale, and says
+    money never wraps and shrinks to fit with a floor; the 11-pt floor covers text that
+    shrinks to fit. In the code the season tile has 2 pt of side padding, so a score
+    that shrinks to fit ends 2 pt from the tile's edge.
+- **On Matchup, each side of the scoreboard is the crest and the score, with the name on
+  its own line below (ESPN's shape)**
+  (2026-12-11, on build 18, typed in the Orchestrator's chat with a screenshot of Matchup;
+  relayed and checked the same way): "for the matchup tab, i dont like that fact that my
+  username is along side the badge and the opponents is below. it looks weird that the
+  score and name can be on different lines"
+  - What he was looking at: the scoreboard at the top of Matchup. His side had his crest
+    beside his name; the other side had the crest above the name, so the names and the
+    scores of the two sides sat on different lines.
+  - Why it happens today (the Planner's reading of the code): each side decides by itself
+    whether its name fits beside its crest, and puts the crest above the name when it does
+    not. A short name and a long name therefore get different layouts.
+  - **Decided the same day; neither drawn option was picked** (typed in the
+    Orchestrator's chat on the Design Lead's board `#call-score-sides`, with a screenshot
+    of ESPN's fantasy matchup screen; relayed to the Planner and checked against that
+    chat's transcript): "this is espn look, lets emulate this. badge and score then the
+    longer username below"
+    - The board drew two layouts. A: the crest above the name on both sides, the total
+      under it. B: the crest beside the name on both sides, a long name shrinking and then
+      cut with "…". He took neither and pointed at ESPN's.
+    - **The rule:** on each side, the first row is the crest and the score. The manager's
+      name sits on its own row below them. Both sides are always built the same way, so the
+      two scores are on one line and the two names are on one line, whatever their length.
+    - The Orchestrator's reading of the screenshot, which the Planner shares, his to
+      overrule: the two sides mirror each other (yours crest then score, theirs score then
+      crest), and each name spans its side and lines up with that side's outer edge.
+    - It follows the standing rule that a league's screens are modelled on fantasy
+      football (`design/FANTASY_CONVENTIONS.md`), and his 2026-10 direction that Matchup is
+      "our take on that kind of fantasy football style matchup window".
+    - The amounts in the two scores follow the number rule above (one size for the pair;
+      nothing closer than 8 pt to the box's edge).
+    - **The look, shown to him: "almost", and two lines go** (the same day, typed in the
+      Orchestrator's chat on the Design Lead's board `#call-score-sides-c`, on
+      `design/number-gap-1211`; relayed to the Planner and checked against that chat's
+      transcript): "almost, i dont like the "ordered by wednesday closed" or "blank leads
+      by X amount". once again these are instances of trying to overexplain and adding in
+      these small exttra sentences everywhere. no more of that"
+      - **Cut from Matchup, his words:** the line between the scoreboard and the rows,
+        "Ordered by Wednesday's close" (any day), and the line under a live week's
+        scoreboard, "{name} leads by $X". Both were in the app already.
+      - **The layout, a reading** (the Orchestrator's, which the Planner shares, his to
+        overrule): "almost" with no other objection is a yes to what the board drew. Each
+        side's first row is the crest and the total, mirrored; the name is on its own row
+        below, on its side's outer edge. A name too long for its row gets smaller, down to
+        11 pt, then splits into two even lines; it is never cut with "…". ESPN's grey
+        line under the name (the manager and the record) is not added.
+      - **What the two cuts reverse.** Both lines were his own earlier picks, so nothing
+        else in these rules is broken by cutting them:
+        - "Ordered by Wednesday's close": his "B" on `#call-mx-order` (2026-10-12/13, "The
+          row order says what it is"). The order itself, and when it changes (after a
+          day's trading ends), are unchanged; only the sentence naming it goes.
+        - "{name} leads by $X": his words on the direction board (2026-10-12, "I like the
+          way that it says like the leads by and stuff"). Who leads is read from the two
+          totals.
+      - **Not ruled, and not cut by this:** the line under a FINISHED week's scoreboard
+        ("{winner} won by $X", "Dead even", and the four lines of 2026-11-19 that say why
+        a week was won when dollars did not decide it), "Bye week · no result", and the
+        line for a week whose result is withheld. He named neither kind. They go on the
+        Design Lead's list (next rule) for his yes or no.
+      - For the build, the Planner's reading, his to overrule: VoiceOver's label for the
+        scoreboard goes on saying who leads and by how much. His objection is to small
+        sentences on the screen; a spoken label is not one.
+    - The ESPN screenshot is a reference only. It is not in the repo and is not drawn into
+      any board; third-party screens stay in the local references folder.
+- **No small extra sentences or sub headers, and that holds for lines already in the app**
+  (2026-12-11, typed in the Orchestrator's chat on `#call-score-sides-c`, in the sentence
+  recorded just above): "once again these are instances of trying to overexplain and
+  adding in these small exttra sentences everywhere. no more of that"
+  - It is the third time he has said it, and the first time about lines that were already
+    shipped: no heading with a grey explainer under it (2026-11-10), a claim's row does not
+    stack small grey lines (2026-12-09), and now this. The two lines he named on Matchup
+    were both his own earlier picks.
+  - For every new screen and board: a small sentence that explains what the screen
+    already shows is not drawn. The Planner and the Design Lead take such lines out before
+    a board reaches him.
+  - What stays as ruled: an "i" beside a choice that is not obvious, the reason beside a
+    thing he cannot do, and facts a screen has no other way to show.
+  - **Said again, and now about sub headers** (2026-12-12, on League B's Home in build 18;
+    typed in the Orchestrator's chat, relayed to the Planner and checked against that
+    chat's transcript): "this page shows something i repeatedly mention and its tiresome
+    to keep doing so. there are too many extra little phrases and sub headers floating
+    around. like "Your Team", "4th of 4...", "SavvyCondor wins Week 4", "Week 5 starts".
+    I HATE THOSE. I dont want our user having to read so many little lines and the use of
+    these sub headers screams AI slop."
+    - The rule now covers a sub header (a small label over a value or a card) as well as
+      a small sentence.
+    - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
+      default is now "cut". A small line or label stays only if someone would be stuck or
+      misled without it, and whoever wants to keep one says why.
+  - **Not widened to other existing lines.** He has named six: two on Matchup
+    (2026-12-11) and four on Home (2026-12-12, next rule). No other line is cut by these
+    words. The Design Lead draws the rest as one board of finished screens, Home first
+    (the cut list together with Home's "This week" layout), for his yes. Nothing is built
+    before that.
+- **Home loses four small lines** (2026-12-12, his words in the rule just above). Cut from
+  Home:
+  - **"Your team"**, the small label over the team's value.
+  - **The line beside it: place, record and week** ("4th of 4 · 0–4 · Week 4 of 11").
+  - **"{name} wins Week N"** (and "You win Week N"), the line on This week's card once a
+    week is scored.
+  - **"Week N starts …"**, the line on the same card that says when the next week opens.
+  - **What they reverse.** No rule in this file requires any of the four; each was drawn
+    or worded earlier and kept until now:
+    - "Your team" and the place · record · week line came with the Home design he approved
+      (the 2026-10 Home brief, `design/prompts/phase3b2-mobile-home.md`), and stayed under
+      "A calm Home" (2026-10-12, his "A": "same content, calmer"), which says "Nothing is
+      removed from Home; repeats are." These two are now removed.
+    - "{name} wins Week N" and "Week N starts soon" are marked in the app's code as his
+      wording of 2026-10-04; there is no entry for either in this file.
+    - The local-time rule prints the "Week N starts" time in the phone's zone. That rule
+      says how a time is written. It does not require the line.
+  - **What each line was the only place on Home to say.** Not rulings; for the Design
+    Lead's board, so his yes is given knowing them:
+    - The place · record · week line: how long the season is ("of 11") and, in the
+      playoffs, which round it is. Place and record are also on the Standings card, and
+      the week number is on the "Your season" tiles.
+    - "{name} wins Week N": the winner of a week that was level on dollars and decided on
+      percent. The two totals look equal there; the W or L on that week's tile still says.
+    - "Week N starts …": when the next week opens. Nothing else on Home says it.
+  - **Not named by him, so not cut:** the lines of the same kind before a season ("Season
+    starts …", and "Scoring starts Sun 6:00 PM PT.", his "A" of 2026-12-05), the titles
+    "This week", "Your season" and "Standings", and every small line on other screens.
+    They are on the Design Lead's board.
+  - The Planner's reading, his to overrule: VoiceOver goes on saying "Your team" before
+    the value. A spoken label is not a line on the screen, and without it the value is
+    read out as a bare amount.
 - **A calm Home** (2026-10-12, option A "same content, calmer", board `#call-calm-home`),
   after Giorgio's first look at 1.2.0: "this UI on the home screen is awful. section bubbles
   are touching, it feels clunky, and there is too much going on". Same content, calmer:
@@ -884,7 +1095,8 @@ building anything, and don't reopen a rule without him.
   are two quiet cards that open Matchup and League › Standings; sections never touch (24pt
   between blocks); one primary action per screen. Before the draft and after the season
   follow the same rules (fewer, merged cards; the countdown leads; Run it back or the ask is
-  the only primary). Nothing is removed from Home; repeats are.
+  the only primary). Nothing is removed from Home; repeats are. *(Four small lines are
+  removed, 2026-12-12; see "Home loses four small lines" just above.)*
 - **Portfolio's gain is "since the draft"** (value − cost). It's deliberately a different
   label from "season gain"; never reuse one for the other.
 - **Every chart has the same six ranges: 1W, 1M, 3M, 6M, Season, YTD** (2026-11-17, build 14
@@ -1908,6 +2120,19 @@ building anything, and don't reopen a rule without him.
     - **C:** search is the first icon in the row of category chips; tapping it swaps that
       row for a search field with Cancel and shows a plain list of results. D (a search
       field always visible above the chips) was not picked.
+    - **The search field has a way to clear what was typed** (2026-12-11, on build 18's
+      Stocks search, step 11 of the phone pass; typed in the Orchestrator's chat, relayed
+      to the Planner and checked against that chat's transcript): "search works, all four
+      showed up. one thing to add, in the search bar there should be a way to clear the
+      text. right now i have to manually hit the backspace on my keyboard."
+      - Ruled: a search field with text in it can be emptied in one tap.
+      - A reading, the Orchestrator's and the Planner's, his to overrule: it is the small
+        × inside the field's right end, as iOS draws it, shown only while the field has
+        text. No new words. "Cancel" stays and still leaves search.
+      - A reading on scope, his to overrule: all three search fields get it. The app has
+        three, built two ways: the Stocks search he was using (its own field in
+        `components/stocks/StocksScreen.tsx`), and the draft room's and the draft queue's
+        (both `components/SymbolSearchField.tsx`).
     - A row, as drawn: the stock's logo, ticker, "name · category", and its price. The chips
       are "All" then our categories, scrolling sideways; a chip filters the list.
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
@@ -3585,6 +3810,30 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
       ("approved, yes to both lines"). It joins the other 20 when personal invites are
       built ("other 20 now and we work on the invite system in conjuction").
+  - **Every crest's symbol sits fully inside the shield's border** (2026-12-11, on Profile
+    › Crests in build 18, typed in the Orchestrator's chat; relayed to the Planner and
+    checked against that chat's transcript): "top scorer badge has the mountaing overlapping
+    the crest. all symbols need to be properly inside of the borders of the crest"
+    - The rule, for all crests: no part of a crest's symbol touches or crosses the shield's
+      border, at any size the app draws it.
+    - The fault he saw: Top Scorer's mountain runs over the border.
+    - The icons were approved as drawn on 2026-12-03. This does not reopen which symbol a
+      crest has; it is about where the symbol sits.
+    - **The distance, and the six that move** (the same day, typed in the Orchestrator's
+      chat on the Design Lead's board `#call-crest-inset`, on `design/number-gap-1211`,
+      added at `7256100e`, and relayed to the Planner). Asked "yes or no to keeping every
+      symbol a set distance inside the border, with the six that are too close drawn
+      slightly smaller and lifted?", he answered: "yes"
+      - **The distance:** a symbol's ink stays at least 1.5 units inside the shield's
+        border, on the 24-unit grid the crests are drawn on, at every size (the standard
+        crest: inside its outline). That is 1.25 pt on the smallest crest the app draws
+        (20 pt) and 6.5 pt on the largest (104 pt).
+      - **Six move, and keep their drawings:** each is drawn slightly smaller and a little
+        higher. Top Scorer crossed the border; Draft Day touched it; Wooden Spoon, Veteran,
+        First Win and Playoff Bound were too close. All six sat low in the shield, where it
+        narrows.
+      - **The other 15 are unchanged.** The fault was in the drawings' placement, not in
+        the build.
   - **A tapped crest opens as a sheet from the bottom (A), and its button says "Wear"**
     (2026-12-03; typed in the Planner's chat on one picture from the Design Lead's board
     `#call-crest-info`, three whole phones: the Crests screen, A and B: "A", and on the
