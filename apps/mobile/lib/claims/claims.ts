@@ -8,6 +8,7 @@
  * every reply is read through a parser, and an `error` or an unreadable answer is a failure, never a success.
  */
 import { CLAIM_COPY } from './copy';
+import { ordinal } from '../home/ordinal';
 import { marketOpensLabel } from '../money/marketOpensLabel';
 import { windowOpensAt, type MarketCalendarSession } from '../time/marketWeek';
 
@@ -150,6 +151,39 @@ export function claimLocked(claim: PendingClaim, calendar: readonly MarketCalend
 export function claimedLine(claim: PendingClaim, calendar: readonly MarketCalendarSession[], market: ClaimMarket | null | undefined, zone: string): string {
   const when = fillLabel(claim.runDate, calendar, market, zone);
   return when ? CLAIM_COPY.claimedFills(when) : CLAIM_COPY.claimedNoTime;
+}
+
+/**
+ * When the pending claims fill: one time for the whole list, or each claim's own when their run dates differ (a missed run or a
+ * calendar change, 2026-12-12). ALL the dates are compared, never the first alone.
+ */
+export function claimRunTimes(claims: readonly PendingClaim[], label: (runDate: string) => string | null): { shared: string | null; perRow: boolean } {
+  const perRow = claims.some((c) => c.runDate !== claims[0].runDate);
+  return { shared: perRow || claims.length === 0 ? null : label(claims[0].runDate), perRow };
+}
+
+/** A claim row for VoiceOver: what the row shows, plus "From your budget", which the screen dropped. */
+export function claimRowSpoken(number: number, claim: PendingClaim, input: { budgetLeague: boolean; when: string | null }): string {
+  const pays = claim.sellSymbol ? CLAIM_COPY.sellLine(claim.sellSymbol) : input.budgetLeague ? CLAIM_COPY.fromBudget : null;
+  return [String(number), CLAIM_COPY.pendingTitle(claim.symbol), pays, input.when ? CLAIM_COPY.fillsShort(input.when) : null].filter(Boolean).join(', ');
+}
+
+/**
+ * The waiver card's two rows, "Fills" and "Waiver order". Both hold their place from the first frame (a null value: not read yet),
+ * so a read that lands later never pushes the list down. A row goes (null) only once there is nothing for it to say.
+ */
+export function waiverCard(input: {
+  claimsReady: boolean;
+  claimCount: number;
+  times: { shared: string | null; perRow: boolean };
+  orderRead: boolean;
+  mine: { place: number; total: number } | null;
+}): { fills: { value: string | null } | null; order: { value: string | null } | null } {
+  const { claimsReady, claimCount, times, orderRead, mine } = input;
+  return {
+    fills: !claimsReady ? { value: null } : claimCount > 0 && times.shared ? { value: times.shared } : null,
+    order: !orderRead ? { value: null } : mine ? { value: CLAIM_COPY.waiverPlace(ordinal(mine.place), mine.total) } : null,
+  };
 }
 
 // ── The waiver order ──────────────────────────────────────────────────────────────

@@ -67,7 +67,7 @@ Deno.test('the caller\'s two unpriced holdings are counted at cost, captioned, a
   });
   const view = buildPortfolioView({
     value: summary.value, cash: summary.cash, stake: summary.stake, holdings: viewHoldings,
-    numRounds: 6, perSlotNotional: null, stakeMode: 'price_tiers',
+    numRounds: 6, stakeMode: 'price_tiers',
   });
   assertEquals(view.unpricedNote, '2 holdings counted at cost (no live price yet)');
   for (const sym of STRESS_UNPRICED) {
@@ -83,7 +83,7 @@ Deno.test('feed-suffixed names are cleaned in the rows; the long league name sta
   const view = buildPortfolioView({
     value: 1, cash: 0, stake: 0,
     holdings: [{ symbol: 'S002', quantity: 1, costBasis: 1, price: 1, prevClose: 1, name: ledger.symbol_names['S002'] }],
-    numRounds: 6, perSlotNotional: null, stakeMode: 'price_tiers',
+    numRounds: 6, stakeMode: 'price_tiers',
   });
   // "Corporation" is a trailing legal suffix, stripped with the feed tail.
   assertEquals(view.rows[0].name, 'Company 2 Holdings');

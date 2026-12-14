@@ -8,6 +8,9 @@
  *
  * G1 is closed by the server's sale_fit (SERVER_FIT_LIVE, on). Never offer every holding and let the run reject.
  */
+import { formatMoney } from '../../components/sp/logic/money';
+import { NO_PRICE, usablePrice, type QueuePrice } from '../game/queueRow';
+import { cleanCompanyName } from '../money/cleanCompanyName';
 import { MAX_PENDING_CLAIMS } from './claims';
 
 /** A slot's rules as `league_draft_slots` stores them. */
@@ -258,4 +261,37 @@ export function offersClaim(input: {
     input.marketClosed && !input.seasonOver && !input.preDraft && !input.heldByMe && !input.ownedByOther && !input.notDraftable &&
     claimsOpenIn(input.mode, input.serverFitLive) && !!input.nextOpenAt
   );
+}
+
+// ── What the sheet draws (lean screens, Giorgio 2026-12-12) ───────────────
+
+/**
+ * The drop rows on screen. While the server has not said what pays, every holding is drawn at once: the holdings are already
+ * known, so only the amounts load. Its answer then replaces them.
+ */
+export function drawnDrops(eligible: EligibleResult, holdings: readonly { symbol: string; quantity: number }[], targetSymbol: string, waiting: boolean): DropChoice[] {
+  if (eligible.kind === 'ready') return eligible.options;
+  if (!waiting) return [];
+  const target = targetSymbol.toUpperCase();
+  return holdings
+    .filter((h) => h.quantity > 0 && h.symbol.toUpperCase() !== target)
+    .map((h) => ({ kind: 'sale' as const, symbol: h.symbol.toUpperCase(), quantity: h.quantity }));
+}
+
+/** What the WHOLE holding is worth at the last price: null while the price is being read, the app's dash with none (never "$0.00"). */
+export function holdingWorth(quantity: number, quote: QueuePrice | undefined): string | null {
+  if (!quote || quote.status !== 'ready') return null;
+  const worth = usablePrice(quote.price) ? quantity * quote.price : null;
+  return usablePrice(worth) ? formatMoney(worth) : NO_PRICE;
+}
+
+/** A drop row, spoken: the company, then the amount. A missing amount is left unsaid. */
+export function dropSpoken(symbol: string, company: string | null, amount: string | null): string {
+  return [company ?? symbol, amount === NO_PRICE ? null : amount].filter(Boolean).join(', ');
+}
+
+/** A row's company line: cleaned of the listing's tail, and left out when nothing but the ticker remains. */
+export function companyLine(raw: string | null | undefined, symbol: string): string | null {
+  const name = cleanCompanyName(raw);
+  return name && name.toUpperCase() !== symbol.toUpperCase() ? name : null;
 }

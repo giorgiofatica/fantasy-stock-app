@@ -216,12 +216,13 @@ Deno.test('the recap rows: Schedule\'s row, a chevron only on a row that opens; 
   assert(recap.includes('weekLabel={r.chip ?? r.label}'));
   assert(recap.includes('roundChip={r.chip !== null}'));
   assert(recap.includes('spokenWeek={r.label}'));
+  // The recap keeps "vs"; only Schedule's lean row drops it (2026-12-12).
   assert(row.includes("vsOpponentLabel(keepName(r.opponent))"));
   assert(row.includes('if (!onPress) {'), 'no onPress → the plain tile, no chevron');
   assert(row.indexOf('<Icon name="chevronRight"') > row.indexOf('if (!onPress) {'), 'the chevron is drawn only on the pressable row');
   const schedule = row.slice(row.indexOf('export function ScheduleList('), row.indexOf('export interface ScheduleWeekRowProps'));
   // Neutral letters since 2026-11-20 (pick A); still no label, chip or onPress.
-  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult />'), "Schedule passes no label, chip or onPress: its rows are unchanged");
+  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult lean />'), "Schedule passes no label, chip or onPress");
 });
 
 Deno.test('status line: out in a round, or missed the playoffs; nothing for the champion or runner-up', () => {

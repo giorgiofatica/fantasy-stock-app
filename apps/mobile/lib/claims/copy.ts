@@ -16,19 +16,19 @@ export const CLAIM_COPY = {
   claims: 'Claims',
   /** The row's line, and the sheet's, for a stock you have a claim on. `when` is "Mon 9:30 AM ET". */
   claimedFills: (when: string) => `Claimed · fills ${when}`,
-  /** A cut of the line above, only when no calendar or next open names the time. */
+  /** A cut of the line above: when nothing names the time, and the Available row's whole line (2026-12-12). */
   claimedNoTime: 'Claimed',
-  pendingLabel: 'PENDING',
   noClaimsPending: 'No claims pending.',
   /** The red block a pending claim is swiped left to, and VoiceOver's action (board #call-claims-swipe, Giorgio's new word, 2026-12-09). */
   delete: 'Delete',
   pendingTitle: (symbol: string) => `Buy ${symbol}`,
-  sellingLine: (symbol: string) => `Selling ${symbol}`,
+  sellLine: (symbol: string) => `Sell ${symbol}`,
+  /** The waiver card's first row (2026-12-12): when claims fill, said once. */
+  fills: 'Fills',
   fromBudget: 'From your budget',
   fillsShort: (when: string) => `fills ${when}`,
   waiverOrder: 'Waiver order',
-  waiverRowBefore: "You're ",
-  waiverRowAfter: (total: number) => ` of ${total} in the waiver order`,
+  waiverPlace: (place: string, total: number) => `${place} of ${total}`,
   moveUp: 'Move up',
   moveDown: 'Move down',
   // The composer (Giorgio, 2026-12-01, "yes, C"): a pick-up row, the drops only when one is needed, "Claim"; words only when nothing works.

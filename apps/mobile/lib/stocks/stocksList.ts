@@ -13,6 +13,8 @@
  * failed LATER page keeps every loaded row and retries only that page (E7). A paced refusal (PT429) is a
  * load failure in the same words (no new copy).
  */
+import { CLAIM_COPY } from '../claims/copy';
+import { cleanCompanyName } from '../money/cleanCompanyName';
 import { priceLabel, type QueuePrice } from '../game/queueRow';
 
 /** The server's own page cap (v_limit in 20261207000100): asking for more returns 25. */
@@ -244,6 +246,20 @@ export const ALL_CHIP_LABEL = 'All';
  */
 export function chipsFrom(categories: readonly ChipCategory[]): ListChip[] {
   return [{ categoryId: null, label: ALL_CHIP_LABEL }, ...categories.filter((c) => !c.is_misc).map((c) => ({ categoryId: c.id, label: c.name }))];
+}
+
+/**
+ * An Available row's one line (Giorgio, 2026-12-12): "Claimed" alone on a claimed stock, else the company as a person says it,
+ * with "· Category" only where the slots have one. A name that is just the ticker is never repeated: the line is then the category
+ * alone, or null (no second line) where the slots have none.
+ */
+export function availableLine(input: { symbol: string; name: string | null; category: string | null; categorySlots: boolean; claimed: boolean }): string | null {
+  if (input.claimed) return CLAIM_COPY.claimedNoTime;
+  const name = cleanCompanyName(input.name);
+  const company = name && name.toUpperCase() !== input.symbol.toUpperCase() ? name : null;
+  // The category decides what fits a slot, so it stays even with no company to say (design gate, 2026-12-14: KT).
+  const category = input.categorySlots ? input.category : null;
+  return [company, category].filter(Boolean).join('\u00a0· ') || null;
 }
 
 /** The category a row shows after its company: its first category's name; unclassified is Misc's name. */

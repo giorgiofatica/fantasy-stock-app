@@ -25,24 +25,22 @@ export const ROW_TEXT_CAP = 1.3;
 
 export interface ScheduleListProps {
   rows: ScheduleRow[];
-  /** The playoff line under the list (lib/playoffs playoffLine), or null. */
-  playoffLine: string | null;
 }
 
 /** League › Schedule (board frame, D4 = keep), on Game Night: each week its own `surface`
  * tile, 6pt apart like the standings (separation by space, §9C rule 2). The week, the
  * opponent's avatar and name, and the result with your score once it posts (the letter bold
  * in the normal ink, the score by sign: Giorgio, 2026-11-20, pick A); this week the §9C live chip ("Live", its dot drawn); the
- * week after, "Next"; a past week not scored yet, the season tile's dash. Every row here
+ * week after shows nothing. No "vs", "Next" or playoff line (2026-12-12: VoiceOver keeps "against" and "next"; the season recap
+ * keeps its "vs"); a past week not scored yet, the season tile's dash. Every row here
  * is your game, so none is shaded (B shades YOUR side where you face someone; here that
  * would be every row). A bye is neutral: never W or L. */
-export function ScheduleList({ rows, playoffLine }: ScheduleListProps) {
+export function ScheduleList({ rows }: ScheduleListProps) {
   return (
     <View style={styles.stack}>
       <View style={styles.rows}>
-        {rows.map((r) => <ScheduleWeekRow key={r.week} row={r} neutralResult />)}
+        {rows.map((r) => <ScheduleWeekRow key={r.week} row={r} neutralResult lean />)}
       </View>
-      {playoffLine ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>Then the playoffs: {playoffLine}.</Text> : null}
     </View>
   );
 }
@@ -63,12 +61,14 @@ export interface ScheduleWeekRowProps {
    * coloured by its sign: the season recap (Giorgio, 2026-11-19, A) and League › Schedule
    * (2026-11-20, pick A, #call-result-colour) both pass it. */
   neutralResult?: boolean;
+  /** League › Schedule's row (2026-12-12): the opponent's name alone, and nothing on the week after. The recap keeps both. */
+  lean?: boolean;
 }
 
 /** One week's tile: League › Schedule's row, shared with the Matchup recap (Giorgio,
  * 2026-11-18, look A), which adds the label, the round chip and the chevron through props
  * rather than a fork. Without them it is Schedule's row exactly. */
-export function ScheduleWeekRow({ row: r, weekLabel, roundChip = false, spokenWeek, onPress, accessibilityHint, neutralResult = false }: ScheduleWeekRowProps) {
+export function ScheduleWeekRow({ row: r, weekLabel, roundChip = false, spokenWeek, onPress, accessibilityHint, neutralResult = false, lean = false }: ScheduleWeekRowProps) {
   const { colors } = useTheme();
   // Large text: the result goes on its own line under the week (it was clipped off the card).
   const largeText = useLargeText();
@@ -88,7 +88,7 @@ export function ScheduleWeekRow({ row: r, weekLabel, roundChip = false, spokenWe
       {r.bye || !r.opponent ? null : <Avatar name={r.opponent} crest={r.opponentCrestId} size={24} tone="neutral" />}
       <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ROW_TEXT_CAP} tone={r.state === 'future' || r.state === 'next' ? 'secondary' : undefined} style={[styles.opponent, r.state === 'live' ? styles.bold : null]}>
         {/* A name never breaks (keepName): a long one moves whole to the next line after "vs". */}
-        {r.bye ? 'Bye' : r.opponent === null ? '' : vsOpponentLabel(keepName(r.opponent))}
+        {r.bye ? 'Bye' : r.opponent === null ? '' : lean ? keepName(r.opponent) : vsOpponentLabel(keepName(r.opponent))}
       </Text>
       <View style={[styles.result, largeText ? styles.resultLine : null]}>
         {r.bye ? (
@@ -98,7 +98,7 @@ export function ScheduleWeekRow({ row: r, weekLabel, roundChip = false, spokenWe
             <LiveDot size={7} />
             <Text variant="tag" style={{ color: live.ink }}>Live</Text>
           </View>
-        ) : r.state === 'next' ? (
+        ) : r.state === 'next' && !lean ? (
           <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>Next</Text>
         ) : r.gain !== null && r.result !== null ? (
           <View style={styles.score}>

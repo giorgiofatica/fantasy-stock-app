@@ -66,7 +66,7 @@ import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine';
 import { lastTradeLine } from '@/lib/money/quoteState';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
-import { shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
+import { claimFactsReady, claimPending, shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
 import { ClaimComposer } from '@/components/money/ClaimComposer';
 import { offersClaim } from '@/lib/claims/composer';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -180,6 +180,8 @@ export function StockSheetBody({
   }, [watchLeagueId]);
   const claimRows = useClaimRows();
   const [claiming, setClaiming] = useState(false);
+  // Whether the "+" that opened this sheet has been answered (claim, or the plain sheet).
+  const [claimDecided, setClaimDecided] = useState(false);
   const reloadClaims = claimRows.claims.reload;
   // The sheet opens on the server's current list: the run may have resolved a claim since the tab last read it.
   useEffect(() => {
@@ -257,7 +259,7 @@ export function StockSheetBody({
   const openReviewRef = useRef<((kind: ReviewKind) => Promise<void>) | null>(null);
   // The review the "+" asked for: wanted until it has been started (or ruled out) once for this sheet.
   const startReviewRef = useRef<{ wanted: 'buy' | null; ready: boolean; go: () => void } | null>(null);
-  const startClaimRef = useRef<{ wanted: 'claim' | null; ready: boolean; offered: boolean; go: () => void } | null>(null);
+  const startClaimRef = useRef<{ wanted: 'claim' | null; ready: boolean; offered: boolean; decided: () => void; go: () => void } | null>(null);
   const startedReview = useRef(false);
   const buyAllowedRef = useRef<{ enabled: boolean; gateOpen: boolean }>({ enabled: false, gateOpen: false });
   const submitRef = useRef<(() => Promise<void>) | null>(null);
@@ -388,6 +390,7 @@ export function StockSheetBody({
   // review the person did not see coming).
   useEffect(() => {
     startedReview.current = false;
+    setClaimDecided(false);
   }, [symbol, startReview]);
   useEffect(() => {
     const s = startReviewRef.current;
@@ -400,6 +403,7 @@ export function StockSheetBody({
     const c = startClaimRef.current;
     if (!c || startedReview.current || c.wanted !== 'claim' || !c.ready) return;
     startedReview.current = true;
+    c.decided();
     if (shouldStartClaim(c.wanted, c.ready, c.offered)) c.go();
   });
 
@@ -437,6 +441,60 @@ export function StockSheetBody({
   useCaptureAction('edit', () => setOpen(null));
   useCaptureAction('done', () => { setOpen(null); onDone(); });
   useCaptureAction('claim', () => setClaiming(true));
+
+  // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
+  // league that can claim now. A stock you already claimed keeps the button disabled with its "Claimed · fills ..." line.
+  const claimedHere = claimRows.lineFor(symbol);
+  const claimOffered = offersClaim({
+    marketClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    seasonOver,
+    preDraft,
+    heldByMe: data.facts?.held != null,
+    ownedByOther: data.facts?.owner?.kind === 'other',
+    notDraftable,
+    mode: claimRows.mode,
+    nextOpenAt: claimRows.nextOpenAt,
+  });
+  startClaimRef.current = {
+    wanted: startReview === 'claim' ? 'claim' : null,
+    ready: claimFactsReady({
+      sheet: data.status,
+      mode: claimRows.mode,
+      claims: claimRows.claims.state.status,
+      ledger: ledgerState.status,
+    }),
+    offered: claimOffered && !claimedHere,
+    decided: () => setClaimDecided(true),
+    go: () => setClaiming(true),
+  };
+
+  // The composer's covering-drops rule needs the league's cap and the caller's RAW cash spent (the server compares the raw sum, never a cents-rounded one).
+  const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
+  const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
+
+  // Holdings and claims decide what the composer may offer: it stays pending until both are in, and is not drawn when either read failed.
+  const claimFactsIn = ledgerState.status === 'ready' && claimRows.claims.state.status === 'ready';
+  const claimFactsFailed = ledgerState.status === 'error' || claimRows.claims.state.status === 'failed';
+  // One composer from the first frame of a "+" sheet: drawn while the facts load (pending), then live, never remounted.
+  const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error' || claimFactsFailed, modeRead: claimRows.modeRead, mode: claimRows.mode });
+  if ((claiming || claimPendingNow) && sheetLeague && !claimFactsFailed) {
+    return (
+      <ClaimComposer
+        symbol={symbol.toUpperCase()}
+        companyName={data.companyName ?? knownName}
+        leagueId={sheetLeague.id}
+        stakeMode={sheetLeague.stake_mode}
+        names={ledgerState.ledger?.symbol_names ?? {}}
+        holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
+        rosterFull={rosterFull}
+        budget={claimBudget}
+        rows={claimRows}
+        price={data.price}
+        pending={!claiming || !claimFactsIn}
+        onClose={onDone}
+      />
+    );
+  }
 
   if (data.status === 'loading') {
     return (
@@ -541,49 +599,6 @@ export function StockSheetBody({
     noProceeds: noProceedsKnown(sheetLeague?.stake_mode, proceeds?.sources ?? null),
     waiting: data.quote?.state === 'waiting',
   });
-
-  // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
-  // league that can claim now. A stock you already claimed keeps the button disabled with its "Claimed · fills ..." line.
-  const claimedHere = claimRows.lineFor(symbol);
-  const claimOffered = offersClaim({
-    marketClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
-    seasonOver,
-    preDraft,
-    heldByMe: data.facts.held != null,
-    ownedByOther: data.facts.owner?.kind === 'other',
-    notDraftable,
-    mode: claimRows.mode,
-    nextOpenAt: claimRows.nextOpenAt,
-  });
-  startClaimRef.current = {
-    wanted: startReview === 'claim' ? 'claim' : null,
-    ready: data.status === 'ready' && claimRows.mode !== 'unknown' && claimRows.claims.state.status !== 'idle' && claimRows.claims.state.status !== 'loading',
-    offered: claimOffered && !claimedHere,
-    go: () => setClaiming(true),
-  };
-
-  // The composer's covering-drops rule needs the league's cap and the caller's RAW cash spent (the server compares the raw sum, never a cents-rounded one).
-  const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
-  const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
-
-  if (claiming && sheetLeague) {
-    return (
-      <ClaimComposer
-        symbol={symbol.toUpperCase()}
-        companyName={data.companyName ?? knownName}
-        leagueId={sheetLeague.id}
-        leagueName={data.leagueName ?? ''}
-        stakeMode={sheetLeague.stake_mode}
-        names={ledgerState.ledger?.symbol_names ?? {}}
-        holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
-        rosterFull={rosterFull}
-        budget={claimBudget}
-        rows={claimRows}
-        price={data.price}
-        onClose={onDone}
-      />
-    );
-  }
 
   if (picking) {
     return (

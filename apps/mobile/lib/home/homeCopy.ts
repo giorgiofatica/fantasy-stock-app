@@ -44,35 +44,6 @@ export const SEASON_TILE_CLOSED = 'Closed'; // giorgio (2026-12-12)
 export const SEASON_TILE_SCORING = 'Scoring'; // giorgio (2026-12-12)
 /** A past week with no score yet is a dash, never a W or an L. */
 export const SEASON_TILE_UNSCORED = '–';
-/** `throughWeek` is the already-resolved "last completed week" (week - 1
- * for a live week), NOT the league's total week count — code review
- * (2026-09-29) found the caller passing `numWeeks`, so this always read
- * "Through Week 14" regardless of which week was actually live. */
-export function standingsThroughWeekCaption(throughWeek: number): string {
-  // board: "Through Week N−1"
-  return `Through Week ${throughWeek}`;
-}
-
-/** Which week the Standings caption should say "through" (Design Lead
- * ruling, 2026-09-30, B2): during the regular season that's `week - 1`
- * (the last COMPLETED week), but once the playoffs start the entire
- * regular season is already complete, so every playoff-family state
- * (and any live/scored/scoring week that's itself a playoff round) reads
- * "Through Week {numWeeks}" instead — never a stale `week - 1` computed
- * from a playoff week number far past `numWeeks` ("Through Week 15"),
- * and never 0 (found reaching the screen as "Through Week 0"). Callers
- * must not show the Standings card at all for `pre_season` (B2, B3) —
- * this function is never reached for it in practice, but still returns 0
- * rather than a negative number if it ever is. */
-export function standingsThroughWeek(phase: PhaseResult): number {
-  const isPlayoffPhase =
-    phase.kind === 'playoff_bye' || phase.kind === 'eliminated' || phase.kind === 'missed_playoffs' || phase.kind === 'playoff_pending' ||
-    ('isPlayoff' in phase && phase.isPlayoff);
-  if (isPlayoffPhase) return phase.numWeeks ?? 0;
-  const week = 'week' in phase ? phase.week : 0;
-  return Math.max(0, week - 1);
-}
-
 // ── This-week card (state 1/2/3/4) — board, verbatim ───────────────────────
 /** The live chip reads just "Live" with the dot (a calm Home, 2026-10-12; first ruled
  * for playoff weeks as B7, 2026-09-30): the week (or round) is already in the hero's

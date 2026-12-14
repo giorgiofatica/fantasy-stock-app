@@ -120,11 +120,6 @@ Deno.test("Home's Standings rows stack (name over the numbers) at large text, so
 
 // ── Pass-2 DL items (2026-10-13) ───────────────────────────────────────────────
 
-Deno.test('"Through Week N": League still hides it while N = 0 (Home has no header, 2026-12-12)', async () => {
-  const { throughWeekShown } = await import('../lib/home/calmHome.ts');
-  assertEquals([throughWeekShown(0), throughWeekShown(1), throughWeekShown(5)], [false, true, true]);
-});
-
 Deno.test("Week 1 Monday's lone point: at the RIGHT end (now), centred on the base, never clipped", async () => {
   const { buildLine } = await import('../components/sp/logic/lineChart.ts');
   const box = { width: 390, height: 108, padLeft: 2, padRight: 12, padTop: 12, padBottom: 9 };
