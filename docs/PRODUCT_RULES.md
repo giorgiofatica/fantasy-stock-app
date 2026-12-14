@@ -332,6 +332,8 @@ building anything, and don't reopen a rule without him.
   - **The bye week:** the scoreboard card with your half as usual (avatar, name, this week's
     total), "Bye week" in the opponent's half, the shipped line "Bye week · no result" under
     the card, then your stocks in one column, best week first. No other new words.
+    *(2026-12-12, "The rest of Matchup": the line under the card goes; "Bye week" in the
+    half stays.)*
   - **A final whose stock-by-stock figures can't be shown** (they don't reconcile to the posted
     score): the scoreboard, then "Stock-by-stock results aren't available for this week.", then
     both lineups as ticker and company only, no figures, in draft order, your side shaded.
@@ -552,8 +554,9 @@ building anything, and don't reopen a rule without him.
   - Playoff, level on dollars and percent: **"Tied. Luca V. advances as the higher seed"**
   - Playoff, no stocks on either side: **"No stocks on either side. Chiara R. advances as
     the higher seed"**
-  - Unchanged: a week won on dollars keeps "{winner} won by $X", and a true tie keeps
-    "Dead even".
+  - ~~Unchanged: a week won on dollars keeps "{winner} won by $X", and a true tie keeps
+    "Dead even".~~ *(Both lines are cut, 2026-12-12: a finished game shows W, L or T
+    beside each name; see "Matchup without the small lines". The four lines above stay.)*
   - B (the reason first, e.g. "Tied on dollars. Paolo M. won on percent, +1.76% to +0.74%")
     was not picked.
   - **The season recap row: the W and L are bold and neutral, only the money is coloured,
@@ -582,7 +585,8 @@ building anything, and don't reopen a rule without him.
       money keeps its green or red. B (as before: W green, L red, T grey) was not picked.
     - The finished week's banner, pick 1: it stays blue on a week you won and grey on a
       week you lost or tied. The blue is your colour, not a result colour. 2 (grey for
-      every week) was not picked.
+      every week) was not picked. *(The banner is gone, 2026-12-12; the blue is on your W
+      beside your name on a week you won. See "Matchup without the small lines".)*
     - Left as they are, and not part of the pick: the bracket (winner bold, the other
       grey), the medals, money everywhere, and the standings' up and down arrows.
     - No new words.
@@ -659,6 +663,8 @@ building anything, and don't reopen a rule without him.
       first wording shown, "i think the banner needs to say something about arent loading
       right now and we are working to update it or something. so the user knows we are being
       proactive. and that the total will be updated with that when its done".
+      - *(2026-12-12, "The rest of Matchup": the second sentence of each wording below is
+        cut. The notice is the first sentence alone. He was told it was his own wording.)*
       - Approved copy (wording "A"): **"Prices for AAPL and JPM aren't loading right now.
         We're working on it, and the totals will update when they're back."** With one
         stock: **"The price for AAPL isn't loading right now. We're working on it, and the
@@ -863,6 +869,350 @@ building anything, and don't reopen a rule without him.
 
 - **Home shows only the selected league**, with the league pill ("+N" hint) to switch.
   There's no "your other leagues" row.
+- **Home without the small lines, approved as drawn** (2026-12-12; typed in the
+  Orchestrator's chat, relayed to the Planner and checked against that chat's transcript:
+  "yes remove it, and yes to home"; "yes to home" answers the Design Lead's board
+  `#call-lean-screens`, frozen at `design/number-gap-1211` @ `1547ff05`). The board is one
+  design, not options, drawn after his words of the same day against small lines and sub
+  headers ("Home loses four small lines"). In season, Home is now:
+  - *Where the boards are.* The branch `design/number-gap-1211` is local only and is never
+    pushed, so its commits (cited here and in the rulings of 2026-12-11: `cffdc971`,
+    `7256100e`, `357a2092`, `1547ff05`, `42649af9`, `dbf55ce3`, `5132828e`) do not exist on
+    GitHub. The same boards, with their build notes, are on **`design/lean-screens-1212`**,
+    first as the one commit `8ea545ce`. Read them there.
+  - **The value, then the gain line.** Nothing above the value. The gain line is unchanged
+    ("season gain", "· +$Z today", "since the close").
+  - **This week's card with no heading and no lines under the scores.** Each half is the
+    Matchup scoreboard's: the crest and the total, then the name on the outer edge, no
+    "vs". Under them, the bar that shows who leads. Gone: the "This week" tag, the "Live" /
+    "Market closed" / "Final" chip, the arrow, and the lines that said who leads and by how
+    much, when the week ends or resumes, who won, and when the next week starts. The card
+    is still one button to Matchup.
+  - **The week tiles with no heading.** "Your season" goes. This week's tile now carries
+    the week's state: "Live" while the market is open, **"Closed"** while it is not (a new
+    word; it replaces the card's "Market closed" chip), and once the week is scored, the
+    letter and your amount like every played week.
+  - **In the playoffs,** a playoff week's tile is labelled with the round's name ("Wild
+    card", "Semifinals", "Final") in place of "Wk 12".
+  - **A week level on dollars and decided on percent:** the card shows the two equal
+    totals, and that week's tile says W or L.
+  - **Before the season:** the value alone, and a card with the two teams, no scores and no
+    bar; the week's opening stands where the bar does ("Mon 2:30 PM GMT", in the phone's
+    zone). If the time cannot be read, the two names only.
+  - ~~**A bye:** "No matchup this week" stays; the line under it for the next week
+    goes.~~ *(Replaced the same day by "The rest of Home": no card on a bye; the tile
+    says it.)*
+  - **The standings rows with no heading.** "Standings", "Through Week N" and the arrow go.
+    A row still opens that team. The full table is on the League tab.
+  - 24 pt between the value, the card, the tiles and the rows.
+  - **Told to him in words before his yes** (the Orchestrator's account): the "Your
+    season" heading goes (his wording of 2026-11-03); "Closed" is a new word; this week's
+    tile shows its amount once final; the "Standings" heading goes, and with it the tap to
+    the full standings; the playoff round is on that week's tile; before the season, the
+    two teams and "Mon 2:30 PM GMT"; Home no longer says when the next week starts or how
+    long the season is.
+  - **On the board, not said to him in words:**
+    - The pre-season card reverses his "A" of 2026-12-05, the line "Scoring starts Sun
+      6:00 PM PT." The board's note says so.
+    - Home no longer says when the running week ends or when trading resumes ("Ends Fri
+      9:00 PM GMT", "Resumes Thu 2:30 PM GMT"), nor, in words, who leads and by how much.
+      The two totals and the bar show the lead; the week's end is on no part of Home.
+      **Told to him after his yes** (the Orchestrator's account, the same day): Home also
+      stops saying when the week ends or trading resumes; the "i" on Matchup still gives
+      the week's hours.
+    - A fact, checked in the app's code on main: no screen prints when the running week
+      ends except Home's card. Matchup does not. The week's hours are on the first page
+      of Matchup's "i" ("Your week runs Mon … to Fri …"), and nowhere else once this is
+      built.
+  - **What it reverses,** each marked at its own entry: the "Your season" heading and its
+    tap to League › Schedule (2026-11-03); "this week's tile never repeats This week's
+    score" (2026-11-03), which now holds only until the week is scored; the Standings
+    card's tap to League › Standings ("A calm Home", 2026-10-12); and "Scoring starts …"
+    (2026-12-05).
+  - **Not drawn, so not covered by his yes;** these stay as built until he sees them: a
+    week being scored, an opponent not set yet, a stock with no price, Home before and
+    during the draft, a finished season, a bye week as a whole, and a team out of the
+    playoffs.
+  - For the build, the Design Lead's notes, not his words: VoiceOver still says the week,
+    both totals and who leads or won on the card, and the rows keep "Standings" as their
+    spoken name; the row of tiles opens with this week's tile fully in view at every text
+    size, because the tile now says the state.
+- **The rest of Home, the same way** (2026-12-12; typed in the Orchestrator's chat, relayed
+  to the Planner and checked against that chat's transcript). Asked "the rest of Home's
+  screens: yes, or what should change?" on the Design Lead's board `#call-lean-home-more`
+  (`design/number-gap-1211`, drawn at `dbf55ce3`; now on `design/lean-screens-1212`), he
+  answered: "yes to the rest of home".
+  The board draws the Home states that "Home without the small lines" left out:
+  - **A week being scored:** the card keeps its two names with grey blocks where the
+    scores go; "Results post a few minutes after Friday's close." goes; this week's tile
+    reads "Scoring".
+  - **A playoff opponent not set yet:** the other side is a dashed circle and "To be
+    decided" (the bracket's own words); the line under it goes; the tile has the round's
+    name.
+  - **A stock with no price:** one line under the gain, in the app's own words ("1 holding
+    counted at cost (no live price yet)"), stays. The card says so itself only when it is
+    the opponent's stock that has no price and all of yours do; never both.
+  - **A bye, a playoff bye, and out of the playoffs:** no card. That week's tile says it
+    ("Bye"; the round's name and "Bye"; the round's name and L). "See the bracket" goes;
+    the bracket is on the League tab. This replaces the bye line recorded under "Home
+    without the small lines" earlier the same day.
+  - **Missed the playoffs:** the headline "Missed the playoffs" stays, because no tile
+    says it.
+  - **Past playoff weeks:** their tiles carry the round's name too.
+  - **Before the draft:** the "Draft" tag goes and the word joins the date under the
+    countdown ("Draft Mon, Dec 14 · 5:40 PM GMT"). "Members" and "4 of 6 joined" go; each
+    open seat is a dashed circle. The "Invite code" label goes while Share sits beside the
+    code; ~~in a full league, with no Share, the label stays.~~ *(Replaced the same day
+    by "The last of Home": with no Share, the code's row is not on Home.)*
+  - **During the draft:** the tag and the chip go. On your turn: "You're on the clock" and
+    the clock, big, and nothing else. Otherwise the headline is "You're up in 3 picks".
+    "Your team so far", "1 of 6" and the "Rd N" labels go; the filled and empty slots say
+    it.
+  - **A finished season:** "Season complete", "You won …" and the four labelled tiles go.
+    Home is "Champion" or where you finished, the season gain as Home's own gain line, the
+    final standings, and "Run it back" as a button by itself. If the place is not proved
+    yet, "Season complete" is the headline.
+  - **Told to him in words before his yes** (the Orchestrator's account): before and
+    during the draft the headings go (the countdown, who has joined, your picks; on your
+    turn "You're on the clock" and the time); on a bye or out of the playoffs the extra
+    card goes, with "See the bracket"; a finished season is "Champion" or where you
+    finished, the season gain, the final standings and "Run it back", and the best week,
+    the record and the playoff result leave Home (they are still in the final standings
+    and in Matchup's past weeks); "1 holding counted at cost (no live price yet)" stays.
+  - **On the board, not said to him in words:** the week being scored; the opponent "To be
+    decided"; "Missed the playoffs" kept; the invite code without its label; and, found
+    by the Planner in the drawing, that on your turn Home's card no longer shows the round
+    and the pick number ("Round 2 · Pick 5"). The draft room's own card still does (his
+    words of 2026-10-13 were about that card). **Told to him after his yes** (the
+    Orchestrator's account, the same day): on your turn Home no longer shows the round and
+    pick number, and the draft room still does.
+  - **Approved later the same day** (see "The last of Home"): the states on the board
+    `#call-lean-home-last`, which he had not seen when he said this yes:
+    a postponed draft, no draft time, the draft order card, the renewal cards, and the
+    loading and failure screens.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps every cut fact
+    (the round, the seats, "Season complete", "Invite code"); and the row of tiles must
+    open with this week's tile, or the last one played, in view at every text size,
+    because on a bye or after a loss that tile is the only thing that says so.
+- **Matchup without the small lines: a finished game shows W or L beside each name**
+  (2026-12-12; typed in the Orchestrator's chat, relayed to the Planner and checked against
+  that chat's transcript). Asked "Matchup without the small lines: yes, or what should
+  change?" on the Design Lead's board `#call-lean-matchup` (`design/number-gap-1211`, drawn
+  at `42649af9`), he answered: "i liked the cleaned up version presented"
+  - A reading, the Orchestrator's, which the Planner shares, his to overrule: that is a
+    yes to the board as drawn. He named nothing to change.
+  - **What the board draws,** on a finished game, in My matchup and in All matchups:
+    - A small W, L or T beside each name (yours after the name, theirs before it). The
+      winner's is filled; the loser's and a tie's are an outline. When you won, yours is
+      filled in your blue. The letters are never green or red.
+    - No band above the scoreboard: "{name} wins Week N" and the record beside it go.
+    - No line under the card: "{name} won by $X", "{name} leads by $X" and "Dead even" go,
+      in All matchups too.
+    - **Kept:** the four lines of 2026-11-19 that say who won and why, only on a week that
+      dollars did not decide.
+  - During a week, My matchup is as he approved it on 2026-12-11 (the crest and the
+    score, the name below, nothing under the card). The board did not draw it again.
+  - **Told to him in words before he answered** (the Orchestrator's account): the "{name}
+    wins Week N" banner goes, and every "won by $X" line, in All matchups too; a small W
+    or L beside each name instead; "leads by $X" goes from All matchups; My matchup during
+    the week stays as approved; the blue banner he picked in November goes and his W badge
+    is blue instead; the tiebreak lines stay.
+  - **What it reverses,** each marked at its own entry: "a week won on dollars keeps
+    '{winner} won by $X', and a true tie keeps 'Dead even'" (2026-11-19); and the finished
+    week's banner that "stays blue" (2026-11-20, pick 1). The blue moves to his W. "W, L
+    and T are neutral everywhere" (2026-11-20, "A") stands: no letter is coloured by the
+    result.
+  - **Not drawn on this board; approved later the same day** (see "The rest of
+    Matchup"): a bye, before the season, a week being scored, a stock
+    with no price, and what My matchup shows when there is no playoff game to draw.
+    - The Design Lead's answer to the Planner's question (2026-12-12, the board's note
+      corrected at `5132828e`): a playoff game that is live or finished follows this
+      board, and all four kept lines stay, the two playoff ones included ("… advances as
+      the higher seed").
+    - Left out, and on the board `#call-lean-matchup-more`, which he has not answered:
+      "Your opponent is set when the {round} results post.", "Bye to the {round}" and "Bye
+      this round", "Out in the {round}", "Out in the Wild card round" and "Out of the
+      playoffs", and "You didn't make the playoffs."
+  - **The "i" in Matchup's header stays, and so does its first page** (the Design Lead's
+    build note, the same commit). Once the new Home is built, that page is the only place
+    in the app that prints the week's hours.
+  - For the build, the Design Lead's notes, not his words: the W or L comes from the
+    week's recorded result, never from comparing the two totals; VoiceOver still says who
+    won and by how much; the once-only reveal of a finished week plays on the badges; a
+    name beside a badge follows the same rule as on the scoreboard (down to 11 pt, then
+    two even lines, never "…").
+- **League without the small lines** (2026-12-12; typed in the Orchestrator's chat, relayed
+  to the Planner and checked against that chat's transcript: "yes to league", a yes to the
+  Design Lead's board `#call-lean-league` as drawn, on `design/lean-screens-1212` @
+  `8ea545ce`).
+  - **Standings:** the row of column labels goes ("#", "Through Week N", "W–L", "SEASON
+    GAIN"). The rows start under the tabs.
+  - **Schedule:** "vs" and "Next" go, and so does the closing line, "Then the playoffs: 4
+    teams · 2 weeks of playoffs · no byes."
+  - **Told to him in words before his yes** (the Orchestrator's account): the Standings
+    label row goes; in Schedule "vs" and "Next" go; the playoffs line goes, so Schedule no
+    longer says how long the playoffs last or whether there are byes, while League settings
+    still shows how many teams make it.
+  - **What it reverses,** marked at its entry: "League › Schedule" (2026-10-05, his "A",
+    "keep it"), which had next week as "vs {name} · Next" and the closing playoffs line.
+    The schedule itself stays: every week in order, on the League tab.
+  - **Not covered:** the draft lobby, History and the bracket.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps "record" and
+    "season gain" on each standings row; and "Through Week N" was one week behind on a
+    scored week, a fault the cut removes here.
+- **Portfolio without the small lines** (2026-12-12; typed in the Orchestrator's chat and
+  relayed to the Planner; a one-word answer, so it could not be found in that chat's
+  transcript by search, though the question was). Asked "Portfolio without the small lines.
+  Yes, or what should change?" on the Design Lead's board `#call-lean-portfolio`
+  (`design/lean-screens-1212`), he answered: "yes"
+  - **Gone:** the label over the value ("Portfolio value · includes cash"); "$1,000 per
+    slot at the draft"; the "Holdings" heading and its "Value · today" label.
+  - **"5 of 6 slots invested" shows only while a slot is empty.** With every slot filled
+    it is not drawn.
+  - **Kept:** the two gain lines with their period words ("today", "since the draft", his
+    ruling of 2026-11-17), each holding's company and shares, and the market data credit.
+  - **Told to him in words before his yes** (the Orchestrator's account): the four things
+    that go, the slots line only while a slot is empty, and the three things that stay,
+    as listed above.
+  - No entry in this file required any of the lines that go.
+  - **Not covered:** trade history, and the empty, loading and failure screens. Also not
+    drawn, by the board's own note: Portfolio in a finished season, which keeps its
+    "Final" chip beside the value (his pick of 2026-11-18).
+  - For the build, the Design Lead's note, not his words: VoiceOver still says "Portfolio
+    value" before the amount.
+- **Stocks without the small lines, the claim sheet included** (2026-12-12; typed in the
+  Orchestrator's chat and relayed to the Planner; a one-word answer, so the Planner found
+  the question in that chat's transcript, not the answer). Asked whether the Design Lead's
+  board `#call-lean-stocks` (`design/lean-screens-1212`) is "a yes as drawn, with no price
+  on the stock you're claiming, or what should change?", he answered: "yes"
+  - **Available:** a row shows the company's short name alone. The category after it goes,
+    except in a league whose slots are tied to a category, where it decides what fits.
+    A stock he has a claim on reads "Claimed" alone.
+  - **Claims:** "PENDING" goes. A claim's row reads "Buy AMGN" over "Sell NVDA" in the same
+    ink, with no grey line. When claims fill is said once, at the top, in a row labelled
+    "Fills" ("Mon 2:30 PM GMT", in the phone's zone) beside his place in the waiver order
+    ("Waiver order", "3rd of 6"), which is still the button to the order. In a budget
+    league "From your budget" goes.
+  - **The claim sheet:** each stock he could give up shows what his holding is worth (the
+    whole holding at the last price; a dash while there is no price, never $0.00). The
+    league's name at the top goes, and the close button moves onto the claimed stock's row.
+  - **No price on the stock being claimed. Settled.** He heard the Design Lead's reason (in
+    an equal-stakes league it would be one share's price, "$12.89", above holdings worth
+    hundreds, and would look like a bargain), the Planner's recommendation to show it, and
+    the Orchestrator's to leave it off. The question named it, and he said yes. The
+    Planner's recommendation was not taken.
+  - **Told to him in words before his yes** (the Orchestrator's account): each stock he
+    could give up shows what his holding is worth; "League B" at the top of the sheet goes;
+    Available rows show the company's short name; the category goes except in leagues
+    whose slots are tied to one (he was told he picked it in November); claims read "Buy
+    INFY" / "Sell TEM" with the fill time once at the top beside the waiver place;
+    "PENDING" goes (he was told he kept it on 2026-12-09).
+  - **On the board, not said to him in words:** a claimed stock on Available reads just
+    "Claimed"; "Fills" is a new row label. Also in the drawing: "Sell" where the row said
+    "Selling", and "Waiver order" with "3rd of 6" where the line read "You're 3rd of 6 in
+    the waiver order".
+  - **What it reverses,** each marked at its own entry: the "PENDING" label he kept
+    (2026-12-09, "A"); the Available row's "name · category" (2026-11-18, "A+C"); "Claimed
+    · fills Mon 9:30 AM ET" on a claimed stock (2026-10-09), on Available only, since
+    Watching was not drawn; and the claim row's one grey line, "Selling KO · fills …".
+  - **Not covered:** Watching, Top movers, search, trade history, the stock sheet, the buy
+    and sell review, and the empty, loading and failure screens.
+  - For the build, the Design Lead's notes, not his words:
+    - The fill time is said once because every claim is placed for the next open. If run
+      dates ever differ (after a missed run or a calendar change), the "Fills" row goes
+      and each claim shows its own time at its right edge.
+    - Company names are cleaned of the feed's tails ("Common Stock", "American Depositary
+      Shares", "Class A Common Stock", "Limited", "Holding"); when the cleaned name is the
+      ticker itself, there is no second line.
+    - Two faults from his recording are fixed with it: the waiver row arrives late and
+      pushes the list down; and "+" briefly opens the stock's sheet before the claim
+      sheet, which then jumps taller.
+- **The rest of Matchup, the same way; the missing-price notice is one sentence**
+  (2026-12-12; typed in the Orchestrator's chat and relayed to the Planner; a one-word
+  answer, so the Planner found the question in that chat's transcript, not the answer).
+  Asked "the rest of Matchup's screens. Yes, including the shorter missing-price notice, or
+  what should change?" on the Design Lead's board `#call-lean-matchup-more`
+  (`design/lean-screens-1212`), he answered: "yes"
+  - **Before the season:** the two crests and names, no "$0.00", and the week's opening at
+    the foot of the card ("Mon 2:30 PM GMT"), as on Home. "Season starts …" under the card
+    goes. If the time cannot be read, the names only.
+  - **While results come in:** the matchup stays on screen (crests, names, grey blocks)
+    with "Scoring…" once at the foot of the card. Today the tab is one grey word.
+  - **A bye:** "Bye week" stays in the other half of the card; "Bye week · no result" under
+    it goes. The same card in All matchups.
+  - **The playoffs, when there is no game to show:** each is a card. An opponent not set
+    yet: a dashed circle and "To be decided". A playoff bye: "Bye week" in the other half
+    ("Bye to the Semifinals" goes; the bracket shows the round). Knocked out: "Out in the
+    Semifinals" as a headline. Missed them: "Missed the playoffs", Home's words, in place
+    of "You didn't make the playoffs."
+  - **A missing price:** the notice keeps its first sentence and loses its second. "The
+    price for TEM isn't loading right now." stays; "We're working on it, and the totals
+    will update when it's back." goes. The same for two stocks and for three or more: the
+    first sentence of each, word for word.
+  - **Before the draft:** "Not started yet" goes; "Your matchups start when the draft is
+    done." stays.
+  - **Kept:** the "i" in the header and its first page (recorded under "Matchup without
+    the small lines").
+  - **Told to him in words before his yes** (the Orchestrator's account): before the
+    season, the two teams and "Mon 2:30 PM GMT", no $0.00s; while results come in, the
+    matchup stays on screen with "Scoring…"; "Bye week" stays in the card and "Bye week ·
+    no result" goes; the playoff lines become cards ("Out in the Semifinals", "To be
+    decided"); the missing-price notice keeps its first sentence and loses "We're working
+    on it, and the totals will update when it's back." He was told he had asked for that
+    second sentence in November, and that the Orchestrator would still cut it.
+  - **On the board, not said to him in words:** before the draft, "Not started yet" goes;
+    a bye in All matchups; "You didn't make the playoffs." becomes "Missed the playoffs";
+    a playoff bye reads "Bye week" instead of "Bye to the Semifinals".
+  - **What it reverses,** each marked at its own entry: the second sentence of the
+    missing-price notice (his own wording of 2026-11-19); and "Bye week · no result" under
+    the bye card (2026-10-12, `#call-mx-bye`, "B").
+  - No new words: every line on this board is already in the app (the Design Lead's
+    check; "Bye week" is the bye card's own).
+  - **Not covered:** the season recap, and the loading and failure screens.
+  - For the build, the Design Lead's note, not his words: VoiceOver keeps the cut facts
+    (no result on a bye, the round, "Season starts").
+- **The last of Home: around the draft and the next season** (2026-12-12; typed in the
+  Orchestrator's chat and relayed to the Planner; a one-word answer, checked the same way).
+  Asked "the last of Home … Yes, or what should change?" on the Design Lead's board
+  `#call-lean-home-last` (`design/lean-screens-1212`), he answered: "yes". With it, every
+  board of screens without the small lines shown to him on 2026-12-12 is approved.
+  - **A postponed draft:** for a member the headline is "Draft postponed"; "{name} will
+    pick a new time." goes. For the commissioner: one card, the headline, then what is
+    wrong, then the buttons.
+  - **The commissioner's card when the draft cannot start:** the deadline is the headline,
+    "Needs you before 4:40 PM GMT", and the heading "The draft can't start yet" goes. With
+    nothing left to fix: the headline and "Pick a new draft time", as today.
+  - **No draft time:** the commissioner's card is its two buttons ("Set draft time" says
+    it). A member's card keeps "No draft time yet"; "{name} will set the draft time." goes.
+  - **Not enough managers:** the "Draft order · waiting" box goes whole, with its bar and
+    "3 of 4 managers". "4 needed to draft" stays as the one line in the members card.
+  - **The hour before the draft, with the room open:** "Draft room open · starts in" and
+    "You pick 4th" go; the button says the room is open, and the order is inside it. The
+    invite code leaves Home, since no one can join then; League settings still has it.
+    Open seats stop showing as dashed circles in that hour too.
+  - **Next season:** "Season 2" goes from the ask. After "I'm out", the "You're out" chip
+    goes; the checked button says it. On the counts card "Waiting on BraveLynx31" is the
+    headline; "Season 2 · running back" and the counts line go, and the counts are behind
+    "See who's in". With no one left to answer, the card goes.
+  - **Told to him in words before his yes** (the Orchestrator's account): "Set draft time"
+    for the commissioner, "No draft time yet" / "Draft postponed" for members, who are no
+    longer told who will pick the new time; not enough managers: the progress bar goes,
+    "4 needed to draft" stays; next season: "Waiting on BraveLynx31" stays and the counts
+    move behind "See who's in".
+  - **Named to him as going against his earlier picks,** each marked at its own entry:
+    - In the hour before the draft the invite code leaves Home (2026-10-13, `#call-share-
+      locked`, "B", had "the invite code itself stays visible"), and "You pick 4th" goes
+      from Home too.
+    - The heading "The draft can't start yet" goes and the deadline becomes the heading
+      (2026-11-16, `#call-blockers-card`, "A", kept the tag, the heading and the rows).
+  - **In the build note only, not seen by him: one new wording.** When more than two
+    managers have not answered about next season, the headline reads "Waiting on 3
+    managers". Not approved; it goes in the next copy summary for him.
+  - This replaces one line of "The rest of Home": the "Invite code" label no longer
+    "stays in a full league"; with no Share, the code's row is not on Home at all.
+  - For the build, the Design Lead's notes, not his words: VoiceOver keeps every cut fact;
+    your own name under your crest takes the text shade of your colour, since the fill
+    shade is too faint as text in Dark.
 - **Home hero:** team value is the big number; under it "+$X (+Y%) season gain · +$Z today"
   (the percent in brackets since 2026-11-17, "Dollars and their percent" below; before that
   "+$X · +Y% season gain · +$Z today"). Home has no chart (below).
@@ -876,6 +1226,8 @@ building anything, and don't reopen a rule without him.
   more impactful and useful." His pick: "A". So, in season, Home is: the hero, then This week,
   then **"Your season"**, then Standings. The season chart and its 1W / 1M / Season tabs are
   gone from Home; the money line lives on Portfolio.
+  - *(2026-12-12, "Home without the small lines": the "Your season" heading and its tap to
+    League › Schedule go, and this week's tile shows your amount once the week is scored.)*
   - **"Your season"** is one row of tiles, one per week, scrolling sideways. A played week
     shows "Wk N", W / L / T and your score that week. This week's tile is outlined in your
     colour and never repeats This week's score (it says "Live" while the market is open).
@@ -1372,6 +1724,8 @@ building anything, and don't reopen a rule without him.
   full season schedule, every week in order: past weeks with your result and score, this
   week "● Live", next week "vs {name} · Next", then a closing playoffs line ("Then the
   playoffs: 4 teams · 2 weeks of playoffs · no byes."). Not dropped to Standings + History.
+  *(2026-12-12, "League without the small lines": "vs", "Next" and the closing playoffs
+  line go. The full schedule stays.)*
 
 - **Manager rows** (2026-10-08, S-10): one row style everywhere a list of managers appears
   (League standings, Home's excerpt, History, the lobby, the Run it back list, the bracket).
@@ -1466,7 +1820,8 @@ building anything, and don't reopen a rule without him.
   "A", in reply to "the commissioner's "The draft can't start yet" card. A or B?"). Both lines
   are cut: "Fix these before {6:00 PM ET}, when the draft room opens." and "If they're still
   open then, the draft is postponed." The "Needs you before {time}" tag, the heading and the
-  blocker rows stay. B, the Design Lead's pick (keep only the postponed line, as the one fact
+  blocker rows stay. *(2026-12-12, "The last of Home": the heading goes and the deadline
+  is the headline. He was told this goes against this pick.)* B, the Design Lead's pick (keep only the postponed line, as the one fact
   shown nowhere else), was not picked; he was told A was "the stricter version if you'd rather
   have no lines anywhere" and chose it.
   - The Planner's reading, not his words: he cut a line that stated a consequence, so "it is
@@ -1897,7 +2252,9 @@ building anything, and don't reopen a rule without him.
       performance wins." It replaces "Your week runs Monday's open to Friday's close.
       Best performance wins."
     - Before the season, the line at the bottom of the week card: "Scoring starts Sun
-      6:00 PM PT." It replaces "Scoring starts at Monday's open."
+      6:00 PM PT." It replaces "Scoring starts at Monday's open." *(Cut 2026-12-12 with
+      his yes to "Home without the small lines": the card shows the week's opening as a
+      bare time. The reversal was noted on the board, not said to him in words.)*
     - The day and the times are not typed: they are the week's first opening and last
       close as the server gives them, shown in the phone's zone with its label. On
       today's hours the same lines read Mon 6:30 AM and Fri 1:00 PM PT (9:30 AM and 4:00
@@ -2135,6 +2492,8 @@ building anything, and don't reopen a rule without him.
         (both `components/SymbolSearchField.tsx`).
     - A row, as drawn: the stock's logo, ticker, "name · category", and its price. The chips
       are "All" then our categories, scrolling sideways; a chip filters the list.
+      *(2026-12-12, "Stocks without the small lines": the category leaves the row, except
+      in a league whose slots are tied to a category.)*
     - Copy: **"All"** is new and was marked as the one new word on the board and in the
       question put to him ("is 'All' approved?"). His answer named only the letters; it is
       treated as approved with the pick, as board copy has been before, and goes in the next
@@ -2313,14 +2672,27 @@ building anything, and don't reopen a rule without him.
       - Approved with it: a claim's row has no "Cancel" button; a swipe to the left shows
         a red block with a trash mark and the word "Delete" (new word, his own); a tap on
         it or a full swipe removes the claim at once; the rows below close up and
-        renumber; the first time a claim is in the list the row peeks once, with no
-        words; a locked claim does not move; no undo.
+        renumber; ~~the first time a claim is in the list the row peeks once, with no
+        words;~~ a locked claim does not move; no undo.
+      - **The one-time peek is removed** (2026-12-12, on build 18; typed in the
+        Orchestrator's chat, relayed to the Planner and checked against that chat's
+        transcript). He had written of the Claims list: "when i went to the claim screen,
+        it automatically slid the claim and revealed the trash icon. not sure if that was
+        intentional or a bug". Asked "The sliding hint on Claims: remove it, yes or no?",
+        he answered: "yes remove it"
+        - The row no longer moves by itself. The swipe, the trash mark, "Delete" and the
+          full swipe all stay as approved.
+        - Told to him before he answered: with the peek gone, nothing on that screen
+          shows that a claim can be deleted. He removed it knowing that.
+        - VoiceOver keeps its "Delete" action on the row.
       - His condition, which the gate holds the build to: the trash mark is centred in
         its block, and the swipe is laid out and moves cleanly. It is judged from a
         recording of the built row, at his text size too, not from stills.
       - VoiceOver (the Design Lead's build note, not on the board): the row has a
         "Delete" action beside "Move up" and "Move down".
-    - **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
+    - *(Reversed 2026-12-12, "Stocks without the small lines": "PENDING" goes. He was
+      told he had kept it.)*
+      **The "PENDING" label above the list stays (A)** (2026-12-09, typed in the
       Planner's chat on the Design Lead's board `#call-pending-label`, two whole phones of
       the same screen at his text size, one claim on the new row: A keeps the label, B
       removes it: "A"). The Design Lead and the Planner recommended B (the view only ever
@@ -2773,6 +3145,30 @@ building anything, and don't reopen a rule without him.
         it shows the oldest, which is the one the server uses. Choosing among them comes
         with the server change he put after build 18.
       - With this the whole board `#call-claims-app` is decided.
+    - **Each stock offered as a drop shows its value** (2026-12-12, on the claim composer
+      in build 18, League B, with a recording; typed in the Orchestrator's chat, relayed to
+      the Planner and checked against that chat's transcript): "i went to claim and my list
+      of stocks appeared but there is no pricing there so it is hard to figure out what i
+      need to drop to make space for this we need to add the stock value so a usrr knows."
+      - Ruled: in the composer's list of drops, each stock shows what it is worth.
+      - Confirmed by his "yes" to the drawing the same day ("Stocks without the small
+        lines"), where he was told each stock shows "what his holding is worth". First
+        written as a reading, the Orchestrator's, which the Planner shared: the
+        figure is the value of the whole holding at the last price, which is what selling
+        it frees, and not the price of one share. It sits at the right edge of the row as
+        an amount with no words, where the freed-slot row already shows its cash ("TSLA
+        slot · $1,492.40"). A holding with no price shows the dash the app uses elsewhere.
+      - What it changes: the composer he approved on 2026-12-01 ("yes, C." and "yes" on
+        `#call-claims-app`) was drawn with no amounts on the drops. His words that day
+        were against a line explaining what a claim buys with what ("too many words"). A
+        figure on a row is not that line, so that ruling stands: still no title, no
+        explaining line, and words only when he cannot do something.
+      - It holds in every league format. In a budget league the list still shows only the
+        drops that would cover the claim (his "B" above); the value is shown on those.
+      - ~~Not ruled: whether the stock being claimed shows its own price on that screen.~~
+        **Settled the same day: no price on the stock being claimed** (see "Stocks without
+        the small lines"). The Planner had recommended showing it; he was told so, and
+        took the Design Lead's and the Orchestrator's side.
   - **The hold on trading while claims run is a known, limited exception to "claims are
     blind"** (2026-11-23, found by the security review of the claims server; told to him
     in the Planner's chat the same day, and not objected to). For at most 10 minutes after
@@ -3105,7 +3501,8 @@ building anything, and don't reopen a rule without him.
 - **Share hides while teams are locked** (2026-10-13; Giorgio picked B (board #call-share-locked),
   relayed by the Orchestrator during the W4 League gate): the invite row's Share is hidden from an
   hour before the draft until the season ends, for members and the commissioner alike; the invite
-  code itself stays visible. Share is shown before the draft (a renewed season too), when a code
+  code itself stays visible *(on Home it no longer does in the hour before the draft,
+  2026-12-12, "The last of Home"; League settings still shows it)*. Share is shown before the draft (a renewed season too), when a code
   can be used; hidden while locked and after the season, until a renewal (a completed season
   refuses a join: preview-league's 'season_completed'). No new copy.
   **No joins once the room opens** (2026-10-14, Giorgio, relayed by the Orchestrator): "once
