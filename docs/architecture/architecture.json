@@ -2,87 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "a99d7fcee0d5e109c73ebbe153da77464ed70c15",
-    "commitShort": "a99d7fce",
+    "commit": "ffe84b88c3539252f0cb38a44619a695911e1b36",
+    "commitShort": "ffe84b88",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/lean-league-portfolio",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/(tabs)/league.tsx"
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/ScheduleList.tsx"
+        "path": "apps/mobile/lib/game/allMatchups.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/game/StandingsTable.tsx"
+        "path": "apps/mobile/tests-deno/final-line-verdict.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/sp/gn/ManagerRow.tsx"
+        "path": "apps/mobile/tests-deno/game-all-matchups.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/game/leagueView.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/calmHome.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/home/homeCopy.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/game-draft-room.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/home-copy.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/keep-week.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/league-game-night.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/league-lean.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/recap-neutral-letters.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/rule12-sweep-phase2.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/season-recap.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/w4-home-gate-fixes.test.ts"
+        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
       }
     ],
-    "timestamp": "2026-12-12T21:56:44Z",
-    "sourceHash": "sha256:af08e6564ecaedd698336ed3fe4db85dfdf31c3ad40ffdf83130c73a1e5f4938",
+    "timestamp": "2026-12-14T16:34:29Z",
+    "sourceHash": "sha256:bbd143dc5ed9d7f16e002558e280a1a456c7adcebb2f41d3fbeb34504e0dd8bf",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 72.7,
-    "ageDays": 3,
+    "ageHours": 115.4,
+    "ageDays": 4.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -31223,7 +31179,7 @@
       "payload": ".from('matchups').select()",
       "columns": [],
       "callSites": [
-        "apps/mobile/tests-deno/outcome-line.test.ts:237"
+        "apps/mobile/tests-deno/outcome-line.test.ts:238"
       ]
     },
     {
@@ -34128,7 +34084,7 @@
       "apps/mobile/tests-deno/gn-w4-draft.test.ts:163 -> symbols.select",
       "apps/mobile/tests-deno/leaguemate-team-view.test.ts:201 -> week_snapshots.select",
       "apps/mobile/tests-deno/money-season-end.test.ts:127 -> matchups.select",
-      "apps/mobile/tests-deno/outcome-line.test.ts:237 -> matchups.select",
+      "apps/mobile/tests-deno/outcome-line.test.ts:238 -> matchups.select",
       "apps/mobile/tests-deno/read-result.test.ts:41 -> symbols.select",
       "apps/mobile/tests-deno/season-recap.test.ts:188 -> matchups.select",
       "apps/web/src/Header.jsx:110 -> league_members.select",

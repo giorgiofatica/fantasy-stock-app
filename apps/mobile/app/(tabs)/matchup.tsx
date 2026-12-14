@@ -207,7 +207,7 @@ function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStat
         // nameless opponent or a "leads by" (b: null — allMatchups' bye row).
         <ByeGame key={`${r.a.userId}-${i}`} name={r.a.name} crestId={r.a.crestId} mine={r.a.userId === myUserId} />
       ) : (
-        // Your game shades your half (you're side a, allMatchups puts you first); every
+        // Your game shades your half (you're side a, buildAllMatchups makes you `a` in your own game); every
         // other game is two plain halves — there's no "you" to shade.
         <Scoreboard
           key={`${r.a.userId}-${i}`}
