@@ -11,7 +11,7 @@ import { rangeTabWidth, tabLabelWidth, TAB_MIN, TAB_LABEL_PAD } from '../compone
 import { clearOf } from '../constants/tokens/color.ts';
 import { radius } from '../constants/tokens/radius.ts';
 import { draftStartStatusFixture, scheduledFixtureStartMs } from '../lib/game/autoStartFixture.ts';
-import { heroMetaLine } from '../lib/home/calmHome.ts';
+import { heroMetaLine, heroMetaSpoken } from '../lib/home/calmHome.ts';
 
 const code = (src: string) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join('\n');
 
@@ -77,9 +77,18 @@ Deno.test('the hero meta wraps only between segments: spaces inside a segment ar
   assertEquals(heroMetaLine(['2nd of 6', '4–1', 'Week 6 of 14']), `2nd${nb}of${nb}6${nb}· 4–1${nb}· Week${nb}6${nb}of${nb}14`);
   assertEquals(heroMetaLine(['Week 1 of 14', '']), `Week${nb}1${nb}of${nb}14`);
   assertEquals(heroMetaLine([null, '0–0']), '0–0');
-  const hero = SOURCES['components/home/HomeHero.tsx'];
-  assert(hero.includes('heroMetaLine([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound])'));
-  assert(hero.includes('heroMetaLine([weekOrRound, record])'));
+});
+
+Deno.test('the hero meta is spoken with commas, never the drawn dots (PR #734 review)', () => {
+  assertEquals(heroMetaSpoken(['2nd of 6', '4–1', 'Week 6 of 14']), '2nd of 6, 4–1, Week 6 of 14');
+  assertEquals(heroMetaSpoken(['Week 1 of 14', '']), 'Week 1 of 14');
+  assertEquals(heroMetaSpoken([null, '0–0']), '0–0');
+  const hero = code(SOURCES['components/home/HomeHero.tsx']);
+  assert(hero.includes('heroMetaSpoken([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound])'));
+  assert(hero.includes('heroMetaSpoken([weekOrRound, record])'));
+  assert(!hero.includes('heroMetaLine('), 'the spoken label must not start from the drawn line');
+  const meta = hero.slice(hero.indexOf('const meta ='), hero.indexOf('const a11yLabel ='));
+  assert(meta.length > 0 && !meta.includes('·') && !meta.includes('.replace('), 'no middle dot reaches VoiceOver');
 });
 
 Deno.test('Standings: the card\'s own 8pt all round, the rows\' 12 inside it', () => {
