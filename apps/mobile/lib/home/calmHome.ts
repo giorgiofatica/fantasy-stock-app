@@ -99,3 +99,9 @@ export function heroMetaLine(segments: (string | null | undefined)[]): string {
     .map((s) => s.replace(/ /g, NBSP))
     .join(`${NBSP}· `);
 }
+
+/** The same segments for VoiceOver: "2nd of 6, 4–1, Week 6 of 14". Plain spaces and commas, so the
+ * drawn line's non-breaking spaces and dots never reach speech. Empty segments drop out. */
+export function heroMetaSpoken(segments: (string | null | undefined)[]): string {
+  return segments.filter((s): s is string => !!s).join(', ');
+}

@@ -12,7 +12,7 @@ import { formatGainPair, formatMoney, formatPercent, GAIN_PAIR_CLOSE, GAIN_PAIR_
 import { RollingMoney } from '@/components/home/RollingMoney';
 import { HERO_SEASON_GAIN_LABEL, HERO_SINCE_CLOSE_LABEL, HERO_TODAY_LABEL, heroAccessibilityLabel, heroUnpricedCaption } from '@/lib/home/homeCopy';
 import { ordinal } from '@/lib/home/ordinal';
-import { heroLines, heroMetaLine } from '@/lib/home/calmHome';
+import { heroLines, heroMetaSpoken } from '@/lib/home/calmHome';
 
 // Stockpile — <HomeHero> (Phase 3b-2, D1 Concept A; Game Night, W4). The big number is
 // team VALUE; the line under it is the scored season gain plus today's
@@ -128,7 +128,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
   // Spoken only: "4th of 4, 0–4, Week 4 of 11". Before the season there is no rank yet, so the week leads (Design Lead, B3).
   const meta = !lines.meta
     ? null
-    : (rank != null ? heroMetaLine([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound]) : heroMetaLine([weekOrRound, record])).replace(/ · /g, ', ');
+    : rank != null ? heroMetaSpoken([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound]) : heroMetaSpoken([weekOrRound, record]);
   // No gain line (a league without weeks): VoiceOver says the value alone, with no "$0.00".
   const a11yLabel = !lines.gainLine
     ? `Your team, ${valueText}.`
