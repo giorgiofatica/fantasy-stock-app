@@ -472,10 +472,12 @@ export function StockSheetBody({
   const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
   const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
 
+  // Holdings and claims decide what the composer may offer: it stays pending until both are in, and is not drawn when either read failed.
+  const claimFactsIn = ledgerState.status === 'ready' && claimRows.claims.state.status === 'ready';
+  const claimFactsFailed = ledgerState.status === 'error' || claimRows.claims.state.status === 'failed';
   // One composer from the first frame of a "+" sheet: drawn while the facts load (pending), then live, never remounted.
-  const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error' || ledgerState.status === 'error', modeRead: claimRows.modeRead, mode: claimRows.mode });
-  // Holdings decide whether a drop is required: no composer on a ledger that failed, and a pending one until it is in (PR #736 review).
-  if ((claiming || claimPendingNow) && sheetLeague && ledgerState.status !== 'error') {
+  const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error' || claimFactsFailed, modeRead: claimRows.modeRead, mode: claimRows.mode });
+  if ((claiming || claimPendingNow) && sheetLeague && !claimFactsFailed) {
     return (
       <ClaimComposer
         symbol={symbol.toUpperCase()}
@@ -488,7 +490,7 @@ export function StockSheetBody({
         budget={claimBudget}
         rows={claimRows}
         price={data.price}
-        pending={!claiming || ledgerState.status !== 'ready'}
+        pending={!claiming || !claimFactsIn}
         onClose={onDone}
       />
     );

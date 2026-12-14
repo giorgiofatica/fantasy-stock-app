@@ -85,7 +85,7 @@ Deno.test('the composer is drawn before the sheet\'s own loading screen, so "+" 
   const composer = src.indexOf('<ClaimComposer');
   const loading = src.indexOf("if (data.status === 'loading')");
   assert(composer > 0 && loading > 0 && composer < loading);
-  assert(src.includes("pending={!claiming || ledgerState.status !== 'ready'}"), 'one composer from the first frame: it is never remounted');
+  assert(src.includes('pending={!claiming || !claimFactsIn}'), 'one composer from the first frame: it is never remounted');
 });
 
 // PR #736 review: holdings and roster fullness decide whether a drop is required, so the "+" opener and the live composer wait
@@ -99,12 +99,15 @@ Deno.test('the claim opener waits for the ledger as well as the sheet, the slots
   assert(!claimFactsReady({ ...all, mode: 'unknown' }));
   assert(!claimFactsReady({ ...all, claims: 'loading' }));
   assert(!claimFactsReady({ ...all, claims: 'idle' }));
+  assert(!claimFactsReady({ ...all, claims: 'failed' }), 'claims unknown: a duplicate claim must not look free (PR #736 review 2)');
 });
 
 Deno.test('the sheet wires the ledger into the claim opener, the pending composer and the failure path (source guard)', () => {
   const src = code('components/money/StockSheetBody.tsx');
   assert(src.includes('ledger: ledgerState.status,'), 'the opener reads the ledger');
-  assert(src.includes("loadFailed: data.status === 'error' || ledgerState.status === 'error'"), 'a failed ledger ends the wait');
-  assert(src.includes("pending={!claiming || ledgerState.status !== 'ready'}"), 'the composer stays pending until the holdings are known');
-  assert(src.includes("&& sheetLeague && ledgerState.status !== 'error'"), 'no composer drawn on holdings that never came');
+  assert(src.includes("const claimFactsIn = ledgerState.status === 'ready' && claimRows.claims.state.status === 'ready';"));
+  assert(src.includes("const claimFactsFailed = ledgerState.status === 'error' || claimRows.claims.state.status === 'failed';"));
+  assert(src.includes("loadFailed: data.status === 'error' || claimFactsFailed"), 'a failed ledger or claims read ends the wait');
+  assert(src.includes('pending={!claiming || !claimFactsIn}'), 'the composer stays pending until the holdings and claims are known');
+  assert(src.includes('&& sheetLeague && !claimFactsFailed'), 'no composer drawn on facts that never came');
 });
