@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-14
+
+- Merged to `main`: #733 and #737 (his rulings), #734 (lean Home and Matchup), #738 (lean League, Portfolio, Stocks, Claims, claim sheet). Main is `dcfa3d61`. #735 and #736 landed via #738.
+- Fixed or removed on `main` with them: the "Through Week" label, values on claim drops, the late waiver card, the one-time slide, the grey blocks on "+", long company names, the Members name contrast (STATUS items 63, 65 to 70).
+- In no build; the newest is still 1.3.0 (18). #739 (design boards) is open.
+- Next: build 19 or an over-the-air update is his call.
+
 ## 2026-12-13
 
 - Phone pass step 26 passed on his word: three claims pending in League B.
