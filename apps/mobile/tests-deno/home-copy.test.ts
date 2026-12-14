@@ -9,7 +9,7 @@ import { formatGainPair } from '../components/sp/logic/money.ts';
 import { assertEquals } from 'jsr:@std/assert';
 import {
   heroUnpricedCaption, sideUnpricedCaption, heroAccessibilityLabel, heroWeekOrRoundLabel,
-  standingsThroughWeek, preSeasonStartsLabel, placeLabel, nonChampionLine,
+  preSeasonStartsLabel, placeLabel, nonChampionLine,
   championAnnounceLine, teamSoFarCaption, roundSlotLabel, eliminatedLabel,
   marketClosedAt,
 } from '../lib/home/homeCopy.ts';
@@ -93,32 +93,6 @@ Deno.test('heroWeekOrRoundLabel: playoff_bye and eliminated read the round name'
 Deno.test('heroWeekOrRoundLabel: missed_playoffs and complete drop the segment entirely (null)', () => {
   assertEquals(heroWeekOrRoundLabel({ kind: 'missed_playoffs', numWeeks: 14 }), null);
   assertEquals(heroWeekOrRoundLabel({ kind: 'complete', numWeeks: 14 }), null);
-});
-
-// ── standingsThroughWeek (Design Lead ruling, 2026-09-30, B2) ──────────────
-
-Deno.test('standingsThroughWeek: a regular-season live week reads "week - 1"', () => {
-  assertEquals(standingsThroughWeek({ kind: 'live_open', week: 6, isPlayoff: false, round: null, weekEnd: '2026-09-25T20:00:00.000Z', numWeeks: 14 }), 5);
-});
-
-Deno.test('standingsThroughWeek: a regular-season scored/bye week also reads "week - 1"', () => {
-  assertEquals(standingsThroughWeek({ kind: 'scored', week: 4, result: 'W', isPlayoff: false, round: null, nextStart: null, numWeeks: 14 }), 3);
-  assertEquals(standingsThroughWeek({ kind: 'bye', week: 3, nextStart: null, numWeeks: 14 }), 2);
-});
-
-Deno.test('standingsThroughWeek: any playoff-family state reads the full numWeeks, never a playoff week number minus one', () => {
-  assertEquals(standingsThroughWeek({ kind: 'playoff_bye', week: 16, round: 'Semifinals', numWeeks: 14 }), 14);
-  assertEquals(standingsThroughWeek({ kind: 'eliminated', round: 'Wild Card', numWeeks: 14 }), 14);
-  assertEquals(standingsThroughWeek({ kind: 'missed_playoffs', numWeeks: 14 }), 14);
-  assertEquals(standingsThroughWeek({ kind: 'playoff_pending', week: 16, round: 'Final', previousRound: 'Semifinals', numWeeks: 14 }), 14);
-  // A live/scored playoff week reads numWeeks too, never "week - 1" (which
-  // would read "Through Week 15" for a week-16 row -- Design Lead's exact
-  // regression, capture 13).
-  assertEquals(standingsThroughWeek({ kind: 'live_open', week: 16, isPlayoff: true, round: 'Final', weekEnd: '2026-12-25T21:00:00.000Z', numWeeks: 14 }), 14);
-});
-
-Deno.test('standingsThroughWeek: never negative (a bogus week 0 clamps to 0, not -1)', () => {
-  assertEquals(standingsThroughWeek({ kind: 'bye', week: 0, nextStart: null, numWeeks: 14 }), 0);
 });
 
 // ── preSeasonStartsLabel (Design Lead ruling, 2026-09-30, B3) ──────────────

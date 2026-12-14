@@ -35,7 +35,7 @@ Deno.test('the one basis: teamValue, portfolioSummary and the views all use the 
   assertAlmostEquals(home.pct, (17.5 / 1170) * 100, 1e-9);
 
   // Portfolio (yours or another manager's: both build the view from portfolioSummary).
-  const v = buildPortfolioView({ value: summary.value, cash: summary.cash, stake: summary.stake, holdings: [], numRounds: 3, perSlotNotional: null, stakeMode: 'budget_cap' });
+  const v = buildPortfolioView({ value: summary.value, cash: summary.cash, stake: summary.stake, holdings: [], numRounds: 3, stakeMode: 'budget_cap' });
   const gain = summary.value - summary.stake;
   assertEquals(v.gainPctText, `+${((gain / 1170) * 100).toFixed(2)}%`);
 });

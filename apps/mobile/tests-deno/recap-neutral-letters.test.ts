@@ -44,7 +44,7 @@ Deno.test('the row draws the letter through resultLetterInk, bold (score.sm, ext
   const src = SOURCES[ROW];
   assert(src.includes('<Text variant="score.sm" color={resultLetterInk(r.result, colors, neutralResult)}>{r.result}</Text>'));
   // Off by default, so a row that does not pass it is League › Schedule's row exactly.
-  assert(src.includes('accessibilityHint, neutralResult = false }: ScheduleWeekRowProps)'));
+  assert(src.includes('accessibilityHint, neutralResult = false, lean = false }: ScheduleWeekRowProps)'));
   // Bold: the letter's variant is the score's extra bold (800), the same weight as the figure beside it.
   assertEquals(type['score.sm'].fontFamily, 'Archivo-ExtraBold');
   // The old per-result colouring is no longer inlined in the row (it lives in the helper only).
@@ -60,7 +60,7 @@ Deno.test('both callers ask for neutral letters: the recap and League › Schedu
   const recapRow = between(SOURCES[RECAP], '<ScheduleWeekRow', '/>');
   assert(/\n\s+neutralResult\n/.test(recapRow), 'the recap passes neutralResult');
   const schedule = between(SOURCES[ROW], 'export function ScheduleList(', 'export interface ScheduleWeekRowProps');
-  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult />'), 'League › Schedule passes neutralResult');
+  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult lean />'), 'League › Schedule passes neutralResult');
   // Every <ScheduleWeekRow in ScheduleList is neutral (no second, coloured draw of the row).
   assertEquals(schedule.split('<ScheduleWeekRow').length - 1, 1);
   // ScheduleList and the recap are the row's only callers, and League › Schedule draws ScheduleList.

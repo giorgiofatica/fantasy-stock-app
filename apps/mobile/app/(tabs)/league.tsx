@@ -14,10 +14,9 @@ import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { StandingsRowView, StandingsTable, useStandingsLayout } from '@/components/game/StandingsTable';
 import { SegmentTabs } from '@/components/sp/gn';
 import { LoadFailed, TilesSkeleton } from '@/components/league/LeagueStates';
-import { BRACKET_LOAD_FAILED, HISTORY_LOAD_FAILED, LEAGUES_LOAD_FAILED, leagueFallback, leagueThroughWeek, standingsColumnLabel } from '@/lib/game/leagueView';
+import { BRACKET_LOAD_FAILED, HISTORY_LOAD_FAILED, LEAGUES_LOAD_FAILED, leagueFallback, leagueThroughWeek } from '@/lib/game/leagueView';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 import { useLeagueContext } from '@/lib/LeagueContext';
-import { playoffLine } from '@/lib/playoffs';
 import { buildSchedule } from '@/lib/game/schedule';
 import { ScheduleList } from '@/components/game/ScheduleList';
 import { BracketView } from '@/components/game/BracketView';
@@ -188,9 +187,8 @@ export default function LeagueScreen() {
     const ready = st.status === 'ready';
     const rows = buildStandingsRows(st.standings, user?.id ?? '', st.previousRanks);
     const standings = standingsView({ rows, completed, playoffTeams: activeLeague?.playoff_teams ?? null, bracketStatus: bracket.status, playoffRows: bracket.rows });
-    // "Through Week N" agrees with Home's card (leagueView.leagueThroughWeek); hidden at N = 0.
+    // Nothing scored yet (N = 0): no rank leads.
     const throughWeek = leagueThroughWeek({ phase: phase ?? 'regular', week: st.week, numWeeks: activeLeague?.num_weeks ?? null });
-    const throughLabel = standingsColumnLabel(throughWeek);
     const contentWidth = width - space[6] * 2;
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -251,13 +249,11 @@ export default function LeagueScreen() {
                   header={{ title: GAME_COPY.finalStandingsTitle }}
                   seasonComplete
                   showMove={false}
-                  // The title says what this order is (rule 12, row 15: its "After the playoffs" subtitle and the top-three paragraph are cut);
-                  // no "Through Week N" beside it (W4 DL gate).
-                  throughLabel={null}
+                  // The title says what this order is (rule 12, row 15: its "After the playoffs" subtitle and the top-three paragraph are cut).
                   onPinChange={setPinnedRow}
                 />
               ) : standings.kind === 'regular' ? (
-                <StandingsTable rows={standings.rows} seasonComplete={standings.medals} throughLabel={throughLabel} nothingScored={throughWeek === 0} onPinChange={setPinnedRow} />
+                <StandingsTable rows={standings.rows} seasonComplete={standings.medals} nothingScored={throughWeek === 0} onPinChange={setPinnedRow} />
               ) : (
                 // GS-4: a finished season's order waits for the bracket (never the regular medals first).
                 <TilesSkeleton rows={Math.max(1, rows.length)} />
@@ -265,7 +261,6 @@ export default function LeagueScreen() {
             ) : (
               <ScheduleList
                 rows={buildSchedule({ myUserId: user?.id ?? '', currentWeek: st.week ?? 1, numWeeks: activeLeague?.num_weeks ?? 0, names: st.standings.map((x) => ({ user_id: x.user_id, display_name: x.display_name, crest_id: x.crest_id })), matchups: st.data?.matchups ?? [] })}
-                playoffLine={playoffLine(activeLeague?.playoff_teams)}
               />
             )}
             {/* Item 13: League settings in season. The commissioner always (Members, Find a new manager, Transfer,

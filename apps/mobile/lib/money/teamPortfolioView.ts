@@ -75,7 +75,6 @@ export function teamPortfolioView(i: TeamPortfolioInput): TeamPortfolio | null {
     stake: summary.stake,
     holdings,
     numRounds: i.stake.numRounds,
-    perSlotNotional: i.stake.notionalPerSlot,
     stakeMode: i.stake.stakeMode,
     slotLabels: i.slotLabels,
     buyRow: i.buyRow,
