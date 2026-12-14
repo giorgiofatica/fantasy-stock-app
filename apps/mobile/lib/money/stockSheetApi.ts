@@ -66,6 +66,18 @@ export function shouldStartClaim(start: 'buy' | 'claim' | null | undefined, fact
   return start === 'claim' && factsReady && claimOffered;
 }
 
+/** The "+" claim opener decides only once every fact the composer draws on is in: the sheet's facts, the league's slot mode, the
+ * caller's claims, and the portfolio ledger, whose holdings and roster fullness decide whether a drop is required. A ledger that
+ * failed never counts as ready (PR #736 review: a full roster must never reach a live Claim with no drop). */
+export function claimFactsReady(i: {
+  sheet: 'loading' | 'ready' | 'error';
+  mode: 'open' | 'gated' | 'unknown';
+  claims: string;
+  ledger: 'loading' | 'ready' | 'error';
+}): boolean {
+  return i.sheet === 'ready' && i.mode !== 'unknown' && i.claims !== 'idle' && i.claims !== 'loading' && i.ledger === 'ready';
+}
+
 /** The name the sheet shows, and where it came from. A name the opener passed
  * wins; then the league ledger's; then the session cache. Null means a read is needed. */
 export function resolveSheetName(s: {

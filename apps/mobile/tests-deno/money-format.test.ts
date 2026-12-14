@@ -99,6 +99,15 @@ Deno.test('cleanCompanyName drops the feed tails that have no dash (the board\'s
   for (const [raw, clean] of names) assertEquals(cleanCompanyName(raw), clean, raw);
 });
 
+// PR #736 review: the bare tails the PR names, not only the "American Depositary ..." form.
+Deno.test('cleanCompanyName drops a bare "Depositary Receipts" and "Ordinary Shares" tail too', () => {
+  assertEquals(cleanCompanyName('ACME Depositary Receipts'), 'ACME');
+  assertEquals(cleanCompanyName('Foo Holdings Ltd. Depositary Receipts'), 'Foo Holdings');
+  assertEquals(cleanCompanyName('Bar plc Ordinary Shares'), 'Bar');
+  assertEquals(cleanCompanyName('Baz Corp Common Shares'), 'Baz');
+  assertEquals(cleanCompanyName('Depositary Receipts') !== '', true, 'never cut to nothing');
+});
+
 Deno.test('cleanCompanyName never cuts a name to nothing, and keeps words that are part of it', () => {
   for (const raw of ['Common Stock', 'American Depositary Shares', 'Limited', 'Holding', 'Class A Common Stock']) {
     assertEquals(cleanCompanyName(raw) !== '', true, raw);

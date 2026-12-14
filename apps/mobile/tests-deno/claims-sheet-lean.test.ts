@@ -6,7 +6,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { companyLine, drawnDrops, dropSpoken, holdingWorth } from '../lib/claims/composer.ts';
-import { claimPending } from '../lib/money/stockSheetApi.ts';
+import { claimFactsReady, claimPending } from '../lib/money/stockSheetApi.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 const code = (f: string) => SOURCES[f].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
@@ -85,5 +85,26 @@ Deno.test('the composer is drawn before the sheet\'s own loading screen, so "+" 
   const composer = src.indexOf('<ClaimComposer');
   const loading = src.indexOf("if (data.status === 'loading')");
   assert(composer > 0 && loading > 0 && composer < loading);
-  assert(src.includes('pending={!claiming}'), 'one composer from the first frame: it is never remounted');
+  assert(src.includes("pending={!claiming || ledgerState.status !== 'ready'}"), 'one composer from the first frame: it is never remounted');
+});
+
+// PR #736 review: holdings and roster fullness decide whether a drop is required, so the "+" opener and the live composer wait
+// for the portfolio ledger, and a ledger that failed sends the sheet to its plain form instead of waiting for ever.
+Deno.test('the claim opener waits for the ledger as well as the sheet, the slots and the claims', () => {
+  const all = { sheet: 'ready', mode: 'open', claims: 'ready', ledger: 'ready' } as const;
+  assert(claimFactsReady(all));
+  assert(!claimFactsReady({ ...all, ledger: 'loading' }), 'holdings unknown: no decision yet');
+  assert(!claimFactsReady({ ...all, ledger: 'error' }), 'holdings unknown for good: never a live claim');
+  assert(!claimFactsReady({ ...all, sheet: 'loading' }));
+  assert(!claimFactsReady({ ...all, mode: 'unknown' }));
+  assert(!claimFactsReady({ ...all, claims: 'loading' }));
+  assert(!claimFactsReady({ ...all, claims: 'idle' }));
+});
+
+Deno.test('the sheet wires the ledger into the claim opener, the pending composer and the failure path (source guard)', () => {
+  const src = code('components/money/StockSheetBody.tsx');
+  assert(src.includes('ledger: ledgerState.status,'), 'the opener reads the ledger');
+  assert(src.includes("loadFailed: data.status === 'error' || ledgerState.status === 'error'"), 'a failed ledger ends the wait');
+  assert(src.includes("pending={!claiming || ledgerState.status !== 'ready'}"), 'the composer stays pending until the holdings are known');
+  assert(src.includes("&& sheetLeague && ledgerState.status !== 'error'"), 'no composer drawn on holdings that never came');
 });

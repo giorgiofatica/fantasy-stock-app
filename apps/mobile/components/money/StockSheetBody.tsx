@@ -66,7 +66,7 @@ import { GAIN_LINE_MAX_SCALE } from '@/components/sp/gn/RangeGainLine';
 import { lastTradeLine } from '@/lib/money/quoteState';
 import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
-import { claimPending, shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
+import { claimFactsReady, claimPending, shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
 import { ClaimComposer } from '@/components/money/ClaimComposer';
 import { offersClaim } from '@/lib/claims/composer';
 import { CLAIM_COPY } from '@/lib/claims/copy';
@@ -457,7 +457,12 @@ export function StockSheetBody({
   });
   startClaimRef.current = {
     wanted: startReview === 'claim' ? 'claim' : null,
-    ready: data.status === 'ready' && claimRows.mode !== 'unknown' && claimRows.claims.state.status !== 'idle' && claimRows.claims.state.status !== 'loading',
+    ready: claimFactsReady({
+      sheet: data.status,
+      mode: claimRows.mode,
+      claims: claimRows.claims.state.status,
+      ledger: ledgerState.status,
+    }),
     offered: claimOffered && !claimedHere,
     decided: () => setClaimDecided(true),
     go: () => setClaiming(true),
@@ -468,8 +473,9 @@ export function StockSheetBody({
   const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
 
   // One composer from the first frame of a "+" sheet: drawn while the facts load (pending), then live, never remounted.
-  const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error', modeRead: claimRows.modeRead, mode: claimRows.mode });
-  if ((claiming || claimPendingNow) && sheetLeague) {
+  const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error' || ledgerState.status === 'error', modeRead: claimRows.modeRead, mode: claimRows.mode });
+  // Holdings decide whether a drop is required: no composer on a ledger that failed, and a pending one until it is in (PR #736 review).
+  if ((claiming || claimPendingNow) && sheetLeague && ledgerState.status !== 'error') {
     return (
       <ClaimComposer
         symbol={symbol.toUpperCase()}
@@ -482,7 +488,7 @@ export function StockSheetBody({
         budget={claimBudget}
         rows={claimRows}
         price={data.price}
-        pending={!claiming}
+        pending={!claiming || ledgerState.status !== 'ready'}
         onClose={onDone}
       />
     );
