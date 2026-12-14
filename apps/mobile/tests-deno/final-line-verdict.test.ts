@@ -86,9 +86,9 @@ Deno.test('every finished board gets the SERVER verdict from its data, from side
   assertEquals(recap.all[0].games[0].verdict, 'opponent');
   assertEquals(recapGameDetail([pct], 1, 'me', 'paolo')?.verdict, 'opponent');
   assertEquals(recapGameDetail([pct], 1, 'paolo', 'me')?.verdict, 'me');
-  // The live tab's All matchups (posted rows).
+  // The live tab's All matchups (posted rows): side a = you, as in the recap.
   const rows = buildAllMatchups({ myUserId: 'me', week: 1, matchups: [{ ...pct, is_tie: false }], snapshots: [], trades: [], quote: () => null, names: [] });
-  assertEquals(rows[0].verdict, serverVerdict(pct, 'paolo'));
+  assertEquals([rows[0].a.userId, rows[0].verdict], ['me', 'opponent']);
   // The tab's final week (get_home_league): finalGains carries it.
   const data = { current_week: { week_number: 1 }, matchups: [pct] } as unknown as Parameters<typeof finalGains>[0];
   assertEquals(finalGains(data, 'me')?.verdict, 'opponent');

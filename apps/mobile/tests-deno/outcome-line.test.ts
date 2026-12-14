@@ -215,7 +215,8 @@ Deno.test('the live tab\'s All matchups carries the outcome, oriented to side a;
     ],
     snapshots: [], trades: [], quote: () => null, names: [],
   });
-  assertEquals([rows[0].outcome?.leftIs, rows[0].outcome?.leftPercent], ['team1', 2]);
+  // You are team 2 here, so side a is team 2's: its percent is on the left.
+  assertEquals([rows[0].outcome?.leftIs, rows[0].outcome?.leftPercent], ['team2', 1]);
   assertEquals(rows[1].outcome, undefined);
 });
 

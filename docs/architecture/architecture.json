@@ -2,31 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "cd049106710536a657cffc13226418cc9d730df6",
-    "commitShort": "cd049106",
+    "commit": "cf740c00be279567b907a42adacb3240b44046b4",
+    "commitShort": "cf740c00",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/lean-stocks-claims",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/money/PortfolioScreen.tsx"
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/stocks/StocksScreen.tsx"
+        "path": "apps/mobile/lib/game/allMatchups.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/final-line-verdict.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-all-matchups.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
       }
     ],
-    "timestamp": "2026-12-13T16:41:45Z",
-    "sourceHash": "sha256:13bf2d3ae88a9461d54dd02377d65815aad3d2c31f4eb3586da0a0d4f585407d",
+    "timestamp": "2026-12-14T16:36:21Z",
+    "sourceHash": "sha256:b4f12a739ab741a74eac56f0e50d7c58b9beb75d3e2278c89e948b78bb8a640f",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 91.5,
-    "ageDays": 3.8,
+    "ageHours": 115.4,
+    "ageDays": 4.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -31167,7 +31179,7 @@
       "payload": ".from('matchups').select()",
       "columns": [],
       "callSites": [
-        "apps/mobile/tests-deno/outcome-line.test.ts:237"
+        "apps/mobile/tests-deno/outcome-line.test.ts:238"
       ]
     },
     {
@@ -34072,7 +34084,7 @@
       "apps/mobile/tests-deno/gn-w4-draft.test.ts:163 -> symbols.select",
       "apps/mobile/tests-deno/leaguemate-team-view.test.ts:201 -> week_snapshots.select",
       "apps/mobile/tests-deno/money-season-end.test.ts:127 -> matchups.select",
-      "apps/mobile/tests-deno/outcome-line.test.ts:237 -> matchups.select",
+      "apps/mobile/tests-deno/outcome-line.test.ts:238 -> matchups.select",
       "apps/mobile/tests-deno/read-result.test.ts:41 -> symbols.select",
       "apps/mobile/tests-deno/season-recap.test.ts:188 -> matchups.select",
       "apps/web/src/Header.jsx:110 -> league_members.select",
