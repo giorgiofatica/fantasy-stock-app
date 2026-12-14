@@ -2,14 +2,15 @@
 /**
  * ClaimsList: the Stocks tab's third view (boards #call-stocks-tab-lists section 5, #call-claims-order A).
  *
- * "You're 3rd of 6 in the waiver order" (a tap shows the whole order), then PENDING: your claims in YOUR order, 1 to 5, each "Buy X",
- * what pays and when it fills. With TWO OR MORE claims, a grip at the right: drag it, or press and hold anywhere on the row; the
+ * A card of two rows, "Fills" with the time and "Waiver order" with "3rd of 6" (a tap shows the whole order), then your claims in
+ * YOUR order, 1 to 5, each "Buy X" over "Sell Y". The time is said once, on the card; only when the claims' run dates differ does each
+ * row show its own (lean screens, 2026-12-12: no "PENDING", no grey line). With TWO OR MORE claims, a grip at the right: drag it, or press and hold anywhere on the row; the
  * numbers follow the row, and one write sets the whole order on the drop (lib/claims/claimsStore.ts). VoiceOver gets "Move up" and
  * "Move down". Only your own claims are ever here.
  *
  * NO CANCEL BUTTON (board #call-claims-swipe, Giorgio 2026-12-09, build 18): swipe a row left and a red block with a trash mark and
  * "Delete" follows it out; a tap on the block, or a full swipe, removes the claim at once, the rows below close up and renumber. No
- * undo. The first time a claim is here the row peeks once, showing the block as the swipe will (remembered on the phone), with no hint line. A locked claim does not move.
+ * undo. A locked claim does not move.
  * VoiceOver: "Delete" beside "Move up" / "Move down". The rules are pure, in lib/claims/claimRow.ts. A delete or a reorder refused
  * because that day's run has started brings the row back and shows the refusal in the panel.
  *
@@ -17,6 +18,7 @@
  * League › Activity and the Claims report.
  */
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
+import { useLargeText } from '@/components/sp/useLargeText';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -30,12 +32,9 @@ import Animated, {
   useDerivedValue,
   useSharedValue,
   withDelay,
-  withSequence,
-  withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 
 import { LoadFailure } from '@/components/money/LoadFailure';
@@ -48,9 +47,8 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
 import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { motion, radius, space } from '@/constants/tokens';
-import { useMotion } from '@/components/sp/motion';
 import { CLAIM_COPY } from '@/lib/claims/copy';
-import { claimLocked, dragTarget, fillLabel, moveItem, myWaiverPlace, type PendingClaim } from '@/lib/claims/claims';
+import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, waiverCard, type PendingClaim } from '@/lib/claims/claims';
 import {
   afterDelete,
   canSwipeDelete,
@@ -58,11 +56,8 @@ import {
   deleteGroupTopPad,
   DELETE_OPEN_WIDTH,
   isFullSwipe,
-  PEEK_SEEN_KEY,
-  PEEK_WIDTH,
   rowActions,
   rowNumbers,
-  peekRowIndex, shouldPeek,
   showGrip,
   type RowAction,
 } from '@/lib/claims/claimRow';
@@ -71,11 +66,10 @@ import type { ClaimRows } from '@/lib/claims/useClaimRows';
 import { useWaiverOrder } from '@/lib/claims/useClaims';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useSession } from '@/lib/SessionProvider';
-import { keepDots, keepTime } from '@/lib/game/keepDots';
+import { keepTime } from '@/lib/game/keepDots';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { SEAM_ME } from '@/lib/game/seamTables';
-import { SEAM_CLAIM_HOLD_SLOW, SEAM_CLAIM_LOCKED_ROW, SEAM_CLAIM_PEEK_RESET } from '@/lib/game/seamCalls';
-import { ordinal } from '@/lib/home/ordinal';
+import { SEAM_CLAIM_HOLD_SLOW, SEAM_CLAIM_LOCKED_ROW } from '@/lib/game/seamCalls';
 import { COPY } from '@/lib/money/moneyCopy';
 import { ROW_TEXT_MAX_SCALE } from '@/lib/stocks/stocksList';
 
@@ -99,7 +93,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
   const { user } = useSession();
   const { activeLeague, marketCalendar, market } = useLeagueContext();
   const order = useWaiverOrder(leagueId, reads);
-  const mine = myWaiverPlace(order, SEAM_ON ? SEAM_ME : (user?.id ?? null));
+  const mine = myWaiverPlace(order ?? null, SEAM_ON ? SEAM_ME : (user?.id ?? null));
   const [showOrder, setShowOrder] = useState(false);
   const budgetLeague = activeLeague?.stake_mode === 'budget_cap';
   // Once the run's open has passed the server refuses a cancel and a reorder: the drag and the swipe are not offered then (plan point 13).
@@ -111,23 +105,32 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
 
   if (state.status === 'failed') return <LoadFailure title={COPY.stockSearchLoadTitle} message={COPY.loadRetryMessage} onRetry={reload} />;
   const loading = state.status !== 'ready';
+  const times = claimRunTimes(state.claims, (runDate) => fillLabel(runDate, marketCalendar, rows.market, zone));
+  const card = waiverCard({ claimsReady: !loading, claimCount: state.claims.length, times, orderRead: order !== undefined, mine });
   return (
     <View style={styles.body}>
-      {mine ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${CLAIM_COPY.waiverRowBefore}${ordinal(mine.place)}${CLAIM_COPY.waiverRowAfter(mine.total)}`}
-          onPress={() => setShowOrder(true)}
-          style={[styles.position, { backgroundColor: colors.surface, borderColor: colors.rim }]}
-          testID="claims-waiver-row"
-        >
-          <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.grow}>
-            {CLAIM_COPY.waiverRowBefore}
-            <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{ordinal(mine.place)}</Text>
-            {CLAIM_COPY.waiverRowAfter(mine.total)}
-          </Text>
-          <Icon name="chevronRight" size="callout" tone="text2" />
-        </Pressable>
+      {card.fills || card.order ? (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.rim }]}>
+          {card.fills ? (
+            <View accessible accessibilityLabel={[CLAIM_COPY.fills, card.fills.value].filter(Boolean).join(' ')} style={styles.cardRow} testID="claims-fills-row">
+              <CardText label={CLAIM_COPY.fills} value={card.fills.value === null ? null : keepTime(card.fills.value)} />
+            </View>
+          ) : null}
+          {card.order ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={[CLAIM_COPY.waiverOrder, card.order.value].filter(Boolean).join(', ')}
+              accessibilityState={{ disabled: card.order.value === null }}
+              disabled={card.order.value === null}
+              onPress={() => setShowOrder(true)}
+              style={[styles.cardRow, card.fills ? { borderTopWidth: 1, borderTopColor: colors.rim } : null]}
+              testID="claims-waiver-row"
+            >
+              <CardText label={CLAIM_COPY.waiverOrder} value={card.order.value} />
+              <Icon name="chevronRight" size="callout" tone="text2" />
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
 
       {state.notice ? <WarnPanel text={state.notice} /> : null}
@@ -142,18 +145,14 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
         </View>
       ) : (
         <View>
-          <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.label} accessibilityRole="header">{CLAIM_COPY.pendingLabel}</Text>
           <DragList
             claims={state.claims}
             busy={state.busy}
             // The capture seam's `lockedrow` knob shows the first claim as locked (SEAM_ON only; false in a release build).
             lockedOf={(c) => (SEAM_CLAIM_LOCKED_ROW && c.symbol === state.claims[0]?.symbol) || claimLocked(c, marketCalendar, serverNow(market, now), rows.market)}
-            subFor={(c) => {
-              // A claim with no drop (an open spot, a free slot, an Equal stakes freed slot) says only when it fills; in a budget league its pay is the budget.
-              const fund = c.sellSymbol ? CLAIM_COPY.sellingLine(c.sellSymbol) : budgetLeague ? CLAIM_COPY.fromBudget : null;
-              const when = fillLabel(c.runDate, marketCalendar, rows.market, zone);
-              return [fund, when ? CLAIM_COPY.fillsShort(when) : null].filter(Boolean).join(' · ');
-            }}
+            budgetLeague={budgetLeague}
+            // Only when the run dates differ: then each row says its own time (the card's "Fills" row is gone).
+            whenFor={(c) => (times.perRow ? fillLabel(c.runDate, marketCalendar, rows.market, zone) : null)}
             onReorder={(symbols) => void reorder(symbols)}
             onDelete={cancel}
           />
@@ -163,6 +162,20 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
       <Sheet visible={showOrder} onClose={() => setShowOrder(false)}>
         <WaiverOrderSheetBody order={order ?? []} onClose={() => setShowOrder(false)} />
       </Sheet>
+    </View>
+  );
+}
+
+/**
+ * One card row's words: the name at the left, its value at the right. At large text the value goes under the name, so the row has
+ * the same height before and after its read lands (a non-breaking space holds the value's line).
+ */
+function CardText({ label, value }: { label: string; value: string | null }) {
+  const large = useLargeText();
+  return (
+    <View style={[styles.cardText, large ? styles.cardTextStacked : null]}>
+      <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.semibold600}>{label}</Text>
+      <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{value ?? '\u00a0'}</Text>
     </View>
   );
 }
@@ -179,14 +192,17 @@ function DragList({
   claims,
   busy,
   lockedOf,
-  subFor,
+  budgetLeague,
+  whenFor,
   onReorder,
   onDelete,
 }: {
   claims: PendingClaim[];
   busy: boolean;
   lockedOf: (c: PendingClaim) => boolean;
-  subFor: (c: PendingClaim) => string;
+  budgetLeague: boolean;
+  /** A row's own fill time, or null when the card says it for all of them. */
+  whenFor: (c: PendingClaim) => string | null;
   onReorder: (symbols: string[]) => void;
   onDelete: (symbol: string) => Promise<boolean | null>;
 }) {
@@ -199,10 +215,6 @@ function DragList({
   const to = from >= 0 && drag ? dragTarget(from, drag.dy, heightList) : -1;
   const preview = from >= 0 ? moveItem(symbols, from, to) : symbols;
   const numbers = rowNumbers(preview, removing);
-  const { reduced } = useMotion();
-  const [peekSeen, markPeekSeen] = usePeekSeen();
-  const peekAt = peekRowIndex(claims.map(lockedOf));
-  const peekSymbol = shouldPeek(peekSeen, claims.length, peekAt < 0, reduced) ? claims[peekAt].symbol : null;
 
   // The gesture callbacks are created once per row and read the latest list through this ref.
   const latest = useRef({ symbols, heightList, onReorder });
@@ -250,7 +262,8 @@ function DragList({
             key={c.symbol}
             claim={c}
             number={numbers.get(c.symbol) ?? i + 1}
-            sub={subFor(c)}
+            budgetLeague={budgetLeague}
+            when={whenFor(c)}
             lifted={lifted}
             offset={lifted && drag ? drag.dy : shift}
             busy={busy || removing !== null}
@@ -258,8 +271,6 @@ function DragList({
             grip={showGrip(claims.length, locked)}
             actions={rowActions(claims.length, locked)}
             removing={removing === c.symbol}
-            peek={peekSymbol === c.symbol}
-            onPeeked={markPeekSeen}
             onHeight={(h) => heights.current.set(c.symbol, h)}
             onSwipeOpen={(close) => {
               closeOpen(c.symbol);
@@ -288,41 +299,6 @@ function DragList({
       })}
     </View>
   );
-}
-
-// ── The one-time peek, remembered on the phone ───────────────────────────────────────
-
-/** The stored flag, read once per app session: null until read (the peek never plays on a guess). */
-let peekSeenCache: boolean | null = null;
-// The `peekreset` capture knob: forget the stored flag once at launch, so the peek plays once for a recording.
-if (SEAM_CLAIM_PEEK_RESET) AsyncStorage.removeItem(PEEK_SEEN_KEY).catch(() => {});
-
-function usePeekSeen(): [boolean | null, () => void] {
-  const [seen, setSeen] = useState<boolean | null>(peekSeenCache);
-  useEffect(() => {
-    if (peekSeenCache !== null) return;
-    let live = true;
-    AsyncStorage.getItem(PEEK_SEEN_KEY).then(
-      (v) => {
-        peekSeenCache = v !== null;
-        if (live) setSeen(peekSeenCache);
-      },
-      // An unreadable flag reads as seen: a missed hint is better than one that plays on every visit.
-      () => {
-        peekSeenCache = true;
-        if (live) setSeen(true);
-      },
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-  const mark = useCallback(() => {
-    peekSeenCache = true;
-    setSeen(true);
-    AsyncStorage.setItem(PEEK_SEEN_KEY, '1').catch(() => {});
-  }, []);
-  return [seen, mark];
 }
 
 interface DragCallbacks {
@@ -365,22 +341,16 @@ function dragGesture(holdMs: number, enabled: boolean, cb: { current: DragCallba
 /** The slide out on a delete, then the close-up (the board: "the rows below close up over 250 ms"). */
 const SLIDE_OUT_MS = 200;
 const CLOSE_UP_MS = 250;
-/** The peek: out to 64 pt, a held beat, and back on the system spring (the board's loop: 0.38 s out, 0.32 s held). */
-const PEEK_DELAY_MS = 450;
-const PEEK_OUT_MS = 380;
-const PEEK_HOLD_MS = 320;
 /** "Delete" is capped at 1.3x (the board: 12 pt semibold, capped 1.3x); the trash mark is a fixed 22 pt. */
 const DELETE_TEXT_MAX_SCALE = 1.3;
 const TRASH_PT = 22;
 /** An unconstrained maxHeight: the row at rest is its own height. */
 const NO_MAX = 100000;
-/** The system-feel spring the swipe itself settles with (gesture-handler's own), reused for the peek's return. */
-const SETTLE_SPRING = { mass: 2, damping: 1000, stiffness: 700, overshootClamping: true, reduceMotion: ReduceMotion.System } as const;
-
 function ClaimRow({
   claim,
   number,
-  sub,
+  budgetLeague,
+  when,
   lifted,
   offset,
   busy,
@@ -388,8 +358,6 @@ function ClaimRow({
   grip,
   actions,
   removing,
-  peek,
-  onPeeked,
   onHeight,
   onSwipeOpen,
   onMoveUp,
@@ -399,7 +367,8 @@ function ClaimRow({
 }: {
   claim: PendingClaim;
   number: number;
-  sub: string;
+  budgetLeague: boolean;
+  when: string | null;
   lifted: boolean;
   offset: number;
   busy: boolean;
@@ -410,9 +379,6 @@ function ClaimRow({
   actions: RowAction[];
   /** This row's delete is in flight: slid out and closed up until the server answers. */
   removing: boolean;
-  /** Play the one-time peek now. */
-  peek: boolean;
-  onPeeked: () => void;
   onHeight: (h: number) => void;
   onSwipeOpen: (close: () => void) => void;
   onMoveUp: () => void;
@@ -426,12 +392,11 @@ function ClaimRow({
   const gripPan = useMemo(() => dragGesture(0, grip && !busy, cb), [grip, busy]);
   const swipeOn = canSwipeDelete(locked, busy);
   const title = CLAIM_COPY.pendingTitle(claim.symbol);
+  const large = useLargeText();
 
   const swipe = useRef<SwipeableMethods>(null);
   const rowWidth = useSharedValue(0);
   const rowHeight = useSharedValue(0);
-  /** The peek's own slide (the swipe's translation stays at rest during it). */
-  const peekX = useSharedValue(0);
   /** 0..1: a delete slides the row the rest of the way out. */
   const slideOut = useSharedValue(0);
   /** 0..1: the row's height closing up. */
@@ -456,27 +421,12 @@ function ClaimRow({
     }
   }, [removing, slideOut, closeUp]);
 
-  // The one-time peek: out to 64 pt and back on the spring, once the row has a width. Marked seen as it starts, so it never plays twice.
-  const [measured, setMeasured] = useState(false);
-  useEffect(() => {
-    if (!peek || !measured) return;
-    onPeeked();
-    peekX.value = withDelay(
-      PEEK_DELAY_MS,
-      withSequence(
-        withTiming(-PEEK_WIDTH, { duration: PEEK_OUT_MS, easing: Easing.bezier(0.3, 0.7, 0.2, 1), reduceMotion: ReduceMotion.System }),
-        withDelay(PEEK_HOLD_MS, withSpring(0, SETTLE_SPRING)),
-      ),
-    );
-  }, [peek, measured, onPeeked, peekX]);
-
   const closeUpStyle = useAnimatedStyle(() => ({
     maxHeight: closeUp.value === 0 ? NO_MAX : rowHeight.value * (1 - closeUp.value),
   }));
   const contentStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: peekX.value - slideOut.value * rowWidth.value }],
+    transform: [{ translateX: -slideOut.value * rowWidth.value }],
   }));
-  const peekWidth = useDerivedValue(() => deleteBlockWidth(peekX.value, 0, rowWidth.value));
 
   const onArm = useCallback((now: boolean) => {
     armed.current = now;
@@ -489,14 +439,9 @@ function ClaimRow({
       style={[{ transform: [{ translateY: offset }] }, lifted ? styles.liftedWrap : null]}
     >
       <Animated.View
-        onLayout={(e) => {
-          rowWidth.value = e.nativeEvent.layout.width;
-          if (!measured && e.nativeEvent.layout.width > 0) setMeasured(true);
-        }}
+        onLayout={(e) => (rowWidth.value = e.nativeEvent.layout.width)}
         style={[styles.clip, { borderBottomColor: lifted ? 'transparent' : colors.border }, lifted ? styles.unclipped : null, closeUpStyle]}
       >
-        {/* The peek's block, behind the swipe (whose own actions stay hidden while its translation is at rest). */}
-        <DeleteBlock width={peekWidth} rowWidth={rowWidth} />
         <View onLayout={(e) => (rowHeight.value = e.nativeEvent.layout.height)}>
           <ReanimatedSwipeable
             ref={swipe}
@@ -523,7 +468,7 @@ function ClaimRow({
                   <View
                     style={styles.main}
                     accessible
-                    accessibilityLabel={`${number}, ${title}, ${sub}`}
+                    accessibilityLabel={claimRowSpoken(number, claim, { budgetLeague, when })}
                     accessibilityActions={actions.map((name) => ({ name, label: name === 'delete' ? CLAIM_COPY.delete : name === 'moveUp' ? CLAIM_COPY.moveUp : CLAIM_COPY.moveDown }))}
                     onAccessibilityAction={(e) => {
                       if (e.nativeEvent.actionName === 'delete') onDelete();
@@ -535,8 +480,10 @@ function ClaimRow({
                     <TickerBadge symbol={claim.symbol} />
                     <View style={styles.lead}>
                       <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{title}</Text>
-                      <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{keepDots(keepTime(sub))}</Text>
+                      {claim.sellSymbol ? <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{CLAIM_COPY.sellLine(claim.sellSymbol)}</Text> : null}
+                      {when && large ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{keepTime(when)}</Text> : null}
                     </View>
+                    {when && !large ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={1}>{keepTime(when)}</Text> : null}
                   </View>
                   {/* The grip drags at once; VoiceOver reorders through the row's actions instead. Only with two or more claims. */}
                   {grip ? (
@@ -591,7 +538,6 @@ function SwipeActions({
 
 /**
  * The red block: the trash mark over "Delete" as ONE group, centred both ways in the part showing, at every width (his condition).
- * The one-time peek draws the same block at 64 pt, so it previews exactly what the swipe uncovers (the build note's "No words" means no hint line).
  */
 function DeleteBlock({ width, rowWidth, onPress }: { width: SharedValue<number>; rowWidth: SharedValue<number>; onPress?: () => void }) {
   const { colors } = useTheme();
@@ -623,9 +569,12 @@ function DeleteBlock({ width, rowWidth, onPress }: { width: SharedValue<number>;
 
 const styles = StyleSheet.create({
   body: { gap: space[4] },
-  position: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 48, paddingVertical: space[4], paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 1 },
-  grow: { flex: 1 },
-  label: { fontWeight: '800', letterSpacing: 1, paddingBottom: space[2] },
+  // The waiver card: its rows divided by a rim line.
+  card: { paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 1 },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 50, paddingVertical: space[3] },
+  cardText: { flex: 1, minWidth: 0, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[3] },
+  cardTextStacked: { flexDirection: 'column', alignItems: 'flex-start', gap: space[1] },
+  semibold600: { fontWeight: '600' },
   skeletons: { gap: space[3] },
   empty: { paddingVertical: space[9], alignItems: 'center' },
   // The row's divider sits on the clip, so the red block's top and bottom meet the dividers.
