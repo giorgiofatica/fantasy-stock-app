@@ -8,9 +8,9 @@ import type { TypeVariant } from '@/constants/tokens/type';
 // InviteCodeText it stands in for. Skeleton handles Dark and Reduce Motion.
 const LOADING = 'Loading';
 
-export function InviteCodeSkeleton({ variant, letterSpacing = 0 }: { variant: TypeVariant; letterSpacing?: number }) {
+export function InviteCodeSkeleton({ variant, letterSpacing = 0, subOf }: { variant: TypeVariant; letterSpacing?: number; subOf?: TypeVariant }) {
   const { fontScale } = useWindowDimensions();
-  const { width, height, borderRadius } = codeSkeletonSize(variant, fontScale, letterSpacing);
+  const { width, height, borderRadius } = codeSkeletonSize(variant, fontScale, letterSpacing, subOf);
   // maxWidth: at the largest sizes one code is wider than a narrow card; the block fits it, as the code itself fits to one line.
   // One accessible element, "Loading" and busy, like every other loading surface (LoadingSkeletons, LeagueStates):
   // VoiceOver reads "Invite code", then that the code is loading, never a silent gap before a dimmed Share.

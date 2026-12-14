@@ -15,9 +15,6 @@ export const STANDINGS_HREF = { pathname: '/(tabs)/league', params: { segment: '
 /** "Your season"'s title, and every tile but this week's, open League on Schedule (interim for a tile: Matchup shows
  * only the current week, so there is no past-week matchup screen to open). */
 export const SCHEDULE_HREF = { pathname: '/(tabs)/league', params: { segment: 'schedule' } } as const;
-/** "See the bracket" (an eliminated player's card) opens League on the Playoffs segment, not on whichever segment
- * League was left on (W8 tap-through: it landed on Standings, with no bracket in view). */
-export const BRACKET_HREF = { pathname: '/(tabs)/league', params: { segment: 'playoffs' } } as const;
 
 export type LeagueSegment = 'standings' | 'schedule' | 'playoffs' | 'history';
 const LEAGUE_SEGMENTS: readonly LeagueSegment[] = ['standings', 'schedule', 'playoffs', 'history'];
@@ -41,51 +38,33 @@ export function seasonOverPrimary(args: { runItBackOn: boolean; isCommissioner: 
   return args.hasSuccessor ? 'renewal_ask' : null;
 }
 
-// ── Before the draft: the draft card's order ───────────────────────────────
-export type PreDraftBlock =
-  | 'postponedTitle'
-  | 'noDate'
-  | 'roomOpenTag'
-  | 'countdown'
-  | 'date'
-  | 'starting'
-  | 'pick'
-  | 'waiting'
-  | 'buttons';
+export type PreDraftBlock = 'postponedTitle' | 'noDate' | 'countdown' | 'date' | 'starting' | 'buttons';
 
 export interface PreDraftFlags {
   memberPostponed: boolean;
-  /** No draft time yet (its block is held back while a renewal's replies are pending). */
+  /** No draft time, and the card has to say so in words (no "Set draft time" button under it). */
   noDate: boolean;
-  date: boolean;
-  roomOpenTag: boolean;
   countdown: boolean;
+  date: boolean;
   starting: boolean;
-  pick: boolean;
-  waiting: boolean;
   buttons: boolean;
 }
 
 /**
- * The draft card's blocks, top to bottom (the tag sits above them all). With a draft
- * time, the countdown leads (score.xl, the screen's one big number), then the date and
- * the button(s). UX rule 12 (the sweep, rows 5 and 6): the pick-clock line ("60-second
- * picks · 6 rounds"), the order line ("The draft room opens Sat 6:00 PM ET, when the order
- * is set."), the no-buying caption and a postponed card's line are not blocks any more:
- * each said what the card, its button or another screen already says.
+ * The draft card's blocks, top to bottom. With a draft time the countdown leads (score.xl,
+ * the screen's one big number), then the date and the button(s). Home without the small
+ * lines (Giorgio, 2026-12-12): no tag above them, no "Draft order" box, no "You pick 4th".
+ * An empty list draws no card.
  */
 export function preDraftBlocks(f: PreDraftFlags): PreDraftBlock[] {
   const out: PreDraftBlock[] = [];
   if (f.memberPostponed) out.push('postponedTitle');
   else if (f.noDate) out.push('noDate');
   else {
-    if (f.roomOpenTag) out.push('roomOpenTag');
     if (f.countdown) out.push('countdown');
     if (f.date) out.push('date');
     if (f.starting) out.push('starting');
-    if (f.pick) out.push('pick');
   }
-  if (f.waiting) out.push('waiting');
   if (f.buttons) out.push('buttons');
   return out;
 }
@@ -119,4 +98,10 @@ export function heroMetaLine(segments: (string | null | undefined)[]): string {
     .filter((s): s is string => !!s)
     .map((s) => s.replace(/ /g, NBSP))
     .join(`${NBSP}· `);
+}
+
+/** The same segments for VoiceOver: "2nd of 6, 4–1, Week 6 of 14". Plain spaces and commas, so the
+ * drawn line's non-breaking spaces and dots never reach speech. Empty segments drop out. */
+export function heroMetaSpoken(segments: (string | null | undefined)[]): string {
+  return segments.filter((s): s is string => !!s).join(', ');
 }

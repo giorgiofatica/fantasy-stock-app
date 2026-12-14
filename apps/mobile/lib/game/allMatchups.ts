@@ -55,7 +55,7 @@ export interface AllMatchupRow {
   mine: boolean;
   /** True once the server has posted both gains (or the bye's one gain). */
   final: boolean;
-  /** The server's verdict from side a (posted games only): the Scoreboard's final line comes from it. */
+  /** The server's verdict from side a, which is yours in your own game (posted games only): the Scoreboard's final line comes from it. */
   verdict?: ServerVerdict;
   /** The stored reason from side a (posted two-sided games only): the final line is keyed on it. */
   outcome?: RecordedOutcome;
@@ -85,11 +85,18 @@ export function buildAllMatchups(input: AllMatchupsInput): AllMatchupRow[] {
     const bye = t2 === null;
     const posted = m.team1_gain !== null && (bye || m.team2_gain !== null);
     const mine = t1 === input.myUserId || t2 === input.myUserId;
+    // Your own game reads from your side: you are `a` whichever slot the schedule gave you. Every other game keeps the schedule's.
+    const youAreTeam2 = t2 !== null && t2 === input.myUserId;
+    const left = youAreTeam2 ? t2 : t1;
+    const right = youAreTeam2 ? t1 : t2;
     if (posted) {
-      const a: AllMatchupSide = { userId: t1, ...nameOf(input.names, t1), gain: m.team1_gain!, pct: null };
-      const b: AllMatchupSide | null = bye ? null : { userId: t2!, ...nameOf(input.names, t2!), gain: m.team2_gain!, pct: null };
-      return [{ a, b, mine, final: true, verdict: bye ? undefined : serverVerdict(m, t1), outcome: bye ? undefined : recordedOutcome(m, t1) }];
+      const leftGain = youAreTeam2 ? m.team2_gain! : m.team1_gain!;
+      const rightGain = youAreTeam2 ? m.team1_gain! : m.team2_gain!;
+      const a: AllMatchupSide = { userId: left, ...nameOf(input.names, left), gain: leftGain, pct: null };
+      const b: AllMatchupSide | null = right === null ? null : { userId: right, ...nameOf(input.names, right), gain: rightGain, pct: null };
+      // The verdict and the outcome are asked from `a`'s side, so they turn with it.
+      return [{ a, b, mine, final: true, verdict: bye ? undefined : serverVerdict(m, left), outcome: bye ? undefined : recordedOutcome(m, left) }];
     }
-    return [{ a: sideLive(input, t1), b: bye ? null : sideLive(input, t2!), mine, final: false }];
+    return [{ a: sideLive(input, left), b: right === null ? null : sideLive(input, right), mine, final: false }];
   });
 }

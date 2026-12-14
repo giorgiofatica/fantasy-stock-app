@@ -144,12 +144,12 @@ Deno.test('Matchup tab: live and bye totals are SideView.total (numbers); a bye 
 
 // ── The price notice ───────────────────────────────────────────────────────────────
 
-Deno.test('notice text: Giorgio\'s approved copy, exactly: one and two stocks named, three or more general', () => {
+Deno.test('notice text: Giorgio\'s approved copy, its first sentence (2026-12-12), exactly: one and two stocks named, three or more general', () => {
   assertEquals(priceNoticeText([]), null, 'every price in: no notice');
-  assertEquals(priceNoticeText(['AAPL']), "The price for AAPL isn't loading right now. We're working on it, and the totals will update when it's back.");
-  assertEquals(priceNoticeText(['AAPL', 'JPM']), "Prices for AAPL and JPM aren't loading right now. We're working on it, and the totals will update when they're back.");
+  assertEquals(priceNoticeText(['AAPL']), "The price for AAPL isn't loading right now.");
+  assertEquals(priceNoticeText(['AAPL', 'JPM']), "Prices for AAPL and JPM aren't loading right now.");
   // Three or more: NOT listed, "plural and general" (Giorgio, 2026-11-19: "that wording is good, approved").
-  const many = "Prices for multiple stocks aren't loading right now. We're working on it, and the totals will update when they're back.";
+  const many = "Prices for multiple stocks aren't loading right now.";
   assertEquals(PRICE_NOTICE_MANY, many);
   assertEquals(priceNoticeText(['AAPL', 'JPM', 'KO']), many);
   assertEquals(priceNoticeText(['AAPL', 'CRM', 'BRK.B', 'JPM', 'KO']), many, 'five: the same sentence, no tickers');
@@ -288,8 +288,8 @@ Deno.test("capture: the 'unpriced' Matchup fixture has one HELD, unpriced stock 
 Deno.test("capture: 'unpriced1' (one stock), 'unpriced' (two) and 'unpriced5' (five, with BRK.B bought this week) drive the notice's three shapes", () => {
   assertEquals(parseMatchupFixture('unpriced1'), 'unpriced1');
   assertEquals(parseMatchupFixture('unpriced5'), 'unpriced5');
-  assertEquals(priceNoticeText([...matchupWeekExtras('unpriced1').unpriced]), "The price for AAPL isn't loading right now. We're working on it, and the totals will update when it's back.");
-  assertEquals(priceNoticeText([...matchupWeekExtras('unpriced').unpriced]), "Prices for AAPL and JPM aren't loading right now. We're working on it, and the totals will update when they're back.");
+  assertEquals(priceNoticeText([...matchupWeekExtras('unpriced1').unpriced]), "The price for AAPL isn't loading right now.");
+  assertEquals(priceNoticeText([...matchupWeekExtras('unpriced').unpriced]), "Prices for AAPL and JPM aren't loading right now.");
   const five = matchupWeekExtras('unpriced5');
   assertEquals(five.unpriced, [...UNPRICED_VARIANT_SYMBOLS.unpriced5]);
   assertEquals(priceNoticeText(five.unpriced), PRICE_NOTICE_MANY, 'five: the general sentence');

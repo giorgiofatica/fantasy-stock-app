@@ -9,8 +9,8 @@ import { formatGainPair } from '../components/sp/logic/money.ts';
 import { assertEquals } from 'jsr:@std/assert';
 import {
   heroUnpricedCaption, sideUnpricedCaption, heroAccessibilityLabel, heroWeekOrRoundLabel,
-  standingsThroughWeek, preSeasonStartsLabel, placeLabel, nonChampionLine, regularSeasonTileLine, playoffRecordLine,
-  playoffTileLine, championAnnounceLine, coreCompleteTiles, teamSoFarCaption, roundSlotLabel, eliminatedLabel,
+  standingsThroughWeek, preSeasonStartsLabel, placeLabel, nonChampionLine,
+  championAnnounceLine, teamSoFarCaption, roundSlotLabel, eliminatedLabel,
   marketClosedAt,
 } from '../lib/home/homeCopy.ts';
 
@@ -148,43 +148,10 @@ Deno.test('nonChampionLine: "{league} · {record}"', () => {
   assertEquals(nonChampionLine('Stock Scudetto', '11–3'), 'Stock Scudetto · 11–3');
 });
 
-Deno.test('regularSeasonTileLine: ordinal, never "2 of 3" (S6)', () => {
-  assertEquals(regularSeasonTileLine(1, 6, '11–3'), '1st of 6 · 11–3');
-  assertEquals(regularSeasonTileLine(2, 3, '4–1'), '2nd of 3 · 4–1');
-});
-
-Deno.test('playoffRecordLine: prefixes the win-loss record when known', () => {
-  assertEquals(playoffRecordLine(2, 0, 'won the Final'), '2–0 · won the Final');
-});
-
-Deno.test('playoffRecordLine: drops the prefix (never "undefined–undefined") when the record is unknown', () => {
-  assertEquals(playoffRecordLine(null, null, 'won the Final'), 'won the Final');
-});
-
 // ── B6 edge cases (Orchestrator, 2026-09-30) ────────────────────────────────
-
-Deno.test('playoffTileLine: runner_up always reads "lost in the Final", even with no exitRoundLabel (detail_scope=standings_only never indexes rounds for it)', () => {
-  assertEquals(playoffTileLine('runner_up', null), 'lost in the Final');
-});
-
-Deno.test('playoffTileLine: a null playoff_result (detail_scope=standings_only, eliminated/missed unknowable) hides the tile -- never "missed"', () => {
-  assertEquals(playoffTileLine(null, null), null);
-});
 
 Deno.test('championAnnounceLine: "Won {league}", never "You won" (caller_participated=false)', () => {
   assertEquals(championAnnounceLine('Stock Scudetto'), 'Won Stock Scudetto');
-});
-
-Deno.test('coreCompleteTiles: the honest-minimum fallback and the full get_season_result render produce IDENTICAL Season-gain/Regular-season tiles for the same season (Orchestrator ruling, 2026-09-30)', () => {
-  // SeasonCompleteCard calls this ONE function regardless of whether
-  // get_season_result succeeded -- there is no second formula for these
-  // two tiles to drift from. Same (seasonGain, finalRank, standingsCount,
-  // record) in, same tiles out, whether or not a result row exists.
-  const forSameSeason = coreCompleteTiles(481.78, 2, 6, '5–1');
-  const again = coreCompleteTiles(481.78, 2, 6, '5–1');
-  assertEquals(forSameSeason, again);
-  assertEquals(forSameSeason.seasonGain, 481.78);
-  assertEquals(forSameSeason.regularSeasonLine, '2nd of 6 · 5–1');
 });
 
 // ── B5 (Design Lead ruling, 2026-09-30): DraftingCard's slot grid ──────────

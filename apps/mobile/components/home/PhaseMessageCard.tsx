@@ -6,6 +6,7 @@ import { Card } from '@/components/sp/Card';
 import { Button } from '@/components/sp/Button';
 import { Text } from '@/components/sp/Text';
 import { keepTime } from '@/lib/game/keepDots';
+import { ROW_TEXT_CAP } from '@/components/game/ScheduleList';
 
 // Stockpile — <PhaseMessageCard> (Phase 3b-2). The plain-message states
 // that replace the this-week card: before the season (5), a bye (9), and
@@ -24,7 +25,7 @@ export function PhaseMessageCard({ lines, actionLabel, onAction }: PhaseMessageC
   return (
     <Card style={styles.card}>
       {lines.map((line, i) => (
-        <Text key={i} variant={i === 0 ? 'headline' : 'callout'} tone={i === 0 ? 'primary' : 'secondary'}>
+        <Text key={i} variant={i === 0 ? 'headline' : 'callout'} tone={i === 0 ? 'primary' : 'secondary'} maxFontSizeMultiplier={i === 0 ? ROW_TEXT_CAP : undefined}>
           {keepTime(line)}
         </Text>
       ))}

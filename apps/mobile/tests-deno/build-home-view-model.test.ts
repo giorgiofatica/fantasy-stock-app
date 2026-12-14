@@ -121,7 +121,7 @@ Deno.test('honesty check: the scored weeks Your season reads add up to the hero 
   }
 });
 
-Deno.test('Your season: this week is the one this-week tile and carries no score', () => {
+Deno.test('Your season: this week is the one this-week tile and carries no score while it runs', () => {
   const { data, meta, quote, bars } = buildFixtureInput();
   const now = new Date('2026-09-24T13:37:00-04:00'); // Thu 1:37 PM ET, live
   const vm = buildHomeViewModel({
@@ -131,7 +131,7 @@ Deno.test('Your season: this week is the one this-week tile and carries no score
   const thisTiles = vm.seasonTiles.filter((t) => t.kind === 'this');
   assertEquals(thisTiles.length, 1);
   assertEquals(thisTiles[0].week, 6);
-  assertEquals('gain' in thisTiles[0], false);
+  assertEquals(thisTiles[0].kind === 'this' && thisTiles[0].gain, null);
 });
 
 Deno.test('phase is live_open (Thursday, market open) and the this-week card has both sides', () => {
@@ -619,4 +619,16 @@ Deno.test('unscored (one gain posted) stays undecided: no result on the card, th
   });
   assertEquals(vm.weeklyResults.some((r) => r.week === 5), false);
   assertEquals(vm.thisWeek?.result, null); // live week 6: no result yet
+});
+
+Deno.test('a finished season still carries its stake, so the season-over card never invents "0.00%"', () => {
+  const { data, meta, quote, bars } = buildFixtureInput();
+  const vm = buildHomeViewModel({
+    now: new Date('2026-12-12T12:00:00-05:00'), meta: { ...meta, seasonStatus: 'completed' },
+    market: { status: 'closed', reason: 'weekend', nextOpenAt: null }, data, quote, bars, playoffRoundLabelForWeek, marketCalendar: [],
+  });
+  assertEquals(vm.phase.kind, 'complete');
+  // No money views after a season, but the stake the percent divides by is still the season's: 6 slots at $2,000.
+  assertEquals(vm.hero, null);
+  assertEquals(vm.stake, 12000);
 });

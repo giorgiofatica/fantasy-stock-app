@@ -2,22 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "810d3db94cce8516003ccfecf18866e471b61926",
-    "commitShort": "810d3db9",
+    "commit": "27b1e756697746b7114de1061cf5e61a59b789ce",
+    "commitShort": "27b1e756",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "vfy-numberfit",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-11T21:46:03Z",
-    "sourceHash": "sha256:f8d6ae2f82152c73e548196fe0fb182b05006ebd4506ea49447d6d8c1ee91017",
+    "branch": "feat/lean-home-matchup",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "apps/mobile/app/(tabs)/matchup.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/allMatchups.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/final-line-verdict.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/game-all-matchups.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/outcome-line.test.ts"
+      }
+    ],
+    "timestamp": "2026-12-13T16:48:17Z",
+    "sourceHash": "sha256:8efa9589fe327f49b82eac0b7141014966cae496b48caca9f1316a573a760a83",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 48.6,
-    "ageDays": 2,
+    "ageHours": 91.6,
+    "ageDays": 3.8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -28620,7 +28641,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('respond_to_renewal')",
       "callSites": [
-        "apps/mobile/components/game/RenewalAsk.tsx:95"
+        "apps/mobile/components/game/RenewalAsk.tsx:100"
       ],
       "via": [
         "seamRpc"
@@ -29304,7 +29325,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('renew_league')",
       "callSites": [
-        "apps/mobile/components/home/RunItBackCard.tsx:22"
+        "apps/mobile/components/home/RunItBackCard.tsx:19"
       ],
       "via": [
         "seamRpc"
@@ -29425,7 +29446,7 @@
       "payload": "rpc('get_season_result')",
       "callSites": [
         "apps/mobile/lib/home/useSeasonResult.ts:8",
-        "apps/mobile/lib/home/useSeasonResult.ts:98"
+        "apps/mobile/lib/home/useSeasonResult.ts:96"
       ]
     },
     {
@@ -29636,7 +29657,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29654,7 +29675,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29672,7 +29693,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -29690,7 +29711,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:115"
+        "apps/mobile/app/(tabs)/matchup.tsx:117"
       ],
       "via": [
         "useRosterData"
@@ -31158,7 +31179,7 @@
       "payload": ".from('matchups').select()",
       "columns": [],
       "callSites": [
-        "apps/mobile/tests-deno/outcome-line.test.ts:237"
+        "apps/mobile/tests-deno/outcome-line.test.ts:238"
       ]
     },
     {
@@ -33846,11 +33867,11 @@
     "rpcs": [
       "apps/mobile/app/(tabs)/league.tsx:151 -> renew_league (via seamRpc)",
       "apps/mobile/components/game/QueueEditor.tsx:48 -> set_draft_queue (via seamRpc)",
-      "apps/mobile/components/game/RenewalAsk.tsx:95 -> respond_to_renewal (via seamRpc)",
+      "apps/mobile/components/game/RenewalAsk.tsx:100 -> respond_to_renewal (via seamRpc)",
       "apps/mobile/components/game/RenewalReview.tsx:61 -> start_renewed_season (via seamRpc)",
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> nudge_renewal (via seamRpc, inferred)",
       "apps/mobile/components/game/RenewalRoster.tsx:60 -> remove_renewal_invitee (via seamRpc, inferred)",
-      "apps/mobile/components/home/RunItBackCard.tsx:22 -> renew_league (via seamRpc)",
+      "apps/mobile/components/home/RunItBackCard.tsx:19 -> renew_league (via seamRpc)",
       "apps/mobile/lib/LeagueContext.tsx:177 -> trading_window_status",
       "apps/mobile/lib/LeagueContext.tsx:186 -> trading_calendar_windows",
       "apps/mobile/lib/LeagueContext.tsx:206 -> get_home_summary",
@@ -33888,7 +33909,7 @@
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
-      "apps/mobile/lib/home/useSeasonResult.ts:98 -> get_season_result",
+      "apps/mobile/lib/home/useSeasonResult.ts:96 -> get_season_result",
       "apps/mobile/lib/money/usePortfolioLedger.ts:22 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
@@ -33980,10 +34001,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:115 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:117 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
@@ -34063,7 +34084,7 @@
       "apps/mobile/tests-deno/gn-w4-draft.test.ts:163 -> symbols.select",
       "apps/mobile/tests-deno/leaguemate-team-view.test.ts:201 -> week_snapshots.select",
       "apps/mobile/tests-deno/money-season-end.test.ts:127 -> matchups.select",
-      "apps/mobile/tests-deno/outcome-line.test.ts:237 -> matchups.select",
+      "apps/mobile/tests-deno/outcome-line.test.ts:238 -> matchups.select",
       "apps/mobile/tests-deno/read-result.test.ts:41 -> symbols.select",
       "apps/mobile/tests-deno/season-recap.test.ts:188 -> matchups.select",
       "apps/web/src/Header.jsx:110 -> league_members.select",

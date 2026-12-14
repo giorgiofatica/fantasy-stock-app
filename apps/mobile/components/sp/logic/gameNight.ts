@@ -51,6 +51,13 @@ export function scoreboardModel(you: ScoreSide, opp: ScoreSide, final: boolean, 
   return { leader: dollarLeader, line: `${dollarLeader === 'you' ? you.name : opp.name} leads by ${margin}` };
 }
 
+/** The one sentence still DRAWN under a card (Giorgio, 2026-12-12): a finished week's tiebreak reason, the four `reasoned`
+ * lines. Every other line ("leads by", "won by", "Dead even") is VoiceOver's alone. `keepsLine` is
+ * Matchup's season recap, which is not approved to change and draws whatever line it has. */
+export function cardLine(model: ScoreboardModel, keepsLine = false): string | null {
+  return keepsLine || model.reasoned ? model.line : null;
+}
+
 // ── RosterRow (Matchup) ──────────────────────────────────────────────────────────
 
 /** What a roster half draws, in order: the stock's name, and its week number unless the half
@@ -441,11 +448,6 @@ export function estimateNameWidth(name: string, fontPt: number): number {
   return em * fontPt;
 }
 
-/** Beside the avatar, or stacked under it: beside while the name fits on one line at no
- * less than NAME_MIN_SCALE of its size. */
-export function nameBesideAvatar(name: string, availablePt: number, fontPt: number, minScale = NAME_MIN_SCALE): boolean {
-  return availablePt > 0 && estimateNameWidth(name, fontPt) * minScale <= availablePt;
-}
 
 /** A shrink-to-fit total's drawn size, estimated conservatively (stackedNameCap's estimate:
  * figures ≈ 0.72em, "," "." ≈ 0.3em, shrunk to `innerWidth` with no floor). */

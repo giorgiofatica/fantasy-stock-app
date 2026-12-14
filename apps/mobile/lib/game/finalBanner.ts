@@ -1,8 +1,6 @@
 /**
- * The week's ending band on Matchup (G3; its look restored by the game-screens gate,
- * GS-2). The board's `.ks-winner`: "Roberto B. wins Week 6" on the left, the record on
- * the right ("W · 5–1"). Pure, so tests-deno can check the words and the outcome that
- * picks the band's fill (your colour when you won, neutral when you lost or tied).
+ * The words for a finished week: "Roberto B. wins Week 6. Win, record 5–1." The winner band that printed them is gone
+ * (Giorgio, 2026-12-12: the Scoreboard's W / L / T badges say it); VoiceOver still hears them. Pure.
  */
 import { formatRecord } from '../shell/leagueSheet';
 import { byResult, type WeekResult } from './weekResult';

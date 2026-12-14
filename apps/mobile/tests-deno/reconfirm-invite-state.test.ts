@@ -118,7 +118,7 @@ Deno.test('the waiting sub-card\'s title is the approved one; the other blockers
 Deno.test('the invite row is shared: one label over one code, Share only when it is shown (null while hidden)', () => {
   assertEquals(CARD.split('<InviteCodeText').length - 1, 1, 'one code row for both sub-cards');
   assert(CARD.includes("if (b.code === 'not_enough_members') return inviteRow();"));
-  assert(CARD.includes('{onShareInvite ? <Button label="Share invite code"'));
+  assert(CARD.includes('{onShareInvite ? onTint(<Button label="Share invite code"'));
   // The code stays when Share is hidden: the row does not depend on onShareInvite.
   assert(CARD.includes('inviteCode ? ('));
 });
@@ -128,7 +128,7 @@ Deno.test('every button in the card does something: each onPress is a real handl
   assertEquals(buttons.length, 6, 'Share, its disabled twin while the code loads, Try again (a code that could not be read), Move forward, Invite someone new, Pick a new draft time');
   for (const m of buttons) assert(/onPress=\{/.test(m[0]), `a Button with no onPress: ${m[0]}`);
   // The text action is the fifth control: a Pressable with a real handler, and it too reports saving.
-  assert(/<TextAction label=\{view\.moveForward\} onPress=\{\(\) => choose\('move_forward'\)\} disabled=\{busy\} status=\{statusOf\('move_forward'\)\} \/>/.test(CARD));
+  assert(/<TextAction label=\{view\.moveForward\} onPress=\{\(\) => choose\('move_forward'\)\} disabled=\{busy\} status=\{statusOf\('move_forward'\)\} lean=\{lean\} \/>/.test(CARD));
   // The tapped reconfirm button shows the spinner while the choice saves.
   assertEquals(CARD.split("status={statusOf('move_forward')}").length - 1, 2);
   assertEquals(CARD.split("status={statusOf('invite')}").length - 1, 1);
@@ -239,7 +239,8 @@ Deno.test('the card renders the refusal once: inside its sub-card under the cont
   // Inside the sub-card, after the controls (fixFor), inside the Card.
   assert(/\{fixFor\(b\)\}\s*\{placement\.subCard === i \? errorLine : null\}\s*<\/Card>/.test(CARD));
   // At the foot only on the fallback, after the sub-cards and the Pick-a-new-time block.
-  assertEquals(CARD.split('errorLine : null').length - 1, 2, 'sub-card and foot, nothing else');
+  // The lobby's sub-card, Home's blocker (lean) and the foot.
+  assertEquals(CARD.split('errorLine : null').length - 1, 3, 'one per blocker look and the foot, nothing else');
   assert(CARD.indexOf('{placement.foot ? errorLine : null}') > CARD.indexOf('{cards.map((b, i) => ('));
   assert(CARD.indexOf('{placement.foot ? errorLine : null}') > CARD.indexOf('label={PICK_NEW_TIME}'));
   // The live region stays on the one line element.
@@ -475,11 +476,16 @@ Deno.test('the cap is 1.6, the title\'s own ceiling', () => {
   assertEquals(SUB_CARD_LINE_MAX_SCALE, type.headline.maxScale);
 });
 
-Deno.test('the sub-card title is a callout under the card title: it takes the LOWER of the two caps (subOf headline)', () => {
-  const sub = tagOf('{subCardTitle(b)}');
-  assert(sub.includes('variant="callout"') && sub.includes('subOf="headline"'), sub);
-  const outer = tagOf('{keepTime(copy.title)}');
-  assert(outer.includes('variant="headline"'), outer);
+Deno.test('the blocker line never outranks its card\'s title: a capped callout in the lobby, a headline on Home', () => {
+  // Two looks: the lobby's sub-card under a headline, Home's blocker at the board's 17/600 under its one title.
+  const subs = [...CARD.matchAll(/<Text [^>]*>\{(?:keepLastPair\()?subCardTitle\(b\)\)?\}/g)].map((m) => m[0]);
+  assertEquals(subs.length, 2);
+  assert(subs.some((t) => t.includes('variant="callout"') && t.includes('subOf="headline"')), subs.join('\n'));
+  assert(subs.some((t) => t.includes('variant="headline"')), subs.join('\n'));
+  // Home: the line at its largest is still under the headline at its largest (LEAN_HEADLINE_MAX_SCALE).
+  assert(type.headline.fontSize * type.headline.maxScale! < type.title.fontSize * 1.4);
+  assert(tagOf('{keepTime(copy.title)}').includes('variant="headline"'));
+  assert(tagOf('{keepLastPair(keepTime(copy.tag ?? copy.title))}').includes('variant="title"'));
   // The Text primitive's own rule: no cap of its own, so it takes the title's.
   assertEquals(subLineCap(type.callout.maxScale, type.headline.maxScale), 1.6);
 });

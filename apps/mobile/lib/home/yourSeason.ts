@@ -17,7 +17,7 @@
 import { formatMoney } from '../../components/sp/logic/money';
 import { NUMBER_GAP, fitAmounts, ownSize, type FitResult } from '../../components/sp/logic/numberFit';
 import { type as typeTokens } from '../../constants/tokens/type';
-import { seasonTileWeekLabel, SEASON_TILE_BYE, SEASON_TILE_UNSCORED } from './homeCopy';
+import { seasonTileWeekLabel, LIVE_CHIP, SEASON_TILE_BYE, SEASON_TILE_CLOSED, SEASON_TILE_SCORING, SEASON_TILE_UNSCORED } from './homeCopy';
 import type { PhaseResult } from './homePhase';
 import type { WeekResult } from '../game/weekResult';
 
@@ -45,12 +45,29 @@ export interface SeasonMatchupRow {
  * scoring, a playoff opponent not named yet), the result letter, or "Bye". Never a score. */
 export type ThisWeekMiddle = 'live' | 'ring' | 'result' | 'bye';
 
-export type SeasonTile =
+/** `round`: a playoff week's tile is named after its round ("Wild card", "Semifinals", "Final") in place of "Wk N" (Giorgio,
+ * 2026-12-12, Home without the small lines). Absent or null: a regular week. */
+export type SeasonTile = { round?: string | null } & (
   | { kind: 'played'; week: number; result: SeasonResult; gain: number }
   | { kind: 'unscored'; week: number }
   | { kind: 'bye'; week: number }
-  | { kind: 'this'; week: number; middle: ThisWeekMiddle; result: SeasonResult | null; reason: 'live' | 'closed' | 'scoring' | 'pending' | 'scored' | 'bye'; showLive: boolean }
-  | { kind: 'upcoming'; week: number; opponent: string; opponentCrestId?: string | null };
+  /** `gain`: your amount, only once the week is final (null / absent while it runs, is closed or is being scored). */
+  | { kind: 'this'; week: number; middle: ThisWeekMiddle; result: SeasonResult | null; gain?: number | null; reason: 'live' | 'closed' | 'scoring' | 'pending' | 'scored' | 'bye'; showLive: boolean }
+  | { kind: 'upcoming'; week: number; opponent: string; opponentCrestId?: string | null }
+);
+
+type ThisTile = Extract<SeasonTile, { kind: 'this' }>;
+
+/** The word under this week's marker: the state the card's chip used to say. Nothing under a final letter (the amount is there),
+ * a bye, or a playoff opponent not named yet. */
+export function tileBottomWord(tile: ThisTile): string | null {
+  switch (tile.reason) {
+    case 'live': return LIVE_CHIP;
+    case 'closed': return SEASON_TILE_CLOSED;
+    case 'scoring': return SEASON_TILE_SCORING;
+    default: return null;
+  }
+}
 
 /** The week the This week card is about, or null when Home has no this-week tile. A playoff
  * bye's own `week` names the LATER round (homePhase's laterPlayoffWeek), so the week you sit
@@ -79,24 +96,24 @@ export function seasonStripShown(phaseKind: PhaseResult['kind']): boolean {
 function thisTile(phase: PhaseResult, week: number, r: SeasonWeeklyResult | undefined): SeasonTile {
   switch (phase.kind) {
     case 'live_open':
-      return { kind: 'this', week, middle: 'live', result: null, reason: 'live', showLive: true };
+      return { kind: 'this', week, middle: 'live', result: null, gain: null, reason: 'live', showLive: true };
     case 'live_closed':
-      return { kind: 'this', week, middle: 'ring', result: null, reason: 'closed', showLive: false };
+      return { kind: 'this', week, middle: 'ring', result: null, gain: null, reason: 'closed', showLive: false };
     case 'scoring':
-      return { kind: 'this', week, middle: 'ring', result: null, reason: 'scoring', showLive: false };
+      return { kind: 'this', week, middle: 'ring', result: null, gain: null, reason: 'scoring', showLive: false };
     case 'playoff_pending':
-      return { kind: 'this', week, middle: 'ring', result: null, reason: 'pending', showLive: false };
+      return { kind: 'this', week, middle: 'ring', result: null, gain: null, reason: 'pending', showLive: false };
     case 'bye':
     case 'playoff_bye':
-      return { kind: 'this', week, middle: 'bye', result: null, reason: 'bye', showLive: false };
+      return { kind: 'this', week, middle: 'bye', result: null, gain: null, reason: 'bye', showLive: false };
     case 'scored':
       // A scored week with nobody across was a bye; one with a result shows its letter.
-      if (r && r.result === 'BYE') return { kind: 'this', week, middle: 'bye', result: null, reason: 'bye', showLive: false };
-      if (r) return { kind: 'this', week, middle: 'result', result: r.result as SeasonResult, reason: 'scored', showLive: false };
+      if (r && r.result === 'BYE') return { kind: 'this', week, middle: 'bye', result: null, gain: null, reason: 'bye', showLive: false };
+      if (r) return { kind: 'this', week, middle: 'result', result: r.result as SeasonResult, gain: r.gain, reason: 'scored', showLive: false };
       // Scored per the phase but no result in the list: never a guessed letter.
-      return { kind: 'this', week, middle: 'ring', result: null, reason: 'scoring', showLive: false };
+      return { kind: 'this', week, middle: 'ring', result: null, gain: null, reason: 'scoring', showLive: false };
     default:
-      return { kind: 'this', week, middle: 'ring', result: null, reason: 'scoring', showLive: false };
+      return { kind: 'this', week, middle: 'ring', result: null, gain: null, reason: 'scoring', showLive: false };
   }
 }
 
@@ -109,8 +126,10 @@ export function buildSeasonTiles(args: {
   nameOf: (userId: string) => string;
   /** The opponent's worn crest, from the same standings row as the name. */
   crestOf?: (userId: string) => string | null;
+  /** A playoff week's round name (playoffRoundLabelForWeek for this league), or null. */
+  roundOf?: (week: number) => string | null;
 }): SeasonTile[] {
-  const { myUserId, phase, currentWeek, matchups, weeklyResults, nameOf, crestOf } = args;
+  const { myUserId, phase, currentWeek, matchups, weeklyResults, nameOf, crestOf, roundOf } = args;
   const thisWeek = thisWeekNumber(phase, currentWeek);
   const resultOf = new Map(weeklyResults.map((r) => [r.week, r]));
 
@@ -131,21 +150,22 @@ export function buildSeasonTiles(args: {
     const noOpponent = opponentId === null;
     const bye = noOpponent && !m.is_playoff;
     const r = resultOf.get(week);
+    const named = (tile: SeasonTile): SeasonTile => (m.is_playoff && roundOf ? { ...tile, round: roundOf(week) } : tile);
 
     if (thisWeek !== null && week === thisWeek) {
-      tiles.push(thisTile(phase, week, r));
+      tiles.push(named(thisTile(phase, week, r)));
       continue;
     }
     if (thisWeek !== null && week > thisWeek) {
       if (bye) tiles.push({ kind: 'bye', week });
-      else if (!noOpponent) tiles.push({ kind: 'upcoming', week, opponent: nameOf(opponentId), opponentCrestId: crestOf ? crestOf(opponentId) : null });
+      else if (!noOpponent) tiles.push(named({ kind: 'upcoming', week, opponent: nameOf(opponentId), opponentCrestId: crestOf ? crestOf(opponentId) : null }));
       continue;
     }
     // A past week.
     if (bye) tiles.push({ kind: 'bye', week });
     else if (noOpponent) continue;
-    else if (r && r.result !== 'BYE') tiles.push({ kind: 'played', week, result: r.result, gain: r.gain });
-    else tiles.push({ kind: 'unscored', week });
+    else if (r && r.result !== 'BYE') tiles.push(named({ kind: 'played', week, result: r.result, gain: r.gain }));
+    else tiles.push(named({ kind: 'unscored', week }));
   }
 
   // The week you sit out in the playoffs has no row of your own: its tile is the league's
@@ -153,7 +173,8 @@ export function buildSeasonTiles(args: {
   // that names a week has a row for it: with none, nothing is invented.)
   if (phase.kind === 'playoff_bye' && thisWeek !== null && !tiles.some((t) => t.week === thisWeek)) {
     const at = tiles.findIndex((t) => t.week > thisWeek);
-    const tile = thisTile(phase, thisWeek, undefined);
+    // Named after the week you SIT OUT, not the later round `phase.round` names.
+    const tile: SeasonTile = { ...thisTile(phase, thisWeek, undefined), round: roundOf ? roundOf(thisWeek) : null };
     if (at === -1) tiles.push(tile);
     else tiles.splice(at, 0, tile);
   }
@@ -199,6 +220,28 @@ export function tileMinHeight(fontScale: number): number {
   return TILE_MIN_HEIGHT * tileScale(fontScale);
 }
 
+// A tile's top line is `caption` (Archivo Medium 12). The round names' widths in em, from the font's advance widths (the closed
+// set playoffs.ts names). A name outside it is taken as wider than any of them per letter, so a tile can only be too wide.
+const ROUND_EM: Readonly<Record<string, number>> = { 'Wild card': 4.205, Semifinals: 4.738, Final: 2.21, Quarterfinals: 5.874, 'Round of 16': 5.437 };
+const FALLBACK_LETTER_EM = 0.62;
+
+/** Each tile's width: the common one, or wider where a playoff round's name needs it (the name keeps its size and 8pt a side). */
+export function tileWidths(tiles: readonly SeasonTile[], fontScale: number): number[] {
+  const common = tileWidth(fontScale);
+  const scale = Number.isFinite(fontScale) ? Math.min(fontScale, LABEL_MAX_SCALE) : 1;
+  const pt = typeTokens.caption.fontSize * scale;
+  return tiles.map((t) => {
+    if (!t.round) return common;
+    const em = ROUND_EM[t.round] ?? t.round.length * FALLBACK_LETTER_EM;
+    return Math.max(common, Math.ceil(em * pt) + 2 * TILE_PAD + 2);
+  });
+}
+
+/** The amounts the strip prints, in tile order: every played week, and this week once it is final. ONE number-fit group. */
+export function stripGains(tiles: readonly SeasonTile[]): number[] {
+  return tiles.flatMap((t) => (t.kind === 'played' ? [t.gain] : t.kind === 'this' && t.gain != null ? [t.gain] : []));
+}
+
 /**
  * The strip's scores, fitted as ONE group (number fit): every played tile's amount in the same size, the widest one's, and the
  * cents all or none. `amounts` are the played tiles' gains in order. Pure: the room is known (a tile's width less its padding),
@@ -232,17 +275,19 @@ export const SCROLLED_LEAD = TILE_GAP;
  * otherwise pass the end of the content (an anchor at or near the last tile, as an eliminated
  * player's strip is), so that opening is reachable.
  */
-export function openingLayout(args: { tileCount: number; anchorIndex: number; fontScale: number; viewportWidth: number }): { offset: number; trailing: number } {
+export function openingLayout(args: { tileCount: number; anchorIndex: number; fontScale: number; viewportWidth: number; widths?: readonly number[] }): { offset: number; trailing: number } {
   const { tileCount, anchorIndex, viewportWidth } = args;
   if (tileCount <= 0 || anchorIndex < 0 || !(viewportWidth > 0)) return { offset: 0, trailing: ROW_LEAD };
-  const w = tileWidth(args.fontScale);
-  const pitch = w + TILE_GAP;
-  const anchorRight = ROW_LEAD + (anchorIndex + 1) * w + anchorIndex * TILE_GAP;
-  const lift = ROW_LEAD - SCROLLED_LEAD;
-  // The smallest whole k with the anchor's right edge inside the screen (a tiny epsilon: an exact fit counts).
-  const k = anchorRight <= viewportWidth + 1e-9 ? 0 : Math.max(1, Math.ceil((anchorRight - lift - viewportWidth) / pitch - 1e-9));
-  const offset = k === 0 ? 0 : k * pitch + lift;
-  const base = ROW_LEAD + tileCount * w + (tileCount - 1) * TILE_GAP;
+  const widths = args.widths ?? Array.from({ length: tileCount }, () => tileWidth(args.fontScale));
+  /** Tile `i`'s left edge in the row's content. */
+  const leftOf = (i: number) => ROW_LEAD + widths.slice(0, i).reduce((s, w) => s + w, 0) + i * TILE_GAP;
+  const anchorRight = leftOf(anchorIndex) + widths[anchorIndex];
+  // The smallest whole k with the anchor's right edge inside the screen (a tiny epsilon: an exact fit counts). Never past the anchor.
+  const offsetAt = (k: number) => (k === 0 ? 0 : leftOf(k) - SCROLLED_LEAD);
+  let k = 0;
+  while (k < anchorIndex && anchorRight - offsetAt(k) > viewportWidth + 1e-9) k++;
+  const offset = offsetAt(k);
+  const base = leftOf(tileCount) - TILE_GAP;
   return { offset, trailing: Math.max(ROW_LEAD, offset + viewportWidth - base) };
 }
 
@@ -284,22 +329,25 @@ const THIS_WEEK_WORDS: Record<Extract<SeasonTile, { kind: 'this' }>['reason'], s
  * "Week 3, not scored yet". The money is the on-screen amount, read as written. */
 export function tileLabel(tile: SeasonTile): string {
   const head = `Week ${tile.week}`;
+  const round = tile.round ? `, ${tile.round}` : '';
   switch (tile.kind) {
     case 'played':
-      return `${head}, ${WORD[tile.result]}, ${formatMoney(tile.gain, { sign: 'always' })}`;
+      return `${head}${round}, ${WORD[tile.result]}, ${formatMoney(tile.gain, { sign: 'always' })}`;
     case 'unscored':
-      return `${head}, not scored yet`;
+      return `${head}${round}, not scored yet`;
     case 'bye':
       return `${head}, bye`;
     case 'upcoming':
-      return `${head}, against ${tile.opponent}`;
+      return `${head}${round}, against ${tile.opponent}`;
     case 'this':
-      return tile.reason === 'scored' && tile.result ? `${head}, this week, ${WORD[tile.result]}` : `${head}, this week, ${THIS_WEEK_WORDS[tile.reason]}`;
+      return tile.reason === 'scored' && tile.result
+        ? `${head}${round}, this week, ${WORD[tile.result]}${tile.gain != null ? `, ${formatMoney(tile.gain, { sign: 'always' })}` : ''}`
+        : `${head}${round}, this week, ${THIS_WEEK_WORDS[tile.reason]}`;
   }
 }
 
-/** The tile's top line, "Wk N". */
+/** The tile's top line: "Wk N", or the round's name in the playoffs. */
 export function tileWeekText(tile: SeasonTile): string {
-  return seasonTileWeekLabel(tile.week);
+  return tile.round ?? seasonTileWeekLabel(tile.week);
 }
 export { SEASON_TILE_BYE, SEASON_TILE_UNSCORED };

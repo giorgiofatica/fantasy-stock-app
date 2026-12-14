@@ -13,6 +13,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { byResult, serverVerdict, weekResult, type WeekResult } from '../lib/game/weekResult.ts';
 import { scoredResultLine, thisWeekAccessibilityLabel } from '../lib/home/homeCopy.ts';
+import { resultBadge } from '../lib/game/resultBadge.ts';
 import { buildFinalBanner } from '../lib/game/finalBanner.ts';
 import { matchupView } from '../lib/game/matchupPhase.ts';
 import { finalGains } from '../lib/game/buildMatchupViewModel.ts';
@@ -93,14 +94,14 @@ Deno.test('Home\'s scored card VoiceOver says the result line, never "You lead b
   assertEquals(live, 'Week 6, live. You +$1, Gianluigi B. +$0. You lead by 1. Ends Fri.');
 });
 
-Deno.test('Matchup\'s final band: a tie is "Tied in Week 6", T, spoken "Tie", the neutral fill; W and L unchanged', () => {
+Deno.test('Matchup\'s finished week: a tie is "Tied in Week 6", T, spoken "Tie", no fill; W and L unchanged', () => {
   const base = { week: 6, youName: 'Roberto B.', oppName: 'Gianluigi B.', record: { wins: 4, losses: 1, ties: 1 }, isPlayoff: false };
   const t = buildFinalBanner({ ...base, result: 'T' });
   assertEquals([t.outcome, t.text, t.recordText, t.a11yLabel], ['tied', 'Tied in Week 6', 'T · 4–1–1', 'Tied in Week 6. Tie, record 4–1–1.']);
   assertEquals(buildFinalBanner({ ...base, result: 'W' }).text, 'Roberto B. wins Week 6');
   assertEquals(buildFinalBanner({ ...base, result: 'L' }).text, 'Gianluigi B. wins Week 6');
-  // The band is your colour only for a win (FinalBanner.tsx: `won = model.outcome === 'won'`).
-  assert(SOURCES['components/game/FinalBanner.tsx'].includes("const won = model.outcome === 'won';"));
+  // The badge that replaced the band is filled only for a win (lib/game/resultBadge).
+  assertEquals([resultBadge('T', true).fill, resultBadge('L', true).fill, resultBadge('W', true).fill], [null, null, 'you']);
 });
 
 Deno.test('the Matchup view carries the phase\'s result through, T included', () => {

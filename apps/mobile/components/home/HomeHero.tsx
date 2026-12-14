@@ -5,16 +5,14 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 
 import { space, type } from '@/constants/tokens';
 import { Text } from '@/components/sp/Text';
-import { keepTime } from '@/lib/game/keepDots';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { useMotion } from '@/components/sp/motion';
-import { Icon } from '@/components/sp/Icon';
 import { gainGap } from '@/components/sp/logic/gainGap';
 import { formatGainPair, formatMoney, formatPercent, GAIN_PAIR_CLOSE, GAIN_PAIR_OPEN, isZeroMoney } from '@/components/sp/logic/money';
 import { RollingMoney } from '@/components/home/RollingMoney';
 import { HERO_SEASON_GAIN_LABEL, HERO_SINCE_CLOSE_LABEL, HERO_TODAY_LABEL, heroAccessibilityLabel, heroUnpricedCaption } from '@/lib/home/homeCopy';
 import { ordinal } from '@/lib/home/ordinal';
-import { heroLines, heroMetaLine } from '@/lib/home/calmHome';
+import { heroLines, heroMetaSpoken } from '@/lib/home/calmHome';
 
 // Stockpile — <HomeHero> (Phase 3b-2, D1 Concept A; Game Night, W4). The big number is
 // team VALUE; the line under it is the scored season gain plus today's
@@ -33,7 +31,11 @@ import { heroLines, heroMetaLine } from '@/lib/home/calmHome';
 //
 // Game Night (§9C, the board's HeroText): the value in `hero` (46/800, the screen's one
 // standout); the sub-line's numbers (and the percent's brackets) at 700 in their sign's colour, its
-// words ("season gain", "today") and the dot before "today" at 500 in `text2`; the meta line a `caption`.
+// words ("season gain", "today") and the dot before "today" at 500 in `text2`.
+//
+// Nothing above the value (Giorgio, 2026-12-12, "Home without the small lines"): "Your team" and the
+// rank / record / week line are gone from the screen and said by VoiceOver with the value. Before the
+// season the value stands alone; "Season starts …" is spoken, and the week card shows the time.
 
 export interface HomeHeroProps {
   leagueId: string;
@@ -123,41 +125,26 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
 
   const caption = heroUnpricedCaption(unpricedValue, unpricedToday);
   const lines = heroLines(hasWeeks);
+  // Spoken only: "4th of 4, 0–4, Week 4 of 11". Before the season there is no rank yet, so the week leads (Design Lead, B3).
+  const meta = !lines.meta
+    ? null
+    : rank != null ? heroMetaSpoken([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound]) : heroMetaSpoken([weekOrRound, record]);
   // No gain line (a league without weeks): VoiceOver says the value alone, with no "$0.00".
   const a11yLabel = !lines.gainLine
     ? `Your team, ${valueText}.`
     : preSeasonLabel != null
-    ? `Your team, ${valueText}. $0.00, ${preSeasonLabel}.`
+    ? `Your team, ${valueText}. ${meta ? `${meta}. ` : ''}${preSeasonLabel}.`
     : heroAccessibilityLabel(
         valueText,
         formatGainPair(seasonGainDollars, seasonGainPct).spoken,
         todayText,
         caption,
         sinceText,
+        meta,
       );
 
   return (
-    <Animated.View style={[styles.wrap, enterStyle]}>
-      <View style={styles.metaRow}>
-        <Text variant="caption" tone="secondary">
-          Your team
-        </Text>
-        {/* The meta text wraps to a second line at XXXL sizes instead of
-            running off the edge (XL check, 2026-10-05); at default size it
-            fits one line and lays out exactly as before. */}
-        {lines.meta ? (
-          <Text variant="caption" tone="secondary" style={[styles.metaNum, styles.metaRight]}>
-            {rank != null
-              ? heroMetaLine([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound])
-              // Pre-season (rank null, board: "Week 1 of 14 · 0–0"): the
-              // week/round leads, since there's no record worth leading
-              // with yet -- the one case where this order differs from
-              // every other state's "record · week" (Design Lead, B3).
-              : heroMetaLine([weekOrRound, record])}
-          </Text>
-        ) : null}
-      </View>
-
+    <Animated.View style={enterStyle}>
       {/* Blocking 2 (Design Lead, code review 2026-09-29): the whole hero
           is ONE accessible element — the value, the gain row, today, and
           the caption were four separately focusable pieces, and
@@ -167,17 +154,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
         {/* §9C: the team value is the one standout, `hero` 46/800 (the board's HeroText). */}
         <RollingMoney text={valueText} size="hero" rollKey={leagueId} />
 
-        {!lines.gainLine ? null : preSeasonLabel != null ? (
-          <View style={[styles.gainRow, { columnGap: gap }]} testID="hero-gain-row">
-            {/* The dot stays with the figure before it (a dot may end a line, never start one), and the gaps are
-                the row's, not spaces in the strings: a wrapped line starts flush (P3, 2026-11-22). */}
-            <View style={[styles.unit, { columnGap: gap }]}>
-              <RollingMoney text={formatMoney(0, { sign: 'always' })} size="callout" color={colors.zero} rollKey={leagueId} fontWeight="700" />
-              <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
-            </View>
-            <Text variant="callout" tone="secondary">{keepTime(preSeasonLabel)}</Text>
-          </View>
-        ) : (
+        {!lines.gainLine || preSeasonLabel != null ? null : (
           <View style={[styles.gainRow, { columnGap: gap }]} testID="hero-gain-row">
             <RollingMoney text={gainDollarsText} size="callout" color={gainColor} rollKey={leagueId} fontWeight="700" />
             {/* The percent in brackets (Giorgio, 2026-11-17, pick A): "(" and ")" travel with the percent as
@@ -197,10 +174,10 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                   <Text variant="callout" tone="secondary">{HERO_SEASON_GAIN_LABEL}</Text>
                   <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
                 </View>
-                <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
                 {sinceText ? (
                   <>
                     <View style={[styles.unit, { columnGap: gap }]}>
+                      <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
                       <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
                       <Text variant="callout" tone="secondary">{HERO_DOT}</Text>
                     </View>
@@ -211,7 +188,11 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
                     {sinceRest.length ? <Text variant="callout" tone="secondary">{sinceRest.join(' ')}</Text> : null}
                   </>
                 ) : (
-                  <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                  // "today" never leaves its figure.
+                  <View style={[styles.unit, { columnGap: gap }]}>
+                    <RollingMoney text={todayText} size="callout" color={todayColor} rollKey={leagueId} fontWeight="700" />
+                    <Text variant="callout" tone="secondary">{HERO_TODAY_LABEL}</Text>
+                  </View>
                 )}
               </>
             ) : sinceText ? (
@@ -234,10 +215,7 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
         )}
 
         {preSeasonLabel == null && caption ? (
-          <Text variant="caption" tone="secondary">
-            <Icon name="info" size="caption" tone="text2" />{' '}
-            {caption}
-          </Text>
+          <Text variant="caption" tone="secondary">{caption}</Text>
         ) : null}
       </View>
     </Animated.View>
@@ -248,22 +226,6 @@ export function HomeHero({ leagueId, rank, totalPlayers, record, weekOrRound, va
 const HERO_DOT = '·';
 
 const styles = StyleSheet.create({
-  wrap: {
-    gap: space[2],
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-  },
-  metaNum: {
-    fontVariant: ['tabular-nums'],
-  },
-  metaRight: {
-    flexShrink: 1,
-    textAlign: 'right',
-  },
   heroBody: {
     gap: space[2],
   },

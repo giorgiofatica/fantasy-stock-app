@@ -7,6 +7,7 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney } from '@/components/sp/logic/money';
 import { toneOf, YOU_RING } from '@/components/sp/logic/gameNight';
 import { radius, space } from '@/constants/tokens';
+import { TO_BE_DECIDED } from '@/lib/home/homeCopy';
 import type { Bracket, BracketGame, BracketSide } from '@/lib/game/bracket';
 import { advancesLine, bracketChampion, bracketRounds, championLine } from '@/lib/game/leagueView';
 import { COPY as GAME_COPY } from '@/lib/game/gameCopy';
@@ -84,7 +85,7 @@ function GameCard({ game, myUserId }: { game: BracketGame; myUserId: string }) {
 
 function SideRow({ side, winner, scored, mine }: { side: BracketSide | null; winner: string | null; scored: boolean; mine: boolean }) {
   const { colors } = useTheme();
-  if (side === null) return <View style={styles.row}><Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_CAP} tone="secondary">To be decided</Text></View>;
+  if (side === null) return <View style={styles.row}><Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_CAP} tone="secondary">{TO_BE_DECIDED}</Text></View>;
   const isWinner = winner !== null && winner === side.userId;
   const loser = scored && winner !== null && !isWinner;
   return (

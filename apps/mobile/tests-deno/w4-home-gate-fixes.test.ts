@@ -11,7 +11,7 @@ import { rangeTabWidth, tabLabelWidth, TAB_MIN, TAB_LABEL_PAD } from '../compone
 import { clearOf } from '../constants/tokens/color.ts';
 import { radius } from '../constants/tokens/radius.ts';
 import { draftStartStatusFixture, scheduledFixtureStartMs } from '../lib/game/autoStartFixture.ts';
-import { heroMetaLine } from '../lib/home/calmHome.ts';
+import { heroMetaLine, heroMetaSpoken } from '../lib/home/calmHome.ts';
 
 const code = (src: string) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l)).join('\n');
 
@@ -77,24 +77,30 @@ Deno.test('the hero meta wraps only between segments: spaces inside a segment ar
   assertEquals(heroMetaLine(['2nd of 6', '4–1', 'Week 6 of 14']), `2nd${nb}of${nb}6${nb}· 4–1${nb}· Week${nb}6${nb}of${nb}14`);
   assertEquals(heroMetaLine(['Week 1 of 14', '']), `Week${nb}1${nb}of${nb}14`);
   assertEquals(heroMetaLine([null, '0–0']), '0–0');
-  const hero = SOURCES['components/home/HomeHero.tsx'];
-  assert(hero.includes('heroMetaLine([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound])'));
-  assert(hero.includes('heroMetaLine([weekOrRound, record])'));
 });
 
-Deno.test('Standings: the title at 17/800, its left edge on the rows\' rank glyphs (8 + 12)', () => {
+Deno.test('the hero meta is spoken with commas, never the drawn dots (PR #734 review)', () => {
+  assertEquals(heroMetaSpoken(['2nd of 6', '4–1', 'Week 6 of 14']), '2nd of 6, 4–1, Week 6 of 14');
+  assertEquals(heroMetaSpoken(['Week 1 of 14', '']), 'Week 1 of 14');
+  assertEquals(heroMetaSpoken([null, '0–0']), '0–0');
+  const hero = code(SOURCES['components/home/HomeHero.tsx']);
+  assert(hero.includes('heroMetaSpoken([`${ordinal(rank)} of ${totalPlayers}`, record, weekOrRound])'));
+  assert(hero.includes('heroMetaSpoken([weekOrRound, record])'));
+  assert(!hero.includes('heroMetaLine('), 'the spoken label must not start from the drawn line');
+  const meta = hero.slice(hero.indexOf('const meta ='), hero.indexOf('const a11yLabel ='));
+  assert(meta.length > 0 && !meta.includes('·') && !meta.includes('.replace('), 'no middle dot reaches VoiceOver');
+});
+
+Deno.test('Standings: the card\'s own 8pt all round, the rows\' 12 inside it', () => {
   const card = SOURCES['components/home/StandingsCard.tsx'];
-  assert(card.includes('<Text variant="headline" style={styles.title}>{STANDINGS_CARD_TITLE}</Text>'));
-  assert(/title:\s*\{\s*fontWeight: '800',/.test(card));
-  assert(/paddingHorizontal: space\[4\],/.test(card));
-  assert(/paddingHorizontal: space\[3\],\s*paddingBottom/.test(card)); // the card's own 8
+  assert(/card: \{\s*padding: space\[3\],/.test(card));
   assert(SOURCES['components/sp/gn/ManagerRow.tsx'].includes('paddingHorizontal: space[4],'));
 });
 
-Deno.test('This week: the two scores share a baseline when a name wraps (halves stretch, score at the bottom)', () => {
-  const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  assert(/half:\s*\{\s*flex: 1,\s*minWidth: 0,\s*gap: space\[3\],\s*paddingVertical: space\[4\],\s*justifyContent: 'space-between',/.test(card));
-  assert(!/halves:\s*\{[^}]*alignItems/.test(card)); // the row's default stretch makes them equal height
+Deno.test('This week: the two halves are equal height and width, so a long name never pushes one into the other', () => {
+  const board = SOURCES['components/sp/gn/Scoreboard.tsx'];
+  assert(/half: \{\s*flex: 1,\s*minWidth: 0,/.test(board));
+  assert(!/card: \{[^}]*alignItems/.test(board), "the row's default stretch makes them equal height");
 });
 
 // ── Found in the capture pass ───────────────────────────────────────────────────
@@ -113,32 +119,10 @@ Deno.test("Home's Standings rows stack (name over the numbers) at large text, so
 });
 
 // ── Pass-2 DL items (2026-10-13) ───────────────────────────────────────────────
-Deno.test('This week at XL: "vs {name}" stacks under its avatar on ONE line, shrink-to-fit, capped by the total', async () => {
-  const { nameBesideAvatar, stackedNameCap } = await import('../components/sp/logic/gameNight.ts');
-  // 17e XL: a half is ~175pt wide; less the pads (28) and the avatar footprint (32 + 8 gap) leaves ~107pt.
-  assertEquals(nameBesideAvatar('vs Gianluigi B.', 107, 13 * 2.35), false); // XL: stacks
-  assertEquals(nameBesideAvatar('vs Gianluigi B.', 107, 13), true); // Large: beside
-  // The cap never lets the name outgrow the total under it, and never below 1x.
-  assert(stackedNameCap({ totalText: '+$90.45', totalPt: 28 * 1.2, innerWidth: 147, namePt: 13 }) <= 1.3);
-  assertEquals(stackedNameCap({ totalText: '+$1,233,153,000.00', totalPt: 33.6, innerWidth: 60, namePt: 13 }), 1);
-  const card = SOURCES['components/home/ThisWeekCard.tsx'];
-  assert(card.includes('const oppStacked = halvesWidth > 0 && !nameBesideAvatar(oppLabel, besideRoom, NAME_PT * fontScale);'));
-  assert(card.includes('const oppNameCap = stackedNameCap({ totalText: oppShown, totalPt: totalsFit.fontPt, innerWidth: Number.POSITIVE_INFINITY, namePt: NAME_PT });'));
-  assert(card.includes('numberOfLines={1} adjustsFontSizeToFit minimumFontScale={NAME_MIN_SCALE} maxFontSizeMultiplier={oppNameCap}'));
-  assert(card.includes('oppStacked ? styles.whoStackedMirror : styles.whoMirror'));
-  assert(card.includes('const oppLabel = vsOpponentLabel(opponentName);')); // "vs" kept
-});
 
-Deno.test('"Through Week N" is hidden while N = 0; the chevron and the card still open Standings', async () => {
+Deno.test('"Through Week N": League still hides it while N = 0 (Home has no header, 2026-12-12)', async () => {
   const { throughWeekShown } = await import('../lib/home/calmHome.ts');
   assertEquals([throughWeekShown(0), throughWeekShown(1), throughWeekShown(5)], [false, true, true]);
-  const card = SOURCES['components/home/StandingsCard.tsx'];
-  assert(card.includes('{throughWeekShown(throughWeek) ? ('));
-  // The chevron stays OUTSIDE the condition (rendered unconditionally right after it), and
-  // exactly one chevron exists, so it can't hide with the label.
-  assert(card.includes(') : null}\n          <Icon name="chevronRight" size="callout" tone="text2" />'));
-  assertEquals((card.match(/chevronRight/g) ?? []).length, 1);
-  assert(card.includes('onPress={() => router.push(STANDINGS_HREF)}'));
 });
 
 Deno.test("Week 1 Monday's lone point: at the RIGHT end (now), centred on the base, never clipped", async () => {

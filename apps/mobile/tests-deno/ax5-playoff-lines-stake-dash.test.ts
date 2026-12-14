@@ -54,15 +54,12 @@ Deno.test("League settings' stake note goes through keepDash at the WarnNote ren
   assert(SOURCES['app/league-settings.tsx'].includes('title="This league has no stake mode yet — drafting is blocked until you choose one."'));
 });
 
-Deno.test('the Matchup tab\'s playoff status line (bye, pending, eliminated, missed) is capped at the recap\'s ROW_TEXT_CAP', () => {
+Deno.test('the Matchup tab\'s no-game headline (out, missed) is capped at the recap\'s ROW_TEXT_CAP', () => {
   const src = SOURCES['app/(tabs)/matchup.tsx'];
   assert(src.includes("import { ROW_TEXT_CAP } from '@/components/game/ScheduleList';"), 'reuses the constant, no second number');
-  assert(src.includes('return <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>{line}</Text>;'));
-  // All four variants share that one Text (one branch, one line), so the cap covers each of them.
-  const branch = src.slice(src.indexOf("if (view.kind === 'playoff_bye'"));
-  const end = branch.indexOf('return <Text');
-  const head = branch.slice(0, end);
-  for (const k of ["'playoff_bye'", "'playoff_pending'", "'eliminated'", "'missed_playoffs'"]) assert(head.includes(k), k);
+  assert(src.includes('<Text variant="headline" maxFontSizeMultiplier={ROW_TEXT_CAP}>'), 'one Text covers both lines');
+  // A playoff bye and a pending opponent are the Scoreboard card since 2026-12-12, with its own caps.
+  assert(src.includes("if (view.kind === 'eliminated' || view.kind === 'missed_playoffs') {"));
   assert(SOURCES['components/game/ScheduleList.tsx'].includes('export const ROW_TEXT_CAP = 1.3;'));
   assert(!/const ROW_TEXT_CAP/.test(src), 'no second definition in the tab');
 });

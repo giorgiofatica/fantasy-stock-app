@@ -172,7 +172,7 @@ Deno.test('SymbolSearchField: the result badge holds the 11pt floor (§9B)', () 
 // ── 2. Raw Ionicons → sp/Icon ────────────────────────────────────────────────────
 
 for (const p of [
-  'components/shell/TabIcon.tsx', 'components/shell/LeaguePill.tsx', 'components/home/ThisWeekCard.tsx', 'components/home/StandingsCard.tsx',
+  'components/shell/TabIcon.tsx', 'components/shell/LeaguePill.tsx', 
   'app/(tabs)/index.tsx', 'components/sp/ListRow.tsx', 'components/sp/Button.tsx', 'app/reset-password.tsx',
 ]) {
   Deno.test(`no raw Ionicons in ${p}: sp/Icon's drawn set only`, () => {

@@ -33,13 +33,11 @@ import { PhaseTransition } from '@/components/home/PhaseTransition';
 import { HomeLeagueTransition } from '@/components/home/HomeLeagueTransition';
 import type { PhaseResult } from '@/lib/home/homePhase';
 import {
-  MARKET_CLOSED_CHIP, SCORING_CHIP, SCORED_CHIP, LIVE_CHIP, endsAtLabel, marketClosedAt, marketResumesAt,
-  scoringStartsLine, PRE_SEASON_TAG, PRE_SEASON_CHIP, preSeasonStartsLabel, BYE_MESSAGE, byeNextWeekLabel,
-  byeToRoundLabel, eliminatedLabel, SEE_THE_BRACKET, scoredResultLine, nextWeekStartsLabel,
-  MISSED_PLAYOFFS_MESSAGE, THIS_WEEK_TAG, heroWeekOrRoundLabel, playoffPendingLine,
-  standingsThroughWeek,
+  endsAtLabel, marketClosedAt, marketResumesAt, scoringStartsLine, weekOpensTime, preSeasonStartsLabel,
+  scoredResultLine, nextWeekStartsLabel, MISSED_PLAYOFFS_MESSAGE, SCORING_MESSAGE, heroWeekOrRoundLabel, playoffPendingLine,
 } from '@/lib/home/homeCopy';
-import { BRACKET_HREF, seasonOverPrimary } from '@/lib/home/calmHome';
+import { seasonGain } from '@/lib/home/seasonGain';
+import { seasonOverPrimary } from '@/lib/home/calmHome';
 import { seasonStripShown } from '@/lib/home/yourSeason';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
@@ -53,12 +51,11 @@ const RUN_IT_BACK_ON = runItBackEnabled(process.env.EXPO_PUBLIC_RUN_IT_BACK);
 // 2026-09-29 found "Ends Fri 4:00 PM ET" as a constant, wrong on any
 // holiday-shifted week). Takes the whole phase, not just its kind, so it
 // has the real timestamps to format.
-function thisWeekChrome(phase: PhaseResult, week: number, zone: string): { isLive: boolean; rightLabel: string; leadSuffix?: string; liveChipLabel: string; tag: string } {
-  const tag = phase.kind !== 'missed_playoffs' && 'isPlayoff' in phase && phase.isPlayoff && 'round' in phase && phase.round ? phase.round : THIS_WEEK_TAG;
+/** What the week card says to VoiceOver and no longer prints: when the week ends or resumes, and at which close. */
+function thisWeekSpoken(phase: PhaseResult, zone: string): { isLive: boolean; rightLabel: string; leadSuffix?: string } {
   switch (phase.kind) {
     case 'live_open':
-      // A calm Home: "Live", playoff or not. The week is in the hero's meta.
-      return { isLive: true, rightLabel: endsAtLabel(phase.weekEnd, zone), liveChipLabel: LIVE_CHIP, tag };
+      return { isLive: true, rightLabel: endsAtLabel(phase.weekEnd, zone) };
     case 'live_closed':
       // R2 (Design Lead, 2026-09-30): the actual last-closed session, not
       // `weekEnd` (always Friday) -- a Tuesday-evening after-hours state
@@ -69,15 +66,9 @@ function thisWeekChrome(phase: PhaseResult, week: number, zone: string): { isLiv
         isLive: false,
         rightLabel: marketResumesAt(phase.resumesAt, zone),
         leadSuffix: marketClosedAt(phase.lastCloseAt ?? phase.weekEnd),
-        liveChipLabel: MARKET_CLOSED_CHIP,
-        tag,
       };
-    case 'scoring':
-      return { isLive: false, rightLabel: '', liveChipLabel: SCORING_CHIP, tag };
-    case 'scored':
-      return { isLive: false, rightLabel: '', liveChipLabel: SCORED_CHIP, tag };
     default:
-      return { isLive: false, rightLabel: '', liveChipLabel: `Week ${week}`, tag };
+      return { isLive: false, rightLabel: '' };
   }
 }
 
@@ -177,6 +168,7 @@ function HomeBody({
       isCommissioner: league?.commissioner_id === myUserId,
       hasSuccessor: !!league?.successor_league_id,
     });
+    const gain = CAPTURE_SEASON_GAIN?.season ?? myStanding?.points_for ?? 0;
     return (
       <>
       <SeasonCompleteCard
@@ -184,23 +176,20 @@ function HomeBody({
         leagueName={league?.name ?? 'your league'}
         seasonNumber={null}
         finalRank={myStanding?.rank ?? 0}
-        standingsCount={standings.length}
         myUserId={myUserId}
         standings={standings}
         wins={myStanding?.wins ?? 0}
         losses={myStanding?.losses ?? 0}
         ties={myStanding?.ties ?? 0}
-        seasonGain={CAPTURE_SEASON_GAIN?.season ?? myStanding?.points_for ?? 0}
+        seasonGain={gain}
+        seasonGainPct={viewModel.stake > 0 ? seasonGain([gain], null, viewModel.stake).pct : null}
         playoffTeams={league?.playoff_teams ?? null}
-        // phase.numWeeks, not league.num_weeks (B7 bullet 3): the value that
-        // decided this phase's own round labels. In the dev fixtures, league
-        // and phase are two independent axes with their own numbers.
-        numWeeks={phase.numWeeks}
       />
       {primary === 'run_it_back' ? <RunItBackCard /> : null}
       {/* Board #run-it-back frame 1: members are asked on Home too, until they answer. */}
       {primary === 'renewal_ask' && league?.successor_league_id ? (
         <HomeRenewalAsk
+          lean
           successorId={league.successor_league_id}
           isCommissioner={false}
           commissionerName={standings.find((s) => s.user_id === league.commissioner_id)?.display_name || 'Your commissioner'}
@@ -219,7 +208,9 @@ function HomeBody({
   }
 
   const week = 'week' in phase ? phase.week : 0;
-  const chrome = thisWeekChrome(phase, week, zone);
+  const spoken = thisWeekSpoken(phase, zone);
+  // A playoff round's name: the week's tile draws it, the card only says it.
+  const round = 'isPlayoff' in phase && phase.isPlayoff ? phase.round : null;
 
   const standingRows: StandingRow[] = standings.map((s) => ({
     userId: s.user_id,
@@ -270,26 +261,19 @@ function HomeBody({
       <ThisWeekCard
         week={1}
         isLive={false}
-        you={{ gain: thisWeek?.you.gain ?? 0, pct: 0 }}
-        opponent={{ gain: thisWeek?.opponent.gain ?? 0, pct: 0 }}
+        you={{ gain: 0, pct: 0 }}
+        opponent={{ gain: 0, pct: 0 }}
         opponentName={opponentName}
         youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
         rightLabel=""
-        tag={PRE_SEASON_TAG}
-        liveChipLabel={PRE_SEASON_CHIP}
         preSeason
-        scoringMessage={scoringStartsLine(viewModel.scoringStartsAt, zone)}
+        opensAt={weekOpensTime(viewModel.scoringStartsAt, zone)}
+        spokenMessage={scoringStartsLine(viewModel.scoringStartsAt, zone)}
       />
     );
-  } else if (phase.kind === 'bye') {
-    middleCard = <PhaseMessageCard lines={[BYE_MESSAGE, byeNextWeekLabel(week + 1, phase.nextStart, zone)]} />;
-  } else if (phase.kind === 'playoff_bye') {
-    middleCard = <PhaseMessageCard lines={[byeToRoundLabel(phase.round)]} />;
-  } else if (phase.kind === 'eliminated') {
-    middleCard = (
-      <PhaseMessageCard lines={[eliminatedLabel(phase.round)]} actionLabel={SEE_THE_BRACKET} onAction={() => router.push(BRACKET_HREF)} />
-    );
   } else if (phase.kind === 'missed_playoffs') {
+    // The one state with no card to draw that keeps its words: no tile says it.
+    // A bye, a playoff bye and elimination draw NO card (2026-12-12): this week's tile, or the last one played, says it.
     middleCard = <PhaseMessageCard lines={[MISSED_PLAYOFFS_MESSAGE]} />;
   } else if (phase.kind === 'playoff_pending') {
     // A real playoff row for me this week, but no named opponent yet —
@@ -300,21 +284,21 @@ function HomeBody({
     middleCard = (
       <ThisWeekCard
         week={week}
-        isLive
+        isLive={false}
         you={{ gain: 0, pct: 0 }}
         opponent={{ gain: 0, pct: 0 }}
         opponentName={opponentName}
         youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
+        round={phase.round}
         rightLabel=""
-        tag={phase.round ?? THIS_WEEK_TAG}
-        scoring
-        scoringMessage={playoffPendingLine(phase.previousRound)}
+        pending
+        spokenMessage={playoffPendingLine(phase.previousRound)}
       />
     );
   } else if (thisWeek) {
     if (phase.kind === 'scoring') {
       middleCard = (
-        <ThisWeekCard week={week} isLive={false} you={thisWeek.you} opponent={thisWeek.opponent} opponentName={opponentName} youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId} rightLabel="" liveChipLabel={chrome.liveChipLabel} tag={chrome.tag} scoring />
+        <ThisWeekCard week={week} isLive={false} you={thisWeek.you} opponent={thisWeek.opponent} opponentName={opponentName} youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId} round={round} rightLabel="" scoring spokenMessage={SCORING_MESSAGE} />
       );
     } else if (phase.kind === 'scored') {
       // `thisWeek.result` — W / L / T from the one decider (lib/game/weekResult), never
@@ -330,8 +314,7 @@ function HomeBody({
           opponentName={opponentName}
           youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
           rightLabel={'nextStart' in phase ? nextWeekStartsLabel(week + 1, phase.nextStart, zone) : ''}
-          liveChipLabel={chrome.liveChipLabel}
-          tag={chrome.tag}
+          round={round}
           resultLine={result ? scoredResultLine(result, week, opponentName) : undefined}
         />
       );
@@ -339,15 +322,14 @@ function HomeBody({
       middleCard = (
         <ThisWeekCard
           week={week}
-          isLive={chrome.isLive}
+          isLive={spoken.isLive}
           you={thisWeek.you}
           opponent={thisWeek.opponent}
           opponentName={opponentName}
           youName={youName} youCrestId={youCrestId} opponentCrestId={opponentCrestId}
-          rightLabel={chrome.rightLabel}
-          leadSuffix={chrome.leadSuffix}
-          liveChipLabel={chrome.liveChipLabel}
-          tag={chrome.tag}
+          round={round}
+          rightLabel={spoken.rightLabel}
+          leadSuffix={spoken.leadSuffix}
         />
       );
     }
@@ -387,7 +369,7 @@ function HomeBody({
       {middleCard ? <PhaseTransition key={phase.kind}>{middleCard}</PhaseTransition> : null}
       {showSeason ? <YourSeason tiles={seasonTiles} skipEntrance={skipEntrance} /> : null}
       {showStandingsCard ? (
-        <StandingsCard rows={standingRows} throughWeek={standingsThroughWeek(phase)} skipEntrance={skipEntrance} />
+        <StandingsCard rows={standingRows} skipEntrance={skipEntrance} />
       ) : null}
     </>
   );

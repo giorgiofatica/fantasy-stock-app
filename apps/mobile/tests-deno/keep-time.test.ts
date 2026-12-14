@@ -152,13 +152,12 @@ Deno.test('the copy itself is unchanged: the plain strings still carry plain spa
 // Unused producers (marketHours' "Pre-market (opens 9:30 AM ET)", gameCopy.endsFriday, formatShortDateTime) have no
 // consumer, so there is no render to guard.
 const RENDER_SITES: Record<string, RegExp[]> = {
-  'components/home/ThisWeekCard.tsx': [/\{keepTime\(keepWeek\(rightLabel\)\)\}/],
-  'components/home/HomeHero.tsx': [/<Text variant="callout" tone="secondary">\{keepTime\(preSeasonLabel\)\}<\/Text>/],
+  'components/home/ThisWeekCard.tsx': [/\{keepTime\(opensAt\)\}/],
   'components/home/PhaseMessageCard.tsx': [/\{keepTime\(line\)\}/],
-  'components/home/PreDraftCard.tsx': [/\{keepTime\(dateLabel!\)\}/],
+  'components/home/PreDraftCard.tsx': [/\{keepTime\(draftDateLine\(dateLabel!\)\)\}/],
   'components/game/DraftComplete.tsx': [/finished \? keepTime\(keepWeek\(weekLine\)\)/],
   'components/game/DraftCountdownCard.tsx': [/lines\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/, /notes\.map\(\(l\) => \(\s*<Text[^>]*>\s*\{keepTime\(l\)\}/],
-  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.tag\)\}/, /\{keepTime\(copy\.title\)\}/, /\{keepTime\(copy\.line\)\}/],
+  'components/game/DraftBlockersCard.tsx': [/\{keepTime\(copy\.tag\)\}/, /\{keepTime\(copy\.title\)\}/, /\{keepTime\(copy\.line\)\}/, /\{keepLastPair\(keepTime\(copy\.tag \?\? copy\.title\)\)\}/],
   'components/game/DraftDateSheet.tsx': [/\{keepTime\(line\.value\)\}/],
   'components/game/LeaveLeagueSheets.tsx': [/\{keepTime\(view\.sub\)\}/, /\{keepTime\(b\)\}/],
   'components/sp/PhaseChip.tsx': [/\{keepTime\(phaseChipUppercase\(label\) \? meta\.label\.toUpperCase\(\) : meta\.label\)\}/],
@@ -167,7 +166,7 @@ const RENDER_SITES: Record<string, RegExp[]> = {
   'components/money/StockSheetBody.tsx': [/\{keepTime\(keepMoney\(action\.reason\)\)\}/],
   'components/money/PortfolioScreen.tsx': [/\{keepTime\(preDraft\.hook\.label\)\}/],
   'components/money/TradeHistoryScreen.tsx': [/\{keepTime\(keepMoney\(keepShares\(detail\)\)\)\}/],
-  'app/(tabs)/matchup.tsx': [/\{keepTime\(preSeasonStartsLabel\(/],
+  'app/(tabs)/matchup.tsx': [/\{keepTime\(opens\)\}/],
   'app/league-settings.tsx': [/value=\{keepDots\(draftDateValue\)\}/],
 };
 
