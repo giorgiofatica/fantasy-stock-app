@@ -216,12 +216,13 @@ Deno.test('the recap rows: Schedule\'s row, a chevron only on a row that opens; 
   assert(recap.includes('weekLabel={r.chip ?? r.label}'));
   assert(recap.includes('roundChip={r.chip !== null}'));
   assert(recap.includes('spokenWeek={r.label}'));
+  // The recap keeps "vs"; only Schedule's lean row drops it (2026-12-12).
   assert(row.includes("vsOpponentLabel(keepName(r.opponent))"));
   assert(row.includes('if (!onPress) {'), 'no onPress → the plain tile, no chevron');
   assert(row.indexOf('<Icon name="chevronRight"') > row.indexOf('if (!onPress) {'), 'the chevron is drawn only on the pressable row');
   const schedule = row.slice(row.indexOf('export function ScheduleList('), row.indexOf('export interface ScheduleWeekRowProps'));
   // Neutral letters since 2026-11-20 (pick A); still no label, chip or onPress.
-  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult />'), "Schedule passes no label, chip or onPress: its rows are unchanged");
+  assert(schedule.includes('<ScheduleWeekRow key={r.week} row={r} neutralResult lean />'), "Schedule passes no label, chip or onPress");
 });
 
 Deno.test('status line: out in a round, or missed the playoffs; nothing for the champion or runner-up', () => {
@@ -231,8 +232,6 @@ Deno.test('status line: out in a round, or missed the playoffs; nothing for the 
   // Capped at the rows' 1.3x (DL re-gate): at AX5 the line is context and never outweighs the rows.
   assert(src.includes('{line ? <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>{line}</Text> : null}'));
   assert(SOURCES['components/game/ScheduleList.tsx'].includes('export const ROW_TEXT_CAP = 1.3;'));
-  // The tab's existing string, verbatim.
-  assert(SOURCES['app/(tabs)/matchup.tsx'].includes(`: "You didn't make the playoffs.";`));
 });
 
 Deno.test("a card opened from the recap's detail is the finished-season card (#545): no Price, Week gain or ranges", () => {
@@ -280,7 +279,7 @@ Deno.test('a never-posted game keeps both sides, with the dash for each total (r
   const recap = SOURCES['components/game/SeasonRecap.tsx'];
   // ByeGame only for a bye (b null); a two-sided game that never posted is a Scoreboard with the dash.
   assert(recap.includes('{w.games.map((g, i) => (!g.b ? ('));
-  assert(recap.includes('<ByeGame key={`${g.a.userId}-${i}`} name={g.a.name} crestId={g.a.crestId} mine={g.mine} />'));
+  assert(recap.includes('<RecapByeGame key={`${g.a.userId}-${i}`} name={g.a.name} crestId={g.a.crestId} mine={g.mine} />'));
   assert(!recap.includes(' vs ${g.b.name}'), 'never one tile named "A vs B"');
   const unscored = recap.slice(recap.indexOf('!g.final || g.a.gain === null'), recap.indexOf('openGame='));
   assert(unscored.includes('<Scoreboard'));
@@ -289,7 +288,7 @@ Deno.test('a never-posted game keeps both sides, with the dash for each total (r
   assert(/\n\s+chevronGutter\n/.test(unscored), "the chevron's column stays, empty, so it lines up with posted games (DL P2)");
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes("const totalText = dashed ? SEASON_TILE_UNSCORED : formatMoney(team.gain, { sign: 'always' });"));
-  assert(sb.includes('const hasLine = showLineProp && !unscored && line !== null;'), 'no leader, no line');
+  assert(sb.includes('const hasLine = !unscored && !blank && !tbd && line !== null;'), 'no leader, no line');
   assert(sb.includes('{totalText}'));
   // The empty gutter takes the chevron's width out of the halves, exactly as a chevron does.
   assert(sb.includes('const trailing = !!openGame || chevronGutter;'));

@@ -7,27 +7,29 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { YOUR_TEAM_SO_FAR, roundSlotLabel, teamSoFarCaption } from '@/lib/home/homeCopy';
 
-// The "Your team so far · 1 of 6" grid (Phase 3b-2, board B5), extracted from
-// Home's DraftingCard unchanged so the draft room shows the SAME strip (3c-2,
-// UX rule 4). A slot per round, filled with the symbol once drafted, "Rd N"
-// while still empty. The room passes its own title and caption (the board's
-// "Your roster · 1 of 6 · $2,000 per slot").
+// The picks grid (Phase 3b-2, board B5): a slot per round, filled with the symbol
+// once drafted, shared by Home and the draft room (3c-2, UX rule 4). The room
+// passes its own title and caption ("Your roster · 1 of 6 · $2,000 per slot") and
+// its empty slots read "Rd N". Home passes `bare` (Giorgio, 2026-12-12): no header
+// and nothing in an empty slot; VoiceOver still hears both.
 //
 // Game Night (§9C, W4): a drafted slot is YOUR fill (`you`, its own `onYou` ink: rule 4,
 // "every fill has its own ink"); an empty one is a `sunken` cell (the empty draft cells'
 // token) with its round in `text2`. No outlines: separation by surface, not rules.
 
 export interface TeamSoFarGridProps {
-  /** The header; Home's "Your team so far" by default (the room: "Your roster"). */
+  /** Home: the slots alone. */
+  bare?: boolean;
+  /** The header (the room: "Your roster"). */
   title?: string;
-  /** The header's caption; "1 of 6" by default (the room: "1 of 6 · $2,000 per slot"). */
+  /** The header's caption (the room: "1 of 6 · $2,000 per slot"). */
   caption?: string;
   /** Your drafted symbols, in pick order. */
   symbols: readonly string[];
   numRounds: number;
 }
 
-export function TeamSoFarGrid({ title, caption, symbols, numRounds }: TeamSoFarGridProps) {
+export function TeamSoFarGrid({ bare = false, title, caption, symbols, numRounds }: TeamSoFarGridProps) {
   const { colors } = useTheme();
   // XXXL (XL check, 2026-10-05): see styles.slotWide. Default font scale (1)
   // keeps the 3-across grid, so the default layout does not move.
@@ -35,26 +37,37 @@ export function TeamSoFarGrid({ title, caption, symbols, numRounds }: TeamSoFarG
   const slots = Array.from({ length: numRounds }, (_, i) => symbols[i] ?? null);
   return (
     <Card style={styles.card}>
-      <View style={styles.header}>
-        <Text variant="headline">{title ?? YOUR_TEAM_SO_FAR}</Text>
-        <Text variant="caption" tone="secondary" subOf="headline">{caption ?? teamSoFarCaption(symbols.length, numRounds)}</Text>
-      </View>
-      <View style={styles.slotGrid}>
-        {slots.map((symbol, i) =>
-          symbol ? (
-            <View key={i} style={[styles.slot, twoAcross && styles.slotWide, { backgroundColor: colors.you }]}>
-              <Text variant="callout" numberOfLines={1} style={{ color: colors.onYou, fontWeight: '700' }}>
+      {bare ? (
+        // The grid's spoken name. A sliver over the card's top padding: nothing is drawn and nothing moves.
+        <View accessible accessibilityRole="header" accessibilityLabel={`${YOUR_TEAM_SO_FAR}, ${teamSoFarCaption(symbols.length, numRounds)}`} style={styles.spokenTitle} />
+      ) : (
+        <View style={styles.header}>
+          <Text variant="headline">{title}</Text>
+          <Text variant="caption" tone="secondary" subOf="headline">{caption}</Text>
+        </View>
+      )}
+      <View style={[styles.slotGrid, bare ? styles.bareGrid : null]}>
+        {slots.map((symbol, i) => {
+          // Home (`bare`): each slot sits in an equal cell, so the row fills the card. The room keeps its own widths.
+          const size = bare ? styles.slotFill : twoAcross ? styles.slotWide : null;
+          const slot = symbol ? (
+            <View key={i} style={[styles.slot, size, { backgroundColor: colors.you }]}>
+              <Text variant="callout" subOf={bare ? 'headline' : undefined} numberOfLines={1} style={{ color: colors.onYou, fontWeight: '700' }}>
                 {symbol}
               </Text>
             </View>
           ) : (
-            <View key={i} style={[styles.slot, twoAcross && styles.slotWide, { backgroundColor: colors.sunken }]}>
-              <Text variant="callout" tone="secondary" numberOfLines={1}>
-                {roundSlotLabel(i + 1)}
-              </Text>
+            <View key={i} accessible={bare} accessibilityLabel={bare ? roundSlotLabel(i + 1) : undefined} style={[styles.slot, size, { backgroundColor: colors.sunken }]}>
+              {bare ? null : (
+                <Text variant="callout" tone="secondary" numberOfLines={1}>
+                  {roundSlotLabel(i + 1)}
+                </Text>
+              )}
             </View>
-          ),
-        )}
+          );
+          if (!bare) return slot;
+          return <View key={i} style={twoAcross ? styles.cellWide : styles.cell}>{slot}</View>;
+        })}
       </View>
     </Card>
   );
@@ -76,10 +89,34 @@ const styles = StyleSheet.create({
     columnGap: space[3],
     rowGap: space[1],
   },
+  spokenTitle: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: space[6],
+  },
   slotGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: space[2],
+  },
+  // Home's grid: the gaps are the cells' padding, pulled back at the edges.
+  bareGrid: {
+    gap: 0,
+    margin: -space[1],
+  },
+  cell: {
+    width: '33.333%',
+    padding: space[1],
+  },
+  cellWide: {
+    width: '50%',
+    padding: space[1],
+  },
+  slotFill: {
+    width: '100%',
+    flexGrow: 1,
   },
   // XXXL (XL check, 2026-10-05): at large Dynamic Type a 3-across tile is too
   // narrow for a ticker like NVDA, so the grid drops to 2 across.

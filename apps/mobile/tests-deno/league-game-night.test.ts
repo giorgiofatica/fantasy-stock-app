@@ -7,19 +7,18 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
   BRACKET_LOAD_FAILED, HISTORY_LOAD_FAILED, NAME_ROOM_MIN, advancesLine, bracketChampion, bracketRounds, championLine, figureWidth,
-  leagueThroughWeek, managerListStacks, nameRoom, segmentTabsScroll, stackedRowTextCap, standingsColumnLabel,
+  leagueThroughWeek, managerListStacks, nameRoom, segmentTabsScroll, stackedRowTextCap,
 } from '../lib/game/leagueView.ts';
 import { leagueFixturePreviousRanks, leagueFixtureStandings, parseLeagueFixture } from '../lib/game/leagueFixture.ts';
 import { buildBracket, type BracketRow } from '../lib/game/bracket.ts';
-import { standingsThroughWeek } from '../lib/home/homeCopy.ts';
 import { formatMoney } from '../components/sp/logic/money.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 const code = (src: string) => src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
-// ── "Through Week N" agrees with Home ─────────────────────────────────────────────
+// ── The last completed week ──────────────────────────────────────────────────────
 
-Deno.test('League\'s "Through Week N" is the last completed week, the way Home counts it', () => {
+Deno.test('the last completed week (nothing scored yet at 0, so no rank leads)', () => {
   assertEquals(leagueThroughWeek({ phase: 'regular', week: 6, numWeeks: 14 }), 5);
   assertEquals(leagueThroughWeek({ phase: 'regular', week: 1, numWeeks: 14 }), 0);
   assertEquals(leagueThroughWeek({ phase: 'pre_season', week: 1, numWeeks: 14 }), 0);
@@ -27,13 +26,6 @@ Deno.test('League\'s "Through Week N" is the last completed week, the way Home c
   assertEquals(leagueThroughWeek({ phase: 'completed', week: 16, numWeeks: 14 }), 14);
   // A playoff week number past the season never reads "Through Week 15".
   assertEquals(leagueThroughWeek({ phase: 'regular', week: 15, numWeeks: 14 }), 14);
-  // Home's own function on the same facts.
-  assertEquals(standingsThroughWeek({ kind: 'live_open', week: 6, numWeeks: 14 } as never), 5);
-});
-
-Deno.test('the column head hides "Through Week 0" (no label that names nothing)', () => {
-  assertEquals(standingsColumnLabel(0), null);
-  assertEquals(standingsColumnLabel(5), 'Through Week 5');
 });
 
 // ── The manager list's one shape ─────────────────────────────────────────────────
@@ -298,7 +290,7 @@ Deno.test('SegmentTabs never shift sideways when the selection moves (each tab s
 
 // ── W4 DL gate (BLOCK on 89274804): the fixes ─────────────────────────────────────
 
-import { gainColumnWidth, headCapsWidth, leagueFallback } from '../lib/game/leagueView.ts';
+import { leagueFallback } from '../lib/game/leagueView.ts';
 import { inviteShareShown } from '../lib/game/leagueSettingsEntry.ts';
 
 Deno.test('P1: "No leagues yet" only for someone with no leagues; Run it back reads the list BEFORE switching', () => {
@@ -338,22 +330,11 @@ Deno.test('P2 GS-13: a review row with a sub-line has no minimum height; the sub
   assert(!/row: \{[^}]*minHeight/.test(review.slice(review.indexOf('const styles'))), 'the row itself has no minHeight');
 });
 
-Deno.test('P3: the gain column is as wide as its "SEASON GAIN" head, so W–L sits over the records', () => {
-  assert(headCapsWidth('Season gain', 1) > 86, 'the head is wider than the board\'s 86');
-  assertEquals(gainColumnWidth(1), Math.ceil(headCapsWidth('Season gain', 1)));
-  assert(gainColumnWidth(2.35) >= gainColumnWidth(1));
-  const table = SOURCES['components/game/StandingsTable.tsx'];
-  assert(table.includes('<HeadLabel text="Season gain" style={[styles.headRight, { minWidth: layout.gainWidth }]} />'));
-  assert(table.includes('gainWidth={layout.gainWidth}'));
-  assert(SOURCES['components/sp/gn/ManagerRow.tsx'].includes('style={[styles.gain, gainWidth ? { minWidth: gainWidth } : null]}'));
-});
-
 Deno.test('P3: the small fixes (bye indent, final head, week-1 ranks, error avatar, no History title, tight bracket, one Share)', () => {
   const bracket = SOURCES['components/game/BracketView.tsx'];
   assert(bracket.includes('advances: { marginLeft: 24 },'));
   assert(bracket.includes("row: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[1] },"));
   const league = SOURCES['app/(tabs)/league.tsx'];
-  assert(league.includes('throughLabel={null}'), 'final standings: no "Through Week N" beside the title');
   assert(league.includes('nothingScored={throughWeek === 0}'));
   assert(SOURCES['components/sp/gn/ManagerRow.tsx'].includes('color={rank === 1 && rankLeads ? colors.text : colors.text2}'));
   assert(league.includes('<PhasePlaceholder title="League" icon={() => <Icon name="alert"'));

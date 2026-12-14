@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Share, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { radius, space, type as typeScale } from '@/constants/tokens';
+import { radius, space } from '@/constants/tokens';
 import { Avatar } from '@/components/sp/Avatar';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
@@ -14,7 +14,7 @@ import { usePreDraftData } from '@/lib/home/usePreDraftData';
 import { draftDateTimeLabel } from '@/lib/home/draftCountdown';
 import { ordinal } from '@/lib/home/ordinal';
 import { useAuth } from '@/lib/useAuth';
-import { membersYouFirst } from '@/lib/home/preDraftMembers';
+import { membersYouFirst, preDraftCodeRow, preDraftMembersPlan } from '@/lib/home/preDraftMembers';
 import { MEMBER_LABEL_MAX_SCALE, memberFirstName, memberLabelWidth } from '@/lib/crests/memberLabel';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { useDraftAutoStart } from '@/lib/game/useDraftAutoStart';
@@ -38,18 +38,14 @@ import { InviteCodeSkeleton } from '@/components/game/InviteCodeSkeleton';
 import { shareSlot } from '@/lib/game/myInvite';
 import { SET_DRAFT_TIME, homeNoDateBlock, homeSetsDraftTime } from '@/lib/game/draftTimeSheet';
 import {
-  BUILD_YOUR_QUEUE, GO_TO_DRAFT_ROOM, PRE_DRAFT_TAG,
-  MEMBERS_TITLE, membersJoinedCaption, membersNeededCaption, INVITE_CODE_LABEL,
-  DRAFT_ORDER_WAITING_TAG, managersProgressCaption,
+  BUILD_YOUR_QUEUE, GO_TO_DRAFT_ROOM, INVITE_CODE_LABEL, draftDateLine,
 } from '@/lib/home/homeCopy';
 import { preDraftBlocks, type PreDraftBlock } from '@/lib/home/calmHome';
 
 // Stockpile — <PreDraftCard> (Phase 3b-2, states 6 — "before the draft" +
-// "waiting for managers"). Rebuilt to match the board's HomePreDraft/
-// OrderWaiting exactly (Design Lead ruling, 2026-09-30, B4) -- three
-// cards (the draft card, a Members card, a note card), not one plain
-// message card. get_draft_order's own fetch lives in usePreDraftData, not
-// here (Design Lead ruling, 2026-09-30) -- this component is render only.
+// "waiting for managers"): the draft card and the Members card (Design Lead
+// ruling, 2026-09-30, B4). get_draft_order's own fetch lives in usePreDraftData,
+// not here -- this component is render only.
 //
 // 3c-2, draft auto-start: the draft card runs on the SAME hook and rules as
 // the League tab's lobby (useDraftAutoStart, lib/game/autoStart homeView), so
@@ -59,14 +55,15 @@ import { preDraftBlocks, type PreDraftBlock } from '@/lib/home/calmHome';
 // (board ReconfirmHome: on top of the draft card), and postponed for everyone.
 // Home never asks the server to start (the lobby does; the server does anyway).
 //
-// A calm Home (2026-10-12): two cards, not three. The countdown leads (score.xl, the
-// screen's one big number), then the date (callout 700); the "Pre-draft" chip went
-// ("Postponed" stays); the order line has no dot; the no-buying line is a centred
-// caption under the button, inside the draft card (lib/home/calmHome preDraftBlocks).
+// Home without the small lines (Giorgio, 2026-12-12; boards #call-lean-home-more and
+// -last): the countdown (score.xl, the screen's one big number), "Draft {date}" and the
+// button. No tag, no order box, no pick number. Members has no header: a crest per
+// manager, a dashed circle per open seat, "4 needed to draft" only while short, and the
+// invite code only beside Share. VoiceOver keeps what the screen drops.
 //
-// Game Night (§9C, W4): rimmed cards; the countdown in `score.xl` (the one big number);
-// the managers' progress and your avatar in YOUR fill (`you`), the others on `inset`; the
-// invite code on a `sunken` well; the one primary is the accent pill (sp Button).
+// Game Night (§9C, W4): rimmed cards; your crest in YOUR fill (`you`) with your name in
+// `youText`, the others on `inset`; the invite code on a `sunken` well; the one primary is
+// the accent pill (sp Button).
 
 export interface PreDraftCardProps {
   leagueId: string;
@@ -114,17 +111,6 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     }
   }
 
-  // S9 (Design Lead, 2026-09-30): while WAITING, the caption above is
-  // about reaching the draft-order threshold ("3 joined · 4 needed to
-  // draft"), not filling the whole roster -- the dashed avatar's own "+N"
-  // must track the SAME milestone (minMembers), or it contradicts the
-  // caption right next to it ("+3" toward an 8-seat league that hasn't
-  // even started counting down yet, instead of "+1" until the order sets).
-  // Once the order IS set, "+N" goes back to counting toward the full
-  // roster (numParticipants) -- the board's "6 of 8 joined" case.
-  const overflow = waiting
-    ? Math.max(0, minMembers - members.length)
-    : Math.max(0, numParticipants - members.length);
   // The server's draft time once the status is read; the league row's until then.
   const startsAt = ds.startsAt ?? (phase === null ? draftDate : null);
   const dateLabel = startsAt ? whenLabel(new Date(startsAt).getTime(), zone) : draftDateTimeLabel(null, zone);
@@ -148,37 +134,42 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
   const setsTime = homeSetsDraftTime(!!view?.noDate, ds.isCommissioner, repliesPending);
   const [picking, setPicking] = useState(false);
 
+  // A seat can be taken exactly while a code can be shared (before the draft room opens).
+  const membersPlan = preDraftMembersPlan({ loading, waiting: !!waiting, joined: waiting ? memberCount : members.length, minMembers, capacity: numParticipants, seatOpenable: shareShown });
+  const codeRow = preDraftCodeRow(slot, shareShown);
+  const noDateShown = !!view?.noDate && homeNoDateBlock(true, repliesPending);
+
   const blocks = preDraftBlocks({
     memberPostponed: !!view?.memberPostponed,
-    noDate: !!view?.noDate,
-    date: !!dateLabel,
-    roomOpenTag: !!countdown && view?.countdown === 'room_open',
+    // With "Set draft time" right there, the button says there is no time yet.
+    noDate: noDateShown && (!setsTime || !!waiting),
     countdown: !!clock,
+    date: !!dateLabel,
     starting: !!countdown?.starting,
-    pick: !!pick,
-    waiting: !loading && !!waiting,
     buttons: !waiting,
   });
+  // A button that is all the card holds is drawn alone, like "Run it back".
+  const loneButton = blocks.length === 1 && blocks[0] === 'buttons' && !setsTime;
+  // What VoiceOver still hears where the screen dropped a line.
+  const spokenClock = countdown ? [`${countdown.tag} ${clock}`, pick].filter(Boolean).join('. ') : undefined;
 
   function renderBlock(b: PreDraftBlock): ReactNode {
     switch (b) {
-      case 'postponedTitle':
-        return <Text variant="title">{memberPostponedCopy(commissionerName).title}</Text>;
+      case 'postponedTitle': {
+        const c = memberPostponedCopy(commissionerName);
+        return <Text variant="title" accessibilityLabel={`${c.tag}. ${c.title}`}>{c.tag}</Text>;
+      }
       case 'noDate':
-        // Rule 12 (the sweep, row 6): the commissioner's card is the title and "Set draft time" (the button says it); a member's line names
-        // who sets it. GS-11: no draft block while a renewal's replies are pending (the counts card says why).
-        return homeNoDateBlock(true, repliesPending) ? (
-          <View style={styles.stack}>
-            <Text variant="title">{NO_DATE_TITLE}</Text>
-            {setsTime ? null : <Text variant="callout" tone="secondary" subOf="title">{noDateCopy(ds.isCommissioner, commissionerName)}</Text>}
-          </View>
-        ) : null;
-      case 'roomOpenTag':
-        return <Text variant="tag" style={{ color: colors.liveText }}>{countdown!.tag}</Text>;
+        // A member keeps the headline alone; VoiceOver still hears who sets it.
+        return (
+          <Text variant="title" accessibilityLabel={`${NO_DATE_TITLE}. ${noDateCopy(ds.isCommissioner, commissionerName)}`}>
+            {NO_DATE_TITLE}
+          </Text>
+        );
       case 'countdown':
-        return <Text variant="score.xl" style={styles.countdown}>{clock}</Text>;
+        return <Text variant="score.xl" style={styles.countdown} accessibilityLabel={spokenClock}>{clock}</Text>;
       case 'date':
-        return <Text variant="callout" style={styles.bold}>{keepTime(dateLabel!)}</Text>;
+        return <Text variant="callout" subOf="headline" style={styles.bold}>{keepTime(draftDateLine(dateLabel!))}</Text>;
       case 'starting':
         return (
           <View style={styles.starting}>
@@ -186,27 +177,9 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
             <Text variant="callout" style={styles.bold}>{countdown!.starting}</Text>
           </View>
         );
-      case 'pick':
-        return <Text variant="callout" style={[styles.bold, { color: colors.youText }]}>{pick}</Text>;
-      case 'waiting':
-        return (
-          <View style={[styles.orderWaiting, { backgroundColor: colors.inset }]}>
-            <Text variant="tag" style={{ color: colors.liveText }}>
-              {DRAFT_ORDER_WAITING_TAG}
-            </Text>
-            <View style={styles.progressRow} accessibilityLabel={`${memberCount} of ${minMembers} managers`}>
-              {Array.from({ length: minMembers }, (_, i) => (
-                <View key={i} style={[styles.progressSeg, { backgroundColor: i < memberCount ? colors.you : colors.track }]} />
-              ))}
-            </View>
-            <Text variant="caption" style={styles.progressCaption}>
-              {managersProgressCaption(memberCount, minMembers)}
-            </Text>
-          </View>
-        );
       case 'buttons':
         return setsTime ? (
-          <View style={styles.stack}>
+          <View style={[styles.stack, styles.primary]}>
             <Button label={SET_DRAFT_TIME} onPress={() => setPicking(true)} variant="primary" status={auto.fixes.busy ? 'loading' : 'idle'} />
             <Button label={BUILD_YOUR_QUEUE} onPress={() => router.push('/(tabs)/league')} variant="secondary" />
             {auto.fixes.fixError ? (
@@ -214,7 +187,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
             ) : null}
           </View>
         ) : (
-          <View style={styles.primary}>
+          <View style={loneButton ? null : styles.primary}>
             <Button label={roomOpen ? GO_TO_DRAFT_ROOM : BUILD_YOUR_QUEUE} onPress={() => router.push('/(tabs)/league')} variant="primary" />
           </View>
         );
@@ -225,6 +198,7 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
     <>
       {view?.blockers ? (
         <AutoStartBlockers
+          lean
           auto={auto}
           phase={view.blockers}
           playoffTeams={activeLeague?.playoff_teams ?? null}
@@ -232,24 +206,19 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
       ) : null}
 
       {/* Unknown status paints no draft card (never the plain one first); postponed (commissioner) is the blockers card. */}
-      {homeShowsDraftCard(view, ds.status === 'error') ? (
+      {homeShowsDraftCard(view, ds.status === 'error') && blocks.length > 0 ? (
+      <>
+      {loneButton ? renderBlock('buttons') : (
       <Card style={styles.card}>
-        <View style={styles.header}>
-          <Text variant="tag" style={{ color: colors.liveText }}>
-            {view?.memberPostponed ? memberPostponedCopy(commissionerName).tag : PRE_DRAFT_TAG}
-          </Text>
-        </View>
         {blocks.map((b) => <View key={b}>{renderBlock(b)}</View>)}
       </Card>
+      )}
+      </>
       ) : null}
 
       <Card style={styles.card}>
-        <View style={styles.sectionHeader}>
-          <Text variant="headline">{MEMBERS_TITLE}</Text>
-          <Text variant="caption" tone="secondary" subOf="headline">
-            {waiting ? membersNeededCaption(memberCount, minMembers) : membersJoinedCaption(members.length, numParticipants)}
-          </Text>
-        </View>
+        {/* The card's spoken name. A sliver over the top padding: nothing is drawn and nothing moves. */}
+        <View accessible accessibilityRole="header" accessibilityLabel={membersPlan.spoken} style={styles.spokenTitle} />
         <View style={styles.membersRow}>
           {/* S-3: you are marked by your own id and placed first, never "whoever the server listed first". */}
           {membersYouFirst(members, user?.id).map(({ member: m, isYou }) => (
@@ -257,37 +226,42 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
             // Crests (2026-11-25, "B, with names"): the crest, and the manager's first name under it, yours first and in your colour.
             <View key={m.userId} style={[styles.memberCell, { width: memberLabelWidth(fontScale) }]}>
               <Avatar name={m.displayName} crest={m.crestId} size={AVATAR} tone={isYou ? 'you' : 'neutral'} />
-              <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={MEMBER_LABEL_MAX_SCALE} color={isYou ? colors.you : colors.text2} style={isYou ? styles.memberNameYou : styles.memberName}>
+              <Text variant="caption" numberOfLines={1} maxFontSizeMultiplier={MEMBER_LABEL_MAX_SCALE} color={isYou ? colors.youText : colors.text2} style={isYou ? styles.memberNameYou : styles.memberName}>
                 {memberFirstName(m.displayName)}
               </Text>
             </View>
           ))}
-          {overflow > 0 ? (
-            <View style={[styles.plusDisc, { borderColor: colors.borderStrong }]}>
-              <Text variant="callout" tone="secondary" maxFontSizeMultiplier={PLUS_MAX_SCALE}>
-                +{overflow}
-              </Text>
+          {Array.from({ length: membersPlan.openSeats }, (_, i) => (
+            <View key={`seat-${i}`} style={[styles.memberCell, { width: memberLabelWidth(fontScale) }]}>
+              <View style={[styles.openSeat, { borderColor: colors.borderStrong }]} />
             </View>
-          ) : null}
+          ))}
         </View>
-        <View style={[styles.codeRow, { backgroundColor: colors.sunken }]}>
-          <View style={styles.codeTexts}>
-            <Text variant="caption" tone="secondary">
-              {INVITE_CODE_LABEL}
-            </Text>
-            {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
-            {inviteCode ? <InviteCodeText variant="callout" style={styles.code} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} /> : null}
+        {membersPlan.line ? (
+          <Text variant="callout" subOf="headline" style={styles.bold} accessibilityLabel={membersPlan.spokenLine ?? undefined}>{membersPlan.line}</Text>
+        ) : null}
+        {codeRow.row ? (
+          <View style={[styles.codeRow, { backgroundColor: colors.sunken }]}>
+            <View style={styles.codeTexts}>
+              {codeRow.label ? (
+                <Text variant="caption" tone="secondary">
+                  {INVITE_CODE_LABEL}
+                </Text>
+              ) : null}
+              {/* One token, one line (Design Lead, 2026-11-01): never a lone "d" on its own line. */}
+              {inviteCode ? <InviteCodeText variant="callout" subOf="headline" style={styles.code} accessibilityLabel={`${INVITE_CODE_LABEL} ${inviteCode}`} code={inviteCode} /> : invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" subOf="headline" letterSpacing={2} /> : null}
+            </View>
+            {slot === 'try_again' ? (
+              <View style={styles.codeShare}>
+                <Button label="Try again" onPress={invite.retry} variant="secondary" size="sm" />
+              </View>
+            ) : (
+              <View style={styles.codeShare}>
+                <Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />
+              </View>
+            )}
           </View>
-          {slot === 'try_again' ? (
-            <View style={styles.codeShare}>
-              <Button label="Try again" onPress={invite.retry} variant="secondary" size="sm" />
-            </View>
-          ) : slot === 'share' || slot === 'share_disabled' ? (
-            <View style={styles.codeShare}>
-              <Button label="Share" onPress={onShare} variant="secondary" size="sm" disabled={!inviteCode} />
-            </View>
-          ) : null}
-        </View>
+        ) : null}
       </Card>
 
       <DraftDateSheet
@@ -302,8 +276,6 @@ export function PreDraftCard({ leagueId, draftDate, numParticipants, repliesPend
 }
 
 const AVATAR = 36;
-/** The "+N" disc's text takes the chips' own ceiling (type.tag.maxScale, as PhaseChip does). */
-export const PLUS_MAX_SCALE = typeScale.tag.maxScale;
 
 const styles = StyleSheet.create({
   card: {
@@ -314,14 +286,9 @@ const styles = StyleSheet.create({
   stack: {
     gap: space[3],
   },
-  // The board's button sits a little apart from the lines above it.
+  // 16 from the headline to the button, as on every Home card (the card's own gap is 8).
   primary: {
-    marginTop: space[2],
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    marginTop: space[5] - space[3],
   },
   countdown: {
     fontVariant: ['tabular-nums'],
@@ -334,32 +301,12 @@ const styles = StyleSheet.create({
   bold: {
     fontWeight: '700',
   },
-  orderWaiting: {
-    padding: space[4],
-    borderRadius: radius.md,
-    gap: space[2],
-  },
-  progressRow: {
-    flexDirection: 'row',
-    gap: space[1],
-  },
-  progressSeg: {
-    flex: 1,
-    height: 6,
-    borderRadius: 3,
-  },
-  progressCaption: {
-    fontVariant: ['tabular-nums'],
-  },
-  // The label and its value share a line while they fit; when they don't (accessibility sizes) the value drops under the label, to the
-  // left (a wrapped item on its own line starts at the left under space-between), instead of running past the card's edge.
-  sectionHeader: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    columnGap: space[3],
-    rowGap: space[1],
+  spokenTitle: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: space[6],
   },
   membersRow: {
     flexDirection: 'row',
@@ -374,16 +321,10 @@ const styles = StyleSheet.create({
   },
   memberName: { fontWeight: '600', maxWidth: '100%' },
   memberNameYou: { fontWeight: '800', maxWidth: '100%' },
-  // The "+N" disc never clips its text: its text takes the chips' cap (PLUS_MAX_SCALE) and the disc is a MINIMUM size, so at the sizes where
-  // "+2" fits in 36pt it is the same 36pt dashed circle as before, and where it does not the disc grows (into a pill) around it.
-  plusDisc: {
-    minWidth: AVATAR,
-    minHeight: AVATAR,
+  openSeat: {
+    width: AVATAR,
+    height: AVATAR,
     borderRadius: AVATAR / 2,
-    paddingHorizontal: space[1],
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'transparent',
     borderWidth: 1.5,
     borderStyle: 'dashed',
   },
@@ -397,6 +338,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     paddingHorizontal: space[4],
     paddingVertical: space[3],
+    // 16 under the crests (the card's own gap is 8).
+    marginTop: space[5] - space[3],
   },
   // maxWidth: the code never runs past the row, so it fits itself to one line (InviteCodeText).
   codeTexts: {

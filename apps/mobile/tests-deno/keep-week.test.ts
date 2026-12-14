@@ -10,7 +10,7 @@
  */
 import { assert, assertEquals, assertNotEquals } from 'jsr:@std/assert';
 import { NBSP, keepWeek } from '../lib/game/keepDots.ts';
-import { nextWeekStartsLabel, scoredResultLine, standingsThroughWeekCaption } from '../lib/home/homeCopy.ts';
+import { nextWeekStartsLabel, scoredResultLine } from '../lib/home/homeCopy.ts';
 import { SEE_WEEK_ONE_MATCHUP, SEE_WEEK_ONE_MATCHUPS, weekOneLine } from '../lib/game/draftComplete.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -64,8 +64,8 @@ Deno.test('the simulator sees the original bug: "Through Week 10" splits at a pl
 
 Deno.test('every Week N string the app draws in wrapping text never splits "Week" from its number', () => {
   const surfaces = [
-    standingsThroughWeekCaption(10),
-    standingsThroughWeekCaption(14),
+    'Through Week 10',
+    'Through Week 14',
     scoredResultLine('W', 6),
     scoredResultLine('L', 6, 'Roberto B.'),
     scoredResultLine('T', 6),
@@ -84,18 +84,14 @@ Deno.test('every Week N string the app draws in wrapping text never splits "Week
 });
 
 Deno.test('the copy itself is unchanged: the plain strings still carry a plain space (VoiceOver, web)', () => {
-  assertEquals(standingsThroughWeekCaption(10), 'Through Week 10');
-  assertNotEquals(keepWeek(standingsThroughWeekCaption(10)), standingsThroughWeekCaption(10));
+  assertEquals(scoredResultLine('W', 6), 'You win Week 6');
+  assertNotEquals(keepWeek(scoredResultLine('W', 6)), scoredResultLine('W', 6));
 });
 
-// Where it is applied: every visible Week N that can wrap. The one-line labels (PhaseChip, the league switcher's pill,
-// League's "Through Week N" column head) have numberOfLines={1} and cannot break, so they are not listed (a no-break
+// Where it is applied: every visible Week N that can wrap. The one-line labels (PhaseChip, the league switcher's pill) have numberOfLines={1} and cannot break, so they are not listed (a no-break
 // space there only moved the last digit by a fraction of a pixel: 329 px at AX5).
 const RENDER_SITES: Record<string, RegExp[]> = {
-  'components/home/StandingsCard.tsx': [/\{keepWeek\(standingsThroughWeekCaption\(throughWeek\)\)\}/],
-  'components/home/ThisWeekCard.tsx': [/resultLine != null \? keepWeek\(resultLine\)/, /\{keepTime\(keepWeek\(rightLabel\)\)\}/],
   'components/game/DraftComplete.tsx': [/finished \? keepTime\(keepWeek\(weekLine\)\)/, /label=\{keepWeek\(bye \? SEE_WEEK_ONE_MATCHUPS : SEE_WEEK_ONE_MATCHUP\)\}/],
-  'components/home/SeasonCompleteCard.tsx': [/\{keepWeek\(bestWeekLine\(result\.best_week_number\)\)\} · /],
   'components/game/BracketView.tsx': [/keepWeek\(`\$\{round\.label\} · playoff week \$\{round\.round\}`\)/],
 };
 
@@ -108,13 +104,3 @@ for (const [path, patterns] of Object.entries(RENDER_SITES)) {
   });
 }
 
-Deno.test('Home Standings header: VoiceOver still reads the plain caption', () => {
-  const src = SOURCES['components/home/StandingsCard.tsx'];
-  assert(/accessibilityLabel=\{throughWeekShown\(throughWeek\) \? `\$\{STANDINGS_CARD_TITLE\}, \$\{standingsThroughWeekCaption\(throughWeek\)\}`/.test(src));
-});
-
-Deno.test('League\'s column head is one line (numberOfLines={1}), so it is left alone: no keepWeek, no pixel change', () => {
-  const src = SOURCES['components/game/StandingsTable.tsx'];
-  assert(/numberOfLines=\{1\}[^>]*style=\{styles\.headLabel\}>\{throughLabel \?\? ''\}<\/Text>/.test(src));
-  assert(!/keepWeek/.test(src));
-});

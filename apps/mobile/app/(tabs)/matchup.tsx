@@ -5,16 +5,18 @@ import { matchupSegmentFromParam } from '@/lib/game/draftComplete';
 import { View, StyleSheet } from 'react-native';
 import { Icon } from '@/components/sp/Icon';
 
-import { space } from '@/constants/tokens';
+import { radius, space } from '@/constants/tokens';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Text } from '@/components/sp/Text';
 import { PhasePlaceholder } from '@/components/shell/PhasePlaceholder';
+import { Card } from '@/components/sp/Card';
 import { LeagueListGate } from '@/components/shell/NoLeagueState';
 import { ShellHeader } from '@/components/shell/ShellHeader';
 import { BarsRefresh } from '@/components/shell/BarsRefresh';
 import { useStockSheet } from '@/components/money/MoneyHost';
 import { useReportedGates, useWalkthrough } from '@/lib/game/useWalkthrough';
 import { Scoreboard } from '@/components/sp/gn';
+import { ScoreboardFootLine } from '@/components/sp/gn/Scoreboard';
 import { scoreboardNoStocks, scoreboardTotalSides } from '@/components/sp/gn/Scoreboard';
 import { gamesTotalsGroup } from '@/components/sp/logic/scoreboardFit';
 import { type ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
@@ -33,7 +35,6 @@ import { useFinalLineups, type FinalLineupsState } from '@/lib/game/useFinalLine
 import type { AllMatchupRow } from '@/lib/game/allMatchups';
 import { allMatchupsPane, type AllMatchupsStatus } from '@/lib/game/allMatchupsState';
 import { SegmentedControl } from '@/components/sp/SegmentedControl';
-import { FinalBanner } from '@/components/game/FinalBanner';
 import { buildFinalBanner } from '@/lib/game/finalBanner';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { matchupWeekLine } from '@/lib/game/weekLine';
@@ -45,25 +46,26 @@ import { LoadFailure } from '@/components/money/LoadFailure';
 import { PriceNotice } from '@/components/game/PriceNotice';
 import { missingPriceSymbols, priceNoticeText } from '@/lib/game/priceNotice';
 import { knownWithoutWeeks } from '@/lib/game/leagueWeeks';
-import { preSeasonStartsLabel, byeToRoundLabel, eliminatedLabel, playoffPendingLine } from '@/lib/home/homeCopy';
+import { preSeasonStartsLabel, weekOpensTime, byeToRoundLabel, eliminatedLabel, playoffPendingLine, MISSED_PLAYOFFS_MESSAGE, TO_BE_DECIDED } from '@/lib/home/homeCopy';
 import { useAuth } from '@/lib/useAuth';
 import type { HomeRawInputs } from '@/lib/home/useHomeLeague';
 import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { BYE_HALF } from '@/lib/game/matchupRosterView';
 import { useRosterData, type RosterData } from '@/lib/game/useRosterData';
-import { keepTime } from '@/lib/game/keepDots';
+import { keepLastPair, keepTime } from '@/lib/game/keepDots';
 import { useDeviceTimeZone } from '@/lib/time/useDeviceTimeZone';
 import { ROW_TEXT_CAP } from '@/components/game/ScheduleList';
 
 // Matchup (W4, Game Night). Giorgio, 2026-10-12: "a fantasy-football matchup, nothing
-// else" — the Scoreboard (names, avatars, the two totals, "{leader} leads by $X"; YOUR half
-// shaded, never the leader's), then the mirrored roster: your stocks left, theirs right,
-// best first by week gain (slotted leagues grouped under their slot, best first within),
-// the centre column empty, no row lit for its winner, no race chart. The ORDER reads each
-// stock's gain at the last market close and holds through the next day (matchupRoster.ts);
-// the numbers on the rows are live and sum to the score. Tapping any stock, yours or
-// theirs, opens its player card as a sheet. FINAL: the FinalBanner over the same rows, from
-// the posted week's own per-stock rows (shown only when they reconcile to the cent).
+// else" — the Scoreboard (names, avatars, the two totals; YOUR half shaded, never the
+// leader's), then the mirrored roster: your stocks left, theirs right, best first by week
+// gain (slotted leagues grouped under their slot, best first within), the centre column
+// empty, no row lit for its winner, no race chart. The ORDER reads each stock's gain at the
+// last market close and holds through the next day (matchupRoster.ts); the numbers on the
+// rows are live and sum to the score. Tapping any stock, yours or theirs, opens its player
+// card as a sheet. FINAL: a W / L / T badge by each name, over the posted week's own
+// per-stock rows (shown only when they reconcile to the cent). No small lines (Giorgio,
+// 2026-12-12): every state with a week to show is that one card.
 export default function MatchupTab() {
   // Onboarding W4: no leagues is the one shared state on every tab (it was a blank tab here).
   return (
@@ -205,7 +207,7 @@ function AllMatchupsList({ state, myUserId }: { state: { status: AllMatchupsStat
         // nameless opponent or a "leads by" (b: null — allMatchups' bye row).
         <ByeGame key={`${r.a.userId}-${i}`} name={r.a.name} crestId={r.a.crestId} mine={r.a.userId === myUserId} />
       ) : (
-        // Your game shades your half (you're side a, allMatchups puts you first); every
+        // Your game shades your half (you're side a, buildAllMatchups makes you `a` in your own game); every
         // other game is two plain halves — there's no "you" to shade.
         <Scoreboard
           key={`${r.a.userId}-${i}`}
@@ -229,7 +231,7 @@ interface BodyProps {
   phase: import('@/lib/home/homePhase').PhaseResult | null;
   onRefresh: () => Promise<void>;
   raw: HomeRawInputs | null;
-  /** The one-time reveal: the banner mounts only once it is decided (useRevealOnce). */
+  /** The one-time reveal: the badges wait until it is decided (useRevealOnce). */
   reveal: RevealState;
   finalLines: FinalLineupsState;
   roster: RosterData;
@@ -254,7 +256,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
   // DEV capture only (captureScript): the same handlers the header's two halves run.
   useCaptureAction('opp', () => { if (derived?.live.opp) openTeam(derived.live.opp.userId, derived.live.opp.name, false)?.onPress(); });
   useCaptureAction('me', () => { if (user && derived) openTeam(user.id, derived.live.me.name, true)?.onPress(); });
-  const zone = useDeviceTimeZone(); // "Season starts Mon 6:30 AM PT": the phone's zone (plan 2026-11-10-local-time-zone)
+  const zone = useDeviceTimeZone(); // "Mon 6:30 AM PT": the phone's zone (plan 2026-11-10-local-time-zone)
   if (status === 'error') {
     return (
       <PhasePlaceholder title="Matchup" icon={() => <Icon name="alert" size="title" tone="text2" />} heading="Couldn't load this matchup" message="Pull down to try again." embedded />
@@ -271,28 +273,29 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
   const notice = view.kind === 'scoreboard' || view.kind === 'bye' ? priceNoticeText(missing) : null;
 
   if (view.kind === 'not_started') {
-    return <PhasePlaceholder title="Matchup" icon={() => <Icon name="trophy" size="title" tone="text2" />} heading="Not started yet" message="Your matchups start when the draft is done." embedded />;
+    return <PhasePlaceholder title="Matchup" icon={() => <Icon name="trophy" size="title" tone="text2" />} heading={keepLastPair("Your matchups start when the draft is done.")} embedded />;
   }
 
   if (view.kind === 'pre_season') {
-    // Before the season: the pairing with both totals at $0.00, and when it starts.
+    // Before the season: the two teams, no scores, and the week's opening in the card's foot, as on Home.
+    const startsAt = phase && phase.kind === 'pre_season' ? phase.seasonStartsAt : null;
+    const opens = weekOpensTime(startsAt, zone);
     return (
-      <View style={styles.stack}>
-        <Scoreboard
-          you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
-          opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: 0 }}
-          showLine={false}
-          openYou={openTeam(user.id, youName, true)}
-          openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
-        />
-        <Text variant="callout" tone="secondary" style={styles.center}>{keepTime(preSeasonStartsLabel(phase && phase.kind === 'pre_season' ? phase.seasonStartsAt : null, zone))}</Text>
-      </View>
+      <Scoreboard
+        you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
+        opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: 0 }}
+        blank="empty"
+        foot={opens ? <ScoreboardFootLine>{keepTime(opens)}</ScoreboardFootLine> : undefined}
+        spoken={preSeasonStartsLabel(startsAt, zone)}
+        openYou={openTeam(user.id, youName, true)}
+        openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
+      />
     );
   }
 
   if (view.kind === 'bye') {
-    // A bye (#call-mx-bye, B): your half as usual, "Bye week" in theirs, the app's bye line,
-    // then your stocks in one column under the same order rules.
+    // A bye (#call-mx-bye, B): your half as usual, "Bye week" in theirs, then your stocks in one column under the same
+    // order rules.
     return (
       <View style={styles.stack}>
         {notice ? <PriceNotice text={notice} symbols={missing} /> : null}
@@ -316,34 +319,66 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
     );
   }
 
-  if (view.kind === 'playoff_bye' || view.kind === 'playoff_pending' || view.kind === 'eliminated' || view.kind === 'missed_playoffs') {
-    const line =
-      view.kind === 'playoff_bye' ? byeToRoundLabel(view.round)
-      : view.kind === 'playoff_pending' ? playoffPendingLine(view.round)
-      : view.kind === 'eliminated' ? eliminatedLabel(view.round)
-      : "You didn't make the playoffs.";
-    return <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_CAP}>{line}</Text>;
+  if (view.kind === 'playoff_bye') {
+    return (
+      <Scoreboard
+        you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
+        opponent={null}
+        bye={{ label: BYE_HALF, line: byeToRoundLabel(view.round) }}
+        blank="empty"
+        spoken={byeToRoundLabel(view.round)}
+        openYou={openTeam(user.id, youName, true)}
+      />
+    );
+  }
+
+  if (view.kind === 'playoff_pending') {
+    return (
+      <Scoreboard
+        you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
+        opponent={null}
+        tbd={TO_BE_DECIDED}
+        spoken={playoffPendingLine(view.round)}
+        openYou={openTeam(user.id, youName, true)}
+      />
+    );
+  }
+
+  // No game and none coming: one headline in a card, Home's words (the tab is empty without it).
+  if (view.kind === 'eliminated' || view.kind === 'missed_playoffs') {
+    return (
+      <Card style={styles.head}>
+        <Text variant="headline" maxFontSizeMultiplier={ROW_TEXT_CAP}>{view.kind === 'eliminated' ? eliminatedLabel(view.round) : MISSED_PLAYOFFS_MESSAGE}</Text>
+      </Card>
+    );
   }
 
   // After the season: the recap (Giorgio, 2026-11-18, look A). MatchupScreen draws it in place
   // of this body; nothing of the last week's scoreboard remains (unreachable here).
   if (view.kind === 'complete') return null;
 
+  // Scores being counted (or a final not posted yet): the card with grey blocks, "Scoring…" once, no stock rows yet.
   if (view.kind === 'scoring' || (view.kind === 'final' && final === null)) {
-    return <Text variant="callout" tone="secondary">{COPY.scoringLabel}</Text>;
+    return (
+      <Scoreboard
+        you={{ name: youName, crestId: live.me.crestId, gain: 0 }}
+        opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: 0 }}
+        blank="skeleton"
+        foot={<ScoreboardFootLine>{COPY.scoringLabel}</ScoreboardFootLine>}
+        spoken={COPY.scoringLabel}
+        openYou={openTeam(user.id, youName, true)}
+        openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
+      />
+    );
   }
 
   // FINAL: the finished-week view the recap's week detail draws too (FinishedWeek).
   if (view.kind === 'final' && final) {
     if (!live.opp || !raw || !ledgers?.opp) {
-      // No opponent row (never a bye here: a bye is its own view): the band and the score alone.
+      // No opponent row (never a bye here: a bye is its own view): the score alone.
+      const words = buildFinalBanner({ week, result: final.result, youName, oppName: live.opp?.name ?? '', record: derived.myRecord, isPlayoff: phase?.kind === 'scored' ? phase.isPlayoff : false });
       return (
-        <View style={styles.stack}>
-          {reveal.decided ? (
-            <FinalBanner play={reveal.play} model={buildFinalBanner({ week, result: final.result, youName, oppName: live.opp?.name ?? '', record: derived.myRecord, isPlayoff: phase?.kind === 'scored' ? phase.isPlayoff : false })} />
-          ) : null}
-          <Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: final.me }} opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: final.opp }} final verdict={final.verdict} outcome={outcome} openYou={openTeam(user.id, youName, true)} />
-        </View>
+        <Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: final.me }} opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: final.opp }} final verdict={final.verdict} outcome={outcome} reveal={reveal} spoken={words.a11yLabel} openYou={openTeam(user.id, youName, true)} />
       );
     }
     return (
@@ -368,7 +403,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
   }
 
   // LIVE: each total is the sum of the stocks that HAVE a live price (SideView.total; Giorgio, PR #562), and
-  // the leads-by line is worked out from those totals. A stock with no price is "–" on its row and named in the
+  // who leads (VoiceOver's) is worked out from those totals. A stock with no price is "–" on its row and named in the
   // notice above the card (which replaced the old "counted at cost" caption). A FINAL week never comes here: it
   // is FinishedWeek's, with the server's own gains and verdict, which these priced totals never override.
 
@@ -378,8 +413,6 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
       <Scoreboard
         you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }}
         opponent={{ name: live.opp?.name ?? '', crestId: live.opp?.crestId, gain: live.opp?.total ?? 0 }}
-        // No "{name} leads by $X" under the live card (Giorgio, 2026-12-11); VoiceOver still says who leads, in your half's label.
-        lineSpokenOnly
         openYou={openTeam(user.id, youName, true)}
         openOpponent={live.opp ? openTeam(live.opp.userId, live.opp.name, false) : undefined}
       />
@@ -403,5 +436,5 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
 
 const styles = StyleSheet.create({
   stack: { gap: space[5] },
-  center: { textAlign: 'center' },
+  head: { borderRadius: radius.lg, padding: space[6] },
 });

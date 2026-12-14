@@ -4,7 +4,6 @@ import { View, StyleSheet } from 'react-native';
 import { space } from '@/constants/tokens';
 import { Scoreboard } from '@/components/sp/gn';
 import type { ScoreboardOpen } from '@/components/sp/gn/Scoreboard';
-import { FinalBanner } from '@/components/game/FinalBanner';
 import { RosterRowsSkeleton } from '@/components/game/LoadingSkeletons';
 import { LoadFailure } from '@/components/money/LoadFailure';
 import { MatchupRoster, WithheldRoster, type RosterEnv, type RosterLedger } from '@/components/game/MatchupRoster';
@@ -16,11 +15,11 @@ import type { RosterData } from '@/lib/game/useRosterData';
 import type { RevealState } from '@/lib/game/useRevealOnce';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 
-// A finished week (W4 FINAL): the FinalBanner over the Scoreboard with the posted gains, then
-// the mirrored roster from the posted week's own per-stock rows, shown only when they
-// reconcile to the cent; otherwise the withheld look (#call-mx-withheld, B). The Matchup
-// tab's live 'final' state and the recap's week detail (app/matchup-week) both render THIS
-// component, so a past week reads exactly as it did the Friday it posted.
+// A finished week (W4 FINAL): the Scoreboard with the posted gains and a W / L / T badge beside each name (Giorgio, 2026-12-12:
+// the winner band went; VoiceOver still says its words), then the mirrored roster from the posted week's own per-stock rows,
+// shown only when they reconcile to the cent; otherwise the withheld look (#call-mx-withheld, B). The Matchup tab's live
+// 'final' state and the recap's week detail (app/matchup-week) both render THIS component, so a past week reads exactly as it
+// did the Friday it posted.
 
 export interface FinishedWeekSide {
   userId: string;
@@ -64,9 +63,6 @@ export function FinishedWeek({ week, isPlayoff, result, verdict, outcome, mine, 
   const model = buildFinalBanner({ week, result, youName: left.name, oppName: right.name, record, isPlayoff });
   return (
     <View style={styles.stack}>
-      {/* Mounted only once the reveal is decided: FinalBanner takes its start pose on mount.
-          A game you aren't in never takes your colour: its band is the neutral one. */}
-      {reveal.decided ? <FinalBanner play={reveal.play} model={mine || model.outcome !== 'won' ? model : { ...model, outcome: 'lost' }} /> : null}
       <Scoreboard
         you={{ name: left.name, crestId: left.crestId, gain: left.gain }}
         opponent={{ name: right.name, crestId: right.crestId, gain: right.gain }}
@@ -74,6 +70,8 @@ export function FinishedWeek({ week, isPlayoff, result, verdict, outcome, mine, 
         verdict={verdict}
         outcome={outcome}
         mine={mine}
+        reveal={reveal}
+        spoken={model.a11yLabel}
         openYou={left.open}
         openOpponent={right.open}
       />

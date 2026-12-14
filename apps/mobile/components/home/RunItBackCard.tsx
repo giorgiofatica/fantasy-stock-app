@@ -1,18 +1,15 @@
-/* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
-import { Card } from '@/components/sp/Card';
-import { Text } from '@/components/sp/Text';
 import { Button } from '@/components/sp/Button';
-import { radius, space } from '@/constants/tokens';
 import { supabase } from '@/lib/supabase';
 import { seamRpc } from '@/lib/game/seamCalls';
 import { useLeagueContext } from '@/lib/LeagueContext';
 
-/** R1 (Home, season complete, the commissioner only): the "Run it back?" card under
- * the champion card. Members see the champion card without it. Runs renew_league and
- * moves to the new league's roster. */
+/** R1 (Home, season complete, the commissioner only): "Run it back" under the champion
+ * card, the button alone (Giorgio, 2026-12-12); VoiceOver still says which season.
+ * Members see the champion card without it. Runs renew_league and moves to the new
+ * league's roster. */
 export function RunItBackCard() {
   const { setActiveLeagueId, activeLeagueId, refresh } = useLeagueContext();
   const [busy, setBusy] = useState(false);
@@ -30,20 +27,5 @@ export function RunItBackCard() {
     await refresh();
     router.push('/(tabs)/league');
   };
-  return (
-    <Card style={styles.card}>
-      <Text variant="tag" tone="secondary">Season 2</Text>
-      <Text variant="headline">Run it back?</Text>
-      <View style={styles.action}>
-        <Button label="Run it back" onPress={() => void runItBack()} disabled={busy} />
-      </View>
-    </Card>
-  );
+  return <Button label="Run it back" accessibilityLabel="Season 2. Run it back" onPress={() => void runItBack()} disabled={busy} />;
 }
-
-const styles = StyleSheet.create({
-  // The sp Card has no padding or radius of its own (callers set both); bare, the
-  // text sat flush on the card edge (final sweep S-1, seen in the capture pass).
-  card: { borderRadius: radius.lg, padding: space[5], gap: space[2] },
-  action: { marginTop: space[2] },
-});

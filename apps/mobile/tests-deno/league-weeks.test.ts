@@ -205,8 +205,8 @@ Deno.test('Home hero (RN): both lines drawn only by heroLines; the value alone f
   const hero = strip(SOURCES['components/home/HomeHero.tsx']);
   assert(hero.includes('preSeasonLabel, hasWeeks = true, skipEntrance = false }: HomeHeroProps)'), 'default: weeks (every existing caller unchanged)');
   assert(hero.includes('const lines = heroLines(hasWeeks);'));
-  assert(hero.includes('{lines.meta ? (\n          <Text variant="caption" tone="secondary" style={[styles.metaNum, styles.metaRight]}>'), 'the meta text sits behind lines.meta');
-  assert(hero.includes('{!lines.gainLine ? null : preSeasonLabel != null ? ('), 'both gain lines (pre-season and in season) sit behind lines.gainLine');
+  assert(hero.includes('const meta = !lines.meta\n    ? null'), 'the spoken meta sits behind lines.meta');
+  assert(hero.includes('{!lines.gainLine || preSeasonLabel != null ? null : ('), 'the gain line sits behind lines.gainLine, and there is none before the season');
   assert(hero.includes('const a11yLabel = !lines.gainLine\n    ? `Your team, ${valueText}.`'), 'VoiceOver: no "$0.00" without the gain line');
   const home = strip(SOURCES['app/(tabs)/index.tsx']);
   const tag = home.slice(home.indexOf('<HomeHero'), home.indexOf('/>', home.indexOf('<HomeHero')));

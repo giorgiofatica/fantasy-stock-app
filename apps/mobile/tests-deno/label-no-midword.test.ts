@@ -17,7 +17,6 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { space } from '../constants/tokens/space.ts';
 import { COMMISSIONER_ROW } from '../lib/game/leaveLeague.ts';
 import { LABEL_COLLAPSED_PT, isStacked, labelBreaksMidWord, labelCollapsed, nextBrokeAt } from '../lib/game/labelBreaks.ts';
-import { BEST_WEEK_TILE_TITLE, PLAYOFFS_TILE_TITLE, REGULAR_SEASON_TILE_TITLE, SEASON_GAIN_TILE_TITLE } from '../lib/home/homeCopy.ts';
 import { COPY } from '../lib/money/moneyCopy.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
@@ -349,58 +348,6 @@ Deno.test('the rows that stay as they were: the Steppers stack from the accessib
   // app/join-league.tsx: the preview rows stack at that scale too; below it the label is a Text with the default flexShrink 0
   assert(SOURCES['app/join-league.tsx'].includes('const stackRows = fontScale >= FULL_WIDTH_FONT_SCALE;'));
   assert(!/rowLabel/.test(SOURCES['app/join-league.tsx']), 'the join rows give the label no shrinking style');
-});
-
-// ---------------------------------------------------------------------------------------------------------------
-// The season-complete tiles (Home): a two-across grid whose captions broke at XXXL ("Seaso / n gain")
-// ---------------------------------------------------------------------------------------------------------------
-
-const TILES = 'components/home/SeasonCompleteCard.tsx';
-/** A caption glyph, calibrated on a 17e at XXXL: "Seaso" (5 glyphs) measured 120pt at scale 3.12. */
-const CAPTION_GLYPH = 120 / 5 / 3.12;
-const STACK_AT = Number(/FULL_WIDTH_FONT_SCALE = ([\d.]+)/.exec(SOURCES['components/sp/Button.tsx'])![1]);
-
-/** Home's card is the screen less its gutters (350pt on a 390pt phone) and pads 20pt inside; the inset panel is the rest
- * (measured 310pt on a 17e). */
-const CARD_PAD = 20;
-/** The width one tile gets in the inset panel: two across (basis max(minWidth, 40%)) until `stacked`, then one per row. */
-function tileWidth(card: number, stacked: boolean): number {
-  const container = card - 2 * CARD_PAD;
-  const grid = styleBlock(TILES, 'tilesGrid');
-  const tile = styleBlock(TILES, 'tile');
-  const pad = num(grid.padding);
-  const gap = num(grid.gap);
-  const inner = container - 2 * pad;
-  const basisPct = (v: string | undefined) => (v && v.endsWith('%') ? (Number(v.slice(0, -1)) / 100) * inner : num(v));
-  const base = Math.max(basisPct(tile.flexBasis), num(tile.minWidth));
-  const eff = stacked ? Math.max(basisPct(styleBlock(TILES, 'tileStacked').flexBasis), num(tile.minWidth)) : base;
-  const perLine = Math.max(1, Math.floor((inner + gap) / (eff + gap)));
-  return perLine === 1 ? inner : (inner - gap * (perLine - 1)) / perLine;
-}
-
-Deno.test('the season-complete tiles: two across until the accessibility scale, then one per row; no caption word breaks', () => {
-  const captions = [SEASON_GAIN_TILE_TITLE, BEST_WEEK_TILE_TITLE, REGULAR_SEASON_TILE_TITLE, PLAYOFFS_TILE_TITLE];
-  for (const scale of SCALES) {
-    for (const container of [335, 350, 390]) {
-      const w = tileWidth(container, scale >= STACK_AT);
-      for (const c of captions) {
-        const bad = pieces(c).filter((p) => p.length * CAPTION_GLYPH * scale > w && p.length * CAPTION_GLYPH * scale <= container - 2 * CARD_PAD - 24);
-        assertEquals(bad, [], `"${c}" at x${scale}, card ${container}pt: tile ${Math.round(w)}pt breaks ${bad.join(' / ')}`);
-      }
-    }
-  }
-  // the reported break, reproduced: at XXXL on a 17e card (350pt), two across, "Season" is wider than its half
-  assert(pieces(SEASON_GAIN_TILE_TITLE)[0].length * CAPTION_GLYPH * 3.12 > tileWidth(350, false), 'the old two-across tile breaks "Season"');
-  assert(pieces(SEASON_GAIN_TILE_TITLE)[0].length * CAPTION_GLYPH * 3.12 <= tileWidth(350, true), 'one per row fits it');
-});
-
-Deno.test('SeasonCompleteCard: the tiles stack from FULL_WIDTH_FONT_SCALE (all four use the stacking style)', () => {
-  const src = SOURCES[TILES];
-  assert(src.includes('const { fontScale } = useWindowDimensions();'));
-  assert(src.includes('fontScale >= FULL_WIDTH_FONT_SCALE ? [styles.tile, styles.tileStacked] : styles.tile'));
-  assertEquals(styleBlock(TILES, 'tileStacked').flexBasis, '100%');
-  assertEquals(src.split('<View style={tileStyle}>').length - 1, 4, 'all four tiles');
-  assert(!src.includes('<View style={styles.tile}>'), 'no tile skips the stacking style');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

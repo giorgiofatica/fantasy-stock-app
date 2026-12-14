@@ -143,7 +143,6 @@ export const COPY = {
   // Portfolio (board, verbatim).
   sinceTheDraft: 'since the draft',
   slotsInvested: (n: number, total: number) => `${n} of ${total} slots invested`,
-  perSlotAtDraft: (amount: string) => `${amount} per slot at the draft`,
   holdingsHeading: 'Holdings',
   tradeHistory: 'Trade history',
   // Board pattern, verbatim: "Trading opens Mon 9:30 AM ET."

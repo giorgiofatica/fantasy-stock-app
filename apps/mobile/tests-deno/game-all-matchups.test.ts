@@ -65,3 +65,38 @@ Deno.test('a manager with no name in the standings shows no invented name', () =
   const rows = buildAllMatchups(input({ names: [] }));
   assertEquals(rows[0].a.name, '');
 });
+
+// The schedule decides who is team 1; your own game reads from your side whichever slot you got (Copilot, PR 734).
+const asTeam2 = (winner: string | null, gains: [number | null, number | null]) => ({
+  myUserId: 'paolo',
+  matchups: [{
+    team1_user_id: 'roberto', team2_user_id: 'paolo', team1_gain: gains[0], team2_gain: gains[1], winner_user_id: winner, is_tie: false,
+    is_playoff: false, outcome_reason: 'gain' as const, team1_percent_gain: 3.5, team2_percent_gain: -0.4,
+  }],
+});
+
+Deno.test('you as team 2, a game you won: your side first, and the result reads from it', () => {
+  const [r] = buildAllMatchups(input(asTeam2('paolo', [-38.88, 351.77])));
+  assertEquals([r.a.userId, r.a.name, r.a.gain], ['paolo', 'Paolo M.', 351.77]);
+  assertEquals([r.b!.userId, r.b!.name, r.b!.gain], ['roberto', 'Roberto B.', -38.88]);
+  assertEquals([r.mine, r.verdict], [true, 'me']);
+  assertEquals([r.outcome?.leftPercent, r.outcome?.rightPercent], [-0.4, 3.5]);
+});
+
+Deno.test('you as team 2, a game you lost: your side first with the L, the W on the other', () => {
+  const [r] = buildAllMatchups(input(asTeam2('roberto', [351.77, -38.88])));
+  assertEquals([r.a.userId, r.a.gain, r.b!.userId, r.b!.gain], ['paolo', -38.88, 'roberto', 351.77]);
+  assertEquals(r.verdict, 'opponent');
+});
+
+Deno.test('you as team 2 in a live game: your side first', () => {
+  const [r] = buildAllMatchups(input({ myUserId: 'paolo' }));
+  assertEquals([r.a.userId, r.b!.userId], ['paolo', 'roberto']);
+  assertAlmostEquals(r.a.gain, 40, 1e-9);
+  assertAlmostEquals(r.b!.gain, 100, 1e-9);
+});
+
+Deno.test('a game you are not in keeps the schedule\'s order', () => {
+  const [r] = buildAllMatchups(input({ myUserId: 'atlas' }));
+  assertEquals([r.a.userId, r.b!.userId], ['roberto', 'paolo']);
+});

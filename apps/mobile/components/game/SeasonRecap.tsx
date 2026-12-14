@@ -7,7 +7,7 @@ import { Text } from '@/components/sp/Text';
 import { Scoreboard } from '@/components/sp/gn';
 import { MANAGER_ROW_GAP } from '@/components/sp/gn';
 import { ROW_TEXT_CAP, ScheduleWeekRow } from '@/components/game/ScheduleList';
-import { ByeGame } from '@/components/game/ByeGame';
+import { RecapByeGame } from '@/components/game/ByeGame';
 import { AllMatchupsSkeleton } from '@/components/game/LoadingSkeletons';
 import { TilesSkeleton } from '@/components/league/LeagueStates';
 import { LoadFailure } from '@/components/money/LoadFailure';
@@ -71,10 +71,10 @@ export function SeasonRecap({ segment, state, leagueId }: SeasonRecapProps) {
             <Text variant="tag" tone="secondary" accessibilityRole="header">{w.label}</Text>
             <View style={styles.games}>
               {w.games.map((g, i) => (!g.b ? (
-                <ByeGame key={`${g.a.userId}-${i}`} name={g.a.name} crestId={g.a.crestId} mine={g.mine} />
+                <RecapByeGame key={`${g.a.userId}-${i}`} name={g.a.name} crestId={g.a.crestId} mine={g.mine} />
               ) : !g.final || g.a.gain === null || g.b.gain === null ? (
                 // Never posted (review 4633132087): BOTH sides, as every other game, with the season
-                // tile's dash for each total, no line and no tap. ByeGame stays for a bye alone (b null).
+                // tile's dash for each total, no line and no tap. RecapByeGame stays for a bye alone (b null).
                 // The 0s are never drawn: `unscored` draws the dash and reads no gain. The chevron's
                 // column stays, empty, so its halves line up with the posted games around it.
                 <Scoreboard
@@ -90,6 +90,7 @@ export function SeasonRecap({ segment, state, leagueId }: SeasonRecapProps) {
                 <Scoreboard
                   key={`${g.a.userId}-${i}`}
                   size="compact"
+                  keepsLine
                   mine={g.mine}
                   final
                   verdict={g.verdict}

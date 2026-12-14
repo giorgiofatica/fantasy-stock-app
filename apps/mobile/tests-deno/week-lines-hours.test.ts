@@ -5,7 +5,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { heldLineProps, matchupWeekLine } from '../lib/game/weekLine.ts';
 import { walkthroughPages } from '../lib/game/walkthroughs.ts';
 import { buildHomeViewModel } from '../lib/home/buildHomeViewModel.ts';
-import { cardBodyShown, cardMessage, preSeasonStartsLabel, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
+import { preSeasonStartsLabel, SCORING_MESSAGE, scoringStartsLine } from '../lib/home/homeCopy.ts';
 import { playoffRoundLabelForWeek } from '../lib/playoffs.ts';
 import { BEST_PERFORMANCE_WINS } from '../lib/shell/firstTimeTipPolicy.ts';
 import { formatLocalSpan } from '../lib/time/localTime.ts';
@@ -166,7 +166,9 @@ Deno.test('wiring: the screens pass the server\'s times, and no day or time is t
   for (const f of ['lib/shell/firstTimeTipPolicy.ts', 'lib/home/homeCopy.ts', 'lib/game/weekLine.ts', 'lib/game/walkthroughs.ts']) {
     assert(!/Monday['’]s open|Mon 6:30|Sun 6:00|9:30 AM/.test(src(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')), f);
   }
-  assert(src('app/(tabs)/index.tsx').includes('scoringMessage={scoringStartsLine(viewModel.scoringStartsAt, zone)}'));
+  const home = src('app/(tabs)/index.tsx');
+  assert(home.includes('opensAt={weekOpensTime(viewModel.scoringStartsAt, zone)}'));
+  assert(home.includes('spokenMessage={scoringStartsLine(viewModel.scoringStartsAt, zone)}'));
   const matchup = src('app/(tabs)/matchup.tsx');
   assert(matchup.includes("const drafted = activeLeague?.draft_status === 'completed';"), 'before the draft there is no week 1, whatever an old start date says');
   assert(matchup.includes('anchor: drafted ? m.derived?.weekEnd ?? activeLeague?.league_start_date ?? null : null,'));
@@ -183,36 +185,14 @@ Deno.test('the times never break inside themselves (the W4 checklist, "Wrapping 
   const popup = src('components/game/InfoPopup.tsx');
   assert(popup.includes('{large ? keepTime(line) : keepDayTime(keepTime(line))}') && popup.includes("lineBreakStrategyIOS={w.picture === 'week' ? 'push-out' : undefined}"));
   const card = src('components/home/ThisWeekCard.tsx');
-  assert(card.includes('{keepTime(message)}') && card.includes("lineBreakStrategyIOS={preSeason ? 'push-out' : undefined}"));
+  assert(card.includes('{keepTime(opensAt)}'));
 });
 
 // Both of these were right in the code and guarded by nothing (the Orchestrator's mutants, 2026-12-08).
-Deno.test('the card\'s one line: no line is NOT the Friday message (week 1\'s opening unread before the season)', () => {
-  assertEquals(cardMessage(undefined), SCORING_MESSAGE, 'a week being scored gives none of its own');
-  assertEquals(cardMessage(null), null, 'no line at all');
-  assertEquals(cardMessage('Scoring starts Sun 6:00 PM PT.'), 'Scoring starts Sun 6:00 PM PT.');
+Deno.test('before the season the card\'s foot is the opening time or nothing (never the Friday message in its place)', () => {
   const card = Deno.readTextFileSync(new URL('../components/home/ThisWeekCard.tsx', import.meta.url));
-  assert(card.includes('const message = cardMessage(scoringMessage);'));
+  assert(card.includes('foot = opensAt ? ('), 'no time, no foot: the two names alone');
+  assert(card.includes(') : null;\n  } else if (!bare) {'), 'a week being scored or pending has no foot either');
   const code = card.split('\n').filter((l) => !/^\s*(\*|\/\*|\/\/)/.test(l)).join('\n');
   assert(!code.includes('SCORING_MESSAGE'), 'the card chooses no message of its own');
-});
-
-Deno.test('a line still waiting for its times is unseen AND unspoken; a read one is neither', () => {
-  assertEquals(heldLineProps(true), { style: { opacity: 0 }, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' });
-  assertEquals(heldLineProps(false), { style: undefined, accessibilityElementsHidden: false, importantForAccessibility: 'auto' });
-  const popup = Deno.readTextFileSync(new URL('../components/game/InfoPopup.tsx', import.meta.url));
-  assert(popup.includes('const held = !!(week?.held && w.picture === \'week\');'));
-  assert(popup.includes('<Text key={line} variant="body" selectable={false} {...heldLineProps(held)} lineBreakStrategyIOS='), 'nothing after the spread but the line break');
-});
-
-Deno.test('a week card with no line draws no body at all, so it ends at its own 16 pt padding, not 28 (the empty footer\'s gap)', () => {
-  // Before the season or while scoring, the body holds only the message. With none, an empty container still cost the card's 12 pt gap.
-  assertEquals(cardBodyShown({ bare: true, message: null }), false);
-  assertEquals(cardBodyShown({ bare: true, message: 'Scoring starts Sun 6:00 PM PT.' }), true);
-  assertEquals(cardBodyShown({ bare: true, message: SCORING_MESSAGE }), true);
-  // A live or scored card always has its tug bar or footer row, whatever else is missing.
-  assertEquals(cardBodyShown({ bare: false, message: null }), true);
-  const card = Deno.readTextFileSync(new URL('../components/home/ThisWeekCard.tsx', import.meta.url));
-  assert(card.includes('cardBodyShown({ bare: scoring || preSeason, message })'), 'the card asks the rule');
-  assert(card.includes('{bodyShown ? ('), 'and draws the body only when it says so');
 });

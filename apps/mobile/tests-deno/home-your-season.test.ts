@@ -61,26 +61,25 @@ Deno.test('live_closed and scoring: a hollow ring, no label; the market-closed w
   }
 });
 
-Deno.test('scored: the result letter, no score, no "Live"; a tie is a T (the one result list decides)', () => {
+Deno.test('scored: the result letter and your amount, no "Live"; a tie is a T (the one result list decides)', () => {
   const scored: PhaseResult = { kind: 'scored', week: 6, result: 'T', isPlayoff: false, round: null, nextStart: null, ...base };
   for (const r of ['W', 'L', 'T'] as const) {
     const me = tiles(scored, [...played5, row(6, 'gia', 5, 5)], [...results5, res(6, r)], 6)[5];
     assert(me.kind === 'this' && me.middle === 'result' && me.result === r && !me.showLive, r);
-    assert(!('gain' in me), 'this week never carries a score');
+    assertEquals(me.kind === 'this' && me.gain, 10, 'the final week carries your amount');
   }
 });
 
-Deno.test('this week is never a score in ANY state', () => {
+Deno.test('this week carries an amount only once it is final: never while it runs, is being scored or is a bye', () => {
   const states: PhaseResult[] = [
     live,
     { kind: 'scoring', week: 6, isPlayoff: false, round: null, weekEnd: '', ...base },
-    { kind: 'scored', week: 6, result: 'W', isPlayoff: false, round: null, nextStart: null, ...base },
     { kind: 'bye', week: 6, nextStart: null, ...base },
   ];
   for (const phase of states) {
+    // The stored rows already hold gains: only a `scored` phase may put one on this week's tile.
     const me = tiles(phase, [...played5, row(6, phase.kind === 'bye' ? null : 'gia', 99, 3)], [...results5, res(6, phase.kind === 'bye' ? 'BYE' : 'W', 99)], 6)[5];
-    assertEquals(me.kind, 'this', phase.kind);
-    assertEquals('gain' in me, false, phase.kind);
+    assert(me.kind === 'this' && me.gain == null, phase.kind);
   }
 });
 
@@ -247,7 +246,7 @@ Deno.test('tile size: 72 x 76 at Large (54 before the number rule: 8pt of paddin
 });
 
 // ── Taps ────────────────────────────────────────────────────────────────────
-Deno.test('the title opens League on Schedule; this week opens Matchup; every other tile opens Schedule', () => {
+Deno.test('this week opens Matchup; every other tile opens League on Schedule; there is no title row', () => {
   assertEquals(SCHEDULE_HREF, { pathname: '/(tabs)/league', params: { segment: 'schedule' } });
   assertEquals(leagueSegmentFromParam(SCHEDULE_HREF.params.segment), 'schedule', 'League accepts the segment');
   assertEquals(THIS_WEEK_HREF, '/(tabs)/matchup');
@@ -261,7 +260,7 @@ Deno.test('the title opens League on Schedule; this week opens Matchup; every ot
   assertEquals(tileHint(kinds[0]), 'Opens League schedule');
   const src = SOURCES['components/home/YourSeason.tsx'];
   assert(src.includes('onPress={() => router.push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF : SCHEDULE_HREF)}'));
-  assert(src.includes('onPress={() => router.push(SCHEDULE_HREF)}'));
+  assert(!src.includes('YOUR_SEASON_TITLE') && !src.includes('your-season-title') && !src.includes('accessibilityRole="header"'));
 });
 
 // ── VoiceOver ───────────────────────────────────────────────────────────────
@@ -279,17 +278,15 @@ Deno.test('tile labels read their content: week, result and score, bye, this wee
 });
 
 // ── The wiring ──────────────────────────────────────────────────────────────
-Deno.test('the component: keyed by the font scale, a header + button title, a one-line fitted score, the glyph capped at 2.0x', () => {
+Deno.test('the component: keyed by the font scale, a one-line fitted score, the glyph capped at 2.0x', () => {
   const src = SOURCES['components/home/YourSeason.tsx'];
-  assert(src.includes('<View key={fontScaleKey(fontScale)} style={styles.root} testID="your-season">'));
-  assert(src.includes('accessibilityLabel={YOUR_SEASON_TITLE}') && src.includes('accessibilityHint={OPENS_SCHEDULE_HINT}'));
-  assert(src.includes('<View accessibilityRole="header">'));
+  assert(src.includes('<View key={fontScaleKey(fontScale)} testID="your-season">'));
   // The score is FITTED by the number rule (seasonScoreFit: one size for the strip, cents all or none), an explicit size with font
   // scaling off, one line, no shrink-to-fit by iOS and no keepMoney (a single line never breaks).
   const score = src.slice(src.indexOf('variant="score.sm"'), src.indexOf('variant="score.sm"') + 700);
   assert(score.includes('allowFontScaling={false}') && score.includes('numberOfLines={1}') && !score.includes('adjustsFontSizeToFit'));
   assert(score.includes('style={[styles.score, { fontSize: scorePt,'));
-  assert(src.includes('seasonScoreFit(playedGains, fontScale)'));
+  assert(src.includes('seasonScoreFit(stripGains(tiles), fontScale)'));
   assert(src.includes('paddingHorizontal: TILE_PAD,'));
   assert(src.includes('maxFontSizeMultiplier={GLYPH_MAX_SCALE}'));
   assert(!src.includes('keepMoney('));
@@ -298,8 +295,8 @@ Deno.test('the component: keyed by the font scale, a header + button title, a on
   assert(!src.includes('pagingEnabled') && !src.includes('snapTo'));
   // Never persisted.
   assert(!src.includes('AsyncStorage') && !src.includes('SecureStore'));
-  // Min 44pt targets.
-  assert(src.includes('minHeight: 44,'));
+  // Each tile is its own target, 72 x 76 at Large (tile size test above).
+  assert(src.includes('style={[styles.tile, { width, minHeight: tileMinHeight(fontScale), backgroundColor: fill }]}'));
 });
 
 Deno.test('the entrance is the Standings card\'s: staggered FadeInDown, none when Reduce Motion or on a league switch', () => {
@@ -314,8 +311,8 @@ Deno.test('the surfaces: played on surface + the card rim, this week on youTint 
   assert(src.includes("isThis ? { width: 1.5, color: colors.you } : upcoming ? { width: 1, color: colors.line } : { width: RIM_WIDTH, color: colors.rim }"));
   // The ring is the neutral text2, never the live colour (live means live, §9C).
   assert(src.includes("borderWidth: 1.5, borderColor: colors.text2 }} />"));
-  // "Live" only in live_open.
-  assert(src.includes('if (tile.showLive) bottom ='));
+  // The live colour only while the market is open.
+  assert(src.includes('color={tile.showLive ? colors.liveText : colors.text2}'));
 });
 
 Deno.test('the Home screen feeds the strip from the view model\'s tiles, and nothing derives W/L from two gains', () => {
@@ -328,12 +325,14 @@ Deno.test('the Home screen feeds the strip from the view model\'s tiles, and not
   assert(!/\.gain\s*[<>]/.test(pure) && !/Gain\s*[<>]/.test(pure), 'no gain-vs-gain comparison in the tile builder');
 });
 
-Deno.test("the component's this-week branch never draws a score: no money formatter between `case 'this':` and its break", () => {
+Deno.test("the component's this-week branch draws an amount only from the tile's own gain (set by the builder once final)", () => {
   const src = SOURCES['components/home/YourSeason.tsx'];
   const a = src.indexOf("case 'this':");
   const block = src.slice(a, src.indexOf('break;', a));
   assert(a > 0 && block.length > 20);
-  assert(!/formatMoney|keepMoney|\.gain\b/.test(block), 'this week shows a ring, the live dot, a letter or "Bye" and never a score');
+  assert(block.includes('if (tile.gain != null) bottom = score(tile.gain);'));
+  assert(!/formatMoney|keepMoney/.test(block), 'the one amount slot (`score`) is the only formatter');
+  assertEquals((block.match(/score\(/g) ?? []).length, 1);
 });
 
 Deno.test('the row pads its end by the layout\'s trailing, so a whole-tile opening is always reachable', () => {
@@ -343,15 +342,16 @@ Deno.test('the row pads its end by the layout\'s trailing, so a whole-tile openi
   assert(src.includes('contentOffset={{ x: offset, y: 0 }}'));
 });
 
-Deno.test('"Wk N", "Live" and "Bye" are one line that shrinks to fit (a two-digit week never wraps at AX5)', () => {
+Deno.test('"Wk N", the state word and "Bye" are one line that shrinks to fit (a two-digit week never wraps at AX5)', () => {
   const src = SOURCES['components/home/YourSeason.tsx'];
   const fit = 'numberOfLines={1} adjustsFontSizeToFit minimumFontScale={SCORE_MIN_FONT_SCALE}';
   assert(src.includes(`style={styles.weekText} maxFontSizeMultiplier={LABEL_MAX_SCALE} ${fit}>{tileWeekText(tile)}`));
-  assert(src.includes(`style={styles.live} maxFontSizeMultiplier={LABEL_MAX_SCALE} ${fit}>{LIVE_CHIP}`));
-  assertEquals((src.match(new RegExp(`style=\\{styles\\.word\\} maxFontSizeMultiplier=\\{GLYPH_MAX_SCALE\\} ${fit.replace(/[{}]/g, '\\$&')}`, 'g')) ?? []).length, 2); // the two "Bye" words; the unscored dash is one glyph
+  assert(src.includes(`style={styles.state} maxFontSizeMultiplier={LABEL_MAX_SCALE} ${fit}>{state}`));
+  assertEquals((src.match(new RegExp(`style=\\{styles\\.word\\} maxFontSizeMultiplier=\\{GLYPH_MAX_SCALE\\} ${fit.replace(/[{}]/g, '\\$&')}`, 'g')) ?? []).length, 1); // another week's "Bye"; this week's is styles.thisBye; the unscored dash is one glyph
+  assert(src.includes(`style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE} ${fit}>{SEASON_TILE_BYE}`));
 });
 
-Deno.test('inside a tile the label never outranks the value: "Wk N" and "Live" cap at the chip token (1.4x), the glyph and its slot at 2.0x', () => {
+Deno.test('inside a tile the label never outranks the value: "Wk N" and the state word cap at the chip token (1.4x), the glyph and its slot at 2.0x', () => {
   assertEquals(LABEL_MAX_SCALE, typeTokens.tag.maxScale); // the token itself, not a hand-typed number
   assertEquals(LABEL_MAX_SCALE, 1.4);
   assertEquals(GLYPH_MAX_SCALE, 2);
@@ -360,12 +360,13 @@ Deno.test('inside a tile the label never outranks the value: "Wk N" and "Live" c
   assert(pure.includes('export const LABEL_MAX_SCALE = typeTokens.tag.maxScale as number;'));
   assert(!/LABEL_MAX_SCALE = 1\./.test(pure));
   const src = SOURCES['components/home/YourSeason.tsx'];
-  // "Wk N" and the bottom "Live": the label cap.
+  // "Wk N" and the bottom state word: the label cap.
   assert(src.includes('style={styles.weekText} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1}'));
-  assert(src.includes('style={styles.live} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1}'));
+  assert(src.includes('style={styles.state} maxFontSizeMultiplier={LABEL_MAX_SCALE} numberOfLines={1}'));
   // The glyph, and "Bye" / the dash standing in the glyph slot: the glyph cap.
   assert(src.includes('<Text variant="score.lg" color={color} maxFontSizeMultiplier={GLYPH_MAX_SCALE} style={styles.glyph}>'));
-  assertEquals((src.match(/style=\{styles\.word\} maxFontSizeMultiplier=\{GLYPH_MAX_SCALE\}/g) ?? []).length, 3); // Bye x2, the dash
+  assertEquals((src.match(/style=\{styles\.word\} maxFontSizeMultiplier=\{GLYPH_MAX_SCALE\}/g) ?? []).length, 2); // another week's Bye, the dash
+  assert(src.includes('style={styles.thisBye} maxFontSizeMultiplier={GLYPH_MAX_SCALE}'));
   // The upcoming tile's opponent name is a value-slot label: one line, tail-cut, capped like the labels (never above them).
   assert(src.includes('numberOfLines={1} maxFontSizeMultiplier={LABEL_MAX_SCALE} style={styles.name}>'));
   assert(src.slice(src.indexOf('style={styles.name}') - 140, src.indexOf('style={styles.name}')).includes('numberOfLines={1}'));

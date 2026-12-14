@@ -217,7 +217,7 @@ Deno.test('a code that cannot be read shows the usual Try again where the code a
   assert(code('app/create-league.tsx').includes('<Button label="Try again" variant="secondary" size="sm" onPress={invite.retry} />'));
   const card = code('components/game/DraftBlockersCard.tsx');
   assert(card.includes('inviteFailed && onRetryInvite'));
-  assert(card.includes('<Button label="Try again" variant="secondary" size="sm" onPress={onRetryInvite} />'));
+  assert(card.includes('<Button label="Try again" variant="secondary" size={buttonSize} onPress={onRetryInvite} />'));
 });
 
 Deno.test('Share is offered only once there is a code to send, on every surface', () => {
@@ -285,7 +285,7 @@ Deno.test('the code skeleton\'s radius is the small-bar radius the other skeleto
 });
 
 Deno.test('every surface draws the skeleton in the code\'s slot while loading, with the code\'s own variant', () => {
-  assert(code('components/home/PreDraftCard.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" letterSpacing={2} />`));
+  assert(code('components/home/PreDraftCard.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" subOf="headline" letterSpacing={2} />`));
   assert(code('app/league-settings.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="callout" />`));
   assert(code('app/create-league.tsx').includes(`invite.status === 'loading' ? <InviteCodeSkeleton variant="title" letterSpacing={2} />`));
   const card = code('components/game/DraftBlockersCard.tsx');
@@ -295,7 +295,7 @@ Deno.test('every surface draws the skeleton in the code\'s slot while loading, w
   // The component itself uses the shared Skeleton (Dark and Reduce Motion handled there), sized by the pure function.
   const comp = code('components/game/InviteCodeSkeleton.tsx');
   assert(comp.includes("import { Skeleton } from '@/components/Skeleton';"));
-  assert(comp.includes('codeSkeletonSize(variant, fontScale, letterSpacing)'));
+  assert(comp.includes('codeSkeletonSize(variant, fontScale, letterSpacing, subOf)'));
 });
 
 Deno.test('the blockers card keeps its row while loading: label plus skeleton, not an absent row', () => {
@@ -345,9 +345,9 @@ Deno.test('the three surfaces tie the disabled Share to the SAME condition that 
   assert(code('components/home/PreDraftCard.tsx').includes('const slot = shareSlot(invite.status, shareShown);'));
   const card = code('components/game/DraftBlockersCard.tsx');
   const loading = card.slice(card.indexOf('<InviteCodeSkeleton variant="headline" />'));
-  assert(loading.includes('{onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" disabled onPress={onShareInvite} /> : null}'));
+  assert(loading.includes('{onShareInvite ? onTint(<Button label="Share invite code" variant="secondary" size={buttonSize} disabled onPress={onShareInvite} />) : null}'));
   const ready = card.slice(card.indexOf('<InviteCodeText variant="headline"'), card.indexOf('<InviteCodeSkeleton variant="headline" />'));
-  assert(ready.includes('{onShareInvite ? <Button label="Share invite code"'), 'the ready row uses the very same condition');
+  assert(ready.includes('{onShareInvite ? onTint(<Button label="Share invite code"'), 'the ready row uses the very same condition');
   assert(code('components/game/AutoStartBlockers.tsx').includes('onShareInvite={f.shareShown ? f.shareInvite : null}'));
   // A press with no code sends nothing, on every surface.
   assert(code('lib/game/useDraftAutoStart.ts').includes('if (code) void Share.share('));

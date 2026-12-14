@@ -12,11 +12,8 @@ import {
   deleteGroupTopPad,
   DELETE_OPEN_WIDTH,
   isFullSwipe,
-  PEEK_WIDTH,
   rowActions,
   rowNumbers,
-  peekRowIndex,
-  shouldPeek,
   showGrip,
 } from '../lib/claims/claimRow.ts';
 import { createClaimsStore, type ClaimsIo } from '../lib/claims/claimsStore.ts';
@@ -57,36 +54,13 @@ Deno.test('a delete renumbers the rows after it at once; the row leaving keeps i
   assertEquals(n(['A', 'B'], 'Z'), { A: 1, B: 2 }, 'a symbol not in the list changes nothing');
 });
 
-Deno.test('the peek plays once: only on a flag READ as unseen, a swipeable first row, and not under Reduce Motion', () => {
-  assertEquals(shouldPeek(false, 1, false, false), true);
-  assertEquals(shouldPeek(false, 3, false, false), true);
-  assertEquals(shouldPeek(true, 1, false, false), false, 'seen once on this phone: never again');
-  assertEquals(shouldPeek(null, 1, false, false), false, 'the flag not read yet: never play on a guess');
-  assertEquals(shouldPeek(false, 0, false, false), false, 'no claim, no row');
-  assertEquals(shouldPeek(false, 1, true, false), false, 'a locked row does not move');
-  assertEquals(shouldPeek(false, 1, false, true), false, 'Reduce Motion');
-});
-
-Deno.test('the peek goes to the FIRST swipeable row: a locked first claim hands it to the next unlocked one; all locked, none', () => {
-  assertEquals(peekRowIndex([false, false]), 0);
-  assertEquals(peekRowIndex([true, false, false]), 1, 'the first claim is locked: the second peeks');
-  assertEquals(peekRowIndex([true, true]), -1, 'every claim locked: no peek');
-  assertEquals(peekRowIndex([]), -1);
-});
-
-Deno.test('ClaimsList picks the peek row with peekRowIndex over every claim, never claims[0] by position', () => {
-  const src = SOURCES['components/stocks/ClaimsList.tsx'];
-  assert(src.includes('peekRowIndex(claims.map(lockedOf))'), 'the peek row comes from peekRowIndex');
-  assert(!/shouldPeek\([^)]*claims\[0\]/.test(src), 'no hard-coded first row');
-});
-
 Deno.test('a full swipe is past half the row; the red block is exactly as wide as the row has moved, never wider than the row', () => {
   assertEquals(isFullSwipe(-DELETE_OPEN_WIDTH, 343), false);
   assertEquals(isFullSwipe(-171, 343), false);
   assertEquals(isFullSwipe(-172, 343), true);
   assertEquals(isFullSwipe(-400, 0), false, 'unmeasured row: never a delete');
   assertEquals(deleteBlockWidth(0, 0, 343), 0);
-  assertEquals(deleteBlockWidth(-PEEK_WIDTH, 0, 343), PEEK_WIDTH);
+  assertEquals(deleteBlockWidth(-64, 0, 343), 64, 'part way: exactly as far as the row moved');
   assertEquals(deleteBlockWidth(-DELETE_OPEN_WIDTH, 0, 343), DELETE_OPEN_WIDTH);
   assertEquals(deleteBlockWidth(-DELETE_OPEN_WIDTH, 0.5, 343), DELETE_OPEN_WIDTH + 171.5);
   assertEquals(deleteBlockWidth(-DELETE_OPEN_WIDTH, 1, 343), 343, 'slid all the way out: the whole row, no more');
@@ -165,15 +139,13 @@ Deno.test('ClaimsList: no Cancel button, the swipe is gesture-handler\'s Reanima
   assert(!code.includes('CLAIM_COPY.cancel'), 'no Cancel button');
   assert(!code.includes('claim-cancel-'), 'no Cancel button');
   assert(code.includes("from 'react-native-gesture-handler/ReanimatedSwipeable'"), 'the installed library, no new one');
-  for (const rule of ['showGrip(', 'canSwipeDelete(', 'rowActions(', 'rowNumbers(', 'shouldPeek(', 'afterDelete(', 'isFullSwipe(', 'deleteBlockWidth(']) {
+  for (const rule of ['showGrip(', 'canSwipeDelete(', 'rowActions(', 'rowNumbers(', 'afterDelete(', 'isFullSwipe(', 'deleteBlockWidth(']) {
     assert(code.includes(rule), `ClaimsList reads ${rule}`);
   }
   assert(code.includes('CLAIM_COPY.delete'), 'the word is "Delete", from the copy file');
   assertEquals(CLAIM_COPY.delete, 'Delete');
   assert(code.includes("name=\"trash\""), 'the trash mark');
   assert(code.includes('deleteGroupTopPad('), 'the block\'s group is optically centred');
-  assert(code.includes('<DeleteBlock width={peekWidth} rowWidth={rowWidth} />'), 'the one-time peek draws the same block as the swipe: trash mark and "Delete"');
-  assert(!code.includes('word={false}'), 'the peek has no word-less variant');
   // The row stays under the thumb: the swipe's activation distance (which iOS takes off the row's travel) is small and shared with the lift's give-up.
   assert(/SWIPE_TAKES_OVER_PT = 5\b/.test(code), 'a small shared activation distance');
   assert(code.includes('dragOffsetFromLeftEdge={SWIPE_TAKES_OVER_PT}') && code.includes('dragOffsetFromRightEdge={SWIPE_TAKES_OVER_PT}'), 'the swipe activates at that distance');
@@ -192,16 +164,14 @@ Deno.test('ClaimsList: the press-and-hold waits for its hold on iOS (a distance 
 
 import { parseClaimsKnob, resetSeamClaims, seamClaimsRpc, seamPendingClaims } from '../lib/claims/seamClaims.ts';
 
-Deno.test('capture knobs: `one` seeds a single claim, `lockedrow` and `peekreset` are screen switches, and a seam delete renumbers', () => {
+Deno.test('capture knobs: `one` seeds a single claim, `lockedrow` is a screen switch, and a seam delete renumbers', () => {
   resetSeamClaims();
   const symbols = (raw: string) => (seamPendingClaims(parseClaimsKnob(raw)).data as { symbol: string }[]).map((c) => c.symbol);
   assertEquals(symbols('one'), ['AMGN']);
   resetSeamClaims();
   assertEquals(symbols(''), ['AMGN', 'SHOP', 'LOW']);
-  assertEquals(parseClaimsKnob('lockedrow,peekreset').lockedRow, true);
-  assertEquals(parseClaimsKnob('lockedrow,peekreset').peekReset, true);
+  assertEquals(parseClaimsKnob('lockedrow').lockedRow, true);
   assertEquals(parseClaimsKnob('').lockedRow, false);
-  assertEquals(parseClaimsKnob('').peekReset, false);
   assertEquals(parseClaimsKnob('holdslow').holdSlow, true);
   assertEquals(parseClaimsKnob('').holdSlow, false);
   const knob = parseClaimsKnob('');
@@ -213,8 +183,8 @@ Deno.test('capture knobs: `one` seeds a single claim, `lockedrow` and `peekreset
   resetSeamClaims();
 });
 
-Deno.test('ClaimsList reads the lockedrow and peekreset seam knobs only through the seam exports', () => {
+Deno.test('ClaimsList reads the lockedrow seam knob only through the seam export', () => {
   const code = SOURCES['components/stocks/ClaimsList.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
-  assert(code.includes('SEAM_CLAIM_LOCKED_ROW') && code.includes('SEAM_CLAIM_PEEK_RESET'));
+  assert(code.includes('SEAM_CLAIM_LOCKED_ROW'));
   assert(!code.includes('process.env'), 'no env read in the screen');
 });

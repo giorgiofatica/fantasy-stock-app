@@ -120,16 +120,16 @@ Deno.test('F4: "since the draft" is the value minus the draft-day value, and not
   assertEquals(view.gainTone, 'loss');
   assertEquals([view.todayText, view.todayMoneyText, view.todayPctText, view.todayTone], [null, null, null, null]);
   assertEquals(view.rows.map((r) => r.todayText), [null, null]);
-  assertEquals([view.slotsText, view.perSlotText, view.cashText, view.cashValueText, view.buyRowText], [null, null, null, null, null]);
+  assertEquals([view.slotsText, view.cashText, view.cashValueText, view.buyRowText], [null, null, null, null]);
 });
 
 Deno.test('F4: a fixed-notional league loses its facts row ("N of N slots invested") once over', () => {
-  const stake = { stakeMode: 'fixed_notional' as const, notionalPerSlot: 75, numRounds: 2 };
+  // Two held of three slots: live, the open slot is what puts the line there (2026-12-12).
+  const stake = { stakeMode: 'fixed_notional' as const, notionalPerSlot: 75, numRounds: 3 };
   const live = teamPortfolioView(input({ stake, endEt: null }))!;
   const over = teamPortfolioView(input({ stake }))!;
   assert(live.view.slotsText != null, 'the live view has its facts row');
   assertEquals(over.view.slotsText, null);
-  assertEquals(over.view.perSlotText, null);
 });
 
 Deno.test('F4: a live season is unchanged (the quote, today, the buy row)', () => {
@@ -204,7 +204,7 @@ Deno.test('F5 (source): the finished Portfolio has no pills, no facts, no buy ro
   assert(s.includes("{!over && (v.cashValueText || v.slotsText) ? ("), 'no facts block');
   assert(!s.includes('portfolio-buy-a-stock'), 'no Buy a stock (it left Portfolio entirely, 2026-11-18: buying lives on the Stocks tab)');
   assert(s.includes('live={over ? false : marketOpen}'), 'no live dot');
-  assert(s.includes("{over ? 'Value' : 'Value · today'}"), 'the holdings header');
+  assert(s.includes('>Value</Text> : null}') && !s.includes('Value · today'), 'the holdings header is the finished season\'s "Holdings" / "Value"');
   assert(s.includes('{!over && v.todayMoneyText && v.todayPctText ? ('), 'no today line');
   assert(s.includes('<PhaseChip phase="season_complete" label="Final" />'), 'the Final chip');
   assert(!/season_status ===/.test(s), 'no new season_status check: isSeasonOver is the one predicate');
@@ -220,7 +220,7 @@ import { buildPortfolioView } from '../lib/money/portfolioView.ts';
 
 Deno.test('F4: buildPortfolioView finished drops today even when previous closes are passed', () => {
   const v = buildPortfolioView({
-    value: 300, cash: 0, stake: 250, numRounds: 1, perSlotNotional: null, stakeMode: 'budget_cap',
+    value: 300, cash: 0, stake: 250, numRounds: 1, stakeMode: 'budget_cap',
     holdings: [{ symbol: 'NVDA', quantity: 2, costBasis: 200, price: 150, prevClose: 140, name: 'NVIDIA Corp' }],
     finished: { draftValue: 200 },
   });
@@ -234,7 +234,7 @@ Deno.test('F4: buildPortfolioView finished drops today even when previous closes
 Deno.test('F4: buildPortfolioView finished shows no cash, no slots facts and no buy row even when they exist', () => {
   const buyRow = { stakeMode: 'budget_cap' as const, sales: [], budgetLeft: 500, rosterFull: false, openSlotLabels: [] };
   const base = {
-    value: 300, cash: 75, stake: 250, numRounds: 1, perSlotNotional: 250,
+    value: 300, cash: 75, stake: 250, numRounds: 1,
     holdings: [{ symbol: 'NVDA', quantity: 2, costBasis: 200, price: 150, prevClose: 140, name: 'NVIDIA Corp' }], buyRow,
   };
   const live = buildPortfolioView({ ...base, stakeMode: 'budget_cap' });
@@ -248,7 +248,7 @@ Deno.test('F4: buildPortfolioView finished shows no cash, no slots facts and no 
 
 Deno.test('F4: a finished team with no cash keeps the plain "Portfolio value" label', () => {
   const v = buildPortfolioView({
-    value: 300, cash: 0, stake: 250, numRounds: 1, perSlotNotional: null, stakeMode: 'budget_cap',
+    value: 300, cash: 0, stake: 250, numRounds: 1, stakeMode: 'budget_cap',
     holdings: [{ symbol: 'NVDA', quantity: 2, costBasis: 200, price: 150, prevClose: null, name: 'NVIDIA Corp' }],
     finished: { draftValue: 200 },
   });

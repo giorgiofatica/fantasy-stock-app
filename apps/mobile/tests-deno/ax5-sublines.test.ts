@@ -86,14 +86,12 @@ Deno.test('every capped-title + sub-line pair names subOf (or is a listed non-su
   assertEquals(offenders, [], 'a sub-line under a capped title must pass subOf="<title variant>"');
 });
 
-Deno.test('the named screens: Members, the queue, the draft room\'s roster header, the room\'s completion', () => {
-  const pre = code(SOURCES['components/home/PreDraftCard.tsx']);
-  assert(/<Text variant="caption" tone="secondary" subOf="headline">\s*\{waiting \? membersNeededCaption/.test(pre), 'Members: "1 of 4 joined" under the headline');
+Deno.test('the named screens: the queue, the draft room\'s roster header, the room\'s completion', () => {
   const q = code(SOURCES['components/game/QueueEditor.tsx']);
   assert(!q.includes('If you step away'), 'the queue intro is cut (rule 12, the sweep row 2)');
   assert(q.includes('<Text variant="caption" tone="secondary" subOf="tag">{closedLine}'), 'and its closed line');
   const grid = code(SOURCES['components/home/TeamSoFarGrid.tsx']);
-  assert(grid.includes('<Text variant="caption" tone="secondary" subOf="headline">{caption ??'), 'the roster header\'s sub-line under the headline');
+  assert(grid.includes('<Text variant="caption" tone="secondary" subOf="headline">{caption}</Text>'), 'the roster header\'s sub-line under the headline');
   const dc = code(SOURCES['components/game/DraftComplete.tsx']);
   assert(dc.includes('<Text variant="caption" tone="secondary" subOf="headline">{caption}'), 'the completion roster header');
 });
@@ -107,6 +105,6 @@ Deno.test('the draft room\'s roster header wraps instead of running off the card
   assert(/justifyContent: 'space-between'/.test(header), 'a wrapped caption on its own line starts at the left');
   assert(/alignItems: 'center'/.test(header), 'centred as before the wrap, so Large is pixel-identical to the unwrapped header');
   assert(/columnGap: space\[3\]/.test(header) && /rowGap: space\[1\]/.test(header), 'gaps');
-  const jsx = grid.slice(grid.indexOf('<View style={styles.header}>'), grid.indexOf('<View style={styles.slotGrid}>'));
+  const jsx = grid.slice(grid.indexOf('<View style={styles.header}>'), grid.indexOf('<View style={[styles.slotGrid'));
   assert(!/numberOfLines|ellipsizeMode|adjustsFontSizeToFit/.test(jsx), 'no truncation or shrink-to-fit');
 });

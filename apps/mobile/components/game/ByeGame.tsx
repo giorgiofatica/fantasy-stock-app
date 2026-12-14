@@ -6,13 +6,29 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { Text } from '@/components/sp/Text';
 import { Card } from '@/components/sp/Card';
 import { Avatar } from '@/components/sp/Avatar';
+import { Scoreboard } from '@/components/sp/gn/Scoreboard';
 import { YOUR_NAME_WEIGHT } from '@/lib/game/managerRow';
 import { COPY } from '@/lib/game/gameCopy';
+import { BYE_HALF } from '@/lib/game/matchupRosterView';
 
-/** All matchups' bye: the team (yours shaded, as on its Scoreboard) and COPY.byeNoResult.
- * Moved out of app/(tabs)/matchup.tsx so the Matchup recap's All matchups draws the same row
- * (a bye only: a game with two sides is a Scoreboard, never this row). */
+/** All matchups' bye: the same card as every other game, "Bye week" in the other half (Giorgio, 2026-12-12).
+ * No total and no line under it; VoiceOver keeps "Bye week · no result". */
 export function ByeGame({ name, mine, crestId }: { name: string; mine: boolean; crestId?: string | null }) {
+  return (
+    <Scoreboard
+      size="compact"
+      mine={mine}
+      you={{ name, crestId, gain: 0 }}
+      opponent={null}
+      bye={{ label: BYE_HALF, line: COPY.byeNoResult }}
+      blank="empty"
+      spoken={COPY.byeNoResult}
+    />
+  );
+}
+
+/** The season recap's bye row, as it was (the recap is not approved to change): the team (yours shaded) and COPY.byeNoResult. */
+export function RecapByeGame({ name, mine, crestId }: { name: string; mine: boolean; crestId?: string | null }) {
   const line = COPY.byeNoResult;
   const { colors } = useTheme();
   return (

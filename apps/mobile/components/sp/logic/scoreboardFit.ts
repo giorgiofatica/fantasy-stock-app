@@ -67,13 +67,27 @@ export function gamesTotalsGroup(games: readonly (readonly [string | null, strin
 /** The smallest a name is drawn (the app's floor). */
 export const NAME_FLOOR_PT = 11;
 
+/** How wide a name draws at a size: the estimate, or the face's own advances (nameWidth.heavyNameWidth). */
+export type NameWidth = (name: string, fontPt: number) => number;
+
 /**
  * The name sits on its own line across the half, on its outer edge, and shrinks to fit that line down to 11pt. Only a name still
  * too wide at 11pt (a 20-letter all-capitals one) goes onto TWO even lines. `inner` is the half less its two paddings; unknown
  * (0): one line. The width estimate over-estimates a little (gameNight.estimateNameWidth), so a name splits only when it must.
  */
-export function nameNeedsTwoLines(name: string, inner: number): boolean {
-  return inner > 0 && estimateNameWidth(name, NAME_FLOOR_PT) > inner;
+export function nameNeedsTwoLines(name: string, inner: number, widthOf: NameWidth = estimateNameWidth): boolean {
+  return inner > 0 && widthOf(name, NAME_FLOOR_PT) > inner;
+}
+
+/** The gap between a name and its W / L / T badge. */
+const BADGE_GAP = 8;
+/** A badged name takes no shrink-to-fit from iOS (see the Scoreboard): the fit keeps this much in hand for layout rounding. */
+const BADGED_NAME_MARGIN = 0.97;
+
+/** The width a half's name is fitted into (nameFit). `badgeW`: the badge beside it, or null. */
+export function nameRoom(halfWidth: number, badgeW: number | null): number {
+  const inner = halfWidth - 2 * HALF_PAD;
+  return badgeW === null ? inner : (inner - badgeW - BADGE_GAP) * BADGED_NAME_MARGIN;
 }
 
 /** Two even lines, so no lone letter is left on the second ("MAMMOTHWOMB / ATWARLORD", not "MAMMOTHWOMBATWARLOR / D"). */
@@ -90,11 +104,23 @@ export function splitNameEvenly(name: string): string {
  * never under 11pt; a name still too wide at 11pt goes on two even lines and is sized to its longer line. The width estimate runs a
  * little wide (gameNight.estimateNameWidth), so the name can come out a touch smaller than it had to, never cut.
  */
-export function nameFit(name: string, ownPt: number, inner: number): { fontPt: number; twoLines: boolean } {
+export function nameFit(name: string, ownPt: number, inner: number, widthOf: NameWidth = estimateNameWidth): { fontPt: number; twoLines: boolean } {
   if (!(inner > 0)) return { fontPt: ownPt, twoLines: false };
-  const twoLines = nameNeedsTwoLines(name, inner);
+  const twoLines = nameNeedsTwoLines(name, inner, widthOf);
   const lines = twoLines ? splitNameEvenly(name).split('\n') : [name];
-  const widest = Math.max(...lines.map((l) => estimateNameWidth(l, ownPt)));
+  const widest = Math.max(...lines.map((l) => widthOf(l, ownPt)));
   if (widest <= inner) return { fontPt: ownPt, twoLines };
   return { fontPt: Math.min(ownPt, Math.max(NAME_FLOOR_PT, Math.floor((ownPt * inner) / widest * 10) / 10)), twoLines };
+}
+
+// ── A finished game's W / L / T badge, beside a name ─────────────────────────
+export const RESULT_BADGE_PT = 11;
+export const RESULT_BADGE_PAD = 8;
+export const RESULT_BADGE_H = 20;
+/** The badge letters at weight 800, in ems. */
+const BADGE_LETTER_EM: Record<'W' | 'L' | 'T', number> = { W: 1, L: 0.6, T: 0.68 };
+
+/** The badge's width at a text scale: the letter and 8pt either side. The name's room gives it up (with the 8pt gap). */
+export function resultBadgeWidth(result: 'W' | 'L' | 'T', scale: number): number {
+  return Math.ceil(BADGE_LETTER_EM[result] * RESULT_BADGE_PT * scale) + 2 * RESULT_BADGE_PAD;
 }

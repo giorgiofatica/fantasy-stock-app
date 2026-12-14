@@ -34,7 +34,7 @@ Deno.test('every chart\'s range line: "+$54.60, +41.42% past 6 months" (shown te
 
 Deno.test('Portfolio view: the gain and today pairs carry their spoken forms beside the shown ones', () => {
   const v = buildPortfolioView({
-    value: 12481.78, cash: 0, stake: 12000, numRounds: 1, perSlotNotional: 12000, stakeMode: 'fixed_notional',
+    value: 12481.78, cash: 0, stake: 12000, numRounds: 1, stakeMode: 'fixed_notional',
     holdings: [{ symbol: 'NVDA', quantity: 100, costBasis: 12000, price: 124.8178, prevClose: 123.6051, name: 'NVIDIA' }],
   });
   assertEquals(v.gainText, '+$481.78 (+4.01%)');
