@@ -27,9 +27,14 @@ Deno.test('the category stays only where the slots have one (it decides what fit
   assertEquals(row({ categorySlots: true, category: null }), 'Microsoft');
 });
 
+Deno.test('where the slots have categories, a stock with no company to say still says its category (design gate, 2026-12-14)', () => {
+  assertEquals(row({ symbol: 'KT', name: 'KT Corporation Common Stock', categorySlots: true }), 'Technology');
+  assertEquals(row({ name: null, categorySlots: true }), 'Technology');
+  assertEquals(row({ symbol: 'KT', name: 'KT Corporation Common Stock', categorySlots: true, category: null }), null);
+});
+
 Deno.test('a name that is just the ticker, or no name, is no second line', () => {
   assertEquals(row({ symbol: 'KT', name: 'KT Corporation Common Stock' }), null);
-  assertEquals(row({ symbol: 'KT', name: 'KT Corporation Common Stock', categorySlots: true }), null);
   assertEquals(row({ name: null }), null);
 });
 

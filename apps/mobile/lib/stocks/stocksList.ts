@@ -248,18 +248,21 @@ export function chipsFrom(categories: readonly ChipCategory[]): ListChip[] {
   return [{ categoryId: null, label: ALL_CHIP_LABEL }, ...categories.filter((c) => !c.is_misc).map((c) => ({ categoryId: c.id, label: c.name }))];
 }
 
-/** The category a row shows after its company: its first category's name; unclassified is Misc's name. */
 /**
  * An Available row's one line (Giorgio, 2026-12-12): "Claimed" alone on a claimed stock, else the company as a person says it,
- * with "· Category" only where the slots have one. Null (no second line) when the name is just the ticker.
+ * with "· Category" only where the slots have one. A name that is just the ticker is never repeated: the line is then the category
+ * alone, or null (no second line) where the slots have none.
  */
 export function availableLine(input: { symbol: string; name: string | null; category: string | null; categorySlots: boolean; claimed: boolean }): string | null {
   if (input.claimed) return CLAIM_COPY.claimedNoTime;
   const name = cleanCompanyName(input.name);
-  if (!name || name.toUpperCase() === input.symbol.toUpperCase()) return null;
-  return input.categorySlots && input.category ? `${name}\u00a0· ${input.category}` : name;
+  const company = name && name.toUpperCase() !== input.symbol.toUpperCase() ? name : null;
+  // The category decides what fits a slot, so it stays even with no company to say (design gate, 2026-12-14: KT).
+  const category = input.categorySlots ? input.category : null;
+  return [company, category].filter(Boolean).join('\u00a0· ') || null;
 }
 
+/** The category a row shows after its company: its first category's name; unclassified is Misc's name. */
 export function rowCategoryName(categoryIds: readonly string[], categories: readonly ChipCategory[]): string | null {
   const byId = new Map(categories.map((c) => [c.id, c.name]));
   for (const id of categoryIds) {
