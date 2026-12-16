@@ -186,6 +186,12 @@ Tab bar (4):   Home      Matchup      League      Portfolio
 Header:        [league pill ▾]  on Matchup / League / Portfolio      [avatar] on Home
 ```
 
+- **League, Portfolio and Stocks, from 2026-12-12**: the same rule (Giorgio, "yes to league", "yes"
+  and "yes", `#call-lean-league`, `#call-lean-portfolio`, `#call-lean-stocks`): no column labels, no
+  label over the value, no Holdings title, no grey line on a claim.
+- **Home, from 2026-12-12**: no small lines and no section titles (Giorgio, "yes to home",
+  `#call-lean-screens`): the value and its gain line, the two crests and totals with the bar, the
+  week tiles (this week's says the state), the standings rows. Wins over anything older here.
 - **Home**: **the one league picked in the pill** (Giorgio, 2026-09-29,
   Concept B; this supersedes the earlier cross-league overview). There are no
   cross-league totals and no leagues list: the pill shows "+N" and opens the
@@ -987,8 +993,12 @@ row's winner) and the five sample `tile*` keys and `onTile` (replaced by the 11 
   Light: the rim is the card's edge on the tinted page). Only the sheet casts a shadow.
 - **`Scoreboard`** (Matchup): two halves in one card; avatars (44, you ringed in `you` with a
   2pt `bg` gap) at the outer edges; names; totals in `score.xl`; **your half** fills with
-  `youTint`, win or lose; under the card, one line: "{name} leads by {margin}" (or "won by").
-  Nothing else (Giorgio's Matchup ruling).
+  `youTint`, win or lose. **Nothing under the card during a week** (2026-12-11, #call-score-sides-c:
+  "{name} leads by {margin}" and "Ordered by {day}'s close" are cut, "no more of that"); each
+  half is crest and total on one line, the name under it. **A finished week** (2026-12-12,
+  #call-lean-matchup, "i liked the cleaned up version presented"): a W / L / T badge beside each
+  name; no winner band, no "won by", no "Dead even". The four tiebreak lines stay, only when
+  dollars didn't decide the week.
 - **`RosterRow`**: mirrored halves (ticker + company; week gain in `score.md` + week %), an
   empty centre gap; **your half of every row** sits on a `youTint` slab that runs off its outer
   screen edge with only its inner corners rounded. Nothing marks the row's winner (the numbers

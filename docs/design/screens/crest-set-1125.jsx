@@ -61,13 +61,14 @@
   const ALL = KINDS.flatMap(([, list]) => list.map(([k]) => k));
   const KIND_OF = Object.fromEntries(KINDS.flatMap(([kind, list]) => list.map(([k]) => [k, kind])));
 
-  function Crest({ k, size }) {
+  /** `fit` ({ s, dy }) redraws the icon at another scale / lift (the 12-11 inset board); absent, the approved 0.56 at 12.3. */
+  function Crest({ k, size, fit }) {
     const earned = k !== 'mark';
     const SH = window.KSShieldOutline;
     return (
       <svg width={size} height={size} viewBox="0 0 24 24" style={{ display: 'block', flex: `0 0 ${size}px`, '--kf': KIND_COLOUR[KIND_OF[k]] }}>
         <path d={SH} fill={FIELD} />
-        <g transform="translate(12 12.3) scale(0.56) translate(-12 -12)">{ICON[k]}</g>
+        <g transform={fit ? `translate(12 ${12.3 + fit.dy}) scale(${fit.s}) translate(-12 -12)` : "translate(12 12.3) scale(0.56) translate(-12 -12)"}>{ICON[k]}</g>
         {earned ? <path d={SH} fill="none" stroke={GOLD} strokeWidth="1.5" transform="translate(12 12.1) scale(0.88) translate(-12 -12.1)" /> : null}
         <path d={SH} fill="none" stroke="rgba(0,0,0,.35)" strokeWidth="0.8" />
       </svg>
