@@ -148,8 +148,8 @@ Deno.test('share and copy stay plain: no joiner reaches Share, and InviteCodeTex
 
 Deno.test('every surface that shows an invite code draws it through the keep-together (source guard)', () => {
   assert(SOURCES['app/league-settings.tsx'].includes('<InviteCodeText variant="callout" style={[styles.bold, styles.tabular]} code={code} />'));
-  assert(SOURCES['components/home/PreDraftCard.tsx'].includes('<InviteCodeText variant="callout" style={styles.code} code={inviteCode} />'));
-  assert(SOURCES['components/game/DraftBlockersCard.tsx'].includes('<InviteCodeText variant="headline" selectable code={inviteCode} />'));
+  assert(SOURCES['components/home/PreDraftCard.tsx'].includes('<InviteCodeText variant="callout" subOf="headline" style={styles.code} accessibilityLabel={`${INVITE_CODE_LABEL} ${inviteCode}`} code={inviteCode} />'));
+  assert(SOURCES['components/game/DraftBlockersCard.tsx'].includes('<InviteCodeText variant="headline" selectable accessibilityLabel={codeUnlabelled ? `Invite code ${inviteCode}` : undefined} code={inviteCode} />'));
   assert(SOURCES['app/create-league.tsx'].includes('<InviteCodeText variant="title" style={styles.code} selectable code={inviteCode} />'));
   // Codes inside a line of copy: the join preview's caption. (The renewal review's Teams sub-line, which held one, is cut: rule 12, row 11.)
   assert(SOURCES['app/join-league.tsx'].includes('`Invite code ${keepCode(trimmed.toUpperCase())}`'));

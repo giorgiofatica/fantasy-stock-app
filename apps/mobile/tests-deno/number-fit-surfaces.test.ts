@@ -97,7 +97,6 @@ Deno.test('the primitive: money text variants clip, never "…"; <Money> has its
 const FITTED: Record<string, string> = {
   'components/home/YourSeason.tsx': 'seasonScoreFit(',
   'components/sp/gn/Scoreboard.tsx': 'scoreboardTotalsFit(',
-  'components/home/ThisWeekCard.tsx': 'fitAmounts(',
   'components/sp/gn/RosterRow.tsx': 'fitAmounts(',
   'components/sp/gn/PlayerCard.tsx': 'fitAmounts(',
   'components/money/StockSheetBody.tsx': 'fitAmounts(',
@@ -181,20 +180,18 @@ Deno.test('scoreboard names: one line down to 11pt; only a 20-capital name split
 Deno.test('scoreboard layout: row 1 crest then total (theirs mirrored), the name on row 2 on the outer edge', () => {
   const sb = src('components/sp/gn/Scoreboard.tsx');
   const half = sb.slice(sb.indexOf('function Half('), sb.indexOf('const styles = StyleSheet.create'));
-  assert(half.indexOf('<Avatar') < half.indexOf('variant="score.lg"') && half.indexOf('variant="score.lg"') < half.indexOf('numberOfLines={twoLines ? 2 : 1}'), 'crest, total, name in that order');
+  assert(half.indexOf('<Avatar') < half.indexOf('variant="score.lg"') && half.indexOf('variant="score.lg"') < half.indexOf(') : nameText}'), 'crest, total, name in that order');
   assert(half.includes('mirror ? styles.topMirror : null'), 'theirs: total then crest');
   assert(half.includes('mirror ? styles.right : null'), 'their name hugs the right edge');
   assert(half.includes('total.tight ? { gap: CREST_GAP - TIE_GAP_GIVE } : null'), 'a near tie that cannot fit closes the gap 8 to 4');
 });
 
 Deno.test('Matchup\'s live card draws no "leads by" line, and VoiceOver still says it (in your half)', () => {
-  const m = src('app/(tabs)/matchup.tsx');
-  assert(/lineSpokenOnly\n\s+openYou=\{openTeam\(user\.id, youName, true\)\}/.test(m));
+  // Since 2026-12-12 no caller decides it: only a tiebreak reason is ever drawn (gameNight's cardLine).
   const sb = src('components/sp/gn/Scoreboard.tsx');
-  assert(sb.includes('const showLine = hasLine && !lineSpokenOnly;'));
-  assert(sb.includes('const spokenLine = interactive && lineSpokenOnly && hasLine && line ? `${line}.` : undefined;'));
-  // Finished weeks and All matchups keep their line (not ruled yet).
-  assert(!/lineSpokenOnly/.test(m.slice(m.indexOf('function AllMatchupsList('), m.indexOf('interface BodyProps {'))));
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'));
+  assert(sb.includes("const spokenLine = interactive ? [hasLine && drawn === null ? `${line}.` : null, spoken]"));
+  assert(!/lineSpokenOnly|showLine=/.test(src('app/(tabs)/matchup.tsx')));
 });
 
 // ── the search fields' clear (x) (Giorgio, 2026-12-11: "a way to clear the text") ────────────────────────────────────────────

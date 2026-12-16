@@ -295,9 +295,7 @@ export function PortfolioScreen() {
                 <Text variant="caption" tone="secondary" maxFontSizeMultiplier={HERO_LINE_MAX_SCALE}>{v.valueLabel}</Text>
                 <PhaseChip phase="season_complete" label="Final" />
               </View>
-            ) : (
-              <Text variant="caption" tone="secondary" maxFontSizeMultiplier={HERO_LINE_MAX_SCALE}>{v.valueLabel}</Text>
-            )}
+            ) : null}
             {/* M3: every money figure that changes on a quote refresh rolls. One accessible
                 element each: RollingMoney renders one Text per character. A finished season's
                 value never changes, so it is plain text (it never rolls). */}
@@ -352,25 +350,27 @@ export function PortfolioScreen() {
 
         {/* Cash and slots: what the team has to invest (never in a finished season). */}
         {!over && (v.cashValueText || v.slotsText) ? (
-          <View style={styles.facts}>
+          <View style={[styles.facts, v.slotsText ? styles.factsAboveRows : null]}>
             {v.cashValueText ? (
               <CashFact valueText={v.cashValueText} />
             ) : null}
             {v.slotsText ? (
               <View style={styles.factRow}>
                 <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.bold}>{v.slotsText}</Text>
-                {v.perSlotText ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{keepMoney(v.perSlotText)}</Text> : null}
               </View>
             ) : null}
           </View>
         ) : null}
 
-        {/* Holdings: roster rows, no sparklines; each opens its player card. */}
+        {/* Holdings: roster rows, no sparklines; each opens its player card. The heading row is a finished season's only
+            (2026-12-12): live, the rows say what they are. */}
         <View>
-          <View style={styles.listHead}>
-            <Text variant="headline" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{COPY.holdingsHeading}</Text>
-            {v.rows.length ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{over ? 'Value' : 'Value · today'}</Text> : null}
-          </View>
+          {over ? (
+            <View style={styles.listHead}>
+              <Text variant="headline" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.extraBold}>{COPY.holdingsHeading}</Text>
+              {v.rows.length ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>Value</Text> : null}
+            </View>
+          ) : null}
           {v.rows.map((r) => (
             <HoldingRow key={r.symbol} row={r} pill={pillFor(r.symbol)} onPress={() => openRow(r.symbol, r.name)} />
           ))}
@@ -462,6 +462,8 @@ const styles = StyleSheet.create({
   captionRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] },
   pillsRow: { marginTop: -space[3], marginBottom: -space[3] },
   facts: { gap: space[3] },
+  // No heading under the slot line: the first row's own padding would leave 42pt, the board's is 30.
+  factsAboveRows: { marginBottom: -space[4] },
   factRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space[3] },
   linkRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: space[4], paddingHorizontal: space[5], paddingVertical: space[4] },
   linkTile: { width: 36, height: 36, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

@@ -106,6 +106,8 @@ export interface HomeViewModelInput {
 }
 
 export interface HeroViewModel {
+  /** What the season gain's percent is a percent of (lib/home/teamValue). */
+  stake: number;
   value: number;
   seasonGainDollars: number;
   seasonGainPct: number;
@@ -144,6 +146,9 @@ export interface WeeklyResult {
 export interface HomeViewModel {
   phase: PhaseResult;
   hero: HeroViewModel | null;
+  /** What the season's percent divides by (lib/home/teamValue's stake): in season, and after it for the season-over card, which has
+   * no hero. 0 before the season, and when the ledger gives none. */
+  stake: number;
   thisWeek: ThisWeekViewModel | null;
   standings: GetHomeLeagueResult['standings'];
   /** So a caller (index.tsx) can mark which standings row is "you" without
@@ -362,8 +367,12 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
   // Only build the money views once the season has real matchup weeks to
   // reason about (states 6/7/8 have no hero/this-week card at all).
   const inSeason = !['pre_draft', 'drafting', 'complete'].includes(phase.kind);
+  const ledgerValue = () => teamValue({
+    stakeMode: meta.stakeMode, notionalPerSlot: meta.notionalPerSlot, numRounds: meta.numRounds,
+    drafts: toLedger(data.my_ledger.drafts), trades: toTrades(data.my_ledger.trades), price: quote,
+  });
   if (!inSeason) {
-    return { phase, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [], scoringStartsAt };
+    return { phase, stake: phase.kind === 'complete' ? ledgerValue().stake : 0, hero: null, thisWeek: null, standings: data.standings, myUserId: meta.myUserId, weeklyResults: [], seasonTiles: [], scoringStartsAt };
   }
 
   // The week THIS card is actually about — 'scored' can point at the
@@ -456,12 +465,10 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     myUserId: meta.myUserId, phase, currentWeek: meta.currentWeek, matchups: data.matchups, weeklyResults,
     nameOf: (id) => data.standings.find((x) => x.user_id === id)?.display_name || 'Opponent',
     crestOf: (id) => data.standings.find((x) => x.user_id === id)?.crest_id ?? null,
+    roundOf: (week) => input.playoffRoundLabelForWeek(week, meta.numWeeks, meta.playoffTeams),
   });
 
-  const stake = teamValue({
-    stakeMode: meta.stakeMode, notionalPerSlot: meta.notionalPerSlot, numRounds: meta.numRounds,
-    drafts: toLedger(data.my_ledger.drafts), trades: toTrades(data.my_ledger.trades), price: quote,
-  });
+  const stake = ledgerValue();
 
   const { gain: seasonGainDollars, pct: seasonGainPct } = seasonGain(scoredWeeklyGains, currentWeekLiveGain, stake.stake);
 
@@ -524,6 +531,7 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
 
   const hero: HeroViewModel = {
     value: stake.value,
+    stake: stake.stake,
     seasonGainDollars, seasonGainPct,
     today: today.total,
     sinceClose,
@@ -532,5 +540,5 @@ export function buildHomeViewModel(input: HomeViewModelInput): HomeViewModel {
     cashWentNegative: stake.cashWentNegative,
   };
 
-  return { phase, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles, scoringStartsAt };
+  return { phase, stake: stake.stake, hero, thisWeek, standings: data.standings, myUserId: meta.myUserId, weeklyResults, seasonTiles, scoringStartsAt };
 }

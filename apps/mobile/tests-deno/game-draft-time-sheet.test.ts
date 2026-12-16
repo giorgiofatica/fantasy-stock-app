@@ -137,7 +137,9 @@ Deno.test('Home leads with setting the time for the commissioner only; members a
 
 Deno.test('Home: the ruled line, primary "Set draft time" opening the sheet in place, Build your queue secondary (source guard)', () => {
   const home = SOURCES['components/home/PreDraftCard.tsx'];
-  assertEquals(home.includes('{setsTime ? null : <Text variant="callout" tone="secondary" subOf="title">{noDateCopy(ds.isCommissioner, commissionerName)}</Text>}'), true); // rule 12 (row 6): no "Pick a time…" line
+  // 2026-12-12: no line under the title at all; who sets the time is spoken only.
+  assertEquals(home.includes('accessibilityLabel={`${NO_DATE_TITLE}. ${noDateCopy(ds.isCommissioner, commissionerName)}`}'), true);
+  assertEquals(home.includes('>{noDateCopy('), false);
   assertEquals(home.includes('<Button label={SET_DRAFT_TIME} onPress={() => setPicking(true)} variant="primary"'), true);
   assertEquals(home.includes("<Button label={BUILD_YOUR_QUEUE} onPress={() => router.push('/(tabs)/league')} variant=\"secondary\" />"), true);
   // The same sheet and the same save as a postponed draft's new time; no Set later (no time yet).

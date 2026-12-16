@@ -30,7 +30,7 @@ const holdings: ViewHolding[] = LINEUP.map((h) => ({
 function view(over: Partial<Parameters<typeof buildPortfolioView>[0]> = {}) {
   return buildPortfolioView({
     value: summary.value, cash: summary.cash, stake: summary.stake, holdings, numRounds: 6,
-    perSlotNotional: NOTIONAL, stakeMode: 'fixed_notional', ...over,
+    stakeMode: 'fixed_notional', ...over,
   });
 }
 
@@ -48,10 +48,10 @@ Deno.test('the rows tie out to the value: holdings at live prices plus cash', ()
   assert(Math.abs(rowsTotal + summary.cash - summary.value) < 0.05, `rows ${rowsTotal} + cash ${summary.cash} vs value ${summary.value}`);
 });
 
-Deno.test('the slot language: "6 of 6 slots invested" and the per-slot draft amount', () => {
-  const v = view();
-  assertEquals(v.slotsText, '6 of 6 slots invested');
-  assertEquals(v.perSlotText, '$2,000.00 per slot at the draft');
+Deno.test('the slot count shows only while a slot is open (2026-12-12), and no per-slot amount', () => {
+  assertEquals(view().slotsText, null);
+  assertEquals(view({ holdings: holdings.slice(1) }).slotsText, '5 of 6 slots invested');
+  assert(!('perSlotText' in view()));
 });
 
 Deno.test('today is shown only when every held position has a price and a previous close', () => {

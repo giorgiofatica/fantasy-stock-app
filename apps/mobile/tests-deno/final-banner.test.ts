@@ -1,7 +1,5 @@
 /**
- * The week's ending band (game-screens gate GS-2). The board's `.ks-winner` is a solid
- * band: your colour with on-accent text when you won, the record on the right
- * ("W · 5–1"). FinalBanner had become plain bold text with no fill and no record.
+ * A finished week's words (the winner band that printed them went on 2026-12-12; VoiceOver still says them).
  * Run: `cd apps/mobile/tests-deno && deno test .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
@@ -37,10 +35,9 @@ Deno.test('a playoff game or an unknown record shows the letter only, never a gu
   assertEquals(buildFinalBanner({ ...base, result: 'L', record: null }).recordText, 'L');
 });
 
-Deno.test('the band: you colour + on-you (§9C) when you won, sunken + text otherwise; the record sits at the end (source guard)', () => {
-  const src = SOURCES['components/game/FinalBanner.tsx'];
-  assert(src.includes("const fill = won ? colors.you : colors.sunken;"));
-  assert(src.includes("const ink = won ? colors.onYou : colors.text;"));
-  assert(src.includes('{model.recordText}'));
+Deno.test('the band is gone (2026-12-12): its words and the record are still said (source guard)', () => {
+  assertEquals(SOURCES['components/game/FinalBanner.tsx'], undefined);
+  assert(SOURCES['components/game/FinishedWeek.tsx'].includes('spoken={model.a11yLabel}'));
+  assert(SOURCES['app/(tabs)/matchup.tsx'].includes('spoken={words.a11yLabel}'), 'the no-opponent fallback too');
   assert(SOURCES['app/(tabs)/matchup.tsx'].includes('record: derived.myRecord,'));
 });

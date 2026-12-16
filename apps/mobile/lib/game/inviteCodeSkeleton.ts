@@ -19,17 +19,19 @@ export const CODE_GLYPH_EM = 0.62;
 export const CODE_SKELETON_RADIUS = radius.sm;
 
 /** The scale Text really draws at: Dynamic Type up to the variant's own ceiling (none = uncapped). */
-export function drawnScale(variant: TypeVariant, fontScale: number): number {
-  const cap = type[variant].maxScale;
-  return cap !== undefined ? Math.min(fontScale, cap) : fontScale;
+export function drawnScale(variant: TypeVariant, fontScale: number, subOf?: TypeVariant): number {
+  // `subOf`: a sub-line's cap is never above its title's (Text's own rule).
+  const caps = [type[variant].maxScale, subOf ? type[subOf].maxScale : undefined].filter((c): c is number => c !== undefined);
+  return Math.min(fontScale, ...caps);
 }
 
 export function codeSkeletonSize(
   variant: TypeVariant,
   fontScale: number,
   letterSpacing = 0,
+  subOf?: TypeVariant,
 ): { width: number; height: number; borderRadius: number } {
-  const scale = drawnScale(variant, fontScale);
+  const scale = drawnScale(variant, fontScale, subOf);
   const { fontSize, lineHeight } = type[variant];
   return {
     width: Math.round(INVITE_CODE_LENGTH * (CODE_GLYPH_EM * fontSize * scale + letterSpacing)),

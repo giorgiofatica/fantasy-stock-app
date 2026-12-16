@@ -10,13 +10,16 @@ export interface AutoStartBlockersProps {
   auto: ReturnType<typeof useDraftAutoStart>;
   phase: 'risk' | 'postponed';
   playoffTeams: number | null;
+  /** Home's one-headline card; without it, the draft lobby's. */
+  lean?: boolean;
 }
 
-export function AutoStartBlockers({ auto, phase, playoffTeams }: AutoStartBlockersProps) {
+export function AutoStartBlockers({ auto, phase, playoffTeams, lean }: AutoStartBlockersProps) {
   const f = auto.fixes;
   return (
     <>
       <DraftBlockersCard
+        lean={lean}
         phase={phase}
         deadlineLabel={phase === 'risk' ? auto.roomLabel : auto.postponedLabel}
         blockers={auto.fixable}

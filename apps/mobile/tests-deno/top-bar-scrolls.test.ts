@@ -221,8 +221,8 @@ Deno.test('a placeholder drawn INSIDE a tab\'s own scroll content is embedded: n
     const opens = [...src.matchAll(/<PhasePlaceholder\b/g)].map((m) => m.index!);
     assert(opens.length >= 2, p);
     for (const at of opens) {
-      // The element ends at its own "heading=...message=..." props' closing "/>": the first "/>" after `message=`.
-      const end = src.indexOf('/>', src.indexOf('message=', at));
+      // The element ends at the first "/>" after its `heading` (`message` is optional).
+      const end = src.indexOf('/>', src.indexOf('heading=', at));
       assert(/\bembedded\b/.test(src.slice(at, end)), `${p}: ${src.slice(at, at + 80)}`);
     }
   }

@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { radius, space, typeFontFamily } from '@/constants/tokens';
 import { BUTTON_LABEL_MAX_SCALE, Button, type ButtonStatus } from '@/components/sp/Button';
+import { buttonRadius } from '@/components/sp/logic/buttonStatus';
 import { Card } from '@/components/sp/Card';
 import { Text } from '@/components/sp/Text';
-import { keepTime } from '@/lib/game/keepDots';
+import { keepLastPair, keepTime } from '@/lib/game/keepDots';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { Stepper } from '@/components/game/Stepper';
 import { InviteCodeText } from '@/components/game/InviteCodeText';
@@ -32,9 +33,14 @@ import { playoffStepperBounds, stepPlayoffTeams } from '@/lib/game/draftLobby';
 // BlockersCard), what was the "Start the draft?" confirm: there is no Start
 // button any more (the draft starts by itself). The warn-tint card says what
 // stands in the way and by when (the room-open time, the real gate); each
-// blocker is its own sub-card with its fix: the reconfirm choices, the
-// playoff-teams stepper, or the invite code. Postponed: the same blockers,
-// then "Pick a new draft time", disabled until nothing blocks.
+// blocker has its fix: the reconfirm choices, the playoff-teams stepper, or
+// the invite code. Postponed: the same blockers, then "Pick a new draft time",
+// there only once nothing blocks.
+//
+// Two looks. The draft lobby: eyebrow, title, a sub-card per blocker. Home
+// (`lean`, #call-lean-home-last, 2026-12-12): ONE card with one headline, at
+// risk the deadline ("Needs you before 4:40 PM GMT"), and no sub-cards; the
+// lobby is not approved to change.
 
 export interface DraftBlockersCardProps {
   phase: 'risk' | 'postponed';
@@ -61,6 +67,8 @@ export interface DraftBlockersCardProps {
   error?: string | null;
   /** The blocker code whose sub-card holds the control that caused `error` (FixOwner). */
   errorOwner?: string | null;
+  /** Home's card (#call-lean-home-last). Without it, the draft lobby's. */
+  lean?: boolean;
 }
 
 /**
@@ -71,7 +79,10 @@ export interface DraftBlockersCardProps {
  * The target and the Share button's never overlap. A saving choice shows the same spinner a Button's `loading`
  * shows, and the label keeps its place.
  */
-function TextAction({ label, onPress, disabled, status }: { label: string; onPress: () => void; disabled: boolean; status: ButtonStatus }) {
+/** Home's one headline stops where the board draws it: larger, and a deadline with its zone and day outruns the card. */
+const LEAN_HEADLINE_MAX_SCALE = 1.4;
+
+function TextAction({ label, onPress, disabled, status, lean }: { label: string; onPress: () => void; disabled: boolean; status: ButtonStatus; lean: boolean }) {
   const { colors } = useTheme();
   const loading = status === 'loading';
   return (
@@ -80,7 +91,7 @@ function TextAction({ label, onPress, disabled, status }: { label: string; onPre
       disabled={disabled || loading}
       accessibilityRole="button"
       accessibilityState={{ disabled: disabled && !loading, busy: loading }}
-      style={[styles.textAction, disabled && !loading ? styles.dim : null]}
+      style={[styles.textAction, lean ? styles.leanTextAction : null, disabled && !loading ? styles.dim : null]}
     >
       {loading ? <ActivityIndicator size="small" color={colors.accent} /> : null}
       <Text variant="callout" color={colors.accent} maxFontSizeMultiplier={BUTTON_LABEL_MAX_SCALE} style={styles.semibold}>{label}</Text>
@@ -90,7 +101,7 @@ function TextAction({ label, onPress, disabled, status }: { label: string; onPre
 
 export function DraftBlockersCard({
   phase, deadlineLabel, blockers, memberCount, playoffTeams, onSetPlayoffTeams, onReconfirm,
-  inviteCode, inviteFailed = false, inviteLoading = false, onRetryInvite, onShareInvite, onPickNewTime, busy = false, error, errorOwner,
+  inviteCode, inviteFailed = false, inviteLoading = false, onRetryInvite, onShareInvite, onPickNewTime, busy = false, error, errorOwner, lean = false,
 }: DraftBlockersCardProps) {
   const { colors } = useTheme();
   const copy = blockersCardCopy(phase, deadlineLabel);
@@ -111,25 +122,30 @@ export function DraftBlockersCard({
   };
   const statusOf = (c: 'move_forward' | 'invite') => (busy && tapped === c ? 'loading' : 'idle');
 
-  // The code over its Share: the invite sub-card and the not-enough-members one are the same row.
+  // The code over its Share: the invite blocker and the not-enough-members one are the same row. On Home's card the code needs
+  // no label over Share (#call-lean-home-last); VoiceOver still says "Invite code", and without Share the label is drawn.
+  const codeUnlabelled = lean && !!onShareInvite;
+  // Home's buttons are the board's full ones, and an outline one gets the surface under it (the warn tint showed through).
+  const buttonSize = lean ? 'md' : 'sm';
+  const onTint = (button: ReactNode) => (lean ? <View style={[styles.tintFill, { backgroundColor: colors.surface }]}>{button}</View> : button);
   const inviteRow = () =>
     inviteCode ? (
       <View style={styles.invite}>
-        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
-        <InviteCodeText variant="headline" selectable code={inviteCode} />
-        {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" onPress={onShareInvite} /> : null}
+        {codeUnlabelled ? null : <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>}
+        <InviteCodeText variant="headline" selectable accessibilityLabel={codeUnlabelled ? `Invite code ${inviteCode}` : undefined} code={inviteCode} />
+        {onShareInvite ? onTint(<Button label="Share invite code" variant="secondary" size={buttonSize} onPress={onShareInvite} />) : null}
       </View>
     ) : inviteFailed && onRetryInvite ? (
       <View style={styles.invite}>
         <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
-        <Button label="Try again" variant="secondary" size="sm" onPress={onRetryInvite} />
+        {onTint(<Button label="Try again" variant="secondary" size={buttonSize} onPress={onRetryInvite} />)}
       </View>
     ) : inviteLoading ? (
       <View style={styles.invite}>
-        <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>
+        {codeUnlabelled ? null : <Text variant="caption" tone="secondary" maxFontSizeMultiplier={codeLabelMaxScale('headline')}>Invite code</Text>}
         <InviteCodeSkeleton variant="headline" />
         {/* Share's space stays while the code loads, but only where the ready row shows Share (onShareInvite is null while hidden). */}
-        {onShareInvite ? <Button label="Share invite code" variant="secondary" size="sm" disabled onPress={onShareInvite} /> : null}
+        {onShareInvite ? onTint(<Button label="Share invite code" variant="secondary" size={buttonSize} disabled onPress={onShareInvite} />) : null}
       </View>
     ) : null;
 
@@ -150,7 +166,7 @@ export function DraftBlockersCard({
           <>
             {inviteRow()}
             {showMoveForward(view.members) ? (
-              <TextAction label={view.moveForward} onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} />
+              <TextAction label={view.moveForward} onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} lean={lean} />
             ) : null}
           </>
         );
@@ -158,9 +174,9 @@ export function DraftBlockersCard({
       return (
         <View style={styles.actions}>
           {showMoveForward(view.members) ? (
-            <Button label={moveForwardLabel(view.members)} size="sm" onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} />
+            <Button label={moveForwardLabel(view.members)} size={buttonSize} onPress={() => choose('move_forward')} disabled={busy} status={statusOf('move_forward')} />
           ) : null}
-          <Button label={INVITE_SOMEONE_NEW} variant="secondary" size="sm" onPress={() => choose('invite')} disabled={busy} status={statusOf('invite')} />
+          {onTint(<Button label={INVITE_SOMEONE_NEW} variant="secondary" size={buttonSize} onPress={() => choose('invite')} disabled={busy} status={statusOf('invite')} />)}
         </View>
       );
     }
@@ -199,25 +215,43 @@ export function DraftBlockersCard({
   ) : null;
   const blocked = blockers.length > 0;
 
+  // Home's blockers: each is its line and its control, no sub-card around it.
+  const leanBlockers = cards.map((b, i) => (
+    <View key={`${b.code}-${i}`} style={styles.leanBlocker}>
+      <Text variant="headline">{keepLastPair(subCardTitle(b))}</Text>
+      {fixFor(b)}
+      {placement.subCard === i ? errorLine : null}
+    </View>
+  ));
+
   return (
-    <View accessibilityRole="alert" style={[styles.card, { backgroundColor: colors.warnTint, borderColor: colors.warnLine }]}>
-      {copy.tag ? <Text variant="tag" color={colors.warnText}>{keepTime(copy.tag)}</Text> : null}
-      <View style={styles.head}>
-        <Text variant="headline" style={styles.bold}>{keepTime(copy.title)}</Text>
-        {copy.line ? <Text variant="caption" subOf="headline">{keepTime(copy.line)}</Text> : null}
-      </View>
-      {cards.map((b, i) => (
-        <Card key={`${b.code}-${i}`} style={styles.blocker}>
-          <Text variant="callout" subOf="headline" style={styles.bold}>{subCardTitle(b)}</Text>
-          {fixFor(b)}
-          {placement.subCard === i ? errorLine : null}
-        </Card>
-      ))}
+    <View accessibilityRole="alert" style={[styles.card, lean ? styles.leanCard : null, { backgroundColor: colors.warnTint, borderColor: colors.warnLine }]}>
+      {lean ? (
+        <>
+          <Text variant="title" maxFontSizeMultiplier={LEAN_HEADLINE_MAX_SCALE}>{keepLastPair(keepTime(copy.tag ?? copy.title))}</Text>
+          {blocked ? <View style={styles.leanBlockers}>{leanBlockers}</View> : null}
+        </>
+      ) : (
+        <>
+          {copy.tag ? <Text variant="tag" color={colors.warnText}>{keepTime(copy.tag)}</Text> : null}
+          <View style={styles.head}>
+            <Text variant="headline" style={styles.bold}>{keepTime(copy.title)}</Text>
+            {copy.line ? <Text variant="caption" subOf="headline">{keepTime(copy.line)}</Text> : null}
+          </View>
+          {cards.map((b, i) => (
+            <Card key={`${b.code}-${i}`} style={styles.blocker}>
+              <Text variant="callout" subOf="headline" style={styles.bold}>{subCardTitle(b)}</Text>
+              {fixFor(b)}
+              {placement.subCard === i ? errorLine : null}
+            </Card>
+          ))}
+        </>
+      )}
       {/* Rule 12 (row 1): "Pick a new draft time" is there only once nothing is left to fix, so the card never holds a button that does
           nothing; while something blocks, the sub-cards above are the whole card. The hour's notice is the time wheel's floor, and a refusal
           shows in place. */}
       {phase === 'postponed' && !blocked ? (
-        <View style={styles.actions}>
+        <View style={[styles.actions, lean ? styles.leanActions : null]}>
           <Button label={PICK_NEW_TIME} onPress={onPickNewTime} disabled={busy} />
         </View>
       ) : null}
@@ -234,6 +268,11 @@ const styles = StyleSheet.create({
     paddingVertical: space[4],
     gap: space[4],
   },
+  leanCard: {
+    paddingHorizontal: space[6],
+    paddingVertical: space[6],
+    gap: space[3],
+  },
   head: {
     gap: space[1],
   },
@@ -243,11 +282,25 @@ const styles = StyleSheet.create({
     paddingVertical: space[3],
     gap: space[3],
   },
+  // Two blockers on Home: each is its line and its control, 20pt apart.
+  leanBlockers: {
+    gap: space[6],
+  },
+  leanBlocker: {
+    gap: space[4],
+  },
   actions: {
     gap: space[3],
   },
+  // Home: 16 from the headline to the button.
+  leanActions: {
+    marginTop: space[5] - space[3],
+  },
   invite: {
     gap: space[2],
+  },
+  tintFill: {
+    borderRadius: buttonRadius('secondary'),
   },
   bold: {
     fontFamily: typeFontFamily.bold,
@@ -266,6 +319,10 @@ const styles = StyleSheet.create({
     paddingTop: 9,
     marginTop: -space[3],
     marginBottom: -space[3],
+  },
+  leanTextAction: {
+    marginTop: -space[4],
+    marginBottom: -space[4],
   },
   dim: {
     opacity: 0.5,

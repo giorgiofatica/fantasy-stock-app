@@ -11,8 +11,8 @@
 //   (12, semibold, capped 1.3x) are ONE group centred in the block both ways, at every width; the row's own content moves
 //   with the finger, 1:1, and settles open at 88 pt or shut with the system spring; a full swipe past half the row deletes;
 //   the rows below close up over 250 ms; one light haptic at the delete threshold. Gated on a recording at L and AX5.
-// - The first time a claim is in the list, the row peeks once: it slides 64 pt, shows the trash mark, and springs back. No
-//   words. Never again after that (kept on the phone, like the intro cards' Skip).
+// - REMOVED (Giorgio, 2026-12-12, "yes remove it"): the one-time peek. The row never moves by itself; delete the peek and its
+//   stored flag. The swipe itself is unchanged.
 // - A claim past its fill time (locked) does not move when swiped, and has no grip, as it has no Cancel today.
 // - VoiceOver: the row's actions are "Delete" (and "Move up" / "Move down" with two or more), the same way it reaches the
 //   reorder today; nothing visible changes.
@@ -126,7 +126,7 @@
           fig('two', 'Two claims', <Phone n={2} label="Two pending claims with drag lines" />, 'The drag lines come back with two or more.'),
           fig('two-s', 'Two claims · the first swiped', <Phone n={2} swiped={0} label="Two pending claims, the first swiped left" />),
         ]}</div>
-        <Sub>Moving · the first time only</Sub>
+        <Sub>Moving · the first time only (removed, 2026-12-12)</Sub>
         <div className="b-concepts">{[
           fig('peek', 'The row peeks once', <Phone n={1} peek label="The first time: the row slides a little to show the red, then back" />, 'Plays on a loop here; on the phone it happens once.'),
           fig('peek-x', 'The row peeks once · your text size', <Phone n={1} x={AX5} peek label="The peek, largest text size" />),

@@ -66,6 +66,18 @@ export function shouldStartClaim(start: 'buy' | 'claim' | null | undefined, fact
   return start === 'claim' && factsReady && claimOffered;
 }
 
+/** The "+" claim opener decides only once every fact the composer draws on is in: the sheet's facts, the league's slot mode, the
+ * caller's claims (a failed read would hide a claim already made), and the portfolio ledger, whose holdings and roster fullness
+ * decide whether a drop is required. A failed read never counts as ready (PR #736 review: no live Claim on facts that never came). */
+export function claimFactsReady(i: {
+  sheet: 'loading' | 'ready' | 'error';
+  mode: 'open' | 'gated' | 'unknown';
+  claims: 'idle' | 'loading' | 'ready' | 'failed';
+  ledger: 'loading' | 'ready' | 'error';
+}): boolean {
+  return i.sheet === 'ready' && i.mode !== 'unknown' && i.claims === 'ready' && i.ledger === 'ready';
+}
+
 /** The name the sheet shows, and where it came from. A name the opener passed
  * wins; then the league ledger's; then the session cache. Null means a read is needed. */
 export function resolveSheetName(s: {
@@ -77,4 +89,13 @@ export function resolveSheetName(s: {
   if (s.ledgerName) return { name: s.ledgerName, source: 'ledger' };
   if (s.cachedName) return { name: s.cachedName, source: 'cache' };
   return { name: null, source: null };
+}
+
+/**
+ * A sheet the Stocks "+" opened shows the CLAIM from its first frame, while its facts load (lean screens, 2026-12-12: "+" opens
+ * straight on the claim sheet). It stops once the claim is decided, when the sheet could not load, or when the league's slots
+ * were read and failed (nothing could ever decide it): the plain sheet then says what it knows.
+ */
+export function claimPending(input: { start: 'buy' | 'claim' | null | undefined; decided: boolean; loadFailed: boolean; modeRead: boolean; mode: 'open' | 'gated' | 'unknown' }): boolean {
+  return input.start === 'claim' && !input.decided && !input.loadFailed && !(input.modeRead && input.mode === 'unknown');
 }

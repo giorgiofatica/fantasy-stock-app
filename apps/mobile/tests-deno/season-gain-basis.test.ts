@@ -35,14 +35,16 @@ Deno.test('the one basis: teamValue, portfolioSummary and the views all use the 
   assertAlmostEquals(home.pct, (17.5 / 1170) * 100, 1e-9);
 
   // Portfolio (yours or another manager's: both build the view from portfolioSummary).
-  const v = buildPortfolioView({ value: summary.value, cash: summary.cash, stake: summary.stake, holdings: [], numRounds: 3, perSlotNotional: null, stakeMode: 'budget_cap' });
+  const v = buildPortfolioView({ value: summary.value, cash: summary.cash, stake: summary.stake, holdings: [], numRounds: 3, stakeMode: 'budget_cap' });
   const gain = summary.value - summary.stake;
   assertEquals(v.gainPctText, `+${((gain / 1170) * 100).toFixed(2)}%`);
 });
 
 Deno.test('wiring: Home passes teamValue\'s stake to seasonGain; both Portfolios build from portfolioSummary', () => {
   const home = SOURCES['lib/home/buildHomeViewModel.ts'];
-  assertEquals(/const stake = teamValue\(/.test(home), true);
+  // One teamValue call, read by the hero (in season) and by the season-over card's stake (after it).
+  assertEquals(/const ledgerValue = \(\) => teamValue\(/.test(home), true);
+  assertEquals(home.includes('const stake = ledgerValue();'), true);
   assertEquals(home.includes('seasonGain(scoredWeeklyGains, currentWeekLiveGain, stake.stake)'), true);
   // Both Portfolios build through teamPortfolioView, which takes the stake from portfolioSummary.
   assertEquals(SOURCES['lib/money/teamPortfolioView.ts'].includes('stake: summary.stake'), true);

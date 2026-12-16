@@ -86,9 +86,9 @@ Deno.test('every finished board gets the SERVER verdict from its data, from side
   assertEquals(recap.all[0].games[0].verdict, 'opponent');
   assertEquals(recapGameDetail([pct], 1, 'me', 'paolo')?.verdict, 'opponent');
   assertEquals(recapGameDetail([pct], 1, 'paolo', 'me')?.verdict, 'me');
-  // The live tab's All matchups (posted rows).
+  // The live tab's All matchups (posted rows): side a = you, as in the recap.
   const rows = buildAllMatchups({ myUserId: 'me', week: 1, matchups: [{ ...pct, is_tie: false }], snapshots: [], trades: [], quote: () => null, names: [] });
-  assertEquals(rows[0].verdict, serverVerdict(pct, 'paolo'));
+  assertEquals([rows[0].a.userId, rows[0].verdict], ['me', 'opponent']);
   // The tab's final week (get_home_league): finalGains carries it.
   const data = { current_week: { week_number: 1 }, matchups: [pct] } as unknown as Parameters<typeof finalGains>[0];
   assertEquals(finalGains(data, 'me')?.verdict, 'opponent');
@@ -103,8 +103,8 @@ Deno.test('wiring: the four finished boards pass the verdict; VoiceOver follows 
   assert(SOURCES['components/game/SeasonRecap.tsx'].includes('                  final\n                  verdict={g.verdict}\n'));
   const sb = SOURCES['components/sp/gn/Scoreboard.tsx'];
   assert(sb.includes('const model = opponent ? scoreboardModel(you, opponent, final, verdict, outcome) : null;'));
-  assert(sb.includes('const hasLine = showLineProp && !unscored && line !== null;'));
+  assert(sb.includes('const hasLine = !unscored && !blank && !tbd && line !== null;'));
   // The spoken label carries the line whenever there is one, drawn or not (Matchup's live card draws none, VoiceOver still says it).
   assert(sb.includes("${hasLine ? ` ${line}.` : ''}"));
-  assert(sb.includes('const showLine = hasLine && !lineSpokenOnly;'));
+  assert(sb.includes('const drawn = hasLine && model ? cardLine(model, keepsLine) : null;'), 'drawn only for a tiebreak (2026-12-12)');
 });

@@ -12,8 +12,6 @@
 import type { SeasonPhase } from '../weekStatus';
 import { estimateNameWidth, stackedNameCap, TAB_LABEL_MAX_SCALE, TAB_LABEL_PAD, TAB_MIN } from '../../components/sp/logic/gameNight';
 import { isLargeText } from '../../components/sp/logic/largeText';
-import { throughWeekShown } from '../home/calmHome';
-import { standingsThroughWeekCaption } from '../home/homeCopy';
 import type { Bracket, BracketGame, BracketSide } from './bracket';
 
 // ── Copy (Giorgio, 2026-10-13, approved verbatim; PRODUCT_RULES) ──────────────────
@@ -37,10 +35,9 @@ export function leagueFallback(input: { loading: boolean; leagueCount: number; l
   return input.loadFailed ? 'failed' : 'empty';
 }
 
-// ── "Through Week N" ─────────────────────────────────────────────────────────────
+// ── The last completed week ────────────────────────────────────────────────────
 
-/** The last COMPLETED week, the way Home's card counts it (homeCopy standingsThroughWeek):
- * week − 1 in the regular season; the whole regular season (numWeeks) once the playoffs
+/** The last COMPLETED week: week − 1 in the regular season; the whole regular season (numWeeks) once the playoffs
  * start or the season is over; 0 before the first week is done. */
 export function leagueThroughWeek(input: { phase: SeasonPhase; week: number | null; numWeeks: number | null }): number {
   const numWeeks = input.numWeeks ?? 0;
@@ -49,12 +46,6 @@ export function leagueThroughWeek(input: { phase: SeasonPhase; week: number | nu
   const week = input.week ?? 0;
   if (numWeeks > 0 && week > numWeeks) return numWeeks;
   return Math.max(0, week - 1);
-}
-
-/** The column head's label: "Through Week N", or null at N = 0 (nothing has been scored,
- * so the label has nothing to name; the checklist's "Labels that can read as nonsense"). */
-export function standingsColumnLabel(throughWeek: number): string | null {
-  return throughWeekShown(throughWeek) ? standingsThroughWeekCaption(throughWeek) : null;
 }
 
 // ── The manager row's one-line layout ────────────────────────────────────────────
@@ -76,27 +67,18 @@ export const RECORD_PT = 13;
 export const GAIN_PT = 15;
 export const GAIN_MAX_SCALE = 1.3;
 
-/** The column head's caps (caption 12/800, uppercased, +0.48pt tracking, capped 1.3×): a
- * width estimate that errs wide, so the gain column is never narrower than its head. */
-export const HEAD_PT = 12;
-export const HEAD_MAX_SCALE = 1.3;
-export function headCapsWidth(text: string, fontScale: number): number {
-  const s = Math.min(Math.max(1, fontScale), HEAD_MAX_SCALE);
-  const upper = text.toUpperCase();
-  return estimateNameWidth(upper, HEAD_PT * s) + 0.48 * Math.max(0, upper.length - 1);
-}
-
-/** The gain column: the board's 86pt, or the "SEASON GAIN" head's width if wider, so the
- * W–L head sits over the records (W4 DL gate). The rows and the head share it. */
-export function gainColumnWidth(fontScale: number): number {
-  return Math.max(GAIN_MIN, Math.ceil(headCapsWidth('Season gain', fontScale)));
-}
-
 /** A tabular figure string's width: figures ≈ 0.72em, "," "." ≈ 0.3em (stackedNameCap's estimate). */
 export function figureWidth(text: string, pt: number): number {
   let em = 0;
   for (const ch of text) em += ch === ',' || ch === '.' ? 0.3 : 0.72;
   return em * pt;
+}
+
+/** The gain column: the widest amount in the list (at its own 1.3x stop), never narrower than the
+ * board's 86pt, so every row's record sits at one x. */
+export function gainColumnWidth(fontScale: number, gainTexts: readonly string[]): number {
+  const pt = GAIN_PT * Math.min(Math.max(1, fontScale), GAIN_MAX_SCALE);
+  return Math.max(GAIN_MIN, ...gainTexts.map((t) => Math.ceil(figureWidth(t, pt))));
 }
 
 export interface RowFigures {
@@ -107,9 +89,8 @@ export interface RowFigures {
 /** The name column's width in a one-line row, at this text size. */
 export function nameRoom(input: { rowWidth: number; fontScale: number; move: boolean; rows: readonly RowFigures[]; leading?: number }): number {
   const s = Math.max(1, input.fontScale);
-  const gainScale = Math.min(s, GAIN_MAX_SCALE);
   const record = Math.max(0, ...input.rows.map((r) => figureWidth(r.record, RECORD_PT * s)));
-  const gain = Math.max(gainColumnWidth(input.fontScale), ...input.rows.map((r) => figureWidth(r.gainText, GAIN_PT * gainScale)));
+  const gain = gainColumnWidth(input.fontScale, input.rows.map((r) => r.gainText));
   const leading = input.leading ?? RANK_CELL;
   // Cells: rank, [movement], avatar, name, record, gain; a gap between each pair.
   const gaps = (input.move ? 5 : 4) * ROW_GAP;
