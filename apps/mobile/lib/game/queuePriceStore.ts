@@ -40,6 +40,8 @@ export interface PriceStore {
   /** Asks for every symbol without a fresh entry that is not already being fetched; `onSettle` fires once each time one of
    * the asked symbols settles (a read, or a failure). Symbols with a fresh entry make no call. */
   request(symbols: readonly string[], onSettle: () => void): void;
+  /** Marks these symbols stale, so the next request asks again whatever their age. What is on screen stays until the new read lands (a stale price beats a blank). */
+  refresh(symbols: readonly string[]): void;
 }
 
 export function createPriceStore(fetchPrices: PriceFetcher, now: () => number = Date.now, lanes: number = PRICE_LANES): PriceStore {
@@ -88,6 +90,12 @@ export function createPriceStore(fetchPrices: PriceFetcher, now: () => number = 
     peek(symbol) {
       const e = entries.get(symbol.toUpperCase());
       return e ? { status: 'ready', price: e.price } : undefined;
+    },
+    refresh(symbols) {
+      for (const raw of symbols) {
+        const e = entries.get(raw.toUpperCase());
+        if (e) e.at = Number.NEGATIVE_INFINITY;
+      }
     },
     request(symbols, onSettle) {
       for (const raw of symbols) {

@@ -220,8 +220,11 @@ Deno.test('the composer says less (Giorgio 2026-12-01, "yes, C"): no budget choi
     assert(!(gone in CLAIM_COPY) && !(gone in CLAIM_COPY_PENDING), `${gone} is removed from the copy`);
   }
   assertEquals(CLAIM_COPY.claim, 'Claim');
-  // The three can't-do lines are Giorgio's picks now (off pending): the composer reads the shared Buy line and the claim lines.
-  for (const used of ['COPY.costsMoreThanBudget(symbol)', 'CLAIM_COPY.noDropCovers(symbol)', 'CLAIM_COPY.dropWontCover(o.symbol, symbol)', 'CLAIM_COPY.noDropMakesRoom(symbol)']) assert(src.includes(used), used);
+  // 2026-12-17 (sell-and-buy plan, "The statement"): the three can't-do lines gave way to ONE statement (swapStatement.ts) on the buy and the claim sheet.
+  // CLAIM_COPY.dropWontCover, the rare line at a picked drop after the close, is not on that board and stays.
+  assert(src.includes('CLAIM_COPY.dropWontCover(o.symbol, symbol)'));
+  assert(src.includes('swapStatement({'), 'the composer reads the one statement');
+  for (const retired of ['COPY.costsMoreThanBudget', 'CLAIM_COPY.noDropCovers', 'CLAIM_COPY.noDropMakesRoom']) assert(!src.includes(retired), `${retired} is not read by the composer any more`);
   for (const gone of ['pendingCase3', 'pendingUnderDrop', 'g2NoRoom']) assert(!(gone in CLAIM_COPY_PENDING) && !src.includes(gone), `${gone} is off pending`);
   assert(!/p_sold_trade_id|sold_trade_id/.test(src), 'no slot picker in build 18: nothing is built against p_sold_trade_id');
 });

@@ -23,6 +23,11 @@ export interface HistoryItem {
   timeLabel: string | null;
 }
 
+/** At one instant a buy lists before a sale, and both before anything else (a draft pick). */
+function tieRank(action: string): number {
+  return action === 'buy' ? 0 : action === 'sell' ? 1 : 2;
+}
+
 export function historyItems(activity: LedgerActivityRow[], userId: string, filter: HistoryFilter, zone: string): HistoryItem[] {
   return activity
     .filter((a) => a.user_id === userId)
@@ -47,10 +52,6 @@ export function historyItems(activity: LedgerActivityRow[], userId: string, filt
     .sort((x, y) => (y.occurredAt < x.occurredAt ? -1 : y.occurredAt > x.occurredAt ? 1 : tieRank(x.action) - tieRank(y.action)));
 }
 
-/** At one instant a buy lists before a sale, and both before anything else (a draft pick). */
-function tieRank(action: string): number {
-  return action === 'buy' ? 0 : action === 'sell' ? 1 : 2;
-}
 
 export interface HistoryPage<T> {
   items: T[];

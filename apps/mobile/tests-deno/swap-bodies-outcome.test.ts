@@ -3,7 +3,7 @@
  * Run with: cd apps/mobile/tests-deno && deno test .
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { swapBody, type SwapBody } from '../lib/money/tradeBodies.ts';
+import { buyBody, swapBody, type SwapBody } from '../lib/money/tradeBodies.ts';
 import { readRecordTradeOutcome } from '../lib/money/recordTradeOutcome.ts';
 import { historyItems } from '../lib/money/tradeHistory.ts';
 import { readTradeFill } from '../lib/money/tradeFill.ts';
@@ -69,4 +69,48 @@ Deno.test('trade history: a later row still sits above an earlier one (the tie-b
   const items = historyItems([row('buy', '2026-12-17T17:00:00.000Z'), row('sell', '2026-12-17T18:00:00.000Z')] as any, 'u1', 'all', 'America/New_York');
   assertEquals(items.map((i) => i.action), ['sell', 'buy']);
   assert(items[0].occurredAt > items[1].occurredAt);
+});
+
+// A live sheet reads prices again (plan step 1): the store reuses a read for 60 s, so a price that moved needs a way to ask NOW.
+import { createPriceStore } from '../lib/game/queuePriceStore.ts';
+
+Deno.test('price store: refresh() makes the next request ask again even inside the 60 s window, and keeps the old price on screen until the new one lands', async () => {
+  let now = 1_000;
+  let price = 10;
+  const calls: string[][] = [];
+  const store = createPriceStore(async (symbols) => {
+    calls.push([...symbols]);
+    return Object.fromEntries(symbols.map((s) => [s, { ok: true as const, price }]));
+  }, () => now);
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+  store.request(['TEM'], () => {});
+  await tick();
+  assertEquals(store.peek('TEM'), { status: 'ready', price: 10 });
+  now += 5_000;
+  store.request(['TEM'], () => {});
+  await tick();
+  assertEquals(calls.length, 1, 'fresh: no second call');
+  price = 12;
+  store.refresh(['TEM']);
+  assertEquals(store.peek('TEM'), { status: 'ready', price: 10 }, 'the old price stays until the new read lands');
+  store.request(['TEM'], () => {});
+  await tick();
+  assertEquals(calls.length, 2);
+  assertEquals(store.peek('TEM'), { status: 'ready', price: 12 });
+});
+
+import { withStandInSale } from '../lib/money/swapStandIn.ts';
+
+Deno.test('development stand-ins: a swap\'s fake success carries a sale beside the buy, so Done can be captured; nothing else changes', () => {
+  const body = swapBody('L1', 'TEO', 'TEM');
+  const ok = withStandInSale(body, { kind: 'ok', trade: { id: 'fixture-trade-not-written' } });
+  assertEquals(ok, { kind: 'ok', trade: { id: 'fixture-trade-not-written' }, sale: { id: 'standin-sale-not-written', symbol: 'TEM', action: 'sell' } });
+  // A plain buy, a sell and any refusal pass through untouched.
+  const plain = { kind: 'ok' as const, trade: { id: 't' } };
+  assertEquals(withStandInSale(buyBody('L1', 'TEO'), plain), plain);
+  const refused = { kind: 'refused' as const, reason: 'symbol_owned' };
+  assertEquals(withStandInSale(body, refused), refused);
+  // A reply that already has a sale keeps it.
+  const has = { kind: 'ok' as const, trade: {}, sale: { id: 'x' } };
+  assertEquals(withStandInSale(body, has), has);
 });

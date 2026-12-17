@@ -3,6 +3,8 @@
  *
  * WHICH holdings are offered is NOT decided here: lib/claims/composer.ts `eligibleSales` stays the one place, given live prices.
  */
+import type { DropChoice, EligibleResult } from '../claims/composer';
+import { usablePrice, type QueuePrice } from '../game/queueRow';
 import { budgetOver } from './swapStatement';
 
 export type ListDecision = 'no' | 'list' | 'ask';
@@ -35,6 +37,8 @@ export interface ListInput {
 export function listDecision(i: ListInput): ListDecision {
   if (i.ownedByOther || i.held || i.notDraftable || i.waiting) return 'no';
   if (i.price === null || !Number.isFinite(i.price)) return 'no';
+  // The slots could not be read: what a sale would free cannot be judged, so today's buy sheet keeps its reason (nothing is guessed).
+  if (i.mode === 'unknown') return 'no';
   switch (i.stakeMode) {
     case 'fixed_notional':
       return i.noProceeds ? 'list' : 'no';
@@ -91,4 +95,25 @@ export function closeStep(i: { gateOpen: boolean; inFlight: boolean; claimOffere
   if (i.gateOpen || i.done) return 'stay';
   if (i.inFlight) return 'wait';
   return i.claimOffered ? 'to_claim' : 'closed_state';
+}
+
+/**
+ * The list without the stock the server just refused (over_budget): left out even if the phone's own price says it covers. When none is left the
+ * verdict is "nothing" with the league's own words (`why`: cover for a budget league, room for slots).
+ */
+export function excludeRefused(eligible: EligibleResult, excluded: ReadonlySet<string>, why: 'cover' | 'room'): EligibleResult {
+  if (eligible.kind !== 'ready' || excluded.size === 0) return eligible;
+  const options = eligible.options.filter((o) => !excluded.has(o.symbol.toUpperCase()));
+  return options.length === 0 ? { kind: 'nothing', why } : { ...eligible, options };
+}
+
+/** A holding whose price read came back with none: it cannot be sold now ("Selling waits for a live price."). One still loading is not missing. */
+export function noLivePrice(quote: QueuePrice | undefined): boolean {
+  return !!quote && quote.status === 'ready' && !usablePrice(quote.price);
+}
+
+/** The stock the list opens on: only a LONE stock that can be sold (nothing is picked for you otherwise), never one with no live price. */
+export function firstPickable(options: readonly DropChoice[], noPrice: ReadonlySet<string>): DropChoice | null {
+  const live = options.filter((o) => !noPrice.has(o.symbol.toUpperCase()));
+  return live.length === 1 && live[0].fits !== false ? live[0] : null;
 }

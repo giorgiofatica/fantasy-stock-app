@@ -10,7 +10,8 @@ import { readRecordTradeOutcome, type RecordTradeOutcome } from './recordTradeOu
 import { MONEY_FIXTURE_CONFIG } from './devFixture';
 import { fixturePreview, fixtureSubmitOutcome } from './fixtureMode';
 import { buildStressMarket } from './stressFixture';
-import type { PreviewBody, BuyBody, SellBody } from './tradeBodies';
+import type { PreviewBody, BuyBody, SellBody, SwapBody } from './tradeBodies';
+import { withStandInSale } from './swapStandIn';
 import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '../game/devSeam';
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { HOME_FIXTURE } from '../home/devFixture';
@@ -19,18 +20,18 @@ import { parseStocksKnob } from '../stocks/seamStocks';
 import { readPreviewAnswer, type PreviewAnswer, type PreviewResult } from './previewAnswer';
 import type { SlotShape } from './tierContract';
 
-export type TradeBody = SellBody | BuyBody;
+export type TradeBody = SellBody | BuyBody | SwapBody;
 
 export async function callRecordTrade(body: TradeBody): Promise<RecordTradeOutcome> {
   // DEV fixture: answered here, and the function is NEVER invoked, so the fixture can't write a trade.
   if (MONEY_FIXTURE_CONFIG) {
     const price = buildStressMarket().prices[body.symbol] ?? 211.42;
-    return fixtureSubmitOutcome(MONEY_FIXTURE_CONFIG, price);
+    return withStandInSale(body, fixtureSubmitOutcome(MONEY_FIXTURE_CONFIG, price));
   }
   // The game capture seam: answered here and NEVER invoked (a capture can't write a trade):
   // success, or the refusal EXPO_PUBLIC_CAPTURE_REFUSAL names (the refusal captures).
   if (SEAM_ON) {
-    return CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } };
+    return withStandInSale(body, CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } });
   }
   const result = await supabase.functions.invoke('record-trade', { body });
   return readRecordTradeOutcome(result);

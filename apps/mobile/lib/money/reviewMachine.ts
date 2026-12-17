@@ -24,7 +24,8 @@ import type { RecordTradeOutcome } from './recordTradeOutcome';
 export type ReviewState =
   | { kind: 'ready' }
   | { kind: 'submitting' }
-  | { kind: 'done'; trade: unknown }
+  /** `sale`: only a swap has one (the sold half; `trade` is the buy). */
+  | { kind: 'done'; trade: unknown; sale?: unknown }
   | { kind: 'refused'; reason: string; backTo?: 'picker'; terminal?: boolean; retryable: boolean; tier?: { price: number | null; openSlots: import('./tierContract').SlotShape[] } }
   /** Re-fetching the quote, proceeds and position after a retryable refusal. */
   | { kind: 'refreshing' }
@@ -86,7 +87,7 @@ export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewSta
   const o = event.outcome;
   switch (o.kind) {
     case 'ok':
-      return { kind: 'done', trade: o.trade };
+      return o.sale !== undefined ? { kind: 'done', trade: o.trade, sale: o.sale } : { kind: 'done', trade: o.trade };
     case 'unavailable':
       return { kind: 'unavailable' };
     case 'network':

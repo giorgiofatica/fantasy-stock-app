@@ -66,7 +66,7 @@ Deno.test('the claim sheet: no league name, no grey block, prices in every leagu
   const src = code('components/money/ClaimComposer.tsx');
   assert(!src.includes('leagueName') && !code('components/money/StockSheetBody.tsx').includes('leagueName={'), 'the league name is gone');
   assert(!src.includes('Skeleton'), 'no grey block stands in for the list');
-  assert(src.includes('useSheetPrices(holdings.map((h) => h.symbol))'), 'not only a budget league');
+  assert(src.includes('useLiveSheetPrices(holdings.map((h) => h.symbol), live)'), 'not only a budget league');
   assert(src.includes('drawnDrops(eligible, holdings, symbol, waiting)'));
   assert(src.includes('useAmountFit({'), 'one size, cents all or none (the number-fit rule)');
   assert(src.includes('action={closeButton}'), 'the x is on the claimed stock row');
@@ -109,5 +109,6 @@ Deno.test('the sheet wires the ledger into the claim opener, the pending compose
   assert(src.includes("const claimFactsFailed = ledgerState.status === 'error' || claimRows.claims.state.status === 'failed';"));
   assert(src.includes("loadFailed: data.status === 'error' || claimFactsFailed"), 'a failed ledger or claims read ends the wait');
   assert(src.includes('pending={!claiming || !claimFactsIn}'), 'the composer stays pending until the holdings and claims are known');
-  assert(src.includes('&& sheetLeague && !claimFactsFailed'), 'no composer drawn on facts that never came');
+  assert(src.includes('&& composerCommon && !claimFactsFailed'), 'no composer drawn on facts that never came');
+  assert(/const composerCommon = sheetLeague\s*\?/.test(src), 'and none without a league: composerCommon is null then');
 });

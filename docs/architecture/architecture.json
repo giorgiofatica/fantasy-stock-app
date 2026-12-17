@@ -2,39 +2,111 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "00f628387f7487bbbcdd5243c8373d510b0e706e",
-    "commitShort": "00f62838",
+    "commit": "78bd2f74fb9cef721885ceb6268c0103b8a62d05",
+    "commitShort": "78bd2f74",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/swap-server",
+    "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/StockSheetBody.tsx"
       },
       {
         "code": "??",
-        "path": "supabase/functions/record-trade/swap.test.ts"
+        "path": "apps/mobile/components/money/SwapConfirm.tsx"
       },
       {
         "code": "??",
-        "path": "supabase/functions/record-trade/swap.ts"
+        "path": "apps/mobile/components/money/SwapRows.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/queuePriceStore.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/moneyCopy.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/recordTrade.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/reviewMachine.ts"
       },
       {
         "code": "??",
-        "path": "supabase/migrations/20261227000000_record_swap.sql"
+        "path": "apps/mobile/lib/money/swapDeal.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/swapPlan.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/lib/money/swapStandIn.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/tradeHistory.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/useRowPrices.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-logic.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/claims-sheet-lean.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/keep-money.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/preview-refusal.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/quote-state-hours.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
+      },
+      {
+        "code": "??",
+        "path": "apps/mobile/tests-deno/swap-deal.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-plan.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T18:34:56Z",
-    "sourceHash": "sha256:a7f997607913d10c1bcb372b4ef46237d847afcf8e40786e967e190c65859c79",
+    "timestamp": "2026-12-17T21:20:56Z",
+    "sourceHash": "sha256:01050bd3bff196ca2174d2c86b67c9d50a39b87e0b564c67ba954c8c3edc53be",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 189.4,
-    "ageDays": 7.9,
+    "ageHours": 192.1,
+    "ageDays": 8,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -29883,8 +29955,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/ClaimComposer.tsx:142",
-        "apps/mobile/components/money/ClaimComposer.tsx:172"
+        "apps/mobile/components/money/ClaimComposer.tsx:186",
+        "apps/mobile/components/money/ClaimComposer.tsx:216"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -30067,8 +30139,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/lib/money/recordTrade.ts:35",
-        "apps/mobile/lib/money/recordTrade.ts:78"
+        "apps/mobile/lib/money/recordTrade.ts:36",
+        "apps/mobile/lib/money/recordTrade.ts:79"
       ]
     },
     {
@@ -30080,7 +30152,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/StockSheetBody.tsx:335"
+        "apps/mobile/components/money/StockSheetBody.tsx:365"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -31826,7 +31898,7 @@
           "edge": "e.ui.money.recordTrade->fn.record-trade",
           "detail": "The ONLY trade write path since DR-001 Phase 3: the client-INSERT policy on trades was dropped (20260811000002). In-code getUser() is the auth boundary (verify_jwt=false since Phase 4b). The same function answers the review's advisory preview (slot map, would_fill — which ignores the budget, so the client refuses an over-budget buy itself).",
           "files": [
-            "apps/mobile/lib/money/recordTrade.ts:35"
+            "apps/mobile/lib/money/recordTrade.ts:36"
           ]
         },
         {
@@ -33637,7 +33709,7 @@
         "surface": "client",
         "name": "callRecordTrade",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 23,
+        "line": 24,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33653,7 +33725,7 @@
         "surface": "client",
         "name": "fetchPreviewAnswer",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 51,
+        "line": 52,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33920,9 +33992,9 @@
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/money/ClaimComposer.tsx:142 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/ClaimComposer.tsx:172 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/StockSheetBody.tsx:335 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:186 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:216 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:365 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:93 -> quote (via seamInvoke)",
@@ -33936,8 +34008,8 @@
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
-      "apps/mobile/lib/money/recordTrade.ts:35 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:78 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:36 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:79 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",

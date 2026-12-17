@@ -126,3 +126,55 @@ Deno.test('closeStep: a swap in flight waits for its answer; otherwise the open 
   assertEquals(closeStep({ ...live, claimOffered: false }), 'closed_state'); // no next open known, season over: today's closed state
   assertEquals(closeStep({ ...live, done: true }), 'stay'); // a trade that went through stays done
 });
+
+import { excludeRefused, firstPickable, noLivePrice } from '../lib/money/swapPlan.ts';
+import type { EligibleResult } from '../lib/claims/composer.ts';
+
+const ready = (...syms: string[]): EligibleResult => ({ kind: 'ready', options: syms.map((symbol) => ({ kind: 'sale' as const, symbol, quantity: 1 })), note: null });
+
+Deno.test('excludeRefused: the stock just refused leaves the list even if the phone\'s own price says it covers', () => {
+  const r = excludeRefused(ready('AMZN', 'ORCL', 'MS'), new Set(['ORCL']), 'cover');
+  assertEquals(r.kind === 'ready' && r.options.map((o) => o.symbol), ['AMZN', 'MS']);
+});
+
+Deno.test('excludeRefused: when nothing is left the verdict is "nothing" with the league\'s words (cover for budget, room for slots)', () => {
+  assertEquals(excludeRefused(ready('ORCL'), new Set(['ORCL']), 'cover'), { kind: 'nothing', why: 'cover' });
+  assertEquals(excludeRefused(ready('KEP'), new Set(['KEP']), 'room'), { kind: 'nothing', why: 'room' });
+});
+
+Deno.test('excludeRefused: nothing refused, or any other verdict, is left alone', () => {
+  const r = ready('AMZN');
+  assertEquals(excludeRefused(r, new Set(), 'cover'), r);
+  assertEquals(excludeRefused({ kind: 'direct' }, new Set(['X']), 'cover'), { kind: 'direct' });
+  assertEquals(excludeRefused({ kind: 'unavailable' }, new Set(['X']), 'cover'), { kind: 'unavailable' });
+});
+
+Deno.test('noLivePrice: a read that came back with no price is a missing price; one still loading is NOT', () => {
+  assertEquals(noLivePrice(undefined), false);
+  assertEquals(noLivePrice({ status: 'ready', price: 12.5 }), false);
+  assertEquals(noLivePrice({ status: 'ready', price: null }), true);
+  assertEquals(noLivePrice({ status: 'ready', price: 0 }), true);
+  assertEquals(noLivePrice({ status: 'ready', price: NaN }), true);
+});
+
+Deno.test('firstPickable: nothing is picked for you unless ONE stock can be sold, and never a holding with no live price', () => {
+  const opts = [{ kind: 'sale' as const, symbol: 'AMZN', quantity: 1 }, { kind: 'sale' as const, symbol: 'HIMS', quantity: 1 }];
+  assertEquals(firstPickable(opts, new Set()), null);
+  assertEquals(firstPickable([opts[0]], new Set()), opts[0]);
+  assertEquals(firstPickable([opts[0]], new Set(['AMZN'])), null);
+  assertEquals(firstPickable(opts, new Set(['HIMS'])), opts[0], 'one left that can be sold: it is the lone choice');
+});
+
+Deno.test('listDecision: slots that could not be read never open a list (today\'s behaviour, nothing guessed)', () => {
+  assertEquals(dec({ mode: 'unknown', rosterFull: true }), 'no');
+  assertEquals(dec({ stakeMode: 'price_tiers', mode: 'unknown', rosterFull: true }), 'no');
+});
+
+Deno.test('the review machine\'s done state carries a swap\'s sale beside the buy, so Done shows both rows\' fills in ONE render', () => {
+  const submitting = reviewReducer(initialReview, { type: 'SUBMIT' });
+  const done = reviewReducer(submitting, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'ok', trade: { id: 'b' }, sale: { id: 's' } } });
+  assertEquals(done, { kind: 'done', trade: { id: 'b' }, sale: { id: 's' } });
+  const plain = reviewReducer(submitting, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'ok', trade: { id: 'b' } } });
+  assertEquals(plain, { kind: 'done', trade: { id: 'b' } });
+  assertEquals('sale' in plain, false);
+});
