@@ -83,7 +83,7 @@ Deno.test('nothing is asked of the server before the sheet knows the price (sour
 Deno.test('the composer is drawn before the sheet\'s own loading screen, so "+" never passes through it (source guard)', () => {
   const src = code('components/money/StockSheetBody.tsx');
   const composer = src.indexOf('<ClaimComposer');
-  const loading = src.indexOf("if (data.status === 'loading')");
+  const loading = src.indexOf("if (data.status === 'loading' && !keptConfirm)");
   assert(composer > 0 && loading > 0 && composer < loading);
   assert(src.includes('pending={!claiming || !claimFactsIn}'), 'one composer from the first frame: it is never remounted');
 });

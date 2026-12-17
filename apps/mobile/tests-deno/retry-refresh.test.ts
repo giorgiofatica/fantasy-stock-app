@@ -34,11 +34,12 @@ Deno.test('both callers fire REFRESHED only when the reload came back ready', ()
   assertEquals(guards.length, 2, 'the plain review and the swap confirm step each wait for a ready reload');
 });
 
-Deno.test('a failed reload shows the stock-load failure screen, drawn BEFORE the confirm step and the plain review (so no spinner is on screen)', () => {
+Deno.test('a failed reload shows the stock-load failure screen, drawn BEFORE the plain review (so no spinner is on screen); only a swap that went through keeps its confirm step above it', () => {
   const src = code('components/money/StockSheetBody.tsx');
-  const failure = src.indexOf("if (data.status === 'error' || !data.facts) {");
-  const confirm = src.indexOf("if (swap?.stage === 'confirm' && swap.pick && sheetLeague) {");
+  const failure = src.indexOf("if ((data.status === 'error' || !data.facts) && !keptConfirm) {");
   const review = src.indexOf('if (open) {');
-  assert(failure > 0 && confirm > failure && review > failure, 'the failure screen returns first');
+  assert(failure > 0 && review > failure, 'the failure screen returns before the plain review');
   assert(/onRetry=\{data\.refresh\}/.test(src.slice(failure, failure + 600)), 'and its Try again re-reads the facts, which fires REFRESHED once they are ready');
+  // the one exception is the swap's own outcome (swapPlan.keepsConfirm: only from the submit on, with the deal as it was)
+  assert(src.includes('const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });'));
 });

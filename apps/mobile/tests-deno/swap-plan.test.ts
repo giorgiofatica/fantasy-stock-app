@@ -208,7 +208,7 @@ Deno.test('first frame: not for a claim, once started or decided, an unknown ros
 });
 
 // ── Fault 1: Done must survive the ledger refresh that a real swap triggers ────────────────────────────────────────
-import { confirmView, dealToShow, marketClosedFacts } from '../lib/money/swapPlan.ts';
+import { confirmView, dealToShow, keepsConfirm, marketClosedFacts } from '../lib/money/swapPlan.ts';
 
 Deno.test('dealToShow: before the submit the live deal; from the submit on the deal AS IT WAS, even once the ledger no longer has the sold stock', () => {
   const frozen = { id: 'as-submitted' };
@@ -292,4 +292,22 @@ Deno.test('confirmMessage: nothing once the swap is done, and nothing when there
 Deno.test('the stock sheet reads the capture seam\'s closed market the way the Stocks rows do (its fixture next open is in the past, so the gate calls it stale)', () => {
   const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert(src.includes("phoneClosed: (SEAM_ON && SEAM_MARKET_CLOSED) || (!gate.open && gate.reason === 'closed' && !gate.stale),"));
+});
+
+Deno.test('keepsConfirm: from the submit on, a swap that WENT THROUGH is never replaced by the stock load\'s loading or failure screen (the reload after it can fail)', () => {
+  const deal = { any: 'deal' };
+  for (const stateKind of ['submitting', 'done', 'refused', 'unconfirmed', 'unavailable', 'closed']) {
+    assertEquals(keepsConfirm({ stage: 'confirm', stateKind, frozen: deal }), true, stateKind);
+  }
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'ready', frozen: deal }), false, 'before the submit the stock load decides, as today');
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'done', frozen: null }), false, 'no deal to draw');
+  assertEquals(keepsConfirm({ stage: 'list', stateKind: 'done', frozen: deal }), false, 'not on the confirm step');
+  assertEquals(keepsConfirm({ stage: null, stateKind: 'done', frozen: deal }), false);
+});
+
+Deno.test('Done survives BOTH what a real swap does to the sheet: the ledger without the sold stock, and a failed reload (source guard on the two early returns)', () => {
+  const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes("if (data.status === 'loading' && !keptConfirm) {"));
+  assert(src.includes("if ((data.status === 'error' || !data.facts) && !keptConfirm) {"));
+  assert(src.includes('const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });'));
 });

@@ -171,3 +171,12 @@ Deno.test('openSlotsFor: "room" gives the seam league one slot more than it hold
   assertEquals(openSlotsFor('room,nocover'), 1);
   for (const k of [null, '', 'noslot', 'nocover']) assertEquals(openSlotsFor(k), 0, String(k));
 });
+
+import { reloadFailsAfterSwap } from '../lib/money/swapStandIn.ts';
+
+Deno.test('reloadFailsAfterSwap: only the "reloadfail" capture knob, and only once a swap has gone through (the reload after it fails)', () => {
+  assertEquals(reloadFailsAfterSwap('reloadfail', 1), true);
+  assertEquals(reloadFailsAfterSwap('room,reloadfail', 2), true);
+  assertEquals(reloadFailsAfterSwap('reloadfail', 0), false, 'the first load, before any swap, is unaffected');
+  for (const k of [null, '', 'room', 'noslot']) assertEquals(reloadFailsAfterSwap(k, 3), false, String(k));
+});

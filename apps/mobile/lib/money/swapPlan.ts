@@ -156,6 +156,15 @@ export function dealToShow<T>(i: { frozen: T | null; live: T | null; stateKind: 
   return i.live;
 }
 
+/**
+ * Does the confirm step outlive the stock load's own screens? A real swap reloads the sheet's data (the ledger without the sold stock, quotes), and
+ * that reload can be slow or FAIL. From the submit on, the swap's outcome (Done, a refusal's line, "couldn't confirm") is the screen, drawn from the
+ * deal as it was: a reload's loading skeleton or load-failure screen never replaces a swap that went through.
+ */
+export function keepsConfirm(i: { stage: 'list' | 'confirm' | null; stateKind: string; frozen: unknown }): boolean {
+  return i.stage === 'confirm' && i.stateKind !== 'ready' && i.frozen !== null;
+}
+
 export type ConfirmView = 'show' | 'wait' | 'back';
 
 /**

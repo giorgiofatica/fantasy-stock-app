@@ -36,6 +36,7 @@ import { NUMBER_GAP, fitAmounts, ownSize } from '@/components/sp/logic/numberFit
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MONEY_FIXTURE, MONEY_FIXTURE_CONFIG, MONEY_PRE_DRAFT } from '@/lib/money/devFixture';
 import { SEAM_ON } from '@/lib/game/devSeam';
+import type { StockSheetFacts } from '@/lib/money/stockSheetFacts';
 import { FIXTURE_LEAGUE_ID, fixtureLeague, fixtureMarket } from '@/lib/money/fixtureMode';
 import { STRESS_CALLER } from '@/lib/money/stressFixture';
 import { useSession } from '@/lib/SessionProvider';
@@ -75,7 +76,7 @@ import { SEAM_NEXT_OPEN_AT } from '@/lib/claims/seamClaims';
 import { useClaimRows } from '@/lib/claims/useClaimRows';
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { buyBody, previewBody, sellBody, swapBody } from '@/lib/money/tradeBodies';
-import { closeStep, confirmView, dealToShow, firstFrameList, listDecision, marketClosedFacts, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
+import { closeStep, confirmView, dealToShow, firstFrameList, keepsConfirm, listDecision, marketClosedFacts, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
 import { budgetOver } from '@/lib/money/swapStatement';
 import { estimateDeal, settleDeal, type Deal } from '@/lib/money/swapDeal';
 import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
@@ -535,6 +536,8 @@ export function StockSheetBody({
     : null;
   if (trade.state.kind === 'ready') frozenDeal.current = liveDeal;
   const confirmDeal = dealToShow({ frozen: frozenDeal.current, live: liveDeal, stateKind: trade.state.kind });
+  // The swap's own outcome outlives the reload a real swap starts (swapPlan.keepsConfirm): the stock load's loading / failure screens come below it.
+  const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });
   const confirmGo = confirmPick
     ? confirmView({ hasDeal: confirmDeal !== null, held: confirmHeld !== undefined, sellQuote: confirmSellQuote, buyPrice: data.price ?? null, dataReady: data.status === 'ready' })
     : null;
@@ -669,7 +672,7 @@ export function StockSheetBody({
     );
   }
 
-  if (data.status === 'loading') {
+  if (data.status === 'loading' && !keptConfirm) {
     return (
       <View style={styles.body} accessible accessibilityLabel={`${symbol}, loading`} accessibilityState={{ busy: true }}>
         <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
@@ -678,7 +681,7 @@ export function StockSheetBody({
       </View>
     );
   }
-  if (data.status === 'error' || !data.facts) {
+  if ((data.status === 'error' || !data.facts) && !keptConfirm) {
     return (
       <View style={styles.body}>
         <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
@@ -686,6 +689,9 @@ export function StockSheetBody({
       </View>
     );
   }
+  // Past the load screens the facts are there, except while the swap's outcome outlives a failed reload (keptConfirm): that screen returns below
+  // without reading them, and this keeps everything between from throwing on null.
+  const facts: StockSheetFacts = data.facts ?? { held: null, draft: null, owner: null, conflict: false };
 
   function startSwap() {
     trade.reset();
@@ -803,9 +809,9 @@ export function StockSheetBody({
     companyName: data.companyName,
     price: data.price,
     prevClose: data.prevClose,
-    held: data.facts.held,
-    owner: data.facts.owner,
-    draft: data.facts.draft,
+    held: facts.held,
+    owner: facts.owner,
+    draft: facts.draft,
     gate: { open: gate.open, opensLabel, seasonOver, preDraft },
     leagueName: data.leagueName ?? '',
     lastCloseLabel: null,
@@ -941,7 +947,7 @@ export function StockSheetBody({
   // rather than merely defaulting to 'buy': a stale 'sell' picked while
   // this same sheet instance held a different, owned stock must never leak
   // through once the sheet is showing something you don't hold.
-  const held = data.facts.held != null;
+  const held = facts.held != null;
   // No room for this stock (every slot held, a full roster, or it costs more than what is left) and the market is open: "Review buy" is live and opens the
   // list of what to sell, with no warning panel and no reason line (plan 2026-12-17, "The stock's own page"). `listNow` already ruled out an owned, held,
   // unlisted, unpriced or waiting stock.
@@ -957,7 +963,7 @@ export function StockSheetBody({
   // The pre-review blocks that get the warn panel (the board: owned by another manager; W4:
   // over the budget, a full roster). Every other reason is the caption beside the button.
   const warnBlock = selected === 'buy' && !swapRoute && (model.buy.blockedBy === 'owned' || model.buy.blockedBy === 'budget' || model.buy.blockedBy === 'full' || model.buy.blockedBy === 'not_draftable')
-    ? (model.buy.blockedBy === 'owned' && data.facts.owner?.kind === 'other' ? COPY.ownerBlocksBuy(data.facts.owner.name ?? 'another manager', symbol) : model.buy.reason)
+    ? (model.buy.blockedBy === 'owned' && facts.owner?.kind === 'other' ? COPY.ownerBlocksBuy(facts.owner.name ?? 'another manager', symbol) : model.buy.reason)
     : null;
 
   // The one action, WITH the reason a disabled one carries, is pinned under the scroll (§9C order:

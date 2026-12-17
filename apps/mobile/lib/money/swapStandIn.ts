@@ -69,3 +69,8 @@ export function swapFitAnswer(
 export function openSlotsFor(fixture: string | null): number {
   return (fixture ?? '').split(',').some((s) => s.trim().toLowerCase() === 'room') ? 1 : 0;
 }
+
+/** Capture only (EXPO_PUBLIC_SWAP_FIXTURE=reloadfail): the ledger reload AFTER a swap that went through fails, so Done must survive it. */
+export function reloadFailsAfterSwap(fixture: string | null, soldCount: number): boolean {
+  return soldCount > 0 && (fixture ?? '').split(',').some((s) => s.trim().toLowerCase() === 'reloadfail');
+}
