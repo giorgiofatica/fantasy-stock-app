@@ -1990,6 +1990,26 @@ building anything, and don't reopen a rule without him.
   that stock's slot; a buy must fit a free slot by its price and takes it ("Fills your
   $100–$200 slot"). A tier is set by the entry price and never moves. Category slots name
   their category ("Fills your Tech slot"); a slot with neither is "Flex".
+- **Adding a stock with no room: sell one and buy it in one go, while the market is open**
+  (2026-12-17, typed in the Orchestrator's chat; the Planner found the words in that chat's
+  transcript). His words: "i tried to claim a stock but it wont let me bc i have no cash.
+  but in fantasy football, if i dont have an open spot itll go to a window where it asks me
+  to drop a player (second video). we need to recreate this, i should be able to do the sell
+  and buy process by trying to add a new stock."
+  - What he had hit (the Orchestrator's account): build 18, his League B, market open. "+"
+    on TEO and on KT opened the stock's sheet with "Every slot is invested. Sell a holding
+    to free one." and a greyed "Review buy". His second recording is ESPN's: "+" on a
+    player, pick one to drop, confirm the add and the drop together.
+  - **So:** with the market open and no room for the stock, adding it asks which of your
+    stocks to sell, then does both on one confirm. Both happen or neither does.
+  - This narrows "selling stays on a stock you own" (2026-11-18): a sale that is part of an
+    add can now start from the stock being added. Selling on its own is unchanged.
+  - The Planner's readings, not his words: the sale is asked for only when one is needed,
+    as on the claim sheet (2026-12-01, "yes, C"); it holds in all three kinds of league;
+    it applies however the stock was opened, not only from the "+"; each half trades at
+    its own live price, as every trade today does.
+  - The screens are not drawn or approved yet. Plan:
+    `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
   typed in the Orchestrator's chat and relayed to the Planner). His words: "I'm pretty sure
@@ -2383,6 +2403,8 @@ building anything, and don't reopen a rule without him.
     in a tab of their own in the bottom bar, five tabs), he picked **B**. This replaces
     decision 12 of the watchlist and claims plan for where it lives. Everything else in that
     plan stands: search any time, the per-league watchlist, daily claims, the waiver order.
+  - *(2026-12-17: narrowed. A sale can now be part of adding a stock, "sell one and buy it
+    in one go" at the top of Trading. Selling on its own stays on a stock you own.)*
   - **Buying lives in the new tab; selling stays on a stock you own** (2026-11-18; typed in
     the Planner's chat). His words: "Now, for the discover, I think then the buy stock should
     live in that new tab. I think if I go to my portfolio and I click on on a stock that I
