@@ -1402,6 +1402,15 @@ building anything, and don't reopen a rule without him.
     - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
       default is now "cut". A small line or label stays only if someone would be stuck or
       misled without it, and whoever wants to keep one says why.
+  - **Where guidance belongs** (2026-12-17): on the step that asks a manager to sell a
+    stock to make room he asked for the opposite of a cut: "this is an instance where we
+    need to implement some guidance" (under Trading, "The step that asks for a sale says
+    what it is"). The Orchestrator's reading, which the Planner shares, his to overrule: a
+    step that asks the manager to give something up says why they are there and what to do,
+    in plain words. The default everywhere else is still "cut".
+    - **The guidance is one statement, never a title with a line under it** (2026-12-17,
+      later the same day; his words are under Trading, in the same entry). Needing guidance
+      is not a reason to bring a sub header back.
   - **Not widened to other existing lines.** He has named six: two on Matchup
     (2026-12-11) and four on Home (2026-12-12, next rule). No other line is cut by these
     words. The Design Lead draws the rest as one board of finished screens, Home first
@@ -1990,6 +1999,93 @@ building anything, and don't reopen a rule without him.
   that stock's slot; a buy must fit a free slot by its price and takes it ("Fills your
   $100–$200 slot"). A tier is set by the entry price and never moves. Category slots name
   their category ("Fills your Tech slot"); a slot with neither is "Flex".
+- **Adding a stock with no room: sell one and buy it in one go, while the market is open**
+  (2026-12-17, typed in the Orchestrator's chat; the Planner found the words in that chat's
+  transcript). His words: "i tried to claim a stock but it wont let me bc i have no cash.
+  but in fantasy football, if i dont have an open spot itll go to a window where it asks me
+  to drop a player (second video). we need to recreate this, i should be able to do the sell
+  and buy process by trying to add a new stock."
+  - What he had hit (the Orchestrator's account): build 18, his League B, market open. "+"
+    on TEO and on KT opened the stock's sheet with "Every slot is invested. Sell a holding
+    to free one." and a greyed "Review buy". His second recording is ESPN's: "+" on a
+    player, pick one to drop, confirm the add and the drop together.
+  - **So:** with the market open and no room for the stock, adding it asks which of your
+    stocks to sell, then does both on one confirm. Both happen or neither does.
+  - This narrows "selling stays on a stock you own" (2026-11-18): a sale that is part of an
+    add can now start from the stock being added. Selling on its own is unchanged.
+  - The Planner's readings, not his words: the sale is asked for only when one is needed,
+    as on the claim sheet (2026-12-01, "yes, C"); it holds in all three kinds of league;
+    it applies however the stock was opened, not only from the "+"; each half trades at
+    its own live price, as every trade today does.
+  - **The confirm step is the two stocks as rows (A), and it says what cash is left over**
+    (2026-12-17, the Design Lead's board `#call-sell-to-buy`, `design/sell-to-buy-1217`;
+    typed in the Orchestrator's chat). A: "Buy" and "Sell" rows, the same two stocks just
+    picked, with their amounts. B: the list of lines a buy and a sale use today. His words:
+    "i like A but it should also tell you if you will have left over cash from the
+    transaction".
+    - The line reads "Leftover cash" (approved with the rest, below).
+    - The Planner's reading, not his words: "if you will" means the line shows only when
+      there is something left. In Equal stakes there never is: the whole sale goes into the
+      new stock.
+  - **The step that asks for a sale says what it is, as ESPN's does** (2026-12-17, typed in
+    the Orchestrator's chat; checked against that chat's transcript). His words: "for the
+    part where they need to drop a stock to make room, look at how espn does it. it clearly
+    states what this is. ours makes no mention of it and can confuse the user as to what is
+    going on. this is an instance where we need to implement some guidance".
+    - **Rows keep their circles** (the same day: "A", of two drawings). B, the Design Lead's
+      recommendation, put a "Sell" button on every row and was not picked.
+    - **The guidance at the top is one statement, never a title with a line under it**
+      (later the same day, typed in the Orchestrator's chat; checked against that chat's
+      transcript). It replaces the top of the drawing he had picked, a title with the reason
+      as a line under it. His words: "So yes, we need to explain and give some guidance, but
+      I don't like the format to where we have the main statement, sell a stock to buy, and
+      then underneath there's the subheader. We need to get rid of this subheader stuff. I
+      don't know how many times I have to say this. Let's try to kind of match how ESPN will
+      label it. But like, use it as a frame of reference, but I don't want to see like
+      multiple lines of text at the top, and especially with a subheader like that. It's just
+      infuriating that it keeps popping up."
+    - **The claim sheet after the close gets the same guidance as the buy sheet** (the same
+      day: "B", of two drawings, as relayed by the Orchestrator), so the one-statement rule
+      covers it too.
+    - **The top is one alert row, then straight to the manager's stocks** (later the same
+      day, of two drawings of it: "B", typed in the Orchestrator's chat and checked there).
+      The row has a "!" icon and says "Slots full. Sell one to buy TEO." No box for the
+      incoming stock and no "Your stocks" heading. A, the Orchestrator's recommendation,
+      kept the incoming stock in its own box and was not picked.
+    - **On the claim sheet the row says "Slots full. Sell one to claim TEO."** The message
+      he answered "B" to gave him these words and said the claim sheet works the same way.
+    - It limits the rule against small lines and sub headers; see the note there.
+  - **The rest of the screens and their words, approved** (2026-12-17, typed in the
+    Orchestrator's chat and checked there: "yes to all", to "Is all of this a yes, or is
+    there anything you'd change?"). Board `#call-sell-to-buy`, `design/sell-to-buy-1217` @
+    `bec213bd`; he was shown frames 00, 02, 03, 04, 12 and 15 to 21. AMD, TEO, MSFT and TEM
+    stand for any stock.
+    - The row at the top, by case:
+      - every slot full: "Slots full. Sell one to buy TEO."; after the close, "Slots full.
+        Sell one to claim TEO.";
+      - a budget league, the stock costs more than he has left, slots full or not: "Sell one
+        to afford AMD.", listing only the stocks whose sale brings in enough. If he can
+        afford it and the slots are full, it is the "Slots full." line with all his stocks;
+      - price tiers, no open slot fits: "Sell one to make room for TEO.", listing only the
+        stocks in a slot it fits;
+      - no one sale is enough: "No single sale covers MSFT."; it fits none of his slots:
+        "MSFT fits none of your slots." Both with the button "Pick another stock";
+      - the price moved before he confirmed: "Sell another to afford AMD." The stock he had
+        picked leaves the list. He was told the screen doesn't say the price moved;
+      - the market closes halfway: "Market closed. Claim TEO.", with his pick kept.
+    - The buttons: "Review", then "Sell TEM, buy TEO".
+    - "Leftover cash" shows only when there is some, so never in Equal stakes.
+    - On the confirm step, nothing sold: "SavvyCondor997 already owns TEO." with "Pick
+      another stock"; "Claims are being processed. Try again in a minute." with "Try again".
+    - The stock's own page: "Review buy" works with no room and opens the same list. Its
+      header is unchanged.
+    - **Not shown to him** (frame 22): a stock he holds that has no live price stays on the
+      list, dimmed, with "Selling waits for a live price." It follows the pattern; it is not
+      his pick.
+    - The Design Lead's build note, which the Planner shares, his to overrule: the claim
+      sheet uses the same rows at the top as the buy sheet in every case, so they replace its
+      2026-12-01 lines. He was shown the claim sheet only with every slot full.
+  - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
   typed in the Orchestrator's chat and relayed to the Planner). His words: "I'm pretty sure
@@ -2383,6 +2479,8 @@ building anything, and don't reopen a rule without him.
     in a tab of their own in the bottom bar, five tabs), he picked **B**. This replaces
     decision 12 of the watchlist and claims plan for where it lives. Everything else in that
     plan stands: search any time, the per-league watchlist, daily claims, the waiver order.
+  - *(2026-12-17: narrowed. A sale can now be part of adding a stock, "sell one and buy it
+    in one go" at the top of Trading. Selling on its own stays on a stock you own.)*
   - **Buying lives in the new tab; selling stays on a stock you own** (2026-11-18; typed in
     the Planner's chat). His words: "Now, for the discover, I think then the buy stock should
     live in that new tab. I think if I go to my portfolio and I click on on a stock that I
@@ -3118,6 +3216,10 @@ building anything, and don't reopen a rule without him.
     - **The can't-claim words, picked** (2026-12-01, typed in the Orchestrator's chat on
       the redrawn board and relayed to the Planner: "B A A", answering three calls in
       order).
+      - **The lines at the top of the sheet were replaced on 2026-12-17** (under Trading,
+        "Adding a stock with no room"): "Sell one to afford {symbol}.", "No single sale
+        covers {symbol}." and "{symbol} fits none of your slots." Which stocks are offered
+        did not change, nor did the line at a picked drop that falls short.
       - **A budget league offers only the drops that would cover the claim (B)**
         (`#call-claims-short`). A (every stock offered, and a line after a tap on one that
         falls short) was not picked. When no stock covers it: "Selling any one stock won't

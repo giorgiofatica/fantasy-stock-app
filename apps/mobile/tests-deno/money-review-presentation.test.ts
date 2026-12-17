@@ -198,3 +198,13 @@ Deno.test('table: league_not_found has its ruled line and no button', () => {
   assertEquals(TABLE('league_not_found').message, "This league isn't available anymore.");
   assertEquals(TABLE('league_not_found').footer, null);
 });
+
+// A plain buy and a plain sell, refused while the claims run (the first minutes after the open): the words are the October plan's and the
+// button is Try again. Before, "That trade didn't go through." with no way on.
+Deno.test('claims_processing: the claims line and Try again, warn-tint, no other button', () => {
+  const r = REFUSED('claims_processing', true);
+  assertEquals(r.message, 'Claims are being processed. Try again in a minute.');
+  assertEquals(r.messageTone, 'warn');
+  assertEquals(r.footer, 'try_again');
+  assertEquals(r.button, null);
+});

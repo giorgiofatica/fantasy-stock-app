@@ -91,7 +91,7 @@ Deno.test("inventory: 'record-trade:' is taken only by record_trade_atomic and c
 
 Deno.test('inventory: every caller of record_trade_atomic takes the league key share before calling it', () => {
   const callers = [...BODIES].filter(([k, v]) => k !== 'record_trade_atomic' && /"?record_trade_atomic"?\s*\(/.test(v.body));
-  assertEquals(callers.map(([k]) => k).sort(), ['commit_claims_run'], 'a new caller must be checked and added here');
+  assertEquals(callers.map(([k]) => k).sort(), ['commit_claims_run', 'record_swap'], 'a new caller must be checked and added here');
   for (const [fn, { body: b }] of callers) {
     const league = b.indexOf(LEAGUE_KEY_SHARE);
     const call = b.search(/"?record_trade_atomic"?\s*\(/);

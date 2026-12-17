@@ -18,6 +18,7 @@
  *                The copy sends the user to their trade history instead.
  */
 import { marketOpensLabel } from './marketOpensLabel';
+import { refusalCopy } from './refusals';
 import type { RecordTradeOutcome } from './recordTradeOutcome';
 
 export type ReviewState =
@@ -97,8 +98,10 @@ export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewSta
       return {
         kind: 'refused',
         reason: o.reason,
-        // Only the concurrency refusal is retryable: the server wrote nothing, so a retry can't double.
-        retryable: o.reason === 'trade_conflict',
+        // One answer for the button and the tap: the copy table decides which refusals offer Try again, so the button is never drawn for
+        // a tap the machine would ignore. Safe because the server writes nothing before any of them (trade_conflict, claims_processing,
+        // no_price, no_live_price, invalid_price). 'unconfirmed' (a dropped network) stays a different state with no retry.
+        retryable: refusalCopy(o.reason, {}).retryable === true,
         ...(o.tier ? { tier: o.tier } : {}),
         ...(o.reason === 'proceeds_unavailable' ? { backTo: 'picker' as const } : {}),
         ...(o.reason === 'no_proceeds' ? { terminal: true } : {}),
