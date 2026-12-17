@@ -1,0 +1,68 @@
+/**
+ * The one statement at the top of the sell-to-buy list (plan 2026-12-17, step 3; board #call-sell-to-buy, approved "yes to all").
+ * Every row of the plan's table, in its order, with the two budget cases. The statement is ONE line of words, never a title with a line under it.
+ * Run with: cd apps/mobile/tests-deno && deno test .
+ */
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { swapStatement, statementText, type StatementInput } from '../lib/money/swapStatement.ts';
+
+const BASE: StatementInput = { symbol: 'TEO', afterClose: false, closedWhilePicked: false, nothing: null, movedBack: false, budgetOver: false, gatedNoFit: false };
+const say = (over: Partial<StatementInput>) => statementText({ ...BASE, ...over });
+
+Deno.test('every slot held: "Slots full. Sell one to buy {symbol}.", and "... to claim {symbol}." after the close', () => {
+  assertEquals(say({}), 'Slots full. Sell one to buy TEO.');
+  assertEquals(say({ afterClose: true }), 'Slots full. Sell one to claim TEO.');
+});
+
+Deno.test('budget, the stock costs more than what is left: "Sell one to afford {symbol}.", slots full or not', () => {
+  assertEquals(say({ symbol: 'AMD', budgetOver: true }), 'Sell one to afford AMD.');
+  assertEquals(say({ symbol: 'AMD', budgetOver: true, afterClose: true }), 'Sell one to afford AMD.');
+});
+
+Deno.test('budget, slots full and the stock is affordable: the "Slots full." line with all the stocks (budgetOver false)', () => {
+  assertEquals(say({ symbol: 'AMD', budgetOver: false }), 'Slots full. Sell one to buy AMD.');
+});
+
+Deno.test('tiers or categories, an open slot but none it fits: "Sell one to make room for {symbol}."', () => {
+  assertEquals(say({ gatedNoFit: true }), 'Sell one to make room for TEO.');
+});
+
+Deno.test('nothing can be sold: budget (cover or budget) and tiers (room) have their own words', () => {
+  assertEquals(say({ symbol: 'MSFT', nothing: 'cover' }), 'No single sale covers MSFT.');
+  assertEquals(say({ symbol: 'MSFT', nothing: 'budget' }), 'No single sale covers MSFT.');
+  assertEquals(say({ symbol: 'MSFT', nothing: 'room' }), 'MSFT fits none of your slots.');
+});
+
+Deno.test('sent back because the price moved: "Sell another to afford {symbol}."', () => {
+  assertEquals(say({ symbol: 'AMD', movedBack: true }), 'Sell another to afford AMD.');
+});
+
+Deno.test('the market closed while a stock was picked: "Market closed. Claim {symbol}."', () => {
+  assertEquals(say({ closedWhilePicked: true }), 'Market closed. Claim TEO.');
+});
+
+Deno.test('the order: closed beats nothing-to-sell beats moved beats afford beats make-room beats slots-full', () => {
+  const all = { closedWhilePicked: true, nothing: 'cover' as const, movedBack: true, budgetOver: true, gatedNoFit: true };
+  assertEquals(say(all), 'Market closed. Claim TEO.');
+  assertEquals(say({ ...all, closedWhilePicked: false }), 'No single sale covers TEO.');
+  assertEquals(say({ ...all, closedWhilePicked: false, nothing: null }), 'Sell another to afford TEO.');
+  assertEquals(say({ ...all, closedWhilePicked: false, nothing: null, movedBack: false }), 'Sell one to afford TEO.');
+  assertEquals(say({ ...all, closedWhilePicked: false, nothing: null, movedBack: false, budgetOver: false }), 'Sell one to make room for TEO.');
+});
+
+Deno.test('nothing to sell AND moved back: nothing wins ("when nothing is left" the board says the slot line)', () => {
+  assertEquals(say({ symbol: 'AMD', movedBack: true, nothing: 'room' }), 'AMD fits none of your slots.');
+});
+
+Deno.test('the sentences are returned apart, so a break falls between them first; the symbol is always in the statement', () => {
+  assertEquals(swapStatement({ ...BASE }), ['Slots full.', 'Sell one to buy TEO.']);
+  assertEquals(swapStatement({ ...BASE, closedWhilePicked: true }), ['Market closed.', 'Claim TEO.']);
+  for (const over of [{}, { budgetOver: true }, { gatedNoFit: true }, { nothing: 'cover' as const }, { nothing: 'room' as const }, { movedBack: true }, { closedWhilePicked: true }]) {
+    assert(say(over).includes('TEO'), JSON.stringify(over));
+  }
+});
+
+Deno.test('a symbol is upper-cased; no em dash, no second line of copy, no title', () => {
+  assertEquals(say({ symbol: 'teo' }), 'Slots full. Sell one to buy TEO.');
+  for (const over of [{}, { budgetOver: true }, { nothing: 'cover' as const }, { closedWhilePicked: true }]) assert(!say(over).includes('—') && !say(over).includes('\n'));
+});
