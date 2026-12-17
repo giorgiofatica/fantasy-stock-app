@@ -184,7 +184,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
   until the server work for the longer hours is switched on.)
   **When:** Monday to Thursday after 9:00 PM London, or Tuesday to Friday before 2:30 PM
-  London. **Not at the weekend:** a finished week shows the final result instead.
+  London (in Pacific: after 1:00 PM PT, or before 6:30 AM PT). **Not at the weekend:** a finished week shows the final result instead.
   *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
 
 - [x] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
@@ -241,23 +241,26 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   comes back with "Claims are being processed. Try again in a minute." Then tap "Available".
   Right: without you refreshing anything, every "+" has turned to the buy colour, and on Home
   the chip has gone from "Market closed" to "Live".
-  *(Not observed, reported 2026-12-17 by the Orchestrator. UNTICKED; run at the next open, 6:30 AM PT.)*
+  *(Not observed, reported 2026-12-17 by the Orchestrator. UNTICKED; run at the next open, 6:30 AM PT, with claims pending.)*
 - [ ] **Step 35. The claims fill.** Within a few minutes of the open. Right: a notification for
   each claim, titled "{ticker} is yours", reading "${price} at the open · paid by selling
   {ticker}" (in a budget league paid from cash, only "${price} at the open"). The Claims list
   reads "No claims pending." (leave Stocks and come back if it still lists them after two
   minutes). Portfolio holds the stocks you claimed and no longer holds the ones you dropped.
   *(PART SEEN, UNTICKED, 2026-12-17: his word at about 10:20 AM PT, relayed by the Orchestrator; no screenshot, no query. The three League B claims pending since 12-13 are gone from Stocks › Claims, and the Claims report says "Bought" and "Sold" for all three. He was asked about Monday 12-14's claims and did not read back the report's date. Not reported: the notifications and Portfolio's holdings. He looked after the fact, so the timing "within a few minutes of the open" was not tested. The fill is a server effect and no query was run, so even the part seen rests on his word.)*
-- [ ] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
+  *(2026-12-17 morning PT, the Orchestrator's account: still UNTICKED. The Claims list is empty and all three are filled, but he does not remember the three notifications. Watch for them when his next claims fill; Portfolio's holdings were not read back.)*
+- [x] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
   row at the top; under it today's buys and sells, each with a time in your zone. Tap "Claims
   report". Right: the title "Claims report" does not touch the "League" back label; the date
   reads like "Fri, Dec 11"; your card says "Priority:" and your place, with "Bought" and "Sold"
   lines. Then Stocks › Claims › the waiver row. Right: you are now last in the order.
   *(PART SEEN, UNTICKED, 2026-12-17, same report as step 35: the Claims report says "Bought" and "Sold" for all three. Not reported: the title clear of the "League" back label, the date, and his waiver place now being last.)*
-- [ ] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
+  *(Passed, 2026-12-17 morning PT, on his word, relayed by the Orchestrator; no screenshot: the Claims report says "Bought" and "Sold" on all three claims, and the waiver row has him last ("yes, im last now"; he was 1st of 4 on 12-12). **Not read back: the report's title clear of the "League" back label, and its date.** Ticked on the Orchestrator's ask with those two parts unchecked; no query was run.)*
+- [x] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
   minutes after the fill (the app can be closed and reopened). Right: a sheet opens by itself
   and a crest turns over: "Off the Wire", "You won your first claim." It never opens over a
   sheet or a trade. Profile › Crests now counts one more.
+  *(Passed, 2026-12-17 morning PT, on his word, relayed by the Orchestrator; no screenshot: "yes" to having "Off the Wire" in Profile › Crests. The Orchestrator also asked whether he saw it turn over by itself; his one-word answer does not say which part it covered, so **the automatic reveal is not separately confirmed**, nor that it stayed off sheets and trades, nor the count. Ticked on the Orchestrator's ask on the crest being there.)*
 
 ## Part E · a fresh install and a new account, any time (do this part last)
 
