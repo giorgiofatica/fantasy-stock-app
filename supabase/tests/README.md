@@ -460,6 +460,32 @@ drops the 12-arg overload, adds `p_slot_id`) and drives it through the real
 Mutation-checked: reverting the validator's occupancy to drafts-only fails 7 hermetic
 tests including the repro (`draft-validation.test.ts`, "tier trades: ...").
 
+## record_swap.pglite.test.ts and record_trade_swap_handler.test.ts
+
+The swap: sell one holding and buy another stock, both or neither (`20261227000000`,
+`record-trade/swap.ts`). `record_swap.pglite.test.ts` drives the real path (`runSwap` ->
+`commitWithRetry` -> `decideTrade` -> `record_swap` -> `record_trade_atomic` twice) on the
+whole migration chain, as `service_role`, arguments bound by name.
+- Two rows in one transaction in each kind of league; the buy names the sale only in equal
+  stakes, and then this sale even with an older one open.
+- **The rollback.** `record_trade_atomic` returns a refusal instead of raising, so a lost
+  rollback would commit the sale alone. A sequence bumped by a test trigger (sequences do not
+  roll back) proves the sale's row really was inserted before each buy refusal; `trades` is
+  then unchanged.
+- The races, a rules edit between read and write, `trade_conflict` means nothing was sold.
+- `docs/security/2026-12-27-record-swap-checks.sql` runs whole; its effect block says FAIL on
+  a function without the rollback.
+
+`record_trade_swap_handler.test.ts` drives the real `index.ts`: every gate answers a swap with
+the buy's own reply and the same reads, read errors fail closed, the market re-check, and
+literals pinning a buy and a sell as they were.
+
+Mutation-checked: 18 of 18 caught, among them the buy's refusal returned without the raise,
+the buy not told about the sale, the sale named in every stake mode, and the claims hold or the
+market gate skipped for a swap.
+
+Run: `deno test --frozen --allow-read --allow-env supabase/tests/record_swap.pglite.test.ts supabase/tests/record_trade_swap_handler.test.ts`
+
 ## freeze_league_rules.pglite.test.ts
 
 What it does:
