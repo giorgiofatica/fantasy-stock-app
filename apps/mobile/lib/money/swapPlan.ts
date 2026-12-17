@@ -146,3 +146,40 @@ export function firstPickable(options: readonly DropChoice[], noPrice: ReadonlyS
   const live = options.filter((o) => !noPrice.has(o.symbol.toUpperCase()));
   return live.length === 1 && live[0].fits !== false ? live[0] : null;
 }
+
+/**
+ * The deal the confirm step draws. A real swap invalidates the ledger, and the fresh ledger no longer has the sold stock, so the LIVE deal is gone
+ * at the very moment Done (or a refusal's line) must be drawn. From the submit on, the deal as it was at the submit is shown; before it, the live one.
+ */
+export function dealToShow<T>(i: { frozen: T | null; live: T | null; stateKind: string }): T | null {
+  if (i.stateKind !== 'ready' && i.frozen !== null) return i.frozen;
+  return i.live;
+}
+
+export type ConfirmView = 'show' | 'wait' | 'back';
+
+/**
+ * What the confirm step does when it has (or cannot make) its two-row estimate. No estimate never falls through to the stock's own page with the
+ * swap still set: a price still being read waits, anything else goes back to the list, where a stock with no live price is dimmed.
+ */
+export function confirmView(i: { hasDeal: boolean; held: boolean; sellQuote: QueuePrice | undefined; buyPrice: number | null; dataReady: boolean }): ConfirmView {
+  if (i.hasDeal) return 'show';
+  if (!i.held) return 'back';
+  if (!i.dataReady || !i.sellQuote || i.sellQuote.status === 'loading') return 'wait';
+  if (!usablePrice(i.sellQuote.price) || i.buyPrice === null || !usablePrice(i.buyPrice)) return 'back';
+  return 'wait';
+}
+
+/**
+ * Is the market closed for the claim offer? The server says market_closed before the phone's clock does; its answer counts too, with the next open
+ * it sent when the phone has none (offersClaim needs one).
+ */
+export function marketClosedFacts(i: { phoneClosed: boolean; phoneNextOpen: string | null; serverClosed: boolean; serverNextOpen: string | null }): { marketClosed: boolean; nextOpenAt: string | null } {
+  return { marketClosed: i.phoneClosed || i.serverClosed, nextOpenAt: i.phoneNextOpen ?? i.serverNextOpen };
+}
+
+/** The words the confirm step draws above its button: every message the presentation returns, in its own tone (plain or warn), nothing once done. */
+export function confirmMessage(p: { message: string | null; messageTone: 'text' | 'warn' }, done: boolean): { text: string; tone: 'text' | 'warn' } | null {
+  if (done || !p.message) return null;
+  return { text: p.message, tone: p.messageTone };
+}

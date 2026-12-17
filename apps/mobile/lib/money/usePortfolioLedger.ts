@@ -5,6 +5,7 @@
  * Failures are never cached, so a retry really retries. A malformed response
  * is refused (see portfolioLedger.parsePortfolioLedger).
  */
+import { standInSold, withoutSold } from './swapStandIn';
 import { useCallback, useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
@@ -52,7 +53,7 @@ export function loadPortfolioLedger(leagueId: string): Promise<PortfolioLedger |
   // The game capture seam (EXPO_PUBLIC_GAME_SEAM): the Matchup fixture's league ledger, so the
   // stock sheet Sell opens from the player card is the real sheet over fixture data.
   if (SEAM_ON) {
-    const ledger = CAPTURE_FAIL || captureFailsOnce('get_portfolio_ledger') ? null : seamPortfolioLedger(MATCHUP_FIXTURE_VARIANT, HOME_FIXTURE, SEAM_ME, SEAM_LEAGUE.gianluigi, CAPTURE_DRAFT_TODAY ? SEAM_DRAFT_TODAY_AT : null, CAPTURE_TEAMS);
+    const ledger = CAPTURE_FAIL || captureFailsOnce('get_portfolio_ledger') ? null : withoutSold(seamPortfolioLedger(MATCHUP_FIXTURE_VARIANT, HOME_FIXTURE, SEAM_ME, SEAM_LEAGUE.gianluigi, CAPTURE_DRAFT_TODAY ? SEAM_DRAFT_TODAY_AT : null, CAPTURE_TEAMS), SEAM_ME, standInSold);
     return CAPTURE_DELAY_MS > 0 ? new Promise((r) => setTimeout(() => r(ledger), CAPTURE_DELAY_MS)) : Promise.resolve(ledger);
   }
   if (MONEY_FIXTURE_CONFIG) {

@@ -72,7 +72,7 @@ export function Line({ mark, markTone, lead, title, sub, trailing, amount, actio
       <View style={dim ? styles.dim : null}>{lead}</View>
       <View style={styles.lineText}>
         <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={[styles.extraBold, dim ? styles.dimText : null]}>{title}</Text>
-        {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{keepLastPair(keepShares(sub))}</Text> : null}
+        {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{keepLastPair(keepShares(sub).replace(/≈ /g, `≈${NBSP}`))}</Text> : null}
       </View>
       {trailing ? <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.trailing}>{keepMoney(trailing)}</Text> : null}
       {/* The column's one fitted size; an amount still being read holds its width, unseen. */}

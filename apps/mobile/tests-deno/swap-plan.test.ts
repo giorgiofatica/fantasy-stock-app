@@ -2,7 +2,8 @@
  * When the sell-to-buy list opens, what is left over, and where each refusal lands (plan 2026-12-17, steps 2, 4, 6, 8).
  * Run with: cd apps/mobile/tests-deno && deno test .
  */
-import { assertEquals } from 'jsr:@std/assert';
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { SOURCES } from './sourceManifest.generated.ts';
 import { closeStep, leftoverCash, listDecision, refusalLanding, refusalSubject, type ListInput } from '../lib/money/swapPlan.ts';
 import { refusalCopy } from '../lib/money/refusals.ts';
 import { reviewReducer, initialReview } from '../lib/money/reviewMachine.ts';
@@ -204,4 +205,86 @@ Deno.test('first frame: not for a claim, once started or decided, an unknown ros
   for (const off of [{ wantsBuy: false }, { claiming: true }, { started: true }, { decided: true }, { ledgerReady: false }, { rosterFull: false }, { slotsRead: false }]) {
     assertEquals(firstFrameList({ ...FF, ...off }), 'none', JSON.stringify(off));
   }
+});
+
+// ── Fault 1: Done must survive the ledger refresh that a real swap triggers ────────────────────────────────────────
+import { confirmView, dealToShow, marketClosedFacts } from '../lib/money/swapPlan.ts';
+
+Deno.test('dealToShow: before the submit the live deal; from the submit on the deal AS IT WAS, even once the ledger no longer has the sold stock', () => {
+  const frozen = { id: 'as-submitted' };
+  const live = { id: 'live' };
+  assertEquals(dealToShow({ frozen, live, stateKind: 'ready' }), live);
+  for (const stateKind of ['submitting', 'done', 'refused', 'unconfirmed', 'unavailable', 'refreshing', 'closed']) {
+    assertEquals(dealToShow({ frozen, live: null, stateKind }), frozen, `${stateKind}: the live deal is gone (the sold stock left the ledger), the frozen one stays`);
+  }
+  assertEquals(dealToShow({ frozen: null, live, stateKind: 'done' }), live, 'nothing frozen yet: whatever is live');
+  assertEquals(dealToShow({ frozen: null, live: null, stateKind: 'ready' }), null);
+});
+
+// ── Fault 6: no way on when the estimate cannot be made ────────────────────────────────────────────────────────────
+const READY_Q = { status: 'ready' as const, price: 50 };
+Deno.test('confirmView: a deal is shown; a missing one waits only while a price is still loading, otherwise back to the list', () => {
+  const base = { hasDeal: false, held: true, sellQuote: READY_Q, buyPrice: 10 as number | null, dataReady: true };
+  assertEquals(confirmView({ ...base, hasDeal: true }), 'show');
+  assertEquals(confirmView({ ...base, sellQuote: undefined }), 'wait', 'the sale price has not been asked for yet');
+  assertEquals(confirmView({ ...base, sellQuote: { status: 'loading' } as never }), 'wait');
+  assertEquals(confirmView({ ...base, dataReady: false }), 'wait', 'the stock is still loading');
+  assertEquals(confirmView({ ...base, sellQuote: { status: 'ready', price: null } }), 'back', 'the held stock has no live price: the list dims it');
+  assertEquals(confirmView({ ...base, buyPrice: null }), 'back', 'the stock being bought has no price');
+  assertEquals(confirmView({ ...base, held: false }), 'back', 'the holding is gone');
+});
+
+// ── Fault 3: the server's market_closed counts as closed before the phone's own clock says so ─────────────────────
+Deno.test('marketClosedFacts: the phone closed, or the server said market_closed (with the next open it sent when the phone has none)', () => {
+  assertEquals(marketClosedFacts({ phoneClosed: true, phoneNextOpen: 'A', serverClosed: false, serverNextOpen: null }), { marketClosed: true, nextOpenAt: 'A' });
+  assertEquals(marketClosedFacts({ phoneClosed: false, phoneNextOpen: null, serverClosed: true, serverNextOpen: 'S' }), { marketClosed: true, nextOpenAt: 'S' });
+  assertEquals(marketClosedFacts({ phoneClosed: false, phoneNextOpen: 'A', serverClosed: true, serverNextOpen: 'S' }), { marketClosed: true, nextOpenAt: 'A' }, 'the phone\'s own open time wins when it has one');
+  assertEquals(marketClosedFacts({ phoneClosed: false, phoneNextOpen: 'A', serverClosed: false, serverNextOpen: 'S' }), { marketClosed: false, nextOpenAt: 'A' });
+  assertEquals(marketClosedFacts({ phoneClosed: false, phoneNextOpen: null, serverClosed: true, serverNextOpen: null }), { marketClosed: true, nextOpenAt: null }, 'no open time anywhere: still closed, but no claim can be offered');
+});
+
+Deno.test('a market_closed answer keeps the server\'s next open in the closed state (the claim offer needs it when the phone has none)', () => {
+  const sent = reviewReducer({ kind: 'submitting' }, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: '2026-12-18T14:30:00Z' }, zone: 'America/Los_Angeles' });
+  assertEquals(sent.kind, 'closed');
+  assertEquals((sent as { nextOpenAt?: string | null }).nextOpenAt, '2026-12-18T14:30:00Z');
+  const none = reviewReducer({ kind: 'submitting' }, { type: 'OUTCOME', outcome: { kind: 'refused', reason: 'market_closed' }, zone: 'America/Los_Angeles' });
+  assertEquals((none as { nextOpenAt?: string | null }).nextOpenAt ?? null, null);
+});
+
+// ── Fault 2: every message the presentation returns is drawn, as the plain review does ─────────────────────────────
+import { confirmMessage } from '../lib/money/swapPlan.ts';
+import type { ReviewState } from '../lib/money/reviewMachine.ts';
+
+Deno.test('confirmMessage: EVERY state whose presentation has words gets them drawn on the confirm step (unconfirmed and unavailable are plain text, not warn)', () => {
+  const states: ReviewState[] = [
+    { kind: 'unconfirmed' },
+    { kind: 'unavailable' },
+    { kind: 'closed', opensLabel: 'Mon 6:30 AM PT' },
+    { kind: 'refused', reason: 'trade_conflict', retryable: true },
+    { kind: 'refused', reason: 'symbol_owned', retryable: false },
+    { kind: 'refused', reason: 'not_owned', retryable: false },
+    { kind: 'refused', reason: 'no_price', retryable: false },
+  ];
+  for (const state of states) {
+    const p = reviewPresentation(state, { buttonLabel: 'Sell A, buy B', buttonRole: 'buy' }, { title: 'Bought B', symbol: 'B' });
+    if (!p.message) continue;
+    const shown = confirmMessage(p, false);
+    assertEquals(shown?.text, p.message, `${state.kind}: ${p.message}`);
+    assertEquals(shown?.tone, p.messageTone);
+  }
+  const unconfirmed = reviewPresentation({ kind: 'unconfirmed' }, { buttonLabel: 'x' }, { title: 't', symbol: 'B' });
+  assertEquals(unconfirmed.messageTone, 'text');
+  assertEquals(confirmMessage(unconfirmed, false)?.text, "We couldn't confirm the trade. Check your history before trying again.");
+});
+
+Deno.test('SwapConfirm draws what confirmMessage returns, in both tones (it used to draw only the warn ones: a dropped connection showed two rows, no button, no words)', () => {
+  const src = SOURCES['components/money/SwapConfirm.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes('confirmMessage(p, done)'), 'it asks confirmMessage');
+  assert(src.includes("shown.tone === 'warn'"), 'and draws warn as the panel');
+  assert(!/p\.message && !done && p\.messageTone === 'warn'/.test(src), 'no longer only the warn ones');
+});
+
+Deno.test('confirmMessage: nothing once the swap is done, and nothing when there are no words', () => {
+  assertEquals(confirmMessage({ message: 'x', messageTone: 'warn' }, true), null);
+  assertEquals(confirmMessage({ message: null, messageTone: 'text' }, false), null);
 });

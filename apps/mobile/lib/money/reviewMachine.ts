@@ -29,7 +29,8 @@ export type ReviewState =
   | { kind: 'refused'; reason: string; backTo?: 'picker'; terminal?: boolean; retryable: boolean; tier?: { price: number | null; openSlots: import('./tierContract').SlotShape[] } }
   /** Re-fetching the quote, proceeds and position after a retryable refusal. */
   | { kind: 'refreshing' }
-  | { kind: 'closed'; opensLabel: string | null }
+  /** `nextOpenAt`: the next open a market_closed ANSWER carried (the phone's own gate has none until its clock catches up). */
+  | { kind: 'closed'; opensLabel: string | null; nextOpenAt?: string }
   | { kind: 'unavailable' }
   | { kind: 'unconfirmed' };
 
@@ -94,7 +95,8 @@ export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewSta
       return { kind: 'unconfirmed' };
     case 'refused':
       if (o.reason === 'market_closed') {
-        return { kind: 'closed', opensLabel: marketOpensLabel(o.nextOpenAt ?? null, event.zone) };
+        const opensLabel = marketOpensLabel(o.nextOpenAt ?? null, event.zone);
+        return o.nextOpenAt ? { kind: 'closed', opensLabel, nextOpenAt: o.nextOpenAt } : { kind: 'closed', opensLabel };
       }
       return {
         kind: 'refused',

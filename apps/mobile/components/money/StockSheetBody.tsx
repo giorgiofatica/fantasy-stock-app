@@ -75,9 +75,9 @@ import { SEAM_NEXT_OPEN_AT } from '@/lib/claims/seamClaims';
 import { useClaimRows } from '@/lib/claims/useClaimRows';
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { buyBody, previewBody, sellBody, swapBody } from '@/lib/money/tradeBodies';
-import { closeStep, firstFrameList, listDecision, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
+import { closeStep, confirmView, dealToShow, firstFrameList, listDecision, marketClosedFacts, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
 import { budgetOver } from '@/lib/money/swapStatement';
-import { estimateDeal, settleDeal } from '@/lib/money/swapDeal';
+import { estimateDeal, settleDeal, type Deal } from '@/lib/money/swapDeal';
 import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
 import { useStockSheetData } from '@/lib/money/useStockSheetData';
 import { usePortfolioLedger } from '@/lib/money/usePortfolioLedger';
@@ -486,15 +486,22 @@ export function StockSheetBody({
   // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
   // league that can claim now. A stock you already claimed keeps the button disabled with its "Claimed · fills ..." line.
   const claimedHere = claimRows.lineFor(symbol);
+  // The server says market_closed before the phone's clock does: its answer counts too, with the next open it sent when the phone has none.
+  const closedFacts = marketClosedFacts({
+    phoneClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    phoneNextOpen: claimRows.nextOpenAt,
+    serverClosed: trade.state.kind === 'closed',
+    serverNextOpen: trade.state.kind === 'closed' ? trade.state.nextOpenAt ?? null : null,
+  });
   const claimOffered = offersClaim({
-    marketClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    marketClosed: closedFacts.marketClosed,
     seasonOver,
     preDraft,
     heldByMe: data.facts?.held != null,
     ownedByOther: data.facts?.owner?.kind === 'other',
     notDraftable,
     mode: claimRows.mode,
-    nextOpenAt: claimRows.nextOpenAt,
+    nextOpenAt: closedFacts.nextOpenAt,
   });
   startClaimRef.current = {
     wanted: startReview === 'claim' ? 'claim' : null,
@@ -517,6 +524,29 @@ export function StockSheetBody({
   const heldList = ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : [];
   // Live prices of the held stocks for the confirm step (the list reads its own): asked again every 20 s while a swap is open.
   const swapPrices = useLiveSheetPrices(heldList.map((h) => h.symbol), swap !== null);
+  // The confirm step's deal. LIVE while the review is ready; from the submit on, the deal AS IT WAS: a real swap invalidates the ledger, the fresh
+  // ledger no longer has the sold stock, and a deal read from it would vanish at the moment Done (or a refusal's line) must be drawn.
+  const frozenDeal = useRef<Deal | null>(null);
+  const confirmPick = swap?.stage === 'confirm' && swap.pick ? swap.pick.toUpperCase() : null;
+  const confirmHeld = confirmPick ? heldList.find((h) => h.symbol.toUpperCase() === confirmPick) : undefined;
+  const confirmSellQuote = confirmPick ? swapPrices.priceOf(confirmPick) : undefined;
+  const liveDeal: Deal | null = confirmPick && confirmHeld && sheetLeague && data.price != null && confirmSellQuote?.status === 'ready' && confirmSellQuote.price != null
+    ? estimateDeal({ stakeMode: sheetLeague.stake_mode, buy: { symbol: symbol.toUpperCase(), price: data.price }, sell: { symbol: confirmPick, quantity: confirmHeld.quantity, price: confirmSellQuote.price } })
+    : null;
+  if (trade.state.kind === 'ready') frozenDeal.current = liveDeal;
+  const confirmDeal = dealToShow({ frozen: frozenDeal.current, live: liveDeal, stateKind: trade.state.kind });
+  const confirmGo = confirmPick
+    ? confirmView({ hasDeal: confirmDeal !== null, held: confirmHeld !== undefined, sellQuote: confirmSellQuote, buyPrice: data.price ?? null, dataReady: data.status === 'ready' })
+    : null;
+  // No estimate can be made (a price is missing, or the holding is gone): back to the list, where a stock with no live price is dimmed. Never the
+  // stock's own page with the swap still set.
+  useEffect(() => {
+    if (confirmGo !== 'back') return;
+    setSwap((cur) => (cur && cur.stage === 'confirm' ? { ...cur, stage: 'list', pick: null } : cur));
+    trade.reset();
+    // `trade` is a fresh object each render; its methods are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmGo]);
 
   // THE MARKET CLOSES while the list or the confirm step is open: the open sheet becomes the claim sheet with the pick kept (nothing is sent until
   // "Claim" is tapped); a swap in flight waits for its answer; where no claim can be made, today's closed state stays (swapPlan.closeStep).
@@ -789,11 +819,7 @@ export function StockSheetBody({
   // SELL ONE, BUY ANOTHER, the confirm step: the two stocks as rows, leftover cash, and the one request.
   if (swap?.stage === 'confirm' && swap.pick && sheetLeague) {
     const pick = swap.pick.toUpperCase();
-    const held = heldList.find((h) => h.symbol.toUpperCase() === pick);
-    const sellQuote = swapPrices.priceOf(pick);
-    const estimate = held && data.price != null && sellQuote?.status === 'ready' && sellQuote.price != null
-      ? estimateDeal({ stakeMode: sheetLeague.stake_mode, buy: { symbol: symbol.toUpperCase(), price: data.price }, sell: { symbol: pick, quantity: held.quantity, price: sellQuote.price } })
-      : null;
+    const estimate = confirmDeal;
     if (estimate) {
       const done = trade.state.kind === 'done';
       const refusedReason = trade.state.kind === 'refused' ? trade.state.reason : '';
@@ -825,6 +851,15 @@ export function StockSheetBody({
         />
       );
     }
+    // No deal yet: a price is still being read (wait here), or none can be made and the effect above is sending him back to the list.
+    // Never the stock's own page with the swap still set.
+    return (
+      <View style={styles.body} accessible accessibilityLabel={`${symbol}, loading`} accessibilityState={{ busy: true }}>
+        <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
+        <Skeleton width={180} height={44} borderRadius={8} />
+        <Skeleton height={140} borderRadius={12} />
+      </View>
+    );
   }
 
   if (picking) {

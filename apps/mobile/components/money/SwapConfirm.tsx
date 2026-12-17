@@ -26,6 +26,7 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { space } from '@/constants/tokens';
 import { keepLastPair, keepMoney, keepTime } from '@/lib/game/keepDots';
 import { COPY } from '@/lib/money/moneyCopy';
+import { confirmMessage } from '@/lib/money/swapPlan';
 import type { ReviewPresentation } from '@/lib/money/reviewPresentation';
 import type { Deal } from '@/lib/money/swapDeal';
 
@@ -61,9 +62,16 @@ export function SwapConfirm({ buy, sell, deal, done, presentation: p, canEdit, o
   const { colors } = useTheme();
   const about = done ? '' : '≈ ';
   const nextStep = p.footer === 'back_to_picker' || p.footer === 'pick_stock' || p.footer === 'sell_first' || p.footer === 'sign_in' ? p.footer : null;
+  const shown = confirmMessage(p, done);
   const footer = (
     <>
-      {p.message && !done && p.messageTone === 'warn' ? <WarnPanel text={keepLastPair(keepTime(p.message))} /> : null}
+      {shown ? (
+        shown.tone === 'warn' ? (
+          <WarnPanel text={keepLastPair(keepTime(shown.text))} />
+        ) : (
+          <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" accessibilityRole="alert">{keepLastPair(keepTime(shown.text))}</Text>
+        )
+      ) : null}
       {p.button ? (
         <Button label={p.button.label} variant="primary" fullWidth disabled={!p.button.enabled} status={p.button.progress ? 'loading' : 'idle'} onPress={onSubmit} testID="swap-confirm-submit" />
       ) : null}
@@ -95,7 +103,7 @@ export function SwapConfirm({ buy, sell, deal, done, presentation: p, canEdit, o
             markTone="buy"
             lead={<TickerBadge symbol={buy} />}
             title={done ? buy : COPY.buyButton(buy)}
-            sub={`${about}${deal.buy.sub}`}
+            sub={deal.buy.sub}
             amount={undefined}
             trailing={`${about}${deal.buy.amount}`}
             label={`${done ? 'Bought' : 'Buy'} ${buy}, ${deal.buy.amount}`}
@@ -127,8 +135,10 @@ const styles = StyleSheet.create({
   scrollContent: { paddingHorizontal: space[6], paddingBottom: space[5] },
   stack: { gap: space[4] },
   footer: { gap: space[5], paddingHorizontal: space[6], paddingBottom: space[7] },
-  back: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-  done: { alignItems: 'center', gap: space[3] },
+  // Board 12: Edit sits 26pt above the first row (the 44pt hit area would make it 36), so its box overlaps the stack's gap by 10pt.
+  back: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignSelf: 'flex-start', marginBottom: -10 },
+  // Board 13: 26pt of clear space between the grabber and the check (the sheet gives 8).
+  done: { alignItems: 'center', gap: space[3], paddingTop: 18 },
   title: { fontWeight: '800' },
   center: { textAlign: 'center' },
   bold: { fontWeight: '800' },

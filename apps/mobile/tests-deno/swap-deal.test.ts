@@ -9,7 +9,7 @@ Deno.test('Equal stakes: the whole sale buys the new stock in fractions of a sha
   // TEM 11.079 sh at $53.53 = $593.06; $593.06 / $11.27 = 52.6229 sh.
   const d = estimateDeal({ stakeMode: 'fixed_notional', buy: { symbol: 'TEO', price: 11.27 }, sell: { symbol: 'TEM', quantity: 11.079, price: 53.53 } });
   assertEquals(d?.sell, { symbol: 'TEM', sub: '11.079 sh at $53.53', amount: '$593.06' });
-  assertEquals(d?.buy, { symbol: 'TEO', sub: '52.6229 sh at $11.27', amount: '$593.06' });
+  assertEquals(d?.buy, { symbol: 'TEO', sub: '≈ 52.6229 sh at $11.27', amount: '$593.06' }); // the count can still move: "≈", and only here
   assertEquals(d?.leftover, null);
 });
 
@@ -66,4 +66,29 @@ Deno.test('Done with no usable sale in the reply: still done, the estimates for 
   assertEquals(done.sell, est.sell);
   assertEquals(done.buy.amount, '$594.60');
   assertEquals(settleDeal(est, 'fixed_notional', undefined, undefined), est);
+});
+
+Deno.test('one share is exact: "1 sh" with no "≈" (board 04); the sale reads "1 sh" when exactly one share is held outside Equal stakes', () => {
+  const d = estimateDeal({ stakeMode: 'budget_cap', buy: { symbol: 'AMD', price: 160 }, sell: { symbol: 'AMZN', quantity: 1, price: 239.38 } });
+  assertEquals(d?.buy.sub, '1 sh');
+  assertEquals(d?.sell.sub, '1 sh');
+  const tiers = estimateDeal({ stakeMode: 'price_tiers', buy: { symbol: 'AMD', price: 160 }, sell: { symbol: 'AMZN', quantity: 1, price: 239.38 } });
+  assertEquals(tiers?.sell.sub, '1 sh');
+});
+
+Deno.test('a sale of another count keeps its figure; Equal stakes keeps the price even for one share', () => {
+  const d = estimateDeal({ stakeMode: 'budget_cap', buy: { symbol: 'AMD', price: 160 }, sell: { symbol: 'TEM', quantity: 7.622, price: 271.35 } });
+  assertEquals(d?.sell.sub, '7.622 sh at $271.35');
+  const eq = estimateDeal({ stakeMode: 'fixed_notional', buy: { symbol: 'TEO', price: 11.27 }, sell: { symbol: 'TEM', quantity: 1, price: 53.53 } });
+  assertEquals(eq?.sell.sub, '1 sh at $53.53');
+});
+
+Deno.test('Done: a one-share sale reads "1 sh" outside Equal stakes, and a settled Equal-stakes buy has no "≈"', () => {
+  const est = estimateDeal({ stakeMode: 'budget_cap', buy: { symbol: 'AMD', price: 160 }, sell: { symbol: 'AMZN', quantity: 1, price: 239.38 } })!;
+  const done = settleDeal(est, 'budget_cap', { quantity: 1, price: 160.5, total_value: 160.5 }, { quantity: 1, price: 239.9, total_value: 239.9 });
+  assertEquals(done.sell, { symbol: 'AMZN', sub: '1 sh', amount: '$239.90' });
+  assertEquals(done.buy.sub, '1 sh');
+  const eqEst = estimateDeal({ stakeMode: 'fixed_notional', buy: { symbol: 'TEO', price: 11.27 }, sell: { symbol: 'TEM', quantity: 11.079, price: 53.53 } })!;
+  const eqDone = settleDeal(eqEst, 'fixed_notional', { quantity: 52.62, price: 11.3, total_value: 594.6 }, { quantity: 11.079, price: 53.6, total_value: 593.85 });
+  assertEquals(eqDone.buy.sub, '52.62 sh at $11.30');
 });

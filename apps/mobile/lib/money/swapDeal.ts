@@ -14,7 +14,7 @@ import { readTradeFill } from './tradeFill';
 
 export interface DealRow {
   symbol: string;
-  /** "52.6229 sh at $11.27", or "1 sh" for a one-share buy. */
+  /** "≈ 52.6229 sh at $11.27" (Equal stakes: the count can still move), "1 sh" for a one-share buy or sale. */
   sub: string;
   amount: string;
 }
@@ -29,6 +29,8 @@ export interface Deal {
 const cents = (v: number) => Math.round(v * 100) / 100;
 const usable = (v: number) => Number.isFinite(v) && v > 0;
 const shares = (q: number, p: number) => `${formatShares(q)} sh at ${formatMoney(p)}`;
+/** The sold half: outside Equal stakes exactly one share is "1 sh" (no price line, as on the buy side); any other count keeps its figure. */
+const soldShares = (equal: boolean, q: number, p: number) => (!equal && q === 1 ? '1 sh' : shares(q, p));
 
 export function estimateDeal(i: {
   stakeMode: string | null | undefined;
@@ -46,7 +48,7 @@ export function estimateDeal(i: {
     const fill = fixedNotionalShares(saleAmount, i.buy.price);
     if (!fill) return null;
     buyAmount = saleAmount;
-    buy = { symbol: i.buy.symbol, sub: shares(fill.quantity, fill.price), amount: formatMoney(saleAmount) };
+    buy = { symbol: i.buy.symbol, sub: `≈ ${shares(fill.quantity, fill.price)}`, amount: formatMoney(saleAmount) };
   } else {
     buyAmount = buyPrice;
     buy = { symbol: i.buy.symbol, sub: '1 sh', amount: formatMoney(buyPrice) };
@@ -54,7 +56,7 @@ export function estimateDeal(i: {
   const left = leftoverCash({ stakeMode: i.stakeMode, saleAmount, buyAmount });
   return {
     buy,
-    sell: { symbol: i.sell.symbol, sub: shares(i.sell.quantity, sellPrice), amount: formatMoney(saleAmount) },
+    sell: { symbol: i.sell.symbol, sub: soldShares(equal, i.sell.quantity, sellPrice), amount: formatMoney(saleAmount) },
     leftover: left === null ? null : formatMoney(left),
   };
 }
@@ -68,7 +70,7 @@ export function settleDeal(est: Deal, stakeMode: string | null | undefined, trad
   const buy: DealRow = buyFill
     ? { symbol: est.buy.symbol, sub: equal ? shares(buyFill.quantity, buyFill.price) : est.buy.sub, amount: formatMoney(buyFill.total) }
     : est.buy;
-  const sell: DealRow = saleFill ? { symbol: est.sell.symbol, sub: shares(saleFill.quantity, saleFill.price), amount: formatMoney(saleFill.total) } : est.sell;
+  const sell: DealRow = saleFill ? { symbol: est.sell.symbol, sub: soldShares(equal, saleFill.quantity, saleFill.price), amount: formatMoney(saleFill.total) } : est.sell;
   // The leftover is only knowable from both stored figures; with one missing the estimate stands.
   let leftover = est.leftover;
   if (buyFill && saleFill) {

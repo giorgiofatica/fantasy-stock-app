@@ -38,7 +38,7 @@ Deno.test('market_closed from the server: closed instantly, with the open time, 
   const s = reviewReducer(reviewReducer(initialReview, { type: 'SUBMIT' }), {
     type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason: 'market_closed', nextOpenAt: '2026-10-05T13:30:00Z' },
   });
-  assertEquals(s, { kind: 'closed', opensLabel: 'Mon 9:30 AM ET' });
+  assertEquals(s, { kind: 'closed', opensLabel: 'Mon 9:30 AM ET', nextOpenAt: '2026-10-05T13:30:00Z' });
   assertEquals(canSubmit(s), false);
 });
 

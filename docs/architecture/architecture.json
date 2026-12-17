@@ -2,19 +2,19 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b9444526284963fd9bf6c3015b4affa35598636c",
-    "commitShort": "b9444526",
+    "commit": "5ce4ba9cade8119fca38a532cb1c004e20f3eee3",
+    "commitShort": "5ce4ba9c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+        "path": "apps/mobile/components/money/StockSheetBody.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/StockSheetBody.tsx"
+        "path": "apps/mobile/components/money/SwapConfirm.tsx"
       },
       {
         "code": "M",
@@ -22,26 +22,54 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/swapStatement.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/retry-refresh.test.ts"
+        "path": "apps/mobile/lib/money/recordTrade.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/swap-statement.test.ts"
+        "path": "apps/mobile/lib/money/reviewMachine.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/swapDeal.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/swapPlan.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/swapStandIn.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/usePortfolioLedger.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/money-review.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-deal.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-plan.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T21:38:28Z",
-    "sourceHash": "sha256:698ae839601ca4bb6c318a1ca79b0330c800f70106ce963916156f9a9e46f5a0",
+    "timestamp": "2026-12-17T21:45:49Z",
+    "sourceHash": "sha256:80d3597e3110d70066f3e9c1058ff8df36b30743434fd51f24b02d9d77518d19",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 192.4,
+    "ageHours": 192.6,
     "ageDays": 8,
     "staleAfterDays": 14,
     "stale": false,
@@ -15476,23 +15504,6 @@
       "drift": [],
       "annotation": null,
       "verified": true,
-      "id": "ui.money.useTradeSubmit",
-      "label": "useTradeSubmit.ts",
-      "sublabel": "mobile/lib/money/useTradeSubmit.ts",
-      "kind": "client-screen",
-      "source": {
-        "path": "apps/mobile/lib/money/useTradeSubmit.ts",
-        "line": 1
-      }
-    },
-    {
-      "layer": "client",
-      "facts": {},
-      "db": null,
-      "declared": null,
-      "drift": [],
-      "annotation": null,
-      "verified": true,
       "id": "ui.pushTokenStore",
       "label": "pushTokenStore.ts",
       "sublabel": "mobile/lib/pushTokenStore.ts",
@@ -30075,8 +30086,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/lib/money/recordTrade.ts:36",
-        "apps/mobile/lib/money/recordTrade.ts:79"
+        "apps/mobile/lib/money/recordTrade.ts:41",
+        "apps/mobile/lib/money/recordTrade.ts:84"
       ]
     },
     {
@@ -30103,7 +30114,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_portfolio_ledger')",
       "callSites": [
-        "apps/mobile/lib/money/usePortfolioLedger.ts:22"
+        "apps/mobile/lib/money/usePortfolioLedger.ts:23"
       ]
     },
     {
@@ -30155,21 +30166,6 @@
       "payload": "functions.invoke('ticker-quotes')",
       "callSites": [
         "apps/mobile/lib/money/useStockSheetData.ts:146"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.ui.money.useTradeSubmit->fn.record-trade",
-      "from": "ui.money.useTradeSubmit",
-      "to": "fn.record-trade",
-      "protocol": "https-invoke",
-      "payload": "functions.invoke('record-trade')",
-      "callSites": [
-        "apps/mobile/lib/money/useTradeSubmit.ts:36"
-      ],
-      "via": [
-        "callRecordTrade"
       ]
     },
     {
@@ -31834,7 +31830,7 @@
           "edge": "e.ui.money.recordTrade->fn.record-trade",
           "detail": "The ONLY trade write path since DR-001 Phase 3: the client-INSERT policy on trades was dropped (20260811000002). In-code getUser() is the auth boundary (verify_jwt=false since Phase 4b). The same function answers the review's advisory preview (slot map, would_fill — which ignores the budget, so the client refuses an over-budget buy itself).",
           "files": [
-            "apps/mobile/lib/money/recordTrade.ts:36"
+            "apps/mobile/lib/money/recordTrade.ts:41"
           ]
         },
         {
@@ -33643,14 +33639,6 @@
       },
       {
         "surface": "client",
-        "name": "callRecordTrade",
-        "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 24,
-        "kind": "seam-stub",
-        "detail": "invoke:record-trade"
-      },
-      {
-        "surface": "client",
         "name": "crestRpc",
         "file": "apps/mobile/lib/crests/crestApi.ts",
         "line": 28,
@@ -33661,7 +33649,7 @@
         "surface": "client",
         "name": "fetchPreviewAnswer",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 52,
+        "line": 57,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33886,8 +33874,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 460,
-    "edges": 1078,
+    "nodes": 459,
+    "edges": 1077,
     "flows": 7,
     "drift": 52,
     "driftHigh": 1,
@@ -33944,12 +33932,11 @@
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
-      "apps/mobile/lib/money/recordTrade.ts:36 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:79 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:41 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:84 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",
-      "apps/mobile/lib/money/useTradeSubmit.ts:36 -> record-trade (via callRecordTrade)",
       "apps/mobile/lib/stocks/useRowPrices.ts:26 -> quote (via seamInvoke)",
       "apps/mobile/lib/stocks/useRowQuotes.ts:17 -> ticker-quotes (via seamInvoke)",
       "apps/mobile/lib/stocks/useWatchSlots.ts:41 -> record-trade (via seamInvoke)",
@@ -34019,7 +34006,7 @@
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
       "apps/mobile/lib/home/useSeasonResult.ts:96 -> get_season_result",
-      "apps/mobile/lib/money/usePortfolioLedger.ts:22 -> get_portfolio_ledger",
+      "apps/mobile/lib/money/usePortfolioLedger.ts:23 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
       "apps/mobile/lib/stocks/useStocksList.ts:62 -> get_league_available_stocks (via seamRpc)",
@@ -34397,7 +34384,6 @@
     ],
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
-      "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
       "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "fetchPreviewAnswer seam-stub apps/mobile/lib/money/recordTrade.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",

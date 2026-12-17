@@ -114,3 +114,26 @@ Deno.test('development stand-ins: a swap\'s fake success carries a sale beside t
   const has = { kind: 'ok' as const, trade: {}, sale: { id: 'x' } };
   assertEquals(withStandInSale(body, has), has);
 });
+
+// ── The stand-in's swap changes the (seam) ledger like a real one: a capture can then catch a Done that vanishes with the sold stock ──────
+import { soldByStandIn, withoutSold } from '../lib/money/swapStandIn.ts';
+
+Deno.test('soldByStandIn: a swap that went through, or was refused as not_owned, leaves the sold stock out of the ledger; nothing else does', () => {
+  const body = swapBody('L1', 'TEO', 'TEM');
+  assertEquals(soldByStandIn(body, { kind: 'ok', trade: {} }), 'TEM');
+  assertEquals(soldByStandIn(body, { kind: 'refused', reason: 'not_owned' }), 'TEM');
+  assertEquals(soldByStandIn(body, { kind: 'refused', reason: 'symbol_owned' }), null);
+  assertEquals(soldByStandIn(body, { kind: 'refused', reason: 'over_budget' }), null);
+  assertEquals(soldByStandIn(buyBody('L1', 'TEO'), { kind: 'ok', trade: {} }), null, 'a plain buy sells nothing');
+  assertEquals(soldByStandIn(body, { kind: 'network' }), null);
+});
+
+Deno.test('withoutSold: the caller\'s rows for a sold stock leave the ledger; everyone else\'s, and the caller\'s other stocks, stay', () => {
+  const ledger = { activity: [
+    { user_id: 'me', symbol: 'TEM', kind: 'draft' }, { user_id: 'me', symbol: 'AMD', kind: 'draft' }, { user_id: 'opp', symbol: 'TEM', kind: 'draft' },
+  ], other: 1 };
+  const out = withoutSold(ledger, 'me', new Set(['TEM']));
+  assertEquals(out.activity, [{ user_id: 'me', symbol: 'AMD', kind: 'draft' }, { user_id: 'opp', symbol: 'TEM', kind: 'draft' }]);
+  assertEquals(out.other, 1);
+  assertEquals(withoutSold(ledger, 'me', new Set()), ledger, 'nothing sold: the same ledger back');
+});

@@ -11,7 +11,7 @@ import { MONEY_FIXTURE_CONFIG } from './devFixture';
 import { fixturePreview, fixtureSubmitOutcome } from './fixtureMode';
 import { buildStressMarket } from './stressFixture';
 import type { PreviewBody, BuyBody, SellBody, SwapBody } from './tradeBodies';
-import { withStandInSale } from './swapStandIn';
+import { soldByStandIn, standInSold, withStandInSale } from './swapStandIn';
 import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '../game/devSeam';
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { HOME_FIXTURE } from '../home/devFixture';
@@ -31,7 +31,12 @@ export async function callRecordTrade(body: TradeBody): Promise<RecordTradeOutco
   // The game capture seam: answered here and NEVER invoked (a capture can't write a trade):
   // success, or the refusal EXPO_PUBLIC_CAPTURE_REFUSAL names (the refusal captures).
   if (SEAM_ON) {
-    return withStandInSale(body, CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } });
+    const outcome = withStandInSale(body, CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } });
+    // A swap changes the seam's ledger like a real one: the sold stock is gone from the ledger the sheet reloads, so a capture can catch a Done
+    // (or a not_owned line) that depended on it.
+    const sold = soldByStandIn(body, outcome);
+    if (sold) standInSold.add(sold);
+    return outcome;
   }
   const result = await supabase.functions.invoke('record-trade', { body });
   return readRecordTradeOutcome(result);
