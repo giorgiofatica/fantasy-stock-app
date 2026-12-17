@@ -175,14 +175,14 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/home/YourSeason.tsx:166` | PressableScale | onPress | `inline: () => router.push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF ` | route push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF : SCHEDU) |  |
 | `components/league/LeagueStates.tsx:44` | Button | onPress | `onRetry` | prop onRetry (the caller's) |  |
 | `components/league/MembersSection.tsx:63` | Button | onPress | `onFind` | prop onFind (the caller's) |  |
-| `components/money/ClaimComposer.tsx:298` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/money/ClaimComposer.tsx:324` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
-| `components/money/ClaimComposer.tsx:326` | Button | onPress | `retryFit` | fn retryFit |  |
-| `components/money/ClaimComposer.tsx:328` | Button | onPress | `retryPaying` | fn retryPaying |  |
-| `components/money/ClaimComposer.tsx:331` | Button | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/money/ClaimComposer.tsx:333` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
-| `components/money/ClaimComposer.tsx:335` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
-| `components/money/ClaimComposer.tsx:391` | Line | onPress | `inline: waits ? undefined : () => { setPickedKey(key); onPick?.(o.sy` | state setPickedKey |  |
+| `components/money/ClaimComposer.tsx:300` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/ClaimComposer.tsx:328` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
+| `components/money/ClaimComposer.tsx:330` | Button | onPress | `retryFit` | fn retryFit |  |
+| `components/money/ClaimComposer.tsx:332` | Button | onPress | `retryPaying` | fn retryPaying |  |
+| `components/money/ClaimComposer.tsx:335` | Button | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/ClaimComposer.tsx:337` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
+| `components/money/ClaimComposer.tsx:339` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
+| `components/money/ClaimComposer.tsx:395` | Line | onPress | `inline: waits ? undefined : () => { setPickedKey(key); onPick?.(o.sy` | state setPickedKey |  |
 | `components/money/HoldingRow.tsx:99` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/money/LoadFailure.tsx:30` | EmptyState | onAction | `onRetry` | prop onRetry (the caller's) |  |
 | `components/money/PlayerPortfolioScreen.tsx:211` | LoadFailure | onRetry | `inline: () => { seasonEnd.refresh(); retry(); }` | fn seasonEnd.refresh |  |
@@ -199,25 +199,25 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/money/SalePicker.tsx:108` | Button | onPress | `onUse` | prop onUse (the caller's) | `!chosen` |
 | `components/money/SalePicker.tsx:115` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/money/StockChart.tsx:130` | RangePills | onChange | `setPicked` | state setPicked | `greyed` |
-| `components/money/StockSheetBody.tsx:652` | LoadFailure | onRetry | `data.refresh` | prop data.refresh |  |
-| `components/money/StockSheetBody.tsx:812` | SwapConfirm | onRetry | `retryReview` | fn retryReview |  |
-| `components/money/StockSheetBody.tsx:862` | TradeReviewPanel | onRetry | `retryReview` | fn retryReview |  |
-| `components/money/StockSheetBody.tsx:884` | Button | onPress | `inline: () => { data.refresh(); void openReview(open.kind); }` | fn data.refresh |  |
-| `components/money/StockSheetBody.tsx:886` | Button | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
-| `components/money/StockSheetBody.tsx:946` | Button | onPress | `inline: () => setClaiming(true)` | state setClaiming | `!!claimedHere` |
-| `components/money/StockSheetBody.tsx:957` | Button | onPress | `inline: () => openReview(selected)` | fn openReview | `!(canReview && gate.open)` |
-| `components/money/StockSheetBody.tsx:963` | Button | onPress | `inline: () => handleNextStep('pick_stock')` | fn handleNextStep |  |
-| `components/money/StockSheetBody.tsx:1005` | Pressable | onPress | `data.refresh` | prop data.refresh |  |
-| `components/money/StockSheetBody.tsx:1034` | SegmentedControl | onChange | `inline: (v) => setChoice(v as 'buy' \| 'sell')` | state setChoice |  |
-| `components/money/StockSheetBody.tsx:1063` | Pressable | onPress | `save.onPress` | prop save.onPress |  |
-| `components/money/StockSheetBody.tsx:1076` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/StockSheetBody.tsx:655` | LoadFailure | onRetry | `data.refresh` | prop data.refresh |  |
+| `components/money/StockSheetBody.tsx:815` | SwapConfirm | onRetry | `retryReview` | fn retryReview |  |
+| `components/money/StockSheetBody.tsx:865` | TradeReviewPanel | onRetry | `retryReview` | fn retryReview |  |
+| `components/money/StockSheetBody.tsx:887` | Button | onPress | `inline: () => { data.refresh(); void openReview(open.kind); }` | fn data.refresh |  |
+| `components/money/StockSheetBody.tsx:889` | Button | onPress | `inline: () => setOpen(null)` | sheet setOpen(null) |  |
+| `components/money/StockSheetBody.tsx:949` | Button | onPress | `inline: () => setClaiming(true)` | state setClaiming | `!!claimedHere` |
+| `components/money/StockSheetBody.tsx:960` | Button | onPress | `inline: () => openReview(selected)` | fn openReview | `!(canReview && gate.open)` |
+| `components/money/StockSheetBody.tsx:966` | Button | onPress | `inline: () => handleNextStep('pick_stock')` | fn handleNextStep |  |
+| `components/money/StockSheetBody.tsx:1008` | Pressable | onPress | `data.refresh` | prop data.refresh |  |
+| `components/money/StockSheetBody.tsx:1037` | SegmentedControl | onChange | `inline: (v) => setChoice(v as 'buy' \| 'sell')` | state setChoice |  |
+| `components/money/StockSheetBody.tsx:1066` | Pressable | onPress | `save.onPress` | prop save.onPress |  |
+| `components/money/StockSheetBody.tsx:1079` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/money/SwapConfirm.tsx:68` | Button | onPress | `onSubmit` | prop onSubmit (the caller's) | `!p.button.enabled` |
 | `components/money/SwapConfirm.tsx:70` | Button | onPress | `onDone` | prop onDone (the caller's) |  |
 | `components/money/SwapConfirm.tsx:71` | Button | onPress | `inline: () => onNextStep(nextStep)` | fn onNextStep |  |
 | `components/money/SwapConfirm.tsx:72` | Button | onPress | `onRetry` | prop onRetry (the caller's) |  |
 | `components/money/SwapConfirm.tsx:85` | Pressable | onPress | `onEdit` | prop onEdit (the caller's) |  |
 | `components/money/SwapRows.tsx:95` | Pressable | onPress | `onPress` | prop onPress (the caller's) |  |
-| `components/money/SwapRows.tsx:146` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/SwapRows.tsx:150` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
 | `components/money/TradeHistoryScreen.tsx:143` | SegmentedControl | onChange | `choose` | fn choose |  |
 | `components/money/TradeHistoryScreen.tsx:155` | LoadFailure | onRetry | `ledger.refresh` | prop ledger.refresh |  |
 | `components/money/TradeReviewPanel.tsx:131` | Button | onPress | `onSubmit` | prop onSubmit (the caller's) | `!p.button.enabled` |

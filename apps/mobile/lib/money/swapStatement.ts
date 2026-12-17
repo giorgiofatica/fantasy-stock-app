@@ -7,15 +7,20 @@
  *
  * The first that is true:
  *   the market closed while a stock was picked       "Market closed. Claim {symbol}."
- *   nothing can be sold, budget (cover or budget)    "No single sale covers {symbol}."
+ *   nothing can be sold, no sale covers it (cover)   "No single sale covers {symbol}."
  *   nothing can be sold, tiers or categories (room)  "{symbol} fits none of your slots."
+ *   nothing to sell at all (budget)                  "{symbol} costs more than your remaining budget."  (the app's own line, COPY.costsMoreThanBudget;
+ *                                                    BUILD 2 of the notes, settled by the Orchestrator: not "No single sale covers")
  *   sent back because the price moved                "Sell another to afford {symbol}."
+ *   sent back because the slot no longer fits        "Sell one to make room for {symbol}."  (no_eligible_slot, even with every slot held)
  *   budget, the stock costs more than what is left   "Sell one to afford {symbol}."
  *   tiers or categories, no open slot it fits        "Sell one to make room for {symbol}."
  *   every slot held                                  "Slots full. Sell one to buy {symbol}." (after the close: "... to claim {symbol}.")
  *
  * The budget row comes from the price and the budget left, NOT from eligibleSales' `costs_more` note: that note is null when every slot is held.
  */
+import { COPY } from './moneyCopy';
+
 export interface StatementInput {
   symbol: string;
   /** The claim sheet (the market is closed): the last row says "claim", not "buy". */
@@ -26,6 +31,8 @@ export interface StatementInput {
   nothing: 'cover' | 'budget' | 'room' | 'empty' | null;
   /** The server refused the pick as over_budget and the list came back without it. */
   movedBack: boolean;
+  /** The server refused the pick as no_eligible_slot (the slot no longer fits) and the list came back rebuilt. */
+  movedRoom: boolean;
   /** Budget league: the stock's price is over what is left (price > budgetLeft + a cent of slack, the sheet's own comparison). */
   budgetOver: boolean;
   /** Tiers or categories: a slot is open, but none the stock fits. */
@@ -36,9 +43,11 @@ export interface StatementInput {
 export function swapStatement(i: StatementInput): string[] {
   const s = i.symbol.trim().toUpperCase();
   if (i.closedWhilePicked) return ['Market closed.', `Claim ${s}.`];
-  if (i.nothing === 'cover' || i.nothing === 'budget') return [`No single sale covers ${s}.`];
+  if (i.nothing === 'cover') return [`No single sale covers ${s}.`];
   if (i.nothing === 'room') return [`${s} fits none of your slots.`];
+  if (i.nothing === 'budget') return [COPY.costsMoreThanBudget(s)];
   if (i.movedBack) return [`Sell another to afford ${s}.`];
+  if (i.movedRoom) return [`Sell one to make room for ${s}.`];
   if (i.budgetOver) return [`Sell one to afford ${s}.`];
   if (i.gatedNoFit) return [`Sell one to make room for ${s}.`];
   return ['Slots full.', `Sell one to ${i.afterClose ? 'claim' : 'buy'} ${s}.`];
@@ -52,4 +61,15 @@ export function statementText(i: StatementInput): string {
 /** The price compared with what is left, the sheet's own rule (stockSheetModel: price > budgetLeft + 1e-9). */
 export function budgetOver(price: number | null, budgetLeft: number | null): boolean {
   return price !== null && budgetLeft !== null && Number.isFinite(price) && price > budgetLeft + 1e-9;
+}
+
+/**
+ * Is the statement known yet? (BUILD 2: "Not known yet: keep the statement's row empty at its height. Never show one that then changes.")
+ * It reads the server's answers (`waiting`) and, in a budget league, the stock's live price and what is left: with either unknown the budget row
+ * would read false and "Slots full." would flip to "Sell one to afford ..." a moment later.
+ */
+export function statementKnown(i: { waiting: boolean; budgetLeague: boolean; price: number | null; budgetLeft: number | null }): boolean {
+  if (i.waiting) return false;
+  if (!i.budgetLeague) return true;
+  return i.price !== null && Number.isFinite(i.price) && i.budgetLeft !== null && Number.isFinite(i.budgetLeft);
 }

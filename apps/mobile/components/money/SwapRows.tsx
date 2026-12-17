@@ -15,7 +15,7 @@ import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import type { AmountFit } from '@/components/sp/useAmountFit';
 import { space } from '@/constants/tokens';
-import { KEEP_WHOLE, NBSP, keepLastPair, keepMoney } from '@/lib/game/keepDots';
+import { KEEP_WHOLE, NBSP, keepLastPair, keepMoney, keepShares } from '@/lib/game/keepDots';
 
 /** The rows' text follows Dynamic Type to 1.6× (the sheet's ceiling). */
 export const ROW_TEXT_MAX_SCALE = 1.6;
@@ -72,7 +72,7 @@ export function Line({ mark, markTone, lead, title, sub, trailing, amount, actio
       <View style={dim ? styles.dim : null}>{lead}</View>
       <View style={styles.lineText}>
         <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={[styles.extraBold, dim ? styles.dimText : null]}>{title}</Text>
-        {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{keepLastPair(sub)}</Text> : null}
+        {sub ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} numberOfLines={2}>{keepLastPair(keepShares(sub))}</Text> : null}
       </View>
       {trailing ? <Text variant="callout" maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE} style={styles.trailing}>{keepMoney(trailing)}</Text> : null}
       {/* The column's one fitted size; an amount still being read holds its width, unseen. */}
@@ -135,13 +135,17 @@ export function statementRun(sentences: readonly string[]): string {
  */
 export function Statement({ sentences, onClose, testID = 'swap-statement' }: { sentences: readonly string[]; onClose: () => void; testID?: string }) {
   const spoken = sentences.join(' ');
+  // Not known yet (no sentences): the row is empty at its height, so nothing shows that then changes. The x stays: the sheet needs a way out.
+  const known = sentences.length > 0;
   return (
     <View style={styles.statementRow}>
-      <View style={styles.statementBody} accessible accessibilityRole="alert" accessibilityLabel={spoken} testID={testID}>
-        <Bang />
-        <Text variant="callout" maxFontSizeMultiplier={STATEMENT_MAX_SCALE} style={styles.statementText}>
-          {statementRun(sentences)}
-        </Text>
+      <View style={styles.statementBody} accessible={known} accessibilityRole={known ? 'alert' : undefined} accessibilityLabel={known ? spoken : undefined} testID={testID}>
+        {known ? <Bang /> : null}
+        {known ? (
+          <Text variant="callout" maxFontSizeMultiplier={STATEMENT_MAX_SCALE} style={styles.statementText}>
+            {statementRun(sentences)}
+          </Text>
+        ) : null}
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={4} style={styles.close} testID="claim-composer-close">
         <Icon name="close" size="body" tone="text2" />

@@ -6,7 +6,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { swapStatement, statementText, type StatementInput } from '../lib/money/swapStatement.ts';
 
-const BASE: StatementInput = { symbol: 'TEO', afterClose: false, closedWhilePicked: false, nothing: null, movedBack: false, budgetOver: false, gatedNoFit: false };
+const BASE: StatementInput = { symbol: 'TEO', afterClose: false, closedWhilePicked: false, nothing: null, movedBack: false, movedRoom: false, budgetOver: false, gatedNoFit: false };
 const say = (over: Partial<StatementInput>) => statementText({ ...BASE, ...over });
 
 Deno.test('every slot held: "Slots full. Sell one to buy {symbol}.", and "... to claim {symbol}." after the close', () => {
@@ -27,10 +27,20 @@ Deno.test('tiers or categories, an open slot but none it fits: "Sell one to make
   assertEquals(say({ gatedNoFit: true }), 'Sell one to make room for TEO.');
 });
 
-Deno.test('nothing can be sold: budget (cover or budget) and tiers (room) have their own words', () => {
+Deno.test('nothing can be sold: no sale covers it, no slot fits it, or he holds nothing to sell (the app\'s own budget line)', () => {
   assertEquals(say({ symbol: 'MSFT', nothing: 'cover' }), 'No single sale covers MSFT.');
-  assertEquals(say({ symbol: 'MSFT', nothing: 'budget' }), 'No single sale covers MSFT.');
   assertEquals(say({ symbol: 'MSFT', nothing: 'room' }), 'MSFT fits none of your slots.');
+  // BUILD 2 + the Orchestrator's ruling: he holds nothing to sell ('budget'): the existing line, not "No single sale covers".
+  assertEquals(say({ symbol: 'MSFT', nothing: 'budget' }), 'MSFT costs more than your remaining budget.');
+  assertEquals(say({ symbol: 'MSFT', nothing: 'budget', afterClose: true }), 'MSFT costs more than your remaining budget.');
+});
+
+Deno.test('sent back because the slot no longer fits (no_eligible_slot): "Sell one to make room for {symbol}." even with every slot held', () => {
+  assertEquals(say({ symbol: 'AMD', movedRoom: true }), 'Sell one to make room for AMD.');
+  // none left: the slot line says so, as with the price
+  assertEquals(say({ symbol: 'AMD', movedRoom: true, nothing: 'room' }), 'AMD fits none of your slots.');
+  // the price moving and the slot moving are different refusals; the price one is the notes' first row
+  assertEquals(say({ symbol: 'AMD', movedRoom: true, movedBack: true }), 'Sell another to afford AMD.');
 });
 
 Deno.test('sent back because the price moved: "Sell another to afford {symbol}."', () => {
@@ -57,7 +67,7 @@ Deno.test('nothing to sell AND moved back: nothing wins ("when nothing is left" 
 Deno.test('the sentences are returned apart, so a break falls between them first; the symbol is always in the statement', () => {
   assertEquals(swapStatement({ ...BASE }), ['Slots full.', 'Sell one to buy TEO.']);
   assertEquals(swapStatement({ ...BASE, closedWhilePicked: true }), ['Market closed.', 'Claim TEO.']);
-  for (const over of [{}, { budgetOver: true }, { gatedNoFit: true }, { nothing: 'cover' as const }, { nothing: 'room' as const }, { movedBack: true }, { closedWhilePicked: true }]) {
+  for (const over of [{}, { budgetOver: true }, { gatedNoFit: true }, { nothing: 'cover' as const }, { nothing: 'room' as const }, { nothing: 'budget' as const }, { movedBack: true }, { movedRoom: true }, { closedWhilePicked: true }]) {
     assert(say(over).includes('TEO'), JSON.stringify(over));
   }
 });
@@ -65,4 +75,23 @@ Deno.test('the sentences are returned apart, so a break falls between them first
 Deno.test('a symbol is upper-cased; no em dash, no second line of copy, no title', () => {
   assertEquals(say({ symbol: 'teo' }), 'Slots full. Sell one to buy TEO.');
   for (const over of [{}, { budgetOver: true }, { nothing: 'cover' as const }, { closedWhilePicked: true }]) assert(!say(over).includes('—') && !say(over).includes('\n'));
+});
+
+// ── "Not known yet: keep the statement's row empty at its height. Never show one that then changes." (BUILD 2) ──
+import { statementKnown } from '../lib/money/swapStatement.ts';
+
+Deno.test('statementKnown: nothing is said while the server is still answering', () => {
+  assertEquals(statementKnown({ waiting: true, budgetLeague: false, price: 100, budgetLeft: null }), false);
+  assertEquals(statementKnown({ waiting: false, budgetLeague: false, price: null, budgetLeft: null }), true, 'not a budget league: the price decides nothing');
+});
+
+Deno.test('statementKnown: a budget league also needs the price and what is left, or "Slots full." would flip to "Sell one to afford"', () => {
+  assertEquals(statementKnown({ waiting: false, budgetLeague: true, price: null, budgetLeft: 500 }), false);
+  assertEquals(statementKnown({ waiting: false, budgetLeague: true, price: 100, budgetLeft: null }), false);
+  assertEquals(statementKnown({ waiting: false, budgetLeague: true, price: 100, budgetLeft: 500 }), true);
+  assertEquals(statementKnown({ waiting: true, budgetLeague: true, price: 100, budgetLeft: 500 }), false);
+});
+
+Deno.test('statementKnown: a non-finite price is not known', () => {
+  assertEquals(statementKnown({ waiting: false, budgetLeague: true, price: Number.NaN, budgetLeft: 500 }), false);
 });

@@ -53,7 +53,7 @@ import { COPY } from '@/lib/money/moneyCopy';
 import { fetchPreview, fetchPreviewAnswer } from '@/lib/money/recordTrade';
 import { fitBody, previewBody } from '@/lib/money/tradeBodies';
 import { excludeRefused, firstPickable, noLivePrice } from '@/lib/money/swapPlan';
-import { budgetOver, swapStatement } from '@/lib/money/swapStatement';
+import { budgetOver, statementKnown, swapStatement } from '@/lib/money/swapStatement';
 import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
 
 /** The composer's text follows Dynamic Type to 1.6× (the sheet's ceiling). */
@@ -91,6 +91,8 @@ export interface ClaimComposerProps {
   excluded?: readonly string[];
   /** The server refused the pick because the price moved: the statement says so. */
   movedBack?: boolean;
+  /** The server refused the pick as no_eligible_slot and the list came back rebuilt: the statement says so. */
+  movedRoom?: boolean;
   /** The market closed while a stock was picked: the statement says so. */
   closedWhilePicked?: boolean;
   /** Live: "Review" with this stock picked. */
@@ -101,7 +103,7 @@ export interface ClaimComposerProps {
   refreshToken?: number;
 }
 
-export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdings, names, rosterFull, budget, rows, price, pending = false, onClose, live = false, budgetLeft = null, initialPick = null, onPick, excluded = [], movedBack = false, closedWhilePicked = false, onReview, onDirect, refreshToken = 0 }: ClaimComposerProps) {
+export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdings, names, rosterFull, budget, rows, price, pending = false, onClose, live = false, budgetLeft = null, initialPick = null, onPick, excluded = [], movedBack = false, movedRoom = false, closedWhilePicked = false, onReview, onDirect, refreshToken = 0 }: ClaimComposerProps) {
   const { colors } = useTheme();
   // Equal stakes (fixed_notional): the slot that pays, if any freed slot is open: no drop is needed and the server pays from the OLDEST (the preview's
   // first source). undefined = reading; 'none' = no slot open (the drops show); 'failed' = the preview could not be read, so what pays is NOT KNOWN: nothing
@@ -305,12 +307,14 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
   const nothingWhy = !waiting && eligible.kind === 'nothing' ? eligible.why : null;
   const nothingToSell = nothingWhy === 'cover' || nothingWhy === 'budget' || nothingWhy === 'room';
   const listShown = drawn.length > 0 || nothingToSell;
-  const sentences = swapStatement({
+  const known = statementKnown({ waiting, budgetLeague: stakeMode === 'budget_cap', price, budgetLeft });
+  const sentences = !known ? [] : swapStatement({
     symbol,
     afterClose: !live,
     closedWhilePicked,
     nothing: nothingWhy,
     movedBack,
+    movedRoom,
     budgetOver: stakeMode === 'budget_cap' && over,
     gatedNoFit: rows.mode === 'gated' && !rosterFull && stakeMode !== 'fixed_notional',
   });

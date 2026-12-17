@@ -161,6 +161,8 @@ interface SwapFlow {
   /** Stocks the server refused to sell for this buy (over_budget): left out of the list. */
   excluded: string[];
   movedBack: boolean;
+  /** Sent back because the slot no longer fits (no_eligible_slot): the statement says so. */
+  movedRoom: boolean;
   /** Bumped whenever the held stocks' prices must be read fresh. */
   refresh: number;
   /** Bumped when the list must be rebuilt from a new preview (no_eligible_slot). */
@@ -610,6 +612,7 @@ export function StockSheetBody({
         initialPick={swap?.pick ?? null}
         excluded={swap?.excluded}
         movedBack={swap?.movedBack}
+        movedRoom={swap?.movedRoom}
         refreshToken={(swap?.refresh ?? 0) + (swap?.rebuild ?? 0)}
         onPick={(pick) => setSwap((cur) => (cur ? { ...cur, pick } : cur))}
         onReview={(pick) => {
@@ -657,7 +660,7 @@ export function StockSheetBody({
   function startSwap() {
     trade.reset();
     setOpen(null);
-    setSwap({ stage: 'list', pick: null, excluded: [], movedBack: false, refresh: 0, rebuild: 0 });
+    setSwap({ stage: 'list', pick: null, excluded: [], movedBack: false, movedRoom: false, refresh: 0, rebuild: 0 });
   }
 
   async function openReview(kind: ReviewKind, pickedId: string | null = null, allowSwap = true) {
@@ -724,12 +727,12 @@ export function StockSheetBody({
     const landing = refusalLanding(outcome.reason);
     if (landing === 'list_moved') {
       // The price moved: back on the list without that stock, prices read fresh.
-      setSwap((cur) => (cur ? { ...cur, stage: 'list', excluded: [...cur.excluded, pick.toUpperCase()], pick: null, movedBack: true, refresh: cur.refresh + 1 } : cur));
+      setSwap((cur) => (cur ? { ...cur, stage: 'list', excluded: [...cur.excluded, pick.toUpperCase()], pick: null, movedBack: true, movedRoom: false, refresh: cur.refresh + 1 } : cur));
       data.refresh();
       trade.reset();
     } else if (landing === 'list_rebuild') {
       // No slot takes it at the new price: back on the list, rebuilt from a new preview, with the statement that is true now.
-      setSwap((cur) => (cur ? { ...cur, stage: 'list', pick: null, movedBack: false, rebuild: cur.rebuild + 1, refresh: cur.refresh + 1 } : cur));
+      setSwap((cur) => (cur ? { ...cur, stage: 'list', pick: null, movedBack: false, movedRoom: true, rebuild: cur.rebuild + 1, refresh: cur.refresh + 1 } : cur));
       data.refresh();
       trade.reset();
     } else if (outcome.reason === 'symbol_owned') {
