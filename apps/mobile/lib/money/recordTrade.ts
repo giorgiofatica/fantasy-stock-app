@@ -11,8 +11,8 @@ import { MONEY_FIXTURE_CONFIG } from './devFixture';
 import { fixturePreview, fixtureSubmitOutcome } from './fixtureMode';
 import { buildStressMarket } from './stressFixture';
 import type { PreviewBody, BuyBody, SellBody, SwapBody } from './tradeBodies';
-import { soldByStandIn, standInSold, withStandInSale } from './swapStandIn';
-import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '../game/devSeam';
+import { soldByStandIn, standInOutcome, standInSold, swapFitAnswer, withStandInSale } from './swapStandIn';
+import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON, SWAP_FIXTURE } from '../game/devSeam';
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { HOME_FIXTURE } from '../home/devFixture';
 import { seamOpenSales, seamPortfolioLedger } from './portfolioSeam';
@@ -31,7 +31,7 @@ export async function callRecordTrade(body: TradeBody): Promise<RecordTradeOutco
   // The game capture seam: answered here and NEVER invoked (a capture can't write a trade):
   // success, or the refusal EXPO_PUBLIC_CAPTURE_REFUSAL names (the refusal captures).
   if (SEAM_ON) {
-    const outcome = withStandInSale(body, CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } });
+    const outcome = withStandInSale(body, standInOutcome(CAPTURE_REFUSAL));
     // A swap changes the seam's ledger like a real one: the sold stock is gone from the ledger the sheet reloads, so a capture can catch a Done
     // (or a not_owned line) that depended on it.
     const sold = soldByStandIn(body, outcome);
@@ -79,7 +79,9 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
       slots: [],
       ...('price' in body && body.price != null ? { wouldFill: flex, openSlots: [] } : {}),
     };
-    return { kind: 'ok', preview };
+    // The sell-to-buy captures' fit answers (nothing unless EXPO_PUBLIC_SWAP_FIXTURE names one).
+    const held = [...new Set(ledger.activity.filter((a) => a.user_id === SEAM_ME).map((a) => a.symbol.toUpperCase()))];
+    return { kind: 'ok', preview: { ...preview, ...swapFitAnswer(SWAP_FIXTURE, body, held) } };
   }
   return readPreviewAnswer(await supabase.functions.invoke('record-trade', { body }));
 }

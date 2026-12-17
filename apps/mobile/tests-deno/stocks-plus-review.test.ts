@@ -170,3 +170,36 @@ Deno.test('the seam knob "proceeds" gives the capture a league where a buy is po
   const rt = SOURCES['lib/money/recordTrade.ts'];
   assertMatch(rt, /const STOCKS_FIXTURE_KNOB = SEAM_ON \? process\.env\.EXPO_PUBLIC_STOCKS_FIXTURE : undefined;/);
 });
+
+// ── Swap captures: ONE holding's quote answers no price ("Selling waits for a live price."), and the stand-in's outcomes ─────────────────
+import { seamTickerQuote } from '../lib/stocks/seamStocks.ts';
+
+Deno.test('noprice_SYM: only that stock\'s live quote answers nothing; the rest answer, and plain noprice still silences all', () => {
+  const k = parseStocksKnob('noprice_crm');
+  assertEquals(k.noPriceFor, ['CRM']);
+  assertEquals(k.noPrice, false);
+  assertEquals(seamTickerQuote('CRM', k).error?.code, 'FIXTURE');
+  assertEquals(seamTickerQuote('MSFT', k).error, null);
+  assertEquals(seamTickerQuote('MSFT', parseStocksKnob('noprice')).error?.code, 'FIXTURE');
+  assertEquals(parseStocksKnob('proceeds').noPriceFor, []);
+});
+
+Deno.test('price_SYM_N: one stock\'s example price is N (a stock no single sale covers); the others keep theirs', () => {
+  const k = parseStocksKnob('price_msft_9000,noprice_crm');
+  assertEquals(k.priceFor, { MSFT: 9000 });
+  assertEquals(k.noPriceFor, ['CRM']);
+  assertEquals(parseStocksKnob('proceeds').priceFor, {});
+  assertEquals(parseStocksKnob('price_msft_x').priceFor, {}, 'a price that is not a number is ignored');
+  const q = seamTickerQuote('MSFT', k).data as { price?: number } | { price: number }[] | null;
+  assertEquals(JSON.stringify(q).includes('9000'), true);
+});
+
+import { seamQuoteBatch } from '../lib/stocks/seamStocks.ts';
+
+Deno.test('seamQuoteBatch: the catalogue\'s prices, with one stock dearer or without a price when the knob says; null when a symbol is off the list', () => {
+  const k = parseStocksKnob('price_msft_9000,noprice_googl');
+  assertEquals(seamQuoteBatch(['MSFT', 'AMD'], k)?.MSFT, 9000);
+  assertEquals('GOOGL' in (seamQuoteBatch(['MSFT', 'GOOGL'], k) ?? {}), false, 'no price for that stock only');
+  assertEquals(seamQuoteBatch(['MSFT', 'ZZZZ'], parseStocksKnob(null)), null);
+  assertEquals(seamQuoteBatch(['MSFT'], parseStocksKnob('noprice')), {});
+});

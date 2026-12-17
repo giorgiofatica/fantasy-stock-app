@@ -2,23 +2,19 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "5ce4ba9cade8119fca38a532cb1c004e20f3eee3",
-    "commitShort": "5ce4ba9c",
+    "commit": "278f253b4e22b6f8af594ae05d7fff6abb22f75b",
+    "commitShort": "278f253b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/components/money/StockSheetBody.tsx"
+        "path": "apps/mobile/lib/game/devSeam.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/components/money/SwapConfirm.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/money/SwapRows.tsx"
+        "path": "apps/mobile/lib/game/seamCalls.ts"
       },
       {
         "code": "M",
@@ -26,43 +22,23 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/reviewMachine.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/swapDeal.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/swapPlan.ts"
-      },
-      {
-        "code": "M",
         "path": "apps/mobile/lib/money/swapStandIn.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/usePortfolioLedger.ts"
+        "path": "apps/mobile/lib/stocks/seamStocks.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/money-review.test.ts"
+        "path": "apps/mobile/tests-deno/stocks-plus-review.test.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/swap-deal.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/swap-plan.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T21:45:49Z",
-    "sourceHash": "sha256:80d3597e3110d70066f3e9c1058ff8df36b30743434fd51f24b02d9d77518d19",
+    "timestamp": "2026-12-17T21:49:34Z",
+    "sourceHash": "sha256:4e08f12653a153c1f433a286b4a2b6467df1cc0e1bf161209deeb718dec8ca7b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
@@ -15504,6 +15480,23 @@
       "drift": [],
       "annotation": null,
       "verified": true,
+      "id": "ui.money.useTradeSubmit",
+      "label": "useTradeSubmit.ts",
+      "sublabel": "mobile/lib/money/useTradeSubmit.ts",
+      "kind": "client-screen",
+      "source": {
+        "path": "apps/mobile/lib/money/useTradeSubmit.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "client",
+      "facts": {},
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
       "id": "ui.pushTokenStore",
       "label": "pushTokenStore.ts",
       "sublabel": "mobile/lib/pushTokenStore.ts",
@@ -28806,7 +28799,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:194"
+        "apps/mobile/lib/game/seamCalls.ts:192"
       ]
     },
     {
@@ -28819,7 +28812,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:188"
+        "apps/mobile/lib/game/seamCalls.ts:186"
       ]
     },
     {
@@ -28832,7 +28825,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:154"
+        "apps/mobile/lib/game/seamCalls.ts:152"
       ]
     },
     {
@@ -30087,7 +30080,7 @@
       "payload": "functions.invoke('record-trade')",
       "callSites": [
         "apps/mobile/lib/money/recordTrade.ts:41",
-        "apps/mobile/lib/money/recordTrade.ts:84"
+        "apps/mobile/lib/money/recordTrade.ts:86"
       ]
     },
     {
@@ -30166,6 +30159,21 @@
       "payload": "functions.invoke('ticker-quotes')",
       "callSites": [
         "apps/mobile/lib/money/useStockSheetData.ts:146"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.ui.money.useTradeSubmit->fn.record-trade",
+      "from": "ui.money.useTradeSubmit",
+      "to": "fn.record-trade",
+      "protocol": "https-invoke",
+      "payload": "functions.invoke('record-trade')",
+      "callSites": [
+        "apps/mobile/lib/money/useTradeSubmit.ts:36"
+      ],
+      "via": [
+        "callRecordTrade"
       ]
     },
     {
@@ -33639,6 +33647,14 @@
       },
       {
         "surface": "client",
+        "name": "callRecordTrade",
+        "file": "apps/mobile/lib/money/recordTrade.ts",
+        "line": 24,
+        "kind": "seam-stub",
+        "detail": "invoke:record-trade"
+      },
+      {
+        "surface": "client",
         "name": "crestRpc",
         "file": "apps/mobile/lib/crests/crestApi.ts",
         "line": 28,
@@ -33689,7 +33705,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 183,
+        "line": 181,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -33697,7 +33713,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 191,
+        "line": 189,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -33705,7 +33721,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 145,
+        "line": 143,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -33721,7 +33737,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 197,
+        "line": 195,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -33737,7 +33753,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 151,
+        "line": 149,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -33874,8 +33890,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 459,
-    "edges": 1077,
+    "nodes": 460,
+    "edges": 1078,
     "flows": 7,
     "drift": 52,
     "driftHigh": 1,
@@ -33933,10 +33949,11 @@
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
       "apps/mobile/lib/money/recordTrade.ts:41 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:84 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:86 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",
+      "apps/mobile/lib/money/useTradeSubmit.ts:36 -> record-trade (via callRecordTrade)",
       "apps/mobile/lib/stocks/useRowPrices.ts:26 -> quote (via seamInvoke)",
       "apps/mobile/lib/stocks/useRowQuotes.ts:17 -> ticker-quotes (via seamInvoke)",
       "apps/mobile/lib/stocks/useWatchSlots.ts:41 -> record-trade (via seamInvoke)",
@@ -34138,9 +34155,9 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:89 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:154 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:188 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:194 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:152 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:186 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:192 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:55 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:78 -> trades.select",
@@ -34384,6 +34401,7 @@
     ],
     "wrappers": [
       "call forwarder:rpc supabase/functions/_shared/account-deletion-db.ts",
+      "callRecordTrade seam-stub apps/mobile/lib/money/recordTrade.ts",
       "crestRpc forwarder:rpc apps/mobile/lib/crests/crestApi.ts",
       "fetchPreviewAnswer seam-stub apps/mobile/lib/money/recordTrade.ts",
       "loadSlots seam-stub apps/mobile/lib/game/useRosterData.ts",

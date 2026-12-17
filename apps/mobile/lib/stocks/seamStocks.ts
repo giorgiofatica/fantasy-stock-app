@@ -11,6 +11,8 @@
  *   page2_loading the SECOND page never answers (the foot's one skeleton row, E6)
  *   empty        every category answers no stocks (E8)
  *   noprice      the live quote answers no prices (a row's "–")
+ *   price_MSFT_9000  that stock's example price is 9000 (no single sale covers it)
+ *   noprice_CRM  ONLY that stock's quote answers none (a held stock in the sell-to-buy list: "Selling waits for a live price.")
  *   proceeds     the fixed-notional preview names one open sale, so a buy is possible (a CLEAN "+" -> buy review; recordTrade.ts)
  *   small        pages of 6 rows, so a page's foot is on screen (the foot states, E6/E7, without a scroll)
  * The watchlist (plan part 3; the in-memory saved set starts with WATCH_SEED, and a star changes it as the server would):
@@ -83,6 +85,10 @@ export interface StocksKnob {
   page2Loading: boolean;
   empty: boolean;
   noPrice: boolean;
+  /** `noprice_CRM`: ONLY these stocks' live quotes answer nothing (a held stock "Selling waits for a live price."). */
+  noPriceFor: string[];
+  /** `price_MSFT_9000`: that stock's example price is 9000 (a stock no single sale covers). */
+  priceFor: Record<string, number>;
   small: boolean;
   proceeds: boolean;
   watchEmpty: boolean;
@@ -107,7 +113,7 @@ export interface StocksKnob {
 /** Pure: the knob's flags (a comma-separated list; unknown words are ignored). */
 export function parseStocksKnob(raw: string | null | undefined): StocksKnob {
   const set = new Set((raw ?? '').split(',').map((s) => s.trim().toLowerCase()));
-  return { loading: set.has('loading'), fail: set.has('fail'), page2Fail: set.has('page2_fail'), page2Loading: set.has('page2_loading'), empty: set.has('empty'), noPrice: set.has('noprice'), small: set.has('small'), proceeds: set.has('proceeds'),
+  return { loading: set.has('loading'), fail: set.has('fail'), page2Fail: set.has('page2_fail'), page2Loading: set.has('page2_loading'), empty: set.has('empty'), noPrice: set.has('noprice'), priceFor: Object.fromEntries([...set].map((w) => /^price_([a-z.]+)_(\d+(\.\d+)?)$/.exec(w)).filter((m): m is RegExpExecArray => m !== null).map((m) => [m[1].toUpperCase(), Number(m[2])])), noPriceFor: [...set].filter((w) => w.startsWith('noprice_')).map((w) => w.slice(8).toUpperCase()).filter(Boolean), small: set.has('small'), proceeds: set.has('proceeds'),
     watchEmpty: set.has('watchempty'), watchFail: set.has('watchfail'), watchLoading: set.has('watchloading'),
     saveFull: set.has('savefull'), saveRate: set.has('saverate'), saveFail: set.has('savefail'), saveHang: set.has('savehang'), noList: set.has('nolist'),
     moversFail: set.has('moversfail'), moversRate: set.has('moversrate'), moversEmpty: set.has('moversempty'), moversOld: set.has('moversold'), moversLoading: set.has('moversloading'), moversPrev: set.has('moversprev'), marketClosed: set.has('marketclosed'), previewFail: set.has('previewfail'),
@@ -219,8 +225,8 @@ const MOVER_CHANGES: readonly number[] = [11.2, -9.8, 8.4, -7.1, 6.6, -6.2, 5.4,
  */
 export function seamTickerQuote(symbol: string, knob: StocksKnob): ReadResult {
   const s = symbol.toUpperCase();
-  if (knob.noPrice || s === 'SQ') return { data: null, error: { message: 'fixture: no quote', code: 'FIXTURE' } };
-  const price = seamStockPrices()[s];
+  if (knob.noPrice || knob.noPriceFor.includes(s) || s === 'SQ') return { data: null, error: { message: 'fixture: no quote', code: 'FIXTURE' } };
+  const price = knob.priceFor[s] ?? seamStockPrices()[s];
   if (price === undefined) return { data: null, error: { message: 'fixture: unknown symbol', code: 'FIXTURE' } };
   let h = 7;
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) % 997;
@@ -284,4 +290,20 @@ export function seamTopMoversRead(knob: StocksKnob, nowMs: number): ReadResult |
     return c ? [{ place: i + 1, symbol, name: c[1], category_ids: [c[2]], ranked_at: rankedAt }] : [];
   });
   return { data: rows, error: null };
+}
+
+/**
+ * The batch `quote` the Stocks list and the stock sheet read: the catalogue's example prices, one stock dearer (`price_SYM_N`) or without a price
+ * (`noprice_SYM`, or all with `noprice`) when the knob says. Null when a symbol is off the catalogue and not priced by the knob: the caller falls through.
+ */
+export function seamQuoteBatch(asked: readonly string[], knob: StocksKnob): Record<string, number> | null {
+  const base = seamStockPrices();
+  if (!asked.every((x) => x in base || x in knob.priceFor || knob.noPrice)) return null;
+  const out: Record<string, number> = {};
+  for (const x of asked) {
+    if (knob.noPrice || knob.noPriceFor.includes(x)) continue;
+    const p = knob.priceFor[x] ?? base[x];
+    if (p !== undefined) out[x] = p;
+  }
+  return out;
 }

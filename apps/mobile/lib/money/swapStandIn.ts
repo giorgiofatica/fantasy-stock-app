@@ -26,3 +26,41 @@ export function withoutSold<L extends { activity: readonly { user_id: string; sy
 
 /** What the development seam has "sold" since launch (module state, so it lasts until the app is relaunched). */
 export const standInSold = new Set<string>();
+
+/**
+ * The development stand-in's answer to a trade (EXPO_PUBLIC_CAPTURE_REFUSAL): success when unset; "network" (a dropped connection: the trade may or
+ * may not have been written), "unavailable" (a 503), "market_closed@<ISO time>" (the server's close, with the next open it sends), or any other
+ * word as that refusal.
+ */
+export function standInOutcome(knob: string | null): RecordTradeOutcome {
+  if (!knob) return { kind: 'ok', trade: { id: 'seam-trade-not-written' } };
+  if (knob === 'network') return { kind: 'network' };
+  if (knob === 'unavailable') return { kind: 'unavailable' };
+  const [reason, at] = knob.split('@');
+  return at ? { kind: 'refused', reason, nextOpenAt: at } : { kind: 'refused', reason };
+}
+
+/**
+ * The server's fit answers for a tier or budget league in a development capture (EXPO_PUBLIC_SWAP_FIXTURE; nothing without it):
+ *   room     an open slot the stock misses, and two of the held stocks make room (the list's "Sell one to make room for ...")
+ *   noslot   no held stock makes room ("... fits none of your slots.")
+ *   nocover  no sale covers the stock's price ("No single sale covers ...")
+ * Merged into the stand-in's preview reply.
+ */
+export function swapFitAnswer(
+  fixture: string | null,
+  body: { sale_fit?: true; budget_fit?: true; symbol?: string; price?: number; sell_symbol?: string; sell_price?: number },
+  held: readonly string[],
+): { saleFit?: { symbol: string; fits: boolean }[]; budgetFit?: boolean; wouldFill?: null; openSlots?: { slot_id: string; slot_index: number; slot_count: number; price_min: number | null; price_max: number | null; category_id: string | null }[] } {
+  const on = new Set((fixture ?? '').split(',').map((s) => s.trim().toLowerCase()));
+  const out: ReturnType<typeof swapFitAnswer> = {};
+  if (body.sale_fit && on.has('room')) out.saleFit = held.map((symbol, i) => ({ symbol, fits: i < 2 }));
+  if (body.sale_fit && on.has('noslot')) out.saleFit = held.map((symbol) => ({ symbol, fits: false }));
+  if (body.budget_fit && on.has('nocover')) out.budgetFit = false;
+  if (!body.sale_fit && !body.budget_fit && body.price != null && on.has('room')) {
+    out.wouldFill = null;
+    out.openSlots = [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 400, price_max: null, category_id: null }];
+  }
+  if (!body.sale_fit && !body.budget_fit && body.price != null && on.has('noslot')) out.wouldFill = null;
+  return out;
+}

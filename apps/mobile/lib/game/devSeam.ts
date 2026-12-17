@@ -40,6 +40,8 @@ export const CAPTURE_INVITE: InviteCapture | null = parseInviteCapture(SEAM_ON, 
 /** Capture only: record-trade's refusal for the review's refusal captures (EXPO_PUBLIC_CAPTURE_REFUSAL,
  * e.g. trade_conflict, market_closed). Unset: the seam's submit succeeds (and never writes). */
 export const CAPTURE_REFUSAL: string | null = SEAM_ON ? process.env.EXPO_PUBLIC_CAPTURE_REFUSAL || null : null;
+/** Capture only: the server's fit answers for the sell-to-buy captures (EXPO_PUBLIC_SWAP_FIXTURE: room | noslot | nocover; see swapStandIn.ts). */
+export const SWAP_FIXTURE: string | null = SEAM_ON ? process.env.EXPO_PUBLIC_SWAP_FIXTURE || null : null;
 /** Capture only: draft-control's confirm_roster is refused with this reason (EXPO_PUBLIC_CAPTURE_CONFIRM_REFUSAL, e.g.
  * playoff_teams_exceeds_members), for the blockers card's refusal capture. Seeded in the seam's response only; unset
  * (or the seam off): the reconfirm saves, and production never reads it. */

@@ -137,3 +137,26 @@ Deno.test('withoutSold: the caller\'s rows for a sold stock leave the ledger; ev
   assertEquals(out.other, 1);
   assertEquals(withoutSold(ledger, 'me', new Set()), ledger, 'nothing sold: the same ledger back');
 });
+
+// ── Dev stand-in knobs the swap captures need: more outcomes, and the server's fit answers for a tier league and a budget one ──────────────
+import { standInOutcome, swapFitAnswer } from '../lib/money/swapStandIn.ts';
+
+Deno.test('standInOutcome: success by default; a dropped connection, a 503, the server\'s close with its next open, or any refusal by name', () => {
+  assertEquals(standInOutcome(null), { kind: 'ok', trade: { id: 'seam-trade-not-written' } });
+  assertEquals(standInOutcome('network'), { kind: 'network' });
+  assertEquals(standInOutcome('unavailable'), { kind: 'unavailable' });
+  assertEquals(standInOutcome('market_closed@2026-12-18T14:30:00Z'), { kind: 'refused', reason: 'market_closed', nextOpenAt: '2026-12-18T14:30:00Z' });
+  assertEquals(standInOutcome('market_closed'), { kind: 'refused', reason: 'market_closed' });
+  assertEquals(standInOutcome('symbol_owned'), { kind: 'refused', reason: 'symbol_owned' });
+});
+
+Deno.test('swapFitAnswer: nothing without the knob; "room" = an open slot the stock misses (two sales make room), "noslot" = none does, "nocover" = no sale covers', () => {
+  const held = ['DNUT', 'HIMS', 'KEP', 'TEM'];
+  const sale = { sale_fit: true as const, symbol: 'TEO', price: 11.27 };
+  assertEquals(swapFitAnswer(null, sale, held), {});
+  assertEquals(swapFitAnswer('room', sale, held).saleFit, [{ symbol: 'DNUT', fits: true }, { symbol: 'HIMS', fits: true }, { symbol: 'KEP', fits: false }, { symbol: 'TEM', fits: false }]);
+  assertEquals(swapFitAnswer('room', { symbol: 'TEO', price: 11.27 }, held), { wouldFill: null, openSlots: [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 400, price_max: null, category_id: null }] });
+  assertEquals(swapFitAnswer('noslot', sale, held).saleFit, held.map((symbol) => ({ symbol, fits: false })));
+  assertEquals(swapFitAnswer('nocover', { budget_fit: true as const, symbol: 'MSFT', price: 441.2, sell_symbol: 'DNUT', sell_price: 3.14 }, held), { budgetFit: false });
+  assertEquals(swapFitAnswer('nocover', sale, held), {});
+});
