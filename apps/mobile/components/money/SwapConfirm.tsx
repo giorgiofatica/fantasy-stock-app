@@ -133,5 +133,5 @@ const styles = StyleSheet.create({
   center: { textAlign: 'center' },
   bold: { fontWeight: '800' },
   amount: { fontWeight: '800', fontVariant: ['tabular-nums'], flexShrink: 0, textAlign: 'right' },
-  leftover: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', minHeight: 52, columnGap: space[4] },
+  leftover: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', alignContent: 'center', minHeight: 52, columnGap: space[4] },
 });

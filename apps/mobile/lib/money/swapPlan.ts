@@ -52,6 +52,35 @@ export function listDecision(i: ListInput): ListDecision {
   }
 }
 
+export interface FirstFrameInput {
+  /** The sheet was opened from a "+" (the buy entry). */
+  wantsBuy: boolean;
+  claiming: boolean;
+  /** The flow already has its state (`swap` is not null). */
+  started: boolean;
+  /** The sheet has already decided what "+" does (the start effect ran, or the list took over). */
+  decided: boolean;
+  ledgerReady: boolean;
+  rosterFull: boolean;
+  /** The league's slot mode has been read and is known. */
+  slotsRead: boolean;
+  data: 'loading' | 'error' | 'ready';
+  list: ListDecision;
+}
+
+/**
+ * The list drawn from the first frame, when the ledger already says every slot is held (only the amounts arrive):
+ *   'show'  drawn now, the stock's facts still loading;
+ *   'start' the facts are in and a list is still the answer: start the flow, so Pick and Review act on real state;
+ *   'none'  not this path (today's path takes over, or the stock's own failure screen when the read failed).
+ * A list drawn before the flow starts has no state to act on, so 'show' must always be followed by 'start' or 'none': never left waiting.
+ */
+export function firstFrameList(i: FirstFrameInput): 'show' | 'start' | 'none' {
+  if (!i.wantsBuy || i.claiming || i.started || i.decided || !i.ledgerReady || !i.rosterFull || !i.slotsRead) return 'none';
+  if (i.data === 'loading') return 'show';
+  return i.data === 'ready' && i.list === 'list' ? 'start' : 'none';
+}
+
 const cents = (v: number) => Math.round(v * 100) / 100;
 
 /**

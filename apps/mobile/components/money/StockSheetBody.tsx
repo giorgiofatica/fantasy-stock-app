@@ -75,7 +75,7 @@ import { SEAM_NEXT_OPEN_AT } from '@/lib/claims/seamClaims';
 import { useClaimRows } from '@/lib/claims/useClaimRows';
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
 import { buyBody, previewBody, sellBody, swapBody } from '@/lib/money/tradeBodies';
-import { closeStep, listDecision, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
+import { closeStep, firstFrameList, listDecision, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
 import { budgetOver } from '@/lib/money/swapStatement';
 import { estimateDeal, settleDeal } from '@/lib/money/swapDeal';
 import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
@@ -585,9 +585,21 @@ export function StockSheetBody({
     : null;
   // SELL ONE, BUY ANOTHER, the list: shown from the first frame of a "+" sheet when the ledger already says every slot is held (only the amounts
   // arrive), and whenever the flow is on the list stage. Never the stock's own page on the way.
-  const swapFirstFrame =
-    startReview === 'buy' && !claiming && swap === null && !reviewDecided && ledgerState.status === 'ready' && rosterFull && claimRows.modeRead && claimRows.mode !== 'unknown' &&
-    (data.status !== 'ready' || listNow === 'list');
+  const firstFrame = firstFrameList({
+    wantsBuy: startReview === 'buy', claiming, started: swap !== null, decided: reviewDecided, ledgerReady: ledgerState.status === 'ready', rosterFull,
+    slotsRead: claimRows.modeRead && claimRows.mode !== 'unknown', data: data.status === 'ready' ? 'ready' : data.status === 'error' ? 'error' : 'loading', list: listNow,
+  });
+  const swapFirstFrame = firstFrame !== 'none';
+  // A list drawn before the flow has state cannot act: once the facts are in and a list is still the answer, start the flow for real. (The "+" start
+  // effect above cannot do it: it reads refs the render sets AFTER the early returns, so it never sees a sheet that returned the list.)
+  // Runs every render on purpose: the ref guard makes it act once per sheet.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (firstFrame !== 'start' || startedReview.current) return;
+    startedReview.current = true;
+    setReviewDecided(true);
+    startSwap();
+  });
   if (composerCommon && !claiming && (swap?.stage === 'list' || swapFirstFrame) && ledgerState.status !== 'error') {
     return (
       <ClaimComposer

@@ -178,3 +178,30 @@ Deno.test('the review machine\'s done state carries a swap\'s sale beside the bu
   assertEquals(plain, { kind: 'done', trade: { id: 'b' } });
   assertEquals('sale' in plain, false);
 });
+
+// ── The list drawn from the first frame must be able to START the flow (found on the simulator: Review did nothing) ──
+import { firstFrameList, type FirstFrameInput } from '../lib/money/swapPlan.ts';
+
+const FF: FirstFrameInput = { wantsBuy: true, claiming: false, started: false, decided: false, ledgerReady: true, rosterFull: true, slotsRead: true, data: 'loading', list: 'no' };
+
+Deno.test('first frame: every slot held and the facts still loading: the list is drawn, waiting', () => {
+  assertEquals(firstFrameList(FF), 'show');
+});
+
+Deno.test('first frame: the facts arrive and the list is still the answer: the flow STARTS (so Pick and Review act on state)', () => {
+  assertEquals(firstFrameList({ ...FF, data: 'ready', list: 'list' }), 'start');
+});
+
+Deno.test('first frame: the facts arrive and the answer is not a list (a free slot, "ask", "no"): today\'s path takes over', () => {
+  for (const list of ['no', 'ask'] as const) assertEquals(firstFrameList({ ...FF, data: 'ready', list }), 'none', list);
+});
+
+Deno.test('first frame: a failed read leaves the list behind, so the stock\'s own failure screen shows and nothing waits for ever', () => {
+  assertEquals(firstFrameList({ ...FF, data: 'error' }), 'none');
+});
+
+Deno.test('first frame: not for a claim, once started or decided, an unknown roster, an unread slot mode, or a non-buy entry', () => {
+  for (const off of [{ wantsBuy: false }, { claiming: true }, { started: true }, { decided: true }, { ledgerReady: false }, { rosterFull: false }, { slotsRead: false }]) {
+    assertEquals(firstFrameList({ ...FF, ...off }), 'none', JSON.stringify(off));
+  }
+});
