@@ -30,6 +30,7 @@ Entries begin with the Recorder's first pass.
 - Decided: a buy with no free slot must let him sell and buy by trying to add a new stock, as in ESPN's add and drop (STATUS item 71; the Planner records the ruling, the Design Lead is drawing it, nothing built).
 - He is back in California: times in Pacific.
 - Merged: #742 (`record_swap`, the server side of sell-and-buy) at 19:14:51Z, `main` = `c6414cdc`; #741 (the Planner's plan, docs) before it. The migration `20261227000000_record_swap.sql` is applied in production (his pasted checks and effect test PASS, the Orchestrator's account). Not done: the `record-trade` deploy and the `db-snapshot.json` refresh. Not live: no build uses the swap.
+- Deployed: `record-trade` with the swap action, version 26 at 21:01:04Z from `main` `c6414cdc`, 16 files byte-identical to `main`, and an unauthenticated swap POST returns our own 401 (the Orchestrator's account). No real swap yet; no build calls it; the `db-snapshot.json` refresh is still open.
 - Decided: he approved the sell-and-buy screens ("yes to all", the Orchestrator's account); rulings in `PRODUCT_RULES.md`.
 - Phone pass, on his word: step 36 passed (the report shows "Bought" and "Sold" on all three, he is last in the waiver order; title spacing and date not read back); step 37 passed on "Off the Wire" being in Profile › Crests (the automatic reveal not separately confirmed). Step 35 stays open (no memory of the three notifications). Next: step 23 after the 1:00 PM PT close, then 27 to 33 with three new claims.
 
