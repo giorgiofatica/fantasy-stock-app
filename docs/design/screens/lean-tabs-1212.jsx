@@ -180,7 +180,8 @@
   }
 
   // ── The claim sheet (his words, 2026-12-12: "there is no pricing there so it is hard to figure out what i need to drop") ──
-  // BUILD, ClaimComposer.tsx:
+  // BUILD, ClaimComposer.tsx. Since 2026-12-17 (#call-sell-to-buy) a claim that needs a sale opens with one statement in place of the claimed
+  // stock's row: BUILD 2 to 5 in sell-to-buy-1217.jsx win wherever the two differ.
   // - Each drop row's `trailing` = quantity × last price, what the whole holding is worth; "–" while there is no price, never $0.00.
   //   Reverses the file's "no amounts" note (12-01). VoiceOver: "Tempus AI, $593.06".
   // - No amount on the stock being claimed: in an equal-stakes league that would be ONE share's price over whole holdings.
@@ -238,6 +239,8 @@
       <p style={{ marginTop: 18 }}>{decided ? <><b>Decided (2026-12-12):</b> {decided} Build follows the BUILD block in lean-tabs-1212.jsx.</> : <><b>Answer with:</b> yes, or name what to change.</>}</p>
     </section>
   );
+  // The parts, for #call-sell-to-buy.
+  window.KSLT = { Disc, Star, CLAIM, INK };
   window.KSLeanLeagueArchived = () => (
     <Call decided="“yes to league”." id="call-lean-league" tab="League" job="The column labels, “Through Week 3” and the playoffs line are gone.">
       {pair('st', 'Standings', { at: 'standings', time: '11:31' }, [['None', 'place, crest, name, record and season gain, the same as on Home.']])}
