@@ -57,10 +57,15 @@ export function swapFitAnswer(
   if (body.sale_fit && on.has('room')) out.saleFit = held.map((symbol, i) => ({ symbol, fits: i < 2 }));
   if (body.sale_fit && on.has('noslot')) out.saleFit = held.map((symbol) => ({ symbol, fits: false }));
   if (body.budget_fit && on.has('nocover')) out.budgetFit = false;
-  if (!body.sale_fit && !body.budget_fit && body.price != null && on.has('room')) {
+  // The server answers the open slot in the same reply as the sale fit (would_fill beside sale_fit): a stock no open slot takes.
+  if (body.price != null && !body.budget_fit && (on.has('room') || on.has('noslot'))) {
     out.wouldFill = null;
-    out.openSlots = [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 400, price_max: null, category_id: null }];
+    out.openSlots = on.has('room') ? [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 100, price_max: 200, category_id: null }] : [];
   }
-  if (!body.sale_fit && !body.budget_fit && body.price != null && on.has('noslot')) out.wouldFill = null;
   return out;
+}
+
+/** How many open slots a development league has beyond what it holds: "room" leaves one (an open slot the stock misses), so the list says "make room", not "slots full". */
+export function openSlotsFor(fixture: string | null): number {
+  return (fixture ?? '').split(',').some((s) => s.trim().toLowerCase() === 'room') ? 1 : 0;
 }

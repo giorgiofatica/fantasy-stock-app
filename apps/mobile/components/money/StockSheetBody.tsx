@@ -488,7 +488,7 @@ export function StockSheetBody({
   const claimedHere = claimRows.lineFor(symbol);
   // The server says market_closed before the phone's clock does: its answer counts too, with the next open it sent when the phone has none.
   const closedFacts = marketClosedFacts({
-    phoneClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    phoneClosed: (SEAM_ON && SEAM_MARKET_CLOSED) || (!gate.open && gate.reason === 'closed' && !gate.stale),
     phoneNextOpen: claimRows.nextOpenAt,
     serverClosed: trade.state.kind === 'closed',
     serverNextOpen: trade.state.kind === 'closed' ? trade.state.nextOpenAt ?? null : null,

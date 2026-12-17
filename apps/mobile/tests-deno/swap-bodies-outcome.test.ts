@@ -155,8 +155,19 @@ Deno.test('swapFitAnswer: nothing without the knob; "room" = an open slot the st
   const sale = { sale_fit: true as const, symbol: 'TEO', price: 11.27 };
   assertEquals(swapFitAnswer(null, sale, held), {});
   assertEquals(swapFitAnswer('room', sale, held).saleFit, [{ symbol: 'DNUT', fits: true }, { symbol: 'HIMS', fits: true }, { symbol: 'KEP', fits: false }, { symbol: 'TEM', fits: false }]);
-  assertEquals(swapFitAnswer('room', { symbol: 'TEO', price: 11.27 }, held), { wouldFill: null, openSlots: [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 400, price_max: null, category_id: null }] });
+  assertEquals(swapFitAnswer('room', { symbol: 'TEO', price: 11.27 }, held), { wouldFill: null, openSlots: [{ slot_id: 'seam-open', slot_index: 0, slot_count: 1, price_min: 100, price_max: 200, category_id: null }] });
+  // the sale fit rides on the same reply as would_fill: with the sale fit asked, the free slot still does not take the stock
+  assertEquals(swapFitAnswer('room', sale, held).wouldFill, null);
+  assertEquals(swapFitAnswer('noslot', sale, held).wouldFill, null);
   assertEquals(swapFitAnswer('noslot', sale, held).saleFit, held.map((symbol) => ({ symbol, fits: false })));
   assertEquals(swapFitAnswer('nocover', { budget_fit: true as const, symbol: 'MSFT', price: 441.2, sell_symbol: 'DNUT', sell_price: 3.14 }, held), { budgetFit: false });
   assertEquals(swapFitAnswer('nocover', sale, held), {});
+});
+
+import { openSlotsFor } from '../lib/money/swapStandIn.ts';
+
+Deno.test('openSlotsFor: "room" gives the seam league one slot more than it holds (an open slot the stock misses); nothing else changes the league', () => {
+  assertEquals(openSlotsFor('room'), 1);
+  assertEquals(openSlotsFor('room,nocover'), 1);
+  for (const k of [null, '', 'noslot', 'nocover']) assertEquals(openSlotsFor(k), 0, String(k));
 });

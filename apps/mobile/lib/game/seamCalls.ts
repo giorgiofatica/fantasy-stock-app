@@ -16,7 +16,7 @@ import { FIXTURE_TAKEOVER_CODE, parseTakeoverFixture, seatify, takeoverFixtureFo
 import { pendingTakeover } from '../invite/pendingTakeoverStore';
 import { crestFixtureRpc } from '../crests/crestFixture';
 import { crestState, crestifyFixture } from '../crests/devCrestFixture';
-import { parseStocksKnob, seamStocksRead, seamStockPrices, seamListPreview, seamQuoteBatch, seamTickerQuote, seamTopMoversRead, seamWatchlistRead, seamWatchlistWrite } from '../stocks/seamStocks';
+import { parseStocksKnob, seamStocksRead, seamStockPrices, seamListPreview, seamQuoteBatch, seamTickerQuote, seamTopMoversRead, withoutQuotes, seamWatchlistRead, seamWatchlistWrite } from '../stocks/seamStocks';
 
 /** DEV captures (account deletion): the seat reads as the label (EXPO_PUBLIC_DELETED_SEAT=1) and the takeover answers (EXPO_PUBLIC_TAKEOVER_FIXTURE). Seam only. */
 const DELETED_SEAT = DELETED_SEAT_FIXTURE;
@@ -138,7 +138,7 @@ export async function seamInvoke(fn: string, opts: { body: Record<string, unknow
       return seamTickerQuote(opts.body.symbol, STOCKS_KNOB);
     }
     const f = invokeFixtureFor(fn, opts.body, DRAFT_START_FIXTURE, LEAVE_FIXTURE, CAPTURE_CONFIRM_REFUSAL, CAPTURE_DRAFT_REFUSAL);
-    if (f) return seatify(f, DELETED_SEAT);
+    if (f) return fn === 'quote' ? withoutQuotes(seatify(f, DELETED_SEAT), STOCKS_KNOB, Array.isArray(opts.body?.symbols) ? (opts.body.symbols as string[]) : []) : seatify(f, DELETED_SEAT);
   }
   return supabase.functions.invoke(fn, opts);
 }

@@ -2,15 +2,15 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "278f253b4e22b6f8af594ae05d7fff6abb22f75b",
-    "commitShort": "278f253b",
+    "commit": "2bf2bfcf3af4e4e7d635ab8ddeb1772337b662f1",
+    "commitShort": "2bf2bfcf",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/lib/game/devSeam.ts"
+        "path": "apps/mobile/components/money/StockSheetBody.tsx"
       },
       {
         "code": "M",
@@ -18,7 +18,7 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
+        "path": "apps/mobile/lib/money/portfolioSeam.ts"
       },
       {
         "code": "M",
@@ -35,9 +35,13 @@
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-plan.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T21:49:34Z",
+    "timestamp": "2026-12-17T22:15:44Z",
     "sourceHash": "sha256:4e08f12653a153c1f433a286b4a2b6467df1cc0e1bf161209deeb718dec8ca7b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -45,7 +49,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 192.6,
+    "ageHours": 193.1,
     "ageDays": 8,
     "staleAfterDays": 14,
     "stale": false,

@@ -307,3 +307,17 @@ export function seamQuoteBatch(asked: readonly string[], knob: StocksKnob): Reco
   }
   return out;
 }
+
+/**
+ * A `quote` reply from any fixture, shaped by the knob: without the prices of the stocks `noprice_SYM` leaves unpriced (the sheet's held
+ * stock that "waits for a live price"), and with the price `price_SYM_N` gives a stock that was asked for (a mixed batch falls through to a
+ * fixture that may not know it).
+ */
+export function withoutQuotes<R extends { data: unknown; error: unknown }>(reply: R, knob: StocksKnob, asked: readonly string[] = []): R {
+  const extra = asked.map((x) => x.toUpperCase()).filter((x) => x in knob.priceFor && !knob.noPriceFor.includes(x));
+  if (knob.noPriceFor.length === 0 && extra.length === 0) return reply;
+  const prices = (reply.data as { prices?: Record<string, number> } | null)?.prices;
+  if (!prices) return reply;
+  const kept = Object.entries(prices).filter(([sym]) => !knob.noPriceFor.includes(sym.toUpperCase()));
+  return { ...reply, data: { ...(reply.data as object), prices: { ...Object.fromEntries(kept), ...Object.fromEntries(extra.map((x) => [x, knob.priceFor[x]])) } } };
+}

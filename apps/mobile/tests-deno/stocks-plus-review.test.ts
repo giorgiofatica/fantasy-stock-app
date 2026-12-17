@@ -203,3 +203,22 @@ Deno.test('seamQuoteBatch: the catalogue\'s prices, with one stock dearer or wit
   assertEquals(seamQuoteBatch(['MSFT', 'ZZZZ'], parseStocksKnob(null)), null);
   assertEquals(seamQuoteBatch(['MSFT'], parseStocksKnob('noprice')), {});
 });
+
+import { withoutQuotes } from '../lib/stocks/seamStocks.ts';
+
+Deno.test('withoutQuotes: a quote reply loses the prices of the stocks the knob leaves without one, whichever fixture answered it', () => {
+  const k = parseStocksKnob('noprice_crm');
+  assertEquals(withoutQuotes({ data: { prices: { CRM: 271.35, AAPL: 280 } } as unknown, error: null }, k), { data: { prices: { AAPL: 280 } }, error: null });
+  const same = { data: { prices: { AAPL: 280 } }, error: null };
+  assertEquals(withoutQuotes(same, k), same);
+  assertEquals(withoutQuotes({ data: null, error: { message: 'x' } }, k), { data: null, error: { message: 'x' } });
+  assertEquals(withoutQuotes({ data: { prices: { CRM: 1 } }, error: null }, parseStocksKnob(null)), { data: { prices: { CRM: 1 } }, error: null });
+});
+
+Deno.test('withoutQuotes: a stock the knob prices (price_SYM_N) keeps that price in a mixed batch the fall-through fixture does not know it in', () => {
+  const k = parseStocksKnob('price_GOOGL_9000,noprice_CRM');
+  const reply = { data: { prices: { CRM: 271.35, AAPL: 280 } } as unknown, error: null };
+  assertEquals(withoutQuotes(reply, k, ['GOOGL', 'CRM', 'AAPL']), { data: { prices: { AAPL: 280, GOOGL: 9000 } }, error: null });
+  // nothing asked for, nothing added
+  assertEquals(withoutQuotes({ data: { prices: { AAPL: 280 } } as unknown, error: null }, k, ['AAPL']), { data: { prices: { AAPL: 280 } }, error: null });
+});

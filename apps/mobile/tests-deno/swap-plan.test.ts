@@ -288,3 +288,8 @@ Deno.test('confirmMessage: nothing once the swap is done, and nothing when there
   assertEquals(confirmMessage({ message: 'x', messageTone: 'warn' }, true), null);
   assertEquals(confirmMessage({ message: null, messageTone: 'text' }, false), null);
 });
+
+Deno.test('the stock sheet reads the capture seam\'s closed market the way the Stocks rows do (its fixture next open is in the past, so the gate calls it stale)', () => {
+  const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes("phoneClosed: (SEAM_ON && SEAM_MARKET_CLOSED) || (!gate.open && gate.reason === 'closed' && !gate.stale),"));
+});
