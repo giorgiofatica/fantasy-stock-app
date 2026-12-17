@@ -5,6 +5,7 @@
  * pays?"; `terminal` ends the flow with no retry. Unknown reasons get one
  * generic line.
  */
+import { CLAIM_COPY } from '../claims/copy';
 import { COPY } from './moneyCopy';
 
 export interface RefusalContext {
@@ -68,6 +69,10 @@ export function refusalCopy(reason: string, ctx: RefusalContext): RefusalCopy {
       return { message: COPY.tradingHoursUnavailable };
     case 'trade_conflict':
       return { message: COPY.tradeConflict, retryable: true };
+    case 'claims_processing':
+      // The claims run holds buys and sells for up to 10 minutes after the open (the server writes nothing before refusing). The October plan's
+      // words, held in CLAIM_COPY: the same sentence a cancel or reorder that raced the run reads. Retryable, so Try again.
+      return { message: CLAIM_COPY.claimsProcessing, retryable: true };
     default:
       return { message: COPY.tradeDidNotGoThrough };
   }

@@ -164,3 +164,56 @@ Deno.test('RESET returns any review state to ready, so a new review is never stu
     assertEquals(reviewReducer(s, { type: 'RESET' }), initialReview, `from kind=${s.kind}`);
   }
 });
+
+// "Try again" must DO something wherever it is DRAWN. The button comes from refusals.ts (refusalCopy.retryable) but the tap is allowed by the
+// reducer, so the two used to disagree: no_price, no_live_price and invalid_price drew the button and the tap did nothing. The tests below
+// drive the real tap (RETRY) through the reducer for every reason, instead of passing `retryable` in by hand.
+const EVERY_REFUSAL_REASON = [
+  'proceeds_unavailable', 'no_proceeds', 'symbol_owned', 'not_owned', 'over_budget', 'no_eligible_slot', 'roster_full', 'not_draftable',
+  'no_price', 'no_live_price', 'rate_limited', 'league_not_found', 'not_authenticated', 'draft_not_completed', 'not_a_member',
+  'invalid_price', 'calendar_unavailable', 'trade_conflict', 'claims_processing', 'some_reason_nobody_has_heard_of',
+];
+
+function refusedAfterSubmit(reason: string) {
+  const submitting = reviewReducer(initialReview, { type: 'SUBMIT' });
+  return reviewReducer(submitting, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'refused', reason } });
+}
+
+Deno.test('a tap on Try again leaves the refused state for exactly the reasons the screen draws Try again for', () => {
+  for (const reason of EVERY_REFUSAL_REASON) {
+    const s = refusedAfterSubmit(reason);
+    if (s.kind !== 'refused') continue; // calendar_unavailable is an 'unavailable' outcome by another path; market_closed is 'closed'
+    const drawn = refusalCopy(reason, { symbol: 'SHOP' }).retryable === true;
+    assertEquals(s.retryable, drawn, `${reason}: the machine and the copy must agree`);
+    const after = reviewReducer(s, { type: 'RETRY' });
+    assertEquals(after.kind, drawn ? 'refreshing' : 'refused', `${reason}: the tap`);
+    if (drawn) assertEquals(reviewReducer(after, { type: 'REFRESHED' }).kind, 'ready', `${reason}: back to ready once fresh numbers arrive`);
+  }
+});
+
+Deno.test('the reasons that show Try again are exactly these five, and each one leaves the refused state', () => {
+  const retryable = EVERY_REFUSAL_REASON.filter((r) => refusalCopy(r, {}).retryable === true).sort();
+  assertEquals(retryable, ['claims_processing', 'invalid_price', 'no_live_price', 'no_price', 'trade_conflict']);
+  for (const reason of retryable) {
+    assertEquals(reviewReducer(refusedAfterSubmit(reason), { type: 'RETRY' }).kind, 'refreshing', reason);
+  }
+});
+
+Deno.test('claims_processing: the October words, retryable, and no button other than Try again', () => {
+  const copy = refusalCopy('claims_processing', { symbol: 'SHOP' });
+  assertEquals(copy.message, 'Claims are being processed. Try again in a minute.');
+  assertEquals(copy.retryable, true);
+  assertEquals(copy.next, undefined);
+  assertEquals(copy.terminal, undefined);
+  assertEquals(refusedAfterSubmit('claims_processing'), { kind: 'refused', reason: 'claims_processing', retryable: true });
+});
+
+Deno.test('unconfirmed still has no retry, and an ordinary refusal still has none', () => {
+  let s = reviewReducer(initialReview, { type: 'SUBMIT' });
+  s = reviewReducer(s, { type: 'OUTCOME', zone: 'America/New_York', outcome: { kind: 'network' } });
+  assertEquals(reviewReducer(s, { type: 'RETRY' }), s);
+  for (const reason of ['symbol_owned', 'over_budget', 'rate_limited', 'not_owned', 'no_proceeds']) {
+    const r = refusedAfterSubmit(reason);
+    assertEquals(reviewReducer(r, { type: 'RETRY' }), r, reason);
+  }
+});
