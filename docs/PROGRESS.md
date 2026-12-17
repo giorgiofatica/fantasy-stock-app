@@ -23,6 +23,34 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-14
+
+- Merged to `main`: #733 and #737 (his rulings), #734 (lean Home and Matchup), #738 (lean League, Portfolio, Stocks, Claims, claim sheet). Main is `dcfa3d61`. #735 and #736 landed via #738.
+- Fixed or removed on `main` with them: the "Through Week" label, values on claim drops, the late waiver card, the one-time slide, the grey blocks on "+", long company names, the Members name contrast (STATUS items 63, 65 to 70).
+- In no build; the newest is still 1.3.0 (18). #739 (design boards) is open.
+- Next: build 19 or an over-the-air update is his call.
+
+## 2026-12-13
+
+- Phone pass step 26 passed on his word: three claims pending in League B.
+- Step 27's one-time slide counts as seen for this build (removed in the next). The rest of the step is not yet reported.
+- PR #734 opened: lean Home and Matchup (`27b1e756`, client only), not merged, in no build. The Orchestrator reports a Design Lead pass and a clean re-run (tsc, lint, mobile and supabase Deno tests, map, gitleaks); I ran none of them. League and Portfolio, then Stocks and claims, to follow.
+- Next: step 27. Steps 17 and 23 are open.
+
+## 2026-12-12
+
+- **Correction:** phone pass step 22 (move League D's draft two days out) is **not** done, against what #732 recorded. He says, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account), which conflicts with his 12-11 message that the row showed Sunday; why is not guessed at. So League D got the one-hour reminder and then "The draft is postponed" for Saturday's 9:00 AM GMT room time, correctly. It has no draft time until he sets one. No app defect.
+- Seen working live: the one-hour reminder and the postponed notification, both in his zone with the GMT label.
+- Later the same morning step 22 passed: he saved a new time for League D (asked for Mon 12-14 10:00 AM GMT; the time was not read back) and the draft-time notification arrived.
+- Step 23 (Home after the close) could not be seen: the week is final, so Home shows the result. Unticked; to be run on a weekday evening or morning.
+- Open from his Home screenshot: "Through Week 3" on Standings is wrong once Week 4 is final (STATUS item 63), and his ruling on small lines and sub headers on Home (item 64; the Design Lead is redrawing, nothing built).
+- Step 24 passed on his word (rust "+" buttons, a "Claim" button); the closed-market line was not read back.
+- Step 25 passed from his recording: a claim placed (buy INFY, drop TEM, fills Monday). Step 27 partly seen, unticked until three claims are in.
+- Opened from the recording: the drop list shows no value (he ruled it must), a waiver card that arrives late and pushes the list, and whether the first-time slide stays (STATUS items 65 to 67). Nothing built.
+- Decided: "yes remove it, and yes to home": the one-time claims slide goes, and the cleaned-up Home is approved. Neither built. He then approved the cleaned-up Matchup, also not built; He then approved Home's other ten states, not built; League, Portfolio, Stocks and two follow-up boards are still to be answered. He then approved League, not built: it removes the "Through Week N" label (item 63). Then Portfolio and Stocks, also not built (the Stocks claim sheet shows what each droppable holding is worth, and no price on the claimed stock); two follow-up boards remain. The Matchup one was then approved too (not built); only the last Home board waits. It was then approved, so all of today's lean boards are approved (none built). Next for the build: one worker for the redraws, the claims fixes, company names and the Dark contrast (not yet briefed when recorded). Open: your own name in Home's Members card on Dark is under the contrast minimum (STATUS item 70).
+- Also open from the recording: grey blocks and a jump when "+" opens the claim sheet, and long company names (STATUS items 68, 69).
+- Next: step 26. Steps 17 and 23 are open.
+
 ## 2026-12-11
 
 **Shipped**
@@ -35,7 +63,7 @@ Entries begin with the Recorder's first pass.
 - The "i" pop-ups beside a choice are one page (pick A, 12-10).
 
 **Phone pass (the Orchestrator's account)**
-- Steps 1 to 16 passed (build 18 over 17; step 7 the "i" button on Matchup, step 8 the Portfolio walkthrough; the crest sheet (seen on first open; the auto-open itself not directly observed); Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border. The Planner (not on `main` yet): the crest rule is ruled (every symbol inside the shield's border); the other two are open. Steps 9 and 10 are the Stocks walkthrough and the Stocks screen. Two observations on the Stocks screen: "–" prices seen mid-scroll, most likely the live-price placeholder (not a defect unless it stays after scrolling stops), and notes and preferred listings in Available, which is open. Step 11 is Stocks search; he asked for a control to clear the search text (open). Step 12 is Top movers. Step 13 is starring stocks and Watching. Step 14 is a finished league; an old week with an empty roster shows only the withheld line, by design. Step 15: notifications are on. Step 21 also passed, out of order (when it was reported, steps 17 to 19 had not been): the push for League D named its time in his zone (GMT). Step 20 also passed, out of order: the "can't start yet" card shows an invite code. Step 17 is NOT ticked: the share text was checked; the done screen and the link path were not observed, and the done screen is to be seen on a later league. Step 18 also passed: the same code on Home and in League info, and the draft time in his zone. Step 19 passed on his word ("yes it opened again"); the first automatic open is inferred, not observed. Step 22 passed on his word: League D's draft is now Sun 2026-12-13 10:00 AM GMT. Part B is done; he stops for the night.
+- Steps 1 to 16 passed (build 18 over 17; step 7 the "i" button on Matchup, step 8 the Portfolio walkthrough; the crest sheet (seen on first open; the auto-open itself not directly observed); Crests, wearing a crest, Home in the season league, the Matchup walkthrough). Three open findings: a long score touching its tile's edge on Home, the two halves of the Matchup scoreboard laid out differently, and Top Scorer's crest crossing the shield's border. The Planner (not on `main` yet): the crest rule is ruled (every symbol inside the shield's border); the other two are open. Steps 9 and 10 are the Stocks walkthrough and the Stocks screen. Two observations on the Stocks screen: "–" prices seen mid-scroll, most likely the live-price placeholder (not a defect unless it stays after scrolling stops), and notes and preferred listings in Available, which is open. Step 11 is Stocks search; he asked for a control to clear the search text (open). Step 12 is Top movers. Step 13 is starring stocks and Watching. Step 14 is a finished league; an old week with an empty roster shows only the withheld line, by design. Step 15: notifications are on. Step 21 also passed, out of order (when it was reported, steps 17 to 19 had not been): the push for League D named its time in his zone (GMT). Step 20 also passed, out of order: the "can't start yet" card shows an invite code. Step 17 is NOT ticked: the share text was checked; the done screen and the link path were not observed, and the done screen is to be seen on a later league. Step 18 also passed: the same code on Home and in League info, and the draft time in his zone. Step 19 passed on his word ("yes it opened again"); the first automatic open is inferred, not observed. Step 22 was recorded as passed on his word (draft moved to Sun 12-13); **[CORRECTED 2026-12-12: wrong, the time was never changed; see the 2026-12-12 entry.]** He stops for the night.
 
 **Waiting on Giorgio**
 - Build 19 or an over-the-air update for the walkthrough cards, the "i" pop-ups and #730.

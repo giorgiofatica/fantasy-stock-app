@@ -164,27 +164,35 @@ in the US it ends in ET, CT, MT, PT, AKT or HT.
   the draft is postponed." instead; the same check applies.)
   *(Passed, out of order (when reported, steps 16 to 20 had not been), reported 2026-12-11 by the Orchestrator, from his lock-screen screenshot at 22:02 London: "The draft room can't open yet: fewer than 4 teams have joined. Fix it before Sat 9:00 AM GMT, or the draft is postponed." The time ends in GMT, his zone, not Eastern. He set League D's draft for Sat 10:00 AM GMT, his own choice, so the time is one hour before it, as the step says. The Orchestrator: the watch judges a new league at once whatever the distance, so the step holds.)*
 - [x] **Step 22. Move League D's draft two days out.** League settings › "Draft time" › pick a
-  time two days from now. Right: the row shows the new time with your zone's label. (This keeps
-  League D open for step 45. It will say Postponed some days later; that is expected and needs
-  nothing from you.)
-  *(Passed on his word, reported 2026-12-11 by the Orchestrator at about 22:20 London: "done, shows Sun, Dec 13 · 10:00 AM GMT". League D's draft is now Sun 2026-12-13 10:00 AM GMT, two days after the day he set it; the row carries his zone's label. No screenshot seen for this step. Part B ends here, with step 17 unticked.)*
+  time two days from now, **then tap Save** (the row shows the picked time before it is saved,
+  and closing with the × drops it). Right: the row shows the new time with your zone's label,
+  and a notification arrives (allow about 3 to 5 minutes), "The draft is now …" or "The draft is set
+  for …". **That notification is the proof it saved.** (This keeps League D open for step 45. It
+  will say Postponed some days later; that is expected and needs nothing from you.)
+  *([CORRECTED 2026-12-12, UNTICKED: not done yet; to be run before step 45. This step was ticked on 2026-12-11 on his word ("done, shows Sun, Dec 13 · 10:00 AM GMT"), and the note said League D's draft was now that time. That was wrong: on 2026-12-12 he said, "i never changed it, i kept the draft time to this morning at 10" (the Orchestrator's account). His two messages conflict; why is not guessed at. No app defect. The Orchestrator's evidence (his lock-screen screenshot, Sat 2026-12-12 10:33 London) shows the server still held Sat 10:00 AM GMT, and League D was postponed at 9:00 AM GMT. It has no draft time until he sets one.])*
+  *(Passed 2026-12-12, London morning, reported by the Orchestrator, on his word: first "i changed it but no notification came through", then a few minutes later "nevermind it just did". The League D draft-time notification arrived after he saved a new time, so the save is shown by the server's effect. He was asked for Mon, Dec 14 · 10:00 AM GMT; he did not read the notification's wording or time back and sent no screenshot, so which time the server holds is not confirmed. The wait is by design: the notice waits for 2 quiet minutes (`TIME_SET_QUIET_MS` in `draft-order-notify/plan.ts`), then goes out on the next run of the notify job, which runs every minute.)*
 
 ## Part C · claims, only while the market is closed
 
 Start this part only when the market is closed: on a weekday **after 4:00 PM ET (9:00 PM
 London)** and before **9:30 AM ET (2:30 PM London)** the next trading day, or at the weekend.
-A London morning is the easy slot. All of it is in the season league.
+A London morning is the easy slot. All of it is in the season league. **Step 23 is the exception: not at the weekend.**
 
 - [ ] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
   beside it reads "Resumes …" with the next open in your zone. Home otherwise reads as it did
   after a close on build 17: at most one figure ending in "today", and "since the close"
   nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
   until the server work for the longer hours is switched on.)
-- [ ] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
+  **When:** Monday to Thursday after 9:00 PM London, or Tuesday to Friday before 2:30 PM
+  London. **Not at the weekend:** a finished week shows the final result instead.
+  *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
+
+- [x] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
   (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
   closed. Opens …." with the next open in your zone, and the button reads "Claim". Close the
   sheet.
-- [ ] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
+  *(Passed 2026-12-12, London, League B, on his word (the Orchestrator's account): "yes, rust + and the button says claim". He did not read back the "Market's closed. Opens …" line or its time, so that part is unchecked. No screenshot seen.)*
+- [x] **Step 25. Place a claim.** Tap the "+" on a stock. Right: a sheet with the league's name
   and an ×, the stock you are picking up, and the button "Claim". If your roster has no room,
   your stocks are listed under it: tap the one to drop and it shows "−". In an Equal stakes
   league with a slot already freed there is no choice, only a row reading "{ticker} slot" with
@@ -192,13 +200,16 @@ A London morning is the easy slot. All of it is in the season league.
   "Claimed · fills …" with the next open in your zone; "Claims" on the switch shows 1. If a line
   such as "Selling any one stock won't cover {ticker}." shows instead, note it and pick another
   stock.
-- [ ] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
+  *(Passed 2026-12-12, 11:38 London, League B, from his screen recording, which the Orchestrator read frame by frame: the "+" on INFY opened the sheet with "League B", the ×, the INFY row and "Claim"; six holdings were listed to drop; he tapped TEM and it showed "−"; after "Claim", INFY's row had no "+" and read "Claimed · fills Mon 2:30 PM GMT", and "Claims" showed 1.)*
+- [x] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
   shows 3.
+  *(Passed 2026-12-13, League B, on his word (the Orchestrator's account): "yes claims show 3", three claims pending. No screenshot seen.)*
 - [ ] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
   slides a little to the left and back by itself, once, showing red behind it. Then, top to
   bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
+  *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.** 2026-12-13: for build 18 the slide is recorded as SEEN (it had already played on his first visit, in the 12-12 recording); it goes in the next build. The rest of the step, the list with all three claims, is not yet reported.)*
 - [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
 - [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
