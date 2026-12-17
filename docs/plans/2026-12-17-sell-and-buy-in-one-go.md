@@ -1,7 +1,8 @@
 # Sell one and buy another in one go, while the market is open
 
-Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked the list, A,
-and the confirm step, A, and asked for a leftover-cash line; the rest is unanswered)
+Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked rows with
+circles and the confirm step, A, with a leftover-cash line. The top of the sheet is one
+statement, and its wording, like the rest of the screens, is not approved yet)
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`.
 
 ## Goal
@@ -25,7 +26,11 @@ move while the market is open.
 - 2026-12-17, on the list: "for the part where they need to drop a stock to make room, look at
   how espn does it. it clearly states what this is. ours makes no mention of it and can confuse
   the user as to what is going on. this is an instance where we need to implement some
-  guidance". His pick: "A" (title, reason, the incoming stock in its own box, "Your stocks").
+  guidance". His pick: "A", rows with circles.
+- 2026-12-17, later, on the top of that drawing (a title with the reason under it): "I don't
+  want to see like multiple lines of text at the top, and especially with a subheader like
+  that." One statement, on the buy sheet and on the claim sheet after the close, which gets the
+  same guidance ("B"). The wording is being redrawn; build none of the earlier strings.
 
 ## Decisions
 
@@ -165,7 +170,7 @@ one card with both.
 
 ## Suggested workstreams
 
-1. **Server:** the migration, `swap.ts`, the new action, the tests. Can start now.
+1. **Server:** the migration, `swap.ts`, the new action, the tests. Merged in #742.
 2. **Screens:** the Design Lead's board, then Giorgio's yes.
 3. **App:** after 2. Needs a new build. Includes the missing `claims_processing` case in
    `lib/money/refusals.ts`.

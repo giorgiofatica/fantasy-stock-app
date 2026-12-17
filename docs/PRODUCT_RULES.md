@@ -1408,6 +1408,9 @@ building anything, and don't reopen a rule without him.
     what it is"). The Orchestrator's reading, which the Planner shares, his to overrule: a
     step that asks the manager to give something up says why they are there and what to do,
     in plain words. The default everywhere else is still "cut".
+    - **The guidance is one statement, never a title with a line under it** (2026-12-17,
+      later the same day; his words are under Trading, in the same entry). Needing guidance
+      is not a reason to bring a sub header back.
   - **Not widened to other existing lines.** He has named six: two on Matchup
     (2026-12-11) and four on Home (2026-12-12, next rule). No other line is cut by these
     words. The Design Lead draws the rest as one board of finished screens, Home first
@@ -2030,16 +2033,25 @@ building anything, and don't reopen a rule without him.
     part where they need to drop a stock to make room, look at how espn does it. it clearly
     states what this is. ours makes no mention of it and can confuse the user as to what is
     going on. this is an instance where we need to implement some guidance".
-    - **His pick of two drawings of it, the same day: "A".** The title "Sell a stock to buy
-      TEO", the reason under it ("Your 6 slots are full."), the stock being bought in its
-      own box, the heading "Your stocks" over the list, and rows that keep their circles.
-      B, the Design Lead's recommendation (the same, with a "Sell" button on every row),
-      was not picked.
+    - **Rows keep their circles** (the same day: "A", of two drawings). B, the Design Lead's
+      recommendation, put a "Sell" button on every row and was not picked.
+    - **The guidance at the top is one statement, never a title with a line under it**
+      (later the same day, typed in the Orchestrator's chat; checked against that chat's
+      transcript). It replaces the top of the drawing he had picked, a title with the reason
+      as a line under it. His words: "So yes, we need to explain and give some guidance, but
+      I don't like the format to where we have the main statement, sell a stock to buy, and
+      then underneath there's the subheader. We need to get rid of this subheader stuff. I
+      don't know how many times I have to say this. Let's try to kind of match how ESPN will
+      label it. But like, use it as a frame of reference, but I don't want to see like
+      multiple lines of text at the top, and especially with a subheader like that. It's just
+      infuriating that it keeps popping up."
+    - **The claim sheet after the close gets the same guidance as the buy sheet** (the same
+      day: "B", of two drawings, as relayed by the Orchestrator), so the one-statement rule
+      covers it too.
     - It limits the rule against small lines and sub headers; see the note there.
-  - **Not answered yet, so not approved:** the same guidance on the claim sheet after the
-    close; the other words drawn for this step in budget and price-tier leagues ("Your
-    stocks that cover AMD", "No open slot fits TEO.", "Your stocks in a slot TEO fits");
-    "Leftover cash"; and the rest of the board.
+  - **Not approved yet; the Design Lead is redrawing:** the wording of the statement at the
+    top, how the reason is said, the headings over the list, "Leftover cash", and the
+    board's other states.
   - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
