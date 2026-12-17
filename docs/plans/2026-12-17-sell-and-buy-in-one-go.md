@@ -1,6 +1,7 @@
 # Sell one and buy another in one go, while the market is open
 
-Status: Draft (the rule is Giorgio's, 2026-12-17; the screens are not drawn or approved)
+Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked the confirm
+step's look, A, and asked for a leftover-cash line; the rest is unanswered)
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`.
 
 ## Goal
@@ -19,6 +20,8 @@ move while the market is open.
   by trying to add a new stock."
 - Already standing: a sale is the whole position; a price is always a live one, never typed
   in; a sale is asked for only when one is needed (2026-12-01, "yes, C").
+- 2026-12-17, on the confirm step (`#call-sell-to-buy`, A): "i like A but it should also tell
+  you if you will have left over cash from the transaction".
 
 ## Decisions
 
@@ -53,6 +56,16 @@ already do this; any change to selling on its own.
    each with what the whole holding is worth now.
 3. Pick one, see the sale and the buy together, confirm once.
 4. Both are done, or nothing is and the sheet says why.
+
+**Cash left over**, by kind of league (the code on `main` `00f62838`):
+
+| League | What is left | Where it goes |
+|---|---|---|
+| Equal stakes | Nothing: the whole sale buys the new stock, in fractions of a share | Nowhere |
+| Budget | The sale less one share, when that is more than zero | Back to the budget, and spendable there. "Remaining budget after" is a different figure: it also counts what was already unspent |
+| Price tiers | The sale less one share, when that is more than zero | Kept as "Cash from sales" and counted in the team's value (Giorgio, 2026-10-05). The server never checks money in this league, so this cash is not needed to buy anything and adds no buying power. A later buy that costs more than its sale reduces it |
+
+When the new stock costs more than the sale brings in, there is nothing left over.
 
 ### The server
 
@@ -114,8 +127,8 @@ returns the buy's plan and keeps the sale's beside it.
 | The price moves, price tiers | If the stock left the freed slot's range, nothing is sold. Reason: `no_eligible_slot`. |
 | Someone buys the stock first | Nothing is sold. Reason: `symbol_owned`. |
 | A double tap, or a retry after a lost answer | The second is refused as `not_owned`: the holding is already sold. It can never sell or buy twice. |
-| Claims being processed just after the open | Refused as `claims_processing`, like any trade, for up to 10 minutes. The app has no words for this reason today, for a plain buy either, and falls back to "That trade didn't go through." That needs a line. |
-| The market closes between opening and confirming | Nothing is sold; the existing closed-market line. After the close the same "+" makes a claim. |
+| Claims being processed just after the open | Refused as `claims_processing`, like any trade, for up to 10 minutes. The words are approved and in the app: "Claims are being processed. Try again in a minute." (`CLAIM_COPY.claimsProcessing`; the 2026-10-08 plan). But `lib/money/refusals.ts` has no case for this reason, so a live trade says "That trade didn't go through." The app workstream adds the case, which also fixes a plain buy and a plain sell. |
+| The market closes while the sheet is open | Nothing is sold. The same sheet becomes the claim sheet with the pick kept and the closed-market line above "Claim". Nothing is sent until the manager taps "Claim". What the pick can pay for is checked again under the claim's rules. Where a claim can't be made (no next open known, the season over, five claims already pending), the claim sheet's own rules apply: "Claim" is not offered, or is greyed. |
 | An older build | Unchanged: it never sends `swap`. A new build against the old server gets a 400, so the server goes first. |
 | The longer trading hours (not switched on) | Both stocks need a live price. If either is waiting, nothing is sold. Whichever of the two pieces ships second covers this. |
 
@@ -150,7 +163,8 @@ one card with both.
 
 1. **Server:** the migration, `swap.ts`, the new action, the tests. Can start now.
 2. **Screens:** the Design Lead's board, then Giorgio's yes.
-3. **App:** after 2. Needs a new build.
+3. **App:** after 2. Needs a new build. Includes the missing `claims_processing` case in
+   `lib/money/refusals.ts`.
 
 Order of release, each step Giorgio's: the migration, then `record-trade`, then the build.
 

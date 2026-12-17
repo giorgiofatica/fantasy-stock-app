@@ -2008,8 +2008,19 @@ building anything, and don't reopen a rule without him.
     as on the claim sheet (2026-12-01, "yes, C"); it holds in all three kinds of league;
     it applies however the stock was opened, not only from the "+"; each half trades at
     its own live price, as every trade today does.
-  - The screens are not drawn or approved yet. Plan:
-    `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
+  - **The confirm step is the two stocks as rows (A), and it says what cash is left over**
+    (2026-12-17, the Design Lead's board `#call-sell-to-buy`, `design/sell-to-buy-1217`;
+    typed in the Orchestrator's chat). A: "Buy" and "Sell" rows, the same two stocks just
+    picked, with their amounts. B: the list of lines a buy and a sale use today. His words:
+    "i like A but it should also tell you if you will have left over cash from the
+    transaction".
+    - The leftover line is being redrawn. Its wording is not approved until he has seen it.
+    - The Planner's reading, not his words: "if you will" means the line shows only when
+      there is something left. In Equal stakes there never is: the whole sale goes into the
+      new stock.
+    - He has not answered the rest of the board (the list, the budget and price-tier
+      screens, what happens when something gets in the way), so none of it is approved.
+  - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
   typed in the Orchestrator's chat and relayed to the Planner). His words: "I'm pretty sure
