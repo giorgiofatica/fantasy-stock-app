@@ -2048,10 +2048,16 @@ building anything, and don't reopen a rule without him.
     - **The claim sheet after the close gets the same guidance as the buy sheet** (the same
       day: "B", of two drawings, as relayed by the Orchestrator), so the one-statement rule
       covers it too.
+    - **The top is one alert row, then straight to the manager's stocks** (later the same
+      day, of two drawings of it: "B", typed in the Orchestrator's chat and checked there).
+      The row has a "!" icon and says "Slots full. Sell one to buy TEO." No box for the
+      incoming stock and no "Your stocks" heading. A, the Orchestrator's recommendation,
+      kept the incoming stock in its own box and was not picked.
+    - **On the claim sheet the row says "Slots full. Sell one to claim TEO."** The message
+      he answered "B" to gave him these words and said the claim sheet works the same way.
     - It limits the rule against small lines and sub headers; see the note there.
-  - **Not approved yet; the Design Lead is redrawing:** the wording of the statement at the
-    top, how the reason is said, the headings over the list, "Leftover cash", and the
-    board's other states.
+  - **Not approved yet; the Design Lead is redrawing:** what the row says in every other case
+    (budget, price tiers), "Leftover cash", and the board's other states.
   - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,

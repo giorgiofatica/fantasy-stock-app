@@ -1,8 +1,9 @@
 # Sell one and buy another in one go, while the market is open
 
 Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked rows with
-circles and the confirm step, A, with a leftover-cash line. The top of the sheet is one
-statement, and its wording, like the rest of the screens, is not approved yet)
+circles, one alert row above them when the slots are full, and the confirm step, A, with a
+leftover-cash line. The row's words in other cases, "Leftover cash" and the other states are
+not approved yet)
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`.
 
 ## Goal
@@ -30,7 +31,11 @@ move while the market is open.
 - 2026-12-17, later, on the top of that drawing (a title with the reason under it): "I don't
   want to see like multiple lines of text at the top, and especially with a subheader like
   that." One statement, on the buy sheet and on the claim sheet after the close, which gets the
-  same guidance ("B"). The wording is being redrawn; build none of the earlier strings.
+  same guidance ("B").
+- 2026-12-17, last, of two drawings of that statement: "B". One alert row with a "!" icon,
+  "Slots full. Sell one to buy TEO.", then straight to the manager's stocks with circles. No
+  box for the incoming stock, no heading over the list. Claim sheet: "Slots full. Sell one to
+  claim TEO." Other cases are being redrawn; build none of the earlier strings.
 
 ## Decisions
 
