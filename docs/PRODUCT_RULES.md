@@ -1402,6 +1402,12 @@ building anything, and don't reopen a rule without him.
     - A reading, the Orchestrator's, which the Planner shares, his to overrule: the
       default is now "cut". A small line or label stays only if someone would be stuck or
       misled without it, and whoever wants to keep one says why.
+  - **Where guidance belongs** (2026-12-17): on the step that asks a manager to sell a
+    stock to make room he asked for the opposite of a cut: "this is an instance where we
+    need to implement some guidance" (under Trading, "The step that asks for a sale says
+    what it is"). The Orchestrator's reading, which the Planner shares, his to overrule: a
+    step that asks the manager to give something up says why they are there and what to do,
+    in plain words. The default everywhere else is still "cut".
   - **Not widened to other existing lines.** He has named six: two on Matchup
     (2026-12-11) and four on Home (2026-12-12, next rule). No other line is cut by these
     words. The Design Lead draws the rest as one board of finished screens, Home first
@@ -2014,12 +2020,26 @@ building anything, and don't reopen a rule without him.
     picked, with their amounts. B: the list of lines a buy and a sale use today. His words:
     "i like A but it should also tell you if you will have left over cash from the
     transaction".
-    - The leftover line is being redrawn. Its wording is not approved until he has seen it.
+    - The leftover line is drawn as "Leftover cash". He has seen those screens and has not
+      commented on them, so the words are not approved.
     - The Planner's reading, not his words: "if you will" means the line shows only when
       there is something left. In Equal stakes there never is: the whole sale goes into the
       new stock.
-    - He has not answered the rest of the board (the list, the budget and price-tier
-      screens, what happens when something gets in the way), so none of it is approved.
+  - **The step that asks for a sale says what it is, as ESPN's does** (2026-12-17, typed in
+    the Orchestrator's chat; checked against that chat's transcript). His words: "for the
+    part where they need to drop a stock to make room, look at how espn does it. it clearly
+    states what this is. ours makes no mention of it and can confuse the user as to what is
+    going on. this is an instance where we need to implement some guidance".
+    - **His pick of two drawings of it, the same day: "A".** The title "Sell a stock to buy
+      TEO", the reason under it ("Your 6 slots are full."), the stock being bought in its
+      own box, the heading "Your stocks" over the list, and rows that keep their circles.
+      B, the Design Lead's recommendation (the same, with a "Sell" button on every row),
+      was not picked.
+    - It limits the rule against small lines and sub headers; see the note there.
+  - **Not answered yet, so not approved:** the same guidance on the claim sheet after the
+    close; the other words drawn for this step in budget and price-tier leagues ("Your
+    stocks that cover AMD", "No open slot fits TEO.", "Your stocks in a slot TEO fits");
+    "Leftover cash"; and the rest of the board.
   - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,

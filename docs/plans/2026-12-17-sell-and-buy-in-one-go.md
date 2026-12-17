@@ -1,7 +1,7 @@
 # Sell one and buy another in one go, while the market is open
 
-Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked the confirm
-step's look, A, and asked for a leftover-cash line; the rest is unanswered)
+Status: Draft (the rule is Giorgio's, 2026-12-17; on the screens he has picked the list, A,
+and the confirm step, A, and asked for a leftover-cash line; the rest is unanswered)
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`.
 
 ## Goal
@@ -22,6 +22,10 @@ move while the market is open.
   in; a sale is asked for only when one is needed (2026-12-01, "yes, C").
 - 2026-12-17, on the confirm step (`#call-sell-to-buy`, A): "i like A but it should also tell
   you if you will have left over cash from the transaction".
+- 2026-12-17, on the list: "for the part where they need to drop a stock to make room, look at
+  how espn does it. it clearly states what this is. ours makes no mention of it and can confuse
+  the user as to what is going on. this is an instance where we need to implement some
+  guidance". His pick: "A" (title, reason, the incoming stock in its own box, "Your stocks").
 
 ## Decisions
 
