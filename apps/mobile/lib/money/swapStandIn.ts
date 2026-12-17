@@ -92,3 +92,30 @@ export function openSlotsFor(fixture: string | null): number {
 export function reloadFailsAfterSwap(fixture: string | null, soldCount: number): boolean {
   return soldCount > 0 && (fixture ?? '').split(',').some((s) => s.trim().toLowerCase() === 'reloadfail');
 }
+
+/**
+ * The market the development seam's Stocks list reads (its "+" colour): the SAME one the stock sheet reads, never the real clock. Closed when the
+ * `marketclosed` knob is on, when the Home fixture is after its close, or when the stand-in server has just refused a trade as market_closed
+ * (the sheet says the market closed, so the list behind it must read closed too). Open otherwise.
+ */
+export function seamMarketClosed(i: { knob: boolean; homeFixture: string | null; closedByRefusal: boolean }): boolean {
+  return i.knob || i.homeFixture === 'live_closed' || i.closedByRefusal;
+}
+
+/** Set once a stand-in trade is refused as market_closed; the list re-reads it through the subscription (useSyncExternalStore). */
+let closedByRefusal = false;
+const closedSubs = new Set<() => void>();
+export const standInClosed = {
+  get: () => closedByRefusal,
+  set: (v: boolean) => {
+    if (closedByRefusal === v) return;
+    closedByRefusal = v;
+    closedSubs.forEach((f) => f());
+  },
+  subscribe: (f: () => void) => {
+    closedSubs.add(f);
+    return () => {
+      closedSubs.delete(f);
+    };
+  },
+};

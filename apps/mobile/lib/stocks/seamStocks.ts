@@ -35,6 +35,7 @@
  * Combine with a comma ("page2_fail,noprice").
  */
 import type { ChipCategory } from './stocksList';
+import { MSFT_BUY } from '../game/matchupFixture';
 
 export const SEAM_STOCK_CATEGORIES: readonly ChipCategory[] = [
   { id: 'cat-tech', name: 'Technology', is_misc: false },
@@ -48,7 +49,7 @@ export const SEAM_STOCK_CATEGORIES: readonly ChipCategory[] = [
 
 // [symbol, name, category id, example price]: largest company first, the order the server answers in.
 const CATALOGUE: readonly [string, string, string, number][] = [
-  ['MSFT', 'Microsoft', 'cat-tech', 512.3], ['GOOGL', 'Alphabet', 'cat-tech', 268.41], ['AVGO', 'Broadcom', 'cat-tech', 341.07],
+  ['MSFT', 'Microsoft', 'cat-tech', MSFT_BUY.live], ['GOOGL', 'Alphabet', 'cat-tech', 268.41], ['AVGO', 'Broadcom', 'cat-tech', 341.07],
   ['BRK.B', 'Berkshire Hathaway', 'cat-finance', 487.92], ['JPM', 'JPMorgan Chase', 'cat-finance', 301.55], ['LLY', 'Eli Lilly', 'cat-health', 812.6],
   ['WMT', 'Walmart', 'cat-retail', 102.18], ['XOM', 'Exxon Mobil', 'cat-energy', 114.73], ['V', 'Visa', 'cat-finance', 291.4],
   ['ORCL', 'Oracle', 'cat-tech', 234.12], ['COST', 'Costco', 'cat-retail', 948.5], ['JNJ', 'Johnson & Johnson', 'cat-health', 176.2],

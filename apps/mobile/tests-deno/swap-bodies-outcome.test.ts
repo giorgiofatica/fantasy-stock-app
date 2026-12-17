@@ -3,6 +3,7 @@
  * Run with: cd apps/mobile/tests-deno && deno test .
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { SOURCES } from './sourceManifest.generated.ts';
 import { buyBody, swapBody, type SwapBody } from '../lib/money/tradeBodies.ts';
 import { readRecordTradeOutcome } from '../lib/money/recordTradeOutcome.ts';
 import { historyItems } from '../lib/money/tradeHistory.ts';
@@ -201,4 +202,20 @@ Deno.test('withOwner: the fresh ledger after symbol_owned has the stock held by 
   assertEquals(withOwner(out, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set(['MSFT'])).members.length, out.members.length, 'the member is not added twice');
   assertEquals(withOwner(out, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set(['MSFT'])).activity.length, out.activity.length, 'not added twice');
   assertEquals(withOwner(ledger, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set()), ledger, 'nothing owned, nothing changed');
+});
+
+import { seamMarketClosed } from '../lib/money/swapStandIn.ts';
+
+Deno.test('seamMarketClosed: the seam list reads the SAME market the sheet does (never the real clock), and a market_closed refusal closes it', () => {
+  assertEquals(seamMarketClosed({ knob: false, homeFixture: null, closedByRefusal: false }), false, 'open by default: buy-coloured "+"');
+  assertEquals(seamMarketClosed({ knob: true, homeFixture: null, closedByRefusal: false }), true, 'EXPO_PUBLIC_STOCKS_FIXTURE=marketclosed');
+  assertEquals(seamMarketClosed({ knob: false, homeFixture: 'live_closed', closedByRefusal: false }), true, 'the Home fixture after the close, as the sheet reads it');
+  assertEquals(seamMarketClosed({ knob: false, homeFixture: null, closedByRefusal: true }), true, 'the server said the market closed while the sheet was open');
+});
+
+Deno.test('seam catalogue: MSFT has ONE price everywhere (the matchup fixture\'s live price) and the claim rows read the seam market (source guards)', () => {
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(strip(SOURCES['lib/stocks/seamStocks.ts']).includes("['MSFT', 'Microsoft', 'cat-tech', MSFT_BUY.live]"));
+  const rows = strip(SOURCES['lib/claims/useClaimRows.ts']);
+  assert(rows.includes('SEAM_ON ? seamMarketClosed('), 'the seam list never reads the real clock');
 });
