@@ -23,6 +23,17 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-17
+
+- Merged: #740 (the record to 12-14) at `00f62838`, 02:34Z. `main` has changed only docs since `dcfa3d61`; the newest build is still 1.3.0 (18).
+- Reported, not verified: the three League B claims pending since 12-13 are filled (his word, about 10:20 AM PT; no screenshot, no query). Steps 35 and 36 part seen, 34 not observed, 27 needs three new claims. All stay unticked.
+- Decided: a buy with no free slot must let him sell and buy by trying to add a new stock, as in ESPN's add and drop (STATUS item 71; the Planner records the ruling, the Design Lead is drawing it, nothing built).
+- He is back in California: times in Pacific.
+
+## 2026-12-16
+
+- Merged: #739 (the Design Lead's lean boards, docs only) at `760b99e9`, 20:01Z (the Orchestrator's account).
+
 ## 2026-12-14
 
 - Merged to `main`: #733 and #737 (his rulings), #734 (lean Home and Matchup), #738 (lean League, Portfolio, Stocks, Claims, claim sheet). Main is `dcfa3d61`. #735 and #736 landed via #738.

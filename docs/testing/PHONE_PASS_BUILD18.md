@@ -25,7 +25,7 @@ text size. The largest accessibility size is checked at the Design Lead's gates,
 
 **Clock.** Three parts are tied to the market. Times are New York time first, then London
 (New York + 5 hours): the open is **9:30 AM ET (2:30 PM London)**, the close is **4:00 PM ET
-(9:00 PM London)**. If you are somewhere else on the day, the Orchestrator restates them.
+(9:00 PM London)**. If you are somewhere else on the day, the Orchestrator restates them. **From 2026-12-17 he is back in California: times are Pacific (New York − 3 hours), the open 6:30 AM PT and the close 1:00 PM PT, and the app prints "PT"; the London times in this file are kept as written.**
 
 **What the app should print.** Every time in the app is in your phone's own zone, with its
 label: in London each one ends in "GMT" (the open reads 2:30 PM GMT, the close 9:00 PM GMT);
@@ -210,6 +210,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
   *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.** 2026-12-13: for build 18 the slide is recorded as SEEN (it had already played on his first visit, in the 12-12 recording); it goes in the next build. The rest of the step, the list with all three claims, is not yet reported.)*
+  *(2026-12-17, stays UNTICKED (the Orchestrator's account): the three rows were never read back while they were pending, and the claims have since filled (step 35), so the step needs three new claims placed after a close.)*
 - [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
 - [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
@@ -232,7 +233,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   VoiceOver). Touch a claim row and swipe up or down with one finger. Right: the actions
   "Delete", and "Move up" or "Move down", are read out. Turn VoiceOver off.
 
-## Part D · at the open, 9:30 AM ET (2:30 PM London), the next trading day
+## Part D · at the open, 9:30 AM ET (2:30 PM London, 6:30 AM PT), the next trading day
 
 - [ ] **Step 34. The claims lock and the app changes by itself.** Be on Stocks › Claims two
   minutes before the open, with the phone awake. At the open, try to swipe a row and to hold
@@ -240,16 +241,19 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   comes back with "Claims are being processed. Try again in a minute." Then tap "Available".
   Right: without you refreshing anything, every "+" has turned to the buy colour, and on Home
   the chip has gone from "Market closed" to "Live".
+  *(Not observed, reported 2026-12-17 by the Orchestrator. UNTICKED; run at the next open, 6:30 AM PT.)*
 - [ ] **Step 35. The claims fill.** Within a few minutes of the open. Right: a notification for
   each claim, titled "{ticker} is yours", reading "${price} at the open · paid by selling
   {ticker}" (in a budget league paid from cash, only "${price} at the open"). The Claims list
   reads "No claims pending." (leave Stocks and come back if it still lists them after two
   minutes). Portfolio holds the stocks you claimed and no longer holds the ones you dropped.
+  *(PART SEEN, UNTICKED, 2026-12-17: his word at about 10:20 AM PT, relayed by the Orchestrator; no screenshot, no query. The three League B claims pending since 12-13 are gone from Stocks › Claims, and the Claims report says "Bought" and "Sold" for all three. He was asked about Monday 12-14's claims and did not read back the report's date. Not reported: the notifications and Portfolio's holdings. He looked after the fact, so the timing "within a few minutes of the open" was not tested. The fill is a server effect and no query was run, so even the part seen rests on his word.)*
 - [ ] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
   row at the top; under it today's buys and sells, each with a time in your zone. Tap "Claims
   report". Right: the title "Claims report" does not touch the "League" back label; the date
   reads like "Fri, Dec 11"; your card says "Priority:" and your place, with "Bought" and "Sold"
   lines. Then Stocks › Claims › the waiver row. Right: you are now last in the order.
+  *(PART SEEN, UNTICKED, 2026-12-17, same report as step 35: the Claims report says "Bought" and "Sold" for all three. Not reported: the title clear of the "League" back label, the date, and his waiver place now being last.)*
 - [ ] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
   minutes after the fill (the app can be closed and reopened). Right: a sheet opens by itself
   and a crest turns over: "Off the Wire", "You won your first claim." It never opens over a
