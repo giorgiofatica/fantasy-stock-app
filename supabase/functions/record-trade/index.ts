@@ -26,6 +26,14 @@
 // DROP ('sell'): legal iff the caller's net position is > 0; always sells the
 //   ENTIRE position at the current quote, freeing the symbol league-wide.
 //
+// SWAP ('swap', 2026-12-17; swap.ts, docs/plans/2026-12-17-sell-and-buy-in-one-go.md): sell one
+//   holding and buy another stock on one confirm. { action:'swap', league_id, symbol, sell_symbol }:
+//   `symbol` is the stock to BUY; the two must differ (400). Both happen or neither does. It passes
+//   every gate a buy passes, in the same order (one unit of the minute limit), then: the caller holds
+//   sell_symbol; both live prices; the sale, then the buy on the ledger after it; the market re-check;
+//   both rows in ONE call to public.record_swap (20261227000000). Answers { ok, trade, sale, slot? },
+//   `trade` being the buy, or the refused half's own refusal. Nothing else in the body is read.
+//
 // PREVIEW ('preview'): read-only. Returns the caller's fixed_notional funding
 //   state for the league (open sale proceeds + unfilled-slot count + the
 //   league's stake) so a client can build the "reinvest which sale?" picker
@@ -131,6 +139,7 @@ import { claimsHoldRefusal } from './claims-hold.ts';
 import { parsePreviewRows, type PreviewRowAnswer, type PreviewRowRequest, previewRows } from './preview-list.ts';
 import { saleFit, type SaleFitEntry } from './sale-fit.ts';
 import { budgetFit } from './budget-fit.ts';
+import { parseSwap, runSwap } from './swap.ts';
 import {
   decideMarketGate,
   marketLabel,
@@ -333,6 +342,8 @@ Deno.serve(async (req: Request) => {
     const leagueId = String(body.league_id ?? '').trim();
     const symbol = String(body.symbol ?? '').trim().toUpperCase();
     const action = String(body.action ?? '');
+    // The actions that write trades: everything a buy must pass, a sell and a swap pass too.
+    const isTrade = action === 'buy' || action === 'sell' || action === 'swap';
 
     // ---- Market hours gate ------------------------------------------------
     // Deliberately BEFORE leagueId/action/symbol validation: a bare
@@ -345,30 +356,33 @@ Deno.serve(async (req: Request) => {
     // DB read) to close the window between this check and the write.
     let marketReads: MarketWindowRead | null = null;
     let gate: MarketGate | null = null;
-    if (action === 'buy' || action === 'sell' || action === 'preview') {
+    if (isTrade || action === 'preview') {
       const gateNow = new Date();
       marketReads = await fetchMarketWindow(admin, gateNow);
       if (marketReads.readError) {
-        if (action === 'buy' || action === 'sell') {
+        if (isTrade) {
           return json({ ok: false, reason: 'calendar_unavailable' }, 503);
         }
         // preview: fall through with gate left null -> fail-soft market:null
       } else {
         gate = decideMarketGate(gateNow, marketReads.row);
-        if ((action === 'buy' || action === 'sell') && !gate.open) {
+        if (isTrade && !gate.open) {
           const resp = tradeGateResponse(gate);
           return json(resp.body, resp.status);
         }
       }
     }
 
-    if (!leagueId || (action !== 'buy' && action !== 'sell' && action !== 'preview')) {
+    if (!leagueId || (!isTrade && action !== 'preview')) {
       return json({ ok: false, reason: 'bad_request' }, 400);
     }
     // preview needs no symbol — it reports the caller's funding state only.
     if ((action === 'buy' || action === 'sell') && !symbol) {
       return json({ ok: false, reason: 'bad_request' }, 400);
     }
+    // A swap names two different stocks (swap.ts). Its `symbol` is the one to buy, as everywhere below.
+    const swap = action === 'swap' ? parseSwap(body) : null;
+    if (action === 'swap' && !swap) return json({ ok: false, reason: 'bad_request' }, 400);
     // The LIST preview (preview-list.ts): `rows` replaces the single `symbol` /
     // `price`, so a request naming both shapes is refused rather than guessed
     // at. Without `rows` nothing below changes for a preview.
@@ -450,10 +464,10 @@ Deno.serve(async (req: Request) => {
     if (!member) return json({ ok: false, reason: 'not_a_member' }, 403);
 
     // ---- The claims hold (claims-hold.ts, 20261211000000) --------------------
-    // A buy or a sell waits while this league's claims are processed at the open:
+    // A buy, a sell or a swap waits while this league's claims are processed at the open:
     // 200 claims_processing. Lifts by itself at open + 10 minutes; fail-open on a
     // read error. The preview is never held.
-    if (action === 'buy' || action === 'sell') {
+    if (isTrade) {
       const held = await claimsHoldRefusal(admin, leagueId);
       if (held) return json(held);
     }
@@ -471,11 +485,11 @@ Deno.serve(async (req: Request) => {
     }
 
     // ---- Positions (+ slots/eligibility for a buy) --------------------------
-    // Slots are read for a buy (to validate) and for a preview (to report the
+    // Slots are read for a buy or a swap (to validate) and for a preview (to report the
     // caller's slot map / the slot a buy would fill); a sell never reads them.
     // A preview's category read of the named stock is paced (preview-gate.ts).
     const first = await readLedger(
-      admin, leagueId, symbol, user.id, action === 'buy' || action === 'preview', league as LeagueRow,
+      admin, leagueId, symbol, user.id, action !== 'sell', league as LeagueRow,
       // A sale-fit preview spends one unit per distinct category among the caller's slots (the
       // Planner's ruling, sale-fit-pacing.ts), all or nothing; any other preview, 1 (unchanged).
       action === 'preview'
@@ -570,6 +584,29 @@ Deno.serve(async (req: Request) => {
 
     if (!ALPACA_KEY || !ALPACA_SECRET) return json({ ok: false, reason: 'server_config_error' }, 500);
 
+    // Market hours, re-decided right before each write (why: "Validate + record" below).
+    const marketRecheck = (): Reply | null => {
+      const recheckGate = decideMarketGate(new Date(), marketReads!.row);
+      if (recheckGate.open) return null;
+      const resp = tradeGateResponse(recheckGate);
+      return { status: resp.status, body: resp.body as Record<string, unknown> };
+    };
+
+    // ---- Swap: sell one holding and buy another stock, both or neither (swap.ts) ----
+    if (swap) {
+      const reply = await runSwap({ leagueId, userId: user.id, ...swap }, {
+        firstState: first.value,
+        readState: () => readLedger(admin, leagueId, swap.symbol, user.id, true, null),
+        fetchPrice: (s) => fetchFillPrice(s, ALPACA_KEY, ALPACA_SECRET),
+        readDraftable: () => fetchIsDraftable(admin, swap.symbol),
+        marketRecheck,
+        commit: (args) => admin.rpc('record_swap', args),
+        nowIso: () => new Date().toISOString(),
+        log: (msg, detail) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail)),
+      });
+      return json(reply.body, reply.status);
+    }
+
     // Sells validate ownership BEFORE the vendor call — an illegal drop must
     // not spend an Alpaca request. Buys need the price for bracket/budget
     // validation, so their order is fetch-then-validate.
@@ -623,7 +660,7 @@ Deno.serve(async (req: Request) => {
     // cross a close (or an early close). Re-decides on a FRESH `now` but the
     // SAME already-read window row — no second DB read; past that interval's
     // end it refuses and never assumes the next window. marketReads is
-    // guaranteed non-null and readError:false here: action is buy or sell
+    // guaranteed non-null and readError:false here: action is buy, sell or swap
     // (preview already returned above), which always fetches it, and a read
     // error would already have returned 503 at the gate above.
     //
@@ -634,12 +671,7 @@ Deno.serve(async (req: Request) => {
     const reply: Reply = await commitWithRetry({
       readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
       decide: (state) => decideTrade(request, state),
-      marketRecheck: () => {
-        const recheckGate = decideMarketGate(new Date(), marketReads!.row);
-        if (recheckGate.open) return null;
-        const resp = tradeGateResponse(recheckGate);
-        return { status: resp.status, body: resp.body as Record<string, unknown> };
-      },
+      marketRecheck,
       commit: (plan, expect) =>
         admin.rpc('record_trade_atomic', {
           p_league_id: leagueId,

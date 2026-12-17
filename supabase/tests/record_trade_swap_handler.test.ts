@@ -1,0 +1,355 @@
+/**
+ * record-trade's `swap` action through the REAL index.ts (Deno.serve captured on import,
+ * globalThis.fetch replaced by a fake PostgREST + GoTrue + Alpaca: the record_trade_list_preview.test.ts
+ * pattern). What is pinned here is the WIRING; the decision and the database side have their own suites
+ * (record-trade/swap.test.ts, record_swap.pglite.test.ts).
+ *
+ *   1. A swap sends ONE record_swap call, as service_role, for the signed-in user, with both prices read
+ *      by the server, and answers { ok, trade, sale, slot? }.
+ *   2. It passes every gate a buy passes, in the same order: each refusal below is asserted equal to the
+ *      BUY's reply in the same world, so the two cannot drift apart. The minute limit is counted once.
+ *   3. Every read error fails closed: a 500 (or the market gate's 503), and no write.
+ *   4. The market is re-checked right before the write.
+ *   5. A buy and a sell answer, and ask the database, exactly as before the swap existed (literals).
+ *      The preview's replies are pinned in record_trade_list_preview.test.ts.
+ *
+ * Every token is fabricated.
+ * Run: deno test --frozen --allow-read --allow-env supabase/tests/record_trade_swap_handler.test.ts
+ */
+import { assert, assertEquals } from 'jsr:@std/assert';
+
+const URL_ = 'http://stub.supabase.test';
+const PUBLISHABLE = 'sb_publishable_test-not-a-secret';
+const SECRET = 'sb_secret_test-not-a-secret';
+const U = '00000000-0000-4000-8000-0000000000aa';
+const RIVAL = '00000000-0000-4000-8000-0000000000cc';
+const L = '00000000-0000-4000-8000-0000000000bb';
+const TECH = '00000000-0000-4000-8000-00000000c001';
+const b64url = (o: unknown) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+const JWT = `${b64url({ alg: 'ES256', typ: 'JWT' })}.${b64url({ sub: U, role: 'authenticated' })}.issued-by-the-fake-gotrue`;
+const ENV: Record<string, string> = {
+  SUPABASE_URL: URL_, SB_PUBLISHABLE_KEY: PUBLISHABLE, SB_SECRET_KEY_INTERNAL: SECRET,
+  ALPACA_API_KEY: 'test-alpaca-id', ALPACA_API_SECRET: 'test-alpaca-secret',
+};
+
+type Json = Record<string, unknown>;
+interface World {
+  league: Json | null;
+  drafts: Json[];
+  trades: Json[];
+  slots: Json[];
+  matchups: Json[];
+  /** Alpaca's latest trade; null = Alpaca refuses the symbol (403) at every stage. */
+  quotes: Record<string, number | null>;
+  undraftable: string[];
+  /** symbol -> its category (through an override row). */
+  categories: Record<string, string>;
+  window: 'open' | 'closed' | 'error' | 'unknown';
+  hold: boolean;
+  member: boolean;
+  limited: boolean;
+  /** PostgREST answers these tables or rpcs with an error. */
+  broken: string[];
+  /** record_swap's answers, in order (the last one repeats). */
+  swap: Array<{ status?: number; body: unknown }>;
+  /** Runs when record_swap is called: what moved in the meantime. */
+  onSwap?: (w: World) => void;
+  /** The clock jumps this far once a price has been fetched. */
+  jumpMs: number;
+}
+const NVDA_HI = { id: 'd1', user_id: U, symbol: 'NVDA', entry_price: 900, quantity: 1, pick_number: 1, slot_id: null };
+const TSLA = { id: 'd2', user_id: RIVAL, symbol: 'TSLA', entry_price: 100, quantity: 1, pick_number: 2, slot_id: null };
+const DONE = { body: { ok: true, trade: { id: 'b1', action: 'buy' }, sale: { id: 's1', action: 'sell' } } };
+
+/** A budget league: the caller holds NVDA (bought at $900 of $1,000) and is full; AAPL is $150, NVDA now $950. */
+const world = (over: Partial<World> = {}): World => ({
+  league: {
+    id: L, num_rounds: 1, draft_status: 'completed', season_status: 'active', stake_mode: 'budget_cap',
+    budget_amount: 1000, notional_per_slot: null, allow_undraftable: false,
+  },
+  drafts: [NVDA_HI, TSLA], trades: [], slots: [], matchups: [],
+  quotes: { AAPL: 150.004, NVDA: 950.126, TSLA: 100 },
+  undraftable: [], categories: {}, window: 'open', hold: false, member: true, limited: false, broken: [],
+  swap: [DONE], jumpMs: 0, ...over,
+});
+
+interface Seen { method: string; path: string; apikey: string | null; authorization: string | null; args?: Json }
+
+function install(w: World, seen: Seen[]): () => void {
+  const original = globalThis.fetch;
+  const RealDate = globalThis.Date;
+  let shift = 0;
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).Date = class extends RealDate {
+    // deno-lint-ignore no-explicit-any
+    constructor(...a: any[]) {
+      // deno-lint-ignore no-explicit-any
+      super(...((a.length ? a : [RealDate.now() + shift]) as [any]));
+    }
+    static override now() {
+      return RealDate.now() + shift;
+    }
+  };
+  const json = (b: unknown, status = 200, h: Record<string, string> = {}) =>
+    new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...h } });
+  const list = (rows: Json[]) => json(rows, 200, { 'content-range': rows.length ? `0-${rows.length - 1}/${rows.length}` : '*/0' });
+  let swaps = 0;
+  globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
+    const req = input instanceof Request ? input : new Request(String(input), init);
+    const url = new URL(req.url);
+    const note = (path: string): Seen => {
+      const s: Seen = { method: req.method, path, apikey: req.headers.get('apikey'), authorization: req.headers.get('Authorization') };
+      seen.push(s);
+      return s;
+    };
+    if (url.hostname === 'data.alpaca.markets') {
+      const symbol = url.pathname.split('/')[3];
+      note(`alpaca/${symbol}`);
+      shift = w.jumpMs;
+      const p = w.quotes[symbol];
+      return p == null ? json({ message: 'vendor-detail: subscription does not permit' }, 403) : json({ trade: { p } });
+    }
+    if (url.pathname === '/auth/v1/user') {
+      return req.headers.get('Authorization') === `Bearer ${JWT}`
+        ? json({ id: U, aud: 'authenticated', role: 'authenticated' })
+        : json({ code: 403, error_code: 'bad_jwt', msg: 'invalid JWT' }, 403);
+    }
+    const path = url.pathname.replace(/^\/rest\/v1\//, '');
+    const s = note(path);
+    if (path.startsWith('rpc/')) s.args = await req.json().catch(() => ({})) as Json;
+    if (w.broken.includes(path)) return json({ code: 'XX000', message: 'boom: internal detail' }, 500);
+    const q = url.searchParams;
+    const single = (req.headers.get('accept') ?? '').includes('vnd.pgrst.object');
+    const one = (row: Json | null) => json(single ? row : row ? [row] : []);
+    const symbol = (q.get('symbol') ?? '').replace(/^eq\./, '');
+    switch (path) {
+      case 'rpc/check_and_bump_rate_limit': return json(!w.limited);
+      case 'rpc/trading_window_status': {
+        if (w.window === 'error') return json({ code: 'XX000', message: 'boom' }, 500);
+        const at = RealDate.parse(String(s.args!.p_now));
+        const none = { session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null };
+        if (w.window === 'unknown') return json([{ ...none, status: 'unknown', reason: 'no_coverage' }]);
+        if (w.window === 'closed') return json([{ ...none, status: 'closed', reason: 'weekend', next_open_at: '2026-12-21T14:30:00+00:00' }]);
+        return json([{
+          status: 'open', reason: 'regular_session', next_open_at: null, trading_day: '2026-12-17',
+          session_open_at: new RealDate(at - 3_600_000).toISOString(), session_close_at: new RealDate(at + 3_600_000).toISOString(),
+        }]);
+      }
+      case 'rpc/claims_hold_active': return json(w.hold);
+      case 'rpc/record_trade_atomic':
+        return json({ ok: true, trade: { id: 'new-trade', symbol: s.args!.p_symbol, action: s.args!.p_action, price: s.args!.p_price } });
+      case 'rpc/record_swap': {
+        const a = w.swap[Math.min(swaps++, w.swap.length - 1)];
+        w.onSwap?.(w);
+        return json(a.body, a.status ?? 200);
+      }
+      case 'leagues': return one(w.league);
+      case 'league_members': return one(w.member ? { user_id: U } : null);
+      case 'matchups': return list(w.matchups);
+      case 'drafts': return list(w.drafts);
+      case 'trades': return list(w.trades);
+      case 'league_draft_slots': return list(w.slots);
+      case 'symbols': return one({ symbol, is_draftable: !w.undraftable.includes(symbol), gics_industry: null });
+      case 'symbol_category_overrides': return list(w.categories[symbol] ? [{ symbol, category_id: w.categories[symbol] }] : []);
+      case 'category_rules': return one(null);
+    }
+    return json({ code: 'PGRST205', message: `unexpected ${path}` }, 404);
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+    globalThis.Date = RealDate;
+  };
+}
+
+type Handler = (req: Request) => Promise<Response>;
+let handler: Handler | undefined;
+async function load(): Promise<Handler> {
+  if (handler) return handler;
+  const original = Deno.serve;
+  // deno-lint-ignore no-explicit-any
+  (Deno as any).serve = (h: Handler) => { handler = h; return {}; };
+  try {
+    await import(new URL('../functions/record-trade/index.ts', import.meta.url).href);
+  } finally {
+    Deno.serve = original;
+  }
+  assert(handler, 'record-trade/index.ts did not call Deno.serve');
+  return handler;
+}
+
+interface Result { status: number; text: string; body: Json; seen: Seen[]; logs: string }
+async function call(w: World, body: unknown, token = JWT): Promise<Result> {
+  for (const [k, v] of Object.entries(ENV)) Deno.env.set(k, v);
+  const h = await load();
+  const seen: Seen[] = [];
+  const logs: string[] = [];
+  const o = { log: console.log, error: console.error, warn: console.warn };
+  console.log = console.error = console.warn = (...a: unknown[]) => { logs.push(a.map(String).join(' ')); };
+  const restore = install(w, seen);
+  try {
+    const res = await h(new Request('http://localhost/fn', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: PUBLISHABLE, Authorization: `Bearer ${token}`, 'x-forwarded-for': '203.0.113.7' },
+      body: JSON.stringify(body),
+    }));
+    const text = await res.text();
+    return { status: res.status, text, body: JSON.parse(text), seen, logs: logs.join('\n') };
+  } finally {
+    restore();
+    Object.assign(console, o);
+  }
+}
+const SWAP = { action: 'swap', league_id: L, symbol: 'aapl', sell_symbol: ' nvda ' };
+const BUY = { action: 'buy', league_id: L, symbol: 'AAPL' };
+const paths = (r: Result) => r.seen.map((s) => s.path);
+const writes = (r: Result) => paths(r).filter((p) => p === 'rpc/record_swap' || p === 'rpc/record_trade_atomic');
+const opts = { sanitizeResources: false, sanitizeOps: false };
+
+// ---- 1. the swap itself ------------------------------------------------------------------------
+Deno.test({ name: 'swap: one record_swap call for the signed-in user, at prices the server read; answers both rows', ...opts, async fn() {
+  // Whatever price, quantity, user or sale the client adds is ignored.
+  const r = await call(world(), { ...SWAP, price: 1, sell_price: 9999, quantity: 50, user_id: RIVAL, sold_trade_id: 'x' });
+  assertEquals(r.status, 200);
+  assertEquals(r.body, { ok: true, trade: { id: 'b1', action: 'buy' }, sale: { id: 's1', action: 'sell' } });
+  const sent = r.seen.filter((s) => s.path === 'rpc/record_swap');
+  assertEquals(writes(r), ['rpc/record_swap'], 'one write, and never record_trade_atomic directly');
+  assertEquals(sent[0].apikey, SECRET);
+  assertEquals(sent[0].args, {
+    p_league_id: L, p_user_id: U,
+    p_sell_symbol: 'NVDA', p_sell_quantity: 1, p_sell_price: 950.13, p_sell_total_value: 950.13,
+    p_buy_symbol: 'AAPL', p_buy_quantity: 1, p_buy_price: 150, p_buy_total_value: 150, p_buy_slot_id: null,
+    p_seen_trade_ids: [], p_seen_draft_ids: ['d1', 'd2'],
+    p_rules: { stake_mode: 'budget_cap', budget_amount: 1000, notional_per_slot: null, num_rounds: 1, allow_undraftable: false },
+    p_slots: [],
+  });
+  assertEquals(paths(r).filter((p) => p.startsWith('alpaca/')).sort(), ['alpaca/AAPL', 'alpaca/NVDA']);
+}});
+
+Deno.test({ name: 'swap: the minute limit is counted once (one bump per person, one per address), as for a buy', ...opts, async fn() {
+  const bumps = (r: Result) => r.seen.filter((s) => s.path === 'rpc/check_and_bump_rate_limit').map((s) => [s.args!.p_bucket, s.args!.p_subject, s.args!.p_limit]);
+  const swap = bumps(await call(world(), SWAP));
+  assertEquals(swap, [['record-trade', `user:${U}`, 30], ['record-trade', 'ip:203.0.113.7', 60]]);
+  assertEquals(swap, bumps(await call(world({ drafts: [TSLA] }), BUY)));
+}});
+
+Deno.test({ name: 'swap: a category league judges the bought stock\'s own category, and answers the slot', ...opts, async fn() {
+  const CAT = { id: 's-cat', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: TECH };
+  const base = { slots: [CAT], drafts: [{ ...NVDA_HI, slot_id: 's-cat' }], league: { ...world().league, stake_mode: 'price_tiers' } };
+  const fits = await call(world({ ...base, categories: { AAPL: TECH } }), SWAP);
+  assertEquals((fits.body.slot as Json).slot_id, 's-cat');
+  const not = await call(world(base), SWAP);
+  assertEquals([not.body.reason, (not.body.open_slots as Json[]).length, writes(not)], ['no_eligible_slot', 1, []]);
+}});
+
+Deno.test({ name: 'swap: someone buys the stock first: re-read, then symbol_owned; nothing more is sent', ...opts, async fn() {
+  const r = await call(world({
+    swap: [{ body: { ok: false, reason: 'ledger_changed', changed: 'trades' } }],
+    onSwap: (w) => { w.trades = [{ id: 't9', user_id: RIVAL, symbol: 'AAPL', action: 'buy', quantity: 1, price: 150, total_value: 150, created_at: '2026-12-17T15:00:00Z', funded_by_trade_id: null, slot_id: null }]; },
+  }), SWAP);
+  assertEquals([r.status, r.body, writes(r).length], [200, { ok: false, reason: 'symbol_owned' }, 1]);
+}});
+
+// ---- 2. the gates, each with the buy's own reply -------------------------------------------------
+Deno.test({ name: 'swap: every gate refuses it as it refuses a buy, with no price read and no write', ...opts, async fn() {
+  const lg = world().league!;
+  const over = [{ week_end: '2026-12-01T21:00:00Z', is_playoff: true }];
+  const gates: Array<[string, Partial<World>, number, string, string?]> = [
+    ['signed out', {}, 401, 'not_authenticated', 'not-a-token'],
+    ['over the minute limit', { limited: true }, 429, 'rate_limited'],
+    ['market closed', { window: 'closed' }, 200, 'market_closed'],
+    ['calendar error', { window: 'error' }, 503, 'calendar_unavailable'],
+    ['calendar unknown', { window: 'unknown' }, 503, 'calendar_unavailable'],
+    ['no such league', { league: null }, 404, 'league_not_found'],
+    ['draft not done', { league: { ...lg, draft_status: 'in_progress' } }, 200, 'draft_not_completed'],
+    ['season completed', { league: { ...lg, season_status: 'completed' } }, 200, 'season_completed'],
+    ['season over by date', { matchups: over }, 200, 'season_completed'],
+    ['not a member', { member: false }, 403, 'not_a_member'],
+    ['claims being processed', { hold: true }, 200, 'claims_processing'],
+  ];
+  for (const [name, o, status, reason, token] of gates) {
+    const swap = await call(world(o), SWAP, token);
+    const buy = await call(world(o), BUY, token);
+    assertEquals([swap.status, swap.body.reason], [status, reason], name);
+    assertEquals([swap.status, swap.text], [buy.status, buy.text], `${name}: the buy's own reply`);
+    assertEquals(paths(swap), paths(buy), `${name}: the same reads in the same order`);
+    assertEquals([writes(swap), paths(swap).filter((p) => p.startsWith('alpaca/'))], [[], []], name);
+  }
+}});
+
+Deno.test({ name: 'swap: a malformed request is a 400 before any league read; the market gate still answers first', ...opts, async fn() {
+  for (const body of [
+    { action: 'swap', league_id: L }, { ...SWAP, sell_symbol: undefined }, { ...SWAP, symbol: '' }, { ...SWAP, sell_symbol: 'AAPL' },
+    { ...SWAP, sell_symbol: ['NVDA'] }, { ...SWAP, league_id: '' }, { ...SWAP, action: 'Swap' },
+  ]) {
+    const r = await call(world(), body);
+    assertEquals([r.status, r.body], [400, { ok: false, reason: 'bad_request' }], JSON.stringify(body));
+    assertEquals(paths(r).filter((p) => !p.startsWith('rpc/')), [], 'no table read');
+  }
+  assertEquals((await call(world({ window: 'closed' }), { action: 'swap' })).body.reason, 'market_closed');
+}});
+
+Deno.test({ name: 'swap: not_draftable, not_owned and no_price, each with nothing written', ...opts, async fn() {
+  const nd = await call(world({ undraftable: ['AAPL'] }), SWAP);
+  assertEquals([nd.status, nd.body, writes(nd)], [200, { ok: false, reason: 'not_draftable' }, []]);
+  const soldOut = await call(world({ undraftable: ['NVDA'] }), SWAP);
+  assertEquals(soldOut.body.ok, true, 'a holding that stopped being draftable can always be sold');
+
+  const no = await call(world(), { ...SWAP, sell_symbol: 'TSLA' });
+  assertEquals([no.status, no.body, writes(no)], [200, { ok: false, reason: 'not_owned' }, []]);
+  assertEquals(paths(no).filter((p) => p.startsWith('alpaca/')), [], 'no price is fetched for it');
+
+  for (const missing of ['AAPL', 'NVDA']) {
+    const np = await call(world({ quotes: { ...world().quotes, [missing]: null } }), SWAP);
+    assertEquals([np.status, np.text, writes(np)], [200, JSON.stringify({ ok: false, reason: 'no_price', symbol: missing }), []]);
+    assert(np.logs.includes('no_price') && np.logs.includes('403'), 'the vendor detail is logged');
+  }
+}});
+
+// ---- 3. read errors fail closed ------------------------------------------------------------------
+Deno.test({ name: 'swap: any read error is a 500 with no detail, and nothing is written', ...opts, async fn() {
+  const cat = { slots: [{ id: 's-cat', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: TECH }] };
+  for (const [table, o] of [
+    ['leagues', {}], ['matchups', {}], ['league_members', {}], ['drafts', {}], ['trades', {}], ['league_draft_slots', {}],
+    ['symbols', {}], ['symbol_category_overrides', cat],
+  ] as Array<[string, Partial<World>]>) {
+    const r = await call(world({ ...o, broken: [table] }), SWAP);
+    assertEquals([r.status, r.body, writes(r)], [500, { ok: false, reason: 'unhandled' }, []], table);
+  }
+}});
+
+Deno.test({ name: 'swap: a database error from record_swap is a 500 with no detail, never a success', ...opts, async fn() {
+  const r = await call(world({ broken: ['rpc/record_swap'] }), SWAP);
+  assertEquals([r.status, r.body, writes(r).length], [500, { ok: false, reason: 'unhandled' }, 1]);
+  assert(r.logs.includes('XX000'), 'the code is logged');
+}});
+
+// ---- 4. the market closes while it works -----------------------------------------------------------
+Deno.test({ name: 'swap: the market closes while the prices are read: refused, nothing written', ...opts, async fn() {
+  const r = await call(world({ jumpMs: 2 * 3_600_000 }), SWAP);
+  assertEquals([r.status, r.body.reason, writes(r)], [200, 'market_closed', []]);
+  assertEquals(paths(r).filter((p) => p === 'rpc/trading_window_status').length, 1, 'on the window already read');
+}});
+
+// ---- 5. a buy and a sell are what they were ---------------------------------------------------------
+Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before the swap', ...opts, async fn() {
+  const GATE = ['rpc/check_and_bump_rate_limit', 'rpc/check_and_bump_rate_limit', 'rpc/trading_window_status', 'leagues', 'matchups', 'league_members', 'rpc/claims_hold_active'];
+  const buy = await call(world({ drafts: [TSLA] }), BUY);
+  assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150},"price_source":"trade.p"}');
+  assertEquals(paths(buy), [...GATE, 'drafts', 'trades', 'league_draft_slots', 'alpaca/AAPL', 'symbols', 'rpc/record_trade_atomic']);
+  assertEquals(buy.seen.at(-1)!.args, {
+    p_league_id: L, p_user_id: U, p_symbol: 'AAPL', p_action: 'buy', p_quantity: 1, p_price: 150, p_total_value: 150,
+    p_funded_by_trade_id: null, p_seen_trade_ids: [], p_seen_draft_ids: ['d2'],
+    p_rules: { stake_mode: 'budget_cap', budget_amount: 1000, notional_per_slot: null, num_rounds: 1, allow_undraftable: false },
+    p_slots: [], p_slot_id: null,
+  });
+  // A buy or a sell that names a sell_symbol is still just that buy or sell.
+  const sell = await call(world(), { action: 'sell', league_id: L, symbol: 'nvda', sell_symbol: 'AAPL' });
+  assertEquals(sell.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"NVDA","action":"sell","price":950.13},"price_source":"trade.p"}');
+  assertEquals(paths(sell), [...GATE, 'drafts', 'trades', 'alpaca/NVDA', 'rpc/record_trade_atomic']);
+  assertEquals(sell.seen.at(-1)!.args, {
+    p_league_id: L, p_user_id: U, p_symbol: 'NVDA', p_action: 'sell', p_quantity: 1, p_price: 950.13, p_total_value: 950.13,
+    p_funded_by_trade_id: null, p_seen_trade_ids: [], p_seen_draft_ids: ['d1', 'd2'], p_rules: null, p_slots: null, p_slot_id: null,
+  });
+  const full = await call(world(), BUY);
+  assertEquals(full.text, '{"ok":false,"reason":"roster_full"}', 'no room is still no room for a plain buy');
+}});
