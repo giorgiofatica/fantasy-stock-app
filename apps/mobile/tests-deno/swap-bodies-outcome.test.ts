@@ -180,3 +180,25 @@ Deno.test('reloadFailsAfterSwap: only the "reloadfail" capture knob, and only on
   assertEquals(reloadFailsAfterSwap('reloadfail', 0), false, 'the first load, before any swap, is unaffected');
   for (const k of [null, '', 'room', 'noslot']) assertEquals(reloadFailsAfterSwap(k, 3), false, String(k));
 });
+
+import { ownedByStandIn, withOwner } from '../lib/money/swapStandIn.ts';
+
+Deno.test('ownedByStandIn: a swap or buy the stand-in refuses as symbol_owned means somebody else now holds the stock it asked for', () => {
+  const owned = { kind: 'refused', reason: 'symbol_owned' } as never;
+  assertEquals(ownedByStandIn({ action: 'swap', symbol: 'msft', sell_symbol: 'CRM' }, owned), 'MSFT');
+  assertEquals(ownedByStandIn({ action: 'buy', symbol: 'msft' }, owned), 'MSFT');
+  assertEquals(ownedByStandIn({ action: 'swap', symbol: 'msft', sell_symbol: 'CRM' }, { kind: 'refused', reason: 'not_owned' } as never), null);
+  assertEquals(ownedByStandIn({ action: 'swap', symbol: 'msft', sell_symbol: 'CRM' }, { kind: 'ok', trade: { id: 'x' } } as never), null);
+});
+
+Deno.test('withOwner: the fresh ledger after symbol_owned has the stock held by another manager (so the reload brings the owner, as the real one does); once', () => {
+  const ledger = { members: [] as { user_id: string; display_name: string; is_bot: boolean }[], activity: [{ kind: 'trade' as const, user_id: 'me', symbol: 'CRM', action: 'buy', quantity: 1, round: null, pick_number: null, occurred_at: '2026-12-01T00:00:00Z', total_value: null, price: null }] };
+  const out = withOwner(ledger, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set(['MSFT']));
+  const rows = out.activity.filter((a) => a.symbol === 'MSFT');
+  assertEquals(rows.length, 1);
+  assertEquals([rows[0].user_id, rows[0].action, rows[0].kind, rows[0].quantity > 0], ['paolo', 'buy', 'trade', true]);
+  assertEquals(out.members.filter((m: { user_id: string }) => m.user_id === 'paolo').length, 1, 'the owner has a name row, so the reload can say who it is');
+  assertEquals(withOwner(out, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set(['MSFT'])).members.length, out.members.length, 'the member is not added twice');
+  assertEquals(withOwner(out, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set(['MSFT'])).activity.length, out.activity.length, 'not added twice');
+  assertEquals(withOwner(ledger, { user_id: 'paolo', display_name: 'Paolo M.' }, new Set()), ledger, 'nothing owned, nothing changed');
+});

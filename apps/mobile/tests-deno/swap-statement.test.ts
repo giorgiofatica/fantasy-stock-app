@@ -4,6 +4,7 @@
  * Run with: cd apps/mobile/tests-deno && deno test .
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { SOURCES } from './sourceManifest.generated.ts';
 import { swapStatement, statementText, type StatementInput } from '../lib/money/swapStatement.ts';
 
 const BASE: StatementInput = { symbol: 'TEO', afterClose: false, closedWhilePicked: false, nothing: null, movedBack: false, movedRoom: false, budgetOver: false, gatedNoFit: false };
@@ -94,4 +95,24 @@ Deno.test('statementKnown: a budget league also needs the price and what is left
 
 Deno.test('statementKnown: a non-finite price is not known', () => {
   assertEquals(statementKnown({ waiting: false, budgetLeague: true, price: Number.NaN, budgetLeft: 500 }), false);
+});
+
+import { priceUnreadable } from '../lib/money/swapStatement.ts';
+
+Deno.test('priceUnreadable: a budget league whose sheet has FINISHED reading and has no usable price (a read that failed is not "not known yet")', () => {
+  assertEquals(priceUnreadable({ budgetLeague: true, pending: false, price: null }), true);
+  assertEquals(priceUnreadable({ budgetLeague: true, pending: false, price: 0 }), true);
+  assertEquals(priceUnreadable({ budgetLeague: true, pending: false, price: Number.NaN }), true);
+  assertEquals(priceUnreadable({ budgetLeague: true, pending: true, price: null }), false, 'the sheet is still reading: the row stays empty');
+  assertEquals(priceUnreadable({ budgetLeague: true, pending: false, price: 418.92 }), false);
+  assertEquals(priceUnreadable({ budgetLeague: false, pending: false, price: null }), false, 'only a budget league needs the price for its statement');
+});
+
+Deno.test('the composer says the existing no-price line as its statement, holds Claim, and offers the sheet\'s own re-read (source guard)', () => {
+  const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes("const priceFailed = priceUnreadable({ budgetLeague: stakeMode === 'budget_cap', pending, price });"));
+  assert(src.includes('const sentences = priceFailed ? [COPY.cantPriceSymbol(symbol)] : !known ? [] :'));
+  assert(src.includes('sending || waiting || dropPending || priceFailed)'), 'Claim stays disabled');
+  assert(src.includes('{priceFailed && onRetryPrice ?'), 'Try again re-reads the price');
+  assert(SOURCES['components/money/StockSheetBody.tsx'].includes('onRetryPrice: data.refresh,'), 'the sheet already has the re-read');
 });

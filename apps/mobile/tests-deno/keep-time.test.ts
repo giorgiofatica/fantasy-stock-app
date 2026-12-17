@@ -162,7 +162,7 @@ const RENDER_SITES: Record<string, RegExp[]> = {
   'components/game/LeaveLeagueSheets.tsx': [/\{keepTime\(view\.sub\)\}/, /\{keepTime\(b\)\}/],
   'components/sp/PhaseChip.tsx': [/\{keepTime\(phaseChipUppercase\(label\) \? meta\.label\.toUpperCase\(\) : meta\.label\)\}/],
   'components/sp/gn/PlayerCard.tsx': [/\{keepTime\(action\.note\)\}/],
-  'components/money/TradeReviewPanel.tsx': [/<WarnPanel text=\{keepTime\(p\.message\)\} \/>/, /accessibilityRole="alert">\{keepTime\(p\.message\)\}/],
+  'components/money/TradeReviewPanel.tsx': [/<WarnPanel text=\{keepTime\(keepClaimsProcessing\(p\.message\)\)\} \/>/, /accessibilityRole="alert">\{keepTime\(keepClaimsProcessing\(p\.message\)\)\}/],
   'components/money/StockSheetBody.tsx': [/\{keepTime\(keepMoney\(action\.reason\)\)\}/],
   'components/money/PortfolioScreen.tsx': [/\{keepTime\(preDraft\.hook\.label\)\}/],
   'components/money/TradeHistoryScreen.tsx': [/\{keepTime\(keepMoney\(keepShares\(detail\)\)\)\}/],

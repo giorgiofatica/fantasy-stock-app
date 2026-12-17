@@ -3,8 +3,9 @@
  * can be captured and its two-row reading path exercised (plan 2026-12-17-sell-and-buy-in-one-go, "The app" step 5). Pure.
  */
 import type { RecordTradeOutcome } from './recordTradeOutcome';
+import type { LedgerActivityRow, LedgerMember } from './portfolioLedger';
 /** The part of a trade request this reads (any TradeBody fits; recordTrade.ts imports the client, so its type is not imported here). */
-type StandInBody = { action: 'swap'; sell_symbol: string } | { action: 'buy' | 'sell' };
+type StandInBody = { action: 'swap'; sell_symbol: string; symbol?: string } | { action: 'buy' | 'sell'; symbol?: string };
 
 export function withStandInSale(body: StandInBody, outcome: RecordTradeOutcome): RecordTradeOutcome {
   if (body.action !== 'swap' || outcome.kind !== 'ok' || outcome.sale !== undefined) return outcome;
@@ -23,6 +24,23 @@ export function withoutSold<L extends { activity: readonly { user_id: string; sy
   if (sold.size === 0) return ledger;
   return { ...ledger, activity: ledger.activity.filter((a) => !(a.user_id === userId && sold.has(a.symbol.toUpperCase()))) };
 }
+
+/** The stock a development stand-in's reply refused as symbol_owned: another manager holds it now (the real server would have that row in the ledger). */
+export function ownedByStandIn(body: StandInBody, outcome: RecordTradeOutcome): string | null {
+  return outcome.kind === 'refused' && outcome.reason === 'symbol_owned' && body.symbol ? body.symbol.toUpperCase() : null;
+}
+
+/** A development ledger where another manager (with a name, as the members of a real ledger carry) holds the stocks a stand-in refused as symbol_owned, so the reload after the refusal brings the owner and who they are. */
+export function withOwner<L extends { activity: readonly LedgerActivityRow[]; members: readonly LedgerMember[] }>(ledger: L, owner: { user_id: string; display_name: string }, owned: ReadonlySet<string>): L {
+  const add = [...owned].filter((sym) => !ledger.activity.some((a) => a.user_id === owner.user_id && a.symbol.toUpperCase() === sym));
+  if (add.length === 0) return ledger;
+  const rows: LedgerActivityRow[] = add.map((symbol) => ({ kind: 'trade', user_id: owner.user_id, symbol, action: 'buy', quantity: 1, round: null, pick_number: null, occurred_at: '2026-12-01T14:30:00Z', total_value: null, price: null }));
+  const named = ledger.members.some((m) => m.user_id === owner.user_id);
+  return { ...ledger, activity: [...ledger.activity, ...rows], members: named ? ledger.members : [...ledger.members, { user_id: owner.user_id, display_name: owner.display_name, is_bot: false }] };
+}
+
+/** What the development seam has refused as symbol_owned since launch. */
+export const standInOwned = new Set<string>();
 
 /** What the development seam has "sold" since launch (module state, so it lasts until the app is relaunched). */
 export const standInSold = new Set<string>();

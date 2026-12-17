@@ -73,3 +73,11 @@ export function statementKnown(i: { waiting: boolean; budgetLeague: boolean; pri
   if (!i.budgetLeague) return true;
   return i.price !== null && Number.isFinite(i.price) && i.budgetLeft !== null && Number.isFinite(i.budgetLeft);
 }
+
+/**
+ * The sheet has FINISHED reading and the stock has no usable price (the read failed, or the quote had none). That is not "not known yet": the
+ * statement says it can't price the stock, rather than staying an empty row for ever. Budget leagues only (the others word their statement without it).
+ */
+export function priceUnreadable(i: { budgetLeague: boolean; pending: boolean; price: number | null }): boolean {
+  return i.budgetLeague && !i.pending && !(i.price !== null && Number.isFinite(i.price) && i.price > 0);
+}

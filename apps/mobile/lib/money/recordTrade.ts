@@ -11,7 +11,7 @@ import { MONEY_FIXTURE_CONFIG } from './devFixture';
 import { fixturePreview, fixtureSubmitOutcome } from './fixtureMode';
 import { buildStressMarket } from './stressFixture';
 import type { PreviewBody, BuyBody, SellBody, SwapBody } from './tradeBodies';
-import { soldByStandIn, standInOutcome, standInSold, swapFitAnswer, withStandInSale } from './swapStandIn';
+import { ownedByStandIn, soldByStandIn, standInOutcome, standInOwned, standInSold, swapFitAnswer, withStandInSale } from './swapStandIn';
 import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON, SWAP_FIXTURE } from '../game/devSeam';
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { HOME_FIXTURE } from '../home/devFixture';
@@ -36,6 +36,8 @@ export async function callRecordTrade(body: TradeBody): Promise<RecordTradeOutco
     // (or a not_owned line) that depended on it.
     const sold = soldByStandIn(body, outcome);
     if (sold) standInSold.add(sold);
+    const owned = ownedByStandIn(body, outcome);
+    if (owned) standInOwned.add(owned);
     return outcome;
   }
   const result = await supabase.functions.invoke('record-trade', { body });

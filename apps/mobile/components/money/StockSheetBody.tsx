@@ -606,6 +606,7 @@ export function StockSheetBody({
     ? {
         symbol: symbol.toUpperCase(),
         companyName: data.companyName ?? knownName,
+        onRetryPrice: data.refresh,
         leagueId: sheetLeague.id,
         stakeMode: sheetLeague.stake_mode,
         names: ledgerState.ledger?.symbol_names ?? {},

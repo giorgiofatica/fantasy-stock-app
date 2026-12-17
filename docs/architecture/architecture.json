@@ -2,19 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f645dd98a28b6a6d4dcfd45b1e37ad51a7b1ed08",
-    "commitShort": "f645dd98",
+    "commit": "a670fff632f89ab445f9c0c217beba7e62579b2c",
+    "commitShort": "a670fff6",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "apps/mobile/components/money/ClaimComposer.tsx"
+      },
+      {
+        "code": "M",
         "path": "apps/mobile/components/money/StockSheetBody.tsx"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/swapPlan.ts"
+        "path": "apps/mobile/components/money/SwapConfirm.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/money/TradeReviewPanel.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/stocks/ClaimsList.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/claims/copy.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/game/keepDots.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/money/recordTrade.ts"
       },
       {
         "code": "M",
@@ -22,19 +46,19 @@
       },
       {
         "code": "M",
+        "path": "apps/mobile/lib/money/swapStatement.ts"
+      },
+      {
+        "code": "M",
         "path": "apps/mobile/lib/money/usePortfolioLedger.ts"
       },
       {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/claims-sheet-lean.test.ts"
+        "code": "??",
+        "path": "apps/mobile/tests-deno/keep-sentences.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/retry-refresh.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/sell-only-held.test.ts"
+        "path": "apps/mobile/tests-deno/keep-time.test.ts"
       },
       {
         "code": "M",
@@ -42,19 +66,19 @@
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/swap-plan.test.ts"
+        "path": "apps/mobile/tests-deno/swap-statement.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T22:20:42Z",
-    "sourceHash": "sha256:706e74b9aa7f8c5ea967069ecb5b41ce2b227af6b938df8817bcf3ee6115025d",
+    "timestamp": "2026-12-17T22:30:35Z",
+    "sourceHash": "sha256:a7ed7a4ceeb3d6bf766023e09da09db5f01c6d8b3910167ab4c1178b873b0ef7",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 193.1,
-    "ageDays": 8,
+    "ageHours": 193.3,
+    "ageDays": 8.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -29903,8 +29927,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/ClaimComposer.tsx:188",
-        "apps/mobile/components/money/ClaimComposer.tsx:218"
+        "apps/mobile/components/money/ClaimComposer.tsx:190",
+        "apps/mobile/components/money/ClaimComposer.tsx:220"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -30087,8 +30111,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/lib/money/recordTrade.ts:41",
-        "apps/mobile/lib/money/recordTrade.ts:86"
+        "apps/mobile/lib/money/recordTrade.ts:43",
+        "apps/mobile/lib/money/recordTrade.ts:88"
       ]
     },
     {
@@ -31846,7 +31870,7 @@
           "edge": "e.ui.money.recordTrade->fn.record-trade",
           "detail": "The ONLY trade write path since DR-001 Phase 3: the client-INSERT policy on trades was dropped (20260811000002). In-code getUser() is the auth boundary (verify_jwt=false since Phase 4b). The same function answers the review's advisory preview (slot map, would_fill — which ignores the budget, so the client refuses an over-budget buy itself).",
           "files": [
-            "apps/mobile/lib/money/recordTrade.ts:41"
+            "apps/mobile/lib/money/recordTrade.ts:43"
           ]
         },
         {
@@ -33673,7 +33697,7 @@
         "surface": "client",
         "name": "fetchPreviewAnswer",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 57,
+        "line": 59,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33940,8 +33964,8 @@
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/money/ClaimComposer.tsx:188 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/ClaimComposer.tsx:218 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:190 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:220 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/components/money/StockSheetBody.tsx:368 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
@@ -33956,8 +33980,8 @@
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
-      "apps/mobile/lib/money/recordTrade.ts:41 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:86 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:43 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:88 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",

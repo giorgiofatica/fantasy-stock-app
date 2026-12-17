@@ -24,6 +24,7 @@ import { TickerBadge } from '@/components/sp/gn/TickerBadge';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
 import { space } from '@/constants/tokens';
+import { keepClaimsProcessing } from '@/lib/claims/copy';
 import { keepLastPair, keepMoney, keepTime } from '@/lib/game/keepDots';
 import { COPY } from '@/lib/money/moneyCopy';
 import { confirmMessage } from '@/lib/money/swapPlan';
@@ -67,9 +68,9 @@ export function SwapConfirm({ buy, sell, deal, done, presentation: p, canEdit, o
     <>
       {shown ? (
         shown.tone === 'warn' ? (
-          <WarnPanel text={keepLastPair(keepTime(shown.text))} />
+          <WarnPanel text={keepLastPair(keepTime(keepClaimsProcessing(shown.text)))} />
         ) : (
-          <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" accessibilityRole="alert">{keepLastPair(keepTime(shown.text))}</Text>
+          <Text variant="callout" maxFontSizeMultiplier={TEXT_MAX_SCALE} tone="secondary" accessibilityRole="alert">{keepLastPair(keepTime(keepClaimsProcessing(shown.text)))}</Text>
         )
       ) : null}
       {p.button ? (

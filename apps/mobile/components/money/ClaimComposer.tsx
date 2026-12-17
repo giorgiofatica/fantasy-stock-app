@@ -53,7 +53,7 @@ import { COPY } from '@/lib/money/moneyCopy';
 import { fetchPreview, fetchPreviewAnswer } from '@/lib/money/recordTrade';
 import { fitBody, previewBody } from '@/lib/money/tradeBodies';
 import { excludeRefused, firstPickable, noLivePrice } from '@/lib/money/swapPlan';
-import { budgetOver, statementKnown, swapStatement } from '@/lib/money/swapStatement';
+import { budgetOver, priceUnreadable, statementKnown, swapStatement } from '@/lib/money/swapStatement';
 import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
 
 /** The composer's text follows Dynamic Type to 1.6× (the sheet's ceiling). */
@@ -76,6 +76,8 @@ export interface ClaimComposerProps {
   rows: ClaimRows;
   /** The stock's last close (the sheet's price): the fit questions are judged at it. Null: they are not asked. */
   price: number | null;
+  /** Re-read the stock's price (the sheet's own Try again): offered beside the "can't price" statement. */
+  onRetryPrice?: () => void;
   /** The sheet's facts are still loading: the rows are drawn, nothing is asked of the server and Claim waits. */
   pending?: boolean;
   /** Closes without claiming, and after a claim that went in. */
@@ -103,7 +105,7 @@ export interface ClaimComposerProps {
   refreshToken?: number;
 }
 
-export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdings, names, rosterFull, budget, rows, price, pending = false, onClose, live = false, budgetLeft = null, initialPick = null, onPick, excluded = [], movedBack = false, movedRoom = false, closedWhilePicked = false, onReview, onDirect, refreshToken = 0 }: ClaimComposerProps) {
+export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdings, names, rosterFull, budget, rows, price, onRetryPrice, pending = false, onClose, live = false, budgetLeft = null, initialPick = null, onPick, excluded = [], movedBack = false, movedRoom = false, closedWhilePicked = false, onReview, onDirect, refreshToken = 0 }: ClaimComposerProps) {
   const { colors } = useTheme();
   // Equal stakes (fixed_notional): the slot that pays, if any freed slot is open: no drop is needed and the server pays from the OLDEST (the preview's
   // first source). undefined = reading; 'none' = no slot open (the drops show); 'failed' = the preview could not be read, so what pays is NOT KNOWN: nothing
@@ -253,7 +255,9 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
     claimedPriceUsable: typeof price === 'number' && Number.isFinite(price) && price >= 0.01,
     dropQuote: chosenQuote?.status === 'ready' ? (typeof chosenQuote.price === 'number' && Number.isFinite(chosenQuote.price) && chosenQuote.price >= 0.01 ? 'usable' : 'unusable') : 'unread',
   });
-  const gate = composerGate(live ? 0 : pendingCount, { direct, chosen }, sending || waiting || dropPending);
+  // The sheet finished reading and has no usable price (a read that FAILED, not one still loading): Claim waits, and the sheet's own re-read is offered.
+  const priceFailed = priceUnreadable({ budgetLeague: stakeMode === 'budget_cap', pending, price });
+  const gate = composerGate(live ? 0 : pendingCount, { direct, chosen }, sending || waiting || dropPending || priceFailed);
 
   // Live: the answer says no sale is needed after all (a free slot fits, or a freed slot's cash is there): the plain buy takes over, once.
   const toldDirect = useRef(false);
@@ -308,7 +312,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
   const nothingToSell = nothingWhy === 'cover' || nothingWhy === 'budget' || nothingWhy === 'room';
   const listShown = drawn.length > 0 || nothingToSell;
   const known = statementKnown({ waiting, budgetLeague: stakeMode === 'budget_cap', price, budgetLeft });
-  const sentences = !known ? [] : swapStatement({
+  // A sheet that finished reading with no usable price is a failed read, not "not known yet": the existing line says so.
+  const sentences = priceFailed ? [COPY.cantPriceSymbol(symbol)] : !known ? [] : swapStatement({
     symbol,
     afterClose: !live,
     closedWhilePicked,
@@ -327,6 +332,7 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
       {/* "Couldn't reach trading..." comes with Try again (plan point 13): the same claim, sent again. */}
       {refusal === COPY.cantReach ? <Button label={COPY.tryAgain} variant="secondary" fullWidth disabled={sending} onPress={() => void submit()} testID="claim-composer-retry" /> : null}
       {/* The fit question failed in a tier or category league: the same line, and Try again asks it again. */}
+      {priceFailed && onRetryPrice ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={onRetryPrice} testID="claim-composer-price-retry" /> : null}
       {deadEnd && !refusal ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={retryFit} testID="claim-composer-fit-retry" /> : null}
       {/* Equal stakes: the preview that says what pays could not be read: the same line, and Try again reads it again. */}
       {fundingUnknown && !deadEnd && !refusal ? <Button label={COPY.tryAgain} variant="secondary" fullWidth onPress={retryPaying} testID="claim-composer-paying-retry" /> : null}
