@@ -2023,8 +2023,7 @@ building anything, and don't reopen a rule without him.
     picked, with their amounts. B: the list of lines a buy and a sale use today. His words:
     "i like A but it should also tell you if you will have left over cash from the
     transaction".
-    - The leftover line is drawn as "Leftover cash". He has seen those screens and has not
-      commented on them, so the words are not approved.
+    - The line reads "Leftover cash" (approved with the rest, below).
     - The Planner's reading, not his words: "if you will" means the line shows only when
       there is something left. In Equal stakes there never is: the whole sale goes into the
       new stock.
@@ -2056,8 +2055,36 @@ building anything, and don't reopen a rule without him.
     - **On the claim sheet the row says "Slots full. Sell one to claim TEO."** The message
       he answered "B" to gave him these words and said the claim sheet works the same way.
     - It limits the rule against small lines and sub headers; see the note there.
-  - **Not approved yet; the Design Lead is redrawing:** what the row says in every other case
-    (budget, price tiers), "Leftover cash", and the board's other states.
+  - **The rest of the screens and their words, approved** (2026-12-17, typed in the
+    Orchestrator's chat and checked there: "yes to all", to "Is all of this a yes, or is
+    there anything you'd change?"). Board `#call-sell-to-buy`, `design/sell-to-buy-1217` @
+    `bec213bd`; he was shown frames 00, 02, 03, 04, 12 and 15 to 21. AMD, TEO, MSFT and TEM
+    stand for any stock.
+    - The row at the top, by case:
+      - every slot full: "Slots full. Sell one to buy TEO."; after the close, "Slots full.
+        Sell one to claim TEO.";
+      - a budget league, the stock costs more than he has left, slots full or not: "Sell one
+        to afford AMD.", listing only the stocks whose sale brings in enough. If he can
+        afford it and the slots are full, it is the "Slots full." line with all his stocks;
+      - price tiers, no open slot fits: "Sell one to make room for TEO.", listing only the
+        stocks in a slot it fits;
+      - no one sale is enough: "No single sale covers MSFT."; it fits none of his slots:
+        "MSFT fits none of your slots." Both with the button "Pick another stock";
+      - the price moved before he confirmed: "Sell another to afford AMD." The stock he had
+        picked leaves the list. He was told the screen doesn't say the price moved;
+      - the market closes halfway: "Market closed. Claim TEO.", with his pick kept.
+    - The buttons: "Review", then "Sell TEM, buy TEO".
+    - "Leftover cash" shows only when there is some, so never in Equal stakes.
+    - On the confirm step, nothing sold: "SavvyCondor997 already owns TEO." with "Pick
+      another stock"; "Claims are being processed. Try again in a minute." with "Try again".
+    - The stock's own page: "Review buy" works with no room and opens the same list. Its
+      header is unchanged.
+    - **Not shown to him** (frame 22): a stock he holds that has no live price stays on the
+      list, dimmed, with "Selling waits for a live price." It follows the pattern; it is not
+      his pick.
+    - The Design Lead's build note, which the Planner shares, his to overrule: the claim
+      sheet uses the same rows at the top as the buy sheet in every case, so they replace its
+      2026-12-01 lines. He was shown the claim sheet only with every slot full.
   - Plan: `docs/plans/2026-12-17-sell-and-buy-in-one-go.md`.
 - Trading follows market hours (the server refuses closed-market trades).
 - **Trading hours may be about to change; to be checked before anything moves** (2026-12-01,
@@ -3189,6 +3216,10 @@ building anything, and don't reopen a rule without him.
     - **The can't-claim words, picked** (2026-12-01, typed in the Orchestrator's chat on
       the redrawn board and relayed to the Planner: "B A A", answering three calls in
       order).
+      - **The lines at the top of the sheet were replaced on 2026-12-17** (under Trading,
+        "Adding a stock with no room"): "Sell one to afford {symbol}.", "No single sale
+        covers {symbol}." and "{symbol} fits none of your slots." Which stocks are offered
+        did not change, nor did the line at a picked drop that falls short.
       - **A budget league offers only the drops that would cover the claim (B)**
         (`#call-claims-short`). A (every stock offered, and a line after a tap on one that
         falls short) was not picked. When no stock covers it: "Selling any one stock won't
