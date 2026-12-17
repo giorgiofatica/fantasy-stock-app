@@ -2,6 +2,7 @@
 
 Status: Approved (the rule, the screens and their words are Giorgio's, 2026-12-17). The server is
 merged (#742); the app is not started.
+[Recorder 2026-12-17: the migration `20261227000000_record_swap.sql` is applied and `record-trade` is deployed with the swap (version 26, byte-verified; the Orchestrator's account); no real swap yet. The app screens are being built by a worker, nothing merged, no build has them.]
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`; the app part against `c6414cdc`.
 
 ## Goal
