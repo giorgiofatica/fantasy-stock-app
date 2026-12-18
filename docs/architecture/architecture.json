@@ -2,34 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7c88482d193127f522ff2dd70b4ac664d0aa59c0",
-    "commitShort": "7c88482d",
+    "commit": "9f6a825b4686c110734c30bff33e4396170c992f",
+    "commitShort": "9f6a825b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/sell-and-buy-app",
+    "branch": "feat/snapshot-indexes",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "M",
-        "path": "apps/mobile/lib/claims/useClaimRows.ts"
+        "code": "??",
+        "path": "scripts/arch-index-claims.mjs"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/swapStandIn.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/stocks/seamStocks.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
+        "path": "scripts/gen-architecture.mjs"
       }
     ],
-    "timestamp": "2026-12-17T22:32:53Z",
+    "timestamp": "2026-12-18T05:18:30Z",
     "sourceHash": "sha256:4951acfcb7357999d5f1cbfa8d562fc67e549791490d9c35f947324705a30da7",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -37,8 +25,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 193.3,
-    "ageDays": 8.1,
+    "ageHours": 200.1,
+    "ageDays": 8.3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -49,6 +37,252 @@
       "tables": 57,
       "cronJobs": 22
     }
+  },
+  "indexCoverage": {
+    "captured": false,
+    "tablesWithIndexData": 0,
+    "tablesInSnapshot": 57,
+    "claims": 47,
+    "checked": 0,
+    "unexamined": 47,
+    "verdict": "not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints)",
+    "unexaminedClaims": [
+      {
+        "table": "push_tokens",
+        "claim": "ON CONFLICT (user_id) on push_tokens",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "user_profiles",
+        "claim": "ON CONFLICT (id) on user_profiles",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "auto_pick_price_failures",
+        "claim": "ON CONFLICT (league_id,symbol) on auto_pick_price_failures",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "cron_job_status",
+        "claim": "ON CONFLICT (job_name,run_date) on cron_job_status",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "symbols",
+        "claim": "ON CONFLICT (symbol) on symbols",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "week_snapshots",
+        "claim": "ON CONFLICT (league_id,user_id,week_number,symbol) on week_snapshots",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "user_profiles",
+        "claim": "CREATE UNIQUE INDEX user_profiles_username_unique (LOWER(username) on user_profiles",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_standings",
+        "claim": "ON CONFLICT (league_id, user_id) on league_standings",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "drafts",
+        "claim": "CREATE UNIQUE INDEX drafts_league_pick_unique_idx (league_id, pick_number) on drafts",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_seasons",
+        "claim": "ON CONFLICT (league_id, season_number) on league_seasons",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "rate_limit_counters",
+        "claim": "ON CONFLICT (bucket, subject, window_start) on rate_limit_counters",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "categories",
+        "claim": "ON CONFLICT (slug) on categories",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "category_rules",
+        "claim": "ON CONFLICT (gics_industry) on category_rules",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "symbol_category_overrides",
+        "claim": "ON CONFLICT (symbol, category_id) on symbol_category_overrides",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "app_config",
+        "claim": "ON CONFLICT (id) on app_config",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "market_calendar_coverage",
+        "claim": "ON CONFLICT (id) on market_calendar_coverage",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "trades",
+        "claim": "CREATE UNIQUE INDEX trades_funded_by_trade_id_unique (funded_by_trade_id) on trades",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "matchups",
+        "claim": "CREATE UNIQUE INDEX matchups_bracket_address (league_id, playoff_round_number, bracket_position) on matchups",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_draft_order_meta",
+        "claim": "ON CONFLICT (league_id) on league_draft_order_meta",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "ON CONFLICT (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_draft_order_set_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_roster_reconfirm",
+        "claim": "ON CONFLICT (league_id) on league_roster_reconfirm",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "draft_postponements",
+        "claim": "ON CONFLICT (league_id) on draft_postponements",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "draft_start_watch",
+        "claim": "ON CONFLICT (league_id) on draft_start_watch",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_draft_time_set_pending_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "leagues",
+        "claim": "CREATE UNIQUE INDEX leagues_one_successor_uidx (previous_league_id) on leagues",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_renewal_invite_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_renewal_removed_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_season_set_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_members",
+        "claim": "ON CONFLICT (league_id, user_id) on league_members",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "draft_stalls",
+        "claim": "ON CONFLICT (league_id, pick_number) on draft_stalls",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "invite_preview_limits",
+        "claim": "ON CONFLICT (subject, window_start) on invite_preview_limits",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "account_deletions",
+        "claim": "ON CONFLICT (user_id) on account_deletions",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "takeover_guess_limits",
+        "claim": "ON CONFLICT (subject, window_start) on takeover_guess_limits",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_invites",
+        "claim": "CREATE UNIQUE INDEX league_invites_one_pending_takeover (league_id, lower(seat_user_id) on league_invites",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "draft_turn_leases",
+        "claim": "ON CONFLICT (league_id, pick_number) on draft_turn_leases",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "waiver_order_meta",
+        "claim": "ON CONFLICT (league_id) on waiver_order_meta",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "CREATE UNIQUE INDEX claims_one_pending_per_stock (league_id, user_id, symbol) on claims",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "CREATE UNIQUE INDEX claims_pending_slot_key (league_id, user_id, pending_slot) on claims",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "ADD CONSTRAINT claims_pending_order_key UNIQUE (league_id, user_id, claim_order) on claims",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "crests",
+        "claim": "ON CONFLICT (id) on crests",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "crest_holdings",
+        "claim": "ON CONFLICT (user_id, crest_id) on crest_holdings",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_seat_takeovers",
+        "claim": "ON CONFLICT (league_id, user_id) on league_seat_takeovers",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "crest_league_runs",
+        "claim": "ON CONFLICT (league_id) on crest_league_runs",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "crest_backfill",
+        "claim": "ON CONFLICT (id) on crest_backfill",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "league_member_invites",
+        "claim": "ON CONFLICT (league_id, user_id) on league_member_invites",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      },
+      {
+        "table": "repair_log",
+        "claim": "ON CONFLICT (kind, league_id, trading_day) on repair_log",
+        "reason": "snapshot has no index data for this table (captured before indexes were recorded)"
+      }
+    ]
   },
   "layers": [
     {
@@ -33790,6 +34024,12 @@
       "resolve": "Re-capture the snapshot."
     },
     {
+      "scope": "dbSnapshot.indexes",
+      "claim": "unique indexes/constraints match what code and migrations rely on (ON CONFLICT, CREATE UNIQUE INDEX)",
+      "reason": "Not examined for 47 claim(s): not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints). e.g. ON CONFLICT (user_id) on push_tokens (snapshot has no index data for this table (captured before indexes were recorded)); ON CONFLICT (id) on user_profiles (snapshot has no index data for this table (captured before indexes were recorded)); ON CONFLICT (league_id,symbol) on auto_pick_price_failures (snapshot has no index data for this table (captured before indexes were recorded))",
+      "resolve": "Re-run docs/architecture/db-snapshot.sql against prod (it now records indexes and unique constraints) and replace db-snapshot.json."
+    },
+    {
       "scope": "flow.weekly-scoring",
       "claim": "flow step is current",
       "reason": "step 9: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"stocks/quotes/latest\"",
@@ -33888,7 +34128,7 @@
     "drift": 52,
     "driftHigh": 1,
     "deadCode": 94,
-    "unverified": 18
+    "unverified": 19
   },
   "sourceIndex": {
     "edgeFunctions": [

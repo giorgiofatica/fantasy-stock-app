@@ -10,7 +10,8 @@
 -- This is READ-ONLY. It creates nothing, alters nothing, and touches no data
 -- rows -- only catalog tables (pg_proc, pg_class, pg_policy, pg_attribute,
 -- pg_default_acl, pg_publication_tables), cron.job, and storage.buckets'
--- configuration rows (bucket name + public flag; never storage.objects).
+-- configuration rows (bucket name + public flag; never storage.objects), plus
+-- pg_index for the per-table index list (added 2026-12-17).
 --
 -- WHY THIS FILE EXISTS
 -- Three classes of fact are invisible to the filesystem and are exactly the
@@ -138,6 +139,43 @@ SELECT jsonb_pretty(jsonb_build_object(
           FROM pg_constraint con
           WHERE con.conrelid = c.oid
             AND con.contype = 'c'
+        ), '[]'::jsonb),
+        -- PRIMARY KEY / UNIQUE constraints (added 2026-12-17, STATUS item 38).
+        -- `columns` is resolved from conkey; an ON CONFLICT (cols) in code needs
+        -- one of these or a unique index below on exactly those columns.
+        'uniqueConstraints', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'name',       con.conname,
+                   'type',       CASE con.contype WHEN 'p' THEN 'primary key' ELSE 'unique' END,
+                   'columns',    (SELECT coalesce(jsonb_agg(a.attname ORDER BY k.ord), '[]'::jsonb)
+                                  FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
+                                  JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum),
+                   'definition', pg_get_constraintdef(con.oid)
+                 ) ORDER BY con.conname)
+          FROM pg_constraint con
+          WHERE con.conrelid = c.oid
+            AND con.contype IN ('p', 'u')
+        ), '[]'::jsonb),
+        -- Every index (including the ones backing the constraints above).
+        -- `columns` holds the column name per key position, or null for an
+        -- expression key; `partial` = has a WHERE predicate. Both change whether
+        -- an index can satisfy ON CONFLICT, so the generator reads them.
+        'indexes', coalesce((
+          SELECT jsonb_agg(jsonb_build_object(
+                   'name',       ic.relname,
+                   'unique',     i.indisunique,
+                   'primary',    i.indisprimary,
+                   'partial',    i.indpred IS NOT NULL,
+                   'columns',    (SELECT jsonb_agg(CASE WHEN k.attnum = 0 THEN NULL ELSE
+                                          (SELECT a.attname FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum = k.attnum) END
+                                          ORDER BY k.ord)
+                                  FROM unnest(i.indkey::int2[]) WITH ORDINALITY AS k(attnum, ord)
+                                  WHERE k.ord <= i.indnkeyatts),
+                   'definition', pg_get_indexdef(i.indexrelid)
+                 ) ORDER BY ic.relname)
+          FROM pg_index i
+          JOIN pg_class ic ON ic.oid = i.indexrelid
+          WHERE i.indrelid = c.oid
         ), '[]'::jsonb),
         'policies',   coalesce((
           SELECT jsonb_agg(jsonb_build_object(
