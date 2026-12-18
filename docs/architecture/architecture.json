@@ -2,50 +2,34 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9bed808313b53923253bbafcdb980fe17d2d0f08",
-    "commitShort": "9bed8083",
+    "commit": "5f8d9d13bc14f6bd33e41d2dde0b327e6a38f89e",
+    "commitShort": "5f8d9d13",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/web-avatar",
+    "branch": "orch/web-league-default",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/_shared/week-price.test.ts"
+        "path": "apps/web/src/pages/Leagues.jsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/web/src/pages/Leagues.test.jsx"
       },
       {
         "code": "M",
-        "path": "supabase/functions/_shared/week-price.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/refresh-symbols/directory.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/refresh-symbols/directory.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/refresh-symbols/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/validate-and-record-pick/index.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/migrations/20261228000000_claims_service_read.sql"
+        "path": "apps/web/vitest.config.ts"
       }
     ],
-    "timestamp": "2026-12-18T17:22:11Z",
-    "sourceHash": "sha256:30b0968b388ccff7a87fd0f8d774f4023bcc0f2440f5f5a7e1a3335a79620ea8",
+    "timestamp": "2026-12-18T17:50:51Z",
+    "sourceHash": "sha256:99f8a3ea1626e441b4e97ab4b60f660924d33734efb9ddcf3c16eff08614bf93",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 11.6,
+    "ageHours": 12.1,
     "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -33604,7 +33588,7 @@
         "slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/web/src/pages/Leagues.jsx:136"
+        "apps/web/src/pages/Leagues.jsx:134"
       ]
     },
     {
@@ -37061,7 +37045,7 @@
       "apps/web/src/pages/Leaderboard.jsx:351 -> matchups.select",
       "apps/web/src/pages/LeagueDetail.jsx:30 -> leagues.select",
       "apps/web/src/pages/LeagueDetail.jsx:45 -> league_members.select",
-      "apps/web/src/pages/Leagues.jsx:136 -> league_draft_slots.select",
+      "apps/web/src/pages/Leagues.jsx:134 -> league_draft_slots.select",
       "apps/web/src/pages/Login.jsx:120 -> user_profiles.upsert",
       "apps/web/src/pages/Matchup.jsx:113 -> league_members.select",
       "apps/web/src/pages/Matchup.jsx:125 -> leagues.select",
