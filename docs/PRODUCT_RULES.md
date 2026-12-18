@@ -2863,9 +2863,9 @@ building anything, and don't reopen a rule without him.
         should always be a price for a stock" (2026-11-17) and "a stock's not showing its
         price ... those really cannot be happening" (2026-11-23). How it is met is not
         ruled.
-      - The Planner's reading, his to overrule: carrying the claim over is the last resort.
-        The work is to make a day without a price not happen for a stock that traded that
-        day.
+      - **Carrying the claim over is the last resort.** The work is to make sure a stock
+        that traded that day gets a price that day. First written as the Planner's reading
+        and put to him in those words; his answer, the same day: "that reading is right".
       - A lead, not a decision: the measuring runs of 2026-12-02 and 2026-12-07 found
         trades in the free all-exchange data, which arrives 15 minutes late, where the
         one-exchange data the app reads had none
