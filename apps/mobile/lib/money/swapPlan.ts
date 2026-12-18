@@ -161,7 +161,10 @@ export function dealToShow<T>(i: { frozen: T | null; live: T | null; stateKind: 
  * that reload can be slow or FAIL. From the submit on, the swap's outcome (Done, a refusal's line, "couldn't confirm") is the screen, drawn from the
  * deal as it was: a reload's loading skeleton or load-failure screen never replaces a swap that went through.
  */
-export function keepsConfirm(i: { stage: 'list' | 'confirm' | null; stateKind: string; frozen: unknown }): boolean {
+export function keepsConfirm(i: { stage: 'list' | 'confirm' | null; stateKind: string; frozen: unknown; dataFailed: boolean }): boolean {
+  // A Try again whose reload FAILED is the exception: only a ready reload ends `refreshing`, so keeping the step would spin for ever. The stock
+  // load's failure screen takes over, and its own Try again brings the review back.
+  if (i.stateKind === 'refreshing' && i.dataFailed) return false;
   return i.stage === 'confirm' && i.stateKind !== 'ready' && i.frozen !== null;
 }
 

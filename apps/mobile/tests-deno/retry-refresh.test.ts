@@ -41,5 +41,5 @@ Deno.test('a failed reload shows the stock-load failure screen, drawn BEFORE the
   assert(failure > 0 && review > failure, 'the failure screen returns before the plain review');
   assert(/onRetry=\{data\.refresh\}/.test(src.slice(failure, failure + 600)), 'and its Try again re-reads the facts, which fires REFRESHED once they are ready');
   // the one exception is the swap's own outcome (swapPlan.keepsConfirm: only from the submit on, with the deal as it was)
-  assert(src.includes('const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });'));
+  assert(src.includes("const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current, dataFailed: data.status === 'error' });"));
 });

@@ -523,8 +523,9 @@ export function StockSheetBody({
 
   // The caller's holdings, for the sell-to-buy list and its confirm step.
   const heldList = ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : [];
-  // Live prices of the held stocks for the confirm step (the list reads its own): asked again every 20 s while a swap is open.
-  const swapPrices = useLiveSheetPrices(heldList.map((h) => h.symbol), swap !== null);
+  // Live prices of the held stocks for the confirm step (the list reads its own): asked only while a swap is open, then again every 20 s. An
+  // ordinary stock sheet asks nothing for them.
+  const swapPrices = useLiveSheetPrices(swap !== null ? heldList.map((h) => h.symbol) : [], swap !== null);
   // The confirm step's deal. LIVE while the review is ready; from the submit on, the deal AS IT WAS: a real swap invalidates the ledger, the fresh
   // ledger no longer has the sold stock, and a deal read from it would vanish at the moment Done (or a refusal's line) must be drawn.
   const frozenDeal = useRef<Deal | null>(null);
@@ -537,7 +538,7 @@ export function StockSheetBody({
   if (trade.state.kind === 'ready') frozenDeal.current = liveDeal;
   const confirmDeal = dealToShow({ frozen: frozenDeal.current, live: liveDeal, stateKind: trade.state.kind });
   // The swap's own outcome outlives the reload a real swap starts (swapPlan.keepsConfirm): the stock load's loading / failure screens come below it.
-  const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });
+  const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current, dataFailed: data.status === 'error' });
   const confirmGo = confirmPick
     ? confirmView({ hasDeal: confirmDeal !== null, held: confirmHeld !== undefined, sellQuote: confirmSellQuote, buyPrice: data.price ?? null, dataReady: data.status === 'ready' })
     : null;
@@ -562,7 +563,8 @@ export function StockSheetBody({
       done: trade.state.kind === 'done',
     });
     if (step === 'to_claim') {
-      setCarry({ pick: swap.pick, closed: true });
+      // "Market closed. Claim {S}." only when a stock was picked; with nothing picked the claim sheet keeps its own statement.
+      setCarry({ pick: swap.pick, closed: swap.pick !== null });
       setSwap(null);
       trade.reset();
       setClaiming(true);

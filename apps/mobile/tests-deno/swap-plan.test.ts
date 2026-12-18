@@ -297,17 +297,34 @@ Deno.test('the stock sheet reads the capture seam\'s closed market the way the S
 Deno.test('keepsConfirm: from the submit on, a swap that WENT THROUGH is never replaced by the stock load\'s loading or failure screen (the reload after it can fail)', () => {
   const deal = { any: 'deal' };
   for (const stateKind of ['submitting', 'done', 'refused', 'unconfirmed', 'unavailable', 'closed']) {
-    assertEquals(keepsConfirm({ stage: 'confirm', stateKind, frozen: deal }), true, stateKind);
+    assertEquals(keepsConfirm({ stage: 'confirm', stateKind, frozen: deal, dataFailed: true }), true, stateKind);
   }
-  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'ready', frozen: deal }), false, 'before the submit the stock load decides, as today');
-  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'done', frozen: null }), false, 'no deal to draw');
-  assertEquals(keepsConfirm({ stage: 'list', stateKind: 'done', frozen: deal }), false, 'not on the confirm step');
-  assertEquals(keepsConfirm({ stage: null, stateKind: 'done', frozen: deal }), false);
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'ready', frozen: deal , dataFailed: false }), false, 'before the submit the stock load decides, as today');
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'done', frozen: null , dataFailed: false }), false, 'no deal to draw');
+  assertEquals(keepsConfirm({ stage: 'list', stateKind: 'done', frozen: deal , dataFailed: false }), false, 'not on the confirm step');
+  assertEquals(keepsConfirm({ stage: null, stateKind: 'done', frozen: deal , dataFailed: false }), false);
 });
 
 Deno.test('Done survives BOTH what a real swap does to the sheet: the ledger without the sold stock, and a failed reload (source guard on the two early returns)', () => {
   const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert(src.includes("if (data.status === 'loading' && !keptConfirm) {"));
   assert(src.includes("if ((data.status === 'error' || !data.facts) && !keptConfirm) {"));
-  assert(src.includes('const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current });'));
+  assert(src.includes("const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current, dataFailed: data.status === 'error' });"));
+});
+
+Deno.test('keepsConfirm: a Try again whose reload FAILS leaves the confirm step for the failure screen (never a spinner for ever) (PR #745 review)', () => {
+  const deal = { any: 'deal' };
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'refreshing', frozen: deal, dataFailed: true }), false, 'the failure screen and its Try again');
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'refreshing', frozen: deal, dataFailed: false }), true, 'while the reload is in flight the step stays (no skeleton flash)');
+  assertEquals(keepsConfirm({ stage: 'confirm', stateKind: 'done', frozen: deal, dataFailed: true }), true, 'a swap that went through still keeps Done');
+});
+
+Deno.test('the held stocks are asked for live prices only while a swap is open (PR #745 review, source guard)', () => {
+  const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes('const swapPrices = useLiveSheetPrices(swap !== null ? heldList.map((h) => h.symbol) : [], swap !== null);'));
+});
+
+Deno.test('"Market closed. Claim {S}." only when a stock was picked; with nothing picked the claim sheet keeps its own statement (PR #745 review, source guard)', () => {
+  const src = SOURCES['components/money/StockSheetBody.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes('setCarry({ pick: swap.pick, closed: swap.pick !== null });'));
 });
