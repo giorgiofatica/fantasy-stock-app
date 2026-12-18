@@ -2849,10 +2849,31 @@ building anything, and don't reopen a rule without him.
         appears, which can differ from the opening price; and a normal buy accepts a
         stock's most recent trade even when it is old, so it is looser than a claim (read
         in the code, not tested).
-      - Not asked yet, so not ruled: how long the claim waits when no price appears all
-        day, and what its row says while it waits.
+      - Not asked yet, so not ruled: what its row says while it waits.
       - Not built. Today the claim still ends after three minutes (`claims-run/plan.ts`,
         `PRICE_WAIT_MS`).
+    - **With no price all day, the claim stays pending and tries again at the next
+      morning's open; and a stock must not go a whole day without a price** (2026-12-18,
+      typed in the Planner's chat). Asked "If no price appears all day, should the claim
+      stay pending and try again at the next morning's open, or end at the close?", his
+      words: "stay pending and try again at the next morning's open. but we cannot have a
+      stock go priceless for a whole day".
+      - Ruled: a claim that waited all day for a price does not end at the close.
+      - His second sentence is a rule about prices, wider than claims. It joins "There
+        should always be a price for a stock" (2026-11-17) and "a stock's not showing its
+        price ... those really cannot be happening" (2026-11-23). How it is met is not
+        ruled.
+      - The Planner's reading, his to overrule: carrying the claim over is the last resort.
+        The work is to make a day without a price not happen for a stock that traded that
+        day.
+      - A lead, not a decision: the measuring runs of 2026-12-02 and 2026-12-07 found
+        trades in the free all-exchange data, which arrives 15 minutes late, where the
+        one-exchange data the app reads had none
+        (`docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`, section 2). Whether a
+        claim may fill from it is for the plan. Nobody contacts a price supplier (his
+        2026-11-18 rule).
+      - Not asked: a claim whose day passed because our own run did not happen. Today it
+        ends (`claims-run/plan.ts`, `onMissedDay`).
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
