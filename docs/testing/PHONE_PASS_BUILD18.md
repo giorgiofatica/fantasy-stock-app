@@ -250,6 +250,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   Right: without you refreshing anything, every "+" has turned to the buy colour, and on Home
   the chip has gone from "Market closed" to "Live".
   *(Not observed, reported 2026-12-17 by the Orchestrator. UNTICKED; run at the next open, 6:30 AM PT, with claims pending.)*
+  *(**DEFERRED 2026-12-18 about 05:06Z, UNTICKED:** not run at the open on Fri 12-18, 6:30 AM PT. His words, relayed by the Orchestrator: "im not going to awake at 6:30 am pst". The step needs him at the open (the claims lock, the app turning Live by itself), and in Pacific that is 6:30 AM. It runs at a later open he can attend, or is proven another way.)*
 - [ ] **Step 35. The claims fill.** Within a few minutes of the open. Right: a notification for
   each claim, titled "{ticker} is yours", reading "${price} at the open · paid by selling
   {ticker}" (in a budget league paid from cash, only "${price} at the open"). The Claims list
@@ -257,6 +258,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   minutes). Portfolio holds the stocks you claimed and no longer holds the ones you dropped.
   *(PART SEEN, UNTICKED, 2026-12-17: his word at about 10:20 AM PT, relayed by the Orchestrator; no screenshot, no query. The three League B claims pending since 12-13 are gone from Stocks › Claims, and the Claims report says "Bought" and "Sold" for all three. He was asked about Monday 12-14's claims and did not read back the report's date. Not reported: the notifications and Portfolio's holdings. He looked after the fact, so the timing "within a few minutes of the open" was not tested. The fill is a server effect and no query was run, so even the part seen rests on his word.)*
   *(2026-12-17 morning PT, the Orchestrator's account: still UNTICKED. The Claims list is empty and all three are filled, but he does not remember the three notifications. Watch for them when his next claims fill; Portfolio's holdings were not read back.)*
+  *(2026-12-18 about 05:06Z, the Orchestrator's account, still UNTICKED: step 35 still runs. The two claims fill at the open by themselves, and he reads the result when he is up: the notifications, "No claims pending", and Portfolio. The timing "within a few minutes of the open" will not be observed. The fill is a server effect, so a query on the claims and trades is the proof, not his word alone.)*
 - [x] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
   row at the top; under it today's buys and sells, each with a time in your zone. Tap "Claims
   report". Right: the title "Claims report" does not touch the "League" back label; the date
