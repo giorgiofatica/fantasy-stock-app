@@ -1,6 +1,6 @@
 # Claims wait for a price at the regular 9:30 open: implementation plan
 
-Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`. Revision 3
+Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`. Revision 4
 (2026-12-18): the Planner's review folded in; rulings read from
 `planner/claims-wait-at-regular-open` @ `e8a63d0b`.
 
@@ -256,13 +256,23 @@ the claim's outcome is `'wait'`. `no_price` is no longer written by the plan.
     for every claim it applies to (which claims is Q4): the market's real opening print
     from `sip` (the open of the first `sip` 1Min bar at or after the open, or at or after
     the fill moment M for a claim that waited) wins. A later `iex` print or midpoint is
-    used only when the `sip` read has no bar for that stock, or has failed. The fill price
-    must not depend on which read came back first, so:
+    used only when the `sip` read has FAILED. The fill price must not depend on which
+    read came back first, so:
     - such a claim does not fill from `iex` before open + 15:00, even if `iex` printed
       first, because `sip` could still answer;
-    - one failed `sip` read is retried the next minute (a failed read is never "no bar",
-      `open-price.ts:23-25`). `iex` takes over only after `sip` reads have kept failing
-      for the failed-read hold (`HOLD_MS`). That is the one case where the source changes.
+    - two cases, kept apart:
+      - **(a) The `sip` read FAILED** (an outage, a 5xx, a timeout, any 403 other than
+        the recent-data one, a malformed body). It is retried each minute (a failed read
+        is never "no bar", `open-price.ts:23-25`). `iex` takes over only after `sip`
+        reads have kept failing for the whole failed-read hold (`HOLD_MS`). This is the
+        one case where the source changes.
+      - **(b) The `sip` read WORKED and has no bar or trade yet** (the stock has not
+        traded on any exchange). The claim keeps waiting. Its first all-exchange print
+        IS its opening print, whenever it comes. `iex` does not take over here.
+    - Whose rule: the order (`sip` first) is the Planner's rule. The retry-then-`iex`
+      after `HOLD_MS` in (a) is the Planner's reading of "at that opening price"
+      (PRODUCT_RULES 2026-11-23), confirmed by the Planner on 2026-12-18. It is not
+      Giorgio's ruling.
 
 **The measurement: DONE 2026-12-18** (Giorgio, `local/check-ix-open-feeds.mjs`,
 read-only; window 9:30-10:00 ET = 14:30-15:00Z):
@@ -395,7 +405,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `a 403 "subscription does not permit querying recent SIP data" is not_yet, never fetchFailed and never in wait_detail.fetch_failed`;
     `any other 403 is a failed read`;
     `sip's opening print wins over an earlier iex print or midpoint, whichever read answered first`;
-    `iex is used when sip has no bar`; `iex is used only after sip reads have failed for the whole hold`.
+    `sip read OK with no print -> the claim keeps waiting, no iex fill`;
+    `iex is used only after sip reads have failed for the whole hold`.
 12. `run: only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`;
     `an RPC error in the wait pass is a failed league, not waiting`.
 13. `claims hold: a live buy of a stock with a waiting claim is refused no_live_price with its symbol, never claims_processing`
