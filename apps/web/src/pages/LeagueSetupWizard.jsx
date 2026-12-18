@@ -21,7 +21,7 @@ const LeagueSetupWizard = ({ onComplete }) => {
   const [nameError, setNameError] = useState('');
   const [numTeams, setNumTeams] = useState(8);
   const [numRounds, setNumRounds] = useState(8);
-  const [leagueType, setLeagueType] = useState('duration');
+  const [leagueType, setLeagueType] = useState('matchup'); // Matchup only: the server refuses new Duration leagues (20261203000000)
   const [duration, setDuration] = useState(30);
   const [numWeeks, setNumWeeks] = useState(7);      // default for 8 teams
   const [playoffTeams, setPlayoffTeams] = useState(4); // any 2..numTeams
@@ -168,20 +168,6 @@ const LeagueSetupWizard = ({ onComplete }) => {
               Choose how your league will run:
             </p>
             <div className="modal-options">
-              <label className="modal-option">
-                <input
-                  type="radio"
-                  value="duration"
-                  checked={leagueType === 'duration'}
-                  onChange={() => setLeagueType('duration')}
-                />
-                <div>
-                  <strong>Duration-based</strong>
-                  <p className="muted" style={{ margin: '4px 0 0', fontSize: '0.85rem' }}>
-                    League runs for a set time period. Winner is whoever has the best portfolio performance.
-                  </p>
-                </div>
-              </label>
               <label className="modal-option">
                 <input
                   type="radio"
