@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'jsdom',
-    include: ['src/design/**/*.test.{ts,tsx}', 'src/supabase/**/*.test.js'],
+    include: ['src/design/**/*.test.{ts,tsx}', 'src/supabase/**/*.test.js', 'src/pages/Profile.test.jsx'],
     globals: true,
     setupFiles: ['src/design/vitest.setup.ts'],
   },

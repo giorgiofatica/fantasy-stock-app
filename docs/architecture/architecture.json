@@ -2,30 +2,34 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e489a409f8be35c94f5172bddda2a2b5e699118e",
-    "commitShort": "e489a409",
+    "commit": "184c836c238f28386830c08eb25618448fef9e06",
+    "commitShort": "184c836c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/db-snapshot-2026-12-18",
+    "branch": "fix/web-remove-avatar-picker",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
+        "path": "apps/web/src/pages/Profile.jsx"
+      },
+      {
+        "code": "??",
+        "path": "apps/web/src/pages/Profile.test.jsx"
       },
       {
         "code": "M",
-        "path": "scripts/arch-index-claims.mjs"
+        "path": "apps/web/vitest.config.ts"
       }
     ],
-    "timestamp": "2026-12-18T05:48:16Z",
-    "sourceHash": "sha256:c5f3e07dbcb054164d3879c2610c2b499f3875d5a722c4e32c737f0136d17798",
+    "timestamp": "2026-12-18T06:43:55Z",
+    "sourceHash": "sha256:e088e1a59e709b72b938c0553687679d3746b4bb9ee89b5abeef36feb222280c",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 0,
+    "ageHours": 0.9,
     "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
@@ -33711,12 +33715,12 @@
       "from": "ui.src.pages.Profile.jsx",
       "to": "tbl.user_profiles",
       "protocol": "postgrest-select",
-      "payload": ".from('user_profiles').select('username, avatar')",
+      "payload": ".from('user_profiles').select('username')",
       "columns": [
-        "username, avatar"
+        "username"
       ],
       "callSites": [
-        "apps/web/src/pages/Profile.jsx:49"
+        "apps/web/src/pages/Profile.jsx:35"
       ]
     },
     {
@@ -33729,8 +33733,7 @@
       "payload": ".from('user_profiles').upsert()",
       "columns": [],
       "callSites": [
-        "apps/web/src/pages/Profile.jsx:100",
-        "apps/web/src/pages/Profile.jsx:132"
+        "apps/web/src/pages/Profile.jsx:84"
       ]
     },
     {
@@ -37008,9 +37011,8 @@
       "apps/web/src/pages/PortfolioPage.jsx:595 -> drafts.select",
       "apps/web/src/pages/PortfolioPage.jsx:605 -> trades.select",
       "apps/web/src/pages/PortfolioPage.jsx:64 -> leagues.select",
-      "apps/web/src/pages/Profile.jsx:100 -> user_profiles.upsert",
-      "apps/web/src/pages/Profile.jsx:132 -> user_profiles.upsert",
-      "apps/web/src/pages/Profile.jsx:49 -> user_profiles.select",
+      "apps/web/src/pages/Profile.jsx:35 -> user_profiles.select",
+      "apps/web/src/pages/Profile.jsx:84 -> user_profiles.upsert",
       "apps/web/src/pages/TradeHistory.jsx:35 -> league_members.select",
       "apps/web/src/pages/TradeHistory.jsx:50 -> leagues.select",
       "apps/web/src/pages/TradeHistory.jsx:86 -> trades.select",
@@ -37433,8 +37435,7 @@
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
       "apps/web/src/pages/Login.jsx:120 on_conflict user_profiles (id)",
-      "apps/web/src/pages/Profile.jsx:100 on_conflict user_profiles (id)",
-      "apps/web/src/pages/Profile.jsx:132 on_conflict user_profiles (id)",
+      "apps/web/src/pages/Profile.jsx:84 on_conflict user_profiles (id)",
       "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/refresh-symbols/index.ts:171 on_conflict symbols (symbol)",
