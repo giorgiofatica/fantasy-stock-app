@@ -165,3 +165,21 @@ test('generator: supabase/migrations/deferred/ is not scanned for claims (held f
   const block = src.slice(src.indexOf('const claimFiles'), src.indexOf('const allClaims'));
   assert.match(block, /migrations\/deferred\//);
 });
+
+// ---- first real capture (2026-12-18) ----
+test('a DEFERRABLE constraint still satisfies its own ADD CONSTRAINT declaration (only ON CONFLICT needs an immediate arbiter)', () => {
+  const sql = scanClaims('supabase/migrations/9.sql',
+    'alter table public.week_snapshots add constraint c unique (league_id, user_id, week_number, symbol) deferrable initially immediate;');
+  const r = graded([idx({ name: 'c', immediate: false })], [{ name: 'c', columns: COLS, deferrable: true }], sql);
+  assert.equal(r.rows.length, 0); assert.equal(r.checked, 1);
+  // ...while an ON CONFLICT on those columns is still drift
+  assert.equal(graded([idx({ name: 'c', immediate: false })], [{ name: 'c', columns: COLS, deferrable: true }]).rows.length, 1);
+  // ...and an INVALID index never satisfies a declaration
+  const ci = scanClaims('supabase/migrations/9.sql', 'create unique index c on public.week_snapshots (league_id, user_id, week_number, symbol);');
+  assert.equal(graded([idx({ name: 'c', valid: false })], [], ci).rows.length, 1);
+});
+
+test('the drift row lists each usable unique once (a constraint and its backing index are one unit)', () => {
+  const r = graded([idx({ name: 'week_snapshots_pkey', columns: ['id'] })], [{ name: 'week_snapshots_pkey', columns: ['id'], deferrable: false }]);
+  assert.equal((r.rows[0].live.match(/week_snapshots_pkey/g) || []).length, 1);
+});

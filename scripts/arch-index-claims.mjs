@@ -127,12 +127,18 @@ export function gradeClaims(claims, snapTables) {
     if (!hasIndexData(t)) { unexamined.push({ table: c.table, claim: label, reason: 'snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)' }); continue; }
     if (!c.cols) { unexamined.push({ table: c.table, claim: label, reason: 'expression or ordered column list; only plain column lists are compared' }); continue; }
     const want = keyOf(c.cols);
-    // Arbiter-eligible candidates only: a non-deferrable unique constraint, or a VALID, IMMEDIATE
-    // unique index (a deferrable constraint's backing index is not immediate, so it drops out too).
+    // ON CONFLICT needs an ARBITER: a non-deferrable unique constraint, or a VALID, IMMEDIATE unique
+    // index (a deferrable constraint's backing index is not immediate, so it drops out too). A
+    // DECLARATION only needs the unique to exist and be valid: a migration that declares a constraint
+    // DEFERRABLE on purpose (claims_pending_order_key) is satisfied by exactly that.
+    const arbiter = c.kind === 'on_conflict';
+    const seen = new Set();
     const candidates = [
-      ...t.uniqueConstraints.filter((u) => !u.deferrable).map((u) => ({ name: u.name, cols: u.columns, partial: false })),
-      ...t.indexes.filter((i) => i.unique && i.valid && i.immediate).map((i) => ({ name: i.name, cols: i.columns, partial: i.partial })),
-    ].filter((i) => Array.isArray(i.cols) && i.cols.every((x) => typeof x === 'string'));
+      ...t.uniqueConstraints.filter((u) => !arbiter || !u.deferrable).map((u) => ({ name: u.name, cols: u.columns, partial: false })),
+      ...t.indexes.filter((i) => i.unique && i.valid && (!arbiter || i.immediate)).map((i) => ({ name: i.name, cols: i.columns, partial: i.partial })),
+    ].filter((i) => Array.isArray(i.cols) && i.cols.every((x) => typeof x === 'string'))
+      // a constraint and the index backing it share a name: one unit, listed once
+      .filter((i) => (seen.has(i.name) ? false : (seen.add(i.name), true)));
     const sameCols = candidates.filter((i) => keyOf(i.cols) === want);
     // Name alone never satisfies a claim (CREATE UNIQUE INDEX IF NOT EXISTS keeps a pre-existing,
     // differently-defined index). A non-partial match on the columns satisfies any claim. A partial

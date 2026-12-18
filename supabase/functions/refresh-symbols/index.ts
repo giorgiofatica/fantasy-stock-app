@@ -1,6 +1,7 @@
 // supabase/functions/refresh-symbols/index.ts
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { fetchSymbolDirectories } from './directory.ts';
 
 let requestOrigin = '';
 
@@ -96,14 +97,12 @@ Deno.serve(async (req) => {
     return unauthorized();
   }
 
-  const urlNasdaq = 'https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt';
-  const urlOther  = 'https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt';
+  // Both fetches are time-bounded (directory.ts). A timeout or failed download
+  // returns non-2xx BEFORE any parse/upsert — never an empty list.
+  const dir = await fetchSymbolDirectories();
+  if (!dir.ok) return json({ error: dir.error }, dir.status);
 
-  const [r1, r2] = await Promise.all([fetch(urlNasdaq), fetch(urlOther)]);
-  if (!r1.ok) return json({ error: 'fetch nasdaqlisted failed', status: r1.status }, 502);
-  if (!r2.ok) return json({ error: 'fetch otherlisted failed',  status: r2.status }, 502);
-
-  const [t1, t2] = await Promise.all([r1.text(), r2.text()]);
+  const [t1, t2] = [dir.nasdaq, dir.other];
   const nasdaqRows = parsePipe(t1); // Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
   const otherRows  = parsePipe(t2); // ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
 
