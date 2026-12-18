@@ -24,7 +24,7 @@
  * bug class this repo already shipped twice.
  */
 
-import { scanClaims, scanDrops, liveClaims, gradeClaims, hasIndexData } from './arch-index-claims.mjs';
+import { scanClaims, scanDrops, liveClaims, gradeClaims, hasIndexData, claimFingerprint } from './arch-index-claims.mjs';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -1153,6 +1153,11 @@ function build() {
     migrations: migrations.contentHashes,
     config: Object.entries(config).map(([k, v]) => `${k}=${v.verifyJwt}`).sort(),
     dbSnapshot: snapshot.hash,
+    // Unique-index claims come from their own scan, not the call-site scan, so they are
+    // fingerprinted here: a changed onConflict column list on an unchanged .from(t) call,
+    // or a change to the grader itself, must make the map stale.
+    indexClaims: claimFingerprint(allClaims, allDrops),
+    indexGrader: sha(read(join(ROOT, 'scripts/arch-index-claims.mjs'))),
   };
   const sourceHash = sha(JSON.stringify(sourceIndex));
 

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { scanClaims, scanDrops, liveClaims, gradeClaims } from './arch-index-claims.mjs';
+import { scanClaims, scanDrops, liveClaims, gradeClaims, claimFingerprint } from './arch-index-claims.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const weekSnap = (extra = {}) => ({ name: 'week_snapshots', ...extra });
@@ -33,13 +33,13 @@ test('(a) OLD snapshot without index keys -> nothing graded, everything "unexami
   assert.equal(r.checked, 0);
   assert.equal(r.captured, false);
   assert.equal(r.unexamined.length, 1);
-  assert.match(r.unexamined[0].reason, /no index data/);
+  assert.match(r.unexamined[0].reason, /no gradable index data/);
 });
 
 test('(b) snapshot with index data but no matching unique index -> drift row', () => {
   const r = gradeClaims(claim, [weekSnap({
-    uniqueConstraints: [{ name: 'week_snapshots_pkey', columns: ['id'] }],
-    indexes: [{ name: 'idx_ws_league', unique: false, columns: ['league_id'] }],
+    uniqueConstraints: [{ name: 'week_snapshots_pkey', columns: ['id'], deferrable: false }],
+    indexes: [{ name: 'idx_ws_league', unique: false, columns: ['league_id'], partial: false, valid: true, immediate: true }],
   })]);
   assert.equal(r.rows.length, 1);
   assert.equal(r.rows[0].severity, 'high');
@@ -48,16 +48,16 @@ test('(b) snapshot with index data but no matching unique index -> drift row', (
 
 test('(c) matching unique index (any column order) or constraint -> no row', () => {
   const idx = gradeClaims(claim, [weekSnap({ uniqueConstraints: [], indexes: [
-    { name: 'u', unique: true, columns: ['symbol', 'week_number', 'user_id', 'league_id'], partial: false }] })]);
+    { name: 'u', unique: true, columns: ['symbol', 'week_number', 'user_id', 'league_id'], partial: false, valid: true, immediate: true }] })]);
   assert.equal(idx.rows.length, 0); assert.equal(idx.checked, 1);
   const con = gradeClaims(claim, [weekSnap({ indexes: [], uniqueConstraints: [
-    { name: 'c', columns: ['league_id', 'user_id', 'week_number', 'symbol'] }] })]);
+    { name: 'c', columns: ['league_id', 'user_id', 'week_number', 'symbol'], deferrable: false }] })]);
   assert.equal(con.rows.length, 0);
 });
 
 test('a partial unique index does not satisfy a plain ON CONFLICT', () => {
   const r = gradeClaims(claim, [weekSnap({ uniqueConstraints: [], indexes: [
-    { name: 'u', unique: true, columns: ['league_id', 'user_id', 'week_number', 'symbol'], partial: true }] })]);
+    { name: 'u', unique: true, columns: ['league_id', 'user_id', 'week_number', 'symbol'], partial: true, valid: true, immediate: true }] })]);
   assert.equal(r.rows.length, 1);
 });
 
@@ -81,5 +81,59 @@ test('generator on the committed (old) snapshot says "not examined", never clean
     assert.ok(doc.indexCoverage.unexamined > 0);
     assert.ok(doc.unverified.some((u) => u.scope === 'dbSnapshot.indexes' && /not examined/i.test(u.reason)));
     assert.ok(!doc.drift.some((d) => d.field === 'unique_index'));
+    // Copilot #749: the claims themselves and the grader's code are fingerprinted, so --check sees them change.
+    assert.ok(Array.isArray(doc.sourceIndex.indexClaims) && doc.sourceIndex.indexClaims.length > 0, 'indexClaims missing from sourceIndex');
+    assert.match(String(doc.sourceIndex.indexGrader), /^sha256:/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// ---- Copilot review on #749 (2026-12-17) ----
+const COLS = ['league_id', 'user_id', 'week_number', 'symbol'];
+const idx = (o) => ({ name: 'u', unique: true, columns: COLS, partial: false, valid: true, immediate: true, ...o });
+const graded = (indexes, uniqueConstraints = [], claims = claim) => gradeClaims(claims, [weekSnap({ indexes, uniqueConstraints })]);
+
+test('an INVALID unique index (failed CREATE ... CONCURRENTLY) cannot arbitrate ON CONFLICT -> row', () => {
+  assert.equal(graded([idx({ valid: false })]).rows.length, 1);
+});
+
+test('a DEFERRABLE unique constraint and its backing index cannot arbitrate ON CONFLICT -> row', () => {
+  const r = graded([idx({ name: 'c', immediate: false })], [{ name: 'c', columns: COLS, deferrable: true }]);
+  assert.equal(r.rows.length, 1);
+});
+
+test('index data without validity/deferrability (older capture shape) is not graded', () => {
+  const r = graded([{ name: 'u', unique: true, columns: COLS, partial: false }]);
+  assert.equal(r.rows.length, 0); assert.equal(r.checked, 0);
+  assert.equal(r.unexamined.length, 1);
+});
+
+test('a partial ON CONFLICT met only by a partial index is NOT EXAMINED (predicates not compared), never clean', () => {
+  const sql = scanClaims('supabase/migrations/3.sql',
+    'insert into public.week_snapshots (league_id,user_id,week_number,symbol) values (1,2,3,4) on conflict (league_id,user_id,week_number,symbol) where entered_mid_week do nothing;');
+  const r = graded([idx({ partial: true })], [], sql);
+  assert.equal(r.rows.length, 0); assert.equal(r.checked, 0);
+  assert.match(r.unexamined[0].reason, /partial/);
+  // ...but a non-partial index on the same columns satisfies it.
+  assert.equal(graded([idx({})], [], sql).checked, 1);
+});
+
+test('ON CONFLICT claims with different WHERE predicates are kept apart, not merged', () => {
+  const sql = scanClaims('supabase/migrations/4.sql',
+    'insert into public.week_snapshots (a) values (1) on conflict (league_id,user_id,week_number,symbol) where x do nothing;\n' +
+    'insert into public.week_snapshots (a) values (1) on conflict (league_id,user_id,week_number,symbol) where y do nothing;');
+  assert.equal(graded([], [], sql).rows.length + graded([], [], sql).unexamined.length, 2);
+});
+
+test('CREATE UNIQUE INDEX claim: a same-NAMED index on different columns is drift, not a match', () => {
+  const sql = scanClaims('supabase/migrations/5.sql',
+    'create unique index if not exists u on public.week_snapshots (league_id, user_id, week_number, symbol);');
+  const r = graded([idx({ columns: ['league_id'] })], [], sql);
+  assert.equal(r.rows.length, 1);
+  assert.match(r.rows[0].live, /same name/);
+});
+
+test('fingerprint changes when an onConflict column list changes on the same .from() call', () => {
+  const other = scanClaims('supabase/functions/x/index.ts',
+    "await sb.from('week_snapshots').upsert(rows, { onConflict: 'league_id,user_id,week_number' });");
+  assert.notDeepEqual(claimFingerprint(claim, []), claimFingerprint(other, []));
 });

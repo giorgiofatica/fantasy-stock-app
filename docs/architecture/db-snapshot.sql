@@ -150,6 +150,7 @@ SELECT jsonb_pretty(jsonb_build_object(
                    'columns',    (SELECT coalesce(jsonb_agg(a.attname ORDER BY k.ord), '[]'::jsonb)
                                   FROM unnest(con.conkey) WITH ORDINALITY AS k(attnum, ord)
                                   JOIN pg_attribute a ON a.attrelid = con.conrelid AND a.attnum = k.attnum),
+                   'deferrable', con.condeferrable,
                    'definition', pg_get_constraintdef(con.oid)
                  ) ORDER BY con.conname)
           FROM pg_constraint con
@@ -166,6 +167,11 @@ SELECT jsonb_pretty(jsonb_build_object(
                    'unique',     i.indisunique,
                    'primary',    i.indisprimary,
                    'partial',    i.indpred IS NOT NULL,
+                   -- A failed CREATE ... CONCURRENTLY leaves indisvalid = false; a deferrable
+                   -- constraint's backing index has indimmediate = false. Neither can arbitrate
+                   -- ON CONFLICT, so the generator only counts valid + immediate indexes.
+                   'valid',      i.indisvalid AND i.indisready,
+                   'immediate',  i.indimmediate,
                    'columns',    (SELECT jsonb_agg(CASE WHEN k.attnum = 0 THEN NULL ELSE
                                           (SELECT a.attname FROM pg_attribute a WHERE a.attrelid = i.indrelid AND a.attnum = k.attnum) END
                                           ORDER BY k.ord)
