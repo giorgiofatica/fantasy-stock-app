@@ -2,26 +2,50 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "cf1043769189b3124529133205becc0541422e11",
-    "commitShort": "cf104376",
+    "commit": "9bed808313b53923253bbafcdb980fe17d2d0f08",
+    "commitShort": "9bed8083",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/pick-membership",
+    "branch": "orch/web-avatar",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "supabase/functions/_shared/week-price.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-price.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/refresh-symbols/directory.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/refresh-symbols/directory.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-symbols/index.ts"
+      },
+      {
+        "code": "M",
         "path": "supabase/functions/validate-and-record-pick/index.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261228000000_claims_service_read.sql"
       }
     ],
-    "timestamp": "2026-12-18T16:52:50Z",
-    "sourceHash": "sha256:d3d75854343b1075effece6fb68dfae35bfba16e581668e5014f1331de3405ac",
+    "timestamp": "2026-12-18T17:22:11Z",
+    "sourceHash": "sha256:30b0968b388ccff7a87fd0f8d774f4023bcc0f2440f5f5a7e1a3335a79620ea8",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 11.1,
+    "ageHours": 11.6,
     "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -33757,12 +33781,12 @@
       "from": "ui.src.pages.Profile.jsx",
       "to": "tbl.user_profiles",
       "protocol": "postgrest-select",
-      "payload": ".from('user_profiles').select('username, avatar')",
+      "payload": ".from('user_profiles').select('username')",
       "columns": [
-        "username, avatar"
+        "username"
       ],
       "callSites": [
-        "apps/web/src/pages/Profile.jsx:49"
+        "apps/web/src/pages/Profile.jsx:35"
       ]
     },
     {
@@ -33775,8 +33799,7 @@
       "payload": ".from('user_profiles').upsert()",
       "columns": [],
       "callSites": [
-        "apps/web/src/pages/Profile.jsx:100",
-        "apps/web/src/pages/Profile.jsx:132"
+        "apps/web/src/pages/Profile.jsx:84"
       ]
     },
     {
@@ -37054,9 +37077,8 @@
       "apps/web/src/pages/PortfolioPage.jsx:595 -> drafts.select",
       "apps/web/src/pages/PortfolioPage.jsx:605 -> trades.select",
       "apps/web/src/pages/PortfolioPage.jsx:64 -> leagues.select",
-      "apps/web/src/pages/Profile.jsx:100 -> user_profiles.upsert",
-      "apps/web/src/pages/Profile.jsx:132 -> user_profiles.upsert",
-      "apps/web/src/pages/Profile.jsx:49 -> user_profiles.select",
+      "apps/web/src/pages/Profile.jsx:35 -> user_profiles.select",
+      "apps/web/src/pages/Profile.jsx:84 -> user_profiles.upsert",
       "apps/web/src/pages/TradeHistory.jsx:35 -> league_members.select",
       "apps/web/src/pages/TradeHistory.jsx:50 -> leagues.select",
       "apps/web/src/pages/TradeHistory.jsx:86 -> trades.select",
@@ -37481,8 +37503,7 @@
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
       "apps/web/src/pages/Login.jsx:120 on_conflict user_profiles (id)",
-      "apps/web/src/pages/Profile.jsx:100 on_conflict user_profiles (id)",
-      "apps/web/src/pages/Profile.jsx:132 on_conflict user_profiles (id)",
+      "apps/web/src/pages/Profile.jsx:84 on_conflict user_profiles (id)",
       "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
