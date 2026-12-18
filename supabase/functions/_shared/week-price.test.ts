@@ -412,6 +412,10 @@ interface FakeAlpaca5 extends FakeAlpaca {
   failTrades?: number;
   failQuotes?: number;
   tradesBody?: unknown;
+  /** A raw 200 body for the session (one-day) bars read, the step 5 (range) read, or quotes/latest. */
+  barsBody?: unknown;
+  prevBody?: unknown;
+  quotesBody?: unknown;
 }
 
 /** Bars for a one-day request are the session bar; a range request is step 5. */
@@ -429,8 +433,10 @@ function fakeAlpaca5(data: FakeAlpaca5): { fetchFn: FetchFn; calls: string[] } {
       const range = u.searchParams.get('start') !== u.searchParams.get('end');
       if (range) {
         if (data.failPrev) return Promise.resolve(new Response('nope', { status: data.failPrev }));
+        if (data.prevBody !== undefined) return Promise.resolve(Response.json(data.prevBody));
         return Promise.resolve(Response.json({ bars: pick(u, data.prevBars), next_page_token: null }));
       }
+      if (data.barsBody !== undefined) return Promise.resolve(Response.json(data.barsBody));
       return Promise.resolve(Response.json({ bars: pick(u, data.bars), next_page_token: null }));
     }
     if (u.pathname.endsWith('/trades/latest')) {
@@ -440,6 +446,7 @@ function fakeAlpaca5(data: FakeAlpaca5): { fetchFn: FetchFn; calls: string[] } {
     }
     if (u.pathname.endsWith('/quotes/latest')) {
       if (data.failQuotes) return Promise.resolve(new Response('nope', { status: data.failQuotes }));
+      if (data.quotesBody !== undefined) return Promise.resolve(Response.json(data.quotesBody));
       return Promise.resolve(Response.json({ quotes: pick(u, data.quotes) }));
     }
     return Promise.resolve(new Response('unexpected', { status: 404 }));
@@ -586,4 +593,223 @@ Deno.test('scoringPriceRequest end to end: a held stock with no trade and no mid
   assertEquals(p.closeDates.get('TM'), '2026-11-18');
   assertEquals(p.prices.has('OLD'), false, 'a close from before the week is never used');
   assertEquals(p.unpriced.get('OLD'), 'no_recent_close');
+});
+
+// ---------------------------------------------------------------------------
+// Malformed 200 replies (STATUS item 52). A reply whose SHAPE is wrong is a
+// FAILED read, the same outcome as a non-2xx or an unparsable body: the symbol
+// stops at that step and the league retries. It is never "no bar / no trade /
+// no quote", which would move the symbol on to a later, looser price (a live
+// trade, a midpoint, or an older close). Only a WELL-FORMED reply in which a
+// symbol is genuinely absent means "none", and every malformed body is logged.
+// ---------------------------------------------------------------------------
+
+const malformedLogged = (p: { errors: string[] }, label: string) =>
+  assert(p.errors.some((e) => e.startsWith(`${label} malformed`)), `expected a "${label} malformed" error, got ${JSON.stringify(p.errors)}`);
+
+Deno.test('malformed 200: a top-level ARRAY on the session bars read is a failed read, never "no bar" (no live price)', async () => {
+  for (const barsBody of [[], [{ AAPL: [{ t: IN, o: 228.1, c: 229 }] }], ['nope']]) {
+    const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, barsBody, trades: { AAPL: { p: 229.9, t: IN } }, prevBars: { AAPL: [dayBar('2026-11-13', 227)] } });
+    const p = await fetchWeekPrices(req5(['AAPL']), 'k', 's', fetchFn);
+    assertEquals(p.prices.size, 0, `body ${JSON.stringify(barsBody)}: the in-window trade must not price a symbol whose bar read failed`);
+    assertEquals(p.unpriced.get('AAPL'), 'bar_fetch_failed');
+    assert(!calls.some((c) => c.includes('/latest')), 'no live call');
+    assertEquals(calls.length, 1, 'no step 5 call either');
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('malformed 200: `bars` as an ARRAY (or a scalar) is a failed read', async () => {
+  for (const bars of [[{ t: IN, o: 228.1, c: 229 }], [], 'oops', 7]) {
+    const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, barsBody: { bars, next_page_token: null }, trades: { AAPL: { p: 229.9, t: IN } } });
+    const p = await fetchWeekPrices(req5(['AAPL']), 'k', 's', fetchFn);
+    assertEquals(p.unpriced.get('AAPL'), 'bar_fetch_failed', `bars ${JSON.stringify(bars)}`);
+    assert(!calls.some((c) => c.includes('/latest')));
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('malformed 200: a bar with a non-numeric price, or a non-array / non-object bar entry, is a failed read', async () => {
+  const closeReq = { ...req5(['AAPL']), bar: { sessionDate: '2026-11-16', field: 'c' as const } };
+  for (const list of [
+    [{ t: IN, o: 228.1, c: 'n/a' }],
+    [{ t: IN, o: 228.1, c: null }],
+    [{ t: IN, o: 228.1 }],
+    [{ t: IN, o: 228.1, c: '229' }], // a numeric STRING is not Alpaca's shape either
+    [{ t: IN, o: 228.1, c: 229 }, null],
+    [null],
+    ['229'],
+    { t: IN, o: 228.1, c: 229 }, // one bar where the list should be
+  ]) {
+    const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, barsBody: { bars: { AAPL: list }, next_page_token: null }, trades: { AAPL: { p: 229.9, t: IN } } });
+    const p = await fetchWeekPrices(closeReq, 'k', 's', fetchFn);
+    assertEquals(p.prices.size, 0, `bar list ${JSON.stringify(list)}`);
+    assertEquals(p.unpriced.get('AAPL'), 'bar_fetch_failed', `bar list ${JSON.stringify(list)}`);
+    assert(!calls.some((c) => c.includes('/latest')));
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('malformed 200: a non-string next_page_token is a failed read (it may hide a page)', async () => {
+  for (const next_page_token of [42, { p: 2 }, true]) {
+    const { fetchFn } = fakeAlpaca5({ ...MONDAY, barsBody: { bars: { AAPL: [{ o: 228.1, c: 229 }] }, next_page_token } });
+    const p = await fetchWeekPrices(req5(['AAPL']), 'k', 's', fetchFn);
+    assertEquals(p.unpriced.get('AAPL'), 'bar_fetch_failed', `token ${JSON.stringify(next_page_token)}`);
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('well-formed: a page with NO next_page_token key is complete, and prices from the bar', async () => {
+  const { fetchFn } = fakeAlpaca5({ ...MONDAY, barsBody: { bars: { AAPL: [{ o: 228.1, c: 229 }] } } });
+  const p = await fetchWeekPrices(req5(['AAPL']), 'k', 's', fetchFn);
+  assertEquals(p.prices.get('AAPL'), 228.1);
+  assertEquals(p.sources.get('AAPL'), 'bar_open');
+  assertEquals(p.errors, []);
+});
+
+Deno.test('well-formed: a genuinely ABSENT symbol is still "no bar" and moves on to the live steps, then step 5', async () => {
+  const { fetchFn } = fakeAlpaca5({
+    ...MONDAY,
+    barsBody: { bars: { AAPL: [{ o: 228.1, c: 229 }] }, next_page_token: null },
+    prevBody: { bars: { TM: [dayBar('2026-11-13', 212.1)] }, next_page_token: null },
+  });
+  const p = await fetchWeekPrices(req5(['AAPL', 'KB', 'TM', 'AVAL']), 'k', 's', fetchFn);
+  assertEquals(p.sources.get('AAPL'), 'bar_open');
+  assertEquals(p.sources.get('KB'), 'last_trade', 'KB has no bar in a well-formed reply: its in-window trade prices it');
+  assertEquals(p.sources.get('TM'), 'prev_close');
+  assertEquals(p.unpriced.get('AVAL'), 'no_recent_close', 'absent from a well-formed step 5 reply: no close, not a failure');
+  assertEquals(p.errors, []);
+  // `bars: null` / an empty map are well-formed "nothing matched" answers, not failures.
+  for (const bars of [null, {}]) {
+    const r = await fetchWeekPrices(req5(['KB'], null), 'k', 's', fakeAlpaca5({ ...MONDAY, barsBody: { bars, next_page_token: null } }).fetchFn);
+    assertEquals(r.sources.get('KB'), 'last_trade', `bars ${JSON.stringify(bars)}`);
+  }
+});
+
+Deno.test('malformed 200: step 5 (prev close) bars as a top-level array, an array under `bars`, or an undated bar fail, never "no close"', async () => {
+  for (const prevBody of [
+    [],
+    { bars: [dayBar('2026-11-13', 212.1)], next_page_token: null },
+    { bars: { TM: [{ o: 211, c: 212.1 }] }, next_page_token: null }, // step 5 dates its bar by `t`
+    { bars: { TM: [{ t: 'when?', o: 211, c: 212.1 }] }, next_page_token: null },
+    { bars: { TM: [{ t: '2026-11-13T05:00:00Z', o: 211, c: 'x' }] }, next_page_token: null },
+  ]) {
+    const { fetchFn } = fakeAlpaca5({ ...MONDAY, prevBody });
+    const p = await fetchWeekPrices(req5(['AAPL', 'TM']), 'k', 's', fetchFn);
+    assertEquals(p.prices.get('AAPL'), 228.1, 'the session bar still prices');
+    assertEquals(p.unpriced.get('TM'), 'prev_close_fetch_failed', `body ${JSON.stringify(prevBody)}`);
+    malformedLogged(p, 'prev_close bars');
+  }
+});
+
+Deno.test('malformed 200: trades/latest as a top-level array, `trades` as an array, or a bad trade row fail, never "no trade"', async () => {
+  for (const tradesBody of [
+    [],
+    [{ TM: { p: 212, t: IN } }],
+    { trades: [] },
+    { trades: [{ p: 212, t: IN }] },
+    { trades: { TM: { p: 'n/a', t: IN } } },
+    { trades: { TM: { p: 212 } } },
+    { trades: { TM: null } },
+    { trades: { TM: [212] } },
+  ]) {
+    const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, tradesBody, prevBars: { TM: [dayBar('2026-11-13', 212.1)] } });
+    const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+    assertEquals(p.unpriced.get('TM'), 'trade_fetch_failed', `body ${JSON.stringify(tradesBody)}`);
+    assert(!calls.some((c) => c.includes('/quotes/latest')), 'never on to the quote');
+    assert(!calls.some((c) => new URL(c).searchParams.get('start') === RANGE.fromDate), 'never on to step 5');
+    malformedLogged(p, 'trades/latest');
+  }
+});
+
+Deno.test('malformed 200: quotes/latest as a top-level array, `quotes` as an array, or a bad quote row fail, never "no quote"', async () => {
+  for (const quotesBody of [
+    [],
+    { quotes: [] },
+    { quotes: [{ bp: 39.1, bs: 2, ap: 39.2, as: 2, t: IN }] },
+    { quotes: { TM: { bp: '39.1', bs: 2, ap: 39.2, as: 2, t: IN } } },
+    { quotes: { TM: { bp: 39.1, bs: 2, ap: 39.2, as: 'two', t: IN } } },
+    { quotes: { TM: { bp: 39.1, ap: 39.2 } } },
+    { quotes: { TM: null } },
+    { quotes: { TM: { bp: 39.1, bs: null, ap: 39.2, as: 2, t: IN } } }, // a size is optional only when ABSENT (Copilot, #752)
+    { quotes: { TM: { bp: 39.1, bs: 2, ap: 39.2, as: null, t: IN } } },
+  ]) {
+    const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, quotesBody, prevBars: { TM: [dayBar('2026-11-13', 212.1)] } });
+    const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+    assertEquals(p.unpriced.get('TM'), 'quote_fetch_failed', `body ${JSON.stringify(quotesBody)}`);
+    assert(!calls.some((c) => new URL(c).searchParams.get('start') === RANGE.fromDate), 'never on to step 5');
+    malformedLogged(p, 'quotes/latest');
+  }
+});
+
+Deno.test('well-formed latest replies: an absent symbol, `trades: {}` and `quotes: {}` are "none", and a size-less quote still prices', async () => {
+  const { fetchFn } = fakeAlpaca5({
+    ...MONDAY,
+    tradesBody: { trades: {} },
+    quotesBody: { quotes: { BCH: { bp: 39.1, ap: 39.2, t: IN } } },
+    prevBars: { TM: [dayBar('2026-11-13', 212.1)] },
+  });
+  const p = await fetchWeekPrices(req5(['BCH', 'TM']), 'k', 's', fetchFn);
+  assertEquals(p.sources.get('BCH'), 'midpoint');
+  assertEquals(p.sources.get('TM'), 'prev_close', 'absent from well-formed trade and quote replies: on to step 5');
+  assertEquals(p.errors, []);
+});
+
+Deno.test('malformed 200 on the SCORING path: an array under `trades` is trade_fetch_failed, never this week\'s close', async () => {
+  const { fetchFn } = fakeAlpaca5({
+    tradesBody: { trades: [{ p: 1, t: IN }] },
+    quotes: {},
+    prevBars: { TM: [dayBar('2026-11-18', 212.1)] },
+  });
+  const p = await fetchWeekPrices(
+    scoringPriceRequest(['TM'], '2026-11-16T14:30:00Z', new Date('2026-11-20T21:15:00Z')), 'k', 's', fetchFn,
+  );
+  assertEquals(p.prices.size, 0);
+  assertEquals(p.unpriced.get('TM'), 'trade_fetch_failed');
+  malformedLogged(p, 'trades/latest');
+});
+
+// A malformed LATER page is a failed read exactly like a 429 on that page (see
+// 'a failed SECOND bars page' above): a ONE-DAY session read returns one bar per
+// symbol, so a bar already on page 1 is complete and keeps pricing, and every
+// other symbol of the chunk is bar_fetch_failed. Step 5's RANGE read is the one
+// where a symbol's bars can span pages, and there a failed page fails the symbol.
+function pagedBars(range: boolean, page1: unknown, page2: unknown, base: FakeAlpaca5): { fetchFn: FetchFn; calls: string[] } {
+  const inner = fakeAlpaca5(base);
+  const calls: string[] = [];
+  const fetchFn: FetchFn = (url, init) => {
+    calls.push(url);
+    const u = new URL(url);
+    const isRange = u.searchParams.get('start') !== u.searchParams.get('end');
+    if (u.pathname.endsWith('/stocks/bars') && isRange === range) {
+      return Promise.resolve(Response.json(u.searchParams.get('page_token') ? page2 : page1));
+    }
+    return inner.fetchFn(url, init);
+  };
+  return { fetchFn, calls };
+}
+
+Deno.test("malformed LATER session page: like a 429 there, page 1's complete bar prices and the rest of the chunk is bar_fetch_failed", async () => {
+  for (const page2 of [[], ['nope'], { bars: [], next_page_token: null }, { bars: { KB: [{ t: IN, o: 'x', c: 1 }] }, next_page_token: null }]) {
+    const { fetchFn, calls } = pagedBars(false, { bars: { AAPL: [{ t: IN, o: 228.1, c: 229 }] }, next_page_token: 'p2' }, page2, { ...MONDAY });
+    const p = await fetchWeekPrices(req5(['AAPL', 'KB']), 'k', 's', fetchFn);
+    assertEquals(p.prices.get('AAPL'), 228.1, `page2 ${JSON.stringify(page2)}`);
+    assertEquals(p.unpriced.get('KB'), 'bar_fetch_failed', 'KB may have been on the malformed page: never its live trade');
+    assert(!calls.some((c) => c.includes('/latest')), 'no live call');
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('malformed LATER page on step 5: an older close from page 1 is discarded (prev_close_fetch_failed)', async () => {
+  const { fetchFn } = pagedBars(true, { bars: { TM: [dayBar('2026-11-12', 210)] }, next_page_token: 'p2' }, ['nope'], { ...MONDAY });
+  const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+  assertEquals(p.prices.has('TM'), false, 'the 11-12 close from page 1 must not price TM when page 2 failed');
+  assertEquals(p.unpriced.get('TM'), 'prev_close_fetch_failed');
+});
+
+Deno.test('a well-formed second page still merges with the first (the discard is only on failure)', async () => {
+  const { fetchFn } = pagedBars(true, { bars: { TM: [dayBar('2026-11-12', 210)] }, next_page_token: 'p2' }, { bars: { TM: [dayBar('2026-11-13', 212.1)] }, next_page_token: null }, { ...MONDAY });
+  const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+  assertEquals(p.prices.get('TM'), 212.1);
+  assertEquals(p.sources.get('TM'), 'prev_close');
 });

@@ -103,11 +103,17 @@ function install(fake: Fake): () => void {
         stake_mode: null, budget_amount: null, notional_per_slot: null, allow_undraftable: false,
         league_type: 'season', num_weeks: null, duration_days: null, playoff_teams: null,
       }],
-      league_members: [{ user_id: 'u1' }, { user_id: 'u2' }],
+      // Real rows carry both seat flags; validate-and-record-pick refuses a seat whose flags are missing (fail-closed).
+      league_members: [{ user_id: 'u1', hidden_at: null, deleted_at: null }, { user_id: 'u2', hidden_at: null, deleted_at: null }],
       league_draft_order: [{ position: 1, user_id: 'u1' }, { position: 2, user_id: 'u2' }],
       drafts: fake.picks,
     };
-    const body = rows[table] ?? [];
+    // Honour PostgREST `col=eq.value` filters (the handler reads the caller's own seat by user_id;
+    // supabase-js maybeSingle() refuses a multi-row reply, as PostgREST's filter would never send one).
+    let body = rows[table] ?? [];
+    for (const [k, v] of url.searchParams) {
+      if (v.startsWith('eq.') && k !== 'league_id') body = body.filter((r) => String((r as Record<string, unknown>)[k]) === v.slice(3));
+    }
     if (accept.includes('vnd.pgrst.object')) return ok(body[0] ?? null);
     return ok(body);
   }) as typeof fetch;
