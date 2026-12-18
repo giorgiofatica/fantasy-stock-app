@@ -2,27 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "6d6fa8c9c2736a13c6d41266e69c497e96c2c4b0",
-    "commitShort": "6d6fa8c9",
+    "commit": "cf1043769189b3124529133205becc0541422e11",
+    "commitShort": "cf104376",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/claim-push",
+    "branch": "orch/pick-membership",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "??",
-        "path": "supabase/migrations/20261228000000_claims_service_read.sql"
+        "code": "M",
+        "path": "supabase/functions/validate-and-record-pick/index.ts"
       }
     ],
-    "timestamp": "2026-12-18T16:28:21Z",
-    "sourceHash": "sha256:82e98e30b8ca2a83b2427f37745cd8020c5d9b430f4a35e74b62c260e9ecfc7b",
+    "timestamp": "2026-12-18T16:52:50Z",
+    "sourceHash": "sha256:d3d75854343b1075effece6fb68dfae35bfba16e581668e5014f1331de3405ac",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 10.7,
-    "ageDays": 0.4,
+    "ageHours": 11.1,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
@@ -1702,7 +1702,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 401
+        "lines": 423
       },
       "db": null,
       "declared": null,
@@ -21613,6 +21613,21 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.validate-and-record-pick->tbl.league_members",
+      "from": "fn.validate-and-record-pick",
+      "to": "tbl.league_members",
+      "protocol": "postgrest-select",
+      "payload": ".from('league_members').select('user_id, hidden_at, deleted_at')",
+      "columns": [
+        "user_id, hidden_at, deleted_at"
+      ],
+      "callSites": [
+        "supabase/functions/validate-and-record-pick/index.ts:216"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.validate-and-record-pick->tbl.symbols",
       "from": "fn.validate-and-record-pick",
       "to": "tbl.symbols",
@@ -21622,7 +21637,7 @@
         "is_draftable, last_price"
       ],
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:343"
+        "supabase/functions/validate-and-record-pick/index.ts:365"
       ]
     },
     {
@@ -34718,7 +34733,7 @@
           "edge": "e.fn.validate-and-record-pick->tbl.drafts#insert",
           "detail": "Legality (turn, uniqueness, draftable universe, slot category/price bracket, stake budget) decided by the shared pure module; a 23505 on pick_number is a lost race and the client refetches.",
           "files": [
-            "supabase/functions/validate-and-record-pick/index.ts:323"
+            "supabase/functions/validate-and-record-pick/index.ts:345"
           ]
         },
         {
@@ -36684,7 +36699,7 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 461,
-    "edges": 1079,
+    "edges": 1080,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -37189,7 +37204,8 @@
       "supabase/functions/symbols-search/index.ts:180 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:191 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:202 -> symbols.select",
-      "supabase/functions/validate-and-record-pick/index.ts:343 -> symbols.select",
+      "supabase/functions/validate-and-record-pick/index.ts:216 -> league_members.select",
+      "supabase/functions/validate-and-record-pick/index.ts:365 -> symbols.select",
       "supabase/functions/validate-and-record-pick/index.ts:6 -> drafts.insert"
     ],
     "wrappers": [

@@ -202,23 +202,45 @@ Deno.serve(async (req: Request) => {
       return json({ ok: false, reason: 'forbidden_target' }, 403);
     }
 
-    // ---- Load league + membership (service role; membership checked here) --
+    // ---- The caller's own ACTIVE seat, before ANY league state is read ----
+    // A non-member must learn nothing about a league from this endpoint: not
+    // its draft state (draft_not_in_progress / already_recorded), not a stale
+    // stored order (loadDraftContext's draft_order_invalid), not whether the
+    // league exists (league_not_found). So this read comes before
+    // loadDraftContext, and every outcome but an active seat is 403
+    // not_a_member. A seat with hidden_at (left a finished league) or
+    // deleted_at (a deleted account) is not active; `=== null` on purpose, so
+    // a column missing from the read refuses. The full member list
+    // (ctx.memberIds) still drives the order check and target_not_member.
+    const { data: seat, error: seatErr } = await admin
+      .from('league_members')
+      .select('user_id, hidden_at, deleted_at')
+      .eq('league_id', leagueId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (seatErr) {
+      console.error('seat read failed', seatErr.code);
+      return json({ ok: false, reason: 'unhandled' }, 500);
+    }
+    if (!seat || seat.hidden_at !== null || seat.deleted_at !== null) {
+      return json({ ok: false, reason: 'not_a_member' }, 403);
+    }
+
+    // ---- Load league + members + order (service role) -----------------------
     const loaded = await loadDraftContext(admin, leagueId);
     if (!loaded.ok) return json({ ok: false, reason: loaded.reason }, loaded.status);
     const ctx = loaded.ctx;
     const league = ctx.league;
+    const memberIds = ctx.memberIds;
     if (league.draft_status !== 'in_progress') {
       // A late auto_pick for the pick that FINISHED the draft is not an error:
       // report it as recorded (idempotent) rather than "not in progress".
       if (action === 'auto_pick' && requestedPickNumber >= 1 && requestedPickNumber <= ctx.picks.length) {
-        if (!ctx.memberIds.includes(user.id)) return json({ ok: false, reason: 'not_a_member' }, 403);
         return json({ ok: true, already_recorded: true, pick_number: requestedPickNumber });
       }
       return json({ ok: false, reason: 'draft_not_in_progress' }); // 200: game-flow refusal
     }
 
-    const memberIds = ctx.memberIds;
-    if (!memberIds.includes(user.id)) return json({ ok: false, reason: 'not_a_member' }, 403);
     if (!memberIds.includes(targetId)) return json({ ok: false, reason: 'target_not_member' }, 403);
 
     const order = ctx.order;
