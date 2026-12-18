@@ -1,26 +1,35 @@
 # Claims wait for a price at the regular 9:30 open: implementation plan
 
-Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`.
+Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`. Revision 2
+(2026-12-18): the Planner's review folded in; rulings read from
+`planner/claims-wait-at-regular-open` @ `e8a63d0b`.
 
 ## 0. The rulings this plan builds, and what set it off
 
-- **2026-12-18, the rule** (PRODUCT_RULES, Trading, on `planner/claims-wait-at-regular-open`
-  @ `7dd08ea1`): at the regular 9:30 ET open a claim whose stock has no fresh price in the
-  first minutes keeps waiting and fills the minute a price appears. No `no_price` ending
-  while it waits. The league's other claims still fill on time. This extends the
-  2026-12-09 Sunday-open rule (PRODUCT_RULES ~:2824-2836; spec
-  `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md` section 6, build points 1-7).
-- **2026-12-18, the cut-off (was Q1)** (@ `6277ef2a`): "stay pending and try again at the
-  next morning's open. but we cannot have a stock go priceless for a whole day". A claim
-  that waited all day does not end at the close; it is tried at the next open and keeps its
-  place ahead of claims placed later (spec section 6 point 2).
-- **2026-12-18, prices** (@ `0b3caae7`, "that reading is right"): carrying a claim over is
-  the last resort. A stock that traded that day gets a price that day.
+His words, verbatim, as PRODUCT_RULES records them on that branch:
+
+- **The rule** (@ `7dd08ea1`). Asked "At the normal 9:30 open, when a claimed stock has no
+  fresh price in the first few minutes, should the claim keep waiting and fill the minute
+  a price appears, as you ruled for the Sunday evening open?": "yes, the claim should keep
+  waiting". It extends the 2026-12-09 Sunday-open rule (PRODUCT_RULES ~:2824-2836; spec
+  `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md` section 6). Told to him with
+  the question: a claim that waits fills at the price when it appears.
+- **No price all day** (@ `6277ef2a`). Asked "If no price appears all day, should the
+  claim stay pending and try again at the next morning's open, or end at the close?":
+  "stay pending and try again at the next morning's open. but we cannot have a stock go
+  priceless for a whole day". Nothing else was ruled about the carried claim, so it is an
+  ordinary pending claim the next morning (section 2).
+- **Carrying over is the last resort** (@ `0b3caae7`). Put to him as "Carrying the claim
+  over is the last resort. The work is to make sure a stock that traded that day gets a
+  price that day.": "that reading is right".
+- **The 11-23 reading is replaced** (@ `e8a63d0b`): the Planner's 2026-11-23 reading (fill
+  at the last known price after the hold) was "Replaced 2026-12-18 by his own words: the
+  claim keeps waiting and fills the minute a price appears". It was never built.
 - **The trigger.** Prod, 2026-12-18: a claim on IX (thin ADR on IEX) ended `no_price` at
   14:33:02Z, the first tick at or after open + 3 min. TCOM filled in the same run.
 
-Not ruled, and left open here: Q2 (the waiting row's words; the Design Lead's board) and
-the questions in section 9.
+Still open: Q2 (the waiting row; the Design Lead draws it), Q4 (the all-exchange price;
+the Planner asks it), Q5 (the late-fill push words; the Design Lead). Section 9.
 
 ## 1. What the code does today (file:line on `origin/main`)
 
@@ -58,8 +67,8 @@ New columns (migration A):
 - `claims.stage text not null default 'queued'`, `check (stage in ('queued','waiting'))`,
   `check (stage = 'queued' or status = 'pending')`.
 - `claims.waiting_since timestamptz`, `check ((stage = 'waiting') = (waiting_since is not null))`
-  (the `pending_slot` shape pattern). It holds the FIRST moment the claim was found
-  waiting and survives a carry, so it is also the carried claim's priority key.
+  (the `pending_slot` shape pattern): the moment the open pass found the claim waiting.
+  It is cleared at a carry (below); it is not a priority key.
 - `claims_before_update` (`20261212300000:159-169`) gains: when `new.status <> 'pending'`,
   set `stage = 'queued'`, `waiting_since = null`. Every writer that ends a claim then
   satisfies the CHECK without knowing about stages.
@@ -73,7 +82,7 @@ New columns (migration A):
 'open'|'wait'` (absent = `'open'`, so an old claims-run is unchanged during rollout).
 
 - `open`: today's commit, plus outcome status `'wait'`: no steps, the claim stays
-  pending, `stage = 'waiting'`, `waiting_since = coalesce(waiting_since, now())`. The
+  pending, `stage = 'waiting'`, `waiting_since = now()`. The
   `claims_runs` row is written as today, with `claims_waiting`.
 - `wait`: refused `bad_plan` unless the `claims_runs` row exists AND every claim in
   `claim_ids` is `stage = 'waiting'`. CAS set = pending, `stage = 'waiting'`, `run_date <=
@@ -94,12 +103,12 @@ New columns (migration A):
 | Minute cron `claims_run` | Re-scheduled (migration B) to post when `due` OR `waiting` is non-empty. Retries every minute all session. |
 | `claims_run_state` | Adds `stage` and `waiting_since` per claim; unchanged otherwise. |
 | `claims_hold_active` | Unchanged: the open pass's row lifts the league hold, so the league's other trading opens on time. The per-stock block (section 4) takes over. |
-| `claims_move_unrun` | At the close it carries waiting claims to the next trading day as it carries any unrun claim (`20261224000000:149`), keeping `stage = 'waiting'` and `waiting_since`. It also writes a NEW repair_log kind `claims_carried_no_price` (worked = false): by the 2026-12-18 price rule a carry is a failure to report, not a normal repair. |
+| `claims_move_unrun` | At the close it carries waiting claims to the next trading day as it carries any unrun claim (`20261224000000:149`), and in the SAME statement returns them to `stage = 'queued'`, `waiting_since = null`: from then on it is an ordinary pending claim for the next morning (his ruling says only "stay pending and try again at the next morning's open"). It also writes a NEW repair_log kind `claims_carried_no_price` (worked = false, detail: the claims and symbols): by the 2026-12-18 price rule a carry is a failure to report, not a normal repair. |
 | `claims_run_check` | Not late (the row exists), which is the Planner's point 6. New arm: a league with waiting claims whose `wait_checked_at` is 5+ min old is written once as `claims_wait_stale` and posted, every 5 minutes, like a late league. Settled worked = true when `wait_checked_at` passes the row's time. |
-| `cancel_claim`, `set_claim_order` | Same day: locked (run date's opening has passed). After a carry the run date moves, so both reopen overnight, as for any moved claim today (`claims_run_check_and_move` test 7). See Q7. |
-| App Claims list / "fills …" | The row stays (pending). The "fills" time is computed from `run_date`, so it reads an hour already past. The app selects `stage` (the authenticated SELECT is table-wide, so no grant change); the words are Q2. |
+| `cancel_claim`, `set_claim_order` | On the day itself: locked, because the run date's opening has passed (spec point 5, "locked", holds on that day only). After a carry the run date moves, so both work overnight as for any moved claim today (`claims_run_check_and_move` test 7). |
+| App Claims list / "fills …" | Same day: the row stays (pending). The "fills" time is computed from `run_date`, so it reads an hour already past. The app selects `stage` (the authenticated SELECT is table-wide, so no grant change); the words are Q2. Overnight after a carry: the ordinary pending row, with the next morning's time, unchanged code. |
 | Claims report | Unchanged SQL; late fills sort after open fills by `served`. |
-| Waiver reset | Cannot land inside a session (runs after the Friday close). It can land between a Friday wait and a Monday retry: Q8. |
+| Waiver reset | Cannot land inside a session (runs after the Friday close). After a Friday carry, Monday's run uses the order as it stands then, as any run does. |
 | `draft-order-notify` | See section 6. |
 
 ## 3. The waiver order when a claim fills late
@@ -115,16 +124,18 @@ What the code and rules already settle:
   managers' claims were already judged with that manager in front.
 - Two managers waiting on the same stock: the one ahead in the order at the moment the
   price appears wins; the other loses `waiver_order`, told who won (as today).
-- A carried claim goes ahead of claims placed later (ruled 2026-12-18): at the next open
-  the plan walks `stage = 'waiting'` claims first (ordered by the waiver order, then own
-  order), then the new day's claims.
+- A claim carried to the next morning is an ordinary pending claim there: the waiver order
+  at that run decides, as in any run. No special place for it, ahead or behind.
 - A manager's own later claims wait behind their waiting claim (spec point 4: it may use
   the same sale, slot or budget). One `void` rule still applies: if the waiting claim
   fills with a named sale, a later claim of theirs on that sale is void.
-
-Not ruled, so a seam with both branches tested, and asked (Q3): a claim waiting only for
-its SALE price, versus a manager behind them who claimed the same stock with cash and has
-a price. The seam is one function in `plan.ts`, `onContestedByWaiting() -> 'wait'|'run'`.
+- **A claim waiting only for its SALE price, against a manager behind them who claimed the
+  same stock paying cash: the one behind WAITS.** The Planner's reading of his 2026-11-23
+  words, "someone else with a higher waiver priority claimed AMD. I don't get it."
+  (PRODUCT_RULES, the ESPN entry): the order decides who gets the stock, and a missing
+  price is our fault, so it must not change who gets it. The rule sits in one function,
+  `plan.ts` `onContestedByWaiting() -> 'wait'`, so it is one place if he overrules it.
+  If the claim ahead later fails, the one behind runs at the next pass.
 
 ## 4. No live trade ahead of a waiting claim (spec point 3)
 
@@ -144,9 +155,33 @@ a price. The seam is one function in `plan.ts`, `onContestedByWaiting() -> 'wait
 p_buy_symbol text, p_sell_symbol text) returns jsonb` (`{hold:bool, waiting:'buy'|'sale'|null}`),
 which also evaluates today's league hold, so record-trade makes ONE call
 (`record-trade/claims-hold.ts`; call site `index.ts:470-472` passes `symbol` and, for a
-swap, `sell_symbol`; a plain sell passes `symbol` as the sale). The reply is the existing
-`claims_processing` refusal, so the app needs no change to refuse (its words are Q6).
-`claims_hold_active` stays for rollback.
+swap, `sell_symbol`; a plain sell passes `symbol` as the sale). `claims_hold_active` stays
+for rollback.
+
+**What each refusal says (claims are blind).** PRODUCT_RULES 2026-11-23 allows ONE leak:
+for at most 10 minutes after the open, "Claims are being processed. Try again in a
+minute." tells a member that someone in the league has a claim that day, "not who, not
+how many, not which stock". A `claims_processing` refusal on one stock, for hours, would
+tell them which stock. So:
+
+- **The buy block answers `{ok:false, reason:'no_live_price', symbol}`** (200), the
+  refusal the added-hours work already gave the app. The app has the words and treats it
+  as retryable: `apps/mobile/lib/money/refusals.ts:50-52`, `moneyCopy.ts:47` ("IX has no
+  live price right now."), `reviewMachine.ts:106`. Checked on `main`: no server path
+  returns `no_live_price` today (grep over `supabase/`), so record-trade may return it.
+  - One app fix rides along: `lib/money/recordTradeOutcome.ts:41-42` keeps `symbol` only
+    for `no_price`, and `tests-deno/quote-state-hours.test.ts:111-114` pins that it drops it
+    for `no_live_price`. A single buy still reads right (the review words it from its own
+    `ctx.symbol`, `reviewPresentation.ts:52`); a swap needs the server's `symbol` to name
+    the leg. Keep `symbol` for `no_live_price` too, and update that test.
+  - The old web `TradeModal.jsx:217-246` has no entry for it and shows "Trade was refused."
+    (that app is paused).
+  - What remains visible: during the short stretch when IX does have a live price but its
+    waiting claim has not filled yet (the claim fills about 2 minutes after the first
+    print, or later if it waits on its sale), a member can see a live price on the stock
+    screen and still be told it has none. That is a contradiction, but it names no claim.
+- **The sale block** (the claimant's own sale) keeps `claims_processing`: it concerns
+  the caller's own claim, so nothing is leaked.
 
 **Why the edge check is enough, and its one limit.** The waiting mark is written in the
 SAME transaction as the `claims_runs` row that lifts the league hold, so there is no
@@ -183,37 +218,46 @@ the claim's outcome is `'wait'`. `no_price` is no longer written by the plan.
   sale is priced at the same moment as the buy, not at 9:30: the two happen together,
   and in an equal-stakes league the buy is sized from that sale. If one leg has no bar
   at or after M yet, the claim waits a minute. Bars are history, so a retry or a late
-  cron gives the same price. The midpoint/trade fallback is used only for a leg with no
-  bar since the open at all, and only one stamped in the last 2 minutes (M = now).
+  cron gives the same price.
+- **The trade/midpoint fallback stays, and the measurement is why.** On 2026-12-18 IX had
+  `iex` TRADES but no `iex` BARS in 9:30-10:00 (below). A bars-only rule would have left
+  IX waiting all day although it traded. So for a leg with no bar since the open, the wait
+  pass uses the existing in-session fallback (a trade, or a two-sided midpoint within
+  `MAX_MID_SPREAD_FRACTION` = 2%, `_shared/week-price.ts:73`) stamped in the last 2
+  minutes, and M = now. For IX that is the first `iex` quote within 2% (09:39:36, 32.56 x
+  32.61) or its first `iex` trade (09:43:31, 32.63), whichever the minute's pass sees
+  first: a fill around 09:40 instead of `no_price` at 09:33.
 - **Implementation:** `open-price.ts` gains `fetchSessionBars({symbols, fromMs: open,
   toMs: now})` returning every bar `{t, o}` (same paging, same caps, same `fetchFailed`
   rule: a failed read is never "no bar", `:23-25`). A new pure function
   `fillMomentPrices(claim, bars, fallback) -> {buy, sell, momentMs} | 'wait'` lives in
   `claims-run/fill-moment.ts`. `planLeague` takes per-claim prices in the wait pass
   (`claimPrices: Map<claimId, {buy, sell}>`) and the per-symbol map in the open pass.
-- **The delayed all-exchange feed (OPTION, off; gated).** `iex` sees one exchange. The
-  ruling that a stock that traded today gets a price today points at `delayed_sip`
-  (every exchange, exactly 15 minutes late; spec section 2), but it was never measured
-  for a thin name inside 9:30-16:00. The plan builds it as a third source in
-  `open-price.ts` behind a constant `DELAYED_SIP_AFTER_MS = null` (off). It is switched on
-  only after (a) the measurement below shows it helps and (b) Q4 is answered. It lives in
+- **The all-exchange feed (OPTION, off; Q4).** `iex` sees one exchange. On Alpaca's
+  historical endpoints the all-exchange feed is `feed=sip`; `delayed_sip` answers HTTP 400
+  "invalid feed". On the free plan it can only be read about 15 minutes late (a window
+  ending less than 15 minutes ago is refused). The plan builds it as a further source in
+  `open-price.ts`, reading `sip` bars over [open, now - 15 min], behind a constant
+  `SIP_AFTER_MS = null` (off). It is switched on only after Q4 is answered. It lives in
   claims-run's own file; `_shared/week-price.ts` is not touched.
 
-**The measurement (spec only; Giorgio runs it, read-only, nothing deployed).** A new
-script `scripts/measure-claim-feeds.mjs`, modelled on the local `check-claims-open-price.mjs`
-runs. Keys from his local env, never printed; output to `local/claim-feeds-IX-2026-12-18.txt`.
-- Symbol IX, plus TCOM as the control. Day 2026-12-18. Window 9:30:00-10:00:00 ET
-  (14:30:00Z-15:00:00Z).
-- For each of `feed=iex` and `feed=delayed_sip`: `/v2/stocks/bars` 1Min, `/v2/stocks/trades`
-  and `/v2/stocks/quotes` over the window (paged to the end).
-- Print per feed: bar count; first bar stamp and open; trade count; first trade stamp,
-  price and exchange; for quotes, the first two-sided quote within 1% spread. Then the
-  first `iex` print of the whole session (one more bars/trades read to 16:00 ET) so we
-  learn how long IX actually waited.
-- Answers: did `delayed_sip` have IX trades in 14:30-14:33Z when `iex` had none? How many
-  minutes earlier than `iex`'s first print? Does TCOM agree between feeds within a cent
-  or two at 9:30? Free-plan note: a `delayed_sip` request whose end is less than 15 min
-  ago is refused; a past day is fine.
+**The measurement: DONE 2026-12-18** (Giorgio, `local/check-ix-open-feeds.mjs`,
+read-only; window 9:30-10:00 ET = 14:30-15:00Z):
+
+| | `iex` | `sip` (historical) |
+|---|---|---|
+| IX bars | 0 | 15, first 09:30:00, open 32.55 |
+| IX trades | 5, first 09:43:31 at 32.63 | 185, first 09:30:01 at 32.55 |
+| IX quotes | 713; first two-sided within 2%: 09:39:36, 32.56 x 32.61 | (not read) |
+| TCOM bars | 17, first 09:30:00, open **42.24** | 29, first 09:30:00, open **42.36** |
+| TCOM trades | 117, first 09:30:07 at 42.165 | 1995, first 09:30:00 at 42.36 |
+
+What it settles: IX traded on the other exchanges from the first second. With `sip`, the
+claim would have filled at 32.55, the market's true opening print, readable from about
+09:45. With `iex` alone it fills about 09:40 from a midpoint. Related, for Q4: the two feeds give
+different opens for a stock that traded on both (TCOM 42.24 vs 42.36, 0.3%). If `sip` is
+used, either every claim uses it (one consistent open for the whole league, read 15
+minutes late) or only the claims `iex` cannot price (two sources in one run).
 
 **Idempotency and concurrency.** Wait passes repeat every minute; the commit's CAS (the
 waiting set, claim orders, waiver order) makes a second pass that raced the first answer
@@ -224,8 +268,11 @@ today. Every RPC result in `deps.ts` stays destructured with `error` checked
 
 **The Planner's design point on `onMissedDay`.** `planLeague`'s missed partition
 (`plan.ts:189`) excludes `stage = 'waiting'`: a claim that waited never reaches
-`onMissedDay`. A claim whose day passed because our run did not happen keeps today's path
-(the move, then `onMissedDay` as a guard).
+`onMissedDay`. In normal running the carry has already moved its date and returned it to
+'queued'. The guard covers the case where the move failed (`claims_move_failed`) and
+left it 'waiting' on an old date. Then the run treats it as due, not missed. A claim
+whose day passed because our run did not happen keeps today's path (the move, then
+`onMissedDay` as a guard).
 
 ## 6. Failure honesty and the push
 
@@ -248,8 +295,10 @@ fill: the status is `won`, the buy row is the claim's, and the Eastern date equa
 `run_date` (a carried claim's `run_date` moved with it, so `:319` holds). But
 `claimWonMessage` says "`$X` at the open" (`:280`), which is false for a late fill.
 `run.ts:172-176` adds `outcome` to the select, and the words branch on
-`outcome->>'fill'`. The words are Q5 (copy). The service-role SELECT on `claims` that
-this read needs landed in #754 (`20261228000000`).
+`outcome->>'fill'`. The words are Q5, for the Design Lead. The Planner's unapproved
+suggestion is the same push without "at the open": "$187.20", or "$187.20 · paid by
+selling KO". The service-role SELECT on `claims` that this read needs landed in #754
+(`20261228000000`).
 
 ## 7. Build list, deploy units, grants, tests
 
@@ -277,7 +326,7 @@ this read needs landed in #754 (`20261228000000`).
 | claims-run | `plan.ts`, `run.ts`, `deps.ts`, `open-price.ts`, new `fill-moment.ts` | None. `open-price.ts` imports `_shared/week-price.ts` unchanged. `plan.ts` imports `record-trade/commit.ts` and `gate.ts` unchanged |
 | record-trade | `claims-hold.ts`, `index.ts` (call site) | None |
 | draft-order-notify | `plan.ts` (`claimWonMessage`), `run.ts` (select) | None. Waits on Q5 |
-| mobile app | `claimsApi.ts` select, `claims.ts` row line | Waits on Q2 |
+| mobile app | `recordTradeOutcome.ts:41-42` (keep `symbol` for `no_live_price`) + `tests-deno/quote-state-hours.test.ts:111-114`: can ship any time. `claimsApi.ts` select + `claims.ts` row line: wait on Q2 | n/a |
 
 Then `node scripts/gen-architecture.mjs` (call sites + migrations change) and refresh
 `docs/architecture/db-snapshot.json` after the push (grants, cron).
@@ -305,21 +354,28 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 4. `two managers waiting on one stock: the one ahead when the price appears wins, the other loses waiver_order`.
 5. `a manager's later claim waits behind their own waiting claim` (spec point 4), and
    `void when the waiting claim fills with the same sale`.
-6. `contested by a claim waiting on its sale price`: both branches of `onContestedByWaiting` (Q3).
-7. `a waited claim from an earlier day never goes to onMissedDay` and
+6. `a cash claim behind a claim waiting on its sale price WAITS; it runs once the claim ahead fails`
+   (`onContestedByWaiting` returns 'wait').
+7. `a waited claim left on an earlier day by a failed move never goes to onMissedDay` and
    `an unrun claim from an earlier day still does`.
-8. `carried claims are served before claims placed later` (the Q1 ruling).
+8. `a carried claim is an ordinary claim next morning`: the waiver order at that run
+   decides between it and a claim placed overnight, either way round.
 9. `a failed price read past the hold waits; it never reads as no price`.
 10. `wait pass: the waiting claim's sale is no longer held -> fails with the buy path's reason, not stuck waiting`
     (reachable only around the block: fail-open read, scrub, takeover).
 11. `fill moment: buy first prints 10:15, the sale is priced at its 10:15 bar`;
     `the late price is the first print after the open, not the minute the run happened`;
-    `a sale leg without a bar at M waits a minute`; `delayed_sip is off by default`.
+    `a sale leg without a bar at M waits a minute`;
+    `IX case: iex trades but no iex bars -> fills from the in-session trade/midpoint, not waiting all day`;
+    `the sip source is off by default`.
 12. `run: only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`;
     `an RPC error in the wait pass is a failed league, not waiting`.
-13. `claims hold: a live buy of a stock with a waiting claim is refused`; `another league is not`;
-    `the claimant's live sale of the claim's sale stock is refused`; `another manager's sale is not`;
-    `a swap is checked on both legs`; `a read error lets the trade through and logs`.
+13. `claims hold: a live buy of a stock with a waiting claim is refused no_live_price with its symbol, never claims_processing`
+    (blindness); `another league is not`;
+    `the claimant's live sale of the claim's sale stock is refused claims_processing`; `another manager's sale is not`;
+    `a swap is checked on both legs, and names the leg`; `a read error lets the trade through and logs`.
+    App: `recordTradeOutcome keeps symbol for no_live_price` (replaces the assertion at
+    `quote-state-hours.test.ts:113`).
 14. Notify: `a late fill is pushed the same day`; the late wording test once Q5 is answered.
 
 PGlite on the full chain (new `supabase/tests/claims_wait.pglite.test.ts`):
@@ -333,9 +389,10 @@ PGlite on the full chain (new `supabase/tests/claims_wait.pglite.test.ts`):
 18. `wait commit twice` -> the second answers `claims_changed`.
 19. `an old-shape plan (no pass key) still commits as the open pass` (rollout safety).
 20. `CHECK: a resolved claim cannot stay waiting` (direct UPDATE refused without the trigger path).
-21. `the close carries a waiting claim`: stage and `waiting_since` kept, `claims_moved`
-    plus `claims_carried_no_price` (worked = false); an ordinary unrun claim writes only
-    `claims_moved`.
+21. `the close carries a waiting claim as an ordinary claim`: run date moved, `stage` back
+    to 'queued', `waiting_since` null, `claims_moved` plus `claims_carried_no_price`
+    (worked = false); an ordinary unrun claim writes only `claims_moved`; the carried claim
+    can be cancelled and reordered overnight and locks again at the next opening.
 22. `check: a league with only waiting claims and a fresh heartbeat is not late`; a stale
     one writes `claims_wait_stale` once, posts, and settles when the heartbeat resumes.
 23. `claims_trade_hold` matrix (league hold / waiting buy / waiting sale / other league).
@@ -350,7 +407,7 @@ PGlite on the full chain (new `supabase/tests/claims_wait.pglite.test.ts`):
 
 **Gates before the release:** Q5 for the notify deploy; Q2 for the app. The server may
 go first: today the same claim ends `no_price`, which is worse than a row with a stale
-"fills" time. The `delayed_sip` option stays off until the measurement and Q4.
+"fills" time. The `sip` source stays off until Q4 (the measurement is done).
 
 **Order** (Tue-Thu only; after the 1:00 PM PT close and before 5:00 PM PT; never near the
 6:30 AM PT open, the claims run, or the Friday close and Saturday heal):
@@ -385,36 +442,37 @@ SELECT kind, league_id, trading_day, worked, detail FROM repair_log
 
 ## 9. Open questions
 
-**For Giorgio (product), one sentence each:**
+**Settled (no longer asked):**
 
-- **Q1: ANSWERED 2026-12-18.** No price all day: the claim stays and is tried again at the
-  next morning's open, ahead of claims placed later; and a stock that traded that day
-  must get a price that day.
-- **Q2 (Design Lead's board):** what a waiting claim's row says. The only approved row is
-  the Sunday one, "Selling KO · fills by Mon 6:30 AM PT".
-- **Q3:** If my claim is waiting only because the stock I'm selling has no price yet, and a
-  manager behind me in the waiver order claimed the same stock paying cash, should they
-  wait for my claim, or get the stock at the open?
-- **Q4 (only if the measurement says the delayed data helps):** When a claim fills from
-  data that reaches us 15 minutes late, should it fill at the first trade of the day as
-  seen 15 minutes late, or at the price at the minute we read it?
-- **Q5 (words):** The "IX is yours" notification says "$X at the open". For a claim that
-  filled later, what should it say instead?
-- **Q6 (words):** Someone trying to buy a stock that a waiting claim is due to get today is
-  told "Claims are being processed. Try again in a minute." That can be untrue for hours.
-  What should it say?
-- **Q7:** Overnight, may a manager cancel or reorder a claim that waited all day and is being
-  tried again in the morning? Today any claim carried to the next day can be.
-- **Q8:** If a claim waits from Friday to Monday, the waiver order resets after Friday's
-  scoring. If two such claims want the same stock on Monday, should Friday's order decide,
-  or the new one?
+- Q1, answered by him 2026-12-18: "stay pending and try again at the next morning's open.
+  but we cannot have a stock go priceless for a whole day". The carried claim is an
+  ordinary pending claim the next morning (cancel, reorder and the waiver order as for
+  any claim).
+- The old Q3, decided by the Planner's reading of his 2026-11-23 words (section 3): the
+  cash claim behind a claim waiting on its sale waits.
+- The old Q6 (the refusal's words) is gone: the buy block answers with the existing "IX
+  has no live price right now."
+- The old Q7 and Q8 are gone with the ordinary-claim reading of Q1.
 
-**For the Design Lead to draw:**
+**For Giorgio (product; the Planner asks):**
 
-- D1: the waiting row, same day (Q2).
-- D2: the row of a claim carried to the next morning.
+- **Q4:** When IX traded on other exchanges from 9:30 but not on the one exchange we
+  watch live, should a claim fill at the price the whole market opened at, which we can
+  only read 15 minutes later, or at the price at the minute we read it? A related
+  question for the Planner to fold in: should every claim use the whole market's opening
+  price (one price for everybody, but a 15-minute delay), or only the claims our usual
+  source cannot price? Example: TCOM opened at $42.24 on our usual source and at $42.36
+  for the whole market.
+
+**For the Design Lead:**
+
+- Q2 / D1: the waiting row, on the day itself. The only approved row is the Sunday one,
+  "Selling KO · fills by Mon 6:30 AM PT". After a carry the row is the ordinary pending
+  row, with no new drawing.
+- Q5: the "IX is yours" push for a claim that filled after the open (today: "$X at the
+  open"). The Planner's unapproved suggestion is the same push without "at the open":
+  "$187.20", or "$187.20 · paid by selling KO".
 - D3: the Claims report line for a claim that filled after the open (its time and price).
-- D4: wherever the refusal in Q6 shows, once the words exist.
 
 **Out of scope here, flagged by the 2026-12-18 price rule:** live buys and the price
 screens also accept an old `iex` print (`_shared/alpaca-price.ts:125-130`). Making "a
