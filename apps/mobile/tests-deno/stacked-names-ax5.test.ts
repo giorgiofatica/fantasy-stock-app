@@ -26,3 +26,11 @@ Deno.test('League stacked name: keepName, cap never above ORDER_NAME_CAP', () =>
   assert(b.includes('keepName(name)'), 'keepName missing');
   assert(b.includes('Math.min(textCap ?? ORDER_NAME_CAP, ORDER_NAME_CAP)'), 'cap missing');
 });
+
+Deno.test('Home excerpt stacked record takes the same cap: no line of the row is larger than its gain (Design Lead gate, 2026-12-17)', () => {
+  const b = branch("Home's excerpt at large text");
+  assert(
+    b.includes('<Text variant="callout" tone="secondary" maxFontSizeMultiplier={ORDER_NAME_CAP} style={styles.record}>{record}</Text>'),
+    'the record is capped like the name and the gain (score.sm is 1.3)',
+  );
+});

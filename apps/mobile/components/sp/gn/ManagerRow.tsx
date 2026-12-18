@@ -146,7 +146,7 @@ export function ManagerRow(props: ManagerRowProps) {
         <View style={styles.stack}>
           <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ORDER_NAME_CAP} style={yourNameStyle(isYou)} color={seatInk}>{keepName(name)}</Text>
           <View style={styles.stackNumbers}>
-            <Text variant="callout" tone="secondary" style={styles.record}>{record}</Text>
+            <Text variant="callout" tone="secondary" maxFontSizeMultiplier={ORDER_NAME_CAP} style={styles.record}>{record}</Text>
             <Text variant="score.sm" color={colors[toneOf(seasonGain)]} style={styles.gain}>{keepMoney(gainText)}</Text>
           </View>
         </View>
