@@ -178,7 +178,7 @@ Start this part only when the market is closed: on a weekday **after 4:00 PM ET 
 London)** and before **9:30 AM ET (2:30 PM London)** the next trading day, or at the weekend.
 A London morning is the easy slot. All of it is in the season league. **Step 23 is the exception: not at the weekend.**
 
-- [ ] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
+- [x] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
   beside it reads "Resumes …" with the next open in your zone. Home otherwise reads as it did
   after a close on build 17: at most one figure ending in "today", and "since the close"
   nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
@@ -186,6 +186,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   **When:** Monday to Thursday after 9:00 PM London, or Tuesday to Friday before 2:30 PM
   London (in Pacific: after 1:00 PM PT, or before 6:30 AM PT). **Not at the weekend:** a finished week shows the final result instead.
   *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
+  *(Passed 2026-12-17 at 4:05 PM PT (Thursday, after the 1:00 PM PT close), League B, from his screenshot, read by the Orchestrator: the "THIS WEEK" card shows the chip "MARKET CLOSED", "You lead by $48.00 at Thursday's close", and under it "Resumes Fri 6:30 AM PT". Exactly one figure ends in "today": "+$182.92 today", beside "−$1,122.20 (−18.70%) season gain". "since the close" appears nowhere. The parenthesis about the official-close and waiting-stock work is not covered by this reading.)*
 
 - [x] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
   (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
