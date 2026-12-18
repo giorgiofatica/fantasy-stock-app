@@ -166,11 +166,11 @@
     return <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 78, background: 'var(--c-bg)', borderTop: '1px solid var(--c-border)', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', paddingTop: 8, zIndex: 3 }}>{tb(ICON.home, 'Home')}{tb(ICON.matchup, 'Matchup')}{tb(ICON.league, 'League')}{tb(ICON.portfolio, 'Portfolio')}{tb(STORE, 'Stocks')}</div>;
   }
   const sc = (px, x, cap) => px * Math.min(x, cap ?? x);
-  function Header({ x, info }) {
+  function Header({ x, info, name = 'League B' }) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 0 14px' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 12px', borderRadius: 22, boxShadow: 'inset 0 0 0 1.5px var(--c-border)', background: 'var(--c-surface)' }}>
-          <b style={{ fontSize: sc(17, x, 1.3), fontWeight: 700 }}>League B</b>
+          <b style={{ fontSize: sc(17, x, 1.3), fontWeight: 700 }}>{name}</b>
           <span style={{ fontSize: sc(12, x, 1.3), fontWeight: 600, padding: '1px 8px', borderRadius: 10, background: 'var(--c-accent-tint)', color: 'var(--c-accent)' }}>+18</span>
           <Icon d={ICON.chevron} size={16} width={2} />
         </span>
