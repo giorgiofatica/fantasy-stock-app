@@ -1,6 +1,6 @@
 # Claims wait for a price at the regular 9:30 open: implementation plan
 
-Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`. Revision 2
+Status: PLAN, not built. Docs only. Base: `origin/main` @ `a8edf37b`. Revision 3
 (2026-12-18): the Planner's review folded in; rulings read from
 `planner/claims-wait-at-regular-open` @ `e8a63d0b`.
 
@@ -235,11 +235,34 @@ the claim's outcome is `'wait'`. `no_price` is no longer written by the plan.
   (`claimPrices: Map<claimId, {buy, sell}>`) and the per-symbol map in the open pass.
 - **The all-exchange feed (OPTION, off; Q4).** `iex` sees one exchange. On Alpaca's
   historical endpoints the all-exchange feed is `feed=sip`; `delayed_sip` answers HTTP 400
-  "invalid feed". On the free plan it can only be read about 15 minutes late (a window
-  ending less than 15 minutes ago is refused). The plan builds it as a further source in
-  `open-price.ts`, reading `sip` bars over [open, now - 15 min], behind a constant
-  `SIP_AFTER_MS = null` (off). It is switched on only after Q4 is answered. It lives in
+  "invalid feed". The plan builds it as a further source in `open-price.ts`, behind a
+  constant `SIP_ENABLED = false`. It is switched on only after Q4 is answered. It lives in
   claims-run's own file; `_shared/week-price.ts` is not touched.
+  - **The 15-minute boundary is measured** (Giorgio, `local/check-sip-delay.mjs`, AAPL and
+    SPY, 2026-12-18 12:43 ET). A `sip` read whose `end` is 15+ minutes ago works. An `end`
+    14, 5 or 0 minutes ago answers HTTP 403 "subscription does not permit querying recent
+    SIP data". With no `end`, the answer is silently clipped to now - 15 min (newest bar
+    15.4 min old, newest trade 15.0 min old). `iex` has no such limit.
+  - **So:** the `sip` read is first possible at exactly open + 15:00
+    (`SIP_DELAY_MS = 15 * 60_000`); before that it is not sent at all. It is sent with no
+    `end` (or `end <= now - 15 min`).
+  - **A 403 with that message means "not yet available", not a failed read.** `getJson`
+    (`open-price.ts:67-88`) today turns every non-OK answer into a failure, which feeds
+    `fetchFailed`. That would start the failed-read hold (`plan.ts:86-89`) and land in
+    `wait_detail.fetch_failed`. The `sip` read instead classifies exactly that 403 as
+    `not_yet`: no price, nothing failed, the claim waits a minute. Any other 403, or any
+    other error, is still a failed read.
+  - **The price order, stated outright (the Planner's rule).** Once the `sip` read is on,
+    for every claim it applies to (which claims is Q4): the market's real opening print
+    from `sip` (the open of the first `sip` 1Min bar at or after the open, or at or after
+    the fill moment M for a claim that waited) wins. A later `iex` print or midpoint is
+    used only when the `sip` read has no bar for that stock, or has failed. The fill price
+    must not depend on which read came back first, so:
+    - such a claim does not fill from `iex` before open + 15:00, even if `iex` printed
+      first, because `sip` could still answer;
+    - one failed `sip` read is retried the next minute (a failed read is never "no bar",
+      `open-price.ts:23-25`). `iex` takes over only after `sip` reads have kept failing
+      for the failed-read hold (`HOLD_MS`). That is the one case where the source changes.
 
 **The measurement: DONE 2026-12-18** (Giorgio, `local/check-ix-open-feeds.mjs`,
 read-only; window 9:30-10:00 ET = 14:30-15:00Z):
@@ -367,7 +390,12 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `the late price is the first print after the open, not the minute the run happened`;
     `a sale leg without a bar at M waits a minute`;
     `IX case: iex trades but no iex bars -> fills from the in-session trade/midpoint, not waiting all day`;
-    `the sip source is off by default`.
+    `the sip source is off by default`;
+    with it on: `no sip read before open + 15:00`; `the sip read is sent with no end`;
+    `a 403 "subscription does not permit querying recent SIP data" is not_yet, never fetchFailed and never in wait_detail.fetch_failed`;
+    `any other 403 is a failed read`;
+    `sip's opening print wins over an earlier iex print or midpoint, whichever read answered first`;
+    `iex is used when sip has no bar`; `iex is used only after sip reads have failed for the whole hold`.
 12. `run: only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`;
     `an RPC error in the wait pass is a failed league, not waiting`.
 13. `claims hold: a live buy of a stock with a waiting claim is refused no_live_price with its symbol, never claims_processing`
