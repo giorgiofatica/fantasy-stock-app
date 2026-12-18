@@ -193,7 +193,7 @@ Deno.test('the sheet: the two lines never repeat each other, and each is drawn i
   assert(!/last trade/i.test(waitLine('buy')) && !/last trade/i.test(waitLine('sell')));
   const body = Deno.readTextFileSync(new URL('../components/money/StockSheetBody.tsx', import.meta.url));
   assertEquals(body.match(/\{lastTrade \?/g)?.length, 1, 'the time is drawn once, under the price');
-  assertEquals(body.match(/action\.reason \?/g)?.length, 2, 'the reason: once beside Claim, once under Review, never both (they are exclusive branches)');
+  assertEquals(body.match(/action\.reason (\?|&&)/g)?.length, 2, 'the reason: once beside Claim, once under Review, never both (they are exclusive branches)');
 });
 
 // ── "Last trade" is the one warning that the price is old: it reads like the past-week line, not smaller than it (DL P2, 2026-12-09) ──

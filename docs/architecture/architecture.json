@@ -2,39 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "00f628387f7487bbbcdd5243c8373d510b0e706e",
-    "commitShort": "00f62838",
+    "commit": "7c88482d193127f522ff2dd70b4ac664d0aa59c0",
+    "commitShort": "7c88482d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/swap-server",
+    "branch": "feat/sell-and-buy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
+        "path": "apps/mobile/lib/claims/useClaimRows.ts"
       },
       {
-        "code": "??",
-        "path": "supabase/functions/record-trade/swap.test.ts"
+        "code": "M",
+        "path": "apps/mobile/lib/money/recordTrade.ts"
       },
       {
-        "code": "??",
-        "path": "supabase/functions/record-trade/swap.ts"
+        "code": "M",
+        "path": "apps/mobile/lib/money/swapStandIn.ts"
       },
       {
-        "code": "??",
-        "path": "supabase/migrations/20261227000000_record_swap.sql"
+        "code": "M",
+        "path": "apps/mobile/lib/stocks/seamStocks.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
       }
     ],
-    "timestamp": "2026-12-17T18:34:56Z",
-    "sourceHash": "sha256:a7f997607913d10c1bcb372b4ef46237d847afcf8e40786e967e190c65859c79",
+    "timestamp": "2026-12-17T22:32:53Z",
+    "sourceHash": "sha256:4951acfcb7357999d5f1cbfa8d562fc67e549791490d9c35f947324705a30da7",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 189.4,
-    "ageDays": 7.9,
+    "ageHours": 193.3,
+    "ageDays": 8.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -28787,7 +28791,7 @@
       "payload": ".from('league_members').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:194"
+        "apps/mobile/lib/game/seamCalls.ts:192"
       ]
     },
     {
@@ -28800,7 +28804,7 @@
       "payload": ".from('leagues').insert()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:188"
+        "apps/mobile/lib/game/seamCalls.ts:186"
       ]
     },
     {
@@ -28813,7 +28817,7 @@
       "payload": ".from('leagues').update()",
       "columns": [],
       "callSites": [
-        "apps/mobile/lib/game/seamCalls.ts:154"
+        "apps/mobile/lib/game/seamCalls.ts:152"
       ]
     },
     {
@@ -29883,8 +29887,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/ClaimComposer.tsx:142",
-        "apps/mobile/components/money/ClaimComposer.tsx:172"
+        "apps/mobile/components/money/ClaimComposer.tsx:190",
+        "apps/mobile/components/money/ClaimComposer.tsx:220"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -30067,8 +30071,8 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/lib/money/recordTrade.ts:35",
-        "apps/mobile/lib/money/recordTrade.ts:78"
+        "apps/mobile/lib/money/recordTrade.ts:44",
+        "apps/mobile/lib/money/recordTrade.ts:89"
       ]
     },
     {
@@ -30080,7 +30084,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('record-trade')",
       "callSites": [
-        "apps/mobile/components/money/StockSheetBody.tsx:335"
+        "apps/mobile/components/money/StockSheetBody.tsx:368"
       ],
       "via": [
         "fetchPreviewAnswer"
@@ -30095,7 +30099,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_portfolio_ledger')",
       "callSites": [
-        "apps/mobile/lib/money/usePortfolioLedger.ts:22"
+        "apps/mobile/lib/money/usePortfolioLedger.ts:23"
       ]
     },
     {
@@ -31826,7 +31830,7 @@
           "edge": "e.ui.money.recordTrade->fn.record-trade",
           "detail": "The ONLY trade write path since DR-001 Phase 3: the client-INSERT policy on trades was dropped (20260811000002). In-code getUser() is the auth boundary (verify_jwt=false since Phase 4b). The same function answers the review's advisory preview (slot map, would_fill — which ignores the budget, so the client refuses an over-budget buy itself).",
           "files": [
-            "apps/mobile/lib/money/recordTrade.ts:35"
+            "apps/mobile/lib/money/recordTrade.ts:44"
           ]
         },
         {
@@ -33637,7 +33641,7 @@
         "surface": "client",
         "name": "callRecordTrade",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 23,
+        "line": 24,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33653,7 +33657,7 @@
         "surface": "client",
         "name": "fetchPreviewAnswer",
         "file": "apps/mobile/lib/money/recordTrade.ts",
-        "line": 51,
+        "line": 60,
         "kind": "seam-stub",
         "detail": "invoke:record-trade"
       },
@@ -33693,7 +33697,7 @@
         "surface": "client",
         "name": "seamInsertLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 183,
+        "line": 181,
         "kind": "seam-stub",
         "detail": "leagues.insert"
       },
@@ -33701,7 +33705,7 @@
         "surface": "client",
         "name": "seamInsertMember",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 191,
+        "line": 189,
         "kind": "seam-stub",
         "detail": "league_members.insert"
       },
@@ -33709,7 +33713,7 @@
         "surface": "client",
         "name": "seamInvoke",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 145,
+        "line": 143,
         "kind": "forwarder:invoke",
         "detail": "argument 0 is the function name"
       },
@@ -33725,7 +33729,7 @@
         "surface": "client",
         "name": "seamSaveLeagueSlots",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 197,
+        "line": 195,
         "kind": "seam-stub",
         "detail": "league_draft_slots.delete, league_draft_slots.insert"
       },
@@ -33741,7 +33745,7 @@
         "surface": "client",
         "name": "seamUpdateLeague",
         "file": "apps/mobile/lib/game/seamCalls.ts",
-        "line": 151,
+        "line": 149,
         "kind": "seam-stub",
         "detail": "leagues.update"
       },
@@ -33920,9 +33924,9 @@
       "apps/mobile/components/game/DraftRoom.tsx:246 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:274 -> validate-and-record-pick (via seamInvoke)",
       "apps/mobile/components/game/DraftRoom.tsx:320 -> validate-and-record-pick (via seamInvoke)",
-      "apps/mobile/components/money/ClaimComposer.tsx:142 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/ClaimComposer.tsx:172 -> record-trade (via fetchPreviewAnswer)",
-      "apps/mobile/components/money/StockSheetBody.tsx:335 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:190 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/ClaimComposer.tsx:220 -> record-trade (via fetchPreviewAnswer)",
+      "apps/mobile/components/money/StockSheetBody.tsx:368 -> record-trade (via fetchPreviewAnswer)",
       "apps/mobile/lib/account/accountApi.ts:21 -> delete-account (via seamInvoke)",
       "apps/mobile/lib/account/accountApi.ts:38 -> join-league (via seamInvoke)",
       "apps/mobile/lib/game/useAllMatchups.ts:93 -> quote (via seamInvoke)",
@@ -33936,8 +33940,8 @@
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
-      "apps/mobile/lib/money/recordTrade.ts:35 -> record-trade",
-      "apps/mobile/lib/money/recordTrade.ts:78 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:44 -> record-trade",
+      "apps/mobile/lib/money/recordTrade.ts:89 -> record-trade",
       "apps/mobile/lib/money/useStockChartData.ts:62 -> historical-bars",
       "apps/mobile/lib/money/useStockSheetData.ts:146 -> ticker-quotes",
       "apps/mobile/lib/money/useStockSheetData.ts:162 -> symbol-name",
@@ -34011,7 +34015,7 @@
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
       "apps/mobile/lib/home/useSeasonResult.ts:96 -> get_season_result",
-      "apps/mobile/lib/money/usePortfolioLedger.ts:22 -> get_portfolio_ledger",
+      "apps/mobile/lib/money/usePortfolioLedger.ts:23 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
       "apps/mobile/lib/stocks/useStocksList.ts:62 -> get_league_available_stocks (via seamRpc)",
@@ -34143,9 +34147,9 @@
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
       "apps/mobile/lib/claims/useClaims.ts:89 -> waiver_order.select (via readWaiverOrder)",
-      "apps/mobile/lib/game/seamCalls.ts:154 -> leagues.update",
-      "apps/mobile/lib/game/seamCalls.ts:188 -> leagues.insert",
-      "apps/mobile/lib/game/seamCalls.ts:194 -> league_members.insert",
+      "apps/mobile/lib/game/seamCalls.ts:152 -> leagues.update",
+      "apps/mobile/lib/game/seamCalls.ts:186 -> leagues.insert",
+      "apps/mobile/lib/game/seamCalls.ts:192 -> league_members.insert",
       "apps/mobile/lib/game/useAllMatchups.ts:55 -> matchups.select",
       "apps/mobile/lib/game/useAllMatchups.ts:68 -> week_snapshots.select",
       "apps/mobile/lib/game/useAllMatchups.ts:78 -> trades.select",

@@ -47,7 +47,7 @@ import { useTheme } from '@/components/sp/ThemeProvider';
 import { WarnPanel } from '@/components/sp/WarnPanel';
 import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { motion, radius, space } from '@/constants/tokens';
-import { CLAIM_COPY } from '@/lib/claims/copy';
+import { CLAIM_COPY, keepClaimsProcessing } from '@/lib/claims/copy';
 import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, waiverCard, type PendingClaim } from '@/lib/claims/claims';
 import {
   afterDelete,
@@ -133,7 +133,7 @@ export function ClaimsList({ leagueId, rows, reads }: { leagueId: string | null;
         </View>
       ) : null}
 
-      {state.notice ? <WarnPanel text={state.notice} /> : null}
+      {state.notice ? <WarnPanel text={keepClaimsProcessing(state.notice)} /> : null}
 
       {loading ? (
         <View accessible accessibilityLabel="Loading" accessibilityState={{ busy: true }} testID="claims-skeleton" style={styles.skeletons}>

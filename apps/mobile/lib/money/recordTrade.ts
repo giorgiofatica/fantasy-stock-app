@@ -10,8 +10,9 @@ import { readRecordTradeOutcome, type RecordTradeOutcome } from './recordTradeOu
 import { MONEY_FIXTURE_CONFIG } from './devFixture';
 import { fixturePreview, fixtureSubmitOutcome } from './fixtureMode';
 import { buildStressMarket } from './stressFixture';
-import type { PreviewBody, BuyBody, SellBody } from './tradeBodies';
-import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON } from '../game/devSeam';
+import type { PreviewBody, BuyBody, SellBody, SwapBody } from './tradeBodies';
+import { ownedByStandIn, soldByStandIn, standInClosed, standInOutcome, standInOwned, standInSold, swapFitAnswer, withStandInSale } from './swapStandIn';
+import { CAPTURE_REFUSAL, MATCHUP_FIXTURE_VARIANT, PORTFOLIO_STAKE_VARIANT, SEAM_ON, SWAP_FIXTURE } from '../game/devSeam';
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { HOME_FIXTURE } from '../home/devFixture';
 import { seamOpenSales, seamPortfolioLedger } from './portfolioSeam';
@@ -19,18 +20,26 @@ import { parseStocksKnob } from '../stocks/seamStocks';
 import { readPreviewAnswer, type PreviewAnswer, type PreviewResult } from './previewAnswer';
 import type { SlotShape } from './tierContract';
 
-export type TradeBody = SellBody | BuyBody;
+export type TradeBody = SellBody | BuyBody | SwapBody;
 
 export async function callRecordTrade(body: TradeBody): Promise<RecordTradeOutcome> {
   // DEV fixture: answered here, and the function is NEVER invoked, so the fixture can't write a trade.
   if (MONEY_FIXTURE_CONFIG) {
     const price = buildStressMarket().prices[body.symbol] ?? 211.42;
-    return fixtureSubmitOutcome(MONEY_FIXTURE_CONFIG, price);
+    return withStandInSale(body, fixtureSubmitOutcome(MONEY_FIXTURE_CONFIG, price));
   }
   // The game capture seam: answered here and NEVER invoked (a capture can't write a trade):
   // success, or the refusal EXPO_PUBLIC_CAPTURE_REFUSAL names (the refusal captures).
   if (SEAM_ON) {
-    return CAPTURE_REFUSAL ? { kind: 'refused', reason: CAPTURE_REFUSAL } : { kind: 'ok', trade: { id: 'seam-trade-not-written' } };
+    const outcome = withStandInSale(body, standInOutcome(CAPTURE_REFUSAL));
+    // A swap changes the seam's ledger like a real one: the sold stock is gone from the ledger the sheet reloads, so a capture can catch a Done
+    // (or a not_owned line) that depended on it.
+    const sold = soldByStandIn(body, outcome);
+    if (sold) standInSold.add(sold);
+    const owned = ownedByStandIn(body, outcome);
+    if (owned) standInOwned.add(owned);
+    if (outcome.kind === 'refused' && outcome.reason === 'market_closed') standInClosed.set(true);
+    return outcome;
   }
   const result = await supabase.functions.invoke('record-trade', { body });
   return readRecordTradeOutcome(result);
@@ -73,7 +82,9 @@ export async function fetchPreviewAnswer(body: PreviewBody): Promise<PreviewAnsw
       slots: [],
       ...('price' in body && body.price != null ? { wouldFill: flex, openSlots: [] } : {}),
     };
-    return { kind: 'ok', preview };
+    // The sell-to-buy captures' fit answers (nothing unless EXPO_PUBLIC_SWAP_FIXTURE names one).
+    const held = [...new Set(ledger.activity.filter((a) => a.user_id === SEAM_ME).map((a) => a.symbol.toUpperCase()))];
+    return { kind: 'ok', preview: { ...preview, ...swapFitAnswer(SWAP_FIXTURE, body, held) } };
   }
   return readPreviewAnswer(await supabase.functions.invoke('record-trade', { body }));
 }

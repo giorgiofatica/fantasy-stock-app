@@ -24,11 +24,13 @@ import type { RecordTradeOutcome } from './recordTradeOutcome';
 export type ReviewState =
   | { kind: 'ready' }
   | { kind: 'submitting' }
-  | { kind: 'done'; trade: unknown }
+  /** `sale`: only a swap has one (the sold half; `trade` is the buy). */
+  | { kind: 'done'; trade: unknown; sale?: unknown }
   | { kind: 'refused'; reason: string; backTo?: 'picker'; terminal?: boolean; retryable: boolean; tier?: { price: number | null; openSlots: import('./tierContract').SlotShape[] } }
   /** Re-fetching the quote, proceeds and position after a retryable refusal. */
   | { kind: 'refreshing' }
-  | { kind: 'closed'; opensLabel: string | null }
+  /** `nextOpenAt`: the next open a market_closed ANSWER carried (the phone's own gate has none until its clock catches up). */
+  | { kind: 'closed'; opensLabel: string | null; nextOpenAt?: string }
   | { kind: 'unavailable' }
   | { kind: 'unconfirmed' };
 
@@ -86,14 +88,15 @@ export function reviewReducer(state: ReviewState, event: ReviewEvent): ReviewSta
   const o = event.outcome;
   switch (o.kind) {
     case 'ok':
-      return { kind: 'done', trade: o.trade };
+      return o.sale !== undefined ? { kind: 'done', trade: o.trade, sale: o.sale } : { kind: 'done', trade: o.trade };
     case 'unavailable':
       return { kind: 'unavailable' };
     case 'network':
       return { kind: 'unconfirmed' };
     case 'refused':
       if (o.reason === 'market_closed') {
-        return { kind: 'closed', opensLabel: marketOpensLabel(o.nextOpenAt ?? null, event.zone) };
+        const opensLabel = marketOpensLabel(o.nextOpenAt ?? null, event.zone);
+        return o.nextOpenAt ? { kind: 'closed', opensLabel, nextOpenAt: o.nextOpenAt } : { kind: 'closed', opensLabel };
       }
       return {
         kind: 'refused',

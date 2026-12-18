@@ -23,6 +23,11 @@ export interface HistoryItem {
   timeLabel: string | null;
 }
 
+/** At one instant a buy lists before a sale, and both before anything else (a draft pick). */
+function tieRank(action: string): number {
+  return action === 'buy' ? 0 : action === 'sell' ? 1 : 2;
+}
+
 export function historyItems(activity: LedgerActivityRow[], userId: string, filter: HistoryFilter, zone: string): HistoryItem[] {
   return activity
     .filter((a) => a.user_id === userId)
@@ -43,8 +48,10 @@ export function historyItems(activity: LedgerActivityRow[], userId: string, filt
       occurredAt: a.occurred_at,
       timeLabel: formatLocalTime(a.occurred_at, zone, { weekday: true }),
     }))
-    .sort((x, y) => (y.occurredAt < x.occurredAt ? -1 : y.occurredAt > x.occurredAt ? 1 : 0));
+    // Newest first. A swap writes its sale and its buy at one instant: the tie keeps the buy above the sale (the plan's step 10), whichever order the rows arrive in.
+    .sort((x, y) => (y.occurredAt < x.occurredAt ? -1 : y.occurredAt > x.occurredAt ? 1 : tieRank(x.action) - tieRank(y.action)));
 }
+
 
 export interface HistoryPage<T> {
   items: T[];

@@ -9,14 +9,18 @@ import { functionOk, readFunctionRefusal } from '../functionRefusal';
  * (it is not a failed trade). A transport failure is 'network', never 'ok'.
  */
 export type RecordTradeOutcome =
-  | { kind: 'ok'; trade: unknown }
-  | { kind: 'refused'; reason: string; marketReason?: string; nextOpenAt?: string | null; tier?: { price: number | null; openSlots: SlotShape[] } }
+  /** `sale`: only a swap's reply has one (the sold half; `trade` is the buy). Kept as the server sent it: readTradeFill decides whether it is usable. */
+  | { kind: 'ok'; trade: unknown; sale?: unknown }
+  /** `symbol`: the stock a no_price refusal is about (a swap has two, and the line must name the right one). */
+  | { kind: 'refused'; reason: string; symbol?: string; marketReason?: string; nextOpenAt?: string | null; tier?: { price: number | null; openSlots: SlotShape[] } }
   | { kind: 'unavailable' }
   | { kind: 'network' };
 
 interface RecordTradeBody {
   ok?: unknown;
   trade?: unknown;
+  sale?: unknown;
+  symbol?: unknown;
   reason?: unknown;
   market_reason?: unknown;
   next_open_at?: unknown;
@@ -34,6 +38,8 @@ function refusedFrom(body: RecordTradeBody, reason: string): RecordTradeOutcome 
   // 'unhandled' is a server fault: the trade may or may not have been written.
   if (reason === 'unhandled') return { kind: 'network' };
   const out: RecordTradeOutcome = { kind: 'refused', reason };
+  // Only no_price names a stock worth keeping: either half of a swap can be the one with no price.
+  if (reason === 'no_price' && typeof body.symbol === 'string' && body.symbol) out.symbol = body.symbol;
   if (typeof body.market_reason === 'string') out.marketReason = body.market_reason;
   if ('next_open_at' in body) out.nextOpenAt = typeof body.next_open_at === 'string' ? body.next_open_at : null;
   return out;
@@ -54,7 +60,7 @@ export async function readRecordTradeOutcome(result: { data: unknown; error: unk
 
   if (functionOk(r)) {
     const body = r.body as RecordTradeBody;
-    if (body.ok === true) return { kind: 'ok', trade: body.trade };
+    if (body.ok === true) return 'sale' in body && body.sale !== undefined ? { kind: 'ok', trade: body.trade, sale: body.sale } : { kind: 'ok', trade: body.trade };
     return { kind: 'refused', reason: 'unhandled' };
   }
 

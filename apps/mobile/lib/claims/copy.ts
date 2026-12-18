@@ -10,6 +10,8 @@
  * have messages for claims that didnt go through"): there is no lost, failed or void line here, and none may be added.
  */
 
+import { keepSentences } from '../game/keepDots';
+
 export const CLAIM_COPY = {
   // The switch and the lists.
   claim: 'Claim',
@@ -61,3 +63,8 @@ export const CLAIM_COPY = {
 
 /** The claims app has no pending words: every string above is Giorgio's, or the Planner's settled reading of his rulings. Kept so a new unapproved word has one place to go. */
 export const CLAIM_COPY_PENDING = {} as const;
+
+/** "Claims are being processed. Try again in a minute." breaks between its sentences, never inside (sell-to-buy BUILD 8). Every other line is returned as it came. */
+export function keepClaimsProcessing(text: string): string {
+  return text === CLAIM_COPY.claimsProcessing ? keepSentences(text) : text;
+}
