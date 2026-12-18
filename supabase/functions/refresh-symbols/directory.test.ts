@@ -74,3 +74,26 @@ Deno.test('success returns both bodies', async () => {
   const r = await fetchSymbolDirectories((u) => ok(String(u).includes('nasdaqlisted') ? 'N' : 'O'));
   assertEquals(r, { ok: true, nasdaq: 'N', other: 'O' });
 });
+
+// Headers arrive, then the BODY stalls (Copilot, #753): the same signal must bound
+// res.text(), so a stalled body is a 504 too, never a hang or an empty list. Real
+// fetch errors the body stream with the signal's reason; this stream does the same.
+function stalledBodyFetch(_input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  const signal = init?.signal;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('Symbol|Security Name\n'));
+      signal?.addEventListener('abort', () => controller.error(signal.reason));
+    },
+  });
+  return Promise.resolve(new Response(body));
+}
+
+Deno.test('a body that stalls after the headers fails with 504 once the timeout fires', async () => {
+  const r = await fetchSymbolDirectories(stalledBodyFetch, 20);
+  assertEquals(r.ok, false);
+  if (!r.ok) {
+    assertEquals(r.status, 504);
+    assert(r.error.includes('timed out'), r.error);
+  }
+});
