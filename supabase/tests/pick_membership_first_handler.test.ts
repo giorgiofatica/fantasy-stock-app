@@ -38,6 +38,11 @@ interface Clock {
 class Fake {
   draftStatus = 'not_started';
   members: string[] = ['u1', 'u2'];
+  /** seat flags by user id (a left-a-finished-league seat, a deleted account's seat) */
+  seat: Record<string, { hidden_at?: string | null; deleted_at?: string | null }> = {};
+  /** a stored order that is NOT a permutation of the members (stale after a departure) */
+  order: string[] | null = null;
+  leagueExists = true;
   picks: Record<string, unknown>[] = [];
   clock: Clock | 'error' = clockAt(DEADLINE);
   alpacaCalls = 0;
@@ -93,16 +98,22 @@ function install(fake: Fake): () => void {
       return new Response(JSON.stringify({ message: 'writes are not expected here' }), { status: 400, headers: JSON_HEADERS });
     }
     const rows: Record<string, unknown[]> = {
-      leagues: [{
+      leagues: fake.leagueExists ? [{
         id: LEAGUE, name: 'L', commissioner_id: 'u1', num_rounds: 6, draft_status: fake.draftStatus,
         stake_mode: null, budget_amount: null, notional_per_slot: null, allow_undraftable: false,
         league_type: 'season', num_weeks: null, duration_days: null, playoff_teams: null,
-      }],
-      league_members: fake.members.map((user_id) => ({ user_id })),
-      league_draft_order: fake.members.map((user_id, i) => ({ position: i + 1, user_id })),
+      }] : [],
+      league_members: fake.leagueExists
+        ? fake.members.map((user_id) => ({ user_id, hidden_at: fake.seat[user_id]?.hidden_at ?? null, deleted_at: fake.seat[user_id]?.deleted_at ?? null }))
+        : [],
+      league_draft_order: (fake.order ?? fake.members).map((user_id, i) => ({ position: i + 1, user_id })),
       drafts: fake.picks,
     };
-    const body = rows[table] ?? [];
+    // Honour PostgREST `col=eq.value` filters (the caller's own seat read filters on user_id).
+    let body = rows[table] ?? [];
+    for (const [k, v] of url.searchParams) {
+      if (v.startsWith('eq.') && k !== 'league_id') body = body.filter((r) => String((r as Record<string, unknown>)[k]) === v.slice(3));
+    }
     if (accept.includes('vnd.pgrst.object')) return ok(body[0] ?? null);
     return ok(body);
   }) as typeof fetch;
@@ -222,6 +233,42 @@ Deno.test('in progress: non-member -> 403 not_a_member; member bot target not a 
   b.draftStatus = 'in_progress';
   const r = await pick(b, { for_user_id: BOT });
   assertEquals([r.status, r.json], [403, { ok: false, reason: 'target_not_member' }]);
+});
+
+// ---- Copilot on #755 -----------------------------------------------------------------------------
+Deno.test('non-member, completed league with a STALE stored order -> 403 not_a_member, never draft_order_invalid', async () => {
+  const fake = new Fake();
+  fake.draftStatus = 'completed';
+  fake.members = ['u2', 'u3'];
+  fake.order = ['u2', 'u3', 'u4']; // u4 left after the draft: not a permutation of the members
+  const r = await pick(fake, { action: 'finalize' });
+  assertEquals([r.status, r.json], [403, NOT_A_MEMBER]);
+});
+
+Deno.test('non-member, no such league -> 403 not_a_member (existence is not revealed either)', async () => {
+  const fake = new Fake();
+  fake.leagueExists = false;
+  const r = await pick(fake);
+  assertEquals([r.status, r.json], [403, NOT_A_MEMBER]);
+});
+
+Deno.test('a deleted or hidden seat is not an active member: 403 not_a_member, nothing written', async () => {
+  for (const flag of [{ deleted_at: '2026-12-01T00:00:00Z' }, { hidden_at: '2026-12-01T00:00:00Z' }]) {
+    const fake = new Fake();
+    fake.draftStatus = 'in_progress';
+    fake.seat = { u1: flag };
+    const r = await pick(fake);
+    assertEquals([r.status, r.json], [403, NOT_A_MEMBER], JSON.stringify(flag));
+    assertEquals(fake.writes, []);
+  }
+});
+
+Deno.test('an ACTIVE member still sees a stale stored order as draft_order_invalid (unchanged)', async () => {
+  const fake = new Fake();
+  fake.draftStatus = 'in_progress';
+  fake.order = ['u1', 'u2', 'u4'];
+  const r = await pick(fake);
+  assertEquals([r.status, r.json], [500, { ok: false, reason: 'draft_order_invalid' }]);
 });
 
 Deno.test('restore env', () => {
