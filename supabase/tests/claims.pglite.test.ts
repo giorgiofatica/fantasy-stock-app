@@ -255,7 +255,11 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
           for (const p of privs) {
             if ((await one(`select has_table_privilege($1, $2, $3) h`, [role, `public.${tbl}`, p])).h) held.push(p);
           }
-          const want = role === 'authenticated' && (tbl === 'claims' || tbl === 'waiver_order') ? ['SELECT'] : [];
+          // service_role reads claims since 20261228000000: draft-order-notify words the claim_won push
+          // from the claim row (notify_service_reads.pglite.test.ts guards every table it reads).
+          const reads = (role === 'authenticated' && (tbl === 'claims' || tbl === 'waiver_order'))
+            || (role === 'service_role' && tbl === 'claims');
+          const want = reads ? ['SELECT'] : [];
           assertEquals(held, want, `${role} on ${tbl}`);
         }
       }
