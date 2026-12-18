@@ -232,9 +232,10 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   Now tap "Delete" on the open row. Right: the row slides out, the rows below close up and
   renumber at once, and nothing asks you to confirm. On Available that stock has its "+" back.
   *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "it works, i clicked delete and it is gone. claims only shows 2 now". **Not read back:** the red block growing with the row, the trash mark and "Delete" sitting together, a short swipe springing shut versus a long one settling open, the first row closing when another is swiped, the renumbering, and the "+" coming back on Available. Which claim he deleted was not said. Two claims are now pending, so Friday's fills (steps 34 and 35) are two, not three. The delete is a server effect and was not queried. Ticked on the Orchestrator's ask on the delete working.)*
-- [ ] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
+- [x] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
   the screen, and let go. Right: it is deleted on release. Then place one more claim (step 25)
   so two are pending.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "full swipe deleted it, placed another claim, claims shows 2". He did not name the deleted claim or the new one. Two claims are pending for Fri 6:30 AM PT (steps 34 and 35). The delete and the new claim are server effects and were not queried.)*
 - [ ] **Step 33. VoiceOver on a claim.** Turn VoiceOver on (Settings › Accessibility ›
   VoiceOver). Touch a claim row and swipe up or down with one finger. Right: the actions
   "Delete", and "Move up" or "Move down", are read out. Turn VoiceOver off.
