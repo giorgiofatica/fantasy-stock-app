@@ -3056,6 +3056,9 @@ building anything, and don't reopen a rule without him.
       claim does not wait through the morning. It tries for today's price inside the 10
       minutes the league is held, then fills at the last known price (option B of the
       three shown to him). He was told this reading and can overrule it.
+      *(Replaced 2026-12-18 by his own words: the claim keeps waiting and fills the minute
+      a price appears. See "The same holds at the regular 9:30 open", above. Filling at the
+      last known price was never built.)*
     - **Ordering, and two claims on one sale: his answer the same day** (asked whether two
       of his claims may sell the same stock, a first choice and a fallback; his words in
       full: "Yeah, so if I have multiple claims going, I should get to reorder them to
