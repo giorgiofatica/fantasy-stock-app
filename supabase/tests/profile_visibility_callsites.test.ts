@@ -51,9 +51,11 @@ Deno.test('no client reads another player\'s user_profiles row directly', () => 
       assert(ownRow, `${f}: a user_profiles access that is not provably the caller's own row:\n${chain.split(';')[0]}`);
     }
   }
-  // Five today (Profile.jsx x3, Login.jsx, SessionProvider.tsx). notifications.ts had two more (the legacy expo_push_token writes) until
-  // F8's column was dropped and they were removed: it is no longer allowlisted, so a user_profiles access there fails above.
-  assert(found.length >= 5, 'guard found fewer self-row accesses than exist -- has the scan broken?');
+  // Four today (Profile.jsx x2, Login.jsx, SessionProvider.tsx). Profile.jsx had a third (the avatar write) until the web avatar
+  // picker was removed (avatars are crests; the server refuses a changed avatar). notifications.ts had two more (the legacy
+  // expo_push_token writes) until F8's column was dropped and they were removed: it is no longer allowlisted, so a
+  // user_profiles access there fails above.
+  assert(found.length >= 4, 'guard found fewer self-row accesses than exist -- has the scan broken?');
 });
 
 Deno.test('every Realtime subscription on user_profiles is filtered to one id', () => {
