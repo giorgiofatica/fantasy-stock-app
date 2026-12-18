@@ -2,30 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "e489a409f8be35c94f5172bddda2a2b5e699118e",
-    "commitShort": "e489a409",
+    "commit": "184c836c238f28386830c08eb25618448fef9e06",
+    "commitShort": "184c836c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/db-snapshot-2026-12-18",
+    "branch": "fix/pick-membership-first",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      },
-      {
-        "code": "M",
-        "path": "scripts/arch-index-claims.mjs"
+        "path": "supabase/functions/validate-and-record-pick/index.ts"
       }
     ],
-    "timestamp": "2026-12-18T05:48:16Z",
-    "sourceHash": "sha256:c5f3e07dbcb054164d3879c2610c2b499f3875d5a722c4e32c737f0136d17798",
+    "timestamp": "2026-12-18T06:47:05Z",
+    "sourceHash": "sha256:84ca8b66797e77dd8f9a620c3d931c510c257673b3ba9a924e83fb1dc9731d69",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 0,
+    "ageHours": 1,
     "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
@@ -1702,7 +1698,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 401
+        "lines": 402
       },
       "db": null,
       "declared": null,
@@ -21591,7 +21587,7 @@
         "is_draftable, last_price"
       ],
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:343"
+        "supabase/functions/validate-and-record-pick/index.ts:344"
       ]
     },
     {
@@ -34687,7 +34683,7 @@
           "edge": "e.fn.validate-and-record-pick->tbl.drafts#insert",
           "detail": "Legality (turn, uniqueness, draftable universe, slot category/price bracket, stake budget) decided by the shared pure module; a 23505 on pick_number is a lost race and the client refetches.",
           "files": [
-            "supabase/functions/validate-and-record-pick/index.ts:323"
+            "supabase/functions/validate-and-record-pick/index.ts:324"
           ]
         },
         {
@@ -37158,7 +37154,7 @@
       "supabase/functions/symbols-search/index.ts:180 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:191 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:202 -> symbols.select",
-      "supabase/functions/validate-and-record-pick/index.ts:343 -> symbols.select",
+      "supabase/functions/validate-and-record-pick/index.ts:344 -> symbols.select",
       "supabase/functions/validate-and-record-pick/index.ts:6 -> drafts.insert"
     ],
     "wrappers": [

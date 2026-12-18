@@ -207,18 +207,19 @@ Deno.serve(async (req: Request) => {
     if (!loaded.ok) return json({ ok: false, reason: loaded.reason }, loaded.status);
     const ctx = loaded.ctx;
     const league = ctx.league;
+    // Membership FIRST: a non-member must not learn a league's draft state
+    // (draft_not_in_progress) for an arbitrary league id.
+    const memberIds = ctx.memberIds;
+    if (!memberIds.includes(user.id)) return json({ ok: false, reason: 'not_a_member' }, 403);
     if (league.draft_status !== 'in_progress') {
       // A late auto_pick for the pick that FINISHED the draft is not an error:
       // report it as recorded (idempotent) rather than "not in progress".
       if (action === 'auto_pick' && requestedPickNumber >= 1 && requestedPickNumber <= ctx.picks.length) {
-        if (!ctx.memberIds.includes(user.id)) return json({ ok: false, reason: 'not_a_member' }, 403);
         return json({ ok: true, already_recorded: true, pick_number: requestedPickNumber });
       }
       return json({ ok: false, reason: 'draft_not_in_progress' }); // 200: game-flow refusal
     }
 
-    const memberIds = ctx.memberIds;
-    if (!memberIds.includes(user.id)) return json({ ok: false, reason: 'not_a_member' }, 403);
     if (!memberIds.includes(targetId)) return json({ ok: false, reason: 'target_not_member' }, 403);
 
     const order = ctx.order;
