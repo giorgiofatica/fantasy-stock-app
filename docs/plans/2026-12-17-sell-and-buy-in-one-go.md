@@ -2,7 +2,7 @@
 
 Status: Approved (the rule, the screens and their words are Giorgio's, 2026-12-17). The server is
 merged (#742); the app is not started.
-[Recorder 2026-12-17: the migration `20261227000000_record_swap.sql` is applied and `record-trade` is deployed with the swap (version 26, byte-verified; the Orchestrator's account); no real swap yet. The app screens are being built by a worker, nothing merged, no build has them. Open as #745 (head `b6a34f9c`, 2026-12-17), not merged.]
+[Recorder 2026-12-17: the migration `20261227000000_record_swap.sql` is applied and `record-trade` is deployed with the swap (version 26, byte-verified; the Orchestrator's account); no real swap yet. The app screens are being built by a worker, nothing merged, no build has them. The app screens are merged as #745 (`207ae59f`, 2026-12-18 00:38:49Z), in no build, not checked on a phone.]
 Planner session: "Planner" (Fable 5.2), read against `main` `00f62838`; the app part against `c6414cdc`.
 
 ## Goal
