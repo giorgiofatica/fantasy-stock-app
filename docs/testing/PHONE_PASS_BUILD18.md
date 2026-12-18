@@ -216,10 +216,11 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
 - [x] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
   *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no screenshot: "i see the waiver order sheet with my name bold". He did not read back the managers' numbering, and he did not say the sheet's title or that he closed it. Ticked on the Orchestrator's ask with those parts unchecked.)*
-- [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
+- [x] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
   Then drag a row by the grip at its right edge. Right: a row lifts only after a short hold (or
   at once from the grip); the numbers follow the new order; leave Stocks and come back and the
   order is as you left it.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "reordered, numbers follow and order stays after leaving". He did not say separately that a row lifts only after a short hold, or at once from the grip. The claim order changed, so Friday's fills (steps 34 and 35) follow the new order. The saved order is a server effect and was not queried, so the "order stays" part rests on his word.)*
 - [ ] **Step 30. Scrolling never opens a row.** Scroll the list up and down several times,
   slowly, quickly and a little on the diagonal. Right: no red block appears and no row lifts.
   Wrong: either happens even once (say roughly how you were scrolling).
