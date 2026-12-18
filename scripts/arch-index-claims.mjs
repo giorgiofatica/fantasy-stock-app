@@ -52,21 +52,30 @@ export function scanClaims(file, text) {
   return out;
 }
 
-/** DROP INDEX / DROP CONSTRAINT names with positions, so a later drop retires an earlier claim. */
+/**
+ * DROP INDEX / DROP CONSTRAINT names with positions, so a later drop retires an earlier claim.
+ * Index names are schema-wide; constraint names are per TABLE, so a constraint drop records the
+ * ALTER TABLE it belongs to and only retires a claim on that table.
+ */
 export function scanDrops(file, text) {
   const out = [];
   for (const m of text.matchAll(new RegExp(`drop\\s+index\\s+(?:concurrently\\s+)?(?:if\\s+exists\\s+)?(?:public\\.)?${IDENT}`, 'gi')))
-    out.push({ name: m[1].toLowerCase(), file, line: lineOf(text, m.index) });
-  for (const m of text.matchAll(new RegExp(`drop\\s+constraint\\s+(?:if\\s+exists\\s+)?${IDENT}`, 'gi')))
-    out.push({ name: m[1].toLowerCase(), file, line: lineOf(text, m.index) });
+    out.push({ kind: 'index', name: m[1].toLowerCase(), table: null, file, line: lineOf(text, m.index) });
+  for (const m of text.matchAll(new RegExp(`alter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?(?:public\\.)?${IDENT}[^;]*?\\bdrop\\s+constraint\\s+(?:if\\s+exists\\s+)?${IDENT}`, 'gi')))
+    out.push({ kind: 'constraint', name: m[2].toLowerCase(), table: m[1].toLowerCase(), file, line: lineOf(text, m.index) });
   return out;
 }
 
 const pos = (a, b) => (a.file !== b.file ? (a.file < b.file ? -1 : 1) : a.line - b.line);
 
-/** Drop claims whose named index/constraint a LATER statement drops. ON CONFLICT claims always stay. */
+/**
+ * Drop claims whose named index/constraint a LATER statement drops: an index claim by DROP INDEX,
+ * a constraint claim by DROP CONSTRAINT on the SAME table. ON CONFLICT claims always stay.
+ */
 export function liveClaims(claims, drops) {
-  return claims.filter((c) => !c.name || !drops.some((d) => d.name === c.name && pos(d, c) > 0));
+  const retires = (d, c) => d.name === c.name && pos(d, c) > 0 &&
+    (c.kind === 'create_unique_index' ? d.kind === 'index' : d.kind === 'constraint' && d.table === c.table);
+  return claims.filter((c) => !c.name || !drops.some((d) => retires(d, c)));
 }
 
 /**
@@ -129,6 +138,12 @@ export function gradeClaims(claims, snapTables) {
     // differently-defined index). A non-partial match on the columns satisfies any claim. A partial
     // index only serves a claim whose WHERE implies its predicate, which we do not compare: a partial
     // claim met only by partial indexes is NOT EXAMINED; a plain claim can never use one, so drift.
+    // A PARTIAL index DECLARATION is about its predicate too (which rows it constrains): no index on
+    // the columns is drift, but any match, full or partial, leaves the predicate unverified.
+    if (c.kind !== 'on_conflict' && c.partial && sameCols.length) {
+      unexamined.push({ table: c.table, claim: label, reason: `declared as a partial unique index; ${sameCols.map((i) => i.name).join(', ')} covers the columns but its WHERE predicate is not compared` });
+      continue;
+    }
     if (sameCols.some((i) => !i.partial)) { checked++; continue; }
     if (c.partial && sameCols.length) {
       unexamined.push({ table: c.table, claim: label, reason: `only a partial unique index matches (${sameCols.map((i) => i.name).join(', ')}); WHERE predicates are not compared` });

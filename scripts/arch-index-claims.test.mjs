@@ -137,3 +137,31 @@ test('fingerprint changes when an onConflict column list changes on the same .fr
     "await sb.from('week_snapshots').upsert(rows, { onConflict: 'league_id,user_id,week_number' });");
   assert.notDeepEqual(claimFingerprint(claim, []), claimFingerprint(other, []));
 });
+
+// ---- Copilot review 2 on #749 ----
+test('a DROP CONSTRAINT on another table does not retire a same-named constraint claim', () => {
+  const add = scanClaims('supabase/migrations/6.sql', 'alter table public.week_snapshots add constraint uq unique (league_id, user_id, week_number, symbol);');
+  const otherDrop = scanDrops('supabase/migrations/7.sql', 'alter table public.trades drop constraint if exists uq;');
+  assert.equal(liveClaims(add, otherDrop).length, 1);
+  const sameDrop = scanDrops('supabase/migrations/7.sql', 'alter table public.week_snapshots drop constraint if exists uq;');
+  assert.equal(liveClaims(add, sameDrop).length, 0);
+  // an index drop never retires a constraint claim, nor a constraint drop an index claim
+  const idxClaim = scanClaims('supabase/migrations/6.sql', 'create unique index uq on public.week_snapshots (league_id, user_id, week_number, symbol);');
+  assert.equal(liveClaims(idxClaim, sameDrop).length, 1);
+  assert.equal(liveClaims(add, scanDrops('supabase/migrations/7.sql', 'drop index if exists uq;')).length, 1);
+});
+
+test('a PARTIAL CREATE UNIQUE INDEX declaration is not verified by a full index on the same columns', () => {
+  const sql = scanClaims('supabase/migrations/8.sql',
+    "create unique index claims_one on public.week_snapshots (league_id, user_id, week_number, symbol) where status = 'pending';");
+  const r = graded([idx({ name: 'other' })], [], sql);
+  assert.equal(r.rows.length, 0); assert.equal(r.checked, 0);
+  assert.match(r.unexamined[0].reason, /predicate/);
+  assert.equal(graded([], [], sql).rows.length, 1, 'no index at all on those columns is still drift');
+});
+
+test('generator: supabase/migrations/deferred/ is not scanned for claims (held from db push)', () => {
+  const src = readFileSync(join(REPO, 'scripts/gen-architecture.mjs'), 'utf8');
+  const block = src.slice(src.indexOf('const claimFiles'), src.indexOf('const allClaims'));
+  assert.match(block, /migrations\/deferred\//);
+});

@@ -1022,7 +1022,9 @@ function build() {
   // --- unique-index claims vs the snapshot (STATUS item 38) ---
   // Scope rule: only tables whose snapshot entry carries index data are graded. Everything
   // else is counted and reported as NOT EXAMINED, never as clean.
-  const claimFiles = [...walk(join(ROOT, 'supabase/migrations'), ['.sql']), ...fnFiles, ...clientFiles].filter((f) => !/\.test\.|__tests__/.test(f)).sort();
+  // supabase/migrations/deferred/ is held from `db push` by design, so its declarations are not prod claims yet.
+  const claimFiles = [...walk(join(ROOT, 'supabase/migrations'), ['.sql']), ...fnFiles, ...clientFiles]
+    .filter((f) => !/\.test\.|__tests__/.test(f) && !rel(f).startsWith('supabase/migrations/deferred/')).sort();
   const allClaims = [];
   const allDrops = [];
   for (const f of claimFiles) {
