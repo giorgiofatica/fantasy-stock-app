@@ -115,7 +115,12 @@ Deno.test("Home's Standings rows stack (name over the numbers) at large text, so
   assertEquals(EXCERPT_STACK_SCALE, 1.5);
   assertEquals([excerptStacks(1), excerptStacks(1.35), excerptStacks(1.5), excerptStacks(2.35)], [false, false, true, true]);
   assert(src.includes('const stacked = excerpt && excerptStacks(fontScale);'));
-  assert(src.includes('<Text variant="body" numberOfLines={2} style={yourNameStyle(isYou)} color={seatInk}>{name}</Text>')); // color: the deleted seat's secondary ink (account deletion W4)
+  // Scoped to Home's stacked branch: the same unscoped string also occurs in League's one-line row,
+  // so a file-wide includes() would keep passing after this branch changed (Copilot, #751).
+  const i = src.indexOf("Home's excerpt at large text");
+  assert(i >= 0, 'Home stacked branch marker missing');
+  const homeStacked = src.slice(i, src.indexOf('</View>', i));
+  assert(homeStacked.includes('<Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ORDER_NAME_CAP} style={yourNameStyle(isYou)} color={seatInk}>{keepName(name)}</Text>')); // color: the deleted seat's secondary ink (account deletion W4); keepName + cap: STATUS item 57
 });
 
 // ── Pass-2 DL items (2026-10-13) ───────────────────────────────────────────────
