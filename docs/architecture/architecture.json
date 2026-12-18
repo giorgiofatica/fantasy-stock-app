@@ -2,290 +2,125 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4c9ae988a51e37259a480b952b2f836c82a3f1df",
-    "commitShort": "4c9ae988",
+    "commit": "e489a409f8be35c94f5172bddda2a2b5e699118e",
+    "commitShort": "e489a409",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/snapshot-indexes",
+    "branch": "docs/db-snapshot-2026-12-18",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "scripts/arch-index-claims.mjs"
+        "path": "docs/architecture/db-snapshot.json"
       },
       {
         "code": "M",
-        "path": "scripts/gen-architecture.mjs"
+        "path": "scripts/arch-index-claims.mjs"
       }
     ],
-    "timestamp": "2026-12-18T05:36:41Z",
-    "sourceHash": "sha256:821aba0abf5bbaabbf133879bc2651ffd0c4f5e5448fb1738e0f6b9c85706f9e",
+    "timestamp": "2026-12-18T05:48:16Z",
+    "sourceHash": "sha256:c5f3e07dbcb054164d3879c2610c2b499f3875d5a722c4e32c737f0136d17798",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 200.4,
-    "ageDays": 8.4,
+    "capturedAt": "2026-12-18T05:47:05Z",
+    "ageHours": 0,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
+    "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
-      "functions": 205,
+      "functions": 206,
       "tables": 57,
       "cronJobs": 22
     }
   },
   "indexCoverage": {
-    "captured": false,
-    "tablesWithIndexData": 0,
+    "captured": true,
+    "tablesWithIndexData": 57,
     "tablesInSnapshot": 57,
     "claims": 48,
-    "checked": 0,
-    "unexamined": 48,
-    "verdict": "not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints)",
+    "checked": 33,
+    "unexamined": 15,
+    "verdict": "examined 33 of 48 claims",
     "unexaminedClaims": [
-      {
-        "table": "push_tokens",
-        "claim": "ON CONFLICT (user_id) on push_tokens",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "user_profiles",
-        "claim": "ON CONFLICT (id) on user_profiles",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "auto_pick_price_failures",
-        "claim": "ON CONFLICT (league_id,symbol) on auto_pick_price_failures",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "cron_job_status",
-        "claim": "ON CONFLICT (job_name,run_date) on cron_job_status",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "symbols",
-        "claim": "ON CONFLICT (symbol) on symbols",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "week_snapshots",
-        "claim": "ON CONFLICT (league_id,user_id,week_number,symbol) on week_snapshots",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
       {
         "table": "user_profiles",
         "claim": "CREATE UNIQUE INDEX user_profiles_username_unique (LOWER(username) on user_profiles",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_standings",
-        "claim": "ON CONFLICT (league_id, user_id) on league_standings",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "expression or ordered column list; only plain column lists are compared"
       },
       {
         "table": "drafts",
         "claim": "CREATE UNIQUE INDEX drafts_league_pick_unique_idx (league_id, pick_number) on drafts",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_seasons",
-        "claim": "ON CONFLICT (league_id, season_number) on league_seasons",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "rate_limit_counters",
-        "claim": "ON CONFLICT (bucket, subject, window_start) on rate_limit_counters",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "categories",
-        "claim": "ON CONFLICT (slug) on categories",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "category_rules",
-        "claim": "ON CONFLICT (gics_industry) on category_rules",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "symbol_category_overrides",
-        "claim": "ON CONFLICT (symbol, category_id) on symbol_category_overrides",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "app_config",
-        "claim": "ON CONFLICT (id) on app_config",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "market_calendar_coverage",
-        "claim": "ON CONFLICT (id) on market_calendar_coverage",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; drafts_league_pick_unique, drafts_league_pick_unique_idx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "trades",
         "claim": "CREATE UNIQUE INDEX trades_funded_by_trade_id_unique (funded_by_trade_id) on trades",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; trades_funded_by_trade_id_unique covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "matchups",
         "claim": "CREATE UNIQUE INDEX matchups_bracket_address (league_id, playoff_round_number, bracket_position) on matchups",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_draft_order_meta",
-        "claim": "ON CONFLICT (league_id) on league_draft_order_meta",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; matchups_bracket_address covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "ON CONFLICT (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "only a partial unique index matches (league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx); WHERE predicates are not compared"
       },
       {
         "table": "league_notifications",
         "claim": "CREATE UNIQUE INDEX league_notifications_draft_order_set_uidx (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_roster_reconfirm",
-        "claim": "ON CONFLICT (league_id) on league_roster_reconfirm",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "draft_postponements",
-        "claim": "ON CONFLICT (league_id) on draft_postponements",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "draft_start_watch",
-        "claim": "ON CONFLICT (league_id) on draft_start_watch",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "CREATE UNIQUE INDEX league_notifications_draft_time_set_pending_uidx (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "ON CONFLICT (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "only a partial unique index matches (league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx); WHERE predicates are not compared"
       },
       {
         "table": "leagues",
         "claim": "CREATE UNIQUE INDEX leagues_one_successor_uidx (previous_league_id) on leagues",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; leagues_one_successor_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "CREATE UNIQUE INDEX league_notifications_renewal_invite_uidx (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "CREATE UNIQUE INDEX league_notifications_renewal_removed_uidx (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_notifications",
         "claim": "CREATE UNIQUE INDEX league_notifications_season_set_uidx (league_id, user_id) on league_notifications",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_members",
-        "claim": "ON CONFLICT (league_id, user_id) on league_members",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "draft_stalls",
-        "claim": "ON CONFLICT (league_id, pick_number) on draft_stalls",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "invite_preview_limits",
-        "claim": "ON CONFLICT (subject, window_start) on invite_preview_limits",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "account_deletions",
-        "claim": "ON CONFLICT (user_id) on account_deletions",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "takeover_guess_limits",
-        "claim": "ON CONFLICT (subject, window_start) on takeover_guess_limits",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; league_notifications_draft_order_set_uidx, league_notifications_draft_time_set_pending_uidx, league_notifications_renewal_invite_uidx, league_notifications_renewal_removed_uidx, league_notifications_season_set_uidx covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "league_invites",
         "claim": "CREATE UNIQUE INDEX league_invites_one_pending_takeover (league_id, lower(seat_user_id) on league_invites",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "draft_turn_leases",
-        "claim": "ON CONFLICT (league_id, pick_number) on draft_turn_leases",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "waiver_order_meta",
-        "claim": "ON CONFLICT (league_id) on waiver_order_meta",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "expression or ordered column list; only plain column lists are compared"
       },
       {
         "table": "claims",
         "claim": "CREATE UNIQUE INDEX claims_one_pending_per_stock (league_id, user_id, symbol) on claims",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; claims_one_pending_per_stock covers the columns but its WHERE predicate is not compared"
       },
       {
         "table": "claims",
         "claim": "CREATE UNIQUE INDEX claims_pending_slot_key (league_id, user_id, pending_slot) on claims",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "claims",
-        "claim": "ADD CONSTRAINT claims_pending_order_key UNIQUE (league_id, user_id, claim_order) on claims",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "crests",
-        "claim": "ON CONFLICT (id) on crests",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "crest_holdings",
-        "claim": "ON CONFLICT (user_id, crest_id) on crest_holdings",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_seat_takeovers",
-        "claim": "ON CONFLICT (league_id, user_id) on league_seat_takeovers",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "crest_league_runs",
-        "claim": "ON CONFLICT (league_id) on crest_league_runs",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "crest_backfill",
-        "claim": "ON CONFLICT (id) on crest_backfill",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "league_member_invites",
-        "claim": "ON CONFLICT (league_id, user_id) on league_member_invites",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
-      },
-      {
-        "table": "repair_log",
-        "claim": "ON CONFLICT (kind, league_id, trading_day) on repair_log",
-        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+        "reason": "declared as a partial unique index; claims_pending_slot_key covers the columns but its WHERE predicate is not compared"
       }
     ]
   },
@@ -10253,7 +10088,32 @@
     {
       "layer": "db",
       "facts": {},
-      "db": null,
+      "db": {
+        "securityDefiner": false,
+        "searchPath": "public, pg_temp",
+        "grants": [
+          {
+            "role": "postgres",
+            "privileges": [
+              "EXECUTE"
+            ]
+          },
+          {
+            "role": "service_role",
+            "privileges": [
+              "EXECUTE"
+            ]
+          }
+        ],
+        "grantsRaw": [
+          "postgres=X/postgres",
+          "service_role=X/postgres"
+        ],
+        "anonCallable": false,
+        "authenticatedCallable": false,
+        "owner": "postgres",
+        "volatility": "volatile"
+      },
       "declared": {
         "definedIn": [
           "supabase/migrations/20261227000000_record_swap.sql:67"
@@ -10261,20 +10121,12 @@
         "latestDefinition": "supabase/migrations/20261227000000_record_swap.sql",
         "redefinitions": 1
       },
-      "drift": [
-        {
-          "field": "existence",
-          "declared": "created by migration",
-          "live": "ABSENT from prod snapshot",
-          "severity": "high",
-          "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-        }
-      ],
+      "drift": [],
       "annotation": null,
-      "verified": false,
+      "verified": true,
       "id": "pg.record_swap",
-      "label": "record_swap()",
-      "sublabel": "not in snapshot",
+      "label": "record_swap(p_league_id uuid, p_user_id uuid, p_sell_symbol text, p_sell_quantity numeric, p_sell_price numeric, p_sell_total_value numeric, p_buy_symbol text, p_buy_quantity numeric, p_buy_price numeric, p_buy_total_value numeric, p_buy_slot_id uuid, p_seen_trade_ids uuid[], p_seen_draft_ids text[], p_rules jsonb, p_slots jsonb)",
+      "sublabel": "service_role",
       "kind": "pg-function",
       "source": {
         "path": "supabase/migrations/20261227000000_record_swap.sql",
@@ -12279,7 +12131,44 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "account_deletions_pkey",
+            "type": "primary key",
+            "columns": [
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "account_deletions_open_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "updated_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX account_deletions_open_idx ON public.account_deletions USING btree (updated_at) WHERE ((stage <> 'done'::text) OR (apple_revoke = ANY (ARRAY['required'::text, 'pending'::text])))"
+          },
+          {
+            "name": "account_deletions_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX account_deletions_pkey ON public.account_deletions USING btree (user_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12313,7 +12202,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "app_config_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "app_config_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX app_config_pkey ON public.app_config USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12347,7 +12261,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "auto_pick_price_failures_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, symbol)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "auto_pick_price_failures_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "symbol"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX auto_pick_price_failures_pkey ON public.auto_pick_price_failures USING btree (league_id, symbol)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12414,6 +12355,52 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "categories_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          },
+          {
+            "name": "categories_slug_key",
+            "type": "unique",
+            "columns": [
+              "slug"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (slug)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "categories_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (id)"
+          },
+          {
+            "name": "categories_slug_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "slug"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX categories_slug_key ON public.categories USING btree (slug)"
+          }
         ]
       },
       "declared": {
@@ -12459,6 +12446,64 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "category_rules_gics_industry_key",
+            "type": "unique",
+            "columns": [
+              "gics_industry"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (gics_industry)"
+          },
+          {
+            "name": "category_rules_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "category_rules_category_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "category_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX category_rules_category_idx ON public.category_rules USING btree (category_id)"
+          },
+          {
+            "name": "category_rules_gics_industry_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "gics_industry"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX category_rules_gics_industry_key ON public.category_rules USING btree (gics_industry)"
+          },
+          {
+            "name": "category_rules_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX category_rules_pkey ON public.category_rules USING btree (id)"
           }
         ]
       },
@@ -12506,6 +12551,111 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "claims_pending_order_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "user_id",
+              "claim_order"
+            ],
+            "deferrable": true,
+            "definition": "UNIQUE (league_id, user_id, claim_order) DEFERRABLE"
+          },
+          {
+            "name": "claims_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "claims_league_pending_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "run_date"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX claims_league_pending_idx ON public.claims USING btree (league_id, run_date) WHERE (status = 'pending'::text)"
+          },
+          {
+            "name": "claims_one_pending_per_stock",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "symbol"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX claims_one_pending_per_stock ON public.claims USING btree (league_id, user_id, symbol) WHERE (status = 'pending'::text)"
+          },
+          {
+            "name": "claims_pending_order_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "claim_order"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": false,
+            "definition": "CREATE UNIQUE INDEX claims_pending_order_key ON public.claims USING btree (league_id, user_id, claim_order)"
+          },
+          {
+            "name": "claims_pending_slot_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "pending_slot"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX claims_pending_slot_key ON public.claims USING btree (league_id, user_id, pending_slot) WHERE (status = 'pending'::text)"
+          },
+          {
+            "name": "claims_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX claims_pkey ON public.claims USING btree (id)"
+          },
+          {
+            "name": "claims_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id",
+              "league_id",
+              "placed_at"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX claims_user_idx ON public.claims USING btree (user_id, league_id, placed_at DESC)"
+          }
         ]
       },
       "declared": {
@@ -12533,7 +12683,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "claims_runs_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "run_date"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, run_date)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "claims_runs_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "run_date"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX claims_runs_pkey ON public.claims_runs USING btree (league_id, run_date)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12568,7 +12745,44 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "crest_award_requests_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "crest_award_requests_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX crest_award_requests_league_idx ON public.crest_award_requests USING btree (league_id)"
+          },
+          {
+            "name": "crest_award_requests_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX crest_award_requests_pkey ON public.crest_award_requests USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12602,7 +12816,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "crest_backfill_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "crest_backfill_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX crest_backfill_pkey ON public.crest_backfill USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12636,7 +12875,46 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "crest_holdings_pkey",
+            "type": "primary key",
+            "columns": [
+              "user_id",
+              "crest_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (user_id, crest_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "crest_holdings_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "user_id",
+              "crest_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX crest_holdings_pkey ON public.crest_holdings USING btree (user_id, crest_id)"
+          },
+          {
+            "name": "crest_holdings_unrevealed_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX crest_holdings_unrevealed_idx ON public.crest_holdings USING btree (user_id) WHERE (revealed_at IS NULL)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12670,7 +12948,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "crest_league_runs_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "crest_league_runs_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX crest_league_runs_pkey ON public.crest_league_runs USING btree (league_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12704,7 +13007,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "crests_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "crests_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX crests_pkey ON public.crests USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12749,6 +13077,54 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "cron_job_status_job_name_run_date_key",
+            "type": "unique",
+            "columns": [
+              "job_name",
+              "run_date"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (job_name, run_date)"
+          },
+          {
+            "name": "cron_job_status_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "cron_job_status_job_name_run_date_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "job_name",
+              "run_date"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX cron_job_status_job_name_run_date_key ON public.cron_job_status USING btree (job_name, run_date)"
+          },
+          {
+            "name": "cron_job_status_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX cron_job_status_pkey ON public.cron_job_status USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -12784,7 +13160,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "draft_postponements_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_postponements_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_postponements_pkey ON public.draft_postponements USING btree (league_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -12829,6 +13230,60 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "draft_queue_league_id_user_id_position_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "user_id",
+              "position"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, user_id, \"position\")"
+          },
+          {
+            "name": "draft_queue_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id",
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id, symbol)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_queue_league_id_user_id_position_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "position"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_queue_league_id_user_id_position_key ON public.draft_queue USING btree (league_id, user_id, \"position\")"
+          },
+          {
+            "name": "draft_queue_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "symbol"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_queue_pkey ON public.draft_queue USING btree (league_id, user_id, symbol)"
+          }
         ]
       },
       "declared": {
@@ -12865,6 +13320,44 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "draft_sessions_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_sessions_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_sessions_pkey ON public.draft_sessions USING btree (id)"
+          },
+          {
+            "name": "draft_sessions_unique",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_sessions_unique ON public.draft_sessions USING btree (league_id, user_id)"
           }
         ]
       },
@@ -12911,6 +13404,31 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "draft_settings_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_settings_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_settings_pkey ON public.draft_settings USING btree (id)"
           }
         ]
       },
@@ -12959,6 +13477,33 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "draft_stalls_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, pick_number)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_stalls_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_stalls_pkey ON public.draft_stalls USING btree (league_id, pick_number)"
+          }
         ]
       },
       "declared": {
@@ -12985,7 +13530,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "draft_start_watch_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_start_watch_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_start_watch_pkey ON public.draft_start_watch USING btree (league_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13019,7 +13589,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "draft_turn_leases_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, pick_number)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_turn_leases_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_turn_leases_pkey ON public.draft_turn_leases USING btree (league_id, pick_number)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13053,7 +13650,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "draft_turn_outages_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, pick_number)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "draft_turn_outages_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX draft_turn_outages_pkey ON public.draft_turn_outages USING btree (league_id, pick_number)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13099,6 +13723,116 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "drafts_league_pick_unique",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, pick_number)"
+          },
+          {
+            "name": "drafts_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "drafts_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX drafts_league_idx ON public.drafts USING btree (league_id)"
+          },
+          {
+            "name": "drafts_league_pick_unique",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX drafts_league_pick_unique ON public.drafts USING btree (league_id, pick_number)"
+          },
+          {
+            "name": "drafts_league_pick_unique_idx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "pick_number"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX drafts_league_pick_unique_idx ON public.drafts USING btree (league_id, pick_number) WHERE (created_at > '2026-01-08 00:00:00+00'::timestamp with time zone)"
+          },
+          {
+            "name": "drafts_league_recorded_at_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "recorded_at"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX drafts_league_recorded_at_idx ON public.drafts USING btree (league_id, recorded_at DESC)"
+          },
+          {
+            "name": "drafts_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX drafts_pkey ON public.drafts USING btree (id)"
+          },
+          {
+            "name": "drafts_slot_id_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "slot_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX drafts_slot_id_idx ON public.drafts USING btree (slot_id)"
+          },
+          {
+            "name": "drafts_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX drafts_user_idx ON public.drafts USING btree (user_id)"
+          }
         ]
       },
       "declared": {
@@ -13138,7 +13872,46 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "invite_preview_limits_pkey",
+            "type": "primary key",
+            "columns": [
+              "subject",
+              "window_start"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (subject, window_start)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "invite_preview_limits_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "subject",
+              "window_start"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX invite_preview_limits_pkey ON public.invite_preview_limits USING btree (subject, window_start)"
+          },
+          {
+            "name": "invite_preview_limits_window_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "window_start"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX invite_preview_limits_window_idx ON public.invite_preview_limits USING btree (window_start)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13183,6 +13956,56 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_draft_order_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "position"
+            ],
+            "deferrable": true,
+            "definition": "PRIMARY KEY (league_id, \"position\") DEFERRABLE INITIALLY DEFERRED"
+          },
+          {
+            "name": "league_draft_order_user_unique",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_draft_order_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "position"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": false,
+            "definition": "CREATE UNIQUE INDEX league_draft_order_pkey ON public.league_draft_order USING btree (league_id, \"position\")"
+          },
+          {
+            "name": "league_draft_order_user_unique",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_draft_order_user_unique ON public.league_draft_order USING btree (league_id, user_id)"
+          }
         ]
       },
       "declared": {
@@ -13219,6 +14042,31 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_draft_order_meta_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_draft_order_meta_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_draft_order_meta_pkey ON public.league_draft_order_meta USING btree (league_id)"
           }
         ]
       },
@@ -13287,6 +14135,66 @@
             "withCheck": "is_commissioner(league_id)",
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_draft_slots_league_id_slot_index_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "slot_index"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, slot_index)"
+          },
+          {
+            "name": "league_draft_slots_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_draft_slots_league_id_slot_index_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "slot_index"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_draft_slots_league_id_slot_index_key ON public.league_draft_slots USING btree (league_id, slot_index)"
+          },
+          {
+            "name": "league_draft_slots_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_draft_slots_league_idx ON public.league_draft_slots USING btree (league_id)"
+          },
+          {
+            "name": "league_draft_slots_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_draft_slots_pkey ON public.league_draft_slots USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -13313,7 +14221,58 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "league_invite_credits_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_invite_credits_inviter_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "inviter_id",
+              "created_at",
+              "id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_invite_credits_inviter_idx ON public.league_invite_credits USING btree (inviter_id, created_at, id)"
+          },
+          {
+            "name": "league_invite_credits_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_invite_credits_league_idx ON public.league_invite_credits USING btree (league_id)"
+          },
+          {
+            "name": "league_invite_credits_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_invite_credits_pkey ON public.league_invite_credits USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13368,6 +14327,77 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_invites_code_key",
+            "type": "unique",
+            "columns": [
+              "code"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (code)"
+          },
+          {
+            "name": "league_invites_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_invites_code_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "code"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_invites_code_key ON public.league_invites USING btree (code)"
+          },
+          {
+            "name": "league_invites_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_invites_league_idx ON public.league_invites USING btree (league_id)"
+          },
+          {
+            "name": "league_invites_one_pending_takeover",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              null
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_invites_one_pending_takeover ON public.league_invites USING btree (league_id, lower(seat_user_id)) WHERE ((kind = 'takeover'::text) AND (status = 'pending'::text))"
+          },
+          {
+            "name": "league_invites_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_invites_pkey ON public.league_invites USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -13396,7 +14426,67 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "league_member_invites_code_key",
+            "type": "unique",
+            "columns": [
+              "code"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (code)"
+          },
+          {
+            "name": "league_member_invites_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_member_invites_code_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "code"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_member_invites_code_key ON public.league_member_invites USING btree (code)"
+          },
+          {
+            "name": "league_member_invites_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_member_invites_pkey ON public.league_member_invites USING btree (league_id, user_id)"
+          },
+          {
+            "name": "league_member_invites_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_member_invites_user_idx ON public.league_member_invites USING btree (user_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13451,6 +14541,45 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_members_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_members_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_members_pkey ON public.league_members USING btree (league_id, user_id)"
+          },
+          {
+            "name": "league_members_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_members_user_idx ON public.league_members USING btree (user_id)"
+          }
         ]
       },
       "declared": {
@@ -13502,6 +14631,122 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_notifications_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_notifications_draft_order_set_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_draft_order_set_uidx ON public.league_notifications USING btree (league_id, user_id) WHERE (kind = 'draft_order_set'::text)"
+          },
+          {
+            "name": "league_notifications_draft_time_set_pending_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_draft_time_set_pending_uidx ON public.league_notifications USING btree (league_id, user_id) WHERE ((kind = 'draft_time_set'::text) AND (push_status = 'pending'::text))"
+          },
+          {
+            "name": "league_notifications_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_pkey ON public.league_notifications USING btree (id)"
+          },
+          {
+            "name": "league_notifications_push_open_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "push_status",
+              "push_attempted_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_notifications_push_open_idx ON public.league_notifications USING btree (push_status, push_attempted_at) WHERE (push_status = ANY (ARRAY['pending'::text, 'sending'::text]))"
+          },
+          {
+            "name": "league_notifications_renewal_invite_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_renewal_invite_uidx ON public.league_notifications USING btree (league_id, user_id) WHERE (kind = 'renewal_invite'::text)"
+          },
+          {
+            "name": "league_notifications_renewal_removed_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_renewal_removed_uidx ON public.league_notifications USING btree (league_id, user_id) WHERE (kind = 'renewal_removed'::text)"
+          },
+          {
+            "name": "league_notifications_season_set_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_notifications_season_set_uidx ON public.league_notifications USING btree (league_id, user_id) WHERE (kind = 'season_set'::text)"
+          },
+          {
+            "name": "league_notifications_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id",
+              "created_at"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_notifications_user_idx ON public.league_notifications USING btree (user_id, created_at DESC)"
+          }
         ]
       },
       "declared": {
@@ -13534,7 +14779,46 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "league_renewal_responses_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_renewal_responses_pending_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_renewal_responses_pending_idx ON public.league_renewal_responses USING btree (league_id) WHERE (status = 'pending'::text)"
+          },
+          {
+            "name": "league_renewal_responses_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_renewal_responses_pkey ON public.league_renewal_responses USING btree (league_id, user_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13579,6 +14863,31 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_roster_reconfirm_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_roster_reconfirm_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_roster_reconfirm_pkey ON public.league_roster_reconfirm USING btree (league_id)"
+          }
         ]
       },
       "declared": {
@@ -13617,6 +14926,78 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_seasons_league_id_season_number_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "season_number"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, season_number)"
+          },
+          {
+            "name": "league_seasons_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "idx_league_seasons_champion",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "champion_user_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX idx_league_seasons_champion ON public.league_seasons USING btree (champion_user_id) WHERE (champion_user_id IS NOT NULL)"
+          },
+          {
+            "name": "idx_league_seasons_league",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX idx_league_seasons_league ON public.league_seasons USING btree (league_id)"
+          },
+          {
+            "name": "league_seasons_league_id_season_number_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "season_number"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_seasons_league_id_season_number_key ON public.league_seasons USING btree (league_id, season_number)"
+          },
+          {
+            "name": "league_seasons_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_seasons_pkey ON public.league_seasons USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -13652,7 +15033,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "league_seat_takeovers_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_seat_takeovers_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_seat_takeovers_pkey ON public.league_seat_takeovers USING btree (league_id, user_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -13696,6 +15104,45 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "league_standings_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "league_standings_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX league_standings_league_idx ON public.league_standings USING btree (league_id)"
+          },
+          {
+            "name": "league_standings_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX league_standings_pkey ON public.league_standings USING btree (league_id, user_id)"
           }
         ]
       },
@@ -13766,6 +15213,112 @@
             "withCheck": "is_commissioner(id)",
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "leagues_invite_code_key",
+            "type": "unique",
+            "columns": [
+              "invite_code"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (invite_code)"
+          },
+          {
+            "name": "leagues_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "idx_leagues_season_status",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "season_status"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX idx_leagues_season_status ON public.leagues USING btree (season_status)"
+          },
+          {
+            "name": "leagues_commissioner_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "commissioner_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX leagues_commissioner_idx ON public.leagues USING btree (commissioner_id)"
+          },
+          {
+            "name": "leagues_draft_status_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "draft_status"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX leagues_draft_status_idx ON public.leagues USING btree (draft_status)"
+          },
+          {
+            "name": "leagues_invite_code_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "invite_code"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX leagues_invite_code_key ON public.leagues USING btree (invite_code)"
+          },
+          {
+            "name": "leagues_lineage_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "lineage_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX leagues_lineage_idx ON public.leagues USING btree (lineage_id) WHERE (lineage_id IS NOT NULL)"
+          },
+          {
+            "name": "leagues_one_successor_uidx",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "previous_league_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX leagues_one_successor_uidx ON public.leagues USING btree (previous_league_id) WHERE (previous_league_id IS NOT NULL)"
+          },
+          {
+            "name": "leagues_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX leagues_pkey ON public.leagues USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -13826,6 +15379,31 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "market_calendar_pkey",
+            "type": "primary key",
+            "columns": [
+              "session_date"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (session_date)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "market_calendar_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "session_date"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX market_calendar_pkey ON public.market_calendar USING btree (session_date)"
+          }
         ]
       },
       "declared": {
@@ -13872,6 +15450,31 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "market_calendar_coverage_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "market_calendar_coverage_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX market_calendar_coverage_pkey ON public.market_calendar_coverage USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -13917,6 +15520,120 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "matchups_league_id_week_number_team1_user_id_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "week_number",
+              "team1_user_id"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, week_number, team1_user_id)"
+          },
+          {
+            "name": "matchups_league_id_week_number_team2_user_id_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "week_number",
+              "team2_user_id"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, week_number, team2_user_id)"
+          },
+          {
+            "name": "matchups_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "matchups_bracket_address",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "playoff_round_number",
+              "bracket_position"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX matchups_bracket_address ON public.matchups USING btree (league_id, playoff_round_number, bracket_position) WHERE is_playoff"
+          },
+          {
+            "name": "matchups_league_id_week_number_team1_user_id_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "week_number",
+              "team1_user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX matchups_league_id_week_number_team1_user_id_key ON public.matchups USING btree (league_id, week_number, team1_user_id)"
+          },
+          {
+            "name": "matchups_league_id_week_number_team2_user_id_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "week_number",
+              "team2_user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX matchups_league_id_week_number_team2_user_id_key ON public.matchups USING btree (league_id, week_number, team2_user_id)"
+          },
+          {
+            "name": "matchups_league_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX matchups_league_idx ON public.matchups USING btree (league_id)"
+          },
+          {
+            "name": "matchups_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX matchups_pkey ON public.matchups USING btree (id)"
+          },
+          {
+            "name": "matchups_week_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "week_number"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX matchups_week_idx ON public.matchups USING btree (league_id, week_number)"
           }
         ]
       },
@@ -14013,6 +15730,31 @@
             "withCheck": "(auth.uid() = user_id)",
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "push_tokens_pkey",
+            "type": "primary key",
+            "columns": [
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (user_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "push_tokens_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX push_tokens_pkey ON public.push_tokens USING btree (user_id)"
+          }
         ]
       },
       "declared": {
@@ -14040,7 +15782,36 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "rate_limit_counters_pkey",
+            "type": "primary key",
+            "columns": [
+              "bucket",
+              "subject",
+              "window_start"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (bucket, subject, window_start)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "rate_limit_counters_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "bucket",
+              "subject",
+              "window_start"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX rate_limit_counters_pkey ON public.rate_limit_counters USING btree (bucket, subject, window_start)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14074,7 +15845,57 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "repair_log_once",
+            "type": "unique",
+            "columns": [
+              "kind",
+              "league_id",
+              "trading_day"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (kind, league_id, trading_day)"
+          },
+          {
+            "name": "repair_log_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "repair_log_once",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "kind",
+              "league_id",
+              "trading_day"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX repair_log_once ON public.repair_log USING btree (kind, league_id, trading_day)"
+          },
+          {
+            "name": "repair_log_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX repair_log_pkey ON public.repair_log USING btree (id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14108,7 +15929,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "signup_allowlist_pkey",
+            "type": "primary key",
+            "columns": [
+              "email"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (email)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "signup_allowlist_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "email"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX signup_allowlist_pkey ON public.signup_allowlist USING btree (email)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14142,7 +15988,67 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "splits_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          },
+          {
+            "name": "splits_symbol_effective_date_key",
+            "type": "unique",
+            "columns": [
+              "symbol",
+              "effective_date"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (symbol, effective_date)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "splits_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX splits_pkey ON public.splits USING btree (id)"
+          },
+          {
+            "name": "splits_symbol_effective_date_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "symbol",
+              "effective_date"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX splits_symbol_effective_date_key ON public.splits USING btree (symbol, effective_date)"
+          },
+          {
+            "name": "splits_unapplied_effective_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "effective_date"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX splits_unapplied_effective_idx ON public.splits USING btree (effective_date) WHERE (NOT applied)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14186,6 +16092,66 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "symbol_category_overrides_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          },
+          {
+            "name": "symbol_category_overrides_symbol_category_id_key",
+            "type": "unique",
+            "columns": [
+              "symbol",
+              "category_id"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (symbol, category_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "symbol_category_overrides_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX symbol_category_overrides_pkey ON public.symbol_category_overrides USING btree (id)"
+          },
+          {
+            "name": "symbol_category_overrides_symbol_category_id_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "symbol",
+              "category_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX symbol_category_overrides_symbol_category_id_key ON public.symbol_category_overrides USING btree (symbol, category_id)"
+          },
+          {
+            "name": "symbol_category_overrides_symbol_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "symbol"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX symbol_category_overrides_symbol_idx ON public.symbol_category_overrides USING btree (symbol)"
           }
         ]
       },
@@ -14233,6 +16199,80 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "symbols_pkey",
+            "type": "primary key",
+            "columns": [
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (symbol)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "symbols_enriched_at_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "enriched_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX symbols_enriched_at_idx ON public.symbols USING btree (enriched_at NULLS FIRST) WHERE (active = true)"
+          },
+          {
+            "name": "symbols_list_drop_held_at_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "list_drop_held_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX symbols_list_drop_held_at_idx ON public.symbols USING btree (list_drop_held_at) WHERE (list_drop_held_at IS NOT NULL)"
+          },
+          {
+            "name": "symbols_list_dropped_at_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "list_dropped_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX symbols_list_dropped_at_idx ON public.symbols USING btree (list_dropped_at) WHERE (list_dropped_at IS NOT NULL)"
+          },
+          {
+            "name": "symbols_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "symbol"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX symbols_pkey ON public.symbols USING btree (symbol)"
+          },
+          {
+            "name": "symbols_price_priority_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              null,
+              "enriched_at"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX symbols_price_priority_idx ON public.symbols USING btree ((((last_price IS NULL) AND (NOT price_unsupported))), enriched_at) WHERE (active = true)"
+          }
         ]
       },
       "declared": {
@@ -14273,7 +16313,34 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "takeover_guess_limits_pkey",
+            "type": "primary key",
+            "columns": [
+              "subject",
+              "window_start"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (subject, window_start)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "takeover_guess_limits_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "subject",
+              "window_start"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX takeover_guess_limits_pkey ON public.takeover_guess_limits USING btree (subject, window_start)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14307,7 +16374,53 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "top_movers_pkey",
+            "type": "primary key",
+            "columns": [
+              "rank"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (rank)"
+          },
+          {
+            "name": "top_movers_symbol_key",
+            "type": "unique",
+            "columns": [
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (symbol)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "top_movers_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "rank"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX top_movers_pkey ON public.top_movers USING btree (rank)"
+          },
+          {
+            "name": "top_movers_symbol_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "symbol"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX top_movers_symbol_key ON public.top_movers USING btree (symbol)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14351,6 +16464,116 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "trades_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "trades_alpaca_order_id_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "alpaca_order_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_alpaca_order_id_idx ON public.trades USING btree (alpaca_order_id) WHERE (alpaca_order_id IS NOT NULL)"
+          },
+          {
+            "name": "trades_created_at_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "created_at"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_created_at_idx ON public.trades USING btree (created_at DESC)"
+          },
+          {
+            "name": "trades_funded_by_trade_id_unique",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "funded_by_trade_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX trades_funded_by_trade_id_unique ON public.trades USING btree (funded_by_trade_id) WHERE (funded_by_trade_id IS NOT NULL)"
+          },
+          {
+            "name": "trades_league_created_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "created_at"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_league_created_idx ON public.trades USING btree (league_id, created_at)"
+          },
+          {
+            "name": "trades_league_id_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_league_id_idx ON public.trades USING btree (league_id)"
+          },
+          {
+            "name": "trades_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX trades_pkey ON public.trades USING btree (id)"
+          },
+          {
+            "name": "trades_slot_id_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "slot_id"
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_slot_id_idx ON public.trades USING btree (slot_id) WHERE (slot_id IS NOT NULL)"
+          },
+          {
+            "name": "trades_user_id_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "user_id"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX trades_user_id_idx ON public.trades USING btree (user_id)"
           }
         ]
       },
@@ -14403,6 +16626,31 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "trading_schedule_in_force_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "trading_schedule_in_force_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX trading_schedule_in_force_pkey ON public.trading_schedule_in_force USING btree (id)"
+          }
         ]
       },
       "declared": {
@@ -14448,6 +16696,54 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "trading_schedules_name_price_ready_key",
+            "type": "unique",
+            "columns": [
+              "name",
+              "price_ready"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (name, price_ready)"
+          },
+          {
+            "name": "trading_schedules_pkey",
+            "type": "primary key",
+            "columns": [
+              "name"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (name)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "trading_schedules_name_price_ready_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "name",
+              "price_ready"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX trading_schedules_name_price_ready_key ON public.trading_schedules USING btree (name, price_ready)"
+          },
+          {
+            "name": "trading_schedules_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "name"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX trading_schedules_pkey ON public.trading_schedules USING btree (name)"
           }
         ]
       },
@@ -14515,6 +16811,43 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "user_profiles_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "user_profiles_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX user_profiles_pkey ON public.user_profiles USING btree (id)"
+          },
+          {
+            "name": "user_profiles_username_unique",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              null
+            ],
+            "partial": true,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX user_profiles_username_unique ON public.user_profiles USING btree (lower(username)) WHERE (username IS NOT NULL)"
+          }
         ]
       },
       "declared": {
@@ -14566,6 +16899,56 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "waiver_order_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id)"
+          },
+          {
+            "name": "waiver_order_position_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "position"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, \"position\")"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "waiver_order_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX waiver_order_pkey ON public.waiver_order USING btree (league_id, user_id)"
+          },
+          {
+            "name": "waiver_order_position_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "position"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX waiver_order_position_key ON public.waiver_order USING btree (league_id, \"position\")"
+          }
         ]
       },
       "declared": {
@@ -14592,7 +16975,32 @@
       "db": {
         "rlsEnabled": true,
         "rlsForced": false,
-        "policies": []
+        "policies": [],
+        "uniqueConstraints": [
+          {
+            "name": "waiver_order_meta_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "waiver_order_meta_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX waiver_order_meta_pkey ON public.waiver_order_meta USING btree (league_id)"
+          }
+        ]
       },
       "declared": {
         "touchedBy": [
@@ -14657,6 +17065,60 @@
             "withCheck": null,
             "permissive": true
           }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "watchlist_cap_index_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "user_id",
+              "cap_index"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, user_id, cap_index)"
+          },
+          {
+            "name": "watchlist_pkey",
+            "type": "primary key",
+            "columns": [
+              "league_id",
+              "user_id",
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (league_id, user_id, symbol)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "watchlist_cap_index_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "cap_index"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX watchlist_cap_index_key ON public.watchlist USING btree (league_id, user_id, cap_index)"
+          },
+          {
+            "name": "watchlist_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "symbol"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX watchlist_pkey ON public.watchlist USING btree (league_id, user_id, symbol)"
+          }
         ]
       },
       "declared": {
@@ -14693,6 +17155,85 @@
             "command": "SELECT",
             "withCheck": null,
             "permissive": true
+          }
+        ],
+        "uniqueConstraints": [
+          {
+            "name": "week_snapshots_league_id_user_id_week_number_symbol_key",
+            "type": "unique",
+            "columns": [
+              "league_id",
+              "user_id",
+              "week_number",
+              "symbol"
+            ],
+            "deferrable": false,
+            "definition": "UNIQUE (league_id, user_id, week_number, symbol)"
+          },
+          {
+            "name": "week_snapshots_pkey",
+            "type": "primary key",
+            "columns": [
+              "id"
+            ],
+            "deferrable": false,
+            "definition": "PRIMARY KEY (id)"
+          }
+        ],
+        "indexes": [
+          {
+            "name": "week_snapshots_league_id_user_id_week_number_symbol_key",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "league_id",
+              "user_id",
+              "week_number",
+              "symbol"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX week_snapshots_league_id_user_id_week_number_symbol_key ON public.week_snapshots USING btree (league_id, user_id, week_number, symbol)"
+          },
+          {
+            "name": "week_snapshots_league_week_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "week_number"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX week_snapshots_league_week_idx ON public.week_snapshots USING btree (league_id, week_number)"
+          },
+          {
+            "name": "week_snapshots_pkey",
+            "valid": true,
+            "unique": true,
+            "columns": [
+              "id"
+            ],
+            "partial": false,
+            "primary": true,
+            "immediate": true,
+            "definition": "CREATE UNIQUE INDEX week_snapshots_pkey ON public.week_snapshots USING btree (id)"
+          },
+          {
+            "name": "week_snapshots_user_idx",
+            "valid": true,
+            "unique": false,
+            "columns": [
+              "league_id",
+              "user_id",
+              "week_number"
+            ],
+            "partial": false,
+            "primary": false,
+            "immediate": true,
+            "definition": "CREATE INDEX week_snapshots_user_idx ON public.week_snapshots USING btree (league_id, user_id, week_number)"
           }
         ]
       },
@@ -32290,16 +34831,6 @@
   ],
   "drift": [
     {
-      "node": "pg.record_swap",
-      "label": "record_swap()",
-      "groupKey": "existence",
-      "field": "existence",
-      "declared": "created by migration",
-      "live": "ABSENT from prod snapshot",
-      "severity": "high",
-      "note": "A migration creates this function but it is not in the live catalog. Either the migration was never pushed, or it was later dropped."
-    },
-    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -34011,12 +36542,6 @@
   },
   "unverified": [
     {
-      "scope": "pg.record_swap",
-      "claim": "function exists in prod",
-      "reason": "Present in migrations, absent from db-snapshot.json.",
-      "resolve": "Re-capture the snapshot, or confirm the migration was applied."
-    },
-    {
       "scope": "tbl.broker_credentials",
       "claim": "table exists in prod",
       "reason": "Referenced in code or migrations, absent from db-snapshot.json.",
@@ -34031,7 +36556,7 @@
     {
       "scope": "dbSnapshot.indexes",
       "claim": "unique indexes/constraints match what code and migrations rely on (ON CONFLICT, CREATE UNIQUE INDEX)",
-      "reason": "Not examined for 48 claim(s): not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints). e.g. ON CONFLICT (user_id) on push_tokens (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)); ON CONFLICT (id) on user_profiles (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)); ON CONFLICT (league_id,symbol) on auto_pick_price_failures (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded))",
+      "reason": "Not examined for 15 claim(s): examined 33 of 48 claims. e.g. CREATE UNIQUE INDEX user_profiles_username_unique (LOWER(username) on user_profiles (expression or ordered column list; only plain column lists are compared); CREATE UNIQUE INDEX drafts_league_pick_unique_idx (league_id, pick_number) on drafts (declared as a partial unique index; drafts_league_pick_unique, drafts_league_pick_unique_idx covers the columns but its WHERE predicate is not compared); CREATE UNIQUE INDEX trades_funded_by_trade_id_unique (funded_by_trade_id) on trades (declared as a partial unique index; trades_funded_by_trade_id_unique covers the columns but its WHERE predicate is not compared)",
       "resolve": "Re-run docs/architecture/db-snapshot.sql against prod (it now records indexes and unique constraints) and replace db-snapshot.json."
     },
     {
@@ -34130,10 +36655,10 @@
     "nodes": 460,
     "edges": 1078,
     "flows": 7,
-    "drift": 52,
-    "driftHigh": 1,
+    "drift": 51,
+    "driftHigh": 0,
     "deadCode": 94,
-    "unverified": 19
+    "unverified": 18
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -34903,7 +37428,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
+    "dbSnapshot": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
@@ -35185,6 +37710,6 @@
       "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:405 on_conflict waiver_order_meta (league_id)",
       "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:461 on_conflict waiver_order_meta (league_id)"
     ],
-    "indexGrader": "sha256:53b4e8f0ae17d9bd0a23d04f2fa0cbaa2a5769641b8c3bd161848a472495e020"
+    "indexGrader": "sha256:b086d0b076d39fdb8b5f8efa6be09e7e4ab9af7711ff5a40dbc46ce25e7cd575"
   }
 }
