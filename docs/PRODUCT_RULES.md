@@ -2836,6 +2836,23 @@ building anything, and don't reopen a rule without him.
         `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`. It is server work for
         the longer hours; nothing in build 18 changes, and nothing is built until that
         spec's build points are designed.
+    - **The same holds at the regular 9:30 open: the claim keeps waiting** (2026-12-18,
+      typed in the Planner's chat). What had happened (the Orchestrator's account, from
+      production): that morning his claim on IX in League B ended as `no_price` three
+      minutes after the open, while his TCOM claim filled in the same run. The rule above
+      had been asked about the Sunday evening opening only, and the Planner's spec had left
+      the regular open as built, without asking him. Asked "At the normal 9:30 open, when a
+      claimed stock has no fresh price in the first few minutes, should the claim keep
+      waiting and fill the minute a price appears, as you ruled for the Sunday evening
+      open?", his words: "yes, the claim should keep waiting".
+      - Told to him with the question: a claim that waits fills at the price when it
+        appears, which can differ from the opening price; and a normal buy accepts a
+        stock's most recent trade even when it is old, so it is looser than a claim (read
+        in the code, not tested).
+      - Not asked yet, so not ruled: how long the claim waits when no price appears all
+        day, and what its row says while it waits.
+      - Not built. Today the claim still ends after three minutes (`claims-run/plan.ts`,
+        `PRICE_WAIT_MS`).
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His

@@ -260,6 +260,9 @@ So:
   tried again every minute and runs at the first minute both have a live price.
 - The latest is the next regular open (9:30 AM Eastern). There it is treated as every
   claim at a regular open is today (the hold, the fall-back, then today's ending).
+  **Changed 2026-12-18:** at the regular open the claim keeps waiting too ("yes, the claim
+  should keep waiting"; PRODUCT_RULES, the same entry). "Today's ending" was the Planner's
+  sentence, never put to him. How long it waits there is not ruled yet.
 - Not picked: failing the claim at the opening; filling it at the last real trade.
 - No manager is told anything while it waits. Its row keeps one grey line (his ruling of
   the same day against stacked grey lines): "Selling KO · fills by Mon 6:30 AM PT", the
