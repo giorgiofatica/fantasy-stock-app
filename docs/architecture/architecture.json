@@ -2,27 +2,47 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "184c836c238f28386830c08eb25618448fef9e06",
-    "commitShort": "184c836c",
+    "commit": "b4ee5e4518f51c10750ee6dbb6e1f5758eaf3004",
+    "commitShort": "b4ee5e45",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/pick-membership-first",
+    "branch": "orch/pick-membership",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/validate-and-record-pick/index.ts"
+        "path": "supabase/functions/_shared/week-price.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/week-price.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/refresh-symbols/directory.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/refresh-symbols/directory.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/refresh-symbols/index.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/migrations/20261228000000_claims_service_read.sql"
       }
     ],
-    "timestamp": "2026-12-18T06:47:05Z",
-    "sourceHash": "sha256:84ca8b66797e77dd8f9a620c3d931c510c257673b3ba9a924e83fb1dc9731d69",
+    "timestamp": "2026-12-18T16:38:52Z",
+    "sourceHash": "sha256:4845ccb9d9b3ff19c59c058d0b2eac6893bdb01aab7b4604302810f422293814",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 1,
-    "ageDays": 0,
+    "ageHours": 10.9,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
@@ -1489,14 +1509,18 @@
         "verifyJwtSource": "supabase/config.toml:57",
         "authGuard": "apikey header, constant-time, fail-closed",
         "userGuard": null,
-        "localModules": [],
-        "tests": [],
+        "localModules": [
+          "directory.ts"
+        ],
+        "tests": [
+          "directory.test.ts"
+        ],
         "envVars": [
           "SB_SECRET_KEY_CRON",
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 178
+        "lines": 177
       },
       "db": null,
       "declared": null,
@@ -1509,7 +1533,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/refresh-symbols/index.ts",
-        "line": 86
+        "line": 87
       }
     },
     {
@@ -2509,6 +2533,25 @@
       "kind": "edge-module",
       "source": {
         "path": "supabase/functions/refresh-market-calendar/run.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "module",
+      "facts": {
+        "hasTests": true
+      },
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "mod.refresh-symbols/directory",
+      "label": "directory.ts",
+      "sublabel": "refresh-symbols",
+      "kind": "edge-module",
+      "source": {
+        "path": "supabase/functions/refresh-symbols/directory.ts",
         "line": 1
       }
     },
@@ -21084,8 +21127,20 @@
       "protocol": "vendor-https",
       "payload": "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt",
       "callSites": [
-        "supabase/functions/refresh-symbols/index.ts:100",
-        "supabase/functions/refresh-symbols/index.ts:99"
+        "supabase/functions/refresh-symbols/directory.ts:20",
+        "supabase/functions/refresh-symbols/directory.ts:21"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.refresh-symbols->mod.refresh-symbols/directory",
+      "from": "fn.refresh-symbols",
+      "to": "mod.refresh-symbols/directory",
+      "protocol": "esm-import",
+      "payload": "import from './directory.ts'",
+      "callSites": [
+        "supabase/functions/refresh-symbols/index.ts"
       ]
     },
     {
@@ -21098,7 +21153,7 @@
       "payload": ".from('symbols').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/refresh-symbols/index.ts:171"
+        "supabase/functions/refresh-symbols/index.ts:170"
       ]
     },
     {
@@ -36648,8 +36703,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 460,
-    "edges": 1078,
+    "nodes": 461,
+    "edges": 1079,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -36675,7 +36730,7 @@
       "rank-top-movers[deps.ts,handler.ts,rank.ts,run.ts,snapshots.ts]",
       "record-trade[budget-fit.ts,claims-hold.ts,commit.ts,gate.ts,preview-gate.ts,preview-list.ts,sale-fit-pacing.ts,sale-fit.ts,swap.ts]",
       "refresh-market-calendar[plan.ts,run.ts]",
-      "refresh-symbols[]",
+      "refresh-symbols[directory.ts]",
       "snapshot-week-end[close.ts]",
       "snapshot-week-start[plan.ts,reprice.ts]",
       "symbol-name[]",
@@ -37127,7 +37182,7 @@
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
       "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
-      "supabase/functions/refresh-symbols/index.ts:171 -> symbols.upsert",
+      "supabase/functions/refresh-symbols/index.ts:170 -> symbols.upsert",
       "supabase/functions/snapshot-week-end/index.ts:174 -> trades.select",
       "supabase/functions/snapshot-week-end/index.ts:201 -> matchups.select",
       "supabase/functions/snapshot-week-end/index.ts:297 -> leagues.select",
@@ -37396,7 +37451,8 @@
       "20261224000000_claims_run_check_and_move.sql 526d5049b659a190",
       "20261225000000_commit_claims_run_league_lock.sql 65642c99f15c47a9",
       "20261226000000_record_trade_league_lock.sql 91879eb63d68665e",
-      "20261227000000_record_swap.sql a02a8c96cb146cca"
+      "20261227000000_record_swap.sql a02a8c96cb146cca",
+      "20261228000000_claims_service_read.sql 2aa14e08fac10abe"
     ],
     "config": [
       "claims-run=false",
@@ -37433,7 +37489,7 @@
       "apps/web/src/pages/Profile.jsx:132 on_conflict user_profiles (id)",
       "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
-      "supabase/functions/refresh-symbols/index.ts:171 on_conflict symbols (symbol)",
+      "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
       "supabase/functions/snapshot-week-end/index.ts:666 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/functions/snapshot-week-start/index.ts:871 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",

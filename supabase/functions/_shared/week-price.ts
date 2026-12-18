@@ -384,7 +384,7 @@ export interface WeekPrices {
   closeDates: Map<string, string>;
   /** The range step 5 was given (for the log), or null when it was off. */
   prevCloseRange: PrevCloseRange | null;
-  /** Alpaca request failures (status or exception), for the log. */
+  /** Alpaca request failures (status, exception, or a malformed 200 body), for the log. */
   errors: string[];
 }
 
@@ -394,6 +394,90 @@ function chunks<T>(xs: T[], n: number): T[][] {
   return out;
 }
 
+// ── reply shapes ────────────────────────────────────────────────────────────
+//
+// A 200 whose SHAPE is wrong is a FAILED read (STATUS item 52, 2026-12-02), the
+// same outcome as a non-2xx or an unparsable body: its symbols stop where they
+// are and the league retries. Before this, a top-level JSON array, or an array
+// under `bars` / `trades` / `quotes`, passed a bare `typeof === 'object'` check
+// and read as a well-formed answer with no symbols in it, so every symbol was
+// "no bar" or "no trade" and moved on to a looser, later price; and a bar or
+// trade whose price was not a number read the same way. Only a WELL-FORMED reply
+// in which a symbol is absent means "none". An absent or null `bars` / `trades`
+// / `quotes` key is still read as Alpaca's empty answer (whether it should be a
+// failure waits until it is checked against real replies: the Planner's scope).
+// Each check covers only the fields this file reads, so a field Alpaca adds or
+// drops elsewhere cannot fail a read.
+
+/** A JSON object: not an array, not null. JSON.parse makes no other kind of object. */
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A short name for a value's JSON shape, for the log. */
+const shapeOf = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'an array' : typeof v);
+
+/** Fields of a bar that a read depends on: a session read its price field, step 5 the close and its date. */
+type BarField = 'o' | 'c' | 't';
+
+const fieldOk = (row: Record<string, unknown>, f: string, kind: 'number' | 'time' | 'size'): boolean =>
+  kind === 'number' ? isFiniteNumber(row[f])
+  : kind === 'time' ? alpacaTimeMs(row[f]) !== null
+  : row[f] === undefined || isFiniteNumber(row[f]); // a size is optional: absent, or a number (an explicit null is malformed)
+
+/**
+ * Why one page of a /stocks/bars reply is malformed, or null when it is well
+ * formed: `bars` absent, null, or an object of symbol -> array of bar objects
+ * whose `fields` are readable (prices finite numbers, `t` a timestamp), and
+ * `next_page_token` absent, null, or a string. PURE.
+ */
+function barsPageDefect(data: Record<string, unknown>, fields: readonly BarField[]): string | null {
+  const bars = data.bars;
+  if (bars !== undefined && bars !== null) {
+    if (!isRecord(bars)) return `bars is ${shapeOf(bars)}`;
+    for (const [sym, list] of Object.entries(bars)) {
+      if (!Array.isArray(list)) return `bars for ${sym} is ${shapeOf(list)}`;
+      for (const bar of list) {
+        if (!isRecord(bar)) return `a bar for ${sym} is ${shapeOf(bar)}`;
+        for (const f of fields) {
+          if (!fieldOk(bar, f, f === 't' ? 'time' : 'number')) return `a bar for ${sym} has an unreadable ${f}`;
+        }
+      }
+    }
+  }
+  const next = data.next_page_token;
+  if (next !== undefined && next !== null && typeof next !== 'string') return `next_page_token is ${shapeOf(next)}`;
+  return null;
+}
+
+const LATEST_FIELDS: Record<'trades' | 'quotes', ReadonlyArray<[string, 'number' | 'time' | 'size']>> = {
+  trades: [['p', 'number'], ['t', 'time']],
+  quotes: [['bp', 'number'], ['ap', 'number'], ['bs', 'size'], ['as', 'size'], ['t', 'time']],
+};
+
+/**
+ * Why the `trades` / `quotes` map of a /latest reply is malformed, or null when
+ * it is well formed: absent, null, or an object of symbol -> one row object
+ * whose read fields are usable (a trade's `p` and `t`; a quote's `bp`, `ap`, `t`,
+ * and its sizes when present). PURE.
+ */
+function latestDefect(kind: 'trades' | 'quotes', rows: unknown): string | null {
+  if (rows === undefined || rows === null) return null;
+  if (!isRecord(rows)) return `${kind} is ${shapeOf(rows)}`;
+  for (const [sym, row] of Object.entries(rows)) {
+    if (!isRecord(row)) return `${kind} for ${sym} is ${shapeOf(row)}`;
+    for (const [f, k] of LATEST_FIELDS[kind]) {
+      if (!fieldOk(row, f, k)) return `${kind} for ${sym} has an unreadable ${f}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * The JSON object of a 2xx reply, or null (a non-2xx, a throw, an unparsable
+ * body, or a body that is not a JSON object), each null logged in `errors`.
+ */
 async function getJson(
   fetchFn: FetchFn,
   url: string,
@@ -416,8 +500,12 @@ async function getJson(
       errors.push(`${label} ${res.status} ${body.slice(0, 160)}`);
       return null;
     }
-    const data = await res.json();
-    return data && typeof data === 'object' ? data as Record<string, unknown> : null;
+    const data: unknown = await res.json();
+    if (!isRecord(data)) {
+      errors.push(`${label} malformed body: top level is ${shapeOf(data)}`);
+      return null;
+    }
+    return data;
   } catch (e) {
     errors.push(`${label} error ${String(e).slice(0, 160)}`);
     return null;
@@ -426,14 +514,15 @@ async function getJson(
 
 /**
  * symbol -> bars, following next_page_token, plus every symbol whose bar request
- * FAILED (any page of its chunk errored, or the page cap was hit). A failed bar
- * request is not "no bar": the bar may well exist, so those symbols must not
- * fall through to a live trade or quote (review, 2026-11-17). They stay unpriced
- * and the league retries.
+ * FAILED (any page of its chunk errored or was malformed, see barsPageDefect, or
+ * the page cap was hit). A failed bar request is not "no bar": the bar may well
+ * exist, so those symbols must not fall through to a live trade or quote
+ * (review, 2026-11-17). They stay unpriced and the league retries. `fields` are
+ * the bar fields the caller reads, which every bar in the reply must carry.
  */
 async function fetchBars(
   fetchFn: FetchFn, symbols: string[], start: string, end: string, key: string, secret: string, errors: string[],
-  label = 'bars',
+  fields: readonly BarField[], label = 'bars',
 ): Promise<{ bars: Map<string, unknown>; failed: Set<string> }> {
   const out = new Map<string, unknown>();
   const failed = new Set<string>();
@@ -445,12 +534,17 @@ async function fetchBars(
         `&timeframe=1Day&start=${start}&end=${end}&feed=iex&limit=10000` +
         (pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : '');
       const data = await getJson(fetchFn, url, key, secret, errors, label);
-      if (!data || (data.bars !== undefined && data.bars !== null && typeof data.bars !== 'object')) break;
-      const bars = data.bars as Record<string, unknown[]> | undefined;
-      if (bars && typeof bars === 'object') {
+      if (!data) break;
+      const defect = barsPageDefect(data, fields);
+      if (defect) {
+        errors.push(`${label} malformed body: ${defect}`.slice(0, 200));
+        break;
+      }
+      const bars = data.bars as Record<string, unknown[]> | null | undefined; // checked by barsPageDefect
+      if (bars) {
         for (const [sym, list] of Object.entries(bars)) {
           const prev = out.get(sym.toUpperCase());
-          out.set(sym.toUpperCase(), Array.isArray(prev) ? [...prev, ...(list ?? [])] : list);
+          out.set(sym.toUpperCase(), Array.isArray(prev) ? [...prev, ...list] : list);
         }
       }
       pageToken = typeof data.next_page_token === 'string' && data.next_page_token ? data.next_page_token : null;
@@ -463,10 +557,10 @@ async function fetchBars(
 
 /**
  * symbol -> latest trade or quote object, plus every symbol whose request FAILED
- * (a non-2xx, a throw, or a body whose `kind` key is neither absent/null, the
- * empty answer, nor an object). Before step 5 a failure here only cost a retry;
- * now "no trade" moves a symbol on to an older close, so a failure must not look
- * like "no trade".
+ * (a non-2xx, a throw, a body that is not a JSON object, or a `kind` map that is
+ * malformed, see latestDefect; an absent or null map is the empty answer).
+ * Before step 5 a failure here only cost a retry; now "no trade" moves a symbol
+ * on to an older close, so a failure must not look like "no trade".
  */
 async function fetchLatest(
   fetchFn: FetchFn, kind: 'trades' | 'quotes', symbols: string[], key: string, secret: string, errors: string[],
@@ -477,12 +571,13 @@ async function fetchLatest(
     const url = `${ALPACA_BASE}/stocks/${kind}/latest?symbols=${encodeURIComponent(group.join(','))}&feed=iex`;
     const data = await getJson(fetchFn, url, key, secret, errors, `${kind}/latest`);
     const rows = data?.[kind];
-    if (!data || (rows !== undefined && rows !== null && typeof rows !== 'object')) {
-      if (data) errors.push(`${kind}/latest malformed body`);
+    const defect = data ? latestDefect(kind, rows) : null;
+    if (!data || defect) {
+      if (defect) errors.push(`${kind}/latest malformed body: ${defect}`.slice(0, 200));
       for (const s of group) failed.add(s);
       continue;
     }
-    if (rows && typeof rows === 'object') {
+    if (rows) {
       for (const [sym, row] of Object.entries(rows as Record<string, unknown>)) out.set(sym.toUpperCase(), row);
     }
   }
@@ -512,7 +607,7 @@ export async function fetchWeekPrices(
 
   const barSource: 'bar_open' | 'bar_close' | null = req.bar ? (req.bar.field === 'o' ? 'bar_open' : 'bar_close') : null;
   const { bars, failed: barFailed } = req.bar
-    ? await fetchBars(fetchFn, symbols, req.bar.sessionDate, req.bar.sessionDate, key, secret, result.errors)
+    ? await fetchBars(fetchFn, symbols, req.bar.sessionDate, req.bar.sessionDate, key, secret, result.errors, [req.bar.field])
     : { bars: new Map<string, unknown>(), failed: new Set<string>() };
 
   const barOf = (s: string) => (req.bar ? barPrice(bars.get(s), req.bar.field) : null);
@@ -546,7 +641,7 @@ export async function fetchWeekPrices(
     ? symbols.filter((s) => { const r = first.get(s)!; return r.price === null && !isFetchFailure(r.reason); })
     : []);
   const prev = needPrev.size > 0 && prevRange
-    ? await fetchBars(fetchFn, [...needPrev], prevRange.fromDate, prevRange.toDate, key, secret, result.errors, 'prev_close bars')
+    ? await fetchBars(fetchFn, [...needPrev], prevRange.fromDate, prevRange.toDate, key, secret, result.errors, ['c', 't'], 'prev_close bars')
     : { bars: new Map<string, unknown>(), failed: new Set<string>() };
 
   for (const s of symbols) {
