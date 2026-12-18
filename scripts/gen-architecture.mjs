@@ -24,6 +24,7 @@
  * bug class this repo already shipped twice.
  */
 
+import { scanClaims, scanDrops, liveClaims, gradeClaims, hasIndexData, claimFingerprint } from './arch-index-claims.mjs';
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -130,7 +131,7 @@ const DIRTY_SCOPE = [
   'supabase/functions', 'supabase/migrations', 'supabase/config.toml',
   'apps', 'packages',
   'docs/architecture/db-snapshot.json', 'docs/architecture/annotations.json',
-  'scripts/gen-architecture.mjs', 'scripts/architecture-viewer.html',
+  'scripts/gen-architecture.mjs', 'scripts/arch-index-claims.mjs', 'scripts/architecture-viewer.html',
 ];
 const GENERATED_OUTPUTS = ['docs/architecture/architecture.json', 'docs/architecture/architecture.html'];
 
@@ -909,7 +910,7 @@ function build() {
       kind: 'table',
       source: decl ? { path: decl.definedIn[0].file, line: decl.definedIn[0].line } : null,
       declared: decl ? { touchedBy: [...new Set(decl.definedIn.map((d) => d.file))], rlsEnabled: migrations.rlsEnabled.has(name) } : null,
-      db: live ? { rlsEnabled: live.rlsEnabled, rlsForced: live.rlsForced, policies: live.policies } : null,
+      db: live ? { rlsEnabled: live.rlsEnabled, rlsForced: live.rlsForced, policies: live.policies, ...(hasIndexData(live) ? { uniqueConstraints: live.uniqueConstraints, indexes: live.indexes } : {}) } : null,
       verified: !!live,
     });
     const node = nodes.get(id);
@@ -1018,6 +1019,40 @@ function build() {
     }
   }
 
+  // --- unique-index claims vs the snapshot (STATUS item 38) ---
+  // Scope rule: only tables whose snapshot entry carries index data are graded. Everything
+  // else is counted and reported as NOT EXAMINED, never as clean.
+  // supabase/migrations/deferred/ is held from `db push` by design, so its declarations are not prod claims yet.
+  const claimFiles = [...walk(join(ROOT, 'supabase/migrations'), ['.sql']), ...fnFiles, ...clientFiles]
+    .filter((f) => !/\.test\.|__tests__/.test(f) && !rel(f).startsWith('supabase/migrations/deferred/')).sort();
+  const allClaims = [];
+  const allDrops = [];
+  for (const f of claimFiles) {
+    const text = f.endsWith('.sql') ? stripSqlComments(read(f)) : read(f);
+    allClaims.push(...scanClaims(rel(f), text));
+    if (f.endsWith('.sql')) allDrops.push(...scanDrops(rel(f), text));
+  }
+  const graded = gradeClaims(liveClaims(allClaims, allDrops), snapshot.data?.tables || []);
+  for (const r of graded.rows) {
+    const node = nodes.get(`tbl.${r.table}`);
+    if (!node) continue;
+    node.drift.push({ field: 'unique_index', groupKey: 'missing-unique-index', declared: `${r.claim} (${r.sites.slice(0, 3).join(', ')}${r.sites.length > 3 ? `, +${r.sites.length - 3}` : ''})`, live: r.live, severity: r.severity, note: r.note });
+  }
+  const indexCoverage = {
+    captured: graded.captured, tablesWithIndexData: graded.tablesWithData, tablesInSnapshot: graded.tablesTotal,
+    claims: graded.checked + graded.unexamined.length, checked: graded.checked, unexamined: graded.unexamined.length,
+    verdict: !snapshot.present ? 'not examined: no db-snapshot.json'
+      : graded.tablesWithData === 0 ? 'not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints)'
+      : graded.tablesWithData < graded.tablesTotal ? `partially examined: ${graded.tablesWithData} of ${graded.tablesTotal} snapshot tables carry index data`
+      : `examined ${graded.checked} of ${graded.checked + graded.unexamined.length} claims`,
+    unexaminedClaims: graded.unexamined.slice(0, 50),
+  };
+  if (graded.unexamined.length || graded.tablesWithData < graded.tablesTotal) {
+    unverified.push({ scope: 'dbSnapshot.indexes', claim: 'unique indexes/constraints match what code and migrations rely on (ON CONFLICT, CREATE UNIQUE INDEX)',
+      reason: `Not examined for ${graded.unexamined.length} claim(s): ${indexCoverage.verdict}.` + (graded.unexamined.length ? ` e.g. ${graded.unexamined.slice(0, 3).map((u) => `${u.claim} (${u.reason})`).join('; ')}` : ''),
+      resolve: 'Re-run docs/architecture/db-snapshot.sql against prod (it now records indexes and unique constraints) and replace db-snapshot.json.' });
+  }
+
   // --- flows: resolve anchors, validate edge ids ---
   const anchorCache = new Map();
   const resolveAnchor = (file, needle) => {
@@ -1120,6 +1155,11 @@ function build() {
     migrations: migrations.contentHashes,
     config: Object.entries(config).map(([k, v]) => `${k}=${v.verifyJwt}`).sort(),
     dbSnapshot: snapshot.hash,
+    // Unique-index claims come from their own scan, not the call-site scan, so they are
+    // fingerprinted here: a changed onConflict column list on an unchanged .from(t) call,
+    // or a change to the grader itself, must make the map stale.
+    indexClaims: claimFingerprint(allClaims, allDrops),
+    indexGrader: sha(read(join(ROOT, 'scripts/arch-index-claims.mjs'))),
   };
   const sourceHash = sha(JSON.stringify(sourceIndex));
 
@@ -1193,6 +1233,7 @@ function build() {
         generatorVersion: GENERATOR_VERSION,
       },
       dbSnapshot: dbSnapshotBlock,
+      indexCoverage,
       layers: LAYERS,
       nodes: nodeList,
       edges: edgeList,
