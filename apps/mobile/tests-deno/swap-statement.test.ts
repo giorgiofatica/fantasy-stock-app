@@ -116,3 +116,15 @@ Deno.test('the composer says the existing no-price line as its statement, holds 
   assert(src.includes('{priceFailed && onRetryPrice ?'), 'Try again re-reads the price');
   assert(SOURCES['components/money/StockSheetBody.tsx'].includes('onRetryPrice: data.refresh,'), 'the sheet already has the re-read');
 });
+
+Deno.test('a failed price read shows its line even with no list (an open spot: no drops to draw) (source guard, PR #745 review)', () => {
+  const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert(src.includes('{listShown || priceFailed ? ('), 'the statement row is drawn whenever the price read failed, not only with a list');
+});
+
+Deno.test('a rebuilt list (no_eligible_slot) asks sale_fit again in a tier or category league (source guard, PR #745 review)', () => {
+  const src = SOURCES['components/money/ClaimComposer.tsx'].replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  const retryAt = src.indexOf('const retryFit = () =>');
+  const askAgain = src.indexOf("if (refreshToken > 0 && SERVER_FIT_LIVE && rows.mode === 'gated') retryFit();");
+  assert(retryAt >= 0 && askAgain > retryAt, 'the re-ask sits after retryFit and runs on the refresh token');
+});

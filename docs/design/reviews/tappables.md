@@ -175,15 +175,15 @@ Destination kinds: `route` (expo-router), `tab` (tab bar), `sheet` (a state sett
 | `components/home/YourSeason.tsx:166` | PressableScale | onPress | `inline: () => router.push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF ` | route push(tileTargetsMatchup(tile) ? THIS_WEEK_HREF : SCHEDU) |  |
 | `components/league/LeagueStates.tsx:44` | Button | onPress | `onRetry` | prop onRetry (the caller's) |  |
 | `components/league/MembersSection.tsx:63` | Button | onPress | `onFind` | prop onFind (the caller's) |  |
-| `components/money/ClaimComposer.tsx:304` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/money/ClaimComposer.tsx:333` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
-| `components/money/ClaimComposer.tsx:335` | Button | onPress | `onRetryPrice` | prop onRetryPrice (the caller's) |  |
-| `components/money/ClaimComposer.tsx:336` | Button | onPress | `retryFit` | fn retryFit |  |
-| `components/money/ClaimComposer.tsx:338` | Button | onPress | `retryPaying` | fn retryPaying |  |
-| `components/money/ClaimComposer.tsx:341` | Button | onPress | `onClose` | prop onClose (the caller's) |  |
-| `components/money/ClaimComposer.tsx:343` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
-| `components/money/ClaimComposer.tsx:345` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
-| `components/money/ClaimComposer.tsx:401` | Line | onPress | `inline: waits ? undefined : () => { setPickedKey(key); onPick?.(o.sy` | state setPickedKey |  |
+| `components/money/ClaimComposer.tsx:311` | Pressable | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/ClaimComposer.tsx:340` | Button | onPress | `inline: () => void submit()` | fn submit | `sending` |
+| `components/money/ClaimComposer.tsx:342` | Button | onPress | `onRetryPrice` | prop onRetryPrice (the caller's) |  |
+| `components/money/ClaimComposer.tsx:343` | Button | onPress | `retryFit` | fn retryFit |  |
+| `components/money/ClaimComposer.tsx:345` | Button | onPress | `retryPaying` | fn retryPaying |  |
+| `components/money/ClaimComposer.tsx:348` | Button | onPress | `onClose` | prop onClose (the caller's) |  |
+| `components/money/ClaimComposer.tsx:350` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
+| `components/money/ClaimComposer.tsx:352` | Button | onPress | `inline: () => void submit()` | fn submit | `!gate.canSubmit` |
+| `components/money/ClaimComposer.tsx:409` | Line | onPress | `inline: waits ? undefined : () => { setPickedKey(key); onPick?.(o.sy` | state setPickedKey |  |
 | `components/money/HoldingRow.tsx:99` | PressableScale | onPress | `onPress` | prop onPress (the caller's) |  |
 | `components/money/LoadFailure.tsx:30` | EmptyState | onAction | `onRetry` | prop onRetry (the caller's) |  |
 | `components/money/PlayerPortfolioScreen.tsx:211` | LoadFailure | onRetry | `inline: () => { seasonEnd.refresh(); retry(); }` | fn seasonEnd.refresh |  |

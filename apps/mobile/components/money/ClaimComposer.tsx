@@ -237,6 +237,13 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
     setFitState(reopenSaleFit);
     setFitTries((n) => n + 1);
   };
+  // A list rebuilt from a new preview (no_eligible_slot: the price moved the stock to another tier) asks sale_fit again: the old answer named
+  // the old slots, so holdings that no longer free a fitting slot would stay pickable.
+  useEffect(() => {
+    if (refreshToken > 0 && SERVER_FIT_LIVE && rows.mode === 'gated') retryFit();
+    // retryFit only sets state; the token is what asks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refreshToken]);
 
   const [sending, setSending] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -351,7 +358,8 @@ export function ClaimComposer({ symbol, companyName, leagueId, stakeMode, holdin
     <SheetBody contentContainerStyle={styles.scrollContent} footerStyle={styles.footer} footer={footer}>
       <View style={styles.stack} onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
 
-        {listShown ? (
+        {/* A failed price read has its line even when there is no list to draw (an open spot): never a silent, disabled Claim. */}
+        {listShown || priceFailed ? (
           <Statement sentences={sentences} onClose={onClose} />
         ) : (
           <Line
