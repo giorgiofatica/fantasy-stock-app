@@ -25,7 +25,7 @@ Entries begin with the Recorder's first pass.
 
 ## 2026-12-18
 
-- Phone pass: step 35 (the claims fill) ran at the open, 6:30 AM PT, and is UNTICKED (the Orchestrator's account, from Giorgio's prod queries and his word). The fill passed: TCOM won at 14:33:02Z, paid by selling ASX; IX failed with `no_price` (cause being looked at, STATUS item 75); BSAC and XOM were his own deletes. He says the Claims list is empty; Portfolio not yet reported.
+- Phone pass: step 35 (the claims fill) ran at the open, 6:30 AM PT, and is UNTICKED (the Orchestrator's account, from Giorgio's prod queries and his word). The fill passed: TCOM won at 14:33:02Z, paid by selling ASX; IX failed with `no_price` (cause being looked at, STATUS item 75); BSAC and XOM were his own deletes. He says the Claims list is empty; Portfolio not yet reported. **[SINCE: Portfolio reported on his word: "yes, TCOM is there and ASX is gone." Step 35 still unticked; only the notification is open.]**
 - Defect found: the "TCOM is yours" push never arrived, and every `claim_won` push ever sent in prod failed the same way (`lookup_failed`). Cause: the claims migration revokes ALL on `claims` from `service_role`, so the notify function cannot read it (I read the migration line). Fix: #754, one `grant select ... to service_role`, OPEN, not merged (I read its migration); Giorgio runs `db push` after the merge. STATUS item 74.
 - Merged: #750 (the prod `db-snapshot.json` re-capture with indexes) at 06:17:59Z, `main` carries it; STATUS items 38 and 72 are closed.
 - Held: the record above is local branch `docs/record-2026-12-18b`, no PR until the Orchestrator says the queue is free.
