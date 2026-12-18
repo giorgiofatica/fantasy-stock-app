@@ -54,8 +54,6 @@ export default function Leagues() {
   const [categories, setCategories] = useState([]);
   const [participants, setParticipants] = useState(12);
   const [stocksPerTeam, setStocksPerTeam] = useState(6);
-  const [leagueType, setLeagueType] = useState('duration');
-  const [durationDays, setDurationDays] = useState(30);
   const [numWeeks, setNumWeeks] = useState(11);
   const [playoffTeams, setPlayoffTeams] = useState(4);
   const minWeeks = participants - 1;
@@ -181,10 +179,11 @@ export default function Leagues() {
       budgetAmount: stakeMode === 'budget_cap' ? Number(budgetCap) || DEFAULT_BUDGET_CAP : null,
       numParticipants: clampParticipants(participants),
       numRounds: Number(stocksPerTeam),
-      leagueType,
-      durationDays: leagueType === 'duration' ? Number(durationDays) : 30,
-      numWeeks: leagueType === 'matchup' ? Math.max(numWeeks, minWeeks) : null,
-      playoffTeams: leagueType === 'matchup' ? effectivePlayoffTeams : null,
+      // Matchup only: the server refuses new Duration leagues (20261203000000).
+      leagueType: 'matchup',
+      durationDays: 30,
+      numWeeks: Math.max(numWeeks, minWeeks),
+      playoffTeams: effectivePlayoffTeams,
       allowUndraftable,
     });
 
@@ -205,8 +204,6 @@ export default function Leagues() {
     setSlots([]);
     setParticipants(12);
     setStocksPerTeam(6);
-    setLeagueType('duration');
-    setDurationDays(30);
     setNumWeeks(11);
     setPlayoffTeams(4);
     setAllowUndraftable(false);
@@ -720,63 +717,34 @@ export default function Leagues() {
                 />
               </div>
 
-              <div style={{ marginBottom: 16 }}>
-                <label style={labelStyle}>League Type</label>
-                <select
-                  value={leagueType}
-                  onChange={(e) => setLeagueType(e.target.value)}
-                  style={inputStyle}
-                >
-                  <option value="duration">Duration-based (best portfolio wins)</option>
-                  <option value="matchup">Matchup-based (weekly head-to-head)</option>
-                </select>
-              </div>
-
-              {leagueType === 'duration' ? (
-                <div style={{ marginBottom: 16 }}>
-                  <label style={labelStyle}>League Duration</label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+                <div>
+                  <label style={labelStyle}>Season Weeks</label>
+                  <input
+                    type="number"
+                    min={minWeeks}
+                    value={numWeeks}
+                    onChange={(e) => setNumWeeks(Math.max(minWeeks, Number(e.target.value) || minWeeks))}
+                    style={inputStyle}
+                  />
+                  <small style={{ color: '#6b7280', fontSize: 11 }}>Min {minWeeks} for round robin</small>
+                </div>
+                <div>
+                  <label style={labelStyle}>Playoff Teams</label>
                   <select
-                    value={durationDays}
-                    onChange={(e) => setDurationDays(Number(e.target.value))}
+                    value={effectivePlayoffTeams}
+                    onChange={(e) => setPlayoffTeams(Number(e.target.value))}
                     style={inputStyle}
                   >
-                    <option value={7}>1 Week</option>
-                    <option value={30}>1 Month</option>
-                    <option value={90}>3 Months</option>
-                    <option value={180}>6 Months</option>
-                    <option value={365}>1 Year</option>
+                    {validPlayoffOptions.map(opt => (
+                      <option key={opt} value={opt}>
+                        {opt} teams
+                      </option>
+                    ))}
                   </select>
+                  <small style={{ color: '#6b7280', fontSize: 11 }}>{playoffLine(effectivePlayoffTeams)}</small>
                 </div>
-              ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
-                  <div>
-                    <label style={labelStyle}>Season Weeks</label>
-                    <input
-                      type="number"
-                      min={minWeeks}
-                      value={numWeeks}
-                      onChange={(e) => setNumWeeks(Math.max(minWeeks, Number(e.target.value) || minWeeks))}
-                      style={inputStyle}
-                    />
-                    <small style={{ color: '#6b7280', fontSize: 11 }}>Min {minWeeks} for round robin</small>
-                  </div>
-                  <div>
-                    <label style={labelStyle}>Playoff Teams</label>
-                    <select
-                      value={effectivePlayoffTeams}
-                      onChange={(e) => setPlayoffTeams(Number(e.target.value))}
-                      style={inputStyle}
-                    >
-                      {validPlayoffOptions.map(opt => (
-                        <option key={opt} value={opt}>
-                          {opt} teams
-                        </option>
-                      ))}
-                    </select>
-                    <small style={{ color: '#6b7280', fontSize: 11 }}>{playoffLine(effectivePlayoffTeams)}</small>
-                  </div>
-                </div>
-              )}
+              </div>
 
               <button
                 type="submit"
