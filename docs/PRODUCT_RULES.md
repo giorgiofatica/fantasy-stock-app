@@ -2451,6 +2451,49 @@ building anything, and don't reopen a rule without him.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
+  - **Getting the app onto the 23-hour window is the main thing** (2026-12-18, typed in
+    the Orchestrator's chat at about 9:48 and 9:52 AM Pacific; read by the Planner in that
+    chat's transcript). The first message is quoted in full under Claims ("Paused the same
+    day"). The second, in full: "So then I think there needs to be some way to mark. So
+    then once we do this new build where the 23-hour trading comes into effect, obviously
+    for NASDAQ listed stocks, it'll happen basically almost instantaneously for majority of
+    the week because of the 23 hours. But we need to figure out a way to somehow almost
+    like mark which ones are like NASDAQ versus NYSE so that the user knows, well, this
+    isn't going through because it's not listed on the exchange that has the expanded
+    hours. So that's another wrinkle we have to think of. But I think that it's a lot of
+    this discussion right now is kind of pointless until we get there, until we get to
+    that, the app is updated to where that 23-hour trading window goes into effect. So the
+    main thing is getting there where the app recognizes, NASDAQ and the exchanges that
+    have the 23 hours and the ones that don't."
+    - Ruled: the switch to the longer hours comes before the claims-wait work.
+    - Three things his words take as so, and what the record says. Each was told to him
+      the same day; none is his ruling.
+      1. "Once we do this new build": the switch is not made by a build. Build 18 already
+         holds the app's part. What is missing is the server's price work (the price
+         spec, a draft) and then the switch itself, which is his statement.
+      2. "NASDAQ versus NYSE": the Orchestrator's answer to him: a stock trades overnight
+         on the exchanges that have the longer hours whichever exchange lists it. The
+         Researcher's report agrees (`docs/research/2026-12-01-23-hour-trading.md`, A12
+         and A15): five exchanges trade in those hours, the main NYSE is not one of them,
+         and the price feed for NYSE-listed stocks runs the same longer schedule. What
+         differs from stock to stock is whether it has a live price at that moment.
+      3. "Instantaneously" for 23 hours: on the present price plan (his pick A,
+         2026-12-03) a live price exists in the added hours only from 8:00 PM to 4:00 AM
+         Eastern, and only for heavily traded stocks. From the 4:00 PM close to 8:00 PM,
+         and from 4:00 AM until the one-exchange data wakes, no stock had a live price on
+         any free source (measured 2026-12-02 to 12-07; the price spec, section 2; told
+         to him on 2026-12-07). A live price for every stock in every hour needs the
+         full-market feed, which waits on his word ("we wont send out yet ill ask when
+         ready").
+    - His marking idea ("so that the user knows ... this isn't going through because"):
+      the mark he picked on 2026-12-05 already does this for each stock, by whether it has
+      a live price and not by where it is listed: "Last trade 12:58 PM PT", "Buying waits
+      for a live price.", "{SYMBOL} has no live price right now." It is in build 18 and
+      shows once the server sends the new fields. A mark by listing exchange is not built
+      and not planned, for the reason in point 2. If he still wants one, it is asked with
+      a drawing.
+    - Still his: the day of the switch, and whether the hours with no live price on the
+      present plan are acceptable for it.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
@@ -2874,6 +2917,28 @@ building anything, and don't reopen a rule without him.
         2026-11-18 rule).
       - Not asked: a claim whose day passed because our own run did not happen. Today it
         ends (`claims-run/plan.ts`, `onMissedDay`).
+    - **Paused the same day: the 23-hour switch comes first. And a waiting claim's row
+      never reads "Once it has a price"** (2026-12-18, typed in the Orchestrator's chat at
+      about 9:48 AM Pacific, on the Design Lead's board `#call-claims-late`; read by the
+      Planner in that chat's transcript). His words: "So I hate the once it has a price.
+      That never. But I'm confused what the purpose of this is. Why do we have to show?
+      Like if someone tries to claim stock. Sorry, let me start over. First point, never
+      the once it has a price. That's confusing. That doesn't make any sense. Secondly,
+      you keep saying this like once market close at 1 p.m. Hasn't it changed to where the
+      market doesn't close at 1 p.m. anymore? Isn't it now the 23-hour trading? So I feel
+      like a lot of this discussion is irrelevant because for 23 hours of the day, the
+      market's open. So claims dropping and buying and selling should happen,
+      instantaneously. There's only that 1 hour of the day or certain parts of the weekend
+      where that's going to be the case."
+      - Ruled out: "Once it has a price" as the words of a waiting claim's row (the
+        board's B: "Fills · Once IX has a price"). He picked nothing else on that board.
+      - The three rulings above stand as he gave them. Building them waits: the plan
+        (`plan/claims-wait-at-regular-open`, the Orchestrator's, local) is not approved and
+        no worker starts on it. See "Getting the app onto the 23-hour window is the main
+        thing", under "The app follows the market's hours".
+      - The Planner's note, not his words: the same waiting is what his 2026-12-09 rule
+        needs at the Sunday evening opening, so the plan is kept for the switch and not
+        thrown away.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
