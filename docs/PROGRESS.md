@@ -23,6 +23,31 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-17
+
+- Merged: #740 (the record to 12-14) at `00f62838`, 02:34Z. `main` has changed only docs since `dcfa3d61`; the newest build is still 1.3.0 (18).
+- Reported, not verified: the three League B claims pending since 12-13 are filled (his word, about 10:20 AM PT; no screenshot, no query). Steps 35 and 36 part seen, 34 not observed, 27 needs three new claims. All stay unticked.
+- Decided: a buy with no free slot must let him sell and buy by trying to add a new stock, as in ESPN's add and drop (STATUS item 71; the Planner records the ruling, the Design Lead is drawing it, nothing built).
+- He is back in California: times in Pacific.
+- Merged: #742 (`record_swap`, the server side of sell-and-buy) at 19:14:51Z, `main` = `c6414cdc`; #741 (the Planner's plan, docs) before it. The migration `20261227000000_record_swap.sql` is applied in production (his pasted checks and effect test PASS, the Orchestrator's account). Not done: the `record-trade` deploy and the `db-snapshot.json` refresh. Not live: no build uses the swap.
+- Deployed: `record-trade` with the swap action, version 26 at 21:01:04Z from `main` `c6414cdc`, 16 files byte-identical to `main`, and an unauthenticated swap POST returns our own 401 (the Orchestrator's account). No real swap yet; no build calls it; the `db-snapshot.json` refresh is still open.
+- Merged: #743 (the sell-and-buy rulings and the app build brief, docs) at 21:11:03Z, `main` = `1cbeacd0`; #744 ("Try again" works after no_price, no_live_price and invalid_price; claims-processing line; app code) at 23:53:00Z, `main` = `3e0e8cc6`, not checked on a phone or simulator, in no build.
+- Open, not merged: #745 (the sell-and-buy app screens, head `b6a34f9c`, 46 files, nothing under `supabase/`); the Orchestrator reports Deno 4841 passed, `tsc` and lint clean and the Design Lead gate PASS; no real swap yet, in no build.
+- Merged: #745 (the sell-and-buy app screens) at 00:38:49Z on 12-18 (4:38 PM PT on 12-17), `main` = `207ae59f`, head `00b2cc3a`; 4846 tests passed and two Copilot rounds were used (the Orchestrator's account). In no build, not checked on a phone, no real swap from the app.
+- Phone pass: step 23 PASSED at 4:05 PM PT (League B, his screenshot, the Orchestrator's reading): "MARKET CLOSED", "Resumes Fri 6:30 AM PT", one figure ending in "today", no "since the close". Next: step 27 with three new claims.
+- Phone pass: step 27 PASSED at 4:10 PM PT (League B, his screenshot, the Orchestrator's reading): three new claims pending, "You're 4th of 4", each row "Buy … · Selling … · fills Fri 6:30 AM PT". They fill at Fri 6:30 AM PT (steps 34 and 35). Next: step 28.
+- Phone pass: step 28 PASSED on his word (League B, PT; no screenshot): "i see the waiver order sheet with my name bold"; the managers' numbering was not read back. Next: step 29.
+- Phone pass: step 29 PASSED on his word (League B, PT; no recording): "reordered, numbers follow and order stays after leaving". The claim order changed, so Friday's fills follow it. Next: step 30.
+- Phone pass: step 30 FAILED at 4:34 PM PT (League B, his screenshot, the Orchestrator's reading): after scrolling the Claims list the top row stayed in its lifted look (raised card, border, shadow). Cause unknown; the step stays unticked until a fix and a re-run (STATUS item 73). Open: the `db-snapshot.json` refresh (STATUS item 72). His follow-up: the stuck lift clears after leaving the Claims tab, and he was only scrolling. A fix task is offered, not started; step 30 re-runs on the next build. Next: step 31.
+- Phone pass: step 31 PASSED on his word (League B, PT; no recording): "it works, i clicked delete and it is gone. claims only shows 2 now"; the swipe feel, renumbering and the "+" back on Available were not read back. Two claims pending, so Friday's fills are two. The step 30 fix task is started. Next: step 32.
+- Phone pass: step 32 PASSED on his word (League B, PT; no recording): "full swipe deleted it, placed another claim, claims shows 2"; neither claim was named. Two claims pending for Fri 6:30 AM PT. Next: step 33.
+- Decided: he approved the sell-and-buy screens ("yes to all", the Orchestrator's account); rulings in `PRODUCT_RULES.md`.
+- Phone pass, on his word: step 36 passed (the report shows "Bought" and "Sold" on all three, he is last in the waiver order; title spacing and date not read back); step 37 passed on "Off the Wire" being in Profile › Crests (the automatic reveal not separately confirmed). Step 35 stays open (no memory of the three notifications). Next: step 23 after the 1:00 PM PT close, then 27 to 33 with three new claims.
+
+## 2026-12-16
+
+- Merged: #739 (the Design Lead's lean boards, docs only) at `760b99e9`, 20:01Z (the Orchestrator's account).
+
 ## 2026-12-14
 
 - Merged to `main`: #733 and #737 (his rulings), #734 (lean Home and Matchup), #738 (lean League, Portfolio, Stocks, Claims, claim sheet). Main is `dcfa3d61`. #735 and #736 landed via #738.

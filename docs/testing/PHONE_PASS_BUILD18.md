@@ -25,7 +25,7 @@ text size. The largest accessibility size is checked at the Design Lead's gates,
 
 **Clock.** Three parts are tied to the market. Times are New York time first, then London
 (New York + 5 hours): the open is **9:30 AM ET (2:30 PM London)**, the close is **4:00 PM ET
-(9:00 PM London)**. If you are somewhere else on the day, the Orchestrator restates them.
+(9:00 PM London)**. If you are somewhere else on the day, the Orchestrator restates them. **From 2026-12-17 he is back in California: times are Pacific (New York − 3 hours), the open 6:30 AM PT and the close 1:00 PM PT, and the app prints "PT"; the London times in this file are kept as written.**
 
 **What the app should print.** Every time in the app is in your phone's own zone, with its
 label: in London each one ends in "GMT" (the open reads 2:30 PM GMT, the close 9:00 PM GMT);
@@ -178,14 +178,15 @@ Start this part only when the market is closed: on a weekday **after 4:00 PM ET 
 London)** and before **9:30 AM ET (2:30 PM London)** the next trading day, or at the weekend.
 A London morning is the easy slot. All of it is in the season league. **Step 23 is the exception: not at the weekend.**
 
-- [ ] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
+- [x] **Step 23. Home after the close.** Right: the chip reads "Market closed" and the line
   beside it reads "Resumes …" with the next open in your zone. Home otherwise reads as it did
   after a close on build 17: at most one figure ending in "today", and "since the close"
   nowhere. (This is the only check for the official-close and waiting-stock work: neither shows
   until the server work for the longer hours is switched on.)
   **When:** Monday to Thursday after 9:00 PM London, or Tuesday to Friday before 2:30 PM
-  London. **Not at the weekend:** a finished week shows the final result instead.
+  London (in Pacific: after 1:00 PM PT, or before 6:30 AM PT). **Not at the weekend:** a finished week shows the final result instead.
   *(2026-12-12, UNTICKED: not observable at the weekend. The Orchestrator's account of his 11:31 London screenshot of League B's Home, Week 4 final: a "FINAL" chip, "<gamertag> wins Week 4" and "Week 5 starts Mon 2:30 PM GMT". That is the designed final-week state; "Market closed" and "Resumes …" show only between a close and the next open inside a week (`homePhase.ts`). In the visible part of the screenshot no figure ends in "today" and "since the close" does not appear; the step as a whole is not passed.)*
+  *(Passed 2026-12-17 at 4:05 PM PT (Thursday, after the 1:00 PM PT close), League B, from his screenshot, read by the Orchestrator: the "THIS WEEK" card shows the chip "MARKET CLOSED", "You lead by $48.00 at Thursday's close", and under it "Resumes Fri 6:30 AM PT". Exactly one figure ends in "today": "+$182.92 today", beside "−$1,122.20 (−18.70%) season gain". "since the close" appears nowhere. The parenthesis about the official-close and waiting-stock work is not covered by this reading.)*
 
 - [x] **Step 24. The "+" is a claim.** Stocks › Available. Right: every "+" is the claim colour
   (rust), not the buy colour. Tap a row, not its "+". Right: the stock's sheet says "Market's
@@ -204,35 +205,42 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
 - [x] **Step 26. Two more claims.** Place two more, each on a different stock. Right: "Claims"
   shows 3.
   *(Passed 2026-12-13, League B, on his word (the Orchestrator's account): "yes claims show 3", three claims pending. No screenshot seen.)*
-- [ ] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
+- [x] **Step 27. The Claims list.** Tap "Claims". Right, the first time only: the first row
   slides a little to the left and back by itself, once, showing red behind it. Then, top to
   bottom: "You're Nth of M in the waiver order" with an arrow; "PENDING"; three rows numbered 1
   to 3, each "Buy {ticker}" over "Selling {ticker} · fills …" (in a budget league, "From your
   budget · fills …").
   *(PART SEEN, UNTICKED until three claims are in (2026-12-12, the same recording, the Orchestrator's account): "You're 1st of 4 in the waiver order", "PENDING", then "1 · Buy INFY · Selling TEM · fills Mon 2:30 PM GMT". The first-time slide played once by itself and went back. **The slide is to be removed (ruled 2026-12-12, not built): build 18 still has it, so it is expected in this pass; a later pass should drop that sentence from this step.** 2026-12-13: for build 18 the slide is recorded as SEEN (it had already played on his first visit, in the 12-12 recording); it goes in the next build. The rest of the step, the list with all three claims, is not yet reported.)*
-- [ ] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
+  *(2026-12-17, stays UNTICKED (the Orchestrator's account): the three rows were never read back while they were pending, and the claims have since filled (step 35), so the step needs three new claims placed after a close.)*
+  *(Passed 2026-12-17 at 4:10 PM PT, League B, from his screenshot, read by the Orchestrator, after three new claims were placed after the close. Stocks › Claims (3), top to bottom: "You're 4th of 4 in the waiver order" with an arrow; "PENDING"; then "1 · Buy BSAC · Selling MS · fills Fri 6:30 AM PT", "2 · Buy XOM · Selling AMZN · fills Fri 6:30 AM PT", "3 · Buy TCOM · Selling ASX · fills Fri 6:30 AM PT", each row with a drag handle. The first-time slide was already recorded as seen (2026-12-12). These three claims fill at Fri 6:30 AM PT, which is steps 34 and 35.)*
+- [x] **Step 28. The waiver order.** Tap the "You're Nth of M" row. Right: a sheet titled
   "Waiver order" with the managers numbered, your name bold. Close it.
-- [ ] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no screenshot: "i see the waiver order sheet with my name bold". He did not read back the managers' numbering, and he did not say the sheet's title or that he closed it. Ticked on the Orchestrator's ask with those parts unchecked.)*
+- [x] **Step 29. Reorder.** Press and hold row 3 until it lifts, drag it to the top, let go.
   Then drag a row by the grip at its right edge. Right: a row lifts only after a short hold (or
   at once from the grip); the numbers follow the new order; leave Stocks and come back and the
   order is as you left it.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "reordered, numbers follow and order stays after leaving". He did not say separately that a row lifts only after a short hold, or at once from the grip. The claim order changed, so Friday's fills (steps 34 and 35) follow the new order. The saved order is a server effect and was not queried, so the "order stays" part rests on his word.)*
 - [ ] **Step 30. Scrolling never opens a row.** Scroll the list up and down several times,
   slowly, quickly and a little on the diagonal. Right: no red block appears and no row lifts.
   Wrong: either happens even once (say roughly how you were scrolling).
-- [ ] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
+  *(**FAILED 2026-12-17 at 4:34 PM PT, League B, from his screenshot, read by the Orchestrator; UNTICKED until a fix is in and this step is re-run (STATUS item 73).** After scrolling the Claims list, row 1 ("Buy TCOM · Selling ASX · fills Fri 6:30 AM PT") stayed in its LIFTED look: a raised card with a border and shadow, sitting proud of the list, with rows 2 (BSAC) and 3 (XOM) at rest under it. His words: "not sure if it was from scrolling but one of the rows is stuck like this". How he was scrolling was not said. The cause is not known; the list has only three rows, so it may not even scroll. One observation, not a cause: the stuck row is the one dragged to the top in step 29.)* *(SINCE 2026-12-17 about 00:36Z: His follow-up, in his words (the Orchestrator's account): "yes it clears after leaving the claims tab, i was just scrolling". So the stuck lift goes away when he leaves the Claims tab, and he says he was only scrolling, not dragging; how he scrolled (speed, diagonal) is still not said. A fix task is offered ("Fix claim row stuck in lifted look after scroll"), not started; nothing is built. Step 30 is re-run on the next build with the fix.)*
+- [x] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
   your thumb; a red block grows from the right edge exactly as far as the row has moved; a
   trash mark and "Delete" sit together in the middle of the block. Let go after a short way: it
   springs shut. Swipe further: it settles open. Swipe a different row: the first one closes.
   Now tap "Delete" on the open row. Right: the row slides out, the rows below close up and
   renumber at once, and nothing asks you to confirm. On Available that stock has its "+" back.
-- [ ] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "it works, i clicked delete and it is gone. claims only shows 2 now". **Not read back:** the red block growing with the row, the trash mark and "Delete" sitting together, a short swipe springing shut versus a long one settling open, the first row closing when another is swiped, the renumbering, and the "+" coming back on Available. Which claim he deleted was not said. Two claims are now pending, so Friday's fills (steps 34 and 35) are two, not three. The delete is a server effect and was not queried. Ticked on the Orchestrator's ask on the delete working.)*
+- [x] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
   the screen, and let go. Right: it is deleted on release. Then place one more claim (step 25)
   so two are pending.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "full swipe deleted it, placed another claim, claims shows 2". He did not name the deleted claim or the new one. Two claims are pending for Fri 6:30 AM PT (steps 34 and 35). The delete and the new claim are server effects and were not queried.)*
 - [ ] **Step 33. VoiceOver on a claim.** Turn VoiceOver on (Settings › Accessibility ›
   VoiceOver). Touch a claim row and swipe up or down with one finger. Right: the actions
   "Delete", and "Move up" or "Move down", are read out. Turn VoiceOver off.
 
-## Part D · at the open, 9:30 AM ET (2:30 PM London), the next trading day
+## Part D · at the open, 9:30 AM ET (2:30 PM London, 6:30 AM PT), the next trading day
 
 - [ ] **Step 34. The claims lock and the app changes by itself.** Be on Stocks › Claims two
   minutes before the open, with the phone awake. At the open, try to swipe a row and to hold
@@ -240,20 +248,26 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   comes back with "Claims are being processed. Try again in a minute." Then tap "Available".
   Right: without you refreshing anything, every "+" has turned to the buy colour, and on Home
   the chip has gone from "Market closed" to "Live".
+  *(Not observed, reported 2026-12-17 by the Orchestrator. UNTICKED; run at the next open, 6:30 AM PT, with claims pending.)*
 - [ ] **Step 35. The claims fill.** Within a few minutes of the open. Right: a notification for
   each claim, titled "{ticker} is yours", reading "${price} at the open · paid by selling
   {ticker}" (in a budget league paid from cash, only "${price} at the open"). The Claims list
   reads "No claims pending." (leave Stocks and come back if it still lists them after two
   minutes). Portfolio holds the stocks you claimed and no longer holds the ones you dropped.
-- [ ] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
+  *(PART SEEN, UNTICKED, 2026-12-17: his word at about 10:20 AM PT, relayed by the Orchestrator; no screenshot, no query. The three League B claims pending since 12-13 are gone from Stocks › Claims, and the Claims report says "Bought" and "Sold" for all three. He was asked about Monday 12-14's claims and did not read back the report's date. Not reported: the notifications and Portfolio's holdings. He looked after the fact, so the timing "within a few minutes of the open" was not tested. The fill is a server effect and no query was run, so even the part seen rests on his word.)*
+  *(2026-12-17 morning PT, the Orchestrator's account: still UNTICKED. The Claims list is empty and all three are filled, but he does not remember the three notifications. Watch for them when his next claims fill; Portfolio's holdings were not read back.)*
+- [x] **Step 36. Activity and the Claims report.** League › "Activity". Right: a "Claims report"
   row at the top; under it today's buys and sells, each with a time in your zone. Tap "Claims
   report". Right: the title "Claims report" does not touch the "League" back label; the date
   reads like "Fri, Dec 11"; your card says "Priority:" and your place, with "Bought" and "Sold"
   lines. Then Stocks › Claims › the waiver row. Right: you are now last in the order.
-- [ ] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
+  *(PART SEEN, UNTICKED, 2026-12-17, same report as step 35: the Claims report says "Bought" and "Sold" for all three. Not reported: the title clear of the "League" back label, the date, and his waiver place now being last.)*
+  *(Passed, 2026-12-17 morning PT, on his word, relayed by the Orchestrator; no screenshot: the Claims report says "Bought" and "Sold" on all three claims, and the waiver row has him last ("yes, im last now"; he was 1st of 4 on 12-12). **Not read back: the report's title clear of the "League" back label, and its date.** Ticked on the Orchestrator's ask with those two parts unchecked; no query was run.)*
+- [x] **Step 37. A crest earned later.** Stay on Home with nothing open for up to fifteen
   minutes after the fill (the app can be closed and reopened). Right: a sheet opens by itself
   and a crest turns over: "Off the Wire", "You won your first claim." It never opens over a
   sheet or a trade. Profile › Crests now counts one more.
+  *(Passed, 2026-12-17 morning PT, on his word, relayed by the Orchestrator; no screenshot: "yes" to having "Off the Wire" in Profile › Crests. The Orchestrator also asked whether he saw it turn over by itself; his one-word answer does not say which part it covered, so **the automatic reveal is not separately confirmed**, nor that it stayed off sheets and trades, nor the count. Ticked on the Orchestrator's ask on the crest being there.)*
 
 ## Part E · a fresh install and a new account, any time (do this part last)
 
