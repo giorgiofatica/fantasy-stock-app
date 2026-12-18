@@ -731,6 +731,8 @@ Deno.test('malformed 200: quotes/latest as a top-level array, `quotes` as an arr
     { quotes: { TM: { bp: 39.1, bs: 2, ap: 39.2, as: 'two', t: IN } } },
     { quotes: { TM: { bp: 39.1, ap: 39.2 } } },
     { quotes: { TM: null } },
+    { quotes: { TM: { bp: 39.1, bs: null, ap: 39.2, as: 2, t: IN } } }, // a size is optional only when ABSENT (Copilot, #752)
+    { quotes: { TM: { bp: 39.1, bs: 2, ap: 39.2, as: null, t: IN } } },
   ]) {
     const { fetchFn, calls } = fakeAlpaca5({ ...MONDAY, quotesBody, prevBars: { TM: [dayBar('2026-11-13', 212.1)] } });
     const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
@@ -765,4 +767,49 @@ Deno.test('malformed 200 on the SCORING path: an array under `trades` is trade_f
   assertEquals(p.prices.size, 0);
   assertEquals(p.unpriced.get('TM'), 'trade_fetch_failed');
   malformedLogged(p, 'trades/latest');
+});
+
+// A malformed LATER page is a failed read exactly like a 429 on that page (see
+// 'a failed SECOND bars page' above): a ONE-DAY session read returns one bar per
+// symbol, so a bar already on page 1 is complete and keeps pricing, and every
+// other symbol of the chunk is bar_fetch_failed. Step 5's RANGE read is the one
+// where a symbol's bars can span pages, and there a failed page fails the symbol.
+function pagedBars(range: boolean, page1: unknown, page2: unknown, base: FakeAlpaca5): { fetchFn: FetchFn; calls: string[] } {
+  const inner = fakeAlpaca5(base);
+  const calls: string[] = [];
+  const fetchFn: FetchFn = (url, init) => {
+    calls.push(url);
+    const u = new URL(url);
+    const isRange = u.searchParams.get('start') !== u.searchParams.get('end');
+    if (u.pathname.endsWith('/stocks/bars') && isRange === range) {
+      return Promise.resolve(Response.json(u.searchParams.get('page_token') ? page2 : page1));
+    }
+    return inner.fetchFn(url, init);
+  };
+  return { fetchFn, calls };
+}
+
+Deno.test("malformed LATER session page: like a 429 there, page 1's complete bar prices and the rest of the chunk is bar_fetch_failed", async () => {
+  for (const page2 of [[], ['nope'], { bars: [], next_page_token: null }, { bars: { KB: [{ t: IN, o: 'x', c: 1 }] }, next_page_token: null }]) {
+    const { fetchFn, calls } = pagedBars(false, { bars: { AAPL: [{ t: IN, o: 228.1, c: 229 }] }, next_page_token: 'p2' }, page2, { ...MONDAY });
+    const p = await fetchWeekPrices(req5(['AAPL', 'KB']), 'k', 's', fetchFn);
+    assertEquals(p.prices.get('AAPL'), 228.1, `page2 ${JSON.stringify(page2)}`);
+    assertEquals(p.unpriced.get('KB'), 'bar_fetch_failed', 'KB may have been on the malformed page: never its live trade');
+    assert(!calls.some((c) => c.includes('/latest')), 'no live call');
+    malformedLogged(p, 'bars');
+  }
+});
+
+Deno.test('malformed LATER page on step 5: an older close from page 1 is discarded (prev_close_fetch_failed)', async () => {
+  const { fetchFn } = pagedBars(true, { bars: { TM: [dayBar('2026-11-12', 210)] }, next_page_token: 'p2' }, ['nope'], { ...MONDAY });
+  const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+  assertEquals(p.prices.has('TM'), false, 'the 11-12 close from page 1 must not price TM when page 2 failed');
+  assertEquals(p.unpriced.get('TM'), 'prev_close_fetch_failed');
+});
+
+Deno.test('a well-formed second page still merges with the first (the discard is only on failure)', async () => {
+  const { fetchFn } = pagedBars(true, { bars: { TM: [dayBar('2026-11-12', 210)] }, next_page_token: 'p2' }, { bars: { TM: [dayBar('2026-11-13', 212.1)] }, next_page_token: null }, { ...MONDAY });
+  const p = await fetchWeekPrices(req5(['TM']), 'k', 's', fetchFn);
+  assertEquals(p.prices.get('TM'), 212.1);
+  assertEquals(p.sources.get('TM'), 'prev_close');
 });

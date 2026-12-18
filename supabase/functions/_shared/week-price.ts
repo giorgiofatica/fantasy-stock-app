@@ -424,7 +424,7 @@ type BarField = 'o' | 'c' | 't';
 const fieldOk = (row: Record<string, unknown>, f: string, kind: 'number' | 'time' | 'size'): boolean =>
   kind === 'number' ? isFiniteNumber(row[f])
   : kind === 'time' ? alpacaTimeMs(row[f]) !== null
-  : row[f] === undefined || row[f] === null || isFiniteNumber(row[f]); // a size is optional
+  : row[f] === undefined || isFiniteNumber(row[f]); // a size is optional: absent, or a number (an explicit null is malformed)
 
 /**
  * Why one page of a /stocks/bars reply is malformed, or null when it is well
