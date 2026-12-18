@@ -32,6 +32,7 @@ Entries begin with the Recorder's first pass.
 - Merged and applied: #754 (the claim-won push fix: one `grant select` on `claims` to the service role) at 16:37:00Z, `main` = `a8edf37b`; Giorgio ran `db push` and his check query showed the service role can read `claims` and cannot insert (the Orchestrator's account). The notification itself is not yet confirmed; it is when the next `claim_won` push settles `sent`. STATUS item 74.
 - Phone pass: step 36 re-confirmed on his 8:36 AM PT screenshot (the Orchestrator's reading): title clear of the back label, "Fri, Dec 18", "Priority: 4th", Bought TCOM and Sold ASX lines, "im last in order". The Activity list row and the Pacific times are not read back.
 - Ruling reported (the Planner has the exact words; not yet in PRODUCT_RULES): claims at the regular 9:30 AM ET open also wait for a price. The Orchestrator is drafting a plan; nothing built. STATUS item 75.
+- Phone pass: step 37 (a crest earned later) is NOT TESTABLE on this account in build 18, so it is UNTICKED (it was ticked on 12-17 on the crest being in Profile › Crests only). Not failed. His word: "i earned it on dec 14th"; a crest is held once per person ever (primary key on `crest_holdings`, which I read), so today's win could not award it again. Whether the 12-14 sheet opened by itself was not reported; a brand-new account's first claim win can test it.
 - Held: the record above is local branch `docs/record-2026-12-18b`, no PR until the Orchestrator says the queue is free.
 
 ## 2026-12-17
