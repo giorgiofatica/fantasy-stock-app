@@ -225,12 +225,13 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
   slowly, quickly and a little on the diagonal. Right: no red block appears and no row lifts.
   Wrong: either happens even once (say roughly how you were scrolling).
   *(**FAILED 2026-12-17 at 4:34 PM PT, League B, from his screenshot, read by the Orchestrator; UNTICKED until a fix is in and this step is re-run (STATUS item 73).** After scrolling the Claims list, row 1 ("Buy TCOM · Selling ASX · fills Fri 6:30 AM PT") stayed in its LIFTED look: a raised card with a border and shadow, sitting proud of the list, with rows 2 (BSAC) and 3 (XOM) at rest under it. His words: "not sure if it was from scrolling but one of the rows is stuck like this". How he was scrolling was not said. The cause is not known; the list has only three rows, so it may not even scroll. One observation, not a cause: the stuck row is the one dragged to the top in step 29.)* *(SINCE 2026-12-17 about 00:36Z: His follow-up, in his words (the Orchestrator's account): "yes it clears after leaving the claims tab, i was just scrolling". So the stuck lift goes away when he leaves the Claims tab, and he says he was only scrolling, not dragging; how he scrolled (speed, diagonal) is still not said. A fix task is offered ("Fix claim row stuck in lifted look after scroll"), not started; nothing is built. Step 30 is re-run on the next build with the fix.)*
-- [ ] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
+- [x] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
   your thumb; a red block grows from the right edge exactly as far as the row has moved; a
   trash mark and "Delete" sit together in the middle of the block. Let go after a short way: it
   springs shut. Swipe further: it settles open. Swipe a different row: the first one closes.
   Now tap "Delete" on the open row. Right: the row slides out, the rows below close up and
   renumber at once, and nothing asks you to confirm. On Available that stock has its "+" back.
+  *(Passed 2026-12-17, PT, League B, on his word, relayed by the Orchestrator; no recording seen: "it works, i clicked delete and it is gone. claims only shows 2 now". **Not read back:** the red block growing with the row, the trash mark and "Delete" sitting together, a short swipe springing shut versus a long one settling open, the first row closing when another is swiped, the renumbering, and the "+" coming back on Available. Which claim he deleted was not said. Two claims are now pending, so Friday's fills (steps 34 and 35) are two, not three. The delete is a server effect and was not queried. Ticked on the Orchestrator's ask on the delete working.)*
 - [ ] **Step 32. The full swipe.** Swipe one of the two remaining rows left, past the middle of
   the screen, and let go. Right: it is deleted on release. Then place one more claim (step 25)
   so two are pending.
