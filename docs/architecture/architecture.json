@@ -2,43 +2,31 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7c88482d193127f522ff2dd70b4ac664d0aa59c0",
-    "commitShort": "7c88482d",
+    "commit": "4c9ae988a51e37259a480b952b2f836c82a3f1df",
+    "commitShort": "4c9ae988",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/sell-and-buy-app",
+    "branch": "orch/snapshot-indexes",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/lib/claims/useClaimRows.ts"
+        "path": "scripts/arch-index-claims.mjs"
       },
       {
         "code": "M",
-        "path": "apps/mobile/lib/money/recordTrade.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/swapStandIn.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/stocks/seamStocks.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/swap-bodies-outcome.test.ts"
+        "path": "scripts/gen-architecture.mjs"
       }
     ],
-    "timestamp": "2026-12-17T22:32:53Z",
-    "sourceHash": "sha256:4951acfcb7357999d5f1cbfa8d562fc67e549791490d9c35f947324705a30da7",
+    "timestamp": "2026-12-18T05:36:41Z",
+    "sourceHash": "sha256:821aba0abf5bbaabbf133879bc2651ffd0c4f5e5448fb1738e0f6b9c85706f9e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-09T21:12:31Z",
-    "ageHours": 193.3,
-    "ageDays": 8.1,
+    "ageHours": 200.4,
+    "ageDays": 8.4,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
@@ -49,6 +37,257 @@
       "tables": 57,
       "cronJobs": 22
     }
+  },
+  "indexCoverage": {
+    "captured": false,
+    "tablesWithIndexData": 0,
+    "tablesInSnapshot": 57,
+    "claims": 48,
+    "checked": 0,
+    "unexamined": 48,
+    "verdict": "not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints)",
+    "unexaminedClaims": [
+      {
+        "table": "push_tokens",
+        "claim": "ON CONFLICT (user_id) on push_tokens",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "user_profiles",
+        "claim": "ON CONFLICT (id) on user_profiles",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "auto_pick_price_failures",
+        "claim": "ON CONFLICT (league_id,symbol) on auto_pick_price_failures",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "cron_job_status",
+        "claim": "ON CONFLICT (job_name,run_date) on cron_job_status",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "symbols",
+        "claim": "ON CONFLICT (symbol) on symbols",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "week_snapshots",
+        "claim": "ON CONFLICT (league_id,user_id,week_number,symbol) on week_snapshots",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "user_profiles",
+        "claim": "CREATE UNIQUE INDEX user_profiles_username_unique (LOWER(username) on user_profiles",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_standings",
+        "claim": "ON CONFLICT (league_id, user_id) on league_standings",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "drafts",
+        "claim": "CREATE UNIQUE INDEX drafts_league_pick_unique_idx (league_id, pick_number) on drafts",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_seasons",
+        "claim": "ON CONFLICT (league_id, season_number) on league_seasons",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "rate_limit_counters",
+        "claim": "ON CONFLICT (bucket, subject, window_start) on rate_limit_counters",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "categories",
+        "claim": "ON CONFLICT (slug) on categories",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "category_rules",
+        "claim": "ON CONFLICT (gics_industry) on category_rules",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "symbol_category_overrides",
+        "claim": "ON CONFLICT (symbol, category_id) on symbol_category_overrides",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "app_config",
+        "claim": "ON CONFLICT (id) on app_config",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "market_calendar_coverage",
+        "claim": "ON CONFLICT (id) on market_calendar_coverage",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "trades",
+        "claim": "CREATE UNIQUE INDEX trades_funded_by_trade_id_unique (funded_by_trade_id) on trades",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "matchups",
+        "claim": "CREATE UNIQUE INDEX matchups_bracket_address (league_id, playoff_round_number, bracket_position) on matchups",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_draft_order_meta",
+        "claim": "ON CONFLICT (league_id) on league_draft_order_meta",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "ON CONFLICT (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_draft_order_set_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_roster_reconfirm",
+        "claim": "ON CONFLICT (league_id) on league_roster_reconfirm",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "draft_postponements",
+        "claim": "ON CONFLICT (league_id) on draft_postponements",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "draft_start_watch",
+        "claim": "ON CONFLICT (league_id) on draft_start_watch",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_draft_time_set_pending_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "ON CONFLICT (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "leagues",
+        "claim": "CREATE UNIQUE INDEX leagues_one_successor_uidx (previous_league_id) on leagues",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_renewal_invite_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_renewal_removed_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_notifications",
+        "claim": "CREATE UNIQUE INDEX league_notifications_season_set_uidx (league_id, user_id) on league_notifications",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_members",
+        "claim": "ON CONFLICT (league_id, user_id) on league_members",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "draft_stalls",
+        "claim": "ON CONFLICT (league_id, pick_number) on draft_stalls",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "invite_preview_limits",
+        "claim": "ON CONFLICT (subject, window_start) on invite_preview_limits",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "account_deletions",
+        "claim": "ON CONFLICT (user_id) on account_deletions",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "takeover_guess_limits",
+        "claim": "ON CONFLICT (subject, window_start) on takeover_guess_limits",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_invites",
+        "claim": "CREATE UNIQUE INDEX league_invites_one_pending_takeover (league_id, lower(seat_user_id) on league_invites",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "draft_turn_leases",
+        "claim": "ON CONFLICT (league_id, pick_number) on draft_turn_leases",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "waiver_order_meta",
+        "claim": "ON CONFLICT (league_id) on waiver_order_meta",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "CREATE UNIQUE INDEX claims_one_pending_per_stock (league_id, user_id, symbol) on claims",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "CREATE UNIQUE INDEX claims_pending_slot_key (league_id, user_id, pending_slot) on claims",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "claims",
+        "claim": "ADD CONSTRAINT claims_pending_order_key UNIQUE (league_id, user_id, claim_order) on claims",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "crests",
+        "claim": "ON CONFLICT (id) on crests",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "crest_holdings",
+        "claim": "ON CONFLICT (user_id, crest_id) on crest_holdings",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_seat_takeovers",
+        "claim": "ON CONFLICT (league_id, user_id) on league_seat_takeovers",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "crest_league_runs",
+        "claim": "ON CONFLICT (league_id) on crest_league_runs",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "crest_backfill",
+        "claim": "ON CONFLICT (id) on crest_backfill",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "league_member_invites",
+        "claim": "ON CONFLICT (league_id, user_id) on league_member_invites",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      },
+      {
+        "table": "repair_log",
+        "claim": "ON CONFLICT (kind, league_id, trading_day) on repair_log",
+        "reason": "snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)"
+      }
+    ]
   },
   "layers": [
     {
@@ -33790,6 +34029,12 @@
       "resolve": "Re-capture the snapshot."
     },
     {
+      "scope": "dbSnapshot.indexes",
+      "claim": "unique indexes/constraints match what code and migrations rely on (ON CONFLICT, CREATE UNIQUE INDEX)",
+      "reason": "Not examined for 48 claim(s): not examined: this snapshot predates index capture (no tables[].indexes / uniqueConstraints). e.g. ON CONFLICT (user_id) on push_tokens (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)); ON CONFLICT (id) on user_profiles (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded)); ON CONFLICT (league_id,symbol) on auto_pick_price_failures (snapshot has no gradable index data for this table (captured before indexes, validity and deferrability were recorded))",
+      "resolve": "Re-run docs/architecture/db-snapshot.sql against prod (it now records indexes and unique constraints) and replace db-snapshot.json."
+    },
+    {
       "scope": "flow.weekly-scoring",
       "claim": "flow step is current",
       "reason": "step 9: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"stocks/quotes/latest\"",
@@ -33888,7 +34133,7 @@
     "drift": 52,
     "driftHigh": 1,
     "deadCode": 94,
-    "unverified": 18
+    "unverified": 19
   },
   "sourceIndex": {
     "edgeFunctions": [
@@ -34658,6 +34903,288 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725"
+    "dbSnapshot": "sha256:2b1b267408ba51e6d575cbbd86b80ee51ca8aacece60823d727e0a5453586725",
+    "indexClaims": [
+      "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
+      "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
+      "apps/web/src/pages/Login.jsx:120 on_conflict user_profiles (id)",
+      "apps/web/src/pages/Profile.jsx:100 on_conflict user_profiles (id)",
+      "apps/web/src/pages/Profile.jsx:132 on_conflict user_profiles (id)",
+      "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
+      "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
+      "supabase/functions/refresh-symbols/index.ts:171 on_conflict symbols (symbol)",
+      "supabase/functions/snapshot-week-end/index.ts:666 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-start/index.ts:871 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",
+      "supabase/migrations/20250819185319_leagues_rules.sql:2 drop leagues_num_participants_check",
+      "supabase/migrations/20251210100000_create_user_profiles.sql:10 create_unique_index user_profiles (LOWER(username) user_profiles_username_unique",
+      "supabase/migrations/20251230200000_add_standings_update_function.sql:12 on_conflict league_standings (league_id, user_id)",
+      "supabase/migrations/20251230220000_add_playoff_columns.sql:16 drop valid_playoff_teams",
+      "supabase/migrations/20251230220000_add_playoff_columns.sql:21 drop valid_playoff_round",
+      "supabase/migrations/20260108000000_add_unique_pick_constraint.sql:28 create_unique_index drafts (league_id, pick_number) drafts_league_pick_unique_idx where created_at > '2026-01-08'",
+      "supabase/migrations/20260116000000_matchup_scoring_redesign.sql:215 on_conflict cron_job_status (job_name, run_date)",
+      "supabase/migrations/20260125000000_add_league_seasons.sql:29 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20260125100000_add_test_completed_season.sql:5 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20260125100001_add_more_test_seasons.sql:28 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20260125100001_add_more_test_seasons.sql:6 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20260305000000_add_playoffs_season_status.sql:2 drop leagues_season_status_check",
+      "supabase/migrations/20260612000000_migrate_snapshot_week_end_cron_auth.sql:154 on_conflict cron_job_status (job_name, run_date)",
+      "supabase/migrations/20260618000001_migrate_snapshot_week_start_cron_auth.sql:121 on_conflict cron_job_status (job_name, run_date)",
+      "supabase/migrations/20260716000000_preview_join_league_infra.sql:37 on_conflict rate_limit_counters (bucket, subject, window_start)",
+      "supabase/migrations/20260727000000_fix_schedule_snapshot_retry_cron_expression.sql:142 on_conflict cron_job_status (job_name, run_date)",
+      "supabase/migrations/20260811000006_seed_categories.sql:100 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:101 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:102 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:103 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:104 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:105 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:106 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:107 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:110 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:112 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:113 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:114 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:115 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:116 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:120 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:121 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:123 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:124 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:125 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:126 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:127 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:128 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:129 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:130 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:132 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:134 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:135 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:136 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:137 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:138 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:140 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:141 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:142 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:143 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:144 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:145 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:146 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:15 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:155 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:158 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:159 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:16 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:160 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:161 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:163 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:164 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:165 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:167 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:168 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:169 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:17 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:170 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:171 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:172 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:173 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:174 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:175 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:176 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:177 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:178 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:179 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:18 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:180 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:181 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:182 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:183 on_conflict symbol_category_overrides (symbol, category_id)",
+      "supabase/migrations/20260811000006_seed_categories.sql:19 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:20 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:21 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:22 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:23 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:24 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:25 on_conflict categories (slug)",
+      "supabase/migrations/20260811000006_seed_categories.sql:28 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:29 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:30 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:31 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:32 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:33 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:34 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:35 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:36 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:37 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:38 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:39 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:40 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:41 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:42 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:43 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:44 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:45 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:46 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:47 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:48 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:49 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:50 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:51 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:52 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:53 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:54 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:55 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:56 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:57 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:58 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:59 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:60 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:61 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:62 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:63 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:64 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:65 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:66 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:67 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:68 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:69 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:70 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:71 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:72 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:73 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:74 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:75 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:76 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:77 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:78 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:79 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:80 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:81 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:82 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:83 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:84 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:85 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:86 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:87 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:88 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:89 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:90 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:91 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:92 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:93 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:94 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:95 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:96 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:97 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:98 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260811000006_seed_categories.sql:99 on_conflict category_rules (gics_industry)",
+      "supabase/migrations/20260815000000_signup_gate.sql:51 on_conflict app_config (id)",
+      "supabase/migrations/20260926000000_finalize_league_draft_rpc.sql:239 on_conflict league_standings (league_id, user_id)",
+      "supabase/migrations/20260926000000_finalize_league_draft_rpc.sql:247 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20260926000000_finalize_league_draft_rpc.sql:288 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20261005000001_signup_username_trigger.sql:64 on_conflict user_profiles (id)",
+      "supabase/migrations/20261005000001_signup_username_trigger.sql:73 on_conflict user_profiles (id)",
+      "supabase/migrations/20261005000002_market_calendar.sql:136 on_conflict market_calendar_coverage (id)",
+      "supabase/migrations/20261005000004_backfill_missing_user_profiles.sql:27 on_conflict user_profiles (id)",
+      "supabase/migrations/20261006000000_trades_funded_by_trade_id.sql:52 drop trades_funded_by_trade_id_buy_only",
+      "supabase/migrations/20261006000000_trades_funded_by_trade_id.sql:59 create_unique_index trades (funded_by_trade_id) trades_funded_by_trade_id_unique where funded_by_trade_id is not null",
+      "supabase/migrations/20261007000000_username_write_path.sql:138 on_conflict user_profiles (id)",
+      "supabase/migrations/20261010000000_draft_pick_clock_and_queue.sql:104 drop leagues_pick_clock_started_check",
+      "supabase/migrations/20261010000000_draft_pick_clock_and_queue.sql:190 drop drafts_pick_source_check",
+      "supabase/migrations/20261010000000_draft_pick_clock_and_queue.sql:90 drop leagues_pick_seconds_check",
+      "supabase/migrations/20261011000004_playoff_bracket_unique_backstop.sql:38 create_unique_index matchups (league_id, playoff_round, week_number, team1_seed) matchups_one_bracket_per_league where is_playoff and team1_seed is not null",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:100 drop valid_playoff_round",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:164 drop matchups_playoff_address",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:177 create_unique_index matchups (league_id, playoff_round_number, bracket_position) matchups_bracket_address where is_playoff",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:180 drop matchups_one_bracket_per_league",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:188 drop valid_playoff_teams",
+      "supabase/migrations/20261012000000_flexible_playoffs_schema.sql:192 drop leagues_matchup_requires_playoff_teams",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:111 drop leagues_draft_order_mode_check",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:177 create_unique_index league_notifications (league_id, user_id) league_notifications_draft_order_set_uidx where kind = 'draft_order_set'",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:193 on_conflict league_draft_order_meta (league_id)",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:236 on_conflict league_draft_order_meta (league_id)",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:261 on_conflict league_notifications (league_id, user_id) where kind = 'draft_order_set'",
+      "supabase/migrations/20261013000000_draft_order_modes.sql:720 on_conflict league_notifications (league_id, user_id) where kind = 'draft_order_set'",
+      "supabase/migrations/20261017000000_f8_push_tokens_relocation.sql:157 on_conflict push_tokens (user_id)",
+      "supabase/migrations/20261103000000_trades_slot_id.sql:81 drop trades_slot_id_buy_only",
+      "supabase/migrations/20261107000000_leave_league_schema.sql:106 drop league_notifications_kind_check",
+      "supabase/migrations/20261107000001_leave_league_rpc.sql:198 on_conflict league_roster_reconfirm (league_id)",
+      "supabase/migrations/20261108000001_schedule_snapshot_retry_timeout.sql:96 on_conflict cron_job_status (job_name, run_date)",
+      "supabase/migrations/20261110000000_transfer_commissioner.sql:67 drop league_notifications_kind_check",
+      "supabase/migrations/20261110000001_leave_league_transfer_first.sql:137 on_conflict league_roster_reconfirm (league_id)",
+      "supabase/migrations/20261111000000_draft_auto_start.sql:141 drop league_notifications_kind_check",
+      "supabase/migrations/20261111000000_draft_auto_start.sql:168 create_unique_index league_notifications (league_id, user_id) league_notifications_draft_time_set_pending_uidx where kind = 'draft_time_set' and push_status = 'pending'",
+      "supabase/migrations/20261111000000_draft_auto_start.sql:268 on_conflict draft_postponements (league_id)",
+      "supabase/migrations/20261111000000_draft_auto_start.sql:467 on_conflict draft_start_watch (league_id)",
+      "supabase/migrations/20261111000001_draft_status_server_only.sql:237 on_conflict league_notifications (league_id, user_id) where kind = 'draft_time_set' and push_status = 'pending'",
+      "supabase/migrations/20261115000000_run_it_back_lineage.sql:206 on_conflict league_standings (league_id, user_id)",
+      "supabase/migrations/20261115000000_run_it_back_lineage.sql:214 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20261115000000_run_it_back_lineage.sql:35 drop leagues_season_number_positive",
+      "supabase/migrations/20261115000000_run_it_back_lineage.sql:41 create_unique_index leagues (previous_league_id) leagues_one_successor_uidx where previous_league_id is not null",
+      "supabase/migrations/20261115000001_run_it_back_notifications.sql:26 drop league_notifications_kind_check",
+      "supabase/migrations/20261115000001_run_it_back_notifications.sql:59 create_unique_index league_notifications (league_id, user_id) league_notifications_renewal_invite_uidx where kind = 'renewal_invite'",
+      "supabase/migrations/20261115000001_run_it_back_notifications.sql:61 create_unique_index league_notifications (league_id, user_id) league_notifications_renewal_removed_uidx where kind = 'renewal_removed'",
+      "supabase/migrations/20261115000001_run_it_back_notifications.sql:63 create_unique_index league_notifications (league_id, user_id) league_notifications_season_set_uidx where kind = 'season_set'",
+      "supabase/migrations/20261115000003_run_it_back_rpcs.sql:269 on_conflict league_members (league_id, user_id)",
+      "supabase/migrations/20261122000002_draft_note_bounded.sql:44 on_conflict draft_stalls (league_id, pick_number)",
+      "supabase/migrations/20261123000000_join_refuses_once_room_opens.sql:261 on_conflict league_members (league_id, user_id)",
+      "supabase/migrations/20261124000000_invite_preview.sql:162 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261124000000_invite_preview.sql:170 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261124000000_invite_preview.sql:194 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261125000003_account_deletions_ledger.sql:173 on_conflict account_deletions (user_id)",
+      "supabase/migrations/20261125000004_leave_before_draft_shared.sql:104 on_conflict league_roster_reconfirm (league_id)",
+      "supabase/migrations/20261125000006_take_over_team.sql:107 drop league_invites_kind_check",
+      "supabase/migrations/20261125000006_take_over_team.sql:110 drop league_invites_takeover_seat",
+      "supabase/migrations/20261125000006_take_over_team.sql:114 create_unique_index league_invites (league_id, lower(seat_user_id) league_invites_one_pending_takeover",
+      "supabase/migrations/20261125000006_take_over_team.sql:133 drop league_notifications_kind_check",
+      "supabase/migrations/20261125000006_take_over_team.sql:365 on_conflict takeover_guess_limits (subject, window_start)",
+      "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:199 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:207 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261125000008_takeover_codes_not_join_codes.sql:232 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261128000000_reconfirm_clears_at_four.sql:227 on_conflict league_roster_reconfirm (league_id)",
+      "supabase/migrations/20261202000000_draft_turn_lease_and_escalation_claim.sql:96 on_conflict draft_turn_leases (league_id, pick_number)",
+      "supabase/migrations/20261208000000_matchup_outcome_reason.sql:63 drop matchups_outcome_reason_valid",
+      "supabase/migrations/20261208000000_matchup_outcome_reason.sql:82 drop matchups_percent_tiebreak_has_percents",
+      "supabase/migrations/20261211000000_claims.sql:1123 on_conflict league_standings (league_id, user_id)",
+      "supabase/migrations/20261211000000_claims.sql:1131 on_conflict league_seasons (league_id, season_number)",
+      "supabase/migrations/20261211000000_claims.sql:145 create_unique_index claims (league_id, user_id, symbol) claims_one_pending_per_stock where status = 'pending'",
+      "supabase/migrations/20261211000000_claims.sql:146 create_unique_index claims (league_id, user_id, sell_symbol) claims_one_pending_per_sale where status = 'pending' and sell_symbol is not null",
+      "supabase/migrations/20261211000000_claims.sql:148 create_unique_index claims (league_id, user_id, pending_slot) claims_pending_slot_key where status = 'pending'",
+      "supabase/migrations/20261211000000_claims.sql:189 drop league_notifications_kind_check",
+      "supabase/migrations/20261211000000_claims.sql:266 on_conflict waiver_order_meta (league_id)",
+      "supabase/migrations/20261211000000_claims.sql:959 on_conflict waiver_order_meta (league_id)",
+      "supabase/migrations/20261212300000_claims_order.sql:87 add_unique_constraint claims (league_id, user_id, claim_order) claims_pending_order_key",
+      "supabase/migrations/20261212300000_claims_order.sql:93 drop claims_one_pending_per_sale",
+      "supabase/migrations/20261212300000_claims_order.sql:95 drop claims_status_check",
+      "supabase/migrations/20261216000000_crests_tables.sql:69 on_conflict crests (id)",
+      "supabase/migrations/20261216000001_crests_worn_and_freeze.sql:79 drop user_profiles_worn_crest_held",
+      "supabase/migrations/20261216000002_crests_moment_grants.sql:113 on_conflict league_seat_takeovers (league_id, user_id)",
+      "supabase/migrations/20261216000002_crests_moment_grants.sql:50 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261216000002_crests_moment_grants.sql:83 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261216000003_crests_award.sql:173 on_conflict league_seat_takeovers (league_id, user_id)",
+      "supabase/migrations/20261216000003_crests_award.sql:837 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:141 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:189 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20261216000004_crests_enqueue_and_sweep.sql:200 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20261216000008_crests_backfill_and_schedule.sql:108 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20261216000008_crests_backfill_and_schedule.sql:121 on_conflict crest_backfill (id)",
+      "supabase/migrations/20261216000008_crests_backfill_and_schedule.sql:56 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261216000008_crests_backfill_and_schedule.sql:69 on_conflict league_seat_takeovers (league_id, user_id)",
+      "supabase/migrations/20261216000008_crests_backfill_and_schedule.sql:87 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261221000000_personal_invites.sql:1005 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20261221000000_personal_invites.sql:403 on_conflict league_member_invites (league_id, user_id)",
+      "supabase/migrations/20261221000000_personal_invites.sql:774 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261221000000_personal_invites.sql:782 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261221000000_personal_invites.sql:820 on_conflict invite_preview_limits (subject, window_start)",
+      "supabase/migrations/20261221000000_personal_invites.sql:921 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261221000000_personal_invites.sql:942 on_conflict crest_holdings (user_id, crest_id)",
+      "supabase/migrations/20261221000000_personal_invites.sql:994 on_conflict crest_league_runs (league_id)",
+      "supabase/migrations/20261223000000_push_tokens_time_zone.sql:47 drop push_tokens_time_zone_shape",
+      "supabase/migrations/20261224000000_claims_run_check_and_move.sql:246 on_conflict repair_log (kind, league_id, trading_day)",
+      "supabase/migrations/20261224000000_claims_run_check_and_move.sql:318 on_conflict repair_log (kind, league_id, trading_day)",
+      "supabase/migrations/20261224000000_claims_run_check_and_move.sql:453 on_conflict repair_log (kind, league_id, trading_day)",
+      "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:405 on_conflict waiver_order_meta (league_id)",
+      "supabase/migrations/20261225000000_commit_claims_run_league_lock.sql:461 on_conflict waiver_order_meta (league_id)"
+    ],
+    "indexGrader": "sha256:53b4e8f0ae17d9bd0a23d04f2fa0cbaa2a5769641b8c3bd161848a472495e020"
   }
 }
