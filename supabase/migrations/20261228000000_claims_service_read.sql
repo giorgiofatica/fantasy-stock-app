@@ -1,0 +1,29 @@
+-- 20261228000000_claims_service_read.sql
+--
+-- Let the service role READ public.claims, so the "{ticker} is yours" push can be sent.
+--
+-- WHY. 20261211000000_claims.sql revoked ALL on public.claims from public, anon, authenticated AND
+-- service_role, then granted SELECT back to authenticated only. But draft-order-notify/run.ts reads
+-- the claim with the service role to word the claim_won push (claim id -> symbol, sale, buy trade).
+-- That read hit permission denied on every run, so every claim_won notice settled
+-- push_status 'failed', push_error 'lookup_failed' (4 of 4 in prod by 2026-12-18), while the draft
+-- pushes from the same function sent. Found on the build 18 phone pass, step 35: the claim filled
+-- at the open, and no notification came.
+--
+-- WHAT. SELECT only. Every claims WRITE still goes through the SECURITY DEFINER functions
+-- (place_claim, commit_claims_run, ...), as 20261211000000 intends; service_role gets no
+-- INSERT / UPDATE / DELETE. service_role bypasses RLS, so this read sees every row, which is what
+-- the push needs; run.ts then refuses unless the claim, its buy and the seat all belong to the
+-- notice's own user and league (decideClaimWon).
+--
+-- NOT RESENT. Pushes that already settled 'failed' stay settled: a "yours at the open" push hours
+-- later would be stale. The next claims run's pushes are the proof.
+--
+-- VERIFY after `supabase db push`:
+--   select has_table_privilege('service_role', 'public.claims', 'SELECT') as can_read,
+--          has_table_privilege('service_role', 'public.claims', 'INSERT') as can_insert;  -- true, false
+-- and after the next claims run, the push itself:
+--   select push_status, push_error from public.league_notifications
+--    where kind = 'claim_won' order by created_at desc limit 5;                          -- 'sent'
+
+grant select on table public.claims to service_role;

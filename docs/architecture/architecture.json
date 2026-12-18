@@ -2,35 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "184c836c238f28386830c08eb25618448fef9e06",
-    "commitShort": "184c836c",
+    "commit": "6d6fa8c9c2736a13c6d41266e69c497e96c2c4b0",
+    "commitShort": "6d6fa8c9",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/refresh-symbols-timeout",
+    "branch": "orch/claim-push",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "??",
-        "path": "supabase/functions/refresh-symbols/directory.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/refresh-symbols/directory.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/refresh-symbols/index.ts"
+        "path": "supabase/migrations/20261228000000_claims_service_read.sql"
       }
     ],
-    "timestamp": "2026-12-18T06:47:06Z",
-    "sourceHash": "sha256:fc3a2e8f23473863efd63b2acf8b99159317f5a14051f73f2934f04d2fcb08c9",
+    "timestamp": "2026-12-18T16:28:21Z",
+    "sourceHash": "sha256:82e98e30b8ca2a83b2427f37745cd8020c5d9b430f4a35e74b62c260e9ecfc7b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 1,
-    "ageDays": 0,
+    "ageHours": 10.7,
+    "ageDays": 0.4,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
@@ -37439,7 +37431,8 @@
       "20261224000000_claims_run_check_and_move.sql 526d5049b659a190",
       "20261225000000_commit_claims_run_league_lock.sql 65642c99f15c47a9",
       "20261226000000_record_trade_league_lock.sql 91879eb63d68665e",
-      "20261227000000_record_swap.sql a02a8c96cb146cca"
+      "20261227000000_record_swap.sql a02a8c96cb146cca",
+      "20261228000000_claims_service_read.sql 2aa14e08fac10abe"
     ],
     "config": [
       "claims-run=false",
