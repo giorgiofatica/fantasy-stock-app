@@ -6,6 +6,12 @@ section 4 and the two stretches in section 9 are open. The claims rule in sectio
 decided by him on 2026-12-09. No worker starts on the server work here until the numbers
 are confirmed, he has seen section 9, and the build points listed in section 6 are designed.
 
+**2026-12-18: this is now the first priority.** His words that day: "the main thing is
+getting there" (PRODUCT_RULES, Trading, "Getting the app onto the 23-hour window is the
+main thing"). What stands between this draft and his approval: the two live runs still
+open in section 9 and the history check added there (item 4), the two numbers of section
+4, and section 6 written out as a design (a draft of one exists; see the end of section 6).
+
 **The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
 screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
 the hours screens (A)"). Section 3, and the refusal in section 5, are the contract the
@@ -125,6 +131,33 @@ exchange. For `closes` (section 3) `delayed_sip`'s daily bar is the candidate: f
 exchange, and its 15 minutes do not matter for a close. The check above says nothing
 about which source should supply the official close on the longer hours; that is decided
 here, with the server work, and is still open.
+
+**What the runs of 2026-12-18 found (the history endpoints, and the regular open).** Three
+read-only runs by him that day, with the Orchestrator's scripts
+(`local/check-ix-open-feeds.mjs`, `local/check-sip-delay.mjs`; his saved key, typed at
+hidden prompts). The figures below are the Orchestrator's relay of his output. The Planner
+read both scripts and one line of the output in the Orchestrator's transcript, not the
+output itself.
+
+- **On the history endpoints the all-exchange feed is named `sip`.** `/stocks/bars` and
+  `/stocks/trades` refuse `feed=delayed_sip` (400, "invalid feed: delayed_sip"). That name
+  belongs to the latest-price endpoints only, which is where the runs above used it. So
+  wherever this spec reads history from `delayed_sip`, the request is `feed=sip` for data
+  at least 15 minutes old.
+- **The free key reads `sip` history once it is exactly 15 minutes old** (AAPL and SPY,
+  12:43 PM Eastern, bars and trades alike). An `end` 15, 16 or 20 minutes back works and
+  the newest bar or trade is that old. An `end` 14 minutes back, 5 minutes back or now
+  answers 403, "subscription does not permit querying recent SIP data". With no `end` the
+  request is not refused: the reply is quietly cut off 15 minutes back. A reader must
+  treat that 403 as "not yet", never as a failed read.
+- **The one-exchange data can miss a stock that is trading, inside the regular hours.** IX,
+  9:30 to 10:00 AM Eastern: on `iex` no one-minute bar, 5 trades, the first at 9:43:31 at
+  32.63, and the first two-sided quote within 2% at 9:39:36. On `sip`, 15 bars, the first
+  at 9:30 with open 32.55, and 185 trades from 9:30:01. His claim on IX had ended as
+  `no_price` at 9:33 that morning.
+- **The two disagree for a busy stock as well.** TCOM's first bar that morning opened at
+  42.24 on `iex` (the price his claim filled at) and at 42.36 on `sip`.
+- **Not read yet:** `boats` history, and `sip` history for the night (section 9, item 4).
 
 ## 3. What the app receives (settled)
 
@@ -261,12 +294,18 @@ So:
 - The latest is the next regular open (9:30 AM Eastern). There it is treated as every
   claim at a regular open is today (the hold, the fall-back, then today's ending).
   **Changed 2026-12-18:** at the regular open the claim keeps waiting too ("yes, the claim
-  should keep waiting"; PRODUCT_RULES, the same entry). "Today's ending" was the Planner's
-  sentence, never put to him. How long it waits there is not ruled yet.
+  should keep waiting"). With no price all day it stays pending and is tried at the next
+  morning's open ("stay pending and try again at the next morning's open. but we cannot
+  have a stock go priceless for a whole day"), and carrying it over is the last resort
+  ("that reading is right"). All three are in PRODUCT_RULES, the same entry. "Today's
+  ending" was the Planner's sentence, never put to him.
 - Not picked: failing the claim at the opening; filling it at the last real trade.
 - No manager is told anything while it waits. Its row keeps one grey line (his ruling of
   the same day against stacked grey lines): "Selling KO · fills by Mon 6:30 AM PT", the
   row he was shown and called good. New word, shown to him on that row: "by".
+- 2026-12-18: a waiting row never reads "Once it has a price" (his words: "never the once
+  it has a price. That's confusing."). What a row waiting at a regular open does read is
+  not picked.
 
 **What this changes in the build, and must be designed before a worker starts** (the
 Planner's list; none of it is a question for him):
@@ -294,6 +333,32 @@ Planner's list; none of it is a question for him):
 7. **The week's last day.** A claim still waiting when the window closes on Friday moves
    to the next opening, as an unrun claim does.
 
+**2026-12-18: a draft design for these points exists.** It was written for the regular
+open by the Orchestrator's plan author and read by the Planner:
+`docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md` on the local branch
+`plan/claims-wait-at-regular-open` @ `4eebdeac` (not pushed, not approved, and paused by
+his words of the same day). It is the starting point when this section is built. Where it
+differs from the list above, it is the later reading:
+
+- **Point 2 holds on the day itself.** A claim carried to the next trading day is an
+  ordinary pending claim there: the waiver order at that run decides, and no claim goes
+  first for having waited. The Planner's reading of "try again at the next morning's
+  open"; his to overrule.
+- **Point 3's refusal is `no_live_price`** ("{SYMBOL} has no live price right now."), not
+  the hold's sentence. The hold's sentence on one stock, for hours, would tell a member
+  which stock is claimed. The exception to "claims are blind" that he was told of on
+  2026-11-23 covers at most 10 minutes and "not which stock".
+- **Point 5 holds on the day itself.** After a carry the claim can be cancelled and
+  reordered like any pending claim, while trading is closed.
+- **A claim waiting only for the price of the stock it sells** keeps a manager behind it
+  in the waiver order, who claimed the same stock, waiting too. The Planner's reading of
+  his 2026-11-23 words on waiver priority.
+- **At a regular open,** a claim the one-exchange data cannot price is priced from the
+  all-exchange opening print, readable 15 minutes late (section 2, the 2026-12-18 runs),
+  because his 2026-11-23 words are "at that opening price". Whether EVERY claim at a
+  regular open should use that print was asked on 2026-12-18 and withdrawn when the work
+  was paused. It is asked again when this is built.
+
 ## 7. The week's first and last price
 
 His ruling: the edges are scored from real trades on every exchange, read after the close.
@@ -304,8 +369,10 @@ With any other schedule, step 1 becomes:
 - **Week start:** the first real trade at or after the window's opening instant.
 - **Week end:** the last real trade at or before the window's closing instant.
 - Both are read at least 20 minutes after the instant, from history that covers those
-  hours (`boats` history for 8:00 PM to 4:00 AM, `delayed_sip` for 4:00 AM to 8:00 PM; both
-  are 15 minutes late on the free plan, which no longer matters by then).
+  hours (`boats` history for 8:00 PM to 4:00 AM, `sip` history for 4:00 AM to 8:00 PM).
+  `sip` history is readable exactly 15 minutes late on the free plan (measured
+  2026-12-18, section 2), which no longer matters by then. `boats` history has not been
+  read yet, and neither has `sip` history for the night (section 9, item 4).
 - A stock with no trade yet at the week start (a rarely traded stock on Sunday night)
   takes its first trade when it comes, through the existing reprice path
   (`snapshot-week-start/reprice.ts`), at the latest the 9:30 open. A stock with no trade at
@@ -346,6 +413,15 @@ runs so far were, and keep the output with `tee` into `local/`.
    exchanges' own overnight session now exists: does `delayed_sip` carry it (15 minutes
    late), and is the `overnight` feed as it was on 12-02? The three runs before the start
    cannot say.
+4. **History, at any time of day** (added 2026-12-18). The Orchestrator's
+   `local/check-history-feeds.mjs` (read-only GETs, the same key rule): the one-minute
+   bars of the most recent finished overnight session on `sip`, `boats` and `iex`, for the
+   same ten stocks, and the last three daily bars on `sip`, `iex` and `delayed_sip` side
+   by side. It answers which history covers the night (section 7) and which daily bar is
+   the official close (section 3, `closes`).
+
+Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) and Sun
+2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
 
 For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
