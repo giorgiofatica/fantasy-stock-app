@@ -48,6 +48,7 @@ import { WarnPanel } from '@/components/sp/WarnPanel';
 import { WaiverOrderSheetBody } from '@/components/stocks/WaiverOrderSheetBody';
 import { motion, radius, space } from '@/constants/tokens';
 import { CLAIM_COPY, keepClaimsProcessing } from '@/lib/claims/copy';
+import { liftHandlers, listTouchBegan, newLiftGuard, type LiftGuard, type LiftSource } from '@/lib/claims/liftGuard';
 import { claimLocked, claimRowSpoken, claimRunTimes, dragTarget, fillLabel, moveItem, myWaiverPlace, waiverCard, type PendingClaim } from '@/lib/claims/claims';
 import {
   afterDelete,
@@ -209,6 +210,8 @@ function DragList({
   const [drag, setDrag] = useState<{ symbol: string; dy: number } | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const heights = useRef(new Map<string, number>());
+  // Who lifted a row (lib/claims/liftGuard.ts): one object for the list, shared by every row's two pans.
+  const liftGuard = useRef(newLiftGuard()).current;
   const symbols = claims.map((c) => c.symbol);
   const heightList = symbols.map((s) => heights.current.get(s) ?? 0);
   const from = drag ? symbols.indexOf(drag.symbol) : -1;
@@ -248,7 +251,8 @@ function DragList({
   }, [removing, symbols]);
 
   return (
-    <View>
+    // A touch landing anywhere on the list puts down a lift whose end never came: that touch cannot be the one that lifted it.
+    <View onTouchStart={() => { if (listTouchBegan(liftGuard)) setDrag(null); }}>
       {claims.map((c, i) => {
         const lifted = drag?.symbol === c.symbol;
         const locked = lockedOf(c);
@@ -264,6 +268,7 @@ function DragList({
             number={numbers.get(c.symbol) ?? i + 1}
             budgetLeague={budgetLeague}
             when={whenFor(c)}
+            liftGuard={liftGuard}
             lifted={lifted}
             offset={lifted && drag ? drag.dy : shift}
             busy={busy || removing !== null}
@@ -308,24 +313,21 @@ interface DragCallbacks {
   onCancelDrag: () => void;
 }
 
-/** A pan that runs on the JS thread. `holdMs`: press and hold before it lifts (the row); 0 lifts on the first movement (the grip). */
-function dragGesture(holdMs: number, enabled: boolean, cb: { current: DragCallbacks }) {
-  // Only a gesture that LIFTED the row may drop it back: the row's and the grip's pans are nested, so when one takes the touch the
-  // other is cancelled, and that cancel must not end the drag the first one is running.
-  let started = false;
+/**
+ * A pan that runs on the JS thread. `holdMs`: press and hold before it lifts (the row); 0 lifts on the first movement (the grip).
+ * Every callback goes through the list's `LiftGuard` (lib/claims/liftGuard.ts): the guard is an OBJECT because gesture-handler's
+ * callbacks are worklet-compiled and a closed-over primitive (the old `let started`) reads back false in the next callback.
+ */
+function dragGesture(source: LiftSource, symbol: string, holdMs: number, enabled: boolean, guard: LiftGuard, cb: { current: DragCallbacks }) {
+  const lift = liftHandlers(guard, symbol, source, () => cb.current);
   let pan = Gesture.Pan()
     .runOnJS(true)
     .enabled(enabled)
-    .onStart(() => {
-      started = true;
-      cb.current.onLift();
-    })
-    .onUpdate((e) => cb.current.onMove(e.translationY))
-    .onEnd((e) => cb.current.onDrop(e.translationY))
-    .onFinalize((_e, success) => {
-      if (started && !success) cb.current.onCancelDrag();
-      started = false;
-    });
+    .onBegin(() => lift.onBegin())
+    .onStart(() => lift.onStart())
+    .onUpdate((e) => lift.onUpdate(e.translationY))
+    .onEnd((e, success) => lift.onEnd(e.translationY, success))
+    .onFinalize(() => lift.onFinalize());
   // The press-and-hold: a sideways move belongs to the row's swipe (it activates at the same distance), never to a lift, so a slow swipe
   // that lingers past the hold time is still a swipe. (The grip is a handle, not a row: it lifts at once, whichever way it is dragged.)
   // iOS only keeps a pan waiting for its hold when some activation criterion is set (without one, UIKit's own pan begins after ~10 pt and
@@ -351,6 +353,7 @@ function ClaimRow({
   number,
   budgetLeague,
   when,
+  liftGuard,
   lifted,
   offset,
   busy,
@@ -369,6 +372,8 @@ function ClaimRow({
   number: number;
   budgetLeague: boolean;
   when: string | null;
+  /** The list's one guard: who lifted a row, shared by this row's two pans. */
+  liftGuard: LiftGuard;
   lifted: boolean;
   offset: number;
   busy: boolean;
@@ -388,8 +393,8 @@ function ClaimRow({
   const { colors, elevation } = useTheme();
   const cb = useRef<DragCallbacks>(callbacks);
   cb.current = callbacks;
-  const hold = useMemo(() => dragGesture(HOLD_MS, grip && !busy, cb), [grip, busy]);
-  const gripPan = useMemo(() => dragGesture(0, grip && !busy, cb), [grip, busy]);
+  const hold = useMemo(() => dragGesture('hold', claim.symbol, HOLD_MS, grip && !busy, liftGuard, cb), [claim.symbol, grip, busy, liftGuard]);
+  const gripPan = useMemo(() => dragGesture('grip', claim.symbol, 0, grip && !busy, liftGuard, cb), [claim.symbol, grip, busy, liftGuard]);
   const swipeOn = canSwipeDelete(locked, busy);
   const title = CLAIM_COPY.pendingTitle(claim.symbol);
   const large = useLargeText();
