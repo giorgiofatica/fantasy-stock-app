@@ -29,7 +29,7 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 function scratchRoot() {
   const root = mkdtempSync(join(tmpdir(), 'arch-check-'));
   mkdirSync(join(root, 'scripts'));
-  for (const f of ['gen-architecture.mjs', 'arch-call-sites.mjs', 'architecture-viewer.html']) {
+  for (const f of ['gen-architecture.mjs', 'arch-call-sites.mjs', 'arch-index-claims.mjs', 'architecture-viewer.html']) {
     cpSync(join(REPO, 'scripts', f), join(root, 'scripts', f));
   }
   cpSync(join(REPO, 'supabase/migrations'), join(root, 'supabase/migrations'), { recursive: true });
