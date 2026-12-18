@@ -36,6 +36,7 @@ import { NUMBER_GAP, fitAmounts, ownSize } from '@/components/sp/logic/numberFit
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { MONEY_FIXTURE, MONEY_FIXTURE_CONFIG, MONEY_PRE_DRAFT } from '@/lib/money/devFixture';
 import { SEAM_ON } from '@/lib/game/devSeam';
+import type { StockSheetFacts } from '@/lib/money/stockSheetFacts';
 import { FIXTURE_LEAGUE_ID, fixtureLeague, fixtureMarket } from '@/lib/money/fixtureMode';
 import { STRESS_CALLER } from '@/lib/money/stressFixture';
 import { useSession } from '@/lib/SessionProvider';
@@ -68,12 +69,17 @@ import { getSeasonPhase, isSeasonOver } from '@/lib/weekStatus';
 import { companyLine, noProceedsKnown, proceedsSettled, stockSheetModel } from '@/lib/money/stockSheetModel';
 import { claimFactsReady, claimPending, shouldStartClaim, shouldStartReview } from '@/lib/money/stockSheetApi';
 import { ClaimComposer } from '@/components/money/ClaimComposer';
+import { SwapConfirm } from '@/components/money/SwapConfirm';
 import { offersClaim } from '@/lib/claims/composer';
 import { CLAIM_COPY } from '@/lib/claims/copy';
 import { SEAM_NEXT_OPEN_AT } from '@/lib/claims/seamClaims';
 import { useClaimRows } from '@/lib/claims/useClaimRows';
 import { SEAM_MARKET_CLOSED } from '@/lib/game/seamCalls';
-import { buyBody, previewBody, sellBody } from '@/lib/money/tradeBodies';
+import { buyBody, previewBody, sellBody, swapBody } from '@/lib/money/tradeBodies';
+import { closeStep, confirmView, dealToShow, firstFrameList, keepsConfirm, listDecision, marketClosedFacts, refusalLanding, refusalSubject } from '@/lib/money/swapPlan';
+import { budgetOver } from '@/lib/money/swapStatement';
+import { estimateDeal, settleDeal, type Deal } from '@/lib/money/swapDeal';
+import { useLiveSheetPrices } from '@/lib/stocks/useRowPrices';
 import { useStockSheetData } from '@/lib/money/useStockSheetData';
 import { usePortfolioLedger } from '@/lib/money/usePortfolioLedger';
 import { useTradeSubmit } from '@/lib/money/useTradeSubmit';
@@ -145,6 +151,23 @@ interface OpenReview {
    * line goes in the sheet's warn panel above an ENABLED Review buy (PRODUCT_RULES, "Too many taps", B). */
   paced?: string;
   sources?: PreviewSource[];
+  /** No room for this stock: the sell-to-buy list opens instead of a refusal (plan 2026-12-17). */
+  swap?: boolean;
+}
+
+/** One sell-to-buy in progress: the list (pick what to sell), then the confirm step. The pick is kept across Edit and across the market closing. */
+interface SwapFlow {
+  stage: 'list' | 'confirm';
+  pick: string | null;
+  /** Stocks the server refused to sell for this buy (over_budget): left out of the list. */
+  excluded: string[];
+  movedBack: boolean;
+  /** Sent back because the slot no longer fits (no_eligible_slot): the statement says so. */
+  movedRoom: boolean;
+  /** Bumped whenever the held stocks' prices must be read fresh. */
+  refresh: number;
+  /** Bumped when the list must be rebuilt from a new preview (no_eligible_slot). */
+  rebuild: number;
 }
 
 export function StockSheetBody({
@@ -255,6 +278,14 @@ export function StockSheetBody({
   const [picking, setPicking] = useState<{ sources: PreviewSource[]; chosen: string | null } | null>(null);
   const trade = useTradeSubmit();
   const lastData = useRef<unknown>(null);
+  // SELL ONE, BUY ANOTHER (plan 2026-12-17): the flow in progress, the pick carried into the claim sheet when the market closes, and the stock the server named
+  // on a no_price refusal (either of the two can be the one).
+  const [swap, setSwap] = useState<SwapFlow | null>(null);
+  const [carry, setCarry] = useState<{ pick: string | null; closed: boolean } | null>(null);
+  const [serverSymbol, setServerSymbol] = useState<string | null>(null);
+  // Whether the "+" has been answered (a list, or today's sheet), so the sheet never shows its own page on the way to the list.
+  const [reviewDecided, setReviewDecided] = useState(false);
+  const lastSwapData = useRef<unknown>(null);
   // DEV capture only: the latest openReview / submit / selected choice, for captureScript.
   const openReviewRef = useRef<((kind: ReviewKind) => Promise<void>) | null>(null);
   // The review the "+" asked for: wanted until it has been started (or ruled out) once for this sheet.
@@ -278,8 +309,10 @@ export function StockSheetBody({
   const preDraft = seasonPhase === 'pre_draft' || seasonPhase === 'drafting';
   const opensLabel = !seasonOver && market?.next_open_at ? marketOpensLabel(market.next_open_at, zone) : null;
 
-  async function buildReview(kind: ReviewKind, pickedId: string | null = null): Promise<OpenReview> {
+  async function buildReview(kind: ReviewKind, pickedId: string | null = null, allowSwap = true): Promise<OpenReview> {
     const league = sheetLeague;
+    // A league whose slots could not be read cannot judge a list: today's refusals stay (nothing is guessed).
+    const canSwap = allowSwap && claimRows.mode !== 'unknown';
     if (!league || !userId) return { kind, review: null, body: null, error: COPY.cantReach, loading: false };
     const price = data.price;
     const spent = ledgerState.ledger ? userCashSpentFromLedger(ledgerState.ledger, userId) : 0;
@@ -312,7 +345,7 @@ export function StockSheetBody({
         cashSpent: null,
         openTierLabel: null,
       });
-      if (power.kind === 'none') return { kind, review: null, body: null, error: COPY.noProceeds, loading: false };
+      if (power.kind === 'none') return canSwap ? { kind, review: null, body: null, error: null, loading: false, swap: true } : { kind, review: null, body: null, error: COPY.noProceeds, loading: false };
       if (power.kind !== 'proceeds') return { kind, review: null, body: null, error: COPY.cantReach, loading: false };
       if (power.pickerRequired && !pickedId) {
         return { kind, review: null, body: null, error: null, loading: false, needsPicker: true, sources: power.sources };
@@ -344,6 +377,8 @@ export function StockSheetBody({
       }
       const check = answer.preview;
       await loadCategoryNames();
+      // No slot takes it (price tiers, categories): the list of what to sell opens instead of the refusal (plan 2026-12-17).
+      if (check.wouldFill === null && canSwap) return { kind, review: null, body: null, error: null, loading: false, swap: true };
       if (check.wouldFill === null) {
         // The refusal comes BEFORE the review, per the board.
         return { kind, review: null, body: null, error: tierRefusalSentence(symbol, price, check.openSlots ?? [], categoryNameOf), loading: false, warn: true };
@@ -353,6 +388,7 @@ export function StockSheetBody({
       // W4 defect (a): the preview's would_fill ignores the budget, so a share that costs more
       // than the budget left is refused HERE, before a review that could only end in the
       // server's over_budget (and never "Remaining budget after −$X").
+      if (before != null && price > before + 1e-9 && canSwap) return { kind, review: null, body: null, error: null, loading: false, swap: true };
       if (before != null && price > before + 1e-9) {
         return { kind, review: null, body: null, error: COPY.costsMoreThanBudget(symbol.toUpperCase()), loading: false, warn: true };
       }
@@ -391,12 +427,18 @@ export function StockSheetBody({
   useEffect(() => {
     startedReview.current = false;
     setClaimDecided(false);
+    setReviewDecided(false);
+    setSwap(null);
+    setCarry(null);
   }, [symbol, startReview]);
+  // Runs every render on purpose (it reads refs the render sets); the ref guard makes it act once per sheet, and `setReviewDecided` fires inside that guard only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const s = startReviewRef.current;
     if (!s || startedReview.current || s.wanted !== 'buy' || !s.ready) return;
     startedReview.current = true;
     if (shouldStartReview(s.wanted, s.ready, buyAllowedRef.current.enabled, buyAllowedRef.current.gateOpen)) s.go();
+    setReviewDecided(true);
   });
   // The "+" after the close: into the composer, decided once, when the facts and the league's claim mode are known.
   useEffect(() => {
@@ -445,15 +487,22 @@ export function StockSheetBody({
   // CLAIM (plan part 3, workstream 7): after the close, Claim sits where Review buy sits, for a stock you could otherwise get, in a
   // league that can claim now. A stock you already claimed keeps the button disabled with its "Claimed · fills ..." line.
   const claimedHere = claimRows.lineFor(symbol);
+  // The server says market_closed before the phone's clock does: its answer counts too, with the next open it sent when the phone has none.
+  const closedFacts = marketClosedFacts({
+    phoneClosed: (SEAM_ON && SEAM_MARKET_CLOSED) || (!gate.open && gate.reason === 'closed' && !gate.stale),
+    phoneNextOpen: claimRows.nextOpenAt,
+    serverClosed: trade.state.kind === 'closed',
+    serverNextOpen: trade.state.kind === 'closed' ? trade.state.nextOpenAt ?? null : null,
+  });
   const claimOffered = offersClaim({
-    marketClosed: !gate.open && gate.reason === 'closed' && !gate.stale,
+    marketClosed: closedFacts.marketClosed,
     seasonOver,
     preDraft,
     heldByMe: data.facts?.held != null,
     ownedByOther: data.facts?.owner?.kind === 'other',
     notDraftable,
     mode: claimRows.mode,
-    nextOpenAt: claimRows.nextOpenAt,
+    nextOpenAt: closedFacts.nextOpenAt,
   });
   startClaimRef.current = {
     wanted: startReview === 'claim' ? 'claim' : null,
@@ -472,31 +521,161 @@ export function StockSheetBody({
   const claimCap = effectiveBudgetCap(sheetLeague?.stake_mode, sheetLeague?.budget_amount);
   const claimBudget = claimCap !== null && ledgerState.ledger && userId ? { cap: claimCap, spent: userCashSpentRawFromLedger(ledgerState.ledger, userId) } : null;
 
+  // The caller's holdings, for the sell-to-buy list and its confirm step.
+  const heldList = ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : [];
+  // Live prices of the held stocks for the confirm step (the list reads its own): asked only while a swap is open, then again every 20 s. An
+  // ordinary stock sheet asks nothing for them.
+  const swapPrices = useLiveSheetPrices(swap !== null ? heldList.map((h) => h.symbol) : [], swap !== null);
+  // The confirm step's deal. LIVE while the review is ready; from the submit on, the deal AS IT WAS: a real swap invalidates the ledger, the fresh
+  // ledger no longer has the sold stock, and a deal read from it would vanish at the moment Done (or a refusal's line) must be drawn.
+  const frozenDeal = useRef<Deal | null>(null);
+  const confirmPick = swap?.stage === 'confirm' && swap.pick ? swap.pick.toUpperCase() : null;
+  const confirmHeld = confirmPick ? heldList.find((h) => h.symbol.toUpperCase() === confirmPick) : undefined;
+  const confirmSellQuote = confirmPick ? swapPrices.priceOf(confirmPick) : undefined;
+  const liveDeal: Deal | null = confirmPick && confirmHeld && sheetLeague && data.price != null && confirmSellQuote?.status === 'ready' && confirmSellQuote.price != null
+    ? estimateDeal({ stakeMode: sheetLeague.stake_mode, buy: { symbol: symbol.toUpperCase(), price: data.price }, sell: { symbol: confirmPick, quantity: confirmHeld.quantity, price: confirmSellQuote.price } })
+    : null;
+  if (trade.state.kind === 'ready') frozenDeal.current = liveDeal;
+  const confirmDeal = dealToShow({ frozen: frozenDeal.current, live: liveDeal, stateKind: trade.state.kind });
+  // The swap's own outcome outlives the reload a real swap starts (swapPlan.keepsConfirm): the stock load's loading / failure screens come below it.
+  const keptConfirm = keepsConfirm({ stage: swap?.stage ?? null, stateKind: trade.state.kind, frozen: frozenDeal.current, dataFailed: data.status === 'error' });
+  const confirmGo = confirmPick
+    ? confirmView({ hasDeal: confirmDeal !== null, held: confirmHeld !== undefined, sellQuote: confirmSellQuote, buyPrice: data.price ?? null, dataReady: data.status === 'ready' })
+    : null;
+  // No estimate can be made (a price is missing, or the holding is gone): back to the list, where a stock with no live price is dimmed. Never the
+  // stock's own page with the swap still set.
+  useEffect(() => {
+    if (confirmGo !== 'back') return;
+    setSwap((cur) => (cur && cur.stage === 'confirm' ? { ...cur, stage: 'list', pick: null } : cur));
+    trade.reset();
+    // `trade` is a fresh object each render; its methods are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [confirmGo]);
+
+  // THE MARKET CLOSES while the list or the confirm step is open: the open sheet becomes the claim sheet with the pick kept (nothing is sent until
+  // "Claim" is tapped); a swap in flight waits for its answer; where no claim can be made, today's closed state stays (swapPlan.closeStep).
+  useEffect(() => {
+    if (!swap) return;
+    const step = closeStep({
+      gateOpen: gate.open && trade.state.kind !== 'closed',
+      inFlight: trade.state.kind === 'submitting',
+      claimOffered: claimOffered && !claimedHere,
+      done: trade.state.kind === 'done',
+    });
+    if (step === 'to_claim') {
+      // "Market closed. Claim {S}." only when a stock was picked; with nothing picked the claim sheet keeps its own statement.
+      setCarry({ pick: swap.pick, closed: swap.pick !== null });
+      setSwap(null);
+      trade.reset();
+      setClaiming(true);
+    } else if (step === 'closed_state') {
+      setSwap(null);
+      trade.reset();
+    }
+    // `trade` is a fresh object each render; its methods are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [swap, gate.open, claimOffered, claimedHere, trade.state.kind]);
+
+  // Try again on the confirm step: once the sheet's facts have re-loaded, the review can submit again.
+  useEffect(() => {
+    const fresh = data !== lastSwapData.current;
+    lastSwapData.current = data;
+    if (!swap || trade.state.kind !== 'refreshing' || !fresh || data.status !== 'ready') return;
+    trade.refreshed();
+    // `trade` is a fresh object each render; its methods are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, trade.state.kind, swap]);
+
   // Holdings and claims decide what the composer may offer: it stays pending until both are in, and is not drawn when either read failed.
   const claimFactsIn = ledgerState.status === 'ready' && claimRows.claims.state.status === 'ready';
   const claimFactsFailed = ledgerState.status === 'error' || claimRows.claims.state.status === 'failed';
   // One composer from the first frame of a "+" sheet: drawn while the facts load (pending), then live, never remounted.
   const claimPendingNow = claimPending({ start: startReview, decided: claimDecided, loadFailed: data.status === 'error' || claimFactsFailed, modeRead: claimRows.modeRead, mode: claimRows.mode });
-  if ((claiming || claimPendingNow) && sheetLeague && !claimFactsFailed) {
+  // What "+" does on this stock, judged on the LIVE price (swapPlan.listDecision): today's buy review, the list at once, or the one preview first.
+  const listNow = listDecision({
+    stakeMode: sheetLeague?.stake_mode,
+    mode: claimRows.mode,
+    rosterFull,
+    price: data.price ?? null,
+    budgetLeft,
+    noProceeds: noProceedsKnown(sheetLeague?.stake_mode, proceeds?.sources ?? null),
+    ownedByOther: data.facts?.owner?.kind === 'other',
+    held: data.facts?.held != null,
+    notDraftable,
+    waiting: data.quote?.state === 'waiting',
+  });
+  const composerCommon = sheetLeague
+    ? {
+        symbol: symbol.toUpperCase(),
+        companyName: data.companyName ?? knownName,
+        onRetryPrice: data.refresh,
+        leagueId: sheetLeague.id,
+        stakeMode: sheetLeague.stake_mode,
+        names: ledgerState.ledger?.symbol_names ?? {},
+        holdings: heldList,
+        rosterFull,
+        budget: claimBudget,
+        rows: claimRows,
+        price: data.price,
+        budgetLeft,
+        onClose: onDone,
+      }
+    : null;
+  // SELL ONE, BUY ANOTHER, the list: shown from the first frame of a "+" sheet when the ledger already says every slot is held (only the amounts
+  // arrive), and whenever the flow is on the list stage. Never the stock's own page on the way.
+  const firstFrame = firstFrameList({
+    wantsBuy: startReview === 'buy', claiming, started: swap !== null, decided: reviewDecided, ledgerReady: ledgerState.status === 'ready', rosterFull,
+    slotsRead: claimRows.modeRead && claimRows.mode !== 'unknown', data: data.status === 'ready' ? 'ready' : data.status === 'error' ? 'error' : 'loading', list: listNow,
+  });
+  const swapFirstFrame = firstFrame !== 'none';
+  // A list drawn before the flow has state cannot act: once the facts are in and a list is still the answer, start the flow for real. (The "+" start
+  // effect above cannot do it: it reads refs the render sets AFTER the early returns, so it never sees a sheet that returned the list.)
+  // Runs every render on purpose: the ref guard makes it act once per sheet.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (firstFrame !== 'start' || startedReview.current) return;
+    startedReview.current = true;
+    setReviewDecided(true);
+    startSwap();
+  });
+  if (composerCommon && !claiming && (swap?.stage === 'list' || swapFirstFrame) && ledgerState.status !== 'error') {
     return (
       <ClaimComposer
-        symbol={symbol.toUpperCase()}
-        companyName={data.companyName ?? knownName}
-        leagueId={sheetLeague.id}
-        stakeMode={sheetLeague.stake_mode}
-        names={ledgerState.ledger?.symbol_names ?? {}}
-        holdings={ledgerState.ledger && userId ? myHoldingsFromLedger(ledgerState.ledger, userId).map((h) => ({ symbol: h.symbol, quantity: h.quantity })) : []}
-        rosterFull={rosterFull}
-        budget={claimBudget}
-        rows={claimRows}
-        price={data.price}
+        key="swap-list"
+        {...composerCommon}
+        live
+        pending={data.status !== 'ready' || ledgerState.status !== 'ready'}
+        initialPick={swap?.pick ?? null}
+        excluded={swap?.excluded}
+        movedBack={swap?.movedBack}
+        movedRoom={swap?.movedRoom}
+        refreshToken={(swap?.refresh ?? 0) + (swap?.rebuild ?? 0)}
+        onPick={(pick) => setSwap((cur) => (cur ? { ...cur, pick } : cur))}
+        onReview={(pick) => {
+          trade.reset();
+          setSwap((cur) => (cur ? { ...cur, pick, stage: 'confirm' } : cur));
+        }}
+        onDirect={() => {
+          // The server says a slot fits (or a freed slot's cash is there): no sale is needed after all, so today's buy review takes over.
+          setSwap(null);
+          void openReview('buy', null, false);
+        }}
+      />
+    );
+  }
+  if ((claiming || claimPendingNow) && composerCommon && !claimFactsFailed) {
+    return (
+      <ClaimComposer
+        key="swap-claim"
+        {...composerCommon}
         pending={!claiming || !claimFactsIn}
-        onClose={onDone}
+        initialPick={carry?.pick ?? null}
+        closedWhilePicked={carry?.closed ?? false}
       />
     );
   }
 
-  if (data.status === 'loading') {
+  if (data.status === 'loading' && !keptConfirm) {
     return (
       <View style={styles.body} accessible accessibilityLabel={`${symbol}, loading`} accessibilityState={{ busy: true }}>
         <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
@@ -505,7 +684,7 @@ export function StockSheetBody({
       </View>
     );
   }
-  if (data.status === 'error' || !data.facts) {
+  if ((data.status === 'error' || !data.facts) && !keptConfirm) {
     return (
       <View style={styles.body}>
         <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
@@ -513,12 +692,30 @@ export function StockSheetBody({
       </View>
     );
   }
+  // Past the load screens the facts are there, except while the swap's outcome outlives a failed reload (keptConfirm): that screen returns below
+  // without reading them, and this keeps everything between from throwing on null.
+  const facts: StockSheetFacts = data.facts ?? { held: null, draft: null, owner: null, conflict: false };
 
-  async function openReview(kind: ReviewKind, pickedId: string | null = null) {
+  function startSwap() {
+    trade.reset();
+    setOpen(null);
+    setSwap({ stage: 'list', pick: null, excluded: [], movedBack: false, movedRoom: false, refresh: 0, rebuild: 0 });
+  }
+
+  async function openReview(kind: ReviewKind, pickedId: string | null = null, allowSwap = true) {
     trade.reset();
     setPaced(null);
+    // Every slot held, or the live price is over what is left: the list needs no preview, so it opens at once.
+    if (kind === 'buy' && allowSwap && listNow === 'list') {
+      startSwap();
+      return;
+    }
     setOpen({ kind, review: null, body: null, error: null, loading: true });
-    const next = await buildReview(kind, pickedId);
+    const next = await buildReview(kind, pickedId, allowSwap);
+    if (next.swap) {
+      startSwap();
+      return;
+    }
     if (next.paced) {
       // Back to the sheet: the line sits above Review buy, which stays enabled as the retry.
       setOpen(null);
@@ -554,6 +751,34 @@ export function StockSheetBody({
     if (outcome?.kind === 'ok') data.refresh();
   }
 
+  // ONE request for the whole swap (never a sale followed by a buy). Nothing is sold in any refusal: where each one lands is swapPlan.refusalLanding.
+  async function submitSwap() {
+    const pick = swap?.pick;
+    if (!pick || !sheetLeague) return;
+    const outcome = await trade.submit(swapBody(sheetLeague.id, symbol, pick));
+    if (!outcome) return;
+    if (outcome.kind === 'ok') {
+      data.refresh();
+      return;
+    }
+    if (outcome.kind !== 'refused') return;
+    setServerSymbol(outcome.symbol ?? null);
+    const landing = refusalLanding(outcome.reason);
+    if (landing === 'list_moved') {
+      // The price moved: back on the list without that stock, prices read fresh.
+      setSwap((cur) => (cur ? { ...cur, stage: 'list', excluded: [...cur.excluded, pick.toUpperCase()], pick: null, movedBack: true, movedRoom: false, refresh: cur.refresh + 1 } : cur));
+      data.refresh();
+      trade.reset();
+    } else if (landing === 'list_rebuild') {
+      // No slot takes it at the new price: back on the list, rebuilt from a new preview, with the statement that is true now.
+      setSwap((cur) => (cur ? { ...cur, stage: 'list', pick: null, movedBack: false, movedRoom: true, rebuild: cur.rebuild + 1, refresh: cur.refresh + 1 } : cur));
+      data.refresh();
+      trade.reset();
+    } else if (outcome.reason === 'symbol_owned') {
+      data.refresh(); // the owner's name needs the reloaded ledger
+    }
+  }
+
   // A refusal's next step. Pick another stock closes the sheet: the stock search is where it leads.
   function handleNextStep(step: NextStep) {
     if (step === 'back_to_picker') {
@@ -587,9 +812,9 @@ export function StockSheetBody({
     companyName: data.companyName,
     price: data.price,
     prevClose: data.prevClose,
-    held: data.facts.held,
-    owner: data.facts.owner,
-    draft: data.facts.draft,
+    held: facts.held,
+    owner: facts.owner,
+    draft: facts.draft,
     gate: { open: gate.open, opensLabel, seasonOver, preDraft },
     leagueName: data.leagueName ?? '',
     lastCloseLabel: null,
@@ -599,6 +824,52 @@ export function StockSheetBody({
     noProceeds: noProceedsKnown(sheetLeague?.stake_mode, proceeds?.sources ?? null),
     waiting: data.quote?.state === 'waiting',
   });
+
+  // SELL ONE, BUY ANOTHER, the confirm step: the two stocks as rows, leftover cash, and the one request.
+  if (swap?.stage === 'confirm' && swap.pick && sheetLeague) {
+    const pick = swap.pick.toUpperCase();
+    const estimate = confirmDeal;
+    if (estimate) {
+      const done = trade.state.kind === 'done';
+      const refusedReason = trade.state.kind === 'refused' ? trade.state.reason : '';
+      const ownerName = data.facts?.owner?.kind === 'other' ? (data.facts.owner.name ?? undefined) : undefined;
+      const presentation = reviewPresentation(
+        trade.state,
+        { buttonLabel: COPY.sellAndBuy(pick, symbol.toUpperCase()), buttonRole: 'buy' },
+        { title: `Bought ${symbol.toUpperCase()}`, symbol: refusalSubject(refusedReason, { buy: symbol, sell: pick, serverSymbol }), ownerName },
+      );
+      return (
+        <SwapConfirm
+          buy={symbol.toUpperCase()}
+          sell={pick}
+          deal={trade.state.kind === 'done' ? settleDeal(estimate, sheetLeague.stake_mode, trade.state.trade, trade.state.sale) : estimate}
+          done={done}
+          presentation={presentation}
+          canEdit={!busy}
+          onSubmit={() => void submitSwap()}
+          onRetry={retryReview}
+          onNextStep={handleNextStep}
+          onEdit={() => {
+            trade.reset();
+            setSwap((cur) => (cur ? { ...cur, stage: 'list' } : cur));
+          }}
+          onDone={() => {
+            setSwap(null);
+            onDone();
+          }}
+        />
+      );
+    }
+    // No deal yet: a price is still being read (wait here), or none can be made and the effect above is sending him back to the list.
+    // Never the stock's own page with the swap still set.
+    return (
+      <View style={styles.body} accessible accessibilityLabel={`${symbol}, loading`} accessibilityState={{ busy: true }}>
+        <SheetHeader symbol={symbol} company={knownName ?? ''} onClose={onDone} />
+        <Skeleton width={180} height={44} borderRadius={8} />
+        <Skeleton height={140} borderRadius={12} />
+      </View>
+    );
+  }
 
   if (picking) {
     return (
@@ -679,19 +950,23 @@ export function StockSheetBody({
   // rather than merely defaulting to 'buy': a stale 'sell' picked while
   // this same sheet instance held a different, owned stock must never leak
   // through once the sheet is showing something you don't hold.
-  const held = data.facts.held != null;
-  buyAllowedRef.current = { enabled: model.buy.enabled, gateOpen: gate.open };
+  const held = facts.held != null;
+  // No room for this stock (every slot held, a full roster, or it costs more than what is left) and the market is open: "Review buy" is live and opens the
+  // list of what to sell, with no warning panel and no reason line (plan 2026-12-17, "The stock's own page"). `listNow` already ruled out an owned, held,
+  // unlisted, unpriced or waiting stock.
+  const swapRoute = !held && listNow === 'list' && (model.buy.blockedBy === 'full' || model.buy.blockedBy === 'budget') && gate.open;
+  buyAllowedRef.current = { enabled: model.buy.enabled || swapRoute, gateOpen: gate.open };
   const selected = held ? (choice ?? model.selected) : 'buy';
   choiceRef.current = selected;
   const action = selected === 'buy' ? model.buy : model.sell;
-  const canReview = selected === 'sell' ? model.sell.enabled : model.buy.enabled;
+  const canReview = selected === 'sell' ? model.sell.enabled : model.buy.enabled || swapRoute;
   const reviewLabel = selected === 'sell' ? COPY.reviewSell : COPY.reviewBuy;
   const lastTrade = lastTradeLine(data.quote, zone, seasonNow);
   const ownerLine = `${model.ownershipLine}${model.ownerBadge ? ` · ${model.ownerBadge}` : ''}`;
   // The pre-review blocks that get the warn panel (the board: owned by another manager; W4:
   // over the budget, a full roster). Every other reason is the caption beside the button.
-  const warnBlock = selected === 'buy' && (model.buy.blockedBy === 'owned' || model.buy.blockedBy === 'budget' || model.buy.blockedBy === 'full' || model.buy.blockedBy === 'not_draftable')
-    ? (model.buy.blockedBy === 'owned' && data.facts.owner?.kind === 'other' ? COPY.ownerBlocksBuy(data.facts.owner.name ?? 'another manager', symbol) : model.buy.reason)
+  const warnBlock = selected === 'buy' && !swapRoute && (model.buy.blockedBy === 'owned' || model.buy.blockedBy === 'budget' || model.buy.blockedBy === 'full' || model.buy.blockedBy === 'not_draftable')
+    ? (model.buy.blockedBy === 'owned' && facts.owner?.kind === 'other' ? COPY.ownerBlocksBuy(facts.owner.name ?? 'another manager', symbol) : model.buy.reason)
     : null;
 
   // The one action, WITH the reason a disabled one carries, is pinned under the scroll (§9C order:
@@ -731,10 +1006,10 @@ export function StockSheetBody({
         />
         {/* The review refusal's own next step (refusals.ts over_budget → pick_stock), here
             before the review: the sheet closes back to search. */}
-        {selected === 'buy' && model.buy.blockedBy === 'budget' ? (
+        {selected === 'buy' && model.buy.blockedBy === 'budget' && !swapRoute ? (
           <Button label={COPY.pickAnotherStock} variant="secondary" fullWidth onPress={() => handleNextStep('pick_stock')} testID="stock-sheet-pick-another" />
         ) : null}
-        {!warnBlock && action.reason ? (
+        {!warnBlock && action.reason && !(swapRoute && selected === 'buy') ? (
           <Text variant="caption" maxFontSizeMultiplier={SHEET_TEXT_MAX_SCALE} tone="secondary" style={styles.center} accessibilityLiveRegion="polite">
             {keepTime(keepMoney(action.reason))}
           </Text>

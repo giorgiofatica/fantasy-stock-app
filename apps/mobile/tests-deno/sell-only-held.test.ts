@@ -13,7 +13,7 @@ import { assertEquals } from 'jsr:@std/assert';
 import stockSheetBodySrc from '../components/money/StockSheetBody.tsx' with { type: 'text' };
 
 Deno.test('wiring: `selected` ignores `choice` entirely when not held, not just defaulting to buy', () => {
-  assertEquals(stockSheetBodySrc.includes("const held = data.facts.held != null;"), true);
+  assertEquals(stockSheetBodySrc.includes("const held = facts.held != null;"), true);
   assertEquals(stockSheetBodySrc.includes("const selected = held ? (choice ?? model.selected) : 'buy';"), true);
 });
 

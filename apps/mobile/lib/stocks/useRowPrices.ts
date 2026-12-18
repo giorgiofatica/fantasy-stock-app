@@ -12,7 +12,7 @@
  * While the tab is on screen the visible symbols are asked again every REFRESH_MS, so a price stays current (the store
  * only calls out for a stale or failed entry, so a quiet minute makes no request).
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 
 import { seamInvoke } from '../game/seamCalls';
@@ -74,4 +74,36 @@ export function useSheetPrices(symbols: readonly string[]): (symbol: string) => 
   }, [wanted]);
 
   return (symbol) => store.peek(symbol);
+}
+
+/**
+ * The same lookup for a LIVE sale list (sell-to-buy, plan 2026-12-17): the held stocks are asked again every REFRESH_MS while the sheet is open, as
+ * useRowPrices does, and `refreshNow` forces a fresh read for the moment a price that moved sends the manager back to the list (the store would
+ * otherwise reuse a read for 60 s).
+ */
+export function useLiveSheetPrices(symbols: readonly string[], live: boolean): { priceOf: (symbol: string) => QueuePrice | undefined; refreshNow: () => void } {
+  const key = symbols.join(',');
+  const wanted = useMemo(() => (key ? key.split(',') : []), [key]);
+  const [, setVersion] = useState(0);
+
+  useEffect(() => {
+    if (wanted.length === 0) return;
+    let on = true;
+    const bump = () => {
+      if (on) setVersion((v) => v + 1);
+    };
+    store.request(wanted, bump);
+    const timer = live ? setInterval(() => store.request(wanted, bump), REFRESH_MS) : null;
+    return () => {
+      on = false;
+      if (timer) clearInterval(timer);
+    };
+  }, [wanted, live]);
+
+  const refreshNow = useCallback(() => {
+    store.refresh(wanted);
+    store.request(wanted, () => setVersion((v) => v + 1));
+  }, [wanted]);
+
+  return { priceOf: (symbol) => store.peek(symbol), refreshNow };
 }

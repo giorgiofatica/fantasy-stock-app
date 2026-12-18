@@ -163,7 +163,7 @@ Deno.test('wiring: the buy check reads the answer; a paced answer goes back to t
 Deno.test('presentation: a paced review does NOT open; the line sits in the warn panel above Review buy', () => {
   const body = code(SOURCES['components/money/StockSheetBody.tsx']);
   // openReview: a paced answer closes the loading review and keeps the line; the next tap clears it first.
-  assertMatch(body, /setPaced\(null\);\s*setOpen\(\{ kind, review: null, body: null, error: null, loading: true \}\);\s*const next = await buildReview\(kind, pickedId\);\s*if \(next\.paced\) \{\s*setOpen\(null\);\s*setPaced\(next\.paced\);\s*return;\s*\}/);
+  assertMatch(body, /setPaced\(null\);(?:\s*if \(kind === 'buy' && allowSwap && listNow === 'list'\) \{\s*startSwap\(\);\s*return;\s*\})?\s*setOpen\(\{ kind, review: null, body: null, error: null, loading: true \}\);\s*const next = await buildReview\(kind, pickedId, allowSwap\);\s*if \(next\.swap\) \{\s*startSwap\(\);\s*return;\s*\}\s*if \(next\.paced\) \{\s*setOpen\(null\);\s*setPaced\(next\.paced\);\s*return;\s*\}/);
   // The panel: the warn panel, drawn before (above) the Review buy button.
   const panel = body.indexOf("selected === 'buy' && paced ? <WarnPanel text={paced} /> : null}");
   const button = body.indexOf('testID="stock-sheet-review"');

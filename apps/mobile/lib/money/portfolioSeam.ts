@@ -5,9 +5,10 @@
  * agree. Pure (no `__DEV__`, no env): devSeam.ts reads the flags behind SEAM_ON and passes them in (or exports
  * them, DELETED_SEAT_FIXTURE), so tests-deno can pin it. Production never reaches it (usePortfolioData gates on SEAM_ON).
  */
+import { openSlotsFor } from './swapStandIn';
 import { CAPTURE_OPPONENT_NAME } from '../shell/captureOpponent';
 import { seatify } from '../game/seamAccountDeletion';
-import { DELETED_SEAT_FIXTURE } from '../game/devSeam';
+import { DELETED_SEAT_FIXTURE, SWAP_FIXTURE } from '../game/devSeam';
 import { fixtureSeasonBars, matchupWeekExtras, MSFT_BUY, seamSheetQuote, type MatchupFixtureVariant } from '../game/matchupFixture';
 import { fixtureQty, GIANLUIGI_HOLDINGS, ROBERTO_HOLDINGS, XL_MILLION_ROBERTO_HOLDINGS, XL_ROBERTO_HOLDINGS } from '../home/homeFixtureData';
 import { fixtureLedger } from '../game/matchupFixture';
@@ -39,7 +40,8 @@ export function seamPortfolioLeague(stake: SeamStake, variant: MatchupFixtureVar
     const draftCost = rows.reduce((a, h) => a + h.draft * fixtureQty(h) * qtyScale, 0);
     return { stake_mode: 'budget_cap', notional_per_slot: null, budget_amount: Math.round((draftCost + SEAM_BUDGET_HEADROOM) * 100) / 100, num_rounds: rows.length };
   }
-  if (stake === 'price_tiers') return { stake_mode: 'price_tiers', notional_per_slot: null, budget_amount: null, num_rounds: rows.length };
+  // EXPO_PUBLIC_SWAP_FIXTURE=room leaves one slot open (the sell-to-buy list's "make room" frame).
+  if (stake === 'price_tiers') return { stake_mode: 'price_tiers', notional_per_slot: null, budget_amount: null, num_rounds: rows.length + openSlotsFor(SWAP_FIXTURE) };
   // Each slot's notional is what the fixture drafted into it ($2,000; the stress league's own).
   const perSlot = rows.reduce((a, h) => a + h.draft * fixtureQty(h) * qtyScale, 0) / rows.length;
   return { stake_mode: 'fixed_notional', notional_per_slot: perSlot, budget_amount: null, num_rounds: rows.length };

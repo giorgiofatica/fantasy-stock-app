@@ -62,6 +62,15 @@ export function keepDotsIn(sentence: string, phrase: string): string {
  */
 const AMOUNT = '[+\\u2212]?\\$\\d[\\d,]*(?:\\.\\d+)?[KMBT]?';
 const PERCENT = '[+\\u2212]?\\d[\\d,]*(?:\\.\\d+)?%';
+/**
+ * keepSentences: a line of short sentences breaks only BETWEEN them ("Claims are being processed. / Try again in a minute."), never inside one
+ * ("Try / again in a minute."). Each sentence's words are joined by no-break spaces; the space after its full stop stays breakable. Display only.
+ * For a line whose sentences each fit a line at the largest text; a longer sentence would be forced past the edge, so it is applied to named lines.
+ */
+export function keepSentences(text: string): string {
+  return text.split(/(?<=[.!?]) /).map((s) => s.replace(/ /g, NBSP)).join(' ');
+}
+
 /** No lone last word: the last two words of a line wrap together. Display only. */
 export function keepLastPair(line: string): string {
   return line.replace(/ (\S+)$/, `${NBSP}$1`);

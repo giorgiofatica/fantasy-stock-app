@@ -19,6 +19,18 @@ export interface BuyBody {
   sold_trade_id?: string;
 }
 
+/**
+ * Sell one holding and buy another stock in ONE request (plan 2026-12-17-sell-and-buy-in-one-go): the server decides both halves at their own
+ * live prices and writes both or neither. `symbol` is the stock to buy, `sell_symbol` the holding that is sold whole. Never a price, a quantity or
+ * a user id, and never a sale followed by a buy.
+ */
+export interface SwapBody {
+  action: 'swap';
+  league_id: string;
+  symbol: string;
+  sell_symbol: string;
+}
+
 export interface PreviewBody {
   action: 'preview';
   league_id: string;
@@ -36,6 +48,10 @@ export interface PreviewBody {
 
 export function sellBody(leagueId: string, symbol: string): SellBody {
   return { action: 'sell', league_id: leagueId, symbol: symbol.trim().toUpperCase() };
+}
+
+export function swapBody(leagueId: string, symbol: string, sellSymbol: string): SwapBody {
+  return { action: 'swap', league_id: leagueId, symbol: symbol.trim().toUpperCase(), sell_symbol: sellSymbol.trim().toUpperCase() };
 }
 
 export function buyBody(leagueId: string, symbol: string, soldTradeId?: string | null): BuyBody {

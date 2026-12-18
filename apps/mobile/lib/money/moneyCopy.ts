@@ -127,6 +127,11 @@ export const COPY = {
   // Review screens (board, verbatim where the board has the words).
   reviewSell: 'Review sell',
   reviewBuy: 'Review buy',
+  // Sell one, buy another in one go (board #call-sell-to-buy, approved "yes to all", 2026-12-17; PRODUCT_RULES Trading, "Adding a stock with no room"):
+  // "Review" is a cut of "Review buy"; the confirm step's button and its one extra line.
+  review: 'Review',
+  sellAndBuy: (drop: string, symbol: string) => `Sell ${drop}, buy ${symbol}`,
+  leftoverCash: 'Leftover cash',
   marketPrice: 'market',
   youGet: 'You get',
   vsSlotStart: (start: string) => `Vs. the slot's ${start}`,
