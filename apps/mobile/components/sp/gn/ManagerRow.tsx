@@ -123,7 +123,7 @@ export function ManagerRow(props: ManagerRowProps) {
         // League at large text (the open P2): the name takes its own line(s), the record and
         // gain sit under it; no line of the row is larger than its gain (textCap).
         <View style={styles.stack}>
-          <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={textCap} style={yourNameStyle(isYou)} color={seatInk}>{name}</Text>
+          <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={Math.min(textCap ?? ORDER_NAME_CAP, ORDER_NAME_CAP)} style={yourNameStyle(isYou)} color={seatInk}>{keepName(name)}</Text>
           {tag ? <Text variant="caption" tone="secondary" maxFontSizeMultiplier={textCap}>{tag}</Text> : null}
           <View style={styles.stackNumbers}>
             <Text variant="callout" tone="secondary" maxFontSizeMultiplier={textCap} style={styles.record}>{record}</Text>
@@ -144,7 +144,7 @@ export function ManagerRow(props: ManagerRowProps) {
         // Home's excerpt at large text (W4 gate): the name takes its own line(s) and the
         // record and gain sit under it, so the name never shrinks to a letter.
         <View style={styles.stack}>
-          <Text variant="body" numberOfLines={2} style={yourNameStyle(isYou)} color={seatInk}>{name}</Text>
+          <Text variant="body" numberOfLines={2} maxFontSizeMultiplier={ORDER_NAME_CAP} style={yourNameStyle(isYou)} color={seatInk}>{keepName(name)}</Text>
           <View style={styles.stackNumbers}>
             <Text variant="callout" tone="secondary" style={styles.record}>{record}</Text>
             <Text variant="score.sm" color={colors[toneOf(seasonGain)]} style={styles.gain}>{keepMoney(gainText)}</Text>
