@@ -224,6 +224,7 @@ A London morning is the easy slot. All of it is in the season league. **Step 23 
 - [ ] **Step 30. Scrolling never opens a row.** Scroll the list up and down several times,
   slowly, quickly and a little on the diagonal. Right: no red block appears and no row lifts.
   Wrong: either happens even once (say roughly how you were scrolling).
+  *(**FAILED 2026-12-17 at 4:34 PM PT, League B, from his screenshot, read by the Orchestrator; UNTICKED until a fix is in and this step is re-run (STATUS item 73).** After scrolling the Claims list, row 1 ("Buy TCOM · Selling ASX · fills Fri 6:30 AM PT") stayed in its LIFTED look: a raised card with a border and shadow, sitting proud of the list, with rows 2 (BSAC) and 3 (XOM) at rest under it. His words: "not sure if it was from scrolling but one of the rows is stuck like this". How he was scrolling was not said. The cause is not known; the list has only three rows, so it may not even scroll. One observation, not a cause: the stuck row is the one dragged to the top in step 29.)*
 - [ ] **Step 31. Swipe to delete.** Swipe a row slowly to the left. Right: the row stays under
   your thumb; a red block grows from the right edge exactly as far as the row has moved; a
   trash mark and "Delete" sit together in the middle of the block. Let go after a short way: it
