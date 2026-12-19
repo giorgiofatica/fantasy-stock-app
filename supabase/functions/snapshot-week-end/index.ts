@@ -605,9 +605,10 @@ Deno.serve(async (req) => {
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} close prices: ${describeWeekPrices(priced)}`);
       } else if (ALPACA_KEY && ALPACA_SECRET && allSymbols.size > 0) {
-        // Any other schedule: the last real trade at or before the window's close
-        // (never after it, never before the week's open), read from history at least
-        // 20 minutes after the close. ../_shared/week-edge-price.ts.
+        // Any other schedule: the close of the last sip 1-minute bar that starts
+        // before the window's close (never a bar after it, never one before the week's
+        // open), read from history at least 20 minutes after the close.
+        // ../_shared/week-edge-price.ts.
         const priced = await fetchWeekEdgePrices(weekEndEdgeRequest({
           symbols: allSymbols,
           window: windowPlan,

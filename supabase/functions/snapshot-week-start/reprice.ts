@@ -45,9 +45,9 @@
  * UNDER A SCHEDULE OTHER THAN `regular` (price spec section 7). The session's 1Day
  * bar open is the week's first price only under `regular`, where the week opens at
  * 9:30. Under any other schedule this mode repairs to the week's start EDGE instead:
- * the first real trade at or after the window's open, read from history
- * (../_shared/week-edge-price.ts), and only a trade (`firstTradesOnly`): never a
- * previous close. A symbol with no such trade yet is `no_bar` and left as it is.
+ * the open of the first `sip` 1-minute bar at or after the window's open, read from
+ * history (../_shared/week-edge-price.ts), and only that (`edgeOpensOnly`): never a
+ * previous close. A symbol with no such bar yet is `no_bar` and left as it is.
  */
 
 import type { WeekPrices } from '../_shared/week-price.ts';
@@ -122,8 +122,8 @@ export interface SnapshotPriceRow {
 
 export type RepriceAction = 'reprice' | 'unchanged' | 'no_bar';
 
-/** What a repaired price is: the session's bar open (`regular`), or the week's first trade (any other schedule). */
-export type RepriceSource = 'bar_open' | 'edge_first_trade';
+/** What a repaired price is: the session's 1Day bar open (`regular`), or the week's first 1Min bar open (any other schedule). */
+export type RepriceSource = 'bar_open' | 'edge_open_bar';
 
 export interface RepriceItem {
   id: string;
@@ -154,7 +154,7 @@ export function gateLeagueWeek(rows: ReadonlyArray<SnapshotPriceRow>): LeagueWee
 
 /**
  * One item per non-mid-week row: what the run would do to it. Only the week's
- * opening prices are used (`opens` from barOpensOnly or firstTradesOnly, labelled
+ * opening prices are used (`opens` from barOpensOnly or edgeOpensOnly, labelled
  * `source`), and only a positive one. PURE.
  */
 export function planRepriceRows(
@@ -188,13 +188,13 @@ export function barOpensOnly(p: WeekPrices): Map<string, number> {
 }
 
 /**
- * First trades only: the `prices` of a week-start edge read whose source is
- * 'edge_first_trade'. Never a previous close: the repair writes the week's real
- * first trade or nothing. PURE.
+ * Edge opens only: the `prices` of a week-start edge read whose source is
+ * 'edge_open_bar'. Never a previous close: the repair writes the week's real
+ * first price or nothing. PURE.
  */
-export function firstTradesOnly(p: WeekEdgePrices): Map<string, number> {
+export function edgeOpensOnly(p: WeekEdgePrices): Map<string, number> {
   const out = new Map<string, number>();
-  for (const [s, price] of p.prices) if (p.sources.get(s) === 'edge_first_trade') out.set(s, price);
+  for (const [s, price] of p.prices) if (p.sources.get(s) === 'edge_open_bar') out.set(s, price);
   return out;
 }
 

@@ -10,46 +10,57 @@
  * end), because under `regular` the week opens at 9:30 and closes at 4:00, which is
  * what that bar measures. Under a longer schedule the week opens and closes outside
  * the regular session, so the day's bar is not the price at the window's edge, and
- * step 1 becomes:
- *   - WEEK START: the first real trade at or after the window's opening instant;
- *   - WEEK END:   the last real trade at or before the window's closing instant.
- * Both are read from HISTORY (`/v2/stocks/{symbol}/trades`, one trade per request,
- * sorted towards the edge), never from a `latest` endpoint, and never sooner than
- * EDGE_READ_DELAY_MS after the instant.
+ * step 1 becomes the market price at the edge itself, read from `sip` ONE-MINUTE BARS:
+ *   - WEEK START: the OPEN of the first 1-minute bar stamped at or after the window's
+ *     opening instant (the first trade of that minute);
+ *   - WEEK END:   the CLOSE of the last 1-minute bar that STARTS before the window's
+ *     closing instant (the last trade before the close).
+ * Both are read from HISTORY (`/v2/stocks/{symbol}/bars?timeframe=1Min`, one bar per
+ * request, sorted towards the edge), never from a `latest` endpoint, and never
+ * sooner than EDGE_READ_DELAY_MS after the instant.
+ *
+ * WHICH TRADES COUNT (Planner, spec section 7, "Added 2026-12-18"). A trade counts
+ * when its price is a market price at its own time, and the test is the SUPPLIER'S
+ * OWN rule for which trades set a one-minute bar's open and close. Reading the bar
+ * applies that rule; this file keeps no condition list of its own. In particular it
+ * never filters on "sets the official open or close": every trade in the added hours
+ * carries sale condition "T" (outside the official last sale), so that filter would
+ * leave the longer week with no edge at all. The same bar is what a chart of that
+ * minute shows and what a claim fills at (claims-run/open-price.ts reads 1Min bars).
  *
  * THE 20 MINUTES. Measured 2026-12-18 (spec section 2): on the free plan the
- * all-exchange history feed (`sip`) is readable once data is 15 minutes old; an `end`
- * inside those 15 minutes answers 403 "subscription does not permit querying recent
- * SIP data". So nothing is read before instant + 20 minutes (EDGE_READ_DELAY_MS), and
- * no request ever asks for data newer than now - 20 minutes. A 403 of that kind that
- * still arrives (a clock skew) is "not yet": no price, not a failed read, and never a
- * later step. `delayed_sip` is the latest endpoints' name and answers 400 on history,
- * so it is never used here.
+ * all-exchange history feed (`sip`) is readable once data is 15 minutes old, bars and
+ * trades alike; an `end` inside those 15 minutes answers 403 "subscription does not
+ * permit querying recent SIP data". So nothing is read before instant + 20 minutes
+ * (EDGE_READ_DELAY_MS), and no request asks for data newer than now - 20 minutes. A 403
+ * of that kind that still arrives (a clock skew) is "not yet": no price, not a failed
+ * read, and never a later step. `delayed_sip` is the latest endpoints' name and answers
+ * 400 on history, so it is never used here.
  *
- * WHICH FEED. HISTORY_FEED_BY_STRETCH is the ONE place that says which history feed
- * covers which stretch of the day. Default `sip` for every stretch. Whether `sip`
- * history covers 8:00 PM to 4:00 AM ET, and whether `boats` history is readable on the
- * free plan, is not measured yet (spec section 9, item 4); the spec's alternative for
- * the night is `boats`. A measuring result changes the constant with one edit; a
- * search that crosses a stretch boundary is split there and each part read from its
- * own feed (feedSegments).
+ * WHICH FEED. HISTORY_BAR_FEED_BY_STRETCH is the ONE place that says which history
+ * feed the bars of each stretch of the day are read from. Default `sip` for every
+ * stretch. Whether `sip` history covers 8:00 PM to 4:00 AM ET, and whether `boats`
+ * history is readable on the free plan, is not measured yet (spec section 9, item 4);
+ * the spec's alternative for the night is `boats`. A measuring result changes the
+ * constant with one edit; a search that crosses a stretch boundary is split there and
+ * each part read from its own feed (feedSegments).
  *
  * A STOCK WITH NO TRADE YET AT THE WEEK START (a thin stock on Sunday night). The
  * search runs from the open to min(now - 20 min, the deadline), the deadline being
  * the open session's regular 9:30 open plus OPENING_PRINT_GRACE_MS. Until the whole
  * of that is read, an empty answer is `no_trade_yet`: no price, the league writes
  * nothing (plan.ts buildPricedRows is all-or-nothing) and a later run prices the stock
- * at its first trade when it comes. Once it is all read and still empty, the stock
+ * at its first bar when it comes. Once it is all read and still empty, the stock
  * falls to the EXISTING previous-close step (./week-price.ts step 5, the same range
  * as under `regular`). A week end has no such step: its search covers the whole week
- * (open .. close), so "no trade" there means none all week, and a close from before
+ * (open .. close), so "no bar" there means no trade all week, and a close from before
  * the week is never a week-end price (the rule step 5 already keeps under `regular`).
  *
  * "NO TRADE" IS NOT "FETCH FAILED" (the rule of ./week-price.ts, kept). Only a
- * well-formed answer with no trade in the range moves a symbol on. A non-2xx (other
- * than the recent-data 403), a throw, a malformed body, or a trade outside the range
+ * well-formed answer with no bar in the range moves a symbol on. A non-2xx (other
+ * than the recent-data 403), a throw, a malformed body, or a bar outside the range
  * asked for is `edge_fetch_failed`: that symbol stops where it is and the league
- * retries. A trade outside the asked range is never priced: it is exactly the trade
+ * retries. A bar outside the asked range is never priced: it is exactly the bar from
  * after the close (or before the open) the rule forbids.
  *
  * The per-participant completeness gates (snapshot-week-start/plan.ts,
@@ -74,7 +85,7 @@ export const DAILY_BAR_SCHEDULE = 'regular';
 
 /**
  * True only for `regular`: the week's edges are read exactly as before this file
- * existed. Any other schedule (and a missing one) reads the edges from trades. PURE.
+ * existed. Any other schedule (and a missing one) reads the edges from minute bars. PURE.
  */
 export function usesDailyBar(scheduleInForce: string | null | undefined): boolean {
   return scheduleInForce === DAILY_BAR_SCHEDULE;
@@ -85,11 +96,10 @@ export const EDGE_READ_DELAY_MS = 20 * 60_000;
 
 /**
  * How long past the open session's regular 9:30 open a week start waits for a first
- * trade before the stock falls to its previous close. The spec says "at the latest the
- * 9:30 open"; an opening print is stamped a moment after 9:30:00 (IX, 2026-12-18: its
- * first `sip` trade was 9:30:01), so a deadline of 9:30:00 sharp would miss the very
- * print it waits for. Ten minutes is claims-run's OPEN_BAR_WINDOW_MS, the longest a
- * league already waits for an opening price.
+ * trade before the stock falls to its previous close (spec section 7: "the regular open
+ * plus 10 minutes"). An opening print is stamped a moment after 9:30:00 (IX, 2026-12-18:
+ * its first `sip` trade was 9:30:01), so 9:30:00 sharp would miss the very print it waits
+ * for; ten minutes is also claims-run's OPEN_BAR_WINDOW_MS.
  */
 export const OPENING_PRINT_GRACE_MS = 10 * 60_000;
 
@@ -103,17 +113,18 @@ export const STRETCH_STARTS_ET: ReadonlyArray<{ at: string; stretch: HistoryStre
 ]);
 
 /**
- * THE ONE PLACE that names the history feed for each stretch (see the file doc).
- * Default `sip` everywhere; the spec's alternative for 8:00 PM to 4:00 AM ET is
- * `boats`, not yet measured on the free plan. Never a `latest` endpoint's feed name.
+ * THE ONE PLACE that names the history feed the 1-minute BARS of each stretch are read
+ * from (see the file doc). Default `sip` everywhere; the spec's alternative for 8:00 PM
+ * to 4:00 AM ET is `boats`, not yet measured on the free plan. Never a `latest`
+ * endpoint's feed name.
  */
-export const HISTORY_FEED_BY_STRETCH: Readonly<Record<HistoryStretch, HistoryFeed>> = Object.freeze({
+export const HISTORY_BAR_FEED_BY_STRETCH: Readonly<Record<HistoryStretch, HistoryFeed>> = Object.freeze({
   overnight: 'sip',
   day: 'sip',
 });
 
 export interface FeedSegment {
-  /** Inclusive bounds, epoch ms. */
+  /** Inclusive bounds on a bar's START, epoch ms. */
   fromMs: number;
   toMs: number;
   feed: HistoryFeed;
@@ -122,16 +133,16 @@ export interface FeedSegment {
 const DAY_MS = 86_400_000;
 
 /**
- * Split [fromMs, toMs] at every stretch boundary inside it and give each part its
- * stretch's feed; neighbours on the same feed are merged, so with one feed for every
- * stretch the answer is the whole range in one part. A boundary instant belongs to
- * both of its parts (Alpaca's start and end are both inclusive): a trade stamped
- * exactly there is the same trade either way. PURE.
+ * Split [fromMs, toMs] at every stretch boundary strictly inside it and give each part
+ * its stretch's feed; neighbours on the same feed are merged, so with one feed for every
+ * stretch the answer is the whole range in one part. A part ends 1 ms before the next
+ * starts: a bar stamped AT a boundary (4:00 or 8:00 PM ET, both whole minutes) is the
+ * first bar of the later stretch and is read from that stretch's feed only. PURE.
  */
 export function feedSegments(
   fromMs: number,
   toMs: number,
-  feeds: Readonly<Record<HistoryStretch, HistoryFeed>> = HISTORY_FEED_BY_STRETCH,
+  feeds: Readonly<Record<HistoryStretch, HistoryFeed>> = HISTORY_BAR_FEED_BY_STRETCH,
 ): FeedSegment[] {
   if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs < fromMs) return [];
   const bounds: Array<{ ms: number; stretch: HistoryStretch }> = [];
@@ -149,10 +160,10 @@ export function feedSegments(
   let start = fromMs;
   let feed = feeds[stretchAt(fromMs)];
   for (const b of bounds) {
-    if (b.ms <= fromMs || b.ms >= toMs) continue; // only a boundary strictly inside cuts: no empty part at either end
+    if (b.ms <= fromMs || b.ms > toMs) continue;
     const next = feeds[b.stretch];
     if (next === feed) continue;
-    parts.push({ fromMs: start, toMs: b.ms, feed });
+    parts.push({ fromMs: start, toMs: b.ms - 1, feed });
     start = b.ms;
     feed = next;
   }
@@ -210,8 +221,8 @@ export function weekStartEdgeRequest(input: {
 }
 
 /**
- * snapshot-week-end's request under a non-regular schedule. PURE. The last trade in
- * [the week's open, the week's close]: never one after the close, never one from
+ * snapshot-week-end's request under a non-regular schedule. PURE. The last bar in
+ * [the week's open, the week's close): never one from after the close, never one from
  * before the week. No step 5 (see the file doc).
  */
 export function weekEndEdgeRequest(input: {
@@ -233,19 +244,22 @@ export type EdgeSearchPlan =
   | { readable: false; readableAtMs: number }
   | {
     readable: true;
-    /** Inclusive range searched. */
+    /** Inclusive range on a bar's START. */
     fromMs: number;
     toMs: number;
-    /** asc: the first trade (a start); desc: the last trade (an end). */
+    /** asc: the first bar (a start); desc: the last bar (an end). */
     order: 'asc' | 'desc';
+    /** Which price of that bar: its open (a start) or its close (an end). */
+    field: 'o' | 'c';
     /** The whole range the edge can be found in has been read (a start: up to the deadline). */
     complete: boolean;
   };
 
 /**
  * When and over what the edge may be read. PURE. Refused before edge + 20 minutes. A
- * start reads [open, min(now - 20 min, deadline)]; an end reads [week open, close],
- * which by then is all older than 20 minutes.
+ * start reads bars stamped in [open, min(now - 20 min, deadline)] and takes the first
+ * one's OPEN; an end reads bars stamped in [week open, close) and takes the last one's
+ * CLOSE (a bar stamped AT the close starts after it, so the range ends 1 ms before).
  */
 export function edgeSearchPlan(req: Pick<WeekEdgeRequest, 'edge' | 'edgeMs' | 'boundMs' | 'nowMs'>): EdgeSearchPlan {
   const readableAtMs = req.edgeMs + EDGE_READ_DELAY_MS;
@@ -255,15 +269,15 @@ export function edgeSearchPlan(req: Pick<WeekEdgeRequest, 'edge' | 'edgeMs' | 'b
   const readTo = req.nowMs - EDGE_READ_DELAY_MS;
   if (req.edge === 'start') {
     const toMs = Math.min(readTo, req.boundMs);
-    return { readable: true, fromMs: req.edgeMs, toMs, order: 'asc', complete: toMs >= req.boundMs };
+    return { readable: true, fromMs: req.edgeMs, toMs, order: 'asc', field: 'o', complete: toMs >= req.boundMs };
   }
-  return { readable: true, fromMs: Math.min(req.boundMs, req.edgeMs), toMs: req.edgeMs, order: 'desc', complete: true };
+  return { readable: true, fromMs: Math.min(req.boundMs, req.edgeMs - 1), toMs: req.edgeMs - 1, order: 'desc', field: 'c', complete: true };
 }
 
-// ── reading one trade ───────────────────────────────────────────────────────
+// ── reading one bar ─────────────────────────────────────────────────────────
 
-export type EdgeTradeRead =
-  | { kind: 'trade'; price: number; tMs: number }
+export type EdgeBarRead =
+  | { kind: 'bar'; price: number; tMs: number }
   | { kind: 'none' }
   | { kind: 'not_yet' }
   | { kind: 'failed'; why: string };
@@ -274,44 +288,49 @@ export function isRecentDataRefusal(status: number, body: string): boolean {
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const positive = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 
 /**
- * One reply of /v2/stocks/{symbol}/trades (limit 1) to its outcome. PURE. `trades`
+ * One reply of /v2/stocks/{symbol}/bars (1Min, limit 1) to its outcome. PURE. `bars`
  * absent or null is Alpaca's empty answer (as ./week-price.ts reads its replies);
- * anything else must be an array of trades with a finite positive `p` and a readable
- * `t` INSIDE the asked range. A trade outside it is a failed read, never a price.
+ * anything else must be an array of bars with a finite positive open and close and a
+ * readable `t` INSIDE the asked range. A bar outside it is a failed read, never a
+ * price. The price is the earliest bar's `field` (asc) or the latest bar's (desc).
+ * Nothing about the trades inside the bar is looked at: which trades set a bar's open
+ * and close is the supplier's rule (see the file doc).
  */
-export function parseEdgeTradeReply(data: unknown, seg: { fromMs: number; toMs: number }, order: 'asc' | 'desc'): EdgeTradeRead {
+export function parseEdgeBarReply(
+  data: unknown, seg: { fromMs: number; toMs: number }, order: 'asc' | 'desc', field: 'o' | 'c',
+): EdgeBarRead {
   if (!isRecord(data)) return { kind: 'failed', why: 'body is not an object' };
-  const rows = data.trades;
+  const rows = data.bars;
   if (rows === undefined || rows === null) return { kind: 'none' };
-  if (!Array.isArray(rows)) return { kind: 'failed', why: 'trades is not an array' };
+  if (!Array.isArray(rows)) return { kind: 'failed', why: 'bars is not an array' };
   let best: { price: number; tMs: number } | null = null;
   for (const row of rows) {
-    if (!isRecord(row)) return { kind: 'failed', why: 'a trade is not an object' };
-    const p = row.p;
+    if (!isRecord(row)) return { kind: 'failed', why: 'a bar is not an object' };
     const tMs = typeof row.t === 'string' ? Date.parse(row.t) : NaN;
-    if (typeof p !== 'number' || !Number.isFinite(p) || p <= 0) return { kind: 'failed', why: 'a trade has an unreadable p' };
-    if (!Number.isFinite(tMs)) return { kind: 'failed', why: 'a trade has an unreadable t' };
-    if (tMs < seg.fromMs || tMs > seg.toMs) return { kind: 'failed', why: `a trade at ${row.t} is outside the range asked for` };
-    if (best === null || (order === 'asc' ? tMs < best.tMs : tMs > best.tMs)) best = { price: p, tMs };
+    if (!positive(row.o) || !positive(row.c)) return { kind: 'failed', why: 'a bar has an unreadable open or close' };
+    if (!Number.isFinite(tMs)) return { kind: 'failed', why: 'a bar has an unreadable t' };
+    if (tMs < seg.fromMs || tMs > seg.toMs) return { kind: 'failed', why: `a bar at ${row.t} is outside the range asked for` };
+    if (best === null || (order === 'asc' ? tMs < best.tMs : tMs > best.tMs)) best = { price: row[field] as number, tMs };
   }
-  return best ? { kind: 'trade', ...best } : { kind: 'none' };
+  return best ? { kind: 'bar', ...best } : { kind: 'none' };
 }
 
 /** The history URL for one symbol and one part of the range. Never a `latest` endpoint. PURE. */
-export function edgeTradesUrl(symbol: string, seg: FeedSegment, order: 'asc' | 'desc'): string {
-  return `${ALPACA_BASE}/stocks/${encodeURIComponent(symbol)}/trades` +
-    `?start=${encodeURIComponent(new Date(seg.fromMs).toISOString())}` +
+export function edgeBarsUrl(symbol: string, seg: FeedSegment, order: 'asc' | 'desc'): string {
+  return `${ALPACA_BASE}/stocks/${encodeURIComponent(symbol)}/bars?timeframe=1Min` +
+    `&start=${encodeURIComponent(new Date(seg.fromMs).toISOString())}` +
     `&end=${encodeURIComponent(new Date(seg.toMs).toISOString())}` +
     `&limit=1&sort=${order}&feed=${seg.feed}`;
 }
 
-async function readEdgeTrade(
-  fetchFn: FetchFn, symbol: string, seg: FeedSegment, order: 'asc' | 'desc', key: string, secret: string,
-): Promise<EdgeTradeRead> {
+async function readEdgeBar(
+  fetchFn: FetchFn, symbol: string, seg: FeedSegment, order: 'asc' | 'desc', field: 'o' | 'c', key: string, secret: string,
+): Promise<EdgeBarRead> {
   try {
-    const res = await fetchFn(edgeTradesUrl(symbol, seg, order), {
+    const res = await fetchFn(edgeBarsUrl(symbol, seg, order), {
       signal: AbortSignal.timeout(WEEK_PRICE_TIMEOUT_MS),
       headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' },
     });
@@ -320,23 +339,23 @@ async function readEdgeTrade(
       if (isRecentDataRefusal(res.status, body)) return { kind: 'not_yet' };
       return { kind: 'failed', why: `${res.status} ${body.slice(0, 160)}` };
     }
-    return parseEdgeTradeReply(await res.json(), seg, order);
+    return parseEdgeBarReply(await res.json(), seg, order, field);
   } catch (e) {
     return { kind: 'failed', why: `error ${String(e).slice(0, 160)}` };
   }
 }
 
 /**
- * The edge trade for one symbol over the parts of the range, walked towards the edge's
+ * The edge bar for one symbol over the parts of the range, walked towards the edge's
  * far side: a start's parts oldest first, an end's newest first. The first part with a
- * trade answers; a part that is not yet readable or failed stops the walk (a later
- * part can never stand in for it). PURE apart from `read`.
+ * bar answers; a part that is not yet readable or failed stops the walk (a later part
+ * can never stand in for it). PURE apart from `read`.
  */
-export async function searchEdgeTrade(
+export async function searchEdgeBar(
   segments: ReadonlyArray<FeedSegment>,
   order: 'asc' | 'desc',
-  read: (seg: FeedSegment) => Promise<EdgeTradeRead>,
-): Promise<EdgeTradeRead> {
+  read: (seg: FeedSegment) => Promise<EdgeBarRead>,
+): Promise<EdgeBarRead> {
   const walk = order === 'asc' ? segments : [...segments].reverse();
   for (const seg of walk) {
     const r = await read(seg);
@@ -347,15 +366,16 @@ export async function searchEdgeTrade(
 
 // ── the whole read ──────────────────────────────────────────────────────────
 
-export type EdgeSource = 'edge_first_trade' | 'edge_last_trade' | 'prev_close';
+/** edge_open_bar: the first 1Min bar's open at or after the open; edge_close_bar: the last 1Min bar's close before the close. */
+export type EdgeSource = 'edge_open_bar' | 'edge_close_bar' | 'prev_close';
 
 /** Why a symbol got no edge price (logged, never written). */
 export type EdgeUnpricedReason =
   | 'edge_not_yet'           // before edge + 20 min, or the recent-SIP 403: not yet, never a failure
   | 'edge_fetch_failed'      // the history read failed: retry, never a later step
-  | 'no_trade_yet'           // a start: no trade so far and the deadline not yet read; a later run prices it
-  | 'no_trade_by_deadline'   // a start: no trade up to the deadline and no step-5 range from the calendar
-  | 'no_trade_in_week'       // an end: no trade at all between the week's open and its close
+  | 'no_trade_yet'           // a start: no bar so far and the deadline not yet read; a later run prices it
+  | 'no_trade_by_deadline'   // a start: no bar up to the deadline and no step-5 range from the calendar
+  | 'no_trade_in_week'       // an end: no bar at all between the week's open and its close
   | 'no_recent_close'        // step 5 found no real close in its range
   | 'prev_close_fetch_failed'; // step 5's request failed
 
@@ -372,7 +392,7 @@ export interface WeekEdgePrices {
 }
 
 /** One run's reads, shared by every league of the run (the edges are the same instants). Only clean answers are kept. */
-export type EdgeReadCache = Map<string, EdgeTradeRead>;
+export type EdgeReadCache = Map<string, EdgeBarRead>;
 
 /**
  * Price every symbol at the week's edge by the rule in the file doc. Never throws:
@@ -400,16 +420,16 @@ export async function fetchWeekEdgePrices(
   }
 
   const segments = feedSegments(plan.fromMs, plan.toMs);
-  const found: EdgeSource = req.edge === 'start' ? 'edge_first_trade' : 'edge_last_trade';
+  const found: EdgeSource = req.edge === 'start' ? 'edge_open_bar' : 'edge_close_bar';
   const empty: string[] = [];
   for (const s of symbols) {
-    const cacheKey = `${s}|${plan.order}|${plan.fromMs}|${plan.toMs}`;
+    const cacheKey = `${s}|${plan.order}|${plan.field}|${plan.fromMs}|${plan.toMs}`;
     let r = cache?.get(cacheKey);
     if (!r) {
-      r = await searchEdgeTrade(segments, plan.order, (seg) => readEdgeTrade(fetchFn, s, seg, plan.order, key, secret));
-      if (cache && (r.kind === 'trade' || r.kind === 'none')) cache.set(cacheKey, r);
+      r = await searchEdgeBar(segments, plan.order, (seg) => readEdgeBar(fetchFn, s, seg, plan.order, plan.field, key, secret));
+      if (cache && (r.kind === 'bar' || r.kind === 'none')) cache.set(cacheKey, r);
     }
-    if (r.kind === 'trade') {
+    if (r.kind === 'bar') {
       out.prices.set(s, r.price);
       out.sources.set(s, found);
     } else if (r.kind === 'none') {
@@ -418,7 +438,7 @@ export async function fetchWeekEdgePrices(
       out.unpriced.set(s, 'edge_not_yet');
     } else {
       out.unpriced.set(s, 'edge_fetch_failed');
-      out.errors.push(`edge trades ${s} ${r.why}`.slice(0, 200));
+      out.errors.push(`edge bars ${s} ${r.why}`.slice(0, 200));
     }
   }
   if (empty.length === 0) return out;
@@ -462,5 +482,5 @@ export function describeWeekEdgePrices(p: WeekEdgePrices): string {
   }
   const unpriced = [...p.unpriced].map(([s, r]) => `${s}:${r}`);
   const readableAt = p.readableAtMs === null ? null : new Date(p.readableAtMs).toISOString();
-  return JSON.stringify({ path: 'week_edge_trades', counts, prevClose, unpriced, readableAt, errors: p.errors.length });
+  return JSON.stringify({ path: 'week_edge_minute_bars', counts, prevClose, unpriced, readableAt, errors: p.errors.length });
 }

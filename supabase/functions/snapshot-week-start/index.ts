@@ -27,7 +27,7 @@ import {
 import {
   applyReprice,
   barOpensOnly,
-  firstTradesOnly,
+  edgeOpensOnly,
   gateLeagueWeek,
   parseRepriceBody,
   planRepriceRows,
@@ -325,8 +325,9 @@ async function handleReprice(
 
   // `regular`: ONE bar fetch for every symbol, bar OPEN only (`live: null`: never
   // a trade or a quote), so every new price is the session's official IEX open.
-  // Any other schedule: each league-week's start EDGE (the first trade at or after
-  // its window's open, from history, never a previous close), ./reprice.ts.
+  // Any other schedule: each league-week's start EDGE (the open of the first sip
+  // 1-minute bar at or after its window's open, from history, never a previous
+  // close), ./reprice.ts.
   const dailyBar = usesDailyBar(scheduleInForce);
   const symbols = new Set<string>();
   for (const e of eligible) for (const r of e.rows) if (r.entered_mid_week !== true) symbols.add(String(r.symbol).toUpperCase());
@@ -350,7 +351,7 @@ async function handleReprice(
         alpacaKey, alpacaSecret, fetch, edgeReads,
       );
       priceErrors.push(...edge.errors);
-      planned = planRepriceRows(e.rows, firstTradesOnly(edge), 'edge_first_trade');
+      planned = planRepriceRows(e.rows, edgeOpensOnly(edge), 'edge_open_bar');
     }
     const counts = { reprice: 0, unchanged: 0, no_bar: 0 };
     for (const it of planned) counts[it.action]++;
@@ -854,10 +855,11 @@ Deno.serve(async (req) => {
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekPrices(priced)}`);
       } else if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
-        // Any other schedule: the first real trade at or after the window's open,
-        // read from history at least 20 minutes after it; a thin stock waits for its
-        // first trade (the league writes nothing until then) and falls to its previous
-        // close only after the open session's 9:30 open. ../_shared/week-edge-price.ts.
+        // Any other schedule: the open of the first sip 1-minute bar at or after the
+        // window's open, read from history at least 20 minutes after it; a thin stock
+        // waits for its first trade (the league writes nothing until then) and falls to
+        // its previous close only after the open session's 9:30 open + 10 min.
+        // ../_shared/week-edge-price.ts.
         const priced = await fetchWeekEdgePrices(weekStartEdgeRequest({
           symbols: symbolsToPrice,
           window: windowPlan,

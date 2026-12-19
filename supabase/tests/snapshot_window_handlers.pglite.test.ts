@@ -319,18 +319,21 @@ let alpacaCalls: string[] = [];
 /**
  * Alpaca: every requested symbol has a daily bar on the requested session (open 100, close 110),
  * and (the history read of a non-regular schedule's week edges, ../functions/_shared/week-edge-price.ts)
- * a trade AT the start of any asked range (101) and AT its end (110), so the first trade at or after
- * the open is 101 and the last at or before the close is 110.
+ * a 1-minute bar at the START of any asked range (open 101, close 999) and in the minute of its END
+ * (open 999, close 110). So the open of the first bar at or after the window open is 101 and the
+ * close of the last bar before the window close is 110; a 999 anywhere means the wrong field was read.
  */
 function alpaca(url: URL): Response {
   alpacaCalls.push(url.href);
-  const history = /^\/v2\/stocks\/([^/]+)\/trades$/.exec(url.pathname);
+  const history = /^\/v2\/stocks\/([^/]+)\/bars$/.exec(url.pathname);
   if (history) {
     const desc = url.searchParams.get('sort') === 'desc';
-    const t = url.searchParams.get(desc ? 'end' : 'start')!;
-    return new Response(JSON.stringify({ trades: [{ t, p: desc ? 110 : 101, s: 100, x: 'V' }], symbol: history[1], next_page_token: null }), { status: 200, headers: JSON_H });
+    const at = Date.parse(url.searchParams.get(desc ? 'end' : 'start')!);
+    const t = new Date(Math.floor(at / 60_000) * 60_000).toISOString();
+    const bar = desc ? { t, o: 999, h: 999, l: 110, c: 110, v: 100 } : { t, o: 101, h: 999, l: 101, c: 999, v: 100 };
+    return new Response(JSON.stringify({ bars: [bar], symbol: history[1], next_page_token: null }), { status: 200, headers: JSON_H });
   }
-  if (url.pathname.endsWith('/stocks/bars')) {
+  if (url.pathname === '/v2/stocks/bars') {
     const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
     const start = url.searchParams.get('start')!;
     const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
@@ -592,9 +595,9 @@ for (const schedule of ['extended', 'regular'] as const) {
 // ---------------------------------------------------------------------------
 
 const prices = async (db: PGlite) => (await snapshots(db)).map((r) => [r.user_id, r.symbol, r.week_start_price, r.week_end_price]);
-const paths = () => [...new Set(alpacaCalls.map((u) => new URL(u).pathname.replace(/\/stocks\/[^/]+\/trades$/, '/stocks/{symbol}/trades')))];
+const paths = () => [...new Set(alpacaCalls.map((u) => new URL(u).pathname.replace(/\/stocks\/[^/]+\/bars$/, '/stocks/{symbol}/bars')))];
 
-Deno.test({ ...OPTS, name: 'regular is unchanged at the handlers: both edges read only the session 1Day bar on iex (open 100, close 110), never history trades' }, async () => {
+Deno.test({ ...OPTS, name: 'regular is unchanged at the handlers: both edges read only the session 1Day bar on iex (open 100, close 110), never 1Min history' }, async () => {
   const db = await freshDb();
   try {
     await seed(db, { schedule: 'regular', holderU1: true, holderU2: true });
@@ -616,25 +619,25 @@ Deno.test({ ...OPTS, name: 'regular is unchanged at the handlers: both edges rea
   }
 });
 
-Deno.test({ ...OPTS, name: 'extended: the first trade at or after the window open and the last at or before its close, from sip history; no daily bar, no latest endpoint' }, async () => {
+Deno.test({ ...OPTS, name: 'extended: the open of the first sip 1Min bar at or after the window open and the close of the last one before its close; no daily bar, no latest endpoint' }, async () => {
   const db = await freshDb();
   try {
     await seed(db, { schedule: 'extended', holderU1: true, holderU2: true });
     const [open, close] = extendedCut(d(0), d(4));
     const ws = await fire(db, 'snapshot-week-start');
     assertEquals(ws.errors, []);
-    assertEquals(paths(), ['/v2/stocks/{symbol}/trades']);
+    assertEquals(paths(), ['/v2/stocks/{symbol}/bars']);
     for (const u of alpacaCalls) {
       const q = new URL(u).searchParams;
-      assertEquals([q.get('start'), q.get('sort'), q.get('limit'), q.get('feed')], [open, 'asc', '1', 'sip']);
+      assertEquals([q.get('timeframe'), q.get('start'), q.get('sort'), q.get('limit'), q.get('feed')], ['1Min', open, 'asc', '1', 'sip']);
     }
     assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
     const we = await fire(db, 'snapshot-week-end');
     assertEquals(we.errors, []);
-    assertEquals(paths(), ['/v2/stocks/{symbol}/trades']);
+    assertEquals(paths(), ['/v2/stocks/{symbol}/bars']);
     for (const u of alpacaCalls) {
       const q = new URL(u).searchParams;
-      assertEquals([q.get('start'), q.get('end'), q.get('sort'), q.get('feed')], [open, close, 'desc', 'sip']);
+      assertEquals([q.get('timeframe'), q.get('start'), q.get('end'), q.get('sort'), q.get('feed')], ['1Min', open, new Date(Date.parse(close) - 1).toISOString(), 'desc', 'sip']);
     }
     assertEquals(await prices(db), [[U1, 'AAA', 101, 110], [U2, 'BBB', 101, 110]]);
   } finally {
@@ -656,7 +659,7 @@ Deno.test({ ...OPTS, name: 'extended, a partial set heals per participant: only 
     const ws = await fire(db, 'snapshot-week-start');
     assertEquals(ws.errors, []);
     assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 77, null]], 'U1 healed at the first trade; U2 left as written');
-    assertEquals(alpacaCalls.map((u) => new URL(u).pathname), ['/v2/stocks/AAA/trades'], 'only the missing participant\'s symbol is read');
+    assertEquals(alpacaCalls.map((u) => new URL(u).pathname), ['/v2/stocks/AAA/bars'], 'only the missing participant\'s symbol is read');
     // A week-end run closed U2 and stopped: the next run closes U1 only.
     await db.query(`update week_snapshots set week_end_price = 99 where league_id = $1 and user_id = $2`, [LEAGUE, U2]);
     const we = await fire(db, 'snapshot-week-end');
