@@ -417,6 +417,31 @@ With any other schedule, step 1 becomes:
 The worker reports first what the 20-minute read costs the 21:15Z Friday job, whose time
 of day is set by `regular`.
 
+**Added 2026-12-18, from the first build of this section** (the worker's findings, relayed
+by the Orchestrator; the readings are the Planner's, none is a question for him):
+
+- **Which trades count.** A trade counts when its price is a market price at its own
+  time. The test is the supplier's own rule for which trades set the open and close of a
+  one-minute bar, so an edge is the price a chart of that minute shows and the price a
+  claim fills at (`claims-run/open-price.ts` reads bars). No list of our own is written.
+  **Not to be used as the test: "sets the official open or close".** Every trade in the
+  added hours is marked as outside the official last sale (the Researcher's report, A7),
+  so that test would leave no trade at either edge of the longer week and undo his
+  ruling that the scored week is the trading hours.
+- **The week end has no previous-close step.** A stock with no trade in the whole week
+  stays unpriced, as under `regular` today.
+- **The week-start deadline** is the regular open plus 10 minutes; after it the stock
+  falls to the existing previous-close step. "At the latest the 9:30 open" above means
+  this.
+- **The jobs' times of day must move before `price_ready`.** Under `extended` the three
+  window jobs fire 5 minutes after an opening or a close, inside the 20-minute wait, and
+  are refused. In winter the week's end would then be written by Monday's heal and the
+  week scored a week late. The fix is its own migration and pull request, before the one
+  that sets `price_ready`. It must leave every firing that `regular` relies on in place.
+- **Also before `price_ready`:** the scorer's fall-back for a manager with no snapshot
+  rows (`process-week-results`) still reads the one-exchange latest price. Under
+  `extended` it is either shown to be unreachable or moved to the rule above.
+
 ## 8. The rest
 
 - **Top movers** (`rank-top-movers`): runs when the window is open, needs a trade no older
