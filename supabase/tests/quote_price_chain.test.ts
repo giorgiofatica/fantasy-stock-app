@@ -65,6 +65,12 @@ function install(m: Market): { restore: () => void; alpaca: string[] } {
         : ok({ code: 403, msg: 'bad_jwt' }, 403);
     }
     if (url.pathname === '/rest/v1/rpc/check_and_bump_rate_limit') return ok(true);
+    // The price state's context (_shared/price-state.ts readPriceContext): `regular` in force, as in prod
+    // today, and the calendar around today (none needed here: the closes then carry no day).
+    if (url.pathname === '/rest/v1/rpc/trading_window_status') {
+      return ok([{ status: 'closed', reason: 'after_hours', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: 'regular' }]);
+    }
+    if (url.pathname === '/rest/v1/market_calendar') return ok([]);
     throw new Error(`unexpected fetch ${req.method} ${url}`);
   }) as typeof fetch;
   return { restore: () => { globalThis.fetch = original; }, alpaca };
@@ -140,8 +146,10 @@ for (const fn of ['quote', 'ticker-quotes']) {
             assertEquals([res.status, body.error, body.price], [404, 'no_price', undefined], sym);
           } else {
             assertEquals([res.status, body.price, body.source], [200, price, source], sym);
-            // the response shape is unchanged
-            assertEquals(Object.keys(body).sort(), ['changePercent', 'prevClose', 'price', 'source', 'symbol', 'todayOpen'], sym);
+            // the response shape is unchanged, apart from the price spec's four added fields (section 3)
+            assertEquals(Object.keys(body).sort(), ['as_of', 'changePercent', 'closes', 'prevClose', 'price', 'source', 'state', 'symbol', 'todayOpen', 'tradable'], sym);
+            // with `regular` in force every stock is live_trade (section 3)
+            assertEquals([body.state, body.tradable], ['live_trade', true], sym);
           }
         });
       }
@@ -166,6 +174,7 @@ Deno.test({
       assertEquals(res.status, 200);
       const body = await res.json();
       assertEquals(body.prices, { BTRD: 50, BASK: 212, BMID: 100 });
+      assertEquals(body.states, { BTRD: 'live_trade', BASK: 'live_trade', BMID: 'live_trade' });
       assert(alpaca.some((u) => u.startsWith('/v2/stocks/BLONE/bars?')), 'BLONE never reached the close stage');
     });
   },

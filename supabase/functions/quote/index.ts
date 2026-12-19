@@ -9,9 +9,10 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { capSymbolList, checkRateLimits, refusalFor, REFUSAL, resolveUser } from '../_shared/market-guard.ts';
-// The ONE price chain (trade -> bar -> sane midpoint -> last daily close, never a
-// lone bid or ask): the price shown here is the price a fill would use.
-import { fetchFillPrice } from '../_shared/alpaca-price.ts';
+// The price STATE (_shared/price-state.ts, price spec sections 3-4): the price shown here is the
+// price a fill would use, with its state, time and official closes (_shared/quote-answer.ts).
+import { alpacaGetter, readPriceContext } from '../_shared/price-state.ts';
+import { batchQuote, legacyAlpacaGetter, type QuoteDeps, singleQuote } from '../_shared/quote-answer.ts';
 
 function isAllowedOrigin(origin: string): boolean {
   if (!origin) return false;
@@ -42,8 +43,6 @@ const json = (b: unknown, s = 200, req?: Request) => {
   const headers = req ? getCorsHeaders(req) : DEFAULT_CORS;
   return new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', ...headers } });
 };
-
-const BASE = 'https://data.alpaca.markets/v2';
 
 // Per-user calls per minute. Mobile batches: Home polls one batch every 30 s,
 // all-matchups is one batch per week view, the rest are single symbols. 120/min
@@ -89,68 +88,15 @@ function setCachedQuote(symbol: string, data: any): void {
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
 
-async function alpacaGet(url: string, key: string, secret: string) {
-  const res = await fetch(url, {
-    headers: {
-      'APCA-API-KEY-ID': key,
-      'APCA-API-SECRET-KEY': secret,
-      'Accept': 'application/json',
-    },
-  });
-  const text = await res.text().catch(() => '');
-  if (!res.ok) {
-    return { ok: false as const, status: res.status, preview: text.slice(0, 400) };
-  }
-  let body: any = null;
-  try { body = JSON.parse(text); } catch { body = {}; }
-  return { ok: true as const, status: res.status, body };
-}
-
-// Handle request for multiple symbols - returns { prices: { SYMBOL: price, ... } }
-async function handleMultipleSymbols(
-  symbols: string[],
-  truncatedSymbols: string[],
-  key: string,
-  secret: string,
-  respond: (b: unknown, s?: number) => Response
-): Promise<Response> {
-  const prices: Record<string, number> = {};
-  const errors: Record<string, any> = {};
-
-  // Check cache and fetch missing prices
-  const uncachedSymbols: string[] = [];
-  for (const sym of symbols) {
-    const cached = getCachedQuote(sym);
-    if (cached?.price != null) {
-      prices[sym] = cached.price;
-    } else {
-      uncachedSymbols.push(sym);
-    }
-  }
-
-  // Fetch uncached symbols in parallel (limit concurrency to avoid rate limits)
-  const BATCH_SIZE = 5;
-  for (let i = 0; i < uncachedSymbols.length; i += BATCH_SIZE) {
-    const batch = uncachedSymbols.slice(i, i + BATCH_SIZE);
-    const results = await Promise.all(
-      batch.map(sym => fetchFillPrice(sym, key, secret).then(r => ({ sym, ...r })))
-    );
-
-    for (const { sym, price, source, error } of results) {
-      if (price != null) {
-        prices[sym] = price;
-        setCachedQuote(sym, { symbol: sym, price, source });
-      } else if (error) {
-        errors[sym] = error;
-      }
-    }
-  }
-
-  return respond({
-    prices,
-    errors: Object.keys(errors).length > 0 ? errors : undefined,
-    truncatedSymbols: truncatedSymbols.length > 0 ? truncatedSymbols : undefined,
-  });
+// deno-lint-ignore no-explicit-any
+function quoteDeps(admin: any, key: string, secret: string): QuoteDeps {
+  return {
+    context: () => readPriceContext(admin, new Date(), { withCloses: true }),
+    now: () => new Date(),
+    get: alpacaGetter(key, secret),
+    legacyGet: legacyAlpacaGetter(key, secret),
+    cache: { get: getCachedQuote, set: setCachedQuote },
+  };
 }
 
 Deno.serve(async (req) => {
@@ -199,101 +145,15 @@ Deno.serve(async (req) => {
       return respond({ error: 'method_not_allowed' }, 405);
     }
 
-    // Handle multi-symbol request
+    // Handle multi-symbol request: { prices, states, as_of, closes, errors?, truncatedSymbols? }
     if (symbols.length > 0) {
-      return await handleMultipleSymbols(symbols, truncatedSymbols, ALPACA_KEY, ALPACA_SECRET, respond);
+      return respond(await batchQuote(symbols, truncatedSymbols, quoteDeps(admin, ALPACA_KEY, ALPACA_SECRET)));
     }
 
     if (!symbol) return respond({ error: 'missing_symbol' }, 400);
 
-    // Check cache first
-    const cached = getCachedQuote(symbol);
-    if (cached) {
-      return respond({ ...cached, cached: true });
-    }
-
-    const key = ALPACA_KEY;
-    const secret = ALPACA_SECRET;
-
-    // Always request the free IEX feed
-    const feedQS = `?feed=iex`;
-
-    const { price, source, error: lastErr } = await fetchFillPrice(symbol, key, secret);
-
-    if (price == null) return respond({ error: 'no_price', symbol, lastErr }, 404);
-
-    // 4) Fetch previous day's close for percent change calculation
-    let prevClose: number | null = null;
-    let todayOpen: number | null = null;
-    {
-      // Try snapshot endpoint first - it directly gives us prevDailyBar
-      const snapshotUrl = `${BASE}/stocks/${encodeURIComponent(symbol)}/snapshot${feedQS}`;
-      const snapR = await alpacaGet(snapshotUrl, key, secret);
-
-      if (snapR.ok && snapR.body) {
-        // Snapshot provides prevDailyBar with previous trading day's OHLC
-        const prevBar = snapR.body?.prevDailyBar;
-        const dailyBar = snapR.body?.dailyBar;
-
-        if (prevBar) {
-          const c = Number(prevBar?.c);
-          if (Number.isFinite(c) && c > 0) prevClose = c;
-        }
-
-        // Also get today's open for intraday change calculation
-        if (dailyBar) {
-          const o = Number(dailyBar?.o);
-          if (Number.isFinite(o) && o > 0) todayOpen = o;
-        }
-      }
-
-      // Fallback: fetch last 5 daily bars if snapshot didn't give us prevClose
-      if (prevClose == null) {
-        const url = `${BASE}/stocks/${encodeURIComponent(symbol)}/bars?timeframe=1Day&limit=5${feedQS.replace('?', '&')}`;
-        const r = await alpacaGet(url, key, secret);
-
-        let barsArray: any[] = [];
-        if (r.ok && r.body?.bars) {
-          if (Array.isArray(r.body.bars)) {
-            barsArray = r.body.bars;
-          } else if (r.body.bars[symbol] && Array.isArray(r.body.bars[symbol])) {
-            barsArray = r.body.bars[symbol];
-          }
-        }
-
-        // Bars are sorted ascending by time
-        // If we have at least 2 bars, use second-to-last (previous completed day)
-        if (barsArray.length >= 2) {
-          const prevBar = barsArray[barsArray.length - 2];
-          const c = Number(prevBar?.c);
-          if (Number.isFinite(c) && c > 0) prevClose = c;
-
-          // Get today's open from the last bar
-          if (todayOpen == null) {
-            const todayBar = barsArray[barsArray.length - 1];
-            const o = Number(todayBar?.o);
-            if (Number.isFinite(o) && o > 0) todayOpen = o;
-          }
-        }
-      }
-    }
-
-    // Calculate percent change
-    // Prefer: (current price - previous close) / previous close
-    // This is the standard "daily change" shown on financial sites
-    let changePercent: number | null = null;
-    if (prevClose != null && price != null && prevClose > 0) {
-      changePercent = ((price - prevClose) / prevClose) * 100;
-    } else if (todayOpen != null && price != null && todayOpen > 0) {
-      // Fallback: calculate from today's open
-      changePercent = ((price - todayOpen) / todayOpen) * 100;
-    }
-
-    // Cache the successful result
-    const result = { symbol, price, source, prevClose, todayOpen, changePercent };
-    setCachedQuote(symbol, result);
-
-    return respond(result);
+    const reply = await singleQuote(symbol, quoteDeps(admin, ALPACA_KEY, ALPACA_SECRET));
+    return respond(reply.body, reply.status);
   } catch (e) {
     return respond({ error: 'unhandled', message: 'An unexpected error occurred. Please try again.' }, 500);
   }

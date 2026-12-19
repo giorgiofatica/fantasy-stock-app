@@ -295,3 +295,35 @@ Deno.test('runSwap: a failed re-read ends it with that reply', async () => {
   });
   assertEquals((await run()).status, 500);
 });
+
+// ---- runSwap and the price state (price spec section 5; live-price.ts) -------------------------
+Deno.test('runSwap: a WAITING side (either one) is no_live_price naming it, with its last trade time; nothing is written', async () => {
+  for (const waitingSym of ['NEW', 'AAA']) {
+    const { spy, run } = harness({
+      fetchPrice: (s) => {
+        spy.prices.push(s);
+        return Promise.resolve(s === waitingSym
+          ? { price: 70.5, state: 'waiting' as const, asOf: '2026-12-14T17:58:00.000Z', tradable: false }
+          : { price: s === 'NEW' ? 80 : 120, state: 'from_quotes' as const, asOf: NOW, tradable: true });
+      },
+    });
+    assertEquals(await run(), { status: 200, body: { ok: false, reason: 'no_live_price', symbol: waitingSym, last_trade_at: '2026-12-14T17:58:00.000Z' } });
+    assertEquals(spy.commits, []);
+  }
+});
+Deno.test('runSwap: the states are read again right before the write; a side gone waiting refuses unwritten, a live one writes', async () => {
+  let rechecks = 0;
+  const refused = harness({
+    recheckPrices: () => { rechecks++; return Promise.resolve({ status: 200, body: { ok: false, reason: 'no_live_price', symbol: 'AAA', last_trade_at: null } }); },
+  });
+  assertEquals(await refused.run(), { status: 200, body: { ok: false, reason: 'no_live_price', symbol: 'AAA', last_trade_at: null } });
+  assertEquals([rechecks, refused.spy.commits.length], [1, 0]);
+  const order: string[] = [];
+  const live = harness({
+    recheckPrices: () => { order.push('recheck'); return Promise.resolve(null); },
+    marketRecheck: () => { order.push('market'); return null; },
+    commit: () => { order.push('commit'); return Promise.resolve({ data: { ok: true, trade: { id: 'b' }, sale: { id: 's' } }, error: null }); },
+  });
+  assertEquals((await live.run()).body.ok, true);
+  assertEquals(order, ['market', 'recheck', 'commit']);
+});

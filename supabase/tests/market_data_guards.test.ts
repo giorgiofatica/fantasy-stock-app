@@ -70,6 +70,11 @@ function install(f: Fake): () => void {
       if (f.limiter === 'error') return ok({ code: 'XX000', message: 'limiter down' }, 500);
       return ok(f.limiter === 'ok' ? true : f.limiter === 'limited' ? false : null);
     }
+    // The price state's context (_shared/price-state.ts): `regular` in force, as in prod today.
+    if (url.pathname === '/rest/v1/rpc/trading_window_status') {
+      return ok([{ status: 'closed', reason: 'after_hours', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: 'regular' }]);
+    }
+    if (url.pathname === '/rest/v1/market_calendar') return ok([]);
     throw new Error(`unexpected fetch ${req.method} ${url}`);
   }) as typeof fetch;
   return () => { globalThis.fetch = original; };

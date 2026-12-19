@@ -31,6 +31,8 @@ import {
   type TradePlan,
   unhandled,
 } from './commit.ts';
+import { guardedRun, PriceRefused } from './live-price.ts';
+import type { PriceState } from '../_shared/price-state.ts';
 
 /** Stands for the sale's row id until the database gives it one. */
 export const SALE_REF = 'ref:sale';
@@ -134,8 +136,11 @@ export interface SwapDeps {
   firstState: LedgerState;
   /** The same read again, after the ledger moved. */
   readState(): Promise<Step<LedgerState>>;
-  /** The live price (fetchFillPrice). Its error detail is logged here, never returned. */
-  fetchPrice(symbol: string): Promise<{ price: number | null; error?: unknown }>;
+  /** The price by its state (_shared/price-state.ts). Its error detail is logged here, never returned. A `waiting`
+   * (or not tradable) side refuses with no_live_price; without a state the price is taken as before. */
+  fetchPrice(symbol: string): Promise<{ price: number | null; error?: unknown; state?: PriceState; asOf?: string | null; tradable?: boolean }>;
+  /** Both states read again right before each write (live-price.ts recheckPrices); a reply = refused. Absent: no re-read. */
+  recheckPrices?(): Promise<Reply | null>;
   /** is_draftable of the stock to buy; ok: false = the read failed. */
   readDraftable(): Promise<{ ok: true; isDraftable: boolean } | { ok: false }>;
   /** Market-hours re-check right before each write; a reply = closed. */
@@ -163,6 +168,10 @@ export async function runSwap(
       deps.log(`no_price ${symbol}`, fill.error);
       return { status: 200, body: { ok: false, reason: 'no_price', symbol } };
     }
+    // Price spec section 5: a waiting stock is neither bought nor sold; the refusal names it.
+    if (fill.state === 'waiting' || fill.tradable === false) {
+      return { status: 200, body: { ok: false, reason: 'no_live_price', symbol, last_trade_at: fill.asOf ?? null } };
+    }
   }
 
   const draftable = await deps.readDraftable();
@@ -171,7 +180,7 @@ export async function runSwap(
   const request: SwapRequest = { ...who, buyPrice, sellPrice, isDraftable: draftable.isDraftable };
   let saleQuantity = 0; // the sale of the decision being committed; decide() always runs right before commit()
   let sale: unknown = null;
-  const reply = await commitWithRetry({
+  const reply = await guardedRun(() => commitWithRetry({
     readState: () => deps.readState(),
     decide: (state) => {
       const d = decideSwap(request, state, deps.nowIso());
@@ -181,6 +190,11 @@ export async function runSwap(
     },
     marketRecheck: () => deps.marketRecheck(),
     commit: async (buy, expect) => {
+      // The price state again, right before the write (live-price.ts): refused -> nothing is written.
+      if (deps.recheckPrices) {
+        const refused = await deps.recheckPrices();
+        if (refused) throw new PriceRefused(refused);
+      }
       const res = await deps.commit(rpcArgs(request, saleQuantity, buy, expect));
       const data = res.data as { ok?: unknown; sale?: unknown } | null;
       // Both rows or no success: an answer with one of them is not one record_swap can give.
@@ -189,7 +203,7 @@ export async function runSwap(
       return res;
     },
     log: (msg, detail) => deps.log(`swap: ${msg}`, detail),
-  }, { firstState: deps.firstState });
+  }, { firstState: deps.firstState }));
 
   return reply.body.ok === true ? { status: reply.status, body: { ...reply.body, sale } } : reply;
 }

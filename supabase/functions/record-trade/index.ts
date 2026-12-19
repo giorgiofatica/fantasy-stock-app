@@ -79,6 +79,14 @@
 //   {ok:false, reason:'not_owned'}.
 //   It reads nothing the plain preview does not, so it adds no count.
 //
+// PRICE STATE (2026-12-18; docs/plans/2026-12-05-prices-in-the-added-hours-spec.md sections 4-5;
+//   _shared/price-state.ts, live-price.ts): a buy, a sell and both halves of a swap fill only at a
+//   live_trade or from_quotes price; a waiting stock answers 200 {ok:false, reason:'no_live_price',
+//   symbol, last_trade_at} and nothing is written. Unless `regular` is in force the state is read again
+//   right before each write. Under `regular` (prod today) every reply, read and write is as before.
+//   A single preview naming a stock adds `price_state` {state, as_of, tradable} (or null) only while
+//   another schedule is in force; then it is the one vendor call a preview makes.
+//
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
 //   {ok:false, reason:'claims_processing'}. Lifts by itself 10 minutes after the open.
@@ -109,7 +117,16 @@
 // downstream computation and for the insert.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { fetchFillPrice } from '../_shared/alpaca-price.ts';
+import {
+  alpacaGetter,
+  fetchPriceState,
+  needsRecheck,
+  type PriceContext,
+  type PriceRead,
+  readPriceContext,
+  regularInForce,
+} from '../_shared/price-state.ts';
+import { fillAtState, recheckPrices } from './live-price.ts';
 import { fetchEligibleCategoryIds, fetchEligibleCategoryIdsBatch } from '../_shared/category-eligibility.ts';
 import { seasonEndFromMatchups, type SeasonMatchupRow, tradeRefusalReason } from './gate.ts';
 import {
@@ -122,6 +139,7 @@ import {
   commitWithRetry,
   decideTrade,
   type DraftRow,
+  type Expectation,
   type LeagueRow,
   type LedgerState,
   readAllPages,
@@ -130,6 +148,7 @@ import {
   slotPreview,
   slotsFromRows,
   type Step,
+  type TradePlan,
   type TradeRequest,
   unhandled,
 } from './commit.ts';
@@ -563,8 +582,25 @@ Deno.serve(async (req: Request) => {
         if (!b.ok) return json({ ok: false, reason: b.reason });
         budgetFitInfo = { budget_fit: b.fits };
       }
+      // PRICE STATE (price spec section 5: "Preview returns the state too, and never fills"): a single preview
+      // naming a stock, appended last, ONLY while a schedule other than `regular` is in force. Under `regular`
+      // (prod today) every stock is live_trade by rule (section 3), so the field is left out and the body is
+      // byte for byte the old one, with no vendor call (preview's documented "no vendor call" holds). When
+      // the window row could not be read, it is left out too (fail-soft, as `market: null`). Otherwise the
+      // state is read (_shared/price-state.ts): { state, as_of, tradable }, or null when it could not be read.
+      let priceStateInfo: { price_state?: { state: string; as_of: string | null; tradable: boolean } | null } = {};
+      const windowRow = marketReads && !marketReads.readError ? marketReads.row : null;
+      if (symbol && !listRows && windowRow && !regularInForce(windowRow)) {
+        let state: { state: string; as_of: string | null; tradable: boolean } | null = null;
+        if (ALPACA_KEY && ALPACA_SECRET) {
+          const ctx = await readPriceContext(admin, new Date(), { windowRow, withCloses: false });
+          const read = await fetchPriceState(symbol, ctx, new Date(), alpacaGetter(ALPACA_KEY, ALPACA_SECRET));
+          if (read.ok) state = { state: read.value.state, as_of: read.value.asOf, tradable: read.value.tradable };
+        }
+        priceStateInfo = { price_state: state };
+      }
       if (league.stake_mode !== 'fixed_notional') {
-        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo, ...budgetFitInfo });
+        return json({ ok: true, stake_mode: league.stake_mode ?? null, stake: null, unfilled_slots: 0, sources: [], market, ...slotInfo, ...listInfo, ...saleFitInfo, ...budgetFitInfo, ...priceStateInfo });
       }
       const notional = league.notional_per_slot == null ? 1000 : Number(league.notional_per_slot);
       const funding = fixedNotionalFunding(user.id, picks, trades);
@@ -579,10 +615,21 @@ Deno.serve(async (req: Request) => {
         ...listInfo,
         ...saleFitInfo,
         ...budgetFitInfo,
+        ...priceStateInfo,
       });
     }
 
     if (!ALPACA_KEY || !ALPACA_SECRET) return json({ ok: false, reason: 'server_config_error' }, 500);
+
+    // ---- The price state (price spec sections 4 and 5; live-price.ts) -------
+    // Judged from the window row the gate above already read; under `regular` nothing more is read.
+    // Any other schedule reads the calendar (the trading day's regular hours) and re-reads each state
+    // right before the write.
+    const priceGet = alpacaGetter(ALPACA_KEY, ALPACA_SECRET);
+    const priceCtx: PriceContext = await readPriceContext(admin, new Date(), { windowRow: marketReads!.row, withCloses: false });
+    const readPrice = (s: string): Promise<PriceRead> => fetchPriceState(s, priceCtx, new Date(), priceGet);
+    const priceLog = (msg: string, detail?: unknown) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail));
+    const reread = needsRecheck(priceCtx) ? readPrice : null;
 
     // Market hours, re-decided right before each write (why: "Validate + record" below).
     const marketRecheck = (): Reply | null => {
@@ -597,7 +644,13 @@ Deno.serve(async (req: Request) => {
       const reply = await runSwap({ leagueId, userId: user.id, ...swap }, {
         firstState: first.value,
         readState: () => readLedger(admin, leagueId, swap.symbol, user.id, true, null),
-        fetchPrice: (s) => fetchFillPrice(s, ALPACA_KEY, ALPACA_SECRET),
+        fetchPrice: async (s) => {
+          const r = await readPrice(s);
+          return r.ok
+            ? { price: r.value.price, state: r.value.state, asOf: r.value.asOf, tradable: r.value.tradable }
+            : { price: null, error: r.error };
+        },
+        recheckPrices: reread ? () => recheckPrices([swap.symbol, swap.sellSymbol], reread, priceLog) : undefined,
         readDraftable: () => fetchIsDraftable(admin, swap.symbol),
         marketRecheck,
         commit: (args) => admin.rpc('record_swap', args),
@@ -617,83 +670,87 @@ Deno.serve(async (req: Request) => {
       if (!decision.legal) return json({ ok: false, reason: decision.reason }); // 200: game-flow refusal
     }
 
-    // ---- Price (app-key quote path; last available quote off-hours) --------
-    const fill = await fetchFillPrice(symbol, ALPACA_KEY, ALPACA_SECRET);
-    if (fill.price == null) {
+    // ---- Price, by its state, then the write (live-price.ts fillAtState) ------
+    // live_trade / from_quotes fill; waiting is 200 no_live_price; no price is 200 no_price, as before:
+    // either refusal returns before anything below runs. The price is rounded to the cents trades.price
+    // actually stores (NUMERIC(10,2)) BEFORE sizing or inserting anything — see the PRICE ROUNDING
+    // header note. Unless `regular` is in force, the state is read again right before each write.
+    const reply: Reply = await fillAtState(symbol, {
+      readPrice,
+      reread,
       // Vendor error detail (step/HTTP status) is logged, never returned — it
       // would leak app-key auth/quota state to any authenticated caller.
-      console.error('no_price', symbol, JSON.stringify(fill.error));
-      return json({ ok: false, reason: 'no_price', symbol }); // 200: game-flow refusal
-    }
-    // Round to the cents trades.price actually stores (NUMERIC(10,2)) BEFORE
-    // sizing or inserting anything — see the PRICE ROUNDING header note.
-    const price = Math.round(fill.price * 100) / 100;
-    if (!(price > 0)) return json({ ok: false, reason: 'no_price', symbol }); // 200: game-flow refusal
+      onNoPrice: (error) => console.error('no_price', symbol, JSON.stringify(error)),
+      log: priceLog,
+    }, async (fill, guard) => {
+      const price = fill.price;
+      // is_draftable gate (DR-001): a non-draftable BUY is refused unless the
+      // commissioner set allow_undraftable. Missing symbols row => not draftable.
+      // A global fact, read once (not part of the CAS — see the migration header).
+      let isDraftable = true;
+      if (action === 'buy') {
+        const { data: symRow } = await admin
+          .from('symbols').select('is_draftable').eq('symbol', symbol).maybeSingle();
+        isDraftable = symRow?.is_draftable === true;
+      }
 
-    // is_draftable gate (DR-001): a non-draftable BUY is refused unless the
-    // commissioner set allow_undraftable. Missing symbols row => not draftable.
-    // A global fact, read once (not part of the CAS — see the migration header).
-    let isDraftable = true;
-    if (action === 'buy') {
-      const { data: symRow } = await admin
-        .from('symbols').select('is_draftable').eq('symbol', symbol).maybeSingle();
-      isDraftable = symRow?.is_draftable === true;
-    }
+      const request: TradeRequest = {
+        action: action as 'buy' | 'sell',
+        userId: user.id,
+        symbol,
+        price,
+        isDraftable,
+        soldTradeId,
+      };
 
-    const request: TradeRequest = {
-      action: action as 'buy' | 'sell',
-      userId: user.id,
-      symbol,
-      price,
-      isDraftable,
-      soldTradeId,
-    };
+      // ---- Validate + record (atomic) ----------------------------------------
+      // Each attempt: validate (validateTradeAdd/Drop), re-check market hours
+      // right before the write, then record_trade_atomic, which inserts only if
+      // the league's trades/drafts/rules/slots are exactly what was validated.
+      //
+      // The market re-check (#89) closes the window between the gate above and
+      // the write: league/membership/position reads, the slot/category lookups,
+      // and the Alpaca fill-price round trip can together take long enough to
+      // cross a close (or an early close). Re-decides on a FRESH `now` but the
+      // SAME already-read window row — no second DB read; past that interval's
+      // end it refuses and never assumes the next window. marketReads is
+      // guaranteed non-null and readError:false here: action is buy, sell or swap
+      // (preview already returned above), which always fetches it, and a read
+      // error would already have returned 503 at the gate above.
+      //
+      // This replaces the old "KNOWN RACE" (STATUS §4 item 10): the cross-user
+      // same-symbol buy race, and the same-user double sell / double buy /
+      // skipped-slot double buy, are all closed by the CAS. The
+      // trades_funded_by_trade_id_unique index stays as a second layer.
+      //
+      // The price state is read again right before each write (guardCommit; live-price.ts), unless
+      // `regular` is in force: a waiting answer then refuses with no_live_price and nothing is written.
+      const committed: Reply = await commitWithRetry({
+        readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
+        decide: (state) => decideTrade(request, state),
+        marketRecheck,
+        commit: guard((plan: TradePlan, expect: Expectation) =>
+          admin.rpc('record_trade_atomic', {
+            p_league_id: leagueId,
+            p_user_id: user.id, // auth identity, never client-supplied
+            p_symbol: symbol,
+            p_action: action,
+            p_quantity: plan.quantity,
+            p_price: price,
+            p_total_value: Math.round(price * plan.quantity * 100) / 100,
+            p_funded_by_trade_id: plan.fundedByTradeId,
+            p_seen_trade_ids: expect.seenTradeIds,
+            p_seen_draft_ids: expect.seenDraftIds,
+            p_rules: expect.rules,
+            p_slots: expect.slots,
+            p_slot_id: plan.slotId, // slotted-league buy: the slot it takes (null otherwise)
+          })),
+        log: (msg, detail) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail)),
+      }, { firstState: first.value });
 
-    // ---- Validate + record (atomic) ----------------------------------------
-    // Each attempt: validate (validateTradeAdd/Drop), re-check market hours
-    // right before the write, then record_trade_atomic, which inserts only if
-    // the league's trades/drafts/rules/slots are exactly what was validated.
-    //
-    // The market re-check (#89) closes the window between the gate above and
-    // the write: league/membership/position reads, the slot/category lookups,
-    // and the Alpaca fill-price round trip can together take long enough to
-    // cross a close (or an early close). Re-decides on a FRESH `now` but the
-    // SAME already-read window row — no second DB read; past that interval's
-    // end it refuses and never assumes the next window. marketReads is
-    // guaranteed non-null and readError:false here: action is buy, sell or swap
-    // (preview already returned above), which always fetches it, and a read
-    // error would already have returned 503 at the gate above.
-    //
-    // This replaces the old "KNOWN RACE" (STATUS §4 item 10): the cross-user
-    // same-symbol buy race, and the same-user double sell / double buy /
-    // skipped-slot double buy, are all closed by the CAS. The
-    // trades_funded_by_trade_id_unique index stays as a second layer.
-    const reply: Reply = await commitWithRetry({
-      readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
-      decide: (state) => decideTrade(request, state),
-      marketRecheck,
-      commit: (plan, expect) =>
-        admin.rpc('record_trade_atomic', {
-          p_league_id: leagueId,
-          p_user_id: user.id, // auth identity, never client-supplied
-          p_symbol: symbol,
-          p_action: action,
-          p_quantity: plan.quantity,
-          p_price: price,
-          p_total_value: Math.round(price * plan.quantity * 100) / 100,
-          p_funded_by_trade_id: plan.fundedByTradeId,
-          p_seen_trade_ids: expect.seenTradeIds,
-          p_seen_draft_ids: expect.seenDraftIds,
-          p_rules: expect.rules,
-          p_slots: expect.slots,
-          p_slot_id: plan.slotId, // slotted-league buy: the slot it takes (null otherwise)
-        }),
-      log: (msg, detail) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail)),
-    }, { firstState: first.value });
-
-    if (reply.body.ok === true) {
-      return json({ ...reply.body, price_source: fill.source }, reply.status);
-    }
+      if (committed.body.ok === true) return { status: committed.status, body: { ...committed.body, price_source: fill.source } };
+      return committed;
+    });
     return json(reply.body, reply.status);
   } catch (_e) {
     return json({ ok: false, reason: 'unhandled' }, 500);

@@ -16,9 +16,10 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { checkRateLimits, clientIp, refusalFor, REFUSAL, resolveUser } from '../_shared/market-guard.ts';
-// The ONE price chain (trade -> bar -> sane midpoint -> last daily close, never a
-// lone bid or ask), shared with quote and every fill.
-import { fetchFillPrice } from '../_shared/alpaca-price.ts';
+// The price STATE (_shared/price-state.ts, price spec sections 3-4), shared with quote and every
+// fill; the reply, with its state, time and official closes, is _shared/quote-answer.ts's.
+import { alpacaGetter, readPriceContext } from '../_shared/price-state.ts';
+import { legacyAlpacaGetter, singleQuote } from '../_shared/quote-answer.ts';
 
 /** EXACTLY the web ticker tape's SYMBOLS (apps/web/src/Ticker.jsx); a test
  * fails if the two drift. The only symbols an anonymous caller can quote. */
@@ -62,8 +63,6 @@ const json = (b: unknown, s = 200) =>
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
 
-const BASE = 'https://data.alpaca.markets/v2';
-
 // Simple in-memory cache for ticker quotes (longer TTL since it's display only)
 const quoteCache = new Map<string, { data: any; timestamp: number }>();
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds for ticker
@@ -87,23 +86,6 @@ function setCachedQuote(symbol: string, data: any): void {
       }
     }
   }
-}
-
-async function alpacaGet(url: string, key: string, secret: string) {
-  const res = await fetch(url, {
-    headers: {
-      'APCA-API-KEY-ID': key,
-      'APCA-API-SECRET-KEY': secret,
-      'Accept': 'application/json',
-    },
-  });
-  const text = await res.text().catch(() => '');
-  if (!res.ok) {
-    return { ok: false as const, status: res.status, preview: text.slice(0, 400) };
-  }
-  let body: any = null;
-  try { body = JSON.parse(text); } catch { body = {}; }
-  return { ok: true as const, status: res.status, body };
 }
 
 Deno.serve(async (req) => {
@@ -152,82 +134,14 @@ Deno.serve(async (req) => {
       return json(r.body, r.status);
     }
 
-    // Check cache first
-    const cached = getCachedQuote(symbol);
-    if (cached) {
-      return json({ ...cached, cached: true });
-    }
-
-    // Always request the free IEX feed
-    const feedQS = `?feed=iex`;
-
-    const { price, source, error: lastErr } = await fetchFillPrice(symbol, ALPACA_KEY, ALPACA_SECRET);
-
-    if (price == null) return json({ error: 'no_price', symbol, lastErr }, 404);
-
-    // 4) Fetch previous day's close for percent change calculation
-    let prevClose: number | null = null;
-    let todayOpen: number | null = null;
-    {
-      const snapshotUrl = `${BASE}/stocks/${encodeURIComponent(symbol)}/snapshot${feedQS}`;
-      const snapR = await alpacaGet(snapshotUrl, ALPACA_KEY, ALPACA_SECRET);
-
-      if (snapR.ok && snapR.body) {
-        const prevBar = snapR.body?.prevDailyBar;
-        const dailyBar = snapR.body?.dailyBar;
-
-        if (prevBar) {
-          const c = Number(prevBar?.c);
-          if (Number.isFinite(c) && c > 0) prevClose = c;
-        }
-
-        if (dailyBar) {
-          const o = Number(dailyBar?.o);
-          if (Number.isFinite(o) && o > 0) todayOpen = o;
-        }
-      }
-
-      // Fallback: fetch last 5 daily bars if snapshot didn't give us prevClose
-      if (prevClose == null) {
-        const url = `${BASE}/stocks/${encodeURIComponent(symbol)}/bars?timeframe=1Day&limit=5${feedQS.replace('?', '&')}`;
-        const r = await alpacaGet(url, ALPACA_KEY, ALPACA_SECRET);
-
-        let barsArray: any[] = [];
-        if (r.ok && r.body?.bars) {
-          if (Array.isArray(r.body.bars)) {
-            barsArray = r.body.bars;
-          } else if (r.body.bars[symbol] && Array.isArray(r.body.bars[symbol])) {
-            barsArray = r.body.bars[symbol];
-          }
-        }
-
-        if (barsArray.length >= 2) {
-          const prevBar = barsArray[barsArray.length - 2];
-          const c = Number(prevBar?.c);
-          if (Number.isFinite(c) && c > 0) prevClose = c;
-
-          if (todayOpen == null) {
-            const todayBar = barsArray[barsArray.length - 1];
-            const o = Number(todayBar?.o);
-            if (Number.isFinite(o) && o > 0) todayOpen = o;
-          }
-        }
-      }
-    }
-
-    // Calculate percent change
-    let changePercent: number | null = null;
-    if (prevClose != null && price != null && prevClose > 0) {
-      changePercent = ((price - prevClose) / prevClose) * 100;
-    } else if (todayOpen != null && price != null && todayOpen > 0) {
-      changePercent = ((price - todayOpen) / todayOpen) * 100;
-    }
-
-    // Cache the successful result
-    const result = { symbol, price, source, prevClose, todayOpen, changePercent };
-    setCachedQuote(symbol, result);
-
-    return json(result);
+    const reply = await singleQuote(symbol, {
+      context: () => readPriceContext(admin, new Date(), { withCloses: true }),
+      now: () => new Date(),
+      get: alpacaGetter(ALPACA_KEY, ALPACA_SECRET),
+      legacyGet: legacyAlpacaGetter(ALPACA_KEY, ALPACA_SECRET),
+      cache: { get: getCachedQuote, set: setCachedQuote },
+    });
+    return json(reply.body, reply.status);
   } catch (e) {
     console.error('ticker-quotes error:', e);
     return json({ error: 'unhandled', message: 'An unexpected error occurred.' }, 500);
