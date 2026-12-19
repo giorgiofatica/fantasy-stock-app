@@ -139,7 +139,7 @@ Deno.test('single: closes come from the daily bars BY DATE, never from the snaps
 
 // ── batch ──────────────────────────────────────────────────────────────────────────────────────
 
-Deno.test('batch: a MIXED batch is decided per symbol: live, waiting, waiting-at-close, no_price, closes failing for one', async () => {
+Deno.test('batch: a MIXED batch is decided per symbol: live, waiting, waiting-at-close, no_price; closes from one batched read', async () => {
   const get = supplier({
     'LIVE|quotes/latest?feed=overnight': live,
     'LIVE|/bars?feed=sip': CLOSES,
