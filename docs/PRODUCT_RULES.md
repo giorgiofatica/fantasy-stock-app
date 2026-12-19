@@ -786,6 +786,18 @@ building anything, and don't reopen a rule without him.
       - Measured the same day, inside the regular hours: IX traded on every exchange from
         9:30:01 AM Eastern while the one exchange the app reads had no trade until
         9:43:31 (the price spec, section 2). So the gap is not only a night-time one.
+      - **No enquiry for now** (the same day, his next message, after the Planner offered
+        to write the enquiry for him to send): "So, is there no way for us to, when a stock
+        price is missing, like how does if I Google it, how does that appear? If I go online
+        and just look it up, right? Is there no way to connect to Yahoo Finance or somehow
+        leverage Google to figure this out without I don't want to do this inquiry stuff
+        right now."
+        - So the enquiry stays unsent, as on 2026-11-19, and nobody contacts a supplier.
+        - Answered to him the same day: Yahoo and Google offer an app no way to take their
+          prices, and their terms do not allow it; what they show is licensed from the
+          same kind of supplier. What the app can use with no enquiry is the all-exchange
+          data it already receives 15 minutes late (measured that day; the price spec,
+          section 2).
   - **The kind of price feed: a calculated price for every stock (A)** (2026-11-18; a
     three-way comparison in the Planner's chat, from
     `docs/research/2026-11-18-full-market-feed-options.md`). Shown A (a price worked out each
