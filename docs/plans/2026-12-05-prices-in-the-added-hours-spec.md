@@ -264,6 +264,18 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
   latest quote for hours. The age test refuses it; the gap test alone would not have
   refused AAPL's (0.5%). Both tests are needed, and the age test is the one that cannot be
   dropped. The numbers are never shown on screen.
+- **Q_MIN_SIZE (added 2026-12-18, from the review of the first build; the Orchestrator's
+  reading, agreed by the Planner; not a question for him).** "Both sides have size" above
+  becomes a floor: each side of the quote must show at least Q_MIN_SIZE. A quote under it
+  is not a live price; the next source is tried, then `waiting`. Why: on a thin book at
+  night one person can post a one-share bid and ask and so set the midpoint. No "midpoint
+  near the last trade" test is added, because a real move after news would trip it.
+  **The value is not known.** The build starts at 100 shares, but no run so far printed a
+  quote's sizes, so nobody knows whether the heavy stocks' overnight quotes pass it. A
+  floor set too high would quietly make every stock wait at night, the opposite of what
+  the work is for. So the next live run prints both sizes for every quote (section 9), and
+  the floor is set from that before `price_ready`. To check then: a floor in shares treats
+  a $5 stock and a $700 stock very differently, and a floor in dollars may fit better.
 - A failed request is never an answer: a quote request that fails is `waiting` only if the
   trade request succeeded; if both fail the reply is the existing error, not a price.
 
@@ -280,6 +292,9 @@ sale, after the market gate as now.
   prose"): with `extended` in force a fill outside the regular hours can only happen on a
   quote that passed Q_AGE.
 - Preview returns the state too, and never fills.
+- **The fill is at the price read again right before the write** (stated outright
+  2026-12-18, from the review of the first build). The first read can be up to Q_AGE old
+  by the time the manager confirms. A retry reads again too.
 - Draft picks (`validate-and-record-pick/index.ts:329`, `_shared/draft-write.ts:931, 950`)
   have no hours gate today and take any price. A draft outside the regular hours with
   `extended` in force uses each stock's price under this rule, a waiting stock at its last
@@ -442,7 +457,8 @@ runs so far were, and keep the output with `tee` into `local/`.
 Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) and Sun
 2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
 
-For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), and each feed's
+For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), the size on
+each side of every quote (it sets Q_MIN_SIZE, section 4; added 2026-12-18), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
 feed's daily bar is that, is not yet shown).
 
