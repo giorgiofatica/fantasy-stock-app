@@ -1,0 +1,168 @@
+{
+  "start Mon 14:35Z attempt 1": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-16&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/trades/latest?symbols=TM%2CKB%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=TM%2CBCH%2CAVAL&feed=iex"
+    ],
+    "prices": {
+      "AAPL": 228.1,
+      "BCH": 39.150000000000006,
+      "KB": 104.2
+    },
+    "sources": {
+      "AAPL": "bar_open",
+      "BCH": "midpoint",
+      "KB": "last_trade"
+    },
+    "unpriced": {
+      "AVAL": "no_data",
+      "TM": "ask_only"
+    },
+    "closeDates": {}
+  },
+  "start Mon 14:40Z attempt 2": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-16&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/trades/latest?symbols=TM%2CKB%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=TM%2CBCH%2CAVAL&feed=iex"
+    ],
+    "prices": {
+      "AAPL": 228.1,
+      "BCH": 39.150000000000006,
+      "KB": 104.2
+    },
+    "sources": {
+      "AAPL": "bar_open",
+      "BCH": "midpoint",
+      "KB": "last_trade"
+    },
+    "unpriced": {
+      "AVAL": "no_data",
+      "TM": "ask_only"
+    },
+    "closeDates": {}
+  },
+  "start Mon 14:45Z attempt 3": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-16&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/trades/latest?symbols=TM%2CKB%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=TM%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=TM%2CAVAL&timeframe=1Day&start=2026-11-09&end=2026-11-13&feed=iex&limit=10000"
+    ],
+    "prices": {
+      "AAPL": 228.1,
+      "AVAL": 4.68,
+      "BCH": 39.150000000000006,
+      "KB": 104.2,
+      "TM": 212.4
+    },
+    "sources": {
+      "AAPL": "bar_open",
+      "AVAL": "prev_close",
+      "BCH": "midpoint",
+      "KB": "last_trade",
+      "TM": "prev_close"
+    },
+    "unpriced": {},
+    "closeDates": {
+      "AVAL": "2026-11-13",
+      "TM": "2026-11-13"
+    }
+  },
+  "start Tue 14:35Z heal attempt 1": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-16&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=TM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-09&end=2026-11-13&feed=iex&limit=10000"
+    ],
+    "prices": {
+      "AAPL": 228.1,
+      "AVAL": 4.68,
+      "TM": 212.4
+    },
+    "sources": {
+      "AAPL": "bar_open",
+      "AVAL": "prev_close",
+      "TM": "prev_close"
+    },
+    "unpriced": {
+      "BCH": "no_recent_close",
+      "KB": "no_recent_close"
+    },
+    "closeDates": {
+      "AVAL": "2026-11-13",
+      "TM": "2026-11-13"
+    }
+  },
+  "end Fri 21:05Z attempt 1": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-20&end=2026-11-20&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/trades/latest?symbols=TM%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=BCH%2CAVAL&feed=iex"
+    ],
+    "prices": {
+      "AAPL": 232.25,
+      "KB": 105.8,
+      "TM": 214.9
+    },
+    "sources": {
+      "AAPL": "bar_close",
+      "KB": "bar_close",
+      "TM": "last_trade"
+    },
+    "unpriced": {
+      "AVAL": "no_data",
+      "BCH": "no_data"
+    },
+    "closeDates": {}
+  },
+  "end Fri 21:15Z attempt 3": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-20&end=2026-11-20&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/trades/latest?symbols=TM%2CBCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/quotes/latest?symbols=BCH%2CAVAL&feed=iex",
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=BCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-19&feed=iex&limit=10000"
+    ],
+    "prices": {
+      "AAPL": 232.25,
+      "AVAL": 4.75,
+      "KB": 105.8,
+      "TM": 214.9
+    },
+    "sources": {
+      "AAPL": "bar_close",
+      "AVAL": "prev_close",
+      "KB": "bar_close",
+      "TM": "last_trade"
+    },
+    "unpriced": {
+      "BCH": "no_recent_close"
+    },
+    "closeDates": {
+      "AVAL": "2026-11-18"
+    }
+  },
+  "end Mon 15:30Z heal attempt 3": {
+    "calls": [
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=AAPL%2CTM%2CKB%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-20&end=2026-11-20&feed=iex&limit=10000",
+      "https://data.alpaca.markets/v2/stocks/bars?symbols=TM%2CBCH%2CAVAL&timeframe=1Day&start=2026-11-16&end=2026-11-19&feed=iex&limit=10000"
+    ],
+    "prices": {
+      "AAPL": 232.25,
+      "AVAL": 4.75,
+      "KB": 105.8
+    },
+    "sources": {
+      "AAPL": "bar_close",
+      "AVAL": "prev_close",
+      "KB": "bar_close"
+    },
+    "unpriced": {
+      "BCH": "no_recent_close",
+      "TM": "no_recent_close"
+    },
+    "closeDates": {
+      "AVAL": "2026-11-18"
+    }
+  }
+}

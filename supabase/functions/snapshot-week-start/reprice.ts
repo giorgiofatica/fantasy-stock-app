@@ -41,9 +41,17 @@
  *    between the read and the write is reported `conflict`, not overwritten.
  *  - NO STATUS WRITE: this mode never touches cron_job_status, so it cannot
  *    overwrite the real job's evidence for the day.
+ *
+ * UNDER A SCHEDULE OTHER THAN `regular` (price spec section 7). The session's 1Day
+ * bar open is the week's first price only under `regular`, where the week opens at
+ * 9:30. Under any other schedule this mode repairs to the week's start EDGE instead:
+ * the first real trade at or after the window's open, read from history
+ * (../_shared/week-edge-price.ts), and only a trade (`firstTradesOnly`): never a
+ * previous close. A symbol with no such trade yet is `no_bar` and left as it is.
  */
 
 import type { WeekPrices } from '../_shared/week-price.ts';
+import type { WeekEdgePrices } from '../_shared/week-edge-price.ts';
 
 export const REPRICE_MODE = 'reprice_week_start';
 
@@ -114,6 +122,9 @@ export interface SnapshotPriceRow {
 
 export type RepriceAction = 'reprice' | 'unchanged' | 'no_bar';
 
+/** What a repaired price is: the session's bar open (`regular`), or the week's first trade (any other schedule). */
+export type RepriceSource = 'bar_open' | 'edge_first_trade';
+
 export interface RepriceItem {
   id: string;
   league_id: string;
@@ -122,7 +133,7 @@ export interface RepriceItem {
   symbol: string;
   old_price: number;
   new_price: number | null;
-  source: 'bar_open' | null;
+  source: RepriceSource | null;
   action: RepriceAction;
 }
 
@@ -142,13 +153,14 @@ export function gateLeagueWeek(rows: ReadonlyArray<SnapshotPriceRow>): LeagueWee
 }
 
 /**
- * One item per non-mid-week row: what the run would do to it. Only bar opens
- * are used (`opens` comes from a `live: null` fetch), and only a positive one.
- * PURE.
+ * One item per non-mid-week row: what the run would do to it. Only the week's
+ * opening prices are used (`opens` from barOpensOnly or firstTradesOnly, labelled
+ * `source`), and only a positive one. PURE.
  */
 export function planRepriceRows(
   rows: ReadonlyArray<SnapshotPriceRow>,
   opens: ReadonlyMap<string, number>,
+  source: RepriceSource = 'bar_open',
 ): RepriceItem[] {
   const items: RepriceItem[] = [];
   for (const r of rows) {
@@ -163,7 +175,7 @@ export function planRepriceRows(
     }
     const newPrice = round4(open);
     const same = Number.isFinite(oldPrice) && Math.abs(round4(oldPrice) - newPrice) < 0.00005;
-    items.push({ ...base, new_price: newPrice, source: 'bar_open', action: same ? 'unchanged' : 'reprice' });
+    items.push({ ...base, new_price: newPrice, source, action: same ? 'unchanged' : 'reprice' });
   }
   return items;
 }
@@ -172,6 +184,17 @@ export function planRepriceRows(
 export function barOpensOnly(p: WeekPrices): Map<string, number> {
   const out = new Map<string, number>();
   for (const [s, price] of p.prices) if (p.sources.get(s) === 'bar_open') out.set(s, price);
+  return out;
+}
+
+/**
+ * First trades only: the `prices` of a week-start edge read whose source is
+ * 'edge_first_trade'. Never a previous close: the repair writes the week's real
+ * first trade or nothing. PURE.
+ */
+export function firstTradesOnly(p: WeekEdgePrices): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const [s, price] of p.prices) if (p.sources.get(s) === 'edge_first_trade') out.set(s, price);
   return out;
 }
 

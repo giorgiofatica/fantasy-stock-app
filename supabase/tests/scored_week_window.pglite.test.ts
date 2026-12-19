@@ -229,7 +229,9 @@ Deno.test({
       }
       assertEquals(offenders, []);
       // And no deployed file converts market_calendar times into a cut of its own: the only
-      // production etWallClockToUtc caller left is close.ts sessionOpenMs (a price bound).
+      // production etWallClockToUtc callers are PRICE bounds, never a cut: close.ts sessionOpenMs,
+      // and _shared/week-edge-price.ts (the open session's regular open as the first-trade
+      // deadline, and the fixed 4:00 AM / 8:00 PM ET history-feed stretches; price spec section 7).
       const callers: string[] = [];
       for await (const fn of Deno.readDir(FUNCTIONS_DIR)) {
         if (!fn.isDirectory) continue;
@@ -239,7 +241,7 @@ Deno.test({
           if (/etWallClockToUtc\(/.test(src) && !(fn.name === '_shared' && f.name === 'week-window.ts')) callers.push(`${fn.name}/${f.name}`);
         }
       }
-      assertEquals(callers, ['snapshot-week-end/close.ts']);
+      assertEquals(callers.sort(), ['_shared/week-edge-price.ts', 'snapshot-week-end/close.ts']);
     });
 
     // The cut, per schedule and week (no floor), and the status edges that judge it.

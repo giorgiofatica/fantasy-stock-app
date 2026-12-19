@@ -8,6 +8,9 @@ import { checkSnapshotReads, matchupParticipants, snapshotHoldings } from '../_s
 import { fetchTradingCalendar } from '../_shared/trading-calendar.ts';
 import { countNotDue, newWeekRunTally, weekRunSummary } from '../_shared/week-run-summary.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
+import {
+  describeWeekEdgePrices, fetchWeekEdgePrices, usesDailyBar, weekEndEdgeRequest, type EdgeReadCache,
+} from '../_shared/week-edge-price.ts';
 import { IN_SEASON_STATUSES, SNAPSHOT_DRAFT_STATUS, isInSeasonLeague } from '../_shared/snapshot-league-scope.ts';
 import {
   instantAtOrBefore, instantBefore, instantMs, isScoredWeek, selectTargetWeeks, storedWindowStale, type WeekMatchupRow,
@@ -326,6 +329,9 @@ Deno.serve(async (req) => {
     let totalUpdates = 0;
     let totalNewSnapshots = 0;
     const results: any[] = [];
+    // Week-edge history reads (non-regular schedules only), shared by every league
+    // this run: the leagues' edges are the same instants, so a symbol is read once.
+    const edgeReads: EdgeReadCache = new Map();
 
     // S8: target weeks come from each league's matchups and their CLOSE windows,
     // NOT from leagues.current_week. Read PER LEAGUE (S2, see readLeagueMatchupRows).
@@ -583,11 +589,11 @@ Deno.serve(async (req) => {
 
       // 6. Fetch official closing prices for all symbols
       let prices = new Map<string, number>();
-      if (ALPACA_KEY && ALPACA_SECRET && allSymbols.size > 0) {
-        // The close bar, a live trade or midpoint from the close session, then
-        // step 5 (this week's sessions only, never last week's close) on the last
-        // attempt or for a past session: all in ./close.ts weekEndPriceRequest
-        // (pure, tested). Never an ask or a bid alone.
+      if (ALPACA_KEY && ALPACA_SECRET && allSymbols.size > 0 && usesDailyBar(scheduleInForce)) {
+        // `regular` (unchanged): the close bar, a live trade or midpoint from the
+        // close session, then step 5 (this week's sessions only, never last week's
+        // close) on the last attempt or for a past session: all in ./close.ts
+        // weekEndPriceRequest (pure, tested). Never an ask or a bid alone.
         const priced = await fetchWeekPrices(weekEndPriceRequest({
           symbols: allSymbols,
           window: windowPlan,
@@ -598,6 +604,17 @@ Deno.serve(async (req) => {
         }), ALPACA_KEY, ALPACA_SECRET);
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} close prices: ${describeWeekPrices(priced)}`);
+      } else if (ALPACA_KEY && ALPACA_SECRET && allSymbols.size > 0) {
+        // Any other schedule: the last real trade at or before the window's close
+        // (never after it, never before the week's open), read from history at least
+        // 20 minutes after the close. ../_shared/week-edge-price.ts.
+        const priced = await fetchWeekEdgePrices(weekEndEdgeRequest({
+          symbols: allSymbols,
+          window: windowPlan,
+          now: new Date(),
+        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
+        prices = priced.prices;
+        console.log(`League ${leagueId} week ${currentWeek} close prices: ${describeWeekEdgePrices(priced)}`);
       }
 
       // 7. Build ALL the writes for this league, all-or-nothing.

@@ -22,8 +22,12 @@ import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io
 import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import {
+  describeWeekEdgePrices, fetchWeekEdgePrices, usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
+} from '../_shared/week-edge-price.ts';
+import {
   applyReprice,
   barOpensOnly,
+  firstTradesOnly,
   gateLeagueWeek,
   parseRepriceBody,
   planRepriceRows,
@@ -245,7 +249,7 @@ async function handleReprice(
   alpacaSecret: string,
 ): Promise<Response> {
   if (!alpacaKey || !alpacaSecret) return json({ error: 'Alpaca credentials not configured' }, 500);
-  const { windows, coverage, schedule: scheduleInForce, error: calendarErr } = await fetchTradingCalendar(supabase);
+  const { sessions, windows, coverage, schedule: scheduleInForce, error: calendarErr } = await fetchTradingCalendar(supabase);
   if (calendarErr) return json({ error: 'market_calendar read failed' }, 500);
 
   let leaguesQuery = supabase
@@ -262,7 +266,7 @@ async function handleReprice(
 
   const now = new Date();
   const leagueWeeks: any[] = [];
-  const eligible: Array<{ leagueId: string; name: string; week: number; rows: SnapshotPriceRow[] }> = [];
+  const eligible: Array<{ leagueId: string; name: string; week: number; open: Date; rows: SnapshotPriceRow[] }> = [];
 
   for (const league of leagues) {
     let rows: WeekMatchupRow[];
@@ -315,22 +319,39 @@ async function handleReprice(
         leagueWeeks.push({ league_id: league.id, name: league.name, week, status: gate.reason });
         continue;
       }
-      eligible.push({ leagueId: league.id, name: league.name, week, rows: snapRows ?? [] });
+      eligible.push({ leagueId: league.id, name: league.name, week, open: plan.open, rows: snapRows ?? [] });
     }
   }
 
-  // ONE bar fetch for every symbol, bar OPEN only (`live: null`: never a trade
-  // or a quote), so every new price is the session's official IEX open.
+  // `regular`: ONE bar fetch for every symbol, bar OPEN only (`live: null`: never
+  // a trade or a quote), so every new price is the session's official IEX open.
+  // Any other schedule: each league-week's start EDGE (the first trade at or after
+  // its window's open, from history, never a previous close), ./reprice.ts.
+  const dailyBar = usesDailyBar(scheduleInForce);
   const symbols = new Set<string>();
   for (const e of eligible) for (const r of e.rows) if (r.entered_mid_week !== true) symbols.add(String(r.symbol).toUpperCase());
-  const priced = symbols.size > 0
+  const priced = dailyBar && symbols.size > 0
     ? await fetchWeekPrices({ symbols: [...symbols], bar: { sessionDate: request.sessionDate, field: 'o' }, live: null }, alpacaKey, alpacaSecret)
     : null;
   const opens = priced ? barOpensOnly(priced) : new Map<string, number>();
+  const edgeReads: EdgeReadCache = new Map();
+  const priceErrors: string[] = [...(priced?.errors ?? [])];
 
   const items: Array<RepriceItem & { name: string; result?: string }> = [];
   for (const e of eligible) {
-    const planned = planRepriceRows(e.rows, opens);
+    let planned: RepriceItem[];
+    if (dailyBar) {
+      planned = planRepriceRows(e.rows, opens);
+    } else {
+      const weekSymbols = new Set<string>();
+      for (const r of e.rows) if (r.entered_mid_week !== true) weekSymbols.add(String(r.symbol).toUpperCase());
+      const edge = await fetchWeekEdgePrices(
+        { ...weekStartEdgeRequest({ symbols: weekSymbols, window: { open: e.open, openSessionDate: request.sessionDate }, sessions, now: new Date() }), prevClose: null },
+        alpacaKey, alpacaSecret, fetch, edgeReads,
+      );
+      priceErrors.push(...edge.errors);
+      planned = planRepriceRows(e.rows, firstTradesOnly(edge), 'edge_first_trade');
+    }
     const counts = { reprice: 0, unchanged: 0, no_bar: 0 };
     for (const it of planned) counts[it.action]++;
     let results = new Map<string, string>();
@@ -368,7 +389,7 @@ async function handleReprice(
     session_date: request.sessionDate,
     dry_run: request.dryRun,
     totals,
-    price_errors: priced?.errors ?? [],
+    price_errors: priceErrors,
     league_weeks: leagueWeeks,
     rows: items.map((it) => ({
       league: it.name, week: it.week_number, user_id: it.user_id, symbol: it.symbol,
@@ -506,6 +527,9 @@ Deno.serve(async (req) => {
 
     let totalSnapshots = 0;
     const results: any[] = [];
+    // Week-edge history reads (non-regular schedules only), shared by every league
+    // this run: the leagues' edges are the same instants, so a symbol is read once.
+    const edgeReads: EdgeReadCache = new Map();
     // Set when a league is ABORTED this run — a missing price (per-league
     // all-or-nothing) or a failed read. Drives a single post-loop retry so the
     // gap self-heals, without throwing (which would abort the leagues that DID
@@ -815,10 +839,10 @@ Deno.serve(async (req) => {
       }
 
       let prices = new Map<string, number>();
-      if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
-        // The open bar, a live trade or midpoint from this session, then step 5
-        // on the last attempt or for a past session: all in ./plan.ts
-        // weekStartPriceRequest (pure, tested). Never an ask or a bid alone.
+      if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0 && usesDailyBar(scheduleInForce)) {
+        // `regular` (unchanged): the open bar, a live trade or midpoint from this
+        // session, then step 5 on the last attempt or for a past session: all in
+        // ./plan.ts weekStartPriceRequest (pure, tested). Never an ask or a bid alone.
         const priced = await fetchWeekPrices(weekStartPriceRequest({
           symbols: symbolsToPrice,
           window: windowPlan,
@@ -829,6 +853,19 @@ Deno.serve(async (req) => {
         }), ALPACA_KEY, ALPACA_SECRET);
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekPrices(priced)}`);
+      } else if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
+        // Any other schedule: the first real trade at or after the window's open,
+        // read from history at least 20 minutes after it; a thin stock waits for its
+        // first trade (the league writes nothing until then) and falls to its previous
+        // close only after the open session's 9:30 open. ../_shared/week-edge-price.ts.
+        const priced = await fetchWeekEdgePrices(weekStartEdgeRequest({
+          symbols: symbolsToPrice,
+          window: windowPlan,
+          sessions: marketCalendarSessions,
+          now: new Date(),
+        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
+        prices = priced.prices;
+        console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
 
       // 7. Build the snapshot rows for the missing participants — all-or-nothing
