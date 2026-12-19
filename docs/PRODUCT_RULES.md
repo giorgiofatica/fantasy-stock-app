@@ -2494,6 +2494,36 @@ building anything, and don't reopen a rule without him.
       a drawing.
     - Still his: the day of the switch, and whether the hours with no live price on the
       present plan are acceptable for it.
+  - **The price work is approved to build** (2026-12-18, about 4:07 PM Pacific; typed in
+    the Orchestrator's chat; read by the Planner in that chat's transcript). Asked "Should
+    I start building the price work now, so the app can switch to the real market hours as
+    soon as it's done?", his words: "yes, start building the price work".
+    - What led to it, his words a minute before: "Okay, so then what are we doing here?
+      Clearly, I need you to lay out what exactly we're checking right now, instead of just
+      getting our app aligned with the actual market hours. Because all this like pre-post
+      market checking doesn't make sense if we're using incorrect out-of-date hours."
+    - Told to him with the question (the Orchestrator's words, in short): the switch is
+      one command and needs no new build; what holds it is the price, because today's buy
+      has no age limit and is safe only while the app is closed in those hours; the price
+      work makes a buy fill only at a current price, and a stock without one shows "no
+      live price right now" (his 2026-12-05 pick); the measuring runs tune the work's
+      numbers and do not hold the build; the other way is the paid full-market feed,
+      "your call whenever you want it".
+    - Approved by these words: building the server work of the price spec
+      (`plans/2026-12-05-prices-in-the-added-hours-spec.md`). The spec's two numbers (a
+      quote no older than 60 seconds, its two sides no more than 1% apart) and the source
+      of the official close start as the Planner's proposals and are set by the runs.
+    - Not approved by these words: making the switch, the statement that marks the longer
+      hours as ready for it, any supplier, any payment.
+    - **A discussion he asked for is still owed, and the claims part waits for it** (the
+      same day, earlier, typed in the Planner's chat): "conversation about when things
+      should fail is a little irrelevant, seeing as though a lot of stocks are going to be
+      trading on a 23-hour window. So I need you to familiarize yourself with the changes
+      to the expanded trading hours, and then we can have a discussion about when things
+      should fail and when not, because most of this I think is just not applicable to
+      reality." The Planner read up and answered the same day; the discussion itself has
+      not been had. Until it is, what a claim does at an opening with no live price is
+      built from his 2026-12-09 rule and nothing newer.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a

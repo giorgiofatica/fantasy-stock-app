@@ -12,6 +12,25 @@ main thing"). What stands between this draft and his approval: the two live runs
 open in section 9 and the history check added there (item 4), the two numbers of section
 4, and section 6 written out as a design (a draft of one exists; see the end of section 6).
 
+**2026-12-18, about 4:07 PM Pacific: APPROVED TO BUILD.** Asked by the Orchestrator "Should
+I start building the price work now, so the app can switch to the real market hours as
+soon as it's done?", his words: "yes, start building the price work" (PRODUCT_RULES,
+Trading, "The price work is approved to build"). This replaces "Not approved to build"
+above. What it means here:
+
+- **The runs of section 9 tune the build; they no longer hold it.** The build starts on
+  the Planner's proposals: Q_AGE 60 seconds, Q_SPREAD 1% (section 4), and the `sip` daily
+  bar as the official close (sections 2 and 3). Each is one constant, changed when the
+  runs report.
+- **Order of the work** (the Orchestrator's, agreed by the Planner): first sections 3, 4
+  and 5 with the shared rule in a new file; then section 7; then section 6; last the
+  migration that sets `price_ready`.
+- **Section 6 waits for a discussion he asked for** the same day ("then we can have a
+  discussion about when things should fail and when not"; PRODUCT_RULES, the same entry).
+  It is not built before that discussion.
+- **Still his, and not covered by his yes:** setting `price_ready`, putting `extended` in
+  force, any supplier and any payment (section 11 is unchanged).
+
 **The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
 screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
 the hours screens (A)"). Section 3, and the refusal in section 5, are the contract the
