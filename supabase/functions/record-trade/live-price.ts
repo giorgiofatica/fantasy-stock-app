@@ -3,16 +3,20 @@
 //   - live_trade or from_quotes: fills at that price, rounded to cents as before;
 //   - waiting: 200 { ok: false, reason: 'no_live_price', symbol, last_trade_at }, and nothing is written;
 //   - no price at all (or a failed read): 200 { ok: false, reason: 'no_price', symbol }, as before.
-// The state is read AGAIN right before each write (guardedCommit), whenever the schedule in force is not
-// `regular`: a quote that was live at the first read can age past Q_AGE while the ledger is read and
-// validated. Under `regular` no second read is made (today's method has no age limit: HELD), so the
-// functions behave exactly as before.
 //
-// Private to record-trade on purpose: commit.ts is imported by claims-run, so the re-check rides on the
-// commit closure here instead of a new CommitDeps hook there.
+// FILL AT THE PRICE READ RIGHT BEFORE THE WRITE (security review F1, 2026-12-18). Whenever the schedule in
+// force is not `regular`, every symbol of the write is read AGAIN right before EACH write attempt (atWritePrice):
+// not tradable -> refused, nothing written; tradable -> the write fills at THAT read's price and records THAT
+// read's source, and the plan (slot, budget, quantity) is decided again at that price on the same ledger read,
+// so what is validated is what is written. A lost race (ledger_changed) re-reads again before the next attempt:
+// an older price is never reused. Under `regular` no second read is made (today's method has no age limit:
+// HELD), and the first read's price, plan and reply are written exactly as before.
+//
+// Private to record-trade on purpose: commit.ts is imported by claims-run, so the re-read rides on the
+// decide/commit closures here instead of a new CommitDeps hook there.
 //
 // Pure apart from the reads it is handed.
-import type { Reply, Step } from './commit.ts';
+import { type LedgerState, type Reply, slotBody, slotsFromRows, type Step } from './commit.ts';
 import type { PriceRead, PriceState } from '../_shared/price-state.ts';
 
 export interface FillPriceOk {
@@ -36,52 +40,14 @@ export function tradePriceStep(symbol: string, read: PriceRead): Step<FillPriceO
   return { ok: true, value: { price, source: v.source, state: v.state, asOf: v.asOf } };
 }
 
-/** Thrown from inside a commit closure to end commitWithRetry with a price refusal before anything is written. */
+/** Thrown from inside a commit closure to end commitWithRetry with a reply before anything is written. */
 export class PriceRefused extends Error {
   constructor(readonly reply: Reply) {
-    super('price refused before the write');
+    super('refused before the write');
   }
 }
 
-/**
- * The re-check: each symbol's state read again; the first that is no longer tradable refuses. `reread` is
- * null when no re-check applies (`regular` in force): then nothing is read.
- */
-export async function recheckPrices(
-  symbols: string[],
-  reread: ((symbol: string) => Promise<PriceRead>) | null,
-  log: (msg: string, detail?: unknown) => void,
-): Promise<Reply | null> {
-  if (!reread) return null;
-  const reads = await Promise.all(symbols.map((s) => reread(s)));
-  for (let i = 0; i < symbols.length; i++) {
-    const step = tradePriceStep(symbols[i], reads[i]);
-    if (!step.ok) {
-      log(`price re-check refused ${symbols[i]}`, reads[i].ok ? reads[i] : (reads[i] as { error: unknown }).error);
-      return step.reply;
-    }
-  }
-  return null;
-}
-
-/**
- * A commit with the re-check run right before it: refused -> PriceRefused (caught by guardedRun), else the
- * real commit. `recheck` null = no re-check (the commit is called as before).
- */
-export function guardCommit<A extends unknown[], R>(
-  recheck: (() => Promise<Reply | null>) | null,
-  commit: (...args: A) => PromiseLike<R>,
-): (...args: A) => Promise<R> {
-  return async (...args: A) => {
-    if (recheck) {
-      const refused = await recheck();
-      if (refused) throw new PriceRefused(refused);
-    }
-    return await commit(...args);
-  };
-}
-
-/** Runs a commit loop whose commits are guarded: a PriceRefused becomes its reply; anything else is rethrown. */
+/** Runs a commit loop whose commits may refuse (PriceRefused becomes its reply); anything else is rethrown. */
 export async function guardedRun(run: () => Promise<Reply>): Promise<Reply> {
   try {
     return await run();
@@ -91,13 +57,78 @@ export async function guardedRun(run: () => Promise<Reply>): Promise<Reply> {
   }
 }
 
-/** Wraps a commit so the price re-check runs right before it (see guardCommit). */
-export type CommitGuard = <A extends unknown[], R>(commit: (...args: A) => PromiseLike<R>) => (...args: A) => Promise<R>;
+/**
+ * The price each write fills at. `decide` is the validator at given fills (one per symbol, in `symbols`
+ * order) on a ledger state; hand `decide` and `commit(...)` to commitWithRetry in place of its own.
+ *  - `reread` null (`regular` in force): no read; the plan commitWithRetry decided at the first fills is
+ *    written at the first fills, as before.
+ *  - otherwise, right before EACH write: every symbol is read again; any not tradable -> PriceRefused
+ *    (nothing written); else the plan is decided again at the NEW fills on the same ledger read (a refusal
+ *    there, e.g. no longer within budget, is that game reply), and the write gets the new plan and fills.
+ */
+export function atWritePrice<P>(o: {
+  symbols: string[];
+  first: FillPriceOk[];
+  reread: ((symbol: string) => Promise<PriceRead>) | null;
+  log: (msg: string, detail?: unknown) => void;
+  decide(fills: FillPriceOk[], state: LedgerState): Step<P>;
+}) {
+  let state: LedgerState | null = null;
+  let used: { plan: P | null; fills: FillPriceOk[]; state: LedgerState | null } = { plan: null, fills: o.first, state: null };
+  return {
+    /** commitWithRetry's decide: the plan at the first fills (remembering the ledger read it is decided on). */
+    decide(s: LedgerState): Step<P> {
+      state = s;
+      return o.decide(o.first, s);
+    },
+    /** commitWithRetry's commit: the write, at the price read right before it. */
+    commit<E, R>(write: (plan: P, expect: E, fills: FillPriceOk[]) => PromiseLike<R>): (plan: P, expect: E) => Promise<R> {
+      return async (plan: P, expect: E): Promise<R> => {
+        let fills = o.first;
+        if (o.reread) {
+          const reread = o.reread;
+          const reads = await Promise.all(o.symbols.map((sym) => reread(sym)));
+          fills = [];
+          for (let i = 0; i < o.symbols.length; i++) {
+            const step = tradePriceStep(o.symbols[i], reads[i]);
+            if (!step.ok) {
+              o.log(`price re-read refused ${o.symbols[i]}`, reads[i].ok ? reads[i] : (reads[i] as { error: unknown }).error);
+              throw new PriceRefused(step.reply);
+            }
+            fills.push(step.value);
+          }
+          const again = o.decide(fills, state as LedgerState);
+          if (!again.ok) throw new PriceRefused(again.reply);
+          plan = again.value;
+        }
+        used = { plan, fills, state };
+        return await write(plan, expect, fills);
+      };
+    },
+    /** The fills the last write used (the first read's until a write ran). */
+    fills: (): FillPriceOk[] => used.fills,
+    /**
+     * A success reply's `slot`, for the plan actually written: commitWithRetry names the slot of the plan IT
+     * decided, at the first price; after a re-read at a new price the written plan may sit in another slot.
+     * Under `regular` (no re-read) the body is returned unchanged.
+     */
+    finish(body: Record<string, unknown>, slotIdOf: (plan: P) => string | null): Record<string, unknown> {
+      if (!o.reread || used.plan === null || !used.state) return body;
+      const id = slotIdOf(used.plan);
+      const filled = id ? slotsFromRows(used.state.slots ?? []).find((x) => x.id === id) : undefined;
+      const { slot: _old, ...rest } = body;
+      return filled ? { ...rest, slot: slotBody(filled) } : rest;
+    },
+  };
+}
+
+/** The atWritePrice a write is handed (fillAtState): bound to the symbol, its first fill and the re-read. */
+export type AtWrite = <P>(decide: (fill: FillPriceOk, state: LedgerState) => Step<P>) => ReturnType<typeof atWritePrice<P>>;
 
 export interface FillDeps {
   /** Section 4's function for one symbol. */
   readPrice(symbol: string): Promise<PriceRead>;
-  /** The same read for the re-check before each write; null = none (`regular` in force). */
+  /** The same read again right before each write; null = none (`regular` in force). */
   reread: ((symbol: string) => Promise<PriceRead>) | null;
   /** A failed first read, for the log only (the reply never carries vendor detail). */
   onNoPrice(error: unknown): void;
@@ -106,20 +137,19 @@ export interface FillDeps {
 
 /**
  * A buy's or a sale's price, then its write (index.ts): the state is read; waiting or no price refuses
- * here and `write` is never called; otherwise `write` gets the fill price and a guard to wrap its commit
- * with, so the state is read again right before each write and a refusal there ends the loop unwritten.
+ * here and `write` is never called; otherwise `write` gets the first fill and `atWrite`, which wraps its
+ * decide and commit so each write fills at the price read right before it (atWritePrice).
  */
 export async function fillAtState(
   symbol: string,
   deps: FillDeps,
-  write: (fill: FillPriceOk, guard: CommitGuard) => Promise<Reply>,
+  write: (fill: FillPriceOk, atWrite: AtWrite) => Promise<Reply>,
 ): Promise<Reply> {
   const first = await deps.readPrice(symbol);
   if (!first.ok) deps.onNoPrice(first.error);
   const step = tradePriceStep(symbol, first);
   if (!step.ok) return step.reply;
-  const reread = deps.reread;
-  const recheck = reread ? () => recheckPrices([symbol], reread, deps.log) : null;
-  const guard: CommitGuard = (commit) => guardCommit(recheck, commit);
-  return await guardedRun(() => write(step.value, guard));
+  const atWrite: AtWrite = (decide) =>
+    atWritePrice({ symbols: [symbol], first: [step.value], reread: deps.reread, log: deps.log, decide: (fills, state) => decide(fills[0], state) });
+  return await guardedRun(() => write(step.value, atWrite));
 }

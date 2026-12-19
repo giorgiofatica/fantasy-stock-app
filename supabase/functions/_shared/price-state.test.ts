@@ -6,27 +6,35 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
+  CLOSES_MAX_URL_LENGTH,
   CLOSES_SOURCE,
+  closesBatchUrl,
+  closesChunks,
   classifyHistory,
   classifyLatest,
   decideData,
   decidePriceRule,
   etDate,
   fetchCloses,
+  fetchClosesMany,
   fetchDataPrice,
   fetchPriceState,
   type Fetched,
   type HttpAnswer,
   type HttpGet,
   judgeQuote,
+  latestCompletedSession,
   needsRecheck,
   newestTrade,
   officialCloses,
   type PriceContext,
   Q_AGE_MS,
+  Q_MIN_SIZE,
   Q_SPREAD,
+  quoteDeepEnough,
   readPriceContext,
   type TradeRead,
+  WINDOW_READ_ATTEMPTS,
   type WindowRow,
 } from './price-state.ts';
 
@@ -85,6 +93,15 @@ Deno.test('judgeQuote: WIDE — a spread past Q_SPREAD of the midpoint is not li
   assertEquals(judgeQuote(liveQuote({ bp: 99.4, ap: 100.6 }), NOW_MS), { live: false, why: 'wide' });
   // a thin stock's measured overnight quote, 30% apart
   assertEquals(judgeQuote(liveQuote({ bp: 60, ap: 80 }), NOW_MS), { live: false, why: 'wide' });
+});
+
+Deno.test('judgeQuote: THIN — a side under Q_MIN_SIZE shares is not live; at it, is (security review F2)', () => {
+  assertEquals(Q_MIN_SIZE, 100);
+  assert(judgeQuote(liveQuote({ bs: 100, as: 100 }), NOW_MS).live);
+  assertEquals(judgeQuote(liveQuote({ bs: 99 }), NOW_MS), { live: false, why: 'thin' });
+  assertEquals(judgeQuote(liveQuote({ as: 1 }), NOW_MS), { live: false, why: 'thin' });
+  // the depth rule is one function, so its unit can change in one place
+  assertEquals([quoteDeepEnough(10, 10.01, 100, 100), quoteDeepEnough(10, 10.01, 100, 99)], [true, false]);
 });
 
 // ── classify ───────────────────────────────────────────────────────────────────────────────────
@@ -383,6 +400,22 @@ Deno.test('fetchDataPrice: the FIRST source fails and a later one has the price:
   }
 });
 
+Deno.test('fetchDataPrice: a THIN overnight quote is passed over for the iex quote; both thin -> waiting at the last trade', async () => {
+  {
+    const { get } = fakeGet({ 'quotes/latest?feed=overnight': { quote: liveQuote({ bs: 1, as: 1 }) }, 'quotes/latest?feed=iex': { quote: liveQuote() } });
+    const r = await fetchDataPrice('AAPL', NOW, get);
+    assert(r.ok && r.value.state === 'from_quotes' && r.value.source === 'iex.quote.mid');
+  }
+  {
+    const { get } = fakeGet({
+      'quotes/latest': { quote: liveQuote({ bs: 5, as: 300 }) },
+      'trades/latest?feed=iex': trade(350.5, 600_000), 'trades/latest?feed=overnight': fail(404), 'trades?feed=sip': { trades: [] },
+    });
+    const r = await fetchDataPrice('AAPL', NOW, get);
+    assert(r.ok && r.value.state === 'waiting' && r.value.tradable === false && r.value.price === 350.5);
+  }
+});
+
 Deno.test('fetchDataPrice: a network failure at EACH step', async () => {
   // quote reads fail, trades answer -> waiting
   {
@@ -412,7 +445,8 @@ Deno.test('fetchPriceState: routes by the rule: `regular` asks only the iex chai
 });
 
 Deno.test('fetchCloses: null when the calendar or the bars cannot be read, or sip says not yet; a list otherwise', async () => {
-  const good = fakeGet({ '/bars?feed=sip': { bars: [dbar('2026-12-01', 1), dbar('2026-12-02', 2)] } });
+  const many = (bars: unknown[]) => ({ bars: { A: bars }, next_page_token: null });
+  const good = fakeGet({ '/stocks/bars?symbols=A&feed=sip': many([dbar('2026-12-01', 1), dbar('2026-12-02', 2)]) });
   assertEquals(await fetchCloses('A', NOW, CAL, good.get), [{ date: '2026-12-02', close: 2 }, { date: '2026-12-01', close: 1 }]);
   const url = new URL(good.urls[0]);
   assertEquals(url.searchParams.get('feed'), 'sip');
@@ -421,6 +455,40 @@ Deno.test('fetchCloses: null when the calendar or the bars cannot be read, or si
   assertEquals(await fetchCloses('A', NOW, null, good.get), null);
   assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/bars': fail(500) }).get), null);
   assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/bars': fail(403, 'subscription does not permit querying recent SIP data') }).get), null);
+  // a complete answer with no bar for the symbol: truly no close, an empty list
+  assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/stocks/bars?symbols=A': { bars: {}, next_page_token: null } }).get), []);
+});
+
+Deno.test('fetchClosesMany: one request per URL-length chunk; pages followed; a chunk unfinished after the page cap has NO closes', async () => {
+  const syms = Array.from({ length: 400 }, (_, i) => `S${String(i).padStart(4, '0')}`.replace(/\d/g, (d) => 'ABCDEFGHIJ'[Number(d)]));
+  const chunks = closesChunks(syms, NOW);
+  assert(chunks.length > 1, 'cut by URL length');
+  for (const c of chunks) assert(closesBatchUrl(c, NOW, 'x'.repeat(150)).length <= CLOSES_MAX_URL_LENGTH);
+  assertEquals(chunks.flat(), syms, 'every symbol once, in order');
+  // pages: page 1 has A, page 2 has B; both closes come through
+  const urls: string[] = [];
+  const paged: HttpGet = (u) => {
+    urls.push(u);
+    const page2 = u.includes('page_token=p2');
+    return Promise.resolve({ ok: true, status: 200, body: page2 ? { bars: { B: [dbar('2026-12-02', 5)] }, next_page_token: null } : { bars: { A: [dbar('2026-12-02', 4)] }, next_page_token: 'p2' } });
+  };
+  const got = await fetchClosesMany(['A', 'B'], NOW, CAL, paged);
+  assertEquals([got.get('A'), got.get('B')], [[{ date: '2026-12-02', close: 4 }], [{ date: '2026-12-02', close: 5 }]]);
+  assertEquals(urls.length, 2);
+  // never-ending pages: no closes for the chunk (never a partial list read as complete)
+  const endless: HttpGet = () => Promise.resolve({ ok: true, status: 200, body: { bars: { A: [dbar('2026-12-02', 4)] }, next_page_token: 'more' } });
+  const capped = await fetchClosesMany(['A'], NOW, CAL, endless);
+  assertEquals(capped.get('A'), null);
+  // a later page failing: the chunk has no closes
+  let n = 0;
+  const failSecond: HttpGet = () => Promise.resolve(++n === 1 ? { ok: true, status: 200, body: { bars: { A: [] }, next_page_token: 'p2' } } : { ok: false, status: 500, text: '' });
+  assertEquals((await fetchClosesMany(['A'], NOW, CAL, failSecond)).get('A'), null);
+});
+
+Deno.test('latestCompletedSession: the newest day whose close + 16 minutes has passed', () => {
+  assertEquals(latestCompletedSession(CAL, NOW), '2026-12-02');
+  assertEquals(latestCompletedSession(CAL, new Date('2026-12-02T21:15:00Z')), '2026-12-01'); // 16:15 ET on 12-02
+  assertEquals(latestCompletedSession(CAL, new Date('2026-12-02T21:16:00Z')), '2026-12-02');
 });
 
 // ── readPriceContext ───────────────────────────────────────────────────────────────────────────
@@ -449,6 +517,25 @@ Deno.test('readPriceContext: under `regular`, with the row given and no closes w
   const ctx = await readPriceContext(admin, NOW, { windowRow: row({ schedule: 'regular' }), withCloses: false });
   assertEquals(calls, []);
   assertEquals(ctx.calendar, null);
+});
+
+Deno.test('readPriceContext: a failed window read is asked ONCE more before falling to the data rule', async () => {
+  let n = 0;
+  const calls: string[] = [];
+  const admin = {
+    rpc: (fn: string) => {
+      calls.push(`rpc:${fn}`);
+      return Promise.resolve(++n === 1 ? { data: null, error: { code: 'XX000' } } : { data: [row({ schedule: 'regular' })], error: null });
+    },
+    from: (t: string) => {
+      calls.push(`from:${t}`);
+      const q = { select: () => q, gte: () => q, lte: () => q, order: () => Promise.resolve({ data: [], error: null }) };
+      return q;
+    },
+  };
+  const ctx = await readPriceContext(admin, NOW, { withCloses: true });
+  assertEquals(decidePriceRule(NOW, ctx), 'regular');
+  assertEquals(calls.filter((c) => c.startsWith('rpc:')).length, WINDOW_READ_ATTEMPTS);
 });
 
 Deno.test('readPriceContext: a resolved rpc error or calendar error is null (destructured, never thrown or guessed)', async () => {

@@ -108,27 +108,28 @@ async function withMarket<T>(m: Market, fn: (alpaca: string[]) => Promise<T>): P
   try { return await fn(alpaca); } finally { restore(); }
 }
 
-// Every symbol is used once per handler: both functions cache 30-60 s per symbol.
+// Every symbol is used once per handler: both functions cache 30-60 s per symbol. Letters only: a symbol
+// not in ticker form (ALPACA_TICKER_RE) is refused before any supplier call (security review F6).
 const MARKET: Market = {
   trade: { TRD: 212.1 },
   quote: {
-    ASK1: { ap: 247.75, as: 100 },        // the 2026-11-16 TM case
-    BID1: { bp: 199, bs: 100 },
-    ASK2: { ap: 247.75, as: 100 },        // a lone ask AND no close: no price
+    ASKA: { ap: 247.75, as: 100 },        // the 2026-11-16 TM case
+    BIDA: { bp: 199, bs: 100 },
+    ASKB: { ap: 247.75, as: 100 },        // a lone ask AND no close: no price
     MID: { bp: 211.9, bs: 3, ap: 212.1, as: 2 },
     WIDE: { bp: 200, bs: 1, ap: 227, as: 1 },
   },
-  close: { ASK1: 212, BID1: 212, WIDE: 213, CLS: 210 },
+  close: { ASKA: 212, BIDA: 212, WIDE: 213, CLS: 210 },
 };
 
 const EXPECT: Array<[string, number | null, string | null]> = [
   ['TRD', 212.1, 'trade.p'],
-  ['ASK1', 212, 'bar1d.c'],
-  ['BID1', 212, 'bar1d.c'],
+  ['ASKA', 212, 'bar1d.c'],
+  ['BIDA', 212, 'bar1d.c'],
   ['MID', 212, 'quote.mid'],
   ['WIDE', 213, 'bar1d.c'],
   ['CLS', 210, 'bar1d.c'],
-  ['ASK2', null, null],
+  ['ASKB', null, null],
 ];
 
 for (const fn of ['quote', 'ticker-quotes']) {

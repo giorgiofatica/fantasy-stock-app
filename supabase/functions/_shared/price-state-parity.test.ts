@@ -18,8 +18,8 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { fetchFillPrice } from './alpaca-price.ts';
-import { alpacaGetter, fetchRegularPrice, type PriceContext } from './price-state.ts';
-import { batchQuote, legacyAlpacaGetter, type QuoteCache, singleQuote } from './quote-answer.ts';
+import { alpacaGetter, fetchRegularPrice, judgeQuote, type PriceContext, quoteDeepEnough } from './price-state.ts';
+import { batchQuote, ClosesCache, legacyAlpacaGetter, type QuoteCache, singleQuote } from './quote-answer.ts';
 import type { WindowRow } from './price-state.ts';
 
 const NOW = new Date('2026-12-03T01:36:00Z'); // Wed 20:36 ET: AFTER hours, so `regular` is the only reason the chain is today's
@@ -136,6 +136,20 @@ for (const [name, table] of Object.entries(SCENARIOS)) {
     assertEquals(after.urls, before.urls, 'the same requests in the same order');
   });
 }
+
+// The data rule's quote tests (Q_AGE, Q_SPREAD, Q_MIN_SIZE: quoteDeepEnough) are NEVER read under `regular`:
+// the recorded midpoint scenario's quote is 1 x 2 shares, which the data rule calls thin, and today's chain
+// and the regular chain both price it at its midpoint (equal above). Pinned here so a change that lets the
+// floor reach the regular path fails a named test.
+Deno.test('parity: the size floor (and every data-rule quote test) is never read under `regular`', async () => {
+  const table = SCENARIOS['trade 500, bar 500 -> sane midpoint'];
+  const quote = (table.find(([re]) => re.test('/quotes/latest?feed=iex'))![1] as { quote: Record<string, unknown> }).quote;
+  const nowAtQuote = Date.parse(String(quote.t)) + 1_000;
+  assertEquals(judgeQuote(quote, nowAtQuote), { live: false, why: 'thin' }, 'the data rule refuses this quote as thin');
+  assert(!quoteDeepEnough(Number(quote.bp), Number(quote.ap), Number(quote.bs), Number(quote.as)));
+  const r = await fetchRegularPrice('SYM', NOW, alpacaGetter('k', 's', fakeFetch(table).f));
+  assert(r.ok && r.value.source === 'quote.mid' && r.value.state === 'live_trade', 'the regular rule prices it, as today');
+});
 
 // ── 2. The replies: today's handler bodies (verbatim) vs quote-answer.ts ───────────────────────
 
@@ -263,7 +277,10 @@ const REGULAR: PriceContext = {
 const noCache = (): QuoteCache => ({ get: () => null, set: () => {} });
 
 /** The same table, with the new `closes` read answered (it is the only request the new code adds). */
-const withCloses = (table: Table): Table => [[/\/bars\?feed=sip&timeframe=1Day/, daily(['2026-12-01', 1, 2], ['2026-12-02', 3, 4])], ...table];
+const withCloses = (table: Table): Table => [
+  [/\/stocks\/bars\?symbols=SYM&feed=sip&timeframe=1Day/, { bars: { SYM: daily(['2026-12-01', 1, 2], ['2026-12-02', 3, 4]).bars }, next_page_token: null }],
+  ...table,
+];
 
 const LEGACY = ['symbol', 'price', 'source', 'prevClose', 'todayOpen', 'changePercent'] as const;
 
@@ -286,6 +303,7 @@ for (const [name, table] of Object.entries(SCENARIOS)) {
         get: alpacaGetter('k', 's', after.f),
         legacyGet: legacyAlpacaGetter('k', 's', after.f),
         cache: noCache(),
+        closesCache: new ClosesCache(),
       });
     } catch {
       neu = 'threw';
@@ -323,6 +341,7 @@ Deno.test('parity (batch quote reply): prices and errors equal today\'s over the
     get: alpacaGetter('k', 's', after.f),
     legacyGet: legacyAlpacaGetter('k', 's', after.f),
     cache: noCache(),
+    closesCache: new ClosesCache(),
   });
   assert(Object.keys(old.prices).length >= 4, 'the recorded set prices several symbols');
   assertEquals(neu.prices, old.prices);

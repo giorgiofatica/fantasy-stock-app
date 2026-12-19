@@ -15,7 +15,8 @@
  *     state `live_trade`. The age limit inside the regular hours stays HELD for his ruling.
  *   - otherwise (the window under another schedule, outside the regular hours): the latest
  *     two-sided quote, `overnight` then `iex`. Live when both sides have size, it is not crossed,
- *     it is no older than Q_AGE_MS and its spread is no more than Q_SPREAD of the midpoint: then
+ *     it is no older than Q_AGE_MS, its spread is no more than Q_SPREAD of the midpoint and both
+ *     sides show at least Q_MIN_SIZE shares (quoteDeepEnough; PROVISIONAL, security review F2): then
  *     `from_quotes` at the midpoint, `as_of` the quote's time. Else `waiting`: the newest real
  *     trade across `overnight`, `iex` (latest endpoints) and `sip` (history, at least 16 minutes
  *     old), then the last daily close, each with its own time. `waiting` ALWAYS carries a price
@@ -65,6 +66,18 @@ const BASE = 'https://data.alpaca.markets/v2';
 export const Q_AGE_MS = 60_000;
 /** Q_SPREAD: the widest gap between bid and ask, as a fraction of the midpoint. */
 export const Q_SPREAD = 0.01;
+/**
+ * Q_MIN_SIZE: the fewest SHARES each side of a quote must show for its midpoint to be a live price
+ * (security review F2, 2026-12-18: a one-share quote is too easy to place to move a fill). A GUESS: no
+ * measurement has printed quote sizes yet (the run of Sun 2026-12-20 will). Its UNIT may change: a dollar
+ * floor (size x price) may replace it, so the whole check is quoteDeepEnough and only it reads this.
+ * Units (Alpaca's latest-quotes reference, read 2026-12-18): `bs`/`as` are SHARES from 2025-11-03 (round lots
+ * before), with no per-feed difference stated; it is not measured on `overnight` or `iex` yet. Under the
+ * round-lot rule of Nov 2025 a stock above $250 has a round lot under 100 shares, so a share floor is
+ * stricter for high-priced stocks than one round lot: that is one reason the unit is open.
+ * Never read under `regular` (today's method has no size test): pinned by price-state-parity.test.ts.
+ */
+export const Q_MIN_SIZE = 100;
 
 /** The quote feeds asked outside the regular hours, in order. */
 export const QUOTE_FEEDS = ['overnight', 'iex'] as const;
@@ -151,6 +164,14 @@ const positive = (v: unknown): number | null => {
   const n = Number(v);
   return v !== null && v !== undefined && v !== '' && Number.isFinite(n) && n > 0 ? n : null;
 };
+/**
+ * THE DEPTH TEST (Q_MIN_SIZE): both sides show at least the floor. PURE. The one place the floor is read,
+ * so a change of unit (shares -> dollars) is an edit here and nowhere else: bid and ask are passed for that.
+ */
+export function quoteDeepEnough(_bid: number, _ask: number, bidSize: number, askSize: number): boolean {
+  return bidSize >= Q_MIN_SIZE && askSize >= Q_MIN_SIZE;
+}
+
 const iso = (ms: number | null): string | null => (ms === null ? null : new Date(ms).toISOString());
 
 const ET_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
@@ -256,6 +277,9 @@ export async function readCalendar(
   }
 }
 
+/** How many times readPriceContext asks trading_window_status before calling the row unreadable. */
+export const WINDOW_READ_ATTEMPTS = 2;
+
 /**
  * The context for one request. `windowRow`: the row the caller already read (record-trade's gate);
  * omitted, it is read here. The calendar is read when `closes` need it, or when the schedule is not
@@ -268,16 +292,20 @@ export async function readPriceContext(
   now: Date,
   opts: { windowRow?: WindowRow | null; withCloses: boolean },
 ): Promise<PriceContext> {
-  let row: WindowRow | null;
+  let row: WindowRow | null = null;
   if (opts.windowRow !== undefined) {
     row = opts.windowRow;
   } else {
-    try {
-      const read = await fetchMarketWindow(admin, now);
-      row = read.readError ? null : read.row;
-    } catch (e) {
-      console.error('price-state: trading_window_status read threw', String(e).slice(0, 120));
-      row = null;
+    // Read once more before falling to the data rule (Supabase review F1): one failed read should not
+    // turn a whole request onto the stricter rule. Still unreadable after two: null (the data rule).
+    for (let attempt = 1; attempt <= WINDOW_READ_ATTEMPTS && row === null; attempt++) {
+      try {
+        const read = await fetchMarketWindow(admin, now);
+        row = read.readError ? null : read.row;
+      } catch (e) {
+        console.error('price-state: trading_window_status read threw', String(e).slice(0, 120));
+        row = null;
+      }
     }
   }
   const today = etDate(now.getTime());
@@ -369,13 +397,14 @@ export async function fetchRegularPrice(symbol: string, now: Date, get: HttpGet)
 /** Why a quote is not a live price, or the live price it is. */
 export type QuoteVerdict =
   | { live: true; price: number; asOfMs: number }
-  | { live: false; why: 'none' | 'one_sided' | 'crossed' | 'undated' | 'old' | 'future' | 'wide' };
+  | { live: false; why: 'none' | 'one_sided' | 'crossed' | 'undated' | 'old' | 'future' | 'wide' | 'thin' };
 
 /**
  * One latest quote against the four tests. PURE. Both sides need a positive price AND a positive
  * size (a lone bid or ask is never a price); not crossed (a locked quote, bid = ask, is not
  * crossed); a readable time no older than Q_AGE_MS (and not ahead of this clock past
- * CLOCK_SKEW_MS); a spread no more than Q_SPREAD of the midpoint.
+ * CLOCK_SKEW_MS); a spread no more than Q_SPREAD of the midpoint; and both sides at least Q_MIN_SIZE deep
+ * (quoteDeepEnough; else `thin`, and the next source is tried).
  */
 export function judgeQuote(quote: unknown, nowMs: number): QuoteVerdict {
   if (!quote || typeof quote !== 'object') return { live: false, why: 'none' };
@@ -390,6 +419,7 @@ export function judgeQuote(quote: unknown, nowMs: number): QuoteVerdict {
   if (nowMs - t > Q_AGE_MS) return { live: false, why: 'old' };
   const mid = (bid + ask) / 2;
   if ((ask - bid) / mid > Q_SPREAD) return { live: false, why: 'wide' };
+  if (!quoteDeepEnough(bid, ask, bidSize, askSize)) return { live: false, why: 'thin' };
   return { live: true, price: mid, asOfMs: t };
 }
 
@@ -612,13 +642,110 @@ export function officialCloses(bars: unknown, calendar: CalendarDay[], now: Date
 }
 
 /**
- * One symbol's `closes`, or null when they cannot be judged (the calendar or the bars could not be
- * read, or the source answered "not yet"): the reply then does not carry `closes` for it, and the
- * app works as it does today. An empty list only when the stock truly has no official close.
+ * The newest trading day whose daily bar is already an official close at `now` (its regular close plus
+ * CLOSES_FINAL_LAG_MS has passed), or null. PURE. It keys the closes cache: a symbol's closes change only
+ * when this date does.
+ */
+export function latestCompletedSession(calendar: CalendarDay[], now: Date): string | null {
+  let best: string | null = null;
+  for (const d of calendar) {
+    let closeAt: number;
+    try {
+      closeAt = etWallClockToUtc(d.date, d.closeEt).getTime();
+    } catch {
+      continue;
+    }
+    if (now.getTime() >= closeAt + CLOSES_FINAL_LAG_MS && (best === null || d.date > best)) best = d.date;
+  }
+  return best;
+}
+
+/** The longest closes URL sent: the symbol list is cut into chunks that keep each request under it. */
+export const CLOSES_MAX_URL_LENGTH = 2_000;
+/** Pages of one chunk's closes read at most; a chunk still unfinished after them has no closes (never a partial list). */
+export const CLOSES_MAX_PAGES = 5;
+/** Bars per page asked for (Alpaca's most). */
+const CLOSES_PAGE_LIMIT = 10_000;
+
+/** ONE request for the daily bars of many symbols on CLOSES_SOURCE (Supabase review F2): `/stocks/bars?symbols=A,B`. */
+export function closesBatchUrl(symbols: string[], now: Date, pageToken: string | null = null): string {
+  const list = symbols.map((s) => encodeURIComponent(s.toUpperCase())).join(',');
+  const today = etDate(now.getTime()) ?? now.toISOString().slice(0, 10);
+  const start = shiftDate(today, -CLOSES_LOOKBACK_DAYS);
+  const end = CLOSES_SOURCE.endLagMs === null
+    ? ''
+    : `&end=${encodeURIComponent(new Date(now.getTime() - CLOSES_SOURCE.endLagMs).toISOString())}`;
+  const page = pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : '';
+  return `${BASE}/stocks/bars?symbols=${list}&feed=${CLOSES_SOURCE.feed}&timeframe=1Day&start=${start}${end}&limit=${CLOSES_PAGE_LIMIT}${page}`;
+}
+
+/** The symbols cut into chunks whose request URL (with room for a page token) stays under CLOSES_MAX_URL_LENGTH. PURE. */
+export function closesChunks(symbols: string[], now: Date): string[][] {
+  const TOKEN_ROOM = 200;
+  const chunks: string[][] = [];
+  let cur: string[] = [];
+  for (const s of symbols) {
+    const next = [...cur, s];
+    if (cur.length > 0 && closesBatchUrl(next, now).length + TOKEN_ROOM > CLOSES_MAX_URL_LENGTH) {
+      chunks.push(cur);
+      cur = [s];
+    } else {
+      cur = next;
+    }
+  }
+  if (cur.length > 0) chunks.push(cur);
+  return chunks;
+}
+
+/**
+ * Many symbols' `closes`: one request per chunk (following its pages), each symbol picked BY DATE
+ * (officialCloses). PER CHUNK, never guessed: a chunk whose read failed, answered "not yet", or still had
+ * pages after CLOSES_MAX_PAGES gives null for EACH of its symbols (that symbol's reply then carries no
+ * `closes`); a symbol absent from a complete answer truly has no bar (an empty list). null for all when
+ * the calendar is null. Never touches a price read.
+ */
+export async function fetchClosesMany(
+  symbols: string[],
+  now: Date,
+  calendar: CalendarDay[] | null,
+  get: HttpGet,
+): Promise<Map<string, OfficialClose[] | null>> {
+  const out = new Map<string, OfficialClose[] | null>();
+  if (!calendar || symbols.length === 0) {
+    for (const s of symbols) out.set(s, null);
+    return out;
+  }
+  await Promise.all(closesChunks(symbols, now).map(async (chunk) => {
+    const bars = new Map<string, unknown[]>();
+    let token: string | null = null;
+    let complete = false;
+    for (let page = 0; page < CLOSES_MAX_PAGES; page++) {
+      const read = classifyCloses(await get(closesBatchUrl(chunk, now, token)));
+      if (read.kind !== 'ok') break;
+      const got = read.body.bars;
+      if (got && typeof got === 'object' && !Array.isArray(got)) {
+        for (const [sym, list] of Object.entries(got as Record<string, unknown>)) {
+          if (Array.isArray(list)) bars.set(sym.toUpperCase(), [...(bars.get(sym.toUpperCase()) ?? []), ...list]);
+        }
+      }
+      const next = read.body.next_page_token;
+      if (typeof next === 'string' && next !== '') {
+        token = next;
+        continue;
+      }
+      complete = true;
+      break;
+    }
+    for (const s of chunk) out.set(s, complete ? officialCloses(bars.get(s.toUpperCase()) ?? [], calendar, now) : null);
+  }));
+  return out;
+}
+
+/**
+ * One symbol's `closes` (fetchClosesMany for one), or null when they cannot be judged (the calendar or the
+ * bars could not be read, or the source answered "not yet"): the reply then does not carry `closes` for it,
+ * and the app works as it does today. An empty list only when the stock truly has no official close.
  */
 export async function fetchCloses(symbol: string, now: Date, calendar: CalendarDay[] | null, get: HttpGet): Promise<OfficialClose[] | null> {
-  if (!calendar) return null;
-  const read = classifyCloses(await get(closesUrl(symbol, now)));
-  if (read.kind !== 'ok') return null;
-  return officialCloses(read.body.bars, calendar, now);
+  return (await fetchClosesMany([symbol], now, calendar, get)).get(symbol) ?? null;
 }

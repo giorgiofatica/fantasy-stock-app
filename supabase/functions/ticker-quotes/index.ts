@@ -19,7 +19,9 @@ import { checkRateLimits, clientIp, refusalFor, REFUSAL, resolveUser } from '../
 // The price STATE (_shared/price-state.ts, price spec sections 3-4), shared with quote and every
 // fill; the reply, with its state, time and official closes, is _shared/quote-answer.ts's.
 import { alpacaGetter, readPriceContext } from '../_shared/price-state.ts';
-import { legacyAlpacaGetter, singleQuote } from '../_shared/quote-answer.ts';
+import { ClosesCache, contextCache, legacyAlpacaGetter, singleQuote } from '../_shared/quote-answer.ts';
+// The ticker format the codebase already uses (symbols-search, enrich-symbols): checked before any supplier call.
+import { ALPACA_TICKER_RE } from '../enrich-symbols/price-batch.ts';
 
 /** EXACTLY the web ticker tape's SYMBOLS (apps/web/src/Ticker.jsx); a test
  * fails if the two drift. The only symbols an anonymous caller can quote. */
@@ -62,6 +64,11 @@ const json = (b: unknown, s = 200) =>
   new Response(JSON.stringify(b), { status: s, headers: { 'Content-Type': 'application/json', ...getCorsHeaders() } });
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
+
+// Per instance: the window/calendar context for a few seconds, and each symbol's official closes for hours
+// (_shared/quote-answer.ts LOAD note).
+const priceContext = contextCache();
+const closesCache = new ClosesCache();
 
 // Simple in-memory cache for ticker quotes (longer TTL since it's display only)
 const quoteCache = new Map<string, { data: any; timestamp: number }>();
@@ -114,7 +121,9 @@ Deno.serve(async (req) => {
       return json({ error: 'method_not_allowed' }, 405);
     }
 
-    if (!symbol) return json({ error: 'missing_symbol' }, 400);
+    // Not a ticker (e.g. `.`, `..`, a path or a query string): the existing bad-request reply, before the
+    // guard, the cache and any supplier call (security review F6).
+    if (!symbol || !ALPACA_TICKER_RE.test(symbol)) return json({ error: 'missing_symbol' }, 400);
 
     // The guard, before the cache and before Alpaca.
     const SUPABASE_URL = env('SUPABASE_URL');
@@ -135,11 +144,12 @@ Deno.serve(async (req) => {
     }
 
     const reply = await singleQuote(symbol, {
-      context: () => readPriceContext(admin, new Date(), { withCloses: true }),
+      context: () => priceContext(Date.now(), () => readPriceContext(admin, new Date(), { withCloses: true })),
       now: () => new Date(),
       get: alpacaGetter(ALPACA_KEY, ALPACA_SECRET),
       legacyGet: legacyAlpacaGetter(ALPACA_KEY, ALPACA_SECRET),
       cache: { get: getCachedQuote, set: setCachedQuote },
+      closesCache,
     });
     return json(reply.body, reply.status);
   } catch (e) {

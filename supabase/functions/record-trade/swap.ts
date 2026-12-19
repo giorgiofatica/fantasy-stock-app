@@ -31,8 +31,8 @@ import {
   type TradePlan,
   unhandled,
 } from './commit.ts';
-import { guardedRun, PriceRefused } from './live-price.ts';
-import type { PriceState } from '../_shared/price-state.ts';
+import { atWritePrice, type FillPriceOk, guardedRun } from './live-price.ts';
+import type { PriceRead, PriceState } from '../_shared/price-state.ts';
 
 /** Stands for the sale's row id until the database gives it one. */
 export const SALE_REF = 'ref:sale';
@@ -138,9 +138,11 @@ export interface SwapDeps {
   readState(): Promise<Step<LedgerState>>;
   /** The price by its state (_shared/price-state.ts). Its error detail is logged here, never returned. A `waiting`
    * (or not tradable) side refuses with no_live_price; without a state the price is taken as before. */
-  fetchPrice(symbol: string): Promise<{ price: number | null; error?: unknown; state?: PriceState; asOf?: string | null; tradable?: boolean }>;
-  /** Both states read again right before each write (live-price.ts recheckPrices); a reply = refused. Absent: no re-read. */
-  recheckPrices?(): Promise<Reply | null>;
+  fetchPrice(symbol: string): Promise<{ price: number | null; error?: unknown; state?: PriceState; asOf?: string | null; tradable?: boolean; source?: string }>;
+  /** Both stocks' states read again right before EACH write (live-price.ts atWritePrice): the swap fills at
+   * THOSE prices, decided again at them; not tradable = refused, nothing written. Absent or null: no re-read
+   * (`regular` in force), and the first prices are written as before. */
+  reread?: ((symbol: string) => Promise<PriceRead>) | null;
   /** is_draftable of the stock to buy; ok: false = the read failed. */
   readDraftable(): Promise<{ ok: true; isDraftable: boolean } | { ok: false }>;
   /** Market-hours re-check right before each write; a reply = closed. */
@@ -178,32 +180,39 @@ export async function runSwap(
   if (!draftable.ok) return unhandled();
 
   const request: SwapRequest = { ...who, buyPrice, sellPrice, isDraftable: draftable.isDraftable };
+  const fill = (price: number, f: typeof buyFill): FillPriceOk =>
+    ({ price, source: f.source ?? '', state: f.state ?? 'live_trade', asOf: f.asOf ?? null });
+  const at = (fills: FillPriceOk[]): SwapRequest => ({ ...request, buyPrice: fills[0].price, sellPrice: fills[1].price });
   let saleQuantity = 0; // the sale of the decision being committed; decide() always runs right before commit()
   let sale: unknown = null;
-  const reply = await guardedRun(() => commitWithRetry({
-    readState: () => deps.readState(),
-    decide: (state) => {
-      const d = decideSwap(request, state, deps.nowIso());
+  // Both legs at the price read right before EACH write (live-price.ts atWritePrice), unless `regular` is in force.
+  const priced = atWritePrice({
+    symbols: [who.symbol, who.sellSymbol],
+    first: [fill(buyPrice, buyFill), fill(sellPrice, sellFill)],
+    reread: deps.reread ?? null,
+    log: (msg, detail) => deps.log(`swap: ${msg}`, detail),
+    decide: (fills, state) => {
+      const d = decideSwap(at(fills), state, deps.nowIso());
       if (!d.ok) return d;
       saleQuantity = d.value.saleQuantity;
       return { ok: true, value: d.value.buy };
     },
+  });
+  const reply = await guardedRun(() => commitWithRetry({
+    readState: () => deps.readState(),
+    decide: priced.decide,
     marketRecheck: () => deps.marketRecheck(),
-    commit: async (buy, expect) => {
-      // The price state again, right before the write (live-price.ts): refused -> nothing is written.
-      if (deps.recheckPrices) {
-        const refused = await deps.recheckPrices();
-        if (refused) throw new PriceRefused(refused);
-      }
-      const res = await deps.commit(rpcArgs(request, saleQuantity, buy, expect));
+    commit: priced.commit(async (buy: TradePlan, expect: Expectation, fills) => {
+      const res = await deps.commit(rpcArgs(at(fills), saleQuantity, buy, expect));
       const data = res.data as { ok?: unknown; sale?: unknown } | null;
       // Both rows or no success: an answer with one of them is not one record_swap can give.
       if (!res.error && data?.ok === true && !data.sale) return { data: null, error: null };
       sale = data?.sale ?? null;
       return res;
-    },
+    }),
     log: (msg, detail) => deps.log(`swap: ${msg}`, detail),
   }, { firstState: deps.firstState }));
 
-  return reply.body.ok === true ? { status: reply.status, body: { ...reply.body, sale } } : reply;
+  if (reply.body.ok !== true) return reply;
+  return { status: reply.status, body: { ...priced.finish(reply.body, (p) => p.slotId), sale } };
 }

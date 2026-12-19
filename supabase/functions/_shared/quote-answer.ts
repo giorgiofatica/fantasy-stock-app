@@ -14,13 +14,22 @@
  * Nothing about one symbol is decided from whether another has a value, and a symbol whose closes
  * could not be judged is simply absent from `closes` (the app then works that symbol as today).
  *
+ * LOAD (Supabase review F1/F2, security F3, 2026-12-18): `closes` add NO per-symbol supplier call in the
+ * steady state. They are cached per symbol for hours, keyed by the newest completed session (they change
+ * once a day), and a miss is read for many symbols in ONE request per chunk (fetchClosesMany). The window
+ * and calendar context is cached per instance for CONTEXT_TTL_MS. An answer judged on a DEGRADED context
+ * (the window row or the calendar unreadable) is never put in the quote cache, and a degraded context is
+ * never cached either, so the next request reads again.
+ *
  * A WAITING stock always carries `price` (its last real trade, else its last daily close) and
  * `as_of` (Giorgio, 2026-12-18: "no one should go to get a stock and there not be a price"). The one
  * exception is no trade and no close at all: `no_price`, as today.
  */
 import {
-  fetchCloses,
+  type CalendarDay,
+  fetchClosesMany,
   fetchPriceState,
+  latestCompletedSession,
   type HttpGet,
   type OfficialClose,
   type PriceContext,
@@ -113,6 +122,92 @@ export async function legacyDayFields(symbol: string, price: number, get: Legacy
   return { prevClose, todayOpen, changePercent };
 }
 
+/** How long one instance reuses the window row and calendar it read (Supabase review F2). */
+export const CONTEXT_TTL_MS = 5_000;
+
+/**
+ * A per-instance cache of the price context. A context with the row or the calendar unreadable is NOT
+ * kept (the next request reads again), so a failed read is never served from memory.
+ */
+export function contextCache(ttlMs = CONTEXT_TTL_MS) {
+  let hit: { ctx: PriceContext; at: number } | null = null;
+  return async (nowMs: number, read: () => Promise<PriceContext>): Promise<PriceContext> => {
+    if (hit && nowMs - hit.at >= 0 && nowMs - hit.at < ttlMs) return hit.ctx;
+    const ctx = await read();
+    hit = isDegraded(ctx) ? null : { ctx, at: nowMs };
+    return ctx;
+  };
+}
+
+/** The window row or the calendar could not be read: the answer is the stricter one and is not cached. */
+export function isDegraded(ctx: PriceContext): boolean {
+  return ctx.row === null || ctx.calendar === null;
+}
+
+/** How long one symbol's closes are kept (they change once a day; the key changes with the session too). */
+export const CLOSES_CACHE_TTL_MS = 6 * 3_600_000;
+/** The most symbols' closes one instance keeps. */
+export const CLOSES_CACHE_MAX = 5_000;
+
+/** Per symbol, keyed by the newest completed session: a new session is a new key, so a cached list is never a day behind. */
+export class ClosesCache {
+  private readonly m = new Map<string, { closes: OfficialClose[]; at: number }>();
+  constructor(private readonly ttlMs = CLOSES_CACHE_TTL_MS, private readonly max = CLOSES_CACHE_MAX) {}
+  get(symbol: string, session: string, nowMs: number): OfficialClose[] | null {
+    const e = this.m.get(`${symbol}|${session}`);
+    return e && nowMs - e.at < this.ttlMs ? e.closes : null;
+  }
+  set(symbol: string, session: string, closes: OfficialClose[], nowMs: number): void {
+    this.m.set(`${symbol}|${session}`, { closes, at: nowMs });
+    if (this.m.size > this.max) {
+      for (const [k, v] of this.m) if (nowMs - v.at >= this.ttlMs) this.m.delete(k);
+      // still over: drop the oldest-inserted
+      for (const k of this.m.keys()) {
+        if (this.m.size <= this.max) break;
+        this.m.delete(k);
+      }
+    }
+  }
+  get size(): number {
+    return this.m.size;
+  }
+}
+
+/**
+ * The `closes` of many symbols: the cache first, then ONE batched read for the misses. A list is cached
+ * only when it is COMPLETE for the key, i.e. its newest close is the newest completed session (a supplier
+ * that has not published that day's bar yet is asked again next time, never cached a day behind).
+ */
+export async function closesFor(
+  symbols: string[],
+  now: Date,
+  calendar: CalendarDay[] | null,
+  get: HttpGet,
+  cache: ClosesCache,
+): Promise<Map<string, OfficialClose[] | null>> {
+  const out = new Map<string, OfficialClose[] | null>();
+  if (!calendar) {
+    for (const s of symbols) out.set(s, null);
+    return out;
+  }
+  const session = latestCompletedSession(calendar, now);
+  const misses: string[] = [];
+  for (const s of symbols) {
+    const hit = session ? cache.get(s, session, now.getTime()) : null;
+    if (hit) out.set(s, hit);
+    else misses.push(s);
+  }
+  if (misses.length > 0) {
+    const read = await fetchClosesMany(misses, now, calendar, get);
+    for (const s of misses) {
+      const closes = read.get(s) ?? null;
+      out.set(s, closes);
+      if (closes && session && closes[0]?.date === session) cache.set(s, session, closes, now.getTime());
+    }
+  }
+  return out;
+}
+
 /** The handlers' in-memory cache, as an interface. */
 export interface QuoteCache {
   // deno-lint-ignore no-explicit-any
@@ -128,6 +223,7 @@ export interface QuoteDeps {
   get: HttpGet;
   legacyGet: LegacyGet;
   cache: QuoteCache;
+  closesCache: ClosesCache;
 }
 
 export interface QuoteReply {
@@ -137,6 +233,9 @@ export interface QuoteReply {
 
 /** The single reply (quote GET/POST {symbol}, ticker-quotes). Section 3's four fields appended. */
 export async function singleQuote(symbol: string, deps: QuoteDeps): Promise<QuoteReply> {
+  // A cached entry is served as it was stored. One written by a BATCH has no prevClose / todayOpen /
+  // changePercent: that is main's behaviour before this change too (checked 2026-12-18 against origin/main
+  // @ 3c2421d6, whose batch stored { symbol, price, source }), kept as it is.
   const cached = deps.cache.get(symbol);
   if (cached) return { status: 200, body: { ...cached, cached: true } };
 
@@ -146,17 +245,18 @@ export async function singleQuote(symbol: string, deps: QuoteDeps): Promise<Quot
   if (!read.ok) return { status: 404, body: { error: 'no_price', symbol, lastErr: read.error } };
   const { price, source, state, asOf, tradable } = read.value;
 
-  const [day, closes] = await Promise.all([
+  const [day, closesMap] = await Promise.all([
     legacyDayFields(symbol, price, deps.legacyGet),
-    fetchCloses(symbol, now, ctx.calendar, deps.get),
+    closesFor([symbol], now, ctx.calendar, deps.get, deps.closesCache),
   ]);
+  const closes = closesMap.get(symbol) ?? null;
 
   const result: Record<string, unknown> = {
     symbol, price, source, prevClose: day.prevClose, todayOpen: day.todayOpen, changePercent: day.changePercent,
     state, as_of: asOf, tradable,
     ...(closes ? { closes } : {}),
   };
-  deps.cache.set(symbol, result);
+  if (!isDegraded(ctx)) deps.cache.set(symbol, result);
   return { status: 200, body: result };
 }
 
@@ -186,27 +286,32 @@ export async function batchQuote(symbols: string[], truncatedSymbols: string[], 
 
   if (uncached.length > 0) {
     const ctx = await deps.context();
+    const cacheable = !isDegraded(ctx);
+    // Every uncached symbol's closes in ONE batched read (per URL-length chunk), alongside the prices.
+    const closesRead = closesFor(uncached, deps.now(), ctx.calendar, deps.get, deps.closesCache);
+    const priced: Array<{ sym: string; read: Awaited<ReturnType<typeof fetchPriceState>> }> = [];
     for (let i = 0; i < uncached.length; i += BATCH_CONCURRENCY) {
       const group = uncached.slice(i, i + BATCH_CONCURRENCY);
-      const results = await Promise.all(group.map(async (sym) => {
-        const now = deps.now();
-        const [read, symCloses] = await Promise.all([
-          fetchPriceState(sym, ctx, now, deps.get),
-          fetchCloses(sym, now, ctx.calendar, deps.get),
-        ]);
-        return { sym, read, symCloses };
-      }));
-      for (const { sym, read, symCloses } of results) {
+      priced.push(...await Promise.all(group.map(async (sym) => ({ sym, read: await fetchPriceState(sym, ctx, deps.now(), deps.get) }))));
+    }
+    const closesBySym = await closesRead;
+    {
+      for (const { sym, read } of priced) {
+        const symCloses = closesBySym.get(sym) ?? null;
         if (symCloses) closes[sym] = symCloses;
         if (read.ok) {
           const v = read.value;
           prices[sym] = v.price;
           states[sym] = v.state;
           if (v.asOf) asOf[sym] = v.asOf;
-          deps.cache.set(sym, {
-            symbol: sym, price: v.price, source: v.source, state: v.state, as_of: v.asOf, tradable: v.tradable,
-            ...(symCloses ? { closes: symCloses } : {}),
-          });
+          // The same shape as before this change ({ symbol, price, source }) plus the new fields; like main, it
+          // has no prevClose/todayOpen/changePercent (see singleQuote: a cached batch entry is served as is).
+          if (cacheable) {
+            deps.cache.set(sym, {
+              symbol: sym, price: v.price, source: v.source, state: v.state, as_of: v.asOf, tradable: v.tradable,
+              ...(symCloses ? { closes: symCloses } : {}),
+            });
+          }
         } else if (read.error) {
           errors[sym] = read.error;
         }

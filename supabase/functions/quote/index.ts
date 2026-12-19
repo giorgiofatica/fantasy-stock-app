@@ -12,7 +12,9 @@ import { capSymbolList, checkRateLimits, refusalFor, REFUSAL, resolveUser } from
 // The price STATE (_shared/price-state.ts, price spec sections 3-4): the price shown here is the
 // price a fill would use, with its state, time and official closes (_shared/quote-answer.ts).
 import { alpacaGetter, readPriceContext } from '../_shared/price-state.ts';
-import { batchQuote, legacyAlpacaGetter, type QuoteDeps, singleQuote } from '../_shared/quote-answer.ts';
+import { batchQuote, ClosesCache, contextCache, legacyAlpacaGetter, type QuoteDeps, singleQuote } from '../_shared/quote-answer.ts';
+// The ticker format the codebase already uses (symbols-search, enrich-symbols): checked before any supplier call.
+import { ALPACA_TICKER_RE } from '../enrich-symbols/price-batch.ts';
 
 function isAllowedOrigin(origin: string): boolean {
   if (!origin) return false;
@@ -88,14 +90,20 @@ function setCachedQuote(symbol: string, data: any): void {
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
 
+// Per instance: the window/calendar context for a few seconds, and each symbol's official closes for hours
+// (_shared/quote-answer.ts LOAD note).
+const priceContext = contextCache();
+const closesCache = new ClosesCache();
+
 // deno-lint-ignore no-explicit-any
 function quoteDeps(admin: any, key: string, secret: string): QuoteDeps {
   return {
-    context: () => readPriceContext(admin, new Date(), { withCloses: true }),
+    context: () => priceContext(Date.now(), () => readPriceContext(admin, new Date(), { withCloses: true })),
     now: () => new Date(),
     get: alpacaGetter(key, secret),
     legacyGet: legacyAlpacaGetter(key, secret),
     cache: { get: getCachedQuote, set: setCachedQuote },
+    closesCache,
   };
 }
 
@@ -146,11 +154,23 @@ Deno.serve(async (req) => {
     }
 
     // Handle multi-symbol request: { prices, states, as_of, closes, errors?, truncatedSymbols? }
+    // A symbol not in ticker form is never sent to the supplier (security review F6): it is reported in
+    // `errors` as { step: 'invalid_symbol', status: 400 }, per symbol, and the rest are priced as usual.
     if (symbols.length > 0) {
-      return respond(await batchQuote(symbols, truncatedSymbols, quoteDeps(admin, ALPACA_KEY, ALPACA_SECRET)));
+      const valid = symbols.filter((s) => ALPACA_TICKER_RE.test(s));
+      const body = await batchQuote(valid, truncatedSymbols, quoteDeps(admin, ALPACA_KEY, ALPACA_SECRET));
+      const invalid = symbols.filter((s) => !ALPACA_TICKER_RE.test(s));
+      if (invalid.length > 0) {
+        const errors = { ...((body.errors as Record<string, unknown> | undefined) ?? {}) };
+        for (const s of invalid) errors[s] = { step: 'invalid_symbol', status: 400 };
+        body.errors = errors;
+      }
+      return respond(body);
     }
 
-    if (!symbol) return respond({ error: 'missing_symbol' }, 400);
+    // Not a ticker (e.g. `.`, `..`, a path or a query string): the existing bad-request reply, before any
+    // cache read or supplier call (security review F6).
+    if (!symbol || !ALPACA_TICKER_RE.test(symbol)) return respond({ error: 'missing_symbol' }, 400);
 
     const reply = await singleQuote(symbol, quoteDeps(admin, ALPACA_KEY, ALPACA_SECRET));
     return respond(reply.body, reply.status);

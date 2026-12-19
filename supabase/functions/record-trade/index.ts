@@ -126,7 +126,7 @@ import {
   readPriceContext,
   regularInForce,
 } from '../_shared/price-state.ts';
-import { fillAtState, recheckPrices } from './live-price.ts';
+import { fillAtState } from './live-price.ts';
 import { fetchEligibleCategoryIds, fetchEligibleCategoryIdsBatch } from '../_shared/category-eligibility.ts';
 import { seasonEndFromMatchups, type SeasonMatchupRow, tradeRefusalReason } from './gate.ts';
 import {
@@ -647,10 +647,10 @@ Deno.serve(async (req: Request) => {
         fetchPrice: async (s) => {
           const r = await readPrice(s);
           return r.ok
-            ? { price: r.value.price, state: r.value.state, asOf: r.value.asOf, tradable: r.value.tradable }
+            ? { price: r.value.price, state: r.value.state, asOf: r.value.asOf, tradable: r.value.tradable, source: r.value.source }
             : { price: null, error: r.error };
         },
-        recheckPrices: reread ? () => recheckPrices([swap.symbol, swap.sellSymbol], reread, priceLog) : undefined,
+        reread,
         readDraftable: () => fetchIsDraftable(admin, swap.symbol),
         marketRecheck,
         commit: (args) => admin.rpc('record_swap', args),
@@ -682,7 +682,7 @@ Deno.serve(async (req: Request) => {
       // would leak app-key auth/quota state to any authenticated caller.
       onNoPrice: (error) => console.error('no_price', symbol, JSON.stringify(error)),
       log: priceLog,
-    }, async (fill, guard) => {
+    }, async (fill, atWrite) => {
       const price = fill.price;
       // is_draftable gate (DR-001): a non-draftable BUY is refused unless the
       // commissioner set allow_undraftable. Missing symbols row => not draftable.
@@ -723,21 +723,23 @@ Deno.serve(async (req: Request) => {
       // skipped-slot double buy, are all closed by the CAS. The
       // trades_funded_by_trade_id_unique index stays as a second layer.
       //
-      // The price state is read again right before each write (guardCommit; live-price.ts), unless
-      // `regular` is in force: a waiting answer then refuses with no_live_price and nothing is written.
+      // The price state is read again right before EACH write (atWritePrice; live-price.ts), unless
+      // `regular` is in force: not tradable refuses (no_live_price, nothing written); tradable fills at THAT
+      // read's price, decided again at it on the same ledger read. Under `regular`: the first price, as before.
+      const priced = atWrite((f, state) => decideTrade({ ...request, price: f.price }, state));
       const committed: Reply = await commitWithRetry({
         readState: () => readLedger(admin, leagueId, symbol, user.id, action === 'buy', null),
-        decide: (state) => decideTrade(request, state),
+        decide: priced.decide,
         marketRecheck,
-        commit: guard((plan: TradePlan, expect: Expectation) =>
+        commit: priced.commit((plan: TradePlan, expect: Expectation, fills) =>
           admin.rpc('record_trade_atomic', {
             p_league_id: leagueId,
             p_user_id: user.id, // auth identity, never client-supplied
             p_symbol: symbol,
             p_action: action,
             p_quantity: plan.quantity,
-            p_price: price,
-            p_total_value: Math.round(price * plan.quantity * 100) / 100,
+            p_price: fills[0].price,
+            p_total_value: Math.round(fills[0].price * plan.quantity * 100) / 100,
             p_funded_by_trade_id: plan.fundedByTradeId,
             p_seen_trade_ids: expect.seenTradeIds,
             p_seen_draft_ids: expect.seenDraftIds,
@@ -748,7 +750,9 @@ Deno.serve(async (req: Request) => {
         log: (msg, detail) => console.warn('record-trade:', msg, detail === undefined ? '' : JSON.stringify(detail)),
       }, { firstState: first.value });
 
-      if (committed.body.ok === true) return { status: committed.status, body: { ...committed.body, price_source: fill.source } };
+      if (committed.body.ok === true) {
+        return { status: committed.status, body: { ...priced.finish(committed.body, (p) => p.slotId), price_source: priced.fills()[0].source } };
+      }
       return committed;
     });
     return json(reply.body, reply.status);

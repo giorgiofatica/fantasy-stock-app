@@ -376,9 +376,13 @@ const lastTrade = (p: number, t: string) => ({ status: 200, body: { trade: { p, 
 const NONE = { status: 404, body: { message: 'no trade found' } };
 const HOURS_AGO = '2026-12-17T21:00:00Z';
 /** AAPL live at 150.00 x 150.02 on `overnight`; NVDA has only an old trade; everything else empty. */
-const vendor = (opts: { aaplGoesStaleAt?: number } = {}) => (symbol: string, endpoint: string, feed: string | null, n: number) => {
+const vendor = (opts: { aaplGoesStaleAt?: number; aaplMovesAt?: number } = {}) => (symbol: string, endpoint: string, feed: string | null, n: number) => {
   if (endpoint === 'quotes/latest') {
-    if (symbol === 'AAPL' && feed === 'overnight') return opts.aaplGoesStaleAt && n >= opts.aaplGoesStaleAt ? twoSided(150, 150.02, HOURS_AGO) : twoSided(150, 150.02);
+    if (symbol === 'AAPL' && feed === 'overnight') {
+      if (opts.aaplGoesStaleAt && n >= opts.aaplGoesStaleAt) return twoSided(150, 150.02, HOURS_AGO);
+      if (opts.aaplMovesAt && n >= opts.aaplMovesAt) return twoSided(150.5, 150.52);
+      return twoSided(150, 150.02);
+    }
     return NONE;
   }
   if (endpoint === 'trades/latest') return feed === 'iex' ? lastTrade(symbol === 'NVDA' ? 949.5 : 149.9, HOURS_AGO) : NONE;
@@ -393,6 +397,12 @@ Deno.test({ name: 'price state: a live quote outside the regular hours fills at 
   assertEquals(writes(buy), ['rpc/record_trade_atomic']);
   assertEquals(paths(buy).filter((p) => p === 'alpaca/AAPL/quotes/latest?overnight').length, 2, 'read, then read again before the write');
   assert(!paths(buy).some((p) => /\/(latest)\?(sip|boats)$/.test(p)), 'never a sip or boats latest endpoint');
+}});
+
+Deno.test({ name: 'price state: the quote MOVES between the first read and the re-read: the buy fills at the RE-READ price (security F1)', ...opts, async fn() {
+  const buy = await call(EXTENDED({ drafts: [TSLA], vendor: vendor({ aaplMovesAt: 2 }) }), BUY);
+  assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150.51},"price_source":"overnight.quote.mid"}');
+  assertEquals(buy.seen.at(-1)!.args!.p_price, 150.51);
 }});
 
 Deno.test({ name: 'price state: a WAITING stock is 200 no_live_price naming it, with its last trade time; nothing is written', ...opts, async fn() {
