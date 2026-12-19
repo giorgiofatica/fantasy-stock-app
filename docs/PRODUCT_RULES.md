@@ -817,6 +817,22 @@ building anything, and don't reopen a rule without him.
         - Not taken: the Planner's buy priced 15 minutes later. No plan is written for it.
         - How to work, from the same words: no more deliberating on this case, and no
           further questions to him about it. The price work is built as approved.
+        - **A lookup makes the app go and fetch that stock's price; and "try again"**
+          (his next message): "There should maybe be like a try again later message as
+          well. But one thing we should have is that if someone goes to search for
+          something and it's not there, that should flag to our app to then go and try to
+          retrieve that price, right? So like, let's say there's 100 stocks that we don't
+          have a price for. Someone goes and looks for one of them. We should make a
+          concerted effort to find that price."
+          - Both exist, read in the code on `main` @ `3c2421d6`, not tested by the
+            Planner. Opening a stock asks the supplier for that one stock at that moment
+            (`quote/index.ts`, `fetchFillPrice`), and a search prices its results by a
+            request made then (`symbols-search/index.ts`); neither shows a stored price.
+            The refusals carry a Try again button and the words "We can't price
+            {SYMBOL} right now. Try again shortly." (`moneyCopy.ts`, `refusals.ts`).
+          - What the price work adds to "a concerted effort": the lookup tries every
+            source the app can read, in order, before it calls a stock waiting (the price
+            spec, section 4). Today it asks one exchange's data only.
   - **The kind of price feed: a calculated price for every stock (A)** (2026-11-18; a
     three-way comparison in the Planner's chat, from
     `docs/research/2026-11-18-full-market-feed-options.md`). Shown A (a price worked out each
