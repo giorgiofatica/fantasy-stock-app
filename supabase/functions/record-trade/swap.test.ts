@@ -338,7 +338,8 @@ Deno.test('runSwap: re-read right before the write: BOTH legs fill at the RE-REA
   assertEquals(spy.commits.length, 1);
   const c = spy.commits[0];
   assertEquals([c.p_buy_price, c.p_buy_total_value, c.p_sell_price, c.p_sell_total_value], [81.23, 81.23, 119, 119]);
-  assertEquals(order, ['market', 'reread NEW', 'reread AAA']);
+  // Market hours are checked again AFTER the re-reads, right before the write (Copilot, #759).
+  assertEquals(order, ['market', 'reread NEW', 'reread AAA', 'market']);
 });
 Deno.test('runSwap: a side gone WAITING at the re-read refuses (no_live_price), nothing written', async () => {
   for (const sym of ['NEW', 'AAA']) {

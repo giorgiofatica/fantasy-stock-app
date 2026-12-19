@@ -310,3 +310,37 @@ Deno.test('single under `regular`: supplier calls per symbol are today\'s (price
   assertEquals([calls.length, legacyCalls.length], [3, 2]);
   assertEquals(calls.filter((u) => u.includes('/stocks/bars?symbols=')).length, 1);
 });
+
+Deno.test('cache: a from_quotes entry past Q_AGE is a MISS (single and batch), never served as tradable (Copilot, #759)', async () => {
+  const cache = memCache();
+  // Cached at NOW with a quote 9 s old: fresh.
+  await singleQuote('AAPL', deps(supplier({ 'AAPL|quotes/latest?feed=overnight': live, 'AAPL|/bars?feed=sip': CLOSES }), EXTENDED, cache));
+  const later = new Date(NOW.getTime() + 55_000); // the quote is now 64 s old
+  const calls: string[] = [];
+  const again = { quote: { bp: 352, bs: 100, ap: 352.2, as: 100, t: later.toISOString() } };
+  const d = { ...deps(supplier({ 'AAPL|quotes/latest?feed=overnight': again, 'AAPL|/bars?feed=sip': CLOSES }, calls), EXTENDED, cache), now: () => later };
+  const r = await singleQuote('AAPL', d);
+  assert(r.body.cached !== true, 'an expired from_quotes entry is not served');
+  assertEquals(r.body.price, 352.1);
+  assert(calls.some((u) => u.includes('quotes/latest')), 'read again');
+
+  // Batch path: the same expiry rule.
+  const cache2 = memCache();
+  await batchQuote(['LIVE'], [], deps(supplier({ 'LIVE|quotes/latest?feed=overnight': live, 'LIVE|/bars?feed=sip': CLOSES }), EXTENDED, cache2));
+  const calls2: string[] = [];
+  await batchQuote(['LIVE'], [], {
+    ...deps(supplier({ 'LIVE|quotes/latest?feed=overnight': again, 'LIVE|/bars?feed=sip': CLOSES }, calls2), EXTENDED, cache2), now: () => later,
+  });
+  assert(calls2.some((u) => u.includes('quotes/latest')), 'batch reads an expired entry again');
+});
+
+Deno.test('cache: a from_quotes entry still within Q_AGE, and a live_trade entry of any age, are served from the cache', async () => {
+  const cache = memCache();
+  await singleQuote('AAPL', deps(supplier({ 'AAPL|quotes/latest?feed=overnight': live, 'AAPL|/bars?feed=sip': CLOSES }), EXTENDED, cache));
+  const soon = new Date(NOW.getTime() + 30_000); // quote 39 s old
+  const r = await singleQuote('AAPL', { ...deps(() => { throw new Error('no fetch expected'); }, EXTENDED, cache), now: () => soon });
+  assertEquals(r.body.cached, true);
+  cache.set('REG', { symbol: 'REG', price: 10, source: 'trade.p', state: 'live_trade', as_of: ago(3_600_000), tradable: true });
+  const r2 = await singleQuote('REG', deps(() => { throw new Error('no fetch expected'); }, EXTENDED, cache));
+  assertEquals(r2.body.cached, true);
+});

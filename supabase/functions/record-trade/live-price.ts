@@ -70,6 +70,10 @@ export function atWritePrice<P>(o: {
   symbols: string[];
   first: FillPriceOk[];
   reread: ((symbol: string) => Promise<PriceRead>) | null;
+  /** Market hours, decided again AFTER the re-read (the re-read is a supplier round trip, so the
+   *  check commitWithRetry made before this closure can be stale by the time the RPC runs; Copilot, #759).
+   *  Only consulted when a re-read happened; under `regular` there is none and nothing changes. */
+  marketRecheck?: () => Reply | null;
   log: (msg: string, detail?: unknown) => void;
   decide(fills: FillPriceOk[], state: LedgerState): Step<P>;
 }) {
@@ -100,6 +104,8 @@ export function atWritePrice<P>(o: {
           const again = o.decide(fills, state as LedgerState);
           if (!again.ok) throw new PriceRefused(again.reply);
           plan = again.value;
+          const closed = o.marketRecheck?.() ?? null;
+          if (closed) throw new PriceRefused(closed);
         }
         used = { plan, fills, state };
         return await write(plan, expect, fills);
@@ -130,6 +136,8 @@ export interface FillDeps {
   readPrice(symbol: string): Promise<PriceRead>;
   /** The same read again right before each write; null = none (`regular` in force). */
   reread: ((symbol: string) => Promise<PriceRead>) | null;
+  /** Market hours again after the re-read, right before the write (atWritePrice). */
+  marketRecheck?: () => Reply | null;
   /** A failed first read, for the log only (the reply never carries vendor detail). */
   onNoPrice(error: unknown): void;
   log(msg: string, detail?: unknown): void;
@@ -150,6 +158,6 @@ export async function fillAtState(
   const step = tradePriceStep(symbol, first);
   if (!step.ok) return step.reply;
   const atWrite: AtWrite = (decide) =>
-    atWritePrice({ symbols: [symbol], first: [step.value], reread: deps.reread, log: deps.log, decide: (fills, state) => decide(fills[0], state) });
+    atWritePrice({ symbols: [symbol], first: [step.value], reread: deps.reread, marketRecheck: deps.marketRecheck, log: deps.log, decide: (fills, state) => decide(fills[0], state) });
   return await guardedRun(() => write(step.value, atWrite));
 }

@@ -129,3 +129,56 @@ Deno.test('record-trade: under `regular` (no re-read) the path is today\'s: one 
   assertEquals(spy.written, [[351, 's-hi']]);
   assert(!spy.logs.includes('no_price'));
 });
+
+Deno.test('record-trade: the market CLOSES during the re-read -> that closed reply, the write is never sent (Copilot, #759)', async () => {
+  let rpc = 0;
+  let marketCalls = 0;
+  const closedReply: Reply = { status: 403, body: { ok: false, reason: 'market_closed' } };
+  const r = await fillAtState('AAPL', {
+    readPrice: () => Promise.resolve(live(150)),
+    reread: () => Promise.resolve(reread(151)),
+    // Open for commitWithRetry's own check (before the re-read), closed for the one after it.
+    marketRecheck: () => (++marketCalls === 1 ? null : closedReply),
+    onNoPrice: () => {},
+    log: () => {},
+  }, async (_fill, atWrite) => {
+    const priced = atWrite((f, _state) => decideAt(f.price));
+    return await commitWithRetry({
+      readState: () => Promise.resolve({ ok: true, value: STATE }),
+      decide: priced.decide,
+      marketRecheck: () => (++marketCalls === 1 ? null : closedReply),
+      commit: priced.commit((): Promise<{ data: unknown; error: null }> => {
+        rpc++;
+        return Promise.resolve({ data: { ok: true }, error: null });
+      }),
+    }, { firstState: STATE });
+  });
+  assertEquals(r, closedReply);
+  assertEquals(rpc, 0);
+});
+
+Deno.test('record-trade: under `regular` (no re-read) the after-re-read market check is never consulted', async () => {
+  let afterChecks = 0;
+  let rpc = 0;
+  const r = await fillAtState('AAPL', {
+    readPrice: () => Promise.resolve(live(150, 'live_trade')),
+    reread: null,
+    marketRecheck: () => { afterChecks++; return { status: 403, body: { ok: false, reason: 'market_closed' } }; },
+    onNoPrice: () => {},
+    log: () => {},
+  }, async (_fill, atWrite) => {
+    const priced = atWrite((f, _state) => decideAt(f.price));
+    return await commitWithRetry({
+      readState: () => Promise.resolve({ ok: true, value: STATE }),
+      decide: priced.decide,
+      marketRecheck: () => null,
+      commit: priced.commit((): Promise<{ data: unknown; error: null }> => {
+        rpc++;
+        return Promise.resolve({ data: { ok: true, trade: {} }, error: null });
+      }),
+    }, { firstState: STATE });
+  });
+  assertEquals(afterChecks, 0);
+  assertEquals(rpc, 1);
+  assertEquals(r.body.ok, true);
+});

@@ -35,6 +35,7 @@ import {
   type PriceContext,
   type PriceError,
   type PriceState,
+  Q_AGE_MS,
 } from './price-state.ts';
 
 const BASE = 'https://data.alpaca.markets/v2';
@@ -208,6 +209,19 @@ export async function closesFor(
   return out;
 }
 
+/**
+ * Whether a cached entry may still be served. A `from_quotes` answer is live only while its quote is
+ * no older than Q_AGE_MS, so once its `as_of` passes that age it is a miss and is read again: a cache
+ * hit can never say `tradable: true` on a quote the rule itself would now refuse (Copilot, #759). Other
+ * states are served as stored (a `live_trade` or `waiting` answer does not expire on a quote's age).
+ */
+// deno-lint-ignore no-explicit-any
+export function cachedStillValid(entry: any, nowMs: number): boolean {
+  if (!entry || entry.state !== 'from_quotes') return true;
+  const t = typeof entry.as_of === 'string' ? Date.parse(entry.as_of) : NaN;
+  return Number.isFinite(t) && nowMs - t <= Q_AGE_MS;
+}
+
 /** The handlers' in-memory cache, as an interface. */
 export interface QuoteCache {
   // deno-lint-ignore no-explicit-any
@@ -237,7 +251,7 @@ export async function singleQuote(symbol: string, deps: QuoteDeps): Promise<Quot
   // changePercent: that is main's behaviour before this change too (checked 2026-12-18 against origin/main
   // @ 3c2421d6, whose batch stored { symbol, price, source }), kept as it is.
   const cached = deps.cache.get(symbol);
-  if (cached) return { status: 200, body: { ...cached, cached: true } };
+  if (cached && cachedStillValid(cached, deps.now().getTime())) return { status: 200, body: { ...cached, cached: true } };
 
   const ctx = await deps.context();
   const now = deps.now();
@@ -274,7 +288,7 @@ export async function batchQuote(symbols: string[], truncatedSymbols: string[], 
   const uncached: string[] = [];
   for (const sym of symbols) {
     const cached = deps.cache.get(sym);
-    if (cached?.price != null) {
+    if (cached?.price != null && cachedStillValid(cached, deps.now().getTime())) {
       prices[sym] = cached.price;
       if (typeof cached.state === 'string') states[sym] = cached.state;
       if (typeof cached.as_of === 'string') asOf[sym] = cached.as_of;

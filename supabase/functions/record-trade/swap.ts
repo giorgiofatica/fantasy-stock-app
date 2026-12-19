@@ -190,6 +190,7 @@ export async function runSwap(
     symbols: [who.symbol, who.sellSymbol],
     first: [fill(buyPrice, buyFill), fill(sellPrice, sellFill)],
     reread: deps.reread ?? null,
+    marketRecheck: () => deps.marketRecheck(),
     log: (msg, detail) => deps.log(`swap: ${msg}`, detail),
     decide: (fills, state) => {
       const d = decideSwap(at(fills), state, deps.nowIso());

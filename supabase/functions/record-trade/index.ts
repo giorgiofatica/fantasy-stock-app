@@ -678,6 +678,7 @@ Deno.serve(async (req: Request) => {
     const reply: Reply = await fillAtState(symbol, {
       readPrice,
       reread,
+      marketRecheck,
       // Vendor error detail (step/HTTP status) is logged, never returned — it
       // would leak app-key auth/quota state to any authenticated caller.
       onNoPrice: (error) => console.error('no_price', symbol, JSON.stringify(error)),

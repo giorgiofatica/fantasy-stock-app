@@ -2,21 +2,46 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "93fe7f1282b98a74d3415be04c4eac8356b12377",
-    "commitShort": "93fe7f12",
+    "commit": "f163afd4386897a22d308a5a5f4277ce142131ca",
+    "commitShort": "f163afd4",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/price-state-pr-a",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-19T00:59:05Z",
-    "sourceHash": "sha256:2f8e332f1add0f668417699bd7749d47f495cc2d023e8a865b11a6a111dd9a1a",
+    "branch": "orch/price-state",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/quote-answer.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/quote-answer.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/live-price.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/live-price.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/swap.ts"
+      }
+    ],
+    "timestamp": "2026-12-19T01:15:46Z",
+    "sourceHash": "sha256:289e0073b2a0488668b4845491af8d3f7061c3f8996697710cba63db7f208dcb",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 19.2,
+    "ageHours": 19.5,
     "ageDays": 0.8,
     "staleAfterDays": 14,
     "stale": false,
@@ -1425,7 +1450,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 763
+        "lines": 764
       },
       "db": null,
       "declared": null,
@@ -20897,7 +20922,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:735"
+        "supabase/functions/record-trade/index.ts:736"
       ]
     },
     {
@@ -20987,7 +21012,7 @@
         "symbol, is_draftable"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:693",
+        "supabase/functions/record-trade/index.ts:694",
         "supabase/functions/record-trade/preview-gate.ts:102",
         "supabase/functions/record-trade/preview-gate.ts:122"
       ]
@@ -34683,7 +34708,7 @@
           "edge": "e.fn.record-trade->tbl.symbols",
           "detail": "is_draftable gate for buys (bypassed only when the commissioner set allow_undraftable).",
           "files": [
-            "supabase/functions/record-trade/index.ts:693"
+            "supabase/functions/record-trade/index.ts:694"
           ]
         },
         {
@@ -36917,7 +36942,7 @@
       "supabase/functions/record-trade/index.ts:207 -> check_and_bump_rate_limit",
       "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
       "supabase/functions/record-trade/index.ts:656 -> record_swap",
-      "supabase/functions/record-trade/index.ts:735 -> record_trade_atomic",
+      "supabase/functions/record-trade/index.ts:736 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:110 -> schedule_snapshot_retry",
@@ -37175,7 +37200,7 @@
       "supabase/functions/record-trade/index.ts:304 -> league_draft_slots.select",
       "supabase/functions/record-trade/index.ts:461 -> leagues.select",
       "supabase/functions/record-trade/index.ts:477 -> league_members.select",
-      "supabase/functions/record-trade/index.ts:693 -> symbols.select",
+      "supabase/functions/record-trade/index.ts:694 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
