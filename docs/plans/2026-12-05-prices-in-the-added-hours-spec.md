@@ -441,6 +441,13 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
 - **Also before `price_ready`:** the scorer's fall-back for a manager with no snapshot
   rows (`process-week-results`) still reads the one-exchange latest price. Under
   `extended` it is either shown to be unreachable or moved to the rule above.
+  **Built 2026-12-18 (the Orchestrator's account; not verified by the Planner):** off
+  `regular` a manager with no snapshot rows is refused as unscoreable, the matchup stays
+  pending, and that price is not fetched. One change reaches `regular` too, accepted by
+  the Planner: when the schedule in force cannot be read, the same manager is refused, not
+  scored, because the code cannot know which rule applies. The refusal must stay
+  recoverable (the next run with a working read scores the matchup) and the run must end
+  `failed` with a message that names the schedule read.
 
 ## 8. The rest
 
