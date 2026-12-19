@@ -395,6 +395,21 @@ export function decideUserScorerUnderSchedule(
   return kind;
 }
 
+/**
+ * True exactly when Guard 3c is what refused this user: decideUserScorer would
+ * have run the latest-price fallback, and the schedule does not allow it. The
+ * handler counts these when the schedule could not be READ (null), because then
+ * the refusal is a failed read, not the rule working: the run must end 'failed'
+ * and say so (price spec section 7; CLAUDE.md "Success signals" #4, #6), and the
+ * next run with a working read scores the matchup. PURE.
+ */
+export function fallbackRefusedBySchedule(
+  i: UserScorerInputs,
+  scheduleInForce: string | null | undefined,
+): boolean {
+  return decideUserScorer(i) === 'fallback' && !latestPriceFallbackAllowed(scheduleInForce);
+}
+
 // ---------------------------------------------------------------------------
 // GUARD 3b — per matchup
 // ---------------------------------------------------------------------------

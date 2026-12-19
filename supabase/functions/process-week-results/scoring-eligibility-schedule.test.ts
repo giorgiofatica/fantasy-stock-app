@@ -31,6 +31,7 @@ import {
   decideMatchupScoring,
   decideUserScorer,
   decideUserScorerUnderSchedule,
+  fallbackRefusedBySchedule,
   latestPriceFallbackAllowed,
   LATEST_PRICE_FALLBACK_SCHEDULE,
   MATCHUP_REFUSAL_REASON,
@@ -140,4 +141,15 @@ Deno.test('matchup composition off `regular`: the refused participant refuses ON
   });
   // Under regular the same week scores carol from the fallback, as today.
   assertEquals(decideUserScorerUnderSchedule(users.carol, 'regular'), 'fallback');
+});
+
+Deno.test('fallbackRefusedBySchedule: true EXACTLY when Guard 3c turned a fallback into a refusal', () => {
+  for (const s of ['regular', ...OFF_REGULAR]) {
+    for (const i of allInputs()) {
+      const expected = decideUserScorer(i) === 'fallback' && s !== 'regular';
+      assertEquals(fallbackRefusedBySchedule(i, s), expected, `${JSON.stringify(s)} ${JSON.stringify(i)}`);
+      // It never claims a refusal the guarded decision did not make.
+      if (expected) assertEquals(decideUserScorerUnderSchedule(i, s), 'unscoreable');
+    }
+  }
 });

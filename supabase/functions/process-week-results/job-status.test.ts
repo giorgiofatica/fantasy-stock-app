@@ -17,6 +17,7 @@ import {
   updateJobStatus,
   noPendingMessage,
   scoredMessage,
+  scheduleReadSuffix,
   type JobStatusClient,
 } from './job-status.ts';
 
@@ -215,4 +216,14 @@ Deno.test('a close that could not be read is said apart from a week not yet clos
   assert(!scoredMessage(1, 0, 0, 0, 3, false).includes('calendar'));
   // A failed read is said even when nothing was refused (every week certainly over).
   assert(scoredMessage(2, 0, 0, 0, 0, true).includes('trading calendar read FAILED'));
+});
+
+Deno.test('scheduleReadSuffix: empty with no such refusal; otherwise names the schedule read, the cause and the count', () => {
+  assertEquals(scheduleReadSuffix(0, true), '');
+  assertEquals(scheduleReadSuffix(0, false), '');
+  const failed = scheduleReadSuffix(3, true);
+  assert(failed.startsWith('; schedule read FAILED (public.trading_calendar_windows: the read failed): 3 snapshot-less manager(s) refused'), failed);
+  const none = scheduleReadSuffix(1, false);
+  assert(none.includes('(public.trading_calendar_windows: no schedule in force): 1 snapshot-less'), none);
+  assert(none.includes('the next run with a working read scores them'), none);
 });

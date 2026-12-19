@@ -76,3 +76,19 @@ export function scoredMessage(
   return `processed ${processedCount} matchups; ${refusedCount} refused by eligibility guards (batches or matchups, left pending)` +
     transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
 }
+
+/**
+ * Suffix for snapshot-less managers refused because the schedule in force could
+ * not be read (Guard 3c, ./scoring-eligibility.ts fallbackRefusedBySchedule). The
+ * scorer learns the schedule from public.trading_calendar_windows() (the `schedule`
+ * column, read with market_calendar_coverage in ../_shared/trading-calendar.ts
+ * fetchTradingCalendar). Without it the code cannot know whether the latest-price
+ * fallback is allowed, so those managers are refused, never scored; the run is
+ * 'failed' and the next run with a working read scores them. Empty when none.
+ */
+export function scheduleReadSuffix(refusedManagers: number, readFailed: boolean): string {
+  if (refusedManagers <= 0) return '';
+  const why = readFailed ? 'the read failed' : 'no schedule in force';
+  return `; schedule read FAILED (public.trading_calendar_windows: ${why}): ${refusedManagers} snapshot-less ` +
+    `manager(s) refused, not scored from a latest price; their matchups stay pending and the next run with a working read scores them`;
+}
