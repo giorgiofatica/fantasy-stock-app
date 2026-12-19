@@ -2,21 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "65e686a41124af5767336f2aca1956f183986371",
-    "commitShort": "65e686a4",
+    "commit": "93fe7f1282b98a74d3415be04c4eac8356b12377",
+    "commitShort": "93fe7f12",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/price-state-pr-a",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-19T00:39:01Z",
-    "sourceHash": "sha256:077576d34796a9683ac4f5c4755395e6b17c7da4b6119513bf7e02e45123fd48",
+    "timestamp": "2026-12-19T00:59:05Z",
+    "sourceHash": "sha256:2f8e332f1add0f668417699bd7749d47f495cc2d023e8a865b11a6a111dd9a1a",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 18.9,
+    "ageHours": 19.2,
     "ageDays": 0.8,
     "staleAfterDays": 14,
     "stale": false,
@@ -1332,7 +1332,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 161
+        "lines": 181
       },
       "db": null,
       "declared": null,
@@ -1345,7 +1345,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/quote/index.ts",
-        "line": 102
+        "line": 110
       }
     },
     {
@@ -1425,7 +1425,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 759
+        "lines": 763
       },
       "db": null,
       "declared": null,
@@ -1667,7 +1667,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 150
+        "lines": 160
       },
       "db": null,
       "declared": null,
@@ -1680,7 +1680,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/ticker-quotes/index.ts",
-        "line": 91
+        "line": 98
       }
     },
     {
@@ -20897,7 +20897,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:733"
+        "supabase/functions/record-trade/index.ts:735"
       ]
     },
     {
@@ -36917,7 +36917,7 @@
       "supabase/functions/record-trade/index.ts:207 -> check_and_bump_rate_limit",
       "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
       "supabase/functions/record-trade/index.ts:656 -> record_swap",
-      "supabase/functions/record-trade/index.ts:733 -> record_trade_atomic",
+      "supabase/functions/record-trade/index.ts:735 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:110 -> schedule_snapshot_retry",
@@ -37104,7 +37104,7 @@
       "supabase/functions/_shared/job-status-io.ts:99 -> cron_job_status.upsert",
       "supabase/functions/_shared/notice-delivery.ts:46 -> league_notifications.update",
       "supabase/functions/_shared/notice-delivery.ts:70 -> league_notifications.update",
-      "supabase/functions/_shared/price-state.ts:238 -> market_calendar.select",
+      "supabase/functions/_shared/price-state.ts:259 -> market_calendar.select",
       "supabase/functions/_shared/push.ts:51 -> user_profiles.select",
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
