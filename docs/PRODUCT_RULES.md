@@ -798,6 +798,25 @@ building anything, and don't reopen a rule without him.
           same kind of supplier. What the app can use with no enquiry is the all-exchange
           data it already receives 15 minutes late (measured that day; the price spec,
           section 2).
+      - **Settled the same day: a stock without a price says it can't be traded right
+        now, and that is all** (his next message, typed in the Planner's chat, after the
+        Planner proposed a buy that goes through at once and is priced 15 minutes later):
+        "I think overall though, like this idea of, oh, what happens if a price isn't
+        showing? Throughout all the testing of this app, and I've never ran into that
+        problem. I understand we're trying to cover some edge cases, but I don't think we
+        need to be spending so much time deliberating on something like this. If someone
+        wants to look up a stock and we just don't have a price for it, it should simply
+        say that like, it can't be bought or sold right now. It's like awaiting a price or
+        something like that. Just give them a little thing that says it's unavailable.
+        Don't let them try to do it if we don't have the actual price."
+        - This is the state he picked on 2026-12-05 and that build 18 holds: the stock
+          shows its last trade and its time, "Buying waits for a live price.", and a tap
+          that reaches the server reads "{SYMBOL} has no live price right now." Buying and
+          selling are both stopped. His "or something like that" is read as leaving those
+          approved words in place; no new words are written.
+        - Not taken: the Planner's buy priced 15 minutes later. No plan is written for it.
+        - How to work, from the same words: no more deliberating on this case, and no
+          further questions to him about it. The price work is built as approved.
   - **The kind of price feed: a calculated price for every stock (A)** (2026-11-18; a
     three-way comparison in the Planner's chat, from
     `docs/research/2026-11-18-full-market-feed-options.md`). Shown A (a price worked out each
