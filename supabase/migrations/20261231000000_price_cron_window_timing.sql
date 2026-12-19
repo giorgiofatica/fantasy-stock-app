@@ -71,7 +71,8 @@
 --   (a paused job is never silently re-enabled), on its 20261220000001 schedule, with the timeout; and the
 --   new name is not yet scheduled. POST-CHECKS: (1) the four jobs live once each, active, on the new
 --   schedules, with the timeout; (2) the three moved commands unchanged; (3) every other cron.job row
---   unchanged.
+--   unchanged (jobid, name, schedule, active, command; unnamed rows included), except the one-shot
+--   '<snapshot-week-start|end>-retry-<n>' jobs schedule_snapshot_retry creates and drops on its own.
 --
 -- VERIFY (read-only, after the push; the effect, not the push output):
 --   SELECT jobname, schedule, active, command FROM cron.job
@@ -121,15 +122,21 @@ BEGIN
     RAISE EXCEPTION 'pre-flight: snapshot-week-start-1505z is already scheduled; refusing to replace it. Aborting before changing anything.';
   END IF;
 
-  -- What must not change: the moved commands, and every other job.
+  -- What must not change: the moved commands, and every other job (unnamed ones included; same jobid,
+  -- so none was dropped and re-created), the transient retry jobs aside.
   SELECT command INTO start_before FROM cron.job WHERE jobname = 'snapshot-week-start-window';
   SELECT command INTO end_before FROM cron.job WHERE jobname = 'snapshot-week-end-window';
   SELECT command INTO score_before FROM cron.job WHERE jobname = 'process-weekly-matchups-window';
-  SELECT md5(coalesce(string_agg(format('%s|%s|%s|%s', jobname, schedule, active, command), E'\n' ORDER BY jobname), ''))
+  SELECT md5(coalesce(string_agg(format('%s|%s|%s|%s|%s', jobid, jobname, schedule, active, command), E'\n'
+                                 ORDER BY jobname NULLS LAST, jobid), ''))
     INTO others_before
     FROM cron.job
-   WHERE jobname NOT IN ('snapshot-week-start-window', 'snapshot-week-end-window',
-                         'process-weekly-matchups-window', 'snapshot-week-start-1505z');
+   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-start-window', 'snapshot-week-end-window',
+                                             'process-weekly-matchups-window', 'snapshot-week-start-1505z'))
+     -- The one-shot retry jobs schedule_snapshot_retry creates ('<snapshot-week-start|end>-retry-<n>',
+     -- 20261108000001) come and go on their own; one appearing or unscheduling itself between the two
+     -- reads is not this file's doing and must not abort the push.
+     AND (jobname IS NULL OR jobname !~ '^snapshot-week-(start|end)-retry-[0-9]+$');
 
   PERFORM cron.schedule(
     'snapshot-week-start-window',
@@ -227,11 +234,16 @@ BEGIN
   END IF;
 
   -- POST-CHECK 3: every other job (the six `regular` firings among them) is exactly as it was.
-  SELECT md5(coalesce(string_agg(format('%s|%s|%s|%s', jobname, schedule, active, command), E'\n' ORDER BY jobname), ''))
+  SELECT md5(coalesce(string_agg(format('%s|%s|%s|%s|%s', jobid, jobname, schedule, active, command), E'\n'
+                                 ORDER BY jobname NULLS LAST, jobid), ''))
     INTO others_after
     FROM cron.job
-   WHERE jobname NOT IN ('snapshot-week-start-window', 'snapshot-week-end-window',
-                         'process-weekly-matchups-window', 'snapshot-week-start-1505z');
+   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-start-window', 'snapshot-week-end-window',
+                                             'process-weekly-matchups-window', 'snapshot-week-start-1505z'))
+     -- The one-shot retry jobs schedule_snapshot_retry creates ('<snapshot-week-start|end>-retry-<n>',
+     -- 20261108000001) come and go on their own; one appearing or unscheduling itself between the two
+     -- reads is not this file's doing and must not abort the push.
+     AND (jobname IS NULL OR jobname !~ '^snapshot-week-(start|end)-retry-[0-9]+$');
   IF others_after IS DISTINCT FROM others_before THEN
     RAISE EXCEPTION 'post-check: a cron job this file does not name changed';
   END IF;

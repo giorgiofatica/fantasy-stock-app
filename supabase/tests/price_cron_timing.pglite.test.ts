@@ -234,6 +234,47 @@ Deno.test({
       assertEquals(await q(STATE), before, 'every case rolled back');
     });
 
+    await t.step('POST-CHECK 3 covers unnamed jobs and ignores the transient retry jobs (a change made between its two reads)', async () => {
+      // The stub's cron.schedule runs `effect` when this file schedules snapshot-week-end-window: after the
+      // "before" read and before the "after" read, as a concurrent change would land.
+      const withEffect = (effect: string) => `
+        create or replace function cron.schedule(job_name text, schedule text, command text) returns bigint language plpgsql as $$
+        declare v bigint; begin
+          if job_name = 'snapshot-week-end-window' then ${effect}; end if;
+          insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
+          on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
+          returning jobid into v; return v; end $$;`;
+      const seed = `insert into cron.job (jobname, schedule, command) values
+                      (null, '0 4 * * *', 'select 1'),
+                      ('snapshot-week-end-retry-3', '10 21 18 12 *', 'select 1')`;
+      const cases: Array<[string, string, string | null]> = [
+        ['a retry job appears mid-push', `insert into cron.job (jobname, schedule, command) values ('snapshot-week-start-retry-2', '40 14 21 12 *', 'select 1')`, null],
+        ['a retry job unschedules itself mid-push', `delete from cron.job where jobname = 'snapshot-week-end-retry-3'`, null],
+        ['an UNNAMED job changes mid-push', `update cron.job set schedule = '0 5 * * *' where jobname is null`, 'a cron job this file does not name changed'],
+        ['a named job this file does not name changes', `update cron.job set active = false where jobname = 'snapshot-week-start'`, 'a cron job this file does not name changed'],
+        // The exclusion is exactly schedule_snapshot_retry's names (p_job_name || '-retry-' || p_attempt), no wider.
+        ['a job merely NAMED like a retry changes', `insert into cron.job (jobname, schedule, command) values ('process-week-results-retry-sweep', '0 6 * * *', 'select 1')`, 'a cron job this file does not name changed'],
+        ['a job is dropped and re-created (new jobid)', `update cron.job set jobid = jobid + 100000 where jobname = 'snapshot-week-end'`, 'a cron job this file does not name changed'],
+      ];
+      for (const [label, effect, refusal] of cases) {
+        await db.exec('begin');
+        try {
+          await db.exec(seed);
+          await db.exec(withEffect(effect));
+          if (refusal === null) {
+            await db.query(sql);
+            const n = (await q(`select count(*)::int n from cron.job where jobname = 'snapshot-week-start-1505z'`))[0].n;
+            assertEquals(n, 1, `${label}: the push must go through`);
+          } else {
+            await assertRejects(() => db.query(sql), Error, refusal, label);
+          }
+        } finally {
+          await db.exec('rollback');
+        }
+      }
+      assertEquals(await q(STATE), before, 'every case rolled back');
+    });
+
     await t.step('ONE statement (the extended protocol refuses more than one); then every other job is identical', async () => {
       await db.query(sql);
       const after = await q(STATE);
