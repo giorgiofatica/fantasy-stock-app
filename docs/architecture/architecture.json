@@ -2,38 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f163afd4386897a22d308a5a5f4277ce142131ca",
-    "commitShort": "f163afd4",
+    "commit": "3cc541ccb1eb2256e98503590c9ec0371d727945",
+    "commitShort": "3cc541cc",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/price-state",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "supabase/functions/_shared/price-state.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/price-state.ts"
+      },
+      {
+        "code": "M",
         "path": "supabase/functions/_shared/quote-answer.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/quote-answer.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/live-price.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/live-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/swap.ts"
       }
     ],
-    "timestamp": "2026-12-19T01:15:46Z",
+    "timestamp": "2026-12-19T01:36:29Z",
     "sourceHash": "sha256:289e0073b2a0488668b4845491af8d3f7061c3f8996697710cba63db7f208dcb",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -41,7 +29,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 19.5,
+    "ageHours": 19.8,
     "ageDays": 0.8,
     "staleAfterDays": 14,
     "stale": false,

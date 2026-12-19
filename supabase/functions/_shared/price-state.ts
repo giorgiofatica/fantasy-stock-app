@@ -570,14 +570,22 @@ const classifyCloses = (r: HttpAnswer): Fetched =>
  * The data rule's reads, as few as the decision needs: quotes feed by feed until one is live; if
  * none is, the three trade reads at once; the daily close only when no trade was found.
  */
-export async function fetchDataPrice(symbol: string, now: Date, get: HttpGet): Promise<PriceRead> {
+export async function fetchDataPrice(
+  symbol: string,
+  now: Date,
+  get: HttpGet,
+  /** Real time spent since the call began (injectable for tests). A quote's age is judged at the moment its
+   *  reply is in hand, `now` plus this, never at `now` alone: a 59-second-old quote whose request took two
+   *  seconds is 61 seconds old when decided (Copilot, #759). */
+  elapsedMs: () => number = ((t0: number) => () => Date.now() - t0)(Date.now()),
+): Promise<PriceRead> {
   const sym = encodeURIComponent(symbol.toUpperCase());
-  const nowMs = now.getTime();
+  const nowAt = (): number => now.getTime() + Math.max(0, elapsedMs());
   const quotes: Array<{ feed: string; read: Fetched }> = [];
   for (const feed of QUOTE_FEEDS) {
     const read = classifyLatest(await get(`${BASE}/stocks/${sym}/quotes/latest?feed=${feed}`));
     quotes.push({ feed, read });
-    if (read.kind === 'ok' && judgeQuote(read.body.quote, nowMs).live) return decideData({ nowMs, quotes });
+    if (read.kind === 'ok' && judgeQuote(read.body.quote, nowAt()).live) return decideData({ nowMs: nowAt(), quotes });
   }
   const [overnight, iex, sip] = await Promise.all([
     get(`${BASE}/stocks/${sym}/trades/latest?feed=${LATEST_TRADE_FEEDS[0]}`),
@@ -593,9 +601,9 @@ export async function fetchDataPrice(symbol: string, now: Date, get: HttpGet): P
   // A trade found ends the lookup; so does "every quote and every trade read failed" (the spec's error).
   // Otherwise the next source, the daily close, is tried.
   const quotesAnswered = quotes.some((q) => q.read.kind !== 'failed');
-  if (found.kind === 'trade' || (found.kind === 'failed' && !quotesAnswered)) return decideData({ nowMs, quotes, trades });
+  if (found.kind === 'trade' || (found.kind === 'failed' && !quotesAnswered)) return decideData({ nowMs: nowAt(), quotes, trades });
   const close = classifyCloses(await get(closesUrl(symbol, now)));
-  return decideData({ nowMs, quotes, trades, close });
+  return decideData({ nowMs: nowAt(), quotes, trades, close });
 }
 
 /** THE ONE ENTRY: the state of `symbol` at `now` under `ctx` (section 4). */
@@ -736,7 +744,12 @@ export async function fetchClosesMany(
       complete = true;
       break;
     }
-    for (const s of chunk) out.set(s, complete ? officialCloses(bars.get(s.toUpperCase()) ?? [], calendar, now) : null);
+    // Fewer than two official closes in the look-back (a long halt, a new listing): `closes` cannot be
+    // judged complete, so it is not carried (the app then does as today), never a one-item list (Copilot, #759).
+    for (const s of chunk) {
+      const list = complete ? officialCloses(bars.get(s.toUpperCase()) ?? [], calendar, now) : null;
+      out.set(s, list && list.length === 2 ? list : null);
+    }
   }));
   return out;
 }

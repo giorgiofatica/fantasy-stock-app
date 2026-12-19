@@ -157,13 +157,10 @@ Deno.test('batch: a MIXED batch is decided per symbol: live, waiting, waiting-at
   assertEquals(body.prices, { LIVE: 351.015, WAIT: 90.4, CLOSE: 12 });
   assertEquals(body.states, { LIVE: 'from_quotes', WAIT: 'waiting', CLOSE: 'waiting' });
   assertEquals(body.as_of, { LIVE: ago(9_000), WAIT: ago(20 * 60_000), CLOSE: '2026-12-01T05:00:00.000Z' });
-  // closes per symbol, picked from ONE batched read: LIVE two, CLOSE one, WAIT none (an empty list: no bar).
-  // GONE's closes read answers too (its route list is empty): only its price failed.
+  // closes per symbol, picked from ONE batched read: only LIVE has two official closes. CLOSE has one and
+  // WAIT and GONE none, so theirs are not carried (fewer than two cannot be judged complete; Copilot, #759).
   assertEquals(body.closes, {
     LIVE: [{ date: '2026-12-02', close: 351.07 }, { date: '2026-12-01', close: 349.46 }],
-    WAIT: [],
-    CLOSE: [{ date: '2026-12-01', close: 12 }],
-    GONE: [],
   });
   assertEquals(Object.keys(body.errors as Record<string, unknown>), ['GONE']);
 });

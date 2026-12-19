@@ -147,8 +147,10 @@ for (const fn of ['quote', 'ticker-quotes']) {
             assertEquals([res.status, body.error, body.price], [404, 'no_price', undefined], sym);
           } else {
             assertEquals([res.status, body.price, body.source], [200, price, source], sym);
-            // the response shape is unchanged, apart from the price spec's four added fields (section 3)
-            assertEquals(Object.keys(body).sort(), ['as_of', 'changePercent', 'closes', 'prevClose', 'price', 'source', 'state', 'symbol', 'todayOpen', 'tradable'], sym);
+            // the response shape is unchanged, apart from the price spec's added fields (section 3). This
+            // market serves no daily bars to the batched closes read, so fewer than two official closes are
+            // found and `closes` is not carried (never a short list; Copilot, #759).
+            assertEquals(Object.keys(body).sort(), ['as_of', 'changePercent', 'prevClose', 'price', 'source', 'state', 'symbol', 'todayOpen', 'tradable'], sym);
             // with `regular` in force every stock is live_trade (section 3)
             assertEquals([body.state, body.tradable], ['live_trade', true], sym);
           }

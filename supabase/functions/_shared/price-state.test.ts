@@ -455,8 +455,10 @@ Deno.test('fetchCloses: null when the calendar or the bars cannot be read, or si
   assertEquals(await fetchCloses('A', NOW, null, good.get), null);
   assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/bars': fail(500) }).get), null);
   assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/bars': fail(403, 'subscription does not permit querying recent SIP data') }).get), null);
-  // a complete answer with no bar for the symbol: truly no close, an empty list
-  assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/stocks/bars?symbols=A': { bars: {}, next_page_token: null } }).get), []);
+  // a complete answer with no bar for the symbol, or only one close: fewer than two, so not carried
+  // (a long halt would otherwise read as "no close" or one close; Copilot, #759)
+  assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/stocks/bars?symbols=A': { bars: {}, next_page_token: null } }).get), null);
+  assertEquals(await fetchCloses('A', NOW, CAL, fakeGet({ '/stocks/bars?symbols=A': many([dbar('2026-12-02', 2)]) }).get), null);
 });
 
 Deno.test('fetchClosesMany: one request per URL-length chunk; pages followed; a chunk unfinished after the page cap has NO closes', async () => {
@@ -470,10 +472,10 @@ Deno.test('fetchClosesMany: one request per URL-length chunk; pages followed; a 
   const paged: HttpGet = (u) => {
     urls.push(u);
     const page2 = u.includes('page_token=p2');
-    return Promise.resolve({ ok: true, status: 200, body: page2 ? { bars: { B: [dbar('2026-12-02', 5)] }, next_page_token: null } : { bars: { A: [dbar('2026-12-02', 4)] }, next_page_token: 'p2' } });
+    return Promise.resolve({ ok: true, status: 200, body: page2 ? { bars: { B: [dbar('2026-12-01', 3), dbar('2026-12-02', 5)] }, next_page_token: null } : { bars: { A: [dbar('2026-12-01', 2), dbar('2026-12-02', 4)] }, next_page_token: 'p2' } });
   };
   const got = await fetchClosesMany(['A', 'B'], NOW, CAL, paged);
-  assertEquals([got.get('A'), got.get('B')], [[{ date: '2026-12-02', close: 4 }], [{ date: '2026-12-02', close: 5 }]]);
+  assertEquals([got.get('A'), got.get('B')], [[{ date: '2026-12-02', close: 4 }, { date: '2026-12-01', close: 2 }], [{ date: '2026-12-02', close: 5 }, { date: '2026-12-01', close: 3 }]]);
   assertEquals(urls.length, 2);
   // never-ending pages: no closes for the chunk (never a partial list read as complete)
   const endless: HttpGet = () => Promise.resolve({ ok: true, status: 200, body: { bars: { A: [dbar('2026-12-02', 4)] }, next_page_token: 'more' } });
@@ -547,4 +549,27 @@ Deno.test('readPriceContext: a resolved rpc error or calendar error is null (des
   const ok2 = await readPriceContext(b.admin, NOW, { withCloses: true });
   assertEquals(ok2.calendar, [{ date: '2026-12-02', openEt: '09:30', closeEt: '16:00' }]);
   assertEquals(b.calls, ['rpc:trading_window_status', 'from:market_calendar']);
+});
+
+Deno.test('fetchDataPrice: a quote fresh when asked but past Q_AGE when its reply lands is NOT from_quotes (Copilot, #759)', async () => {
+  // 59 s old at NOW; the reply takes 2 s, so it is 61 s old when judged.
+  const { get } = fakeGet({
+    'quotes/latest?feed=overnight': { quote: liveQuote({ t: ago(59_000) }) },
+    'quotes/latest?feed=iex': { quote: liveQuote({ t: ago(59_000) }) },
+    'trades/latest?feed=overnight': fail(404, 'no trade found'),
+    'trades/latest?feed=iex': trade(351, 60_000),
+    'trades?feed=sip': fail(403, 'subscription does not permit querying recent SIP data'),
+  });
+  let elapsed = 0;
+  const slow: typeof get = async (u) => { const r = await get(u); elapsed += 2_000; return r; };
+  const r = await fetchDataPrice('AAPL', NOW, slow, () => elapsed);
+  assert(!(r.ok && r.value.state === 'from_quotes'), 'judged at the reply, not at the request');
+  // The same quote with an instant reply is live.
+  const fast = await fetchDataPrice('AAPL', NOW, get, () => 0);
+  assert(fast.ok && fast.value.state === 'from_quotes');
+});
+
+Deno.test('fetchClosesMany: fewer than two official closes in the look-back (a long halt) -> no closes, never a one-item list (Copilot, #759)', async () => {
+  const one: HttpGet = () => Promise.resolve({ ok: true, status: 200, body: { bars: { HALT: [dbar('2026-12-01', 9)] }, next_page_token: null } });
+  assertEquals((await fetchClosesMany(['HALT'], NOW, CAL, one)).get('HALT'), null);
 });
