@@ -23,9 +23,11 @@ SELECT proname, proacl, prosecdef, proconfig
  WHERE n.nspname = 'public' AND proname = 'trading_calendar_windows';
 
 -- 2. The three new cron jobs. Expected: three rows, active = true, schedules
---      process-weekly-matchups-window   25 0,1 * * 6
---      snapshot-week-end-window         5 0,1 * * 6
---      snapshot-week-start-window       5 1,2 * * 1,2
+--      process-weekly-matchups-window   45 0,1 * * 6
+--      snapshot-week-end-window         25 0,1 * * 6
+--      snapshot-week-start-window       25 1,2 * * 1,2
+--    (moved 20 minutes later by 20261231000000_price_cron_window_timing.sql; before it they were
+--     25 0,1 * * 6, 5 0,1 * * 6 and 5 1,2 * * 1,2)
 --    each command a net.http_post to its function with the apikey read from
 --    vault.decrypted_secrets and timeout_milliseconds := 180000.
 SELECT jobname, schedule, active, command
@@ -107,9 +109,9 @@ begin
   select count(*) into n
     from cron.job j
     join (values
-      ('snapshot-week-start-window', '5 1,2 * * 1,2', '/functions/v1/snapshot-week-start'''),
-      ('snapshot-week-end-window', '5 0,1 * * 6', '/functions/v1/snapshot-week-end'''),
-      ('process-weekly-matchups-window', '25 0,1 * * 6', '/functions/v1/process-week-results''')
+      ('snapshot-week-start-window', '25 1,2 * * 1,2', '/functions/v1/snapshot-week-start'''),
+      ('snapshot-week-end-window', '25 0,1 * * 6', '/functions/v1/snapshot-week-end'''),
+      ('process-weekly-matchups-window', '45 0,1 * * 6', '/functions/v1/process-week-results''')
     ) as e(jobname, schedule, url) on e.jobname = j.jobname
    where j.schedule = e.schedule and j.active
      and position(e.url in j.command) > 0

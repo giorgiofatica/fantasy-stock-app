@@ -56,6 +56,22 @@ Deno.test('GUARD: every cron job still scheduled after all migrations has an exp
   assertEquals(jobsWithoutTimeout(jobs), [], 'a cron http_post without timeout_milliseconds makes net._http_response unreadable (success-signals #8)');
 });
 
+Deno.test('GUARD covers the price-work window jobs (20261231000000): the three moved and the one new, each parsed with its new schedule and a timeout', async () => {
+  // The guard above is only as good as the parse: a job it never sees is never checked. Pin that the
+  // jobs this file moves and adds ARE in the parsed live set, from that file, on their new schedules.
+  const file = '20261231000000_price_cron_window_timing.sql';
+  const want: Record<string, string> = {
+    'snapshot-week-start-window': '25 1,2 * * 1,2',
+    'snapshot-week-end-window': '25 0,1 * * 6',
+    'process-weekly-matchups-window': '45 0,1 * * 6',
+    'snapshot-week-start-1505z': '5 15 * * 1,2',
+  };
+  const jobs = scheduledJobs(await migrationFiles()).filter((j) => j.name in want);
+  assertEquals(jobs.map((j) => [j.name, j.schedule, j.file]).sort(), Object.entries(want).map(([n, s]) => [n, s, file]).sort());
+  assertEquals(jobsWithoutTimeout(jobs), []);
+  for (const j of jobs) assertEquals([...j.command.matchAll(/timeout_milliseconds\s*:=\s*(\d+)/g)].map((m) => m[1]), ['180000'], j.name);
+});
+
 Deno.test('GUARD self-test: it fails an http_post with no/short timeout; ignores unscheduled, commented-out and plain-SQL jobs', () => {
   const files = [
     { name: '1_a.sql', sql: `select cron.schedule('bare', '* * * * *', $$ select net.http_post(url := 'x') $$);` },

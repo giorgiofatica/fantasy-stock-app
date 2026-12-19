@@ -424,7 +424,7 @@ Deno.test({
       }
       return out.sort((a, b) => a.getTime() - b.getTime());
     }
-    const START_JOBS = ['snapshot-week-start', 'snapshot-week-start-window'];
+    const START_JOBS = ['snapshot-week-start', 'snapshot-week-start-window', 'snapshot-week-start-1505z'];
     const END_JOBS = ['snapshot-week-end', 'snapshot-week-end-window', 'snapshot-week-end-heal'];
     const SCORE_JOBS = ['process-weekly-matchups', 'process-weekly-matchups-heal-2200z', 'process-weekly-matchups-heal-sat', 'process-weekly-matchups-window'];
 
@@ -438,8 +438,9 @@ Deno.test({
           const c = cuts.get(s)!.get(mon)! as Extract<WeekCutResult, { ok: true }>;
           const span = firings([...START_JOBS], sec(c.open, -3 * 86400), sec(c.open, 2 * 86400));
           // How soon after the moment a firing must come: today's jobs serve `regular` (an EDT open is
-          // 13:30Z, its job 14:35Z), the window firings serve `extended` within minutes.
-          const lag = (s === 'regular' ? 70 : 10) * 60_000;
+          // 13:30Z, its job 14:35Z), the window firings serve `extended` within half an hour: after the
+          // 20-minute history wait of the week's edge prices (20261231000000, price spec section 7).
+          const lag = (s === 'regular' ? 70 : 30) * 60_000;
           const firstStart = span.find((f) => f >= c.open);
           assert(firstStart && firstStart.getTime() - c.open.getTime() <= lag, `${s} ${mon}: no week-start firing within ${lag / 60_000} min of ${iso(c.open)}`);
           for (const f of span) {
@@ -456,9 +457,9 @@ Deno.test({
           if (c.closeSessionDate === addDays(mon, 4) && !HALF_DAYS.includes(c.closeSessionDate)) {
             assert(firstEnd.getTime() - c.close.getTime() <= lag, `${s} ${mon}: week-end ${iso(firstEnd)} more than ${lag / 60_000} min after ${iso(c.close)}`);
             // Scoring follows: within 80 minutes under regular (an EDT close is 20:00Z, scoring 21:15Z),
-            // within 30 under extended (00:25Z / 01:25Z, after the week-end firing and its two retries).
+            // within 50 under extended (00:45Z / 01:45Z, after the week-end firing and its two retries).
             const firstScoreAfterClose = firings([...SCORE_JOBS], c.close, sec(c.close, 86400))[0];
-            assert(firstScoreAfterClose && firstScoreAfterClose.getTime() - c.close.getTime() <= (s === 'regular' ? 80 : 30) * 60_000,
+            assert(firstScoreAfterClose && firstScoreAfterClose.getTime() - c.close.getTime() <= (s === 'regular' ? 80 : 50) * 60_000,
               `${s} ${mon}: scoring ${iso(firstScoreAfterClose)} too long after the close ${iso(c.close)}`);
             // The window firing waits out the week-end firing and its two +5 min retries (today's
             // 21:15Z run coincides with the last retry; its 22:00Z heal follows, unchanged).
@@ -652,10 +653,11 @@ Deno.test({
       assertEquals([acl.proname, acl.proacl, acl.prosecdef],
         ['trading_calendar_windows', ['postgres=X/postgres', 'service_role=X/postgres', 'authenticated=X/postgres'], false]);
       const cronRows = await q(selects[1]);
+      // Moved by 20261231000000 (price spec section 7: after the 20-minute history wait).
       assertEquals(cronRows.map((r: Row) => [r.jobname, r.schedule, r.active]), [
-        ['process-weekly-matchups-window', '25 0,1 * * 6', true],
-        ['snapshot-week-end-window', '5 0,1 * * 6', true],
-        ['snapshot-week-start-window', '5 1,2 * * 1,2', true],
+        ['process-weekly-matchups-window', '45 0,1 * * 6', true],
+        ['snapshot-week-end-window', '25 0,1 * * 6', true],
+        ['snapshot-week-start-window', '25 1,2 * * 1,2', true],
       ]);
       const effect = sql.slice(doAt).trim();
       let msg = '';

@@ -53,8 +53,18 @@ Deno.test('the migration\'s own post-check names the same three schedules (it wo
   assert(values.includes("command LIKE '%timeout_milliseconds := 180000%'"), 'the post-check checks the timeout');
 });
 
+// 20261231000000 moved all three 20 minutes later (price spec section 7: the week's edge prices are read
+// 20 minutes after the instant). Nothing else may replace or drop them; its own guard is
+// supabase/tests/price_cron_timing.pglite.test.ts.
+const RETIMED_IN = '20261231000000_price_cron_window_timing.sql';
+const RETIMED: Record<string, string> = {
+  'snapshot-week-start-window': '25 1,2 * * 1,2',
+  'snapshot-week-end-window': '25 0,1 * * 6',
+  'process-weekly-matchups-window': '45 0,1 * * 6',
+};
+
 Deno.test('no later migration replaces or drops a window firing (the live set, replayed over the chain)', async () => {
   const live = scheduledJobs(await migrationFiles()).filter((j) => j.name in EXPECTED);
   assertEquals(live.map((j) => [j.name, j.schedule, j.file]).sort(),
-    Object.entries(EXPECTED).map(([k, v]) => [k, v.schedule, FILE]).sort());
+    Object.keys(EXPECTED).map((k) => [k, RETIMED[k], RETIMED_IN]).sort());
 });

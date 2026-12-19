@@ -17,8 +17,9 @@ import {
 import { isValidPlayoffTeams, playoffShape } from '../_shared/playoff-bracket.ts';
 import {
   decideBatchScoring,
-  decideUserScorer,
+  decideUserScorerUnderSchedule,
   decideMatchupScoring,
+  latestPriceFallbackAllowed,
   ledgerPositionState,
   userWeekEndPricesComplete,
   BATCH_SKIP_REASON,
@@ -588,6 +589,11 @@ Deno.serve(async (req) => {
     if (tradingCalendar.error) {
       console.error('Trading calendar read failed; only weeks certainly over can be scored this run:', tradingCalendar.error);
     }
+    // The schedule in force, read in the same statement as the windows. It gates the
+    // snapshot-less latest-price fallback (Guard 3c, ./scoring-eligibility.ts
+    // decideUserScorerUnderSchedule): `regular` only. A failed read is null, which is
+    // not `regular`, so the fallback fails closed to a refusal.
+    const scheduleInForce: string | null = tradingCalendar.error ? null : tradingCalendar.schedule;
     let weeksNotClosed = 0; // the cut says the close has not come
     let weeksCloseUnknown = 0; // the close could not be read (and the week is not certainly over)
 
@@ -749,7 +755,7 @@ Deno.serve(async (req) => {
         );
       }
       const allParticipantsCashOnly = userIds.size > 0 && [...userIds].every((userId) =>
-        decideUserScorer({
+        decideUserScorerUnderSchedule({
           hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
           // Per-user, like the main loop below (userWeekEndPricesComplete's
           // doc) — though for THIS check it can never change the outcome: a
@@ -759,7 +765,7 @@ Deno.serve(async (req) => {
           hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
           weekNumber,
           ledger: ledgerStates.get(userId),
-        }) === 'cash_only'
+        }, scheduleInForce) === 'cash_only'
       );
       // supabase-js resolves `{ data, error }` rather than throwing. A failed query's
       // null data would read, via the `|| []` above, as "no rows" — no snapshots,
@@ -862,7 +868,9 @@ Deno.serve(async (req) => {
 
       // Fetch current prices
       let prices = new Map<string, number>();
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0) {
+      // Only under `regular` (Guard 3c): these prices feed ONLY the fallback scorer,
+      // which no other schedule may reach, so off `regular` no latest price is read.
+      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && latestPriceFallbackAllowed(scheduleInForce)) {
         // A trade or sane midpoint from this week onward, else step 5: the most
         // recent real close from this week's sessions (never one from before it).
         // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).
@@ -897,12 +905,14 @@ Deno.serve(async (req) => {
         // per-row update loop silently drop one user's unpriced position
         // instead of refusing it (found in review of this very fix).
         const hasWeekEndPrices = userWeekEndPricesComplete(snapshots);
-        const scorerKind = decideUserScorer({
+        // Guard 3c: under any schedule but `regular` the 'fallback' kind (a latest
+        // price) is never returned; such a user is 'unscoreable' and refused below.
+        const scorerKind = decideUserScorerUnderSchedule({
           hasSnapshot: snapshots.length > 0,
           hasWeekEndPrices,
           weekNumber,
           ledger,
-        });
+        }, scheduleInForce);
 
         if (scorerKind === 'full') {
           // Use new scoring system with week_start_price, week_end_price, and mid-week trades
@@ -937,18 +947,24 @@ Deno.serve(async (req) => {
             `Percent: ${score.percentGain.toFixed(2)}%, hasPositions: ${score.hasPositions}`
           );
         } else if (scorerKind === 'unscoreable') {
-          // Snapshot-less user AFTER week 1: refuse rather than write a fabricated
-          // score. Recorded here, enforced at the matchup level below.
+          // Snapshot-less user AFTER week 1, or at any week off `regular` (Guard 3c):
+          // refuse rather than write a fabricated score. Recorded here, enforced at
+          // the matchup level below.
           unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT);
           console.error(
             `UNSCOREABLE user ${userId} in league ${leagueId} week ${weekNumber}: ` +
             `no week_snapshot, ledger shows holdings at week_start or week_end, and ` +
-            `week_number > 1 — refusing cumulative-from-entry ` +
-            `fallback (all-time P/L, not a weekly delta). Matchup will be left pending.`
+            (weekNumber > 1
+              ? `week_number > 1 — refusing cumulative-from-entry ` +
+                `fallback (all-time P/L, not a weekly delta).`
+              : `the schedule in force is ${JSON.stringify(scheduleInForce)}, not 'regular' — ` +
+                `refusing the latest-price fallback (a week is never scored with a missing edge).`) +
+            ` Matchup will be left pending.`
           );
         } else {
-          // scorerKind === 'fallback' — week 1 only: draft entry ~= week-1 start
-          // price, so cumulative-from-entry is an acceptable proxy.
+          // scorerKind === 'fallback' — week 1 only, and `regular` only (Guard 3c):
+          // draft entry ~= week-1 start price, so cumulative-from-entry is an
+          // acceptable proxy.
           const portfolio = calculatePortfolio(userId, drafts || [], trades || [], prices);
           userScores.set(userId, {
             dollarGain: portfolio.gain,
