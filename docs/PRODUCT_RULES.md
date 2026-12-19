@@ -765,6 +765,27 @@ building anything, and don't reopen a rule without him.
     - It reaches the Stocks list he approved the same day: a row may not show the stored
       price, which can be up to about two trading days old. The plan is revised so rows show
       a current price or the list waits for the feed (see the plan).
+    - **Said again, a month later: "that should not happen"** (2026-12-18, typed in the
+      Planner's chat, after he approved building the price work). Asked "when someone taps
+      Buy, or a claim runs, and the app has no current price for that stock at that moment,
+      what should happen?", his words: "I mean, that should not happen. Like, no one should
+      go to get a stock and there not be a price. How? Like, we need to build out to where
+      that doesn't happen. If I go on any other app related to this stuff and I look up a
+      stock, the price is going to be there. If I go online and look up the stock, the
+      price is going to be there."
+      - So the case gets no behaviour of its own to design. It is to be built out of
+        existence, as the rule above already says.
+      - The Planner's reading, told to him the same day. The price work he approved that
+        day does not do this: on the present price plan it makes every stock show its
+        latest real price with its time, and it stops a buy at a price that is not
+        current, which is the "no live price" case he is ruling out. It is the safety net
+        he was told of on 2026-12-03 ("No fresh price, no trade" stays as a safety net
+        under any feed). What removes the case is the kind of feed he picked just below
+        (a calculated price for every stock), and that waits on his word to send the
+        enquiry.
+      - Measured the same day, inside the regular hours: IX traded on every exchange from
+        9:30:01 AM Eastern while the one exchange the app reads had no trade until
+        9:43:31 (the price spec, section 2). So the gap is not only a night-time one.
   - **The kind of price feed: a calculated price for every stock (A)** (2026-11-18; a
     three-way comparison in the Planner's chat, from
     `docs/research/2026-11-18-full-market-feed-options.md`). Shown A (a price worked out each
