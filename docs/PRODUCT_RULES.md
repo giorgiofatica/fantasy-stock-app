@@ -2451,6 +2451,49 @@ building anything, and don't reopen a rule without him.
   - **With this the words and pictures for the added hours are all picked** (decision 3
     of the hours plan): the Claims report's day, the two Home week lines, "today" at
     night, a waiting stock, a price from quotes. Still his: the day of the switch.
+  - **Getting the app onto the 23-hour window is the main thing** (2026-12-18, typed in
+    the Orchestrator's chat at about 9:48 and 9:52 AM Pacific; read by the Planner in that
+    chat's transcript). The first message is quoted in full under Claims ("Paused the same
+    day"). The second, in full: "So then I think there needs to be some way to mark. So
+    then once we do this new build where the 23-hour trading comes into effect, obviously
+    for NASDAQ listed stocks, it'll happen basically almost instantaneously for majority of
+    the week because of the 23 hours. But we need to figure out a way to somehow almost
+    like mark which ones are like NASDAQ versus NYSE so that the user knows, well, this
+    isn't going through because it's not listed on the exchange that has the expanded
+    hours. So that's another wrinkle we have to think of. But I think that it's a lot of
+    this discussion right now is kind of pointless until we get there, until we get to
+    that, the app is updated to where that 23-hour trading window goes into effect. So the
+    main thing is getting there where the app recognizes, NASDAQ and the exchanges that
+    have the 23 hours and the ones that don't."
+    - Ruled: the switch to the longer hours comes before the claims-wait work.
+    - Three things his words take as so, and what the record says. Each was told to him
+      the same day; none is his ruling.
+      1. "Once we do this new build": the switch is not made by a build. Build 18 already
+         holds the app's part. What is missing is the server's price work (the price
+         spec, a draft) and then the switch itself, which is his statement.
+      2. "NASDAQ versus NYSE": the Orchestrator's answer to him: a stock trades overnight
+         on the exchanges that have the longer hours whichever exchange lists it. The
+         Researcher's report agrees (`docs/research/2026-12-01-23-hour-trading.md`, A12
+         and A15): five exchanges trade in those hours, the main NYSE is not one of them,
+         and the price feed for NYSE-listed stocks runs the same longer schedule. What
+         differs from stock to stock is whether it has a live price at that moment.
+      3. "Instantaneously" for 23 hours: on the present price plan (his pick A,
+         2026-12-03) a live price exists in the added hours only from 8:00 PM to 4:00 AM
+         Eastern, and only for heavily traded stocks. From the 4:00 PM close to 8:00 PM,
+         and from 4:00 AM until the one-exchange data wakes, no stock had a live price on
+         any free source (measured 2026-12-02 to 12-07; the price spec, section 2; told
+         to him on 2026-12-07). A live price for every stock in every hour needs the
+         full-market feed, which waits on his word ("we wont send out yet ill ask when
+         ready").
+    - His marking idea ("so that the user knows ... this isn't going through because"):
+      the mark he picked on 2026-12-05 already does this for each stock, by whether it has
+      a live price and not by where it is listed: "Last trade 12:58 PM PT", "Buying waits
+      for a live price.", "{SYMBOL} has no live price right now." It is in build 18 and
+      shows once the server sends the new fields. A mark by listing exchange is not built
+      and not planned, for the reason in point 2. If he still wants one, it is asked with
+      a drawing.
+    - Still his: the day of the switch, and whether the hours with no live price on the
+      present plan are acceptable for it.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
@@ -2836,6 +2879,66 @@ building anything, and don't reopen a rule without him.
         `docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`. It is server work for
         the longer hours; nothing in build 18 changes, and nothing is built until that
         spec's build points are designed.
+    - **The same holds at the regular 9:30 open: the claim keeps waiting** (2026-12-18,
+      typed in the Planner's chat). What had happened (the Orchestrator's account, from
+      production): that morning his claim on IX in League B ended as `no_price` three
+      minutes after the open, while his TCOM claim filled in the same run. The rule above
+      had been asked about the Sunday evening opening only, and the Planner's spec had left
+      the regular open as built, without asking him. Asked "At the normal 9:30 open, when a
+      claimed stock has no fresh price in the first few minutes, should the claim keep
+      waiting and fill the minute a price appears, as you ruled for the Sunday evening
+      open?", his words: "yes, the claim should keep waiting".
+      - Told to him with the question: a claim that waits fills at the price when it
+        appears, which can differ from the opening price; and a normal buy accepts a
+        stock's most recent trade even when it is old, so it is looser than a claim (read
+        in the code, not tested).
+      - Not asked yet, so not ruled: what its row says while it waits.
+      - Not built. Today the claim still ends after three minutes (`claims-run/plan.ts`,
+        `PRICE_WAIT_MS`).
+    - **With no price all day, the claim stays pending and tries again at the next
+      morning's open; and a stock must not go a whole day without a price** (2026-12-18,
+      typed in the Planner's chat). Asked "If no price appears all day, should the claim
+      stay pending and try again at the next morning's open, or end at the close?", his
+      words: "stay pending and try again at the next morning's open. but we cannot have a
+      stock go priceless for a whole day".
+      - Ruled: a claim that waited all day for a price does not end at the close.
+      - His second sentence is a rule about prices, wider than claims. It joins "There
+        should always be a price for a stock" (2026-11-17) and "a stock's not showing its
+        price ... those really cannot be happening" (2026-11-23). How it is met is not
+        ruled.
+      - **Carrying the claim over is the last resort.** The work is to make sure a stock
+        that traded that day gets a price that day. First written as the Planner's reading
+        and put to him in those words; his answer, the same day: "that reading is right".
+      - A lead, not a decision: the measuring runs of 2026-12-02 and 2026-12-07 found
+        trades in the free all-exchange data, which arrives 15 minutes late, where the
+        one-exchange data the app reads had none
+        (`docs/plans/2026-12-05-prices-in-the-added-hours-spec.md`, section 2). Whether a
+        claim may fill from it is for the plan. Nobody contacts a price supplier (his
+        2026-11-18 rule).
+      - Not asked: a claim whose day passed because our own run did not happen. Today it
+        ends (`claims-run/plan.ts`, `onMissedDay`).
+    - **Paused the same day: the 23-hour switch comes first. And a waiting claim's row
+      never reads "Once it has a price"** (2026-12-18, typed in the Orchestrator's chat at
+      about 9:48 AM Pacific, on the Design Lead's board `#call-claims-late`; read by the
+      Planner in that chat's transcript). His words: "So I hate the once it has a price.
+      That never. But I'm confused what the purpose of this is. Why do we have to show?
+      Like if someone tries to claim stock. Sorry, let me start over. First point, never
+      the once it has a price. That's confusing. That doesn't make any sense. Secondly,
+      you keep saying this like once market close at 1 p.m. Hasn't it changed to where the
+      market doesn't close at 1 p.m. anymore? Isn't it now the 23-hour trading? So I feel
+      like a lot of this discussion is irrelevant because for 23 hours of the day, the
+      market's open. So claims dropping and buying and selling should happen,
+      instantaneously. There's only that 1 hour of the day or certain parts of the weekend
+      where that's going to be the case."
+      - Ruled out: "Once it has a price" as the words of a waiting claim's row (the
+        board's B: "Fills · Once IX has a price"). He picked nothing else on that board.
+      - The three rulings above stand as he gave them. Building them waits: the plan
+        (`plan/claims-wait-at-regular-open`, the Orchestrator's, local) is not approved and
+        no worker starts on it. See "Getting the app onto the 23-hour window is the main
+        thing", under "The app follows the market's hours".
+      - The Planner's note, not his words: the same waiting is what his 2026-12-09 rule
+        needs at the Sunday evening opening, so the plan is kept for the switch and not
+        thrown away.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His
@@ -3018,6 +3121,9 @@ building anything, and don't reopen a rule without him.
       claim does not wait through the morning. It tries for today's price inside the 10
       minutes the league is held, then fills at the last known price (option B of the
       three shown to him). He was told this reading and can overrule it.
+      *(Replaced 2026-12-18 by his own words: the claim keeps waiting and fills the minute
+      a price appears. See "The same holds at the regular 9:30 open", above. Filling at the
+      last known price was never built.)*
     - **Ordering, and two claims on one sale: his answer the same day** (asked whether two
       of his claims may sell the same stock, a first choice and a fallback; his words in
       full: "Yeah, so if I have multiple claims going, I should get to reorder them to
