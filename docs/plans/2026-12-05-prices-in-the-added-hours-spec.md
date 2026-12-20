@@ -448,6 +448,15 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   scored, because the code cannot know which rule applies. The refusal must stay
   recoverable (the next run with a working read scores the matchup) and the run must end
   `failed` with a message that names the schedule read.
+- **Also before `price_ready`: the edge reads must fit one run** (found in review of the
+  week-edges pull request, 2026-12-20; relayed by the Orchestrator, not verified by the
+  Planner). An edge is read with one supplier request per stock, where the daily path
+  reads 100 stocks per request. A large first run could pass the plan's 200 requests a
+  minute or the job's 180-second limit. As built this is recoverable: a refused request
+  is a failed read for that stock, the league writes nothing, and a later firing heals
+  it. The condition on any fix: **a run that cannot finish must still leave less to do
+  for the next one.** A cap on requests per run, with nothing kept between runs, would
+  read the same first stocks every time and never reach the rest.
 
 ## 8. The rest
 
