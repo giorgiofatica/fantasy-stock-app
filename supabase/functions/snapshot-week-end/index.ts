@@ -332,6 +332,10 @@ Deno.serve(async (req) => {
     // Week-edge history reads (non-regular schedules only), shared by every league
     // this run: the leagues' edges are the same instants, so a symbol is read once.
     const edgeReads: EdgeReadCache = new Map();
+    // ONE clock for every league's edge read in this run: the read horizon (now - 20 min) is part of the
+    // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
+    // it two cutoffs in one run (Copilot, #760).
+    const edgeNow = new Date();
 
     // S8: target weeks come from each league's matchups and their CLOSE windows,
     // NOT from leagues.current_week. Read PER LEAGUE (S2, see readLeagueMatchupRows).
@@ -612,7 +616,7 @@ Deno.serve(async (req) => {
         const priced = await fetchWeekEdgePrices(weekEndEdgeRequest({
           symbols: allSymbols,
           window: windowPlan,
-          now: new Date(),
+          now: edgeNow,
         }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} close prices: ${describeWeekEdgePrices(priced)}`);

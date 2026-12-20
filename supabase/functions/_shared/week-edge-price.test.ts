@@ -512,3 +512,31 @@ Deno.test('reprice: edgeOpensOnly keeps edge bar opens only (never a previous cl
   const items = planRepriceRows([row('AAPL'), row('DEAD')], opens, 'edge_open_bar');
   assertEquals(items.map((i) => [i.symbol, i.action, i.new_price, i.source]), [['AAPL', 'reprice', 250.1, 'edge_open_bar'], ['DEAD', 'no_bar', null, null]]);
 });
+
+// ── one clock per run (Copilot, #760) ───────────────────────────────────────
+
+Deno.test('week start before the deadline: leagues read on ONE clock share the read; a clock per league reads the symbol again', async () => {
+  const now = OPEN.getTime() + 25 * MIN; // the search ends at now - 20 min, well before the 14:40Z deadline
+  const shared = fakeAlpaca({ nowMs: now });
+  const cache: EdgeReadCache = new Map();
+  await fetchWeekEdgePrices(startReq(['AAPL'], now), 'k', 's', shared.fetchFn, cache);
+  await fetchWeekEdgePrices(startReq(['AAPL'], now), 'k', 's', shared.fetchFn, cache);
+  assertEquals(historyCalls(shared.calls).length, 1, 'one run clock: one read for both leagues');
+  const drifting = fakeAlpaca({ nowMs: now + 5 });
+  const c2: EdgeReadCache = new Map();
+  await fetchWeekEdgePrices(startReq(['AAPL'], now), 'k', 's', drifting.fetchFn, c2);
+  await fetchWeekEdgePrices(startReq(['AAPL'], now + 5), 'k', 's', drifting.fetchFn, c2);
+  assertEquals(historyCalls(drifting.calls).length, 2, 'why the handlers must not take new Date() per league');
+});
+
+Deno.test('the handlers give every edge read the run\'s one clock, never a per-league new Date()', async () => {
+  for (const [fn, n] of [['snapshot-week-start', 2], ['snapshot-week-end', 1]] as const) {
+    const src = await Deno.readTextFile(new URL(`../${fn}/index.ts`, import.meta.url));
+    const calls = [...src.matchAll(/week(?:Start|End)EdgeRequest\(\{[\s\S]*?\}\)/g)].map((m) => m[0]);
+    assertEquals(calls.length, n, `${fn}: edge request call sites`);
+    for (const c of calls) {
+      assert(/now: edgeNow\b/.test(c), `${fn}: an edge request takes the run clock: ${c.slice(0, 80)}`);
+      assert(!c.includes('new Date()'), `${fn}: no per-league clock in an edge request`);
+    }
+  }
+});

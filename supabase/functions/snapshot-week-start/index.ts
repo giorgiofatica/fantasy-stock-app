@@ -336,6 +336,10 @@ async function handleReprice(
     : null;
   const opens = priced ? barOpensOnly(priced) : new Map<string, number>();
   const edgeReads: EdgeReadCache = new Map();
+  // ONE clock for every league's edge read in this run: the read horizon (now - 20 min) is part of the
+  // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
+  // it two cutoffs in one run (Copilot, #760).
+  const edgeNow = new Date();
   const priceErrors: string[] = [...(priced?.errors ?? [])];
 
   const items: Array<RepriceItem & { name: string; result?: string }> = [];
@@ -347,7 +351,7 @@ async function handleReprice(
       const weekSymbols = new Set<string>();
       for (const r of e.rows) if (r.entered_mid_week !== true) weekSymbols.add(String(r.symbol).toUpperCase());
       const edge = await fetchWeekEdgePrices(
-        { ...weekStartEdgeRequest({ symbols: weekSymbols, window: { open: e.open, openSessionDate: request.sessionDate }, sessions, now: new Date() }), prevClose: null },
+        { ...weekStartEdgeRequest({ symbols: weekSymbols, window: { open: e.open, openSessionDate: request.sessionDate }, sessions, now: edgeNow }), prevClose: null },
         alpacaKey, alpacaSecret, fetch, edgeReads,
       );
       priceErrors.push(...edge.errors);
@@ -531,6 +535,10 @@ Deno.serve(async (req) => {
     // Week-edge history reads (non-regular schedules only), shared by every league
     // this run: the leagues' edges are the same instants, so a symbol is read once.
     const edgeReads: EdgeReadCache = new Map();
+    // ONE clock for every league's edge read in this run: the read horizon (now - 20 min) is part of the
+    // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
+    // it two cutoffs in one run (Copilot, #760).
+    const edgeNow = new Date();
     // Set when a league is ABORTED this run — a missing price (per-league
     // all-or-nothing) or a failed read. Drives a single post-loop retry so the
     // gap self-heals, without throwing (which would abort the leagues that DID
@@ -864,7 +872,7 @@ Deno.serve(async (req) => {
           symbols: symbolsToPrice,
           window: windowPlan,
           sessions: marketCalendarSessions,
-          now: new Date(),
+          now: edgeNow,
         }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
