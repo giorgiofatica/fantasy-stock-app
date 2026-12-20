@@ -230,21 +230,22 @@ function install(world: World, seen: Seen[]): () => void {
           .map((w) => ({ symbol: w.symbol, name: `${w.symbol} Inc.`, category_ids: [], is_draftable: true, saved_at: '2026-11-23T00:00:00Z' })));
       }
       if (table === 'rpc/trading_window_status') {
+        // Every row names the schedule it used, `regular` (in force in prod today; the price state reads it).
         // The one window read (20261218000000). Never refreshed -> one 'unknown' row -> market: null
         // (deterministic), unless the world opens it: a window around the caller's p_now.
         const at = Date.parse(String(args.p_now));
         if (world.window === 'error') return json({ code: 'XX000', message: 'boom' }, 500);
         if (world.window === 'empty') return json([]);
         if (world.window === 'closed') {
-          return json([{ status: 'closed', reason: 'weekend', session_open_at: null, session_close_at: null, next_open_at: '2026-12-21T14:30:00+00:00', trading_day: null }]);
+          return json([{ status: 'closed', reason: 'weekend', session_open_at: null, session_close_at: null, next_open_at: '2026-12-21T14:30:00+00:00', trading_day: null, schedule: 'regular' }]);
         }
         if (!world.marketOpen) {
-          return json([{ status: 'unknown', reason: 'no_coverage', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null }]);
+          return json([{ status: 'unknown', reason: 'no_coverage', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: 'regular' }]);
         }
         return json([{
           status: 'open', reason: 'regular_session',
           session_open_at: new Date(at - 3_600_000).toISOString(), session_close_at: new Date(at + 3_600_000).toISOString(),
-          next_open_at: null, trading_day: etToday(),
+          next_open_at: null, trading_day: etToday(), schedule: 'regular',
         }]);
       }
       if (table === 'rpc/record_trade_atomic') {
