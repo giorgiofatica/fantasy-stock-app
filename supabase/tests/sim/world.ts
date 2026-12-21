@@ -76,8 +76,11 @@ export class World {
 
   static async create(opts: WorldOpts): Promise<World> {
     const w = new World(opts);
+    // The base database is built once per process and consumes randomness the first time: build it BEFORE
+    // seeding, so the first world of a process and every later one start from the same random stream.
+    const base = await baseDb();
+    w.db = new PGlite({ loadDataDir: base });
     seedRandom(opts.seed);
-    w.db = new PGlite({ loadDataDir: await baseDb() });
     await w.db.exec(`set timezone = 'UTC'`);
     // Postgres's random() (the draft's random order, among others) is seeded from the run's seed.
     await w.db.query(`select setseed($1)`, [((opts.seed % 1000) + 1) / 1001]);
