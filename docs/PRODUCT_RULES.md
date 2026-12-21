@@ -557,6 +557,13 @@ building anything, and don't reopen a rule without him.
       unrounded dollars, so two managers at the same cents were split by a hidden
       fraction of a cent, ahead of the percent tiebreak.
     - Weeks already scored are not scored again.
+    - **The same holds for the best-week and worst-week crests** (the Planner's reading,
+      the same day). The award already shares a crest between managers level on dollars
+      and percent; "level" there is read the same way, at the two decimals shown. Two
+      managers who both read +$100.00 and +1.76% for the league's best week both get it.
+      As built on 2026-12-21 the award compares the stored percent at full precision
+      (`20261216000003_crests_award.sql`), so one of them could be left out. A small
+      migration, not urgent, and not part of the scoring fix.
 - **A finished week that dollars did not decide says who won and why, winner first (A)**
   (2026-11-19, the Design Lead's board `#call-tiebreak-words`, branch
   `design/tiebreak-words-1119`, shown in the Planner's chat; typed there: "A"). The line
