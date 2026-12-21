@@ -43,6 +43,7 @@ import {
   searchEdgeBar,
   usesDailyBar,
   weekEndEdgeRequest,
+  weekStartEdgeDeadlineMs,
   weekStartEdgeRequest,
   type EdgeReadCache,
   type EdgeSearchPlan,
@@ -351,6 +352,32 @@ Deno.test('week start: the thin stock takes its first trade when it comes (the 9
   const b = await fetchWeekEdgePrices(startReq(['IX'], monday), 'k', 's', fakeAlpaca({ nowMs: monday }).fetchFn);
   assertEquals(b.prices.get('IX'), 32.55, 'the 9:30 bar\'s open (its close is 32.60)');
   assertEquals(b.sources.get('IX'), 'edge_open_bar');
+});
+
+Deno.test('the last Monday firing (snapshot-week-start-1505z, as scheduled in the migration) always reads the week start whole, winter and summer', async () => {
+  // A stock is `no_trade_yet` until the deadline has been READ (deadline + EDGE_READ_DELAY_MS). The 15:05Z
+  // firing is the last on Monday (and on Tuesday after a Monday holiday), so it must never be able to wait.
+  const sql = await Deno.readTextFile(new URL('../../migrations/20261231000000_price_cron_window_timing.sql', import.meta.url));
+  const m = /'snapshot-week-start-1505z',\s*'(\d+) (\d+) \* \* ([\d,]+)'/.exec(sql);
+  assert(m, 'the 1505z job and its schedule are in the migration');
+  const [minute, hour] = [Number(m[1]), Number(m[2])];
+  assertEquals(m[3], '1,2');
+  const sessions = weekdays('2026-01-01', '2028-12-31');
+  let checked = 0;
+  for (const s of sessions) {
+    const day = new Date(`${s.sessionDate}T00:00:00Z`).getUTCDay();
+    if (day !== 1 && day !== 2) continue;
+    const firing = Date.parse(`${s.sessionDate}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00Z`);
+    const deadline = weekStartEdgeDeadlineMs({ open: new Date(firing - 18 * 3_600_000), openSessionDate: s.sessionDate }, sessions);
+    assert(firing >= deadline + EDGE_READ_DELAY_MS, `${s.sessionDate}: the ${m[2]}:${m[1].padStart(2, "0")}Z firing is before ${iso(deadline + EDGE_READ_DELAY_MS)}`);
+    checked++;
+  }
+  assert(checked > 300, 'two years of Mondays and Tuesdays, both sides of every clock change');
+  // And through the read itself, in winter (the tighter season: the regular open is 14:30Z, not 13:30Z).
+  const now = Date.parse('2026-12-14T15:05:00Z');
+  const p = await fetchWeekEdgePrices(startReq(['DEAD', 'IX'], now), 'k', 's', fakeAlpaca({ nowMs: now }).fetchFn, undefined, SINGLE);
+  assertEquals([...p.unpriced.values()].filter((r) => r === 'no_trade_yet'), [], 'nothing can be waiting at 15:05Z');
+  assertEquals(p.sources.get('DEAD'), 'prev_close');
 });
 
 Deno.test('week start: no trade at all by the deadline falls to the EXISTING previous-close step (the daily close before the open session)', async () => {
