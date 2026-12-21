@@ -52,7 +52,11 @@ One program, the simulator, made of six parts. All of it is test code under
 3. **The scheduler.** It reads the jobs the migrations leave scheduled (the `cron.job`
    table) and fires each handler when its real schedule says so on the simulator's clock.
    Job timing is therefore under test, not assumed. The "week scored a week late in
-   winter" finding of 2026-12-18 is the kind of bug this catches.
+   winter" finding of 2026-12-18 is the kind of bug this catches. The real scheduler does
+   not exist in the throwaway database; the test stand-in for it keeps the same table. The
+   simulator reads that table as the migrations and the running code leave it, and calls
+   the handlers itself. It reads the table, not the migration files, because one-time
+   retry jobs are scheduled while the code runs and appear nowhere else.
 4. **The price world.** A stand-in for the price supplier. For each run it invents every
    stock's trades and quotes minute by minute from the run's seed number, and answers
    every request the handlers make from that one invented history. It can also misbehave
@@ -261,8 +265,22 @@ Each stage is one pull request, test code only, unless stage 1's first task says
 1. **The world, the doors, one week, and the schedule.** First task, before anything else: prove one
    clock for the handlers and the SQL. The handlers read the time 86 times
    (`new Date()` 54 times in 20 files, `Date.now()` 32 times in 11), and `virtual_clock.ts` moves only
-   `Date.now()`. If a handler cannot follow the clock without a change, that change is its
-   own small pull request with today's behaviour proven unchanged. Then: requests as a
+   `Date.now()`. This task is a short trial that **ends in a written finding** before
+   anything is built on it: how the handlers' time is moved, how the SQL's time is moved,
+   and any path that follows neither. Three points from the Orchestrator's review
+   (2026-12-21):
+   - Aim for no change to any function. Move the whole `Date` object in the test (the
+     standard library's fake time does), not only `Date.now()`. A change to shared
+     function code means deploying every function that imports it.
+   - The SQL half is the one to prove. `virtual_clock.ts` records that the database's
+     `now()` followed a replaced `Date.now()` when checked on 2026-11-24; the trial
+     confirms that still holds with the whole `Date` moved, and for `current_date` and
+     `clock_timestamp()`.
+   - If a function change turns out to be unavoidable, it is its own small pull request,
+     with today's behaviour proven unchanged and its list of functions to deploy written
+     into this plan first.
+
+   Then: requests as a
    signed-in manager, the scheduler, the price world, and one league through a draft and
    one scored week with five rules checked and a first report; and the pull-request set
    and the nightly run switched on with that one league.
