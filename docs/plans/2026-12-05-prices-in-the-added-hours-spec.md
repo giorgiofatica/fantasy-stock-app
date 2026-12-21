@@ -457,6 +457,20 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   it. The condition on any fix: **a run that cannot finish must still leave less to do
   for the next one.** A cap on requests per run, with nothing kept between runs, would
   read the same first stocks every time and never reach the rest.
+  **Built 2026-12-21 (the Orchestrator's account; not verified by the Planner):** one
+  request reads many stocks' one-minute bars for the 60 minutes at the edge; a single
+  read is kept only for a stock with no bar there; a cap of 120 requests a run is checked
+  between leagues, so a league that starts always finishes and the next firing skips it.
+  The Planner's conditions on it:
+  - A stock gets the same price whether the many-stock read or the single read priced
+    it. Otherwise a week's score depends on which path ran.
+  - A run stops starting leagues before the platform would cut it off, so it always
+    writes its own ending status.
+  - A run says when it stopped at the cap and when it distrusted a many-stock reply.
+  - **Known limit, to settle before there are many leagues:** a league left unread at
+    the week's end is scored late. The run's report names how many were left.
+  - The real shape of the many-stock reply is unmeasured; one line in a measuring run
+    before `price_ready` checks it.
 
 ## 8. The rest
 
