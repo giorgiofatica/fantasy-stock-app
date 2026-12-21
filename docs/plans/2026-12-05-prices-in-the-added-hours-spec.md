@@ -457,6 +457,69 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   it. The condition on any fix: **a run that cannot finish must still leave less to do
   for the next one.** A cap on requests per run, with nothing kept between runs, would
   read the same first stocks every time and never reach the rest.
+  **Built 2026-12-21 (the Orchestrator's account; not verified by the Planner):** one
+  request reads many stocks' one-minute bars for the 60 minutes at the edge; a single
+  read is kept only for a stock with no bar there; a cap of 120 requests a run is checked
+  between leagues, so a league that starts always finishes and the next firing skips it.
+  The Planner's conditions on it:
+  - A stock gets the same price whether the many-stock read or the single read priced
+    it. Otherwise a week's score depends on which path ran.
+  - A run stops starting leagues before the platform would cut it off, so it always
+    writes its own ending status.
+  - A run says when it stopped at the cap and when it distrusted a many-stock reply.
+  - **Known limit, to settle before there are many leagues:** a league left unread at
+    the week's end is scored late. The run's report names how many were left.
+    **How late, as rebuilt 2026-12-21 (the Orchestrator's account):** the same night. A
+    run that stops at the cap ends `retrying` and fires again 5 minutes later, up to
+    three attempts, and the scoring job at :25 of that hour scores what those close. The
+    cap is reached past about 120 leagues a firing when holdings trade every minute,
+    about 40 when each league holds two quiet stocks, about 11 with ten. Each firing
+    starts at a different league, so one league that always fails cannot hold back the
+    rest. Both paths read one-minute bars, so the two prices cannot differ.
+  - The real shape of the many-stock reply is unmeasured; one line in a measuring run
+    before `price_ready` checks it.
+- **Also before `price_ready`: a stock that has not traded yet holds back only its own
+  manager, and waiting is not failing** (found by the league simulator, 2026-12-21; the
+  run is the Orchestrator's account, the code was read by the Planner on main `030db5fe`;
+  the readings are the Planner's, none is a question for him). As built, one holding with
+  no trade yet stops every row for its league (`buildPricedRows` is all-or-nothing over
+  every manager being written), the run asks for two retries five minutes apart, and the
+  third attempt ends `failed` with a server error. The run after Monday's 9:30 open
+  writes the league and the week scores correctly, so no score is wrong. Two things are
+  wrong, and both change:
+  - **Each manager is written on their own.** A manager whose every holding has its
+    week-start price is written in that run. A manager with a holding still waiting gets
+    no rows at all and is written whole by a later run. A manager is still either fully
+    written or not written, so the gates stay as they are: a league is complete when
+    every manager who held something at the open has rows, a heal writes only the
+    managers without rows, and the scorer still refuses a manager with none.
+    **Not chosen: writing each holding as its price arrives.** That leaves a manager
+    with some rows and not others, which the scorer would read as the whole portfolio
+    (the mid-week purchases defect in the repo notes).
+  - **A run that is only waiting ends as a finished run that says what waits.** Before
+    the deadline (the regular open plus 10 minutes) a stock with no trade has no
+    week-start price by the rule above, so nothing was missed. Such a run asks for no
+    retry, does not end `failed` and does not answer with a server error. Its status
+    message names how many managers and leagues wait, and until when. `retrying` is not
+    used for it: that status means a retry is scheduled (`_shared/job-status.ts`). A
+    failed read is not waiting (`edge_fetch_failed` against `no_trade_yet`): it keeps
+    today's retries and today's `failed`. After the deadline nothing can be waiting, so a
+    league still incomplete then fails as now.
+  - Conditions. The later run prices a waiting holding from its first trade in history,
+    never from the price at the time of that run. A heal never rebuilds a manager who
+    already has rows. The marker that a league's baseline is complete is set only when
+    every holder is written. Before relying on per-manager writes, the worker greps for
+    every read of `week_snapshots` that asks "does this league have a row" (the app's
+    live matchup card and `get_home_league` included). Each half has a planted break a
+    test catches: the league-wide hold put back, and waiting reported as `failed`.
+  - **Not settled here.** What the live matchup card shows on Sunday night for a manager
+    whose rows are still waiting (the Orchestrator's reading of the app code is a flat
+    week; not checked on a phone). And how many stocks wait on a real Sunday night is
+    unmeasured: the night's bars are read from `sip` by default
+    (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
+    8:00 PM and 4:00 AM is section 9, item 4. If it has none, every manager waits until
+    the 4:00 AM bars whatever this rule says. The simulator's 6 to 8 of 12 holdings come
+    from its invented prices.
 
 ## 8. The rest
 
