@@ -765,6 +765,74 @@ building anything, and don't reopen a rule without him.
     - It reaches the Stocks list he approved the same day: a row may not show the stored
       price, which can be up to about two trading days old. The plan is revised so rows show
       a current price or the list waits for the feed (see the plan).
+    - **Said again, a month later: "that should not happen"** (2026-12-18, typed in the
+      Planner's chat, after he approved building the price work). Asked "when someone taps
+      Buy, or a claim runs, and the app has no current price for that stock at that moment,
+      what should happen?", his words: "I mean, that should not happen. Like, no one should
+      go to get a stock and there not be a price. How? Like, we need to build out to where
+      that doesn't happen. If I go on any other app related to this stuff and I look up a
+      stock, the price is going to be there. If I go online and look up the stock, the
+      price is going to be there."
+      - So the case gets no behaviour of its own to design. It is to be built out of
+        existence, as the rule above already says.
+      - The Planner's reading, told to him the same day. The price work he approved that
+        day does not do this: on the present price plan it makes every stock show its
+        latest real price with its time, and it stops a buy at a price that is not
+        current, which is the "no live price" case he is ruling out. It is the safety net
+        he was told of on 2026-12-03 ("No fresh price, no trade" stays as a safety net
+        under any feed). What removes the case is the kind of feed he picked just below
+        (a calculated price for every stock), and that waits on his word to send the
+        enquiry.
+      - Measured the same day, inside the regular hours: IX traded on every exchange from
+        9:30:01 AM Eastern while the one exchange the app reads had no trade until
+        9:43:31 (the price spec, section 2). So the gap is not only a night-time one.
+      - **No enquiry for now** (the same day, his next message, after the Planner offered
+        to write the enquiry for him to send): "So, is there no way for us to, when a stock
+        price is missing, like how does if I Google it, how does that appear? If I go online
+        and just look it up, right? Is there no way to connect to Yahoo Finance or somehow
+        leverage Google to figure this out without I don't want to do this inquiry stuff
+        right now."
+        - So the enquiry stays unsent, as on 2026-11-19, and nobody contacts a supplier.
+        - Answered to him the same day: Yahoo and Google offer an app no way to take their
+          prices, and their terms do not allow it; what they show is licensed from the
+          same kind of supplier. What the app can use with no enquiry is the all-exchange
+          data it already receives 15 minutes late (measured that day; the price spec,
+          section 2).
+      - **Settled the same day: a stock without a price says it can't be traded right
+        now, and that is all** (his next message, typed in the Planner's chat, after the
+        Planner proposed a buy that goes through at once and is priced 15 minutes later):
+        "I think overall though, like this idea of, oh, what happens if a price isn't
+        showing? Throughout all the testing of this app, and I've never ran into that
+        problem. I understand we're trying to cover some edge cases, but I don't think we
+        need to be spending so much time deliberating on something like this. If someone
+        wants to look up a stock and we just don't have a price for it, it should simply
+        say that like, it can't be bought or sold right now. It's like awaiting a price or
+        something like that. Just give them a little thing that says it's unavailable.
+        Don't let them try to do it if we don't have the actual price."
+        - This is the state he picked on 2026-12-05 and that build 18 holds: the stock
+          shows its last trade and its time, "Buying waits for a live price.", and a tap
+          that reaches the server reads "{SYMBOL} has no live price right now." Buying and
+          selling are both stopped. His "or something like that" is read as leaving those
+          approved words in place; no new words are written.
+        - Not taken: the Planner's buy priced 15 minutes later. No plan is written for it.
+        - How to work, from the same words: no more deliberating on this case, and no
+          further questions to him about it. The price work is built as approved.
+        - **A lookup makes the app go and fetch that stock's price; and "try again"**
+          (his next message): "There should maybe be like a try again later message as
+          well. But one thing we should have is that if someone goes to search for
+          something and it's not there, that should flag to our app to then go and try to
+          retrieve that price, right? So like, let's say there's 100 stocks that we don't
+          have a price for. Someone goes and looks for one of them. We should make a
+          concerted effort to find that price."
+          - Both exist, read in the code on `main` @ `3c2421d6`, not tested by the
+            Planner. Opening a stock asks the supplier for that one stock at that moment
+            (`quote/index.ts`, `fetchFillPrice`), and a search prices its results by a
+            request made then (`symbols-search/index.ts`); neither shows a stored price.
+            The refusals carry a Try again button and the words "We can't price
+            {SYMBOL} right now. Try again shortly." (`moneyCopy.ts`, `refusals.ts`).
+          - What the price work adds to "a concerted effort": the lookup tries every
+            source the app can read, in order, before it calls a stock waiting (the price
+            spec, section 4). Today it asks one exchange's data only.
   - **The kind of price feed: a calculated price for every stock (A)** (2026-11-18; a
     three-way comparison in the Planner's chat, from
     `docs/research/2026-11-18-full-market-feed-options.md`). Shown A (a price worked out each
@@ -2494,6 +2562,36 @@ building anything, and don't reopen a rule without him.
       a drawing.
     - Still his: the day of the switch, and whether the hours with no live price on the
       present plan are acceptable for it.
+  - **The price work is approved to build** (2026-12-18, about 4:07 PM Pacific; typed in
+    the Orchestrator's chat; read by the Planner in that chat's transcript). Asked "Should
+    I start building the price work now, so the app can switch to the real market hours as
+    soon as it's done?", his words: "yes, start building the price work".
+    - What led to it, his words a minute before: "Okay, so then what are we doing here?
+      Clearly, I need you to lay out what exactly we're checking right now, instead of just
+      getting our app aligned with the actual market hours. Because all this like pre-post
+      market checking doesn't make sense if we're using incorrect out-of-date hours."
+    - Told to him with the question (the Orchestrator's words, in short): the switch is
+      one command and needs no new build; what holds it is the price, because today's buy
+      has no age limit and is safe only while the app is closed in those hours; the price
+      work makes a buy fill only at a current price, and a stock without one shows "no
+      live price right now" (his 2026-12-05 pick); the measuring runs tune the work's
+      numbers and do not hold the build; the other way is the paid full-market feed,
+      "your call whenever you want it".
+    - Approved by these words: building the server work of the price spec
+      (`plans/2026-12-05-prices-in-the-added-hours-spec.md`). The spec's two numbers (a
+      quote no older than 60 seconds, its two sides no more than 1% apart) and the source
+      of the official close start as the Planner's proposals and are set by the runs.
+    - Not approved by these words: making the switch, the statement that marks the longer
+      hours as ready for it, any supplier, any payment.
+    - **A discussion he asked for is still owed, and the claims part waits for it** (the
+      same day, earlier, typed in the Planner's chat): "conversation about when things
+      should fail is a little irrelevant, seeing as though a lot of stocks are going to be
+      trading on a 23-hour window. So I need you to familiarize yourself with the changes
+      to the expanded trading hours, and then we can have a discussion about when things
+      should fail and when not, because most of this I think is just not applicable to
+      reality." The Planner read up and answered the same day; the discussion itself has
+      not been had. Until it is, what a claim does at an opening with no live price is
+      built from his 2026-12-09 rule and nothing newer.
   - Plan: [`plans/2026-12-02-follow-the-markets-hours.md`](plans/2026-12-02-follow-the-markets-hours.md)
     (server work approved to build, 2026-12-02; price source picked, 2026-12-03).
 - **Trading window** (2026-10-08): the market-hours rule stays. Giorgio considered a
