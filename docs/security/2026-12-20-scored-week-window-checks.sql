@@ -22,17 +22,20 @@ SELECT proname, proacl, prosecdef, proconfig
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public' AND proname = 'trading_calendar_windows';
 
--- 2. The three new cron jobs. Expected: three rows, active = true, schedules
+-- 2. The window cron jobs. Expected: four rows, active = true, schedules
 --      process-weekly-matchups-window   45 0,1 * * 6
 --      snapshot-week-end-window         25 0,1 * * 6
+--      snapshot-week-start-1505z        5 15 * * 1,2
 --      snapshot-week-start-window       25 1,2 * * 1,2
---    (moved 20 minutes later by 20261231000000_price_cron_window_timing.sql; before it they were
---     25 0,1 * * 6, 5 0,1 * * 6 and 5 1,2 * * 1,2)
+--    (the three -window jobs moved 20 minutes later by 20261231000000_price_cron_window_timing.sql,
+--     which also added snapshot-week-start-1505z; before it they were 25 0,1 * * 6, 5 0,1 * * 6 and
+--     5 1,2 * * 1,2)
 --    each command a net.http_post to its function with the apikey read from
 --    vault.decrypted_secrets and timeout_milliseconds := 180000.
 SELECT jobname, schedule, active, command
   FROM cron.job
- WHERE jobname IN ('snapshot-week-start-window', 'snapshot-week-end-window', 'process-weekly-matchups-window')
+ WHERE jobname IN ('snapshot-week-start-window', 'snapshot-week-end-window', 'process-weekly-matchups-window',
+                   'snapshot-week-start-1505z')
  ORDER BY jobname;
 
 -- 3. EFFECT TEST. Expected: an ERROR whose message begins
@@ -43,7 +46,7 @@ SELECT jobname, schedule, active, command
 --      C  the schedule in force is `regular`
 --      D  under regular, every covered day's window = its own open_et .. close_et (ET)
 --      E  no covered day has a null window; one row per market_calendar day
---      F  the three window firings: live, active, on schedule, timeout, vault apikey, no key literal
+--      F  the four window firings (three moved + 15:05Z): live, active, on schedule, timeout, vault apikey, no key literal
 --      G  today's six weekly jobs are untouched (same schedules, still active)
 --      H  every row names the schedule in force (`regular`), read in the same statement
 do $effect$
@@ -111,15 +114,16 @@ begin
     join (values
       ('snapshot-week-start-window', '25 1,2 * * 1,2', '/functions/v1/snapshot-week-start'''),
       ('snapshot-week-end-window', '25 0,1 * * 6', '/functions/v1/snapshot-week-end'''),
-      ('process-weekly-matchups-window', '45 0,1 * * 6', '/functions/v1/process-week-results''')
+      ('process-weekly-matchups-window', '45 0,1 * * 6', '/functions/v1/process-week-results'''),
+      ('snapshot-week-start-1505z', '5 15 * * 1,2', '/functions/v1/snapshot-week-start''')
     ) as e(jobname, schedule, url) on e.jobname = j.jobname
    where j.schedule = e.schedule and j.active
      and position(e.url in j.command) > 0
      and j.command like '%timeout_milliseconds := 180000%'
      and j.command like '%vault.decrypted_secrets%'
      and j.command not like '%eyJ%' and j.command not like '%sb_secret_%' and j.command not like '%Bearer%';
-  pass := n = 3;
-  out := out || E'\n  F  window firings (3): ' || case when pass then 'PASS' else 'FAIL (' || n || ' of 3)' end;
+  pass := n = 4;
+  out := out || E'\n  F  window firings (4): ' || case when pass then 'PASS' else 'FAIL (' || n || ' of 4)' end;
   ok_all := ok_all and pass;
 
   -- G. Today's weekly jobs, untouched.

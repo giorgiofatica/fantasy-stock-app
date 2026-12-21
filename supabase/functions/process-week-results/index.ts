@@ -1324,7 +1324,7 @@ Deno.serve(async (req) => {
           waiver_reset: 'failed',
           ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
           ...scheduleBody,
-        }, fallbacksRefusedScheduleUnread > 0 ? 503 : 200),
+        }, fallbacksRefusedScheduleUnread > 0 || tradingCalendar.error ? 503 : 200),
       };
     }
 
@@ -1359,6 +1359,8 @@ Deno.serve(async (req) => {
     // the message) and the next firing retries. Even when every pending week was scored
     // because it was certainly over, a failed calendar read still fails the run, so the
     // calendar problem is visible rather than hidden behind a clean success (review of #681).
+    // A failed calendar read is also a failed SCHEDULE read (the schedule in force comes from the same
+    // rpc), so it answers 503 even when no snapshot-less manager was refused (Copilot, #762).
     if (weeksCloseUnknown > 0 || tradingCalendar.error) {
       return {
         outcome: {
@@ -1372,8 +1374,8 @@ Deno.serve(async (req) => {
           results,
           skipped,
           skipped_count: skipped.length,
-          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
-        }),
+          ...(tradingCalendar.error ? { trading_calendar: 'failed', schedule_read: 'failed' } : {}),
+        }, tradingCalendar.error ? 503 : 200),
       };
     }
 

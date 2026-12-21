@@ -64,8 +64,10 @@ interface Req { method: string; url: URL; body: Json; accept: string }
 
 /** How far back the scored week ends (see matchupRow). One test sets 0 to reach the week-closed guard. */
 let weekAgoMs = 14 * 24 * HOUR;
-/** null: the fake answers the trading-calendar rpc with null (a failed read). Else the rows it serves. */
-let calendarRows: Json[] | null = null;
+/** null: the fake answers the trading-calendar rpc with null (a failed read). Else the rows it serves.
+ *  Default: a readable calendar. A failed read answers 503 (#762), so only the tests about a failed
+ *  read set null. */
+let calendarRows: Json[] | null = [];
 
 /** A readable `regular` calendar around now: every weekday, 09:30..16:00 New York time. */
 function regularCalendarRows(): { rows: Json[]; from: string; through: string } {
@@ -332,21 +334,33 @@ Deno.test('the real handler never scores a week whose close it cannot read and t
   // week_start three days AHEAD (so its Saturday is ahead too, whatever day the test runs); this fake
   // serves no trading calendar (the rpc answers null), so the cut cannot be read.
   weekAgoMs = -7 * 24 * HOUR;
+  calendarRows = null;
   try {
     const { patches, status, body } = await score({ team2: B, a: UP_10, b: UP_HALF });
-    assertEquals(status, 200, JSON.stringify(body));
+    // a failed calendar read is a failed schedule read: 503 (#762)
+    assertEquals(status, 503, JSON.stringify(body));
     assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 0, 'scored before the close');
     assertEquals(body.processed, 0);
     assertEquals((body.skipped ?? []).map((x: Json) => [x.league_id, x.week_number, x.reason]), [[LEAGUE, 2, 'week_window_unknown']]);
   } finally {
     weekAgoMs = 14 * 24 * HOUR;
+    calendarRows = [];
   }
 });
 
 Deno.test('a FAILED trading-calendar read fails the run even when every week was scored as certainly over (review of #681)', async () => {
-  // The default fake: the calendar rpc answers null (a failed read); the week ended two weeks ago.
-  const { patches, status, body, statusWrites } = await score({ team2: B, a: UP_10, b: UP_HALF });
-  assertEquals(status, 200, JSON.stringify(body));
+  // The calendar rpc answers null (a failed read); the week ended two weeks ago.
+  calendarRows = null;
+  let r;
+  try {
+    r = await score({ team2: B, a: UP_10, b: UP_HALF });
+  } finally {
+    calendarRows = [];
+  }
+  const { patches, status, body, statusWrites } = r;
+  // The run fails loudly: 503, not a 200 beside a 'failed' status row (Copilot, #762).
+  assertEquals(status, 503, JSON.stringify(body));
+  assertEquals(body.schedule_read, 'failed');
   assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 1, 'the certainly-over week IS scored');
   assertEquals(body.processed, 1);
   const last = statusWrites.at(-1);
@@ -368,7 +382,7 @@ Deno.test('the same run with a readable calendar ends success (the failure above
     assert(!String(last?.error_message).includes('calendar'), String(last?.error_message));
     assertEquals(body.trading_calendar, undefined);
   } finally {
-    calendarRows = null;
+    calendarRows = [];
   }
 });
 

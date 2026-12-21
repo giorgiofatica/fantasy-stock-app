@@ -200,6 +200,9 @@ Deno.test({
         ['a window job missing', `select cron.unschedule('snapshot-week-start-window')`, 'is live 0 times'],
         ['the new name already taken', `select cron.schedule('snapshot-week-start-1505z', '0 0 * * *', 'select 1')`, 'already scheduled'],
         ['a window job without its timeout', `update cron.job set command = replace(command, 'timeout_milliseconds := 180000', '') where jobname = 'snapshot-week-end-window'`, 'not live as 20261220000001 left it'],
+        // Drift that keeps the timeout: another URL, then another body. Refused, never copied forward (#762).
+        ['a window job posting to another URL', `update cron.job set command = replace(command, '/functions/v1/snapshot-week-end', '/functions/v1/snapshot-week-start') where jobname = 'snapshot-week-end-window'`, 'command differs'],
+        ['a window job with another body', `update cron.job set command = replace(command, '''{}''::jsonb', '''{"mode":"x"}''::jsonb') where jobname = 'process-weekly-matchups-window'`, 'command differs'],
       ];
       for (const [label, mutate, message] of cases) {
         await db.exec('begin');

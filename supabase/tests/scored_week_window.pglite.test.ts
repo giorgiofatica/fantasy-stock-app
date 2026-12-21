@@ -661,6 +661,7 @@ Deno.test({
       assertEquals(cronRows.map((r: Row) => [r.jobname, r.schedule, r.active]), [
         ['process-weekly-matchups-window', '45 0,1 * * 6', true],
         ['snapshot-week-end-window', '25 0,1 * * 6', true],
+        ['snapshot-week-start-1505z', '5 15 * * 1,2', true],
         ['snapshot-week-start-window', '25 1,2 * * 1,2', true],
       ]);
       const effect = sql.slice(doAt).trim();

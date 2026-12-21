@@ -67,7 +67,8 @@
 --   firing is attempt 1; the functions' own retry chain continues from it).
 --
 -- ONE STATEMENT: a single DO block, so it applies whole or not at all however the CLI splits the file.
---   PRE-FLIGHT aborts, changing nothing, unless each of the three window jobs is live exactly once, ACTIVE
+--   PRE-FLIGHT aborts, changing nothing, unless each of the three window jobs is live exactly once, carries
+--   exactly the command 20261220000001 scheduled (whitespace aside), is ACTIVE
 --   (a paused job is never silently re-enabled), on its 20261220000001 schedule, with the timeout; and the
 --   new name is not yet scheduled. POST-CHECKS: (1) the four jobs live once each, active, on the new
 --   schedules, with the timeout; (2) the three moved commands unchanged; (3) every other cron.job row
@@ -113,6 +114,25 @@ BEGIN
        AND command LIKE '%timeout_milliseconds := 180000%';
     IF n <> 1 THEN
       RAISE EXCEPTION 'pre-flight: cron job % is not live as 20261220000001 left it (schedule %, active, timeout). Aborting before changing anything.', r.jobname, r.schedule;
+    END IF;
+  END LOOP;
+
+  -- PRE-FLIGHT 1b: each window job's live command is exactly the one 20261220000001 scheduled, compared
+  -- by fingerprint (md5 of the command with whitespace runs collapsed and the ends trimmed). A job whose
+  -- URL, body or header drifted while keeping its timeout is refused here, never copied forward by the
+  -- reschedule below (Copilot, #762). The fingerprints are of 20261220000001's own commands, replayed
+  -- over the chain (supabase/tests/price_cron_timing.pglite.test.ts runs this file on that chain).
+  FOR r IN SELECT * FROM (VALUES
+      ('snapshot-week-start-window', '710285c5eceef018bd85dcc8c6034af8'),
+      ('snapshot-week-end-window', 'd17fa3476ba8e905c7ea6fef4f2cb7c6'),
+      ('process-weekly-matchups-window', '830b5c2823f7c3ccb393fc224295e631')
+  ) AS t(jobname, fingerprint)
+  LOOP
+    SELECT count(*) INTO n FROM cron.job
+     WHERE jobname = r.jobname
+       AND md5(btrim(regexp_replace(command, '\s+', ' ', 'g'))) = r.fingerprint;
+    IF n <> 1 THEN
+      RAISE EXCEPTION 'pre-flight: cron job %''s command differs from the one 20261220000001 scheduled. Aborting before changing anything.', r.jobname;
     END IF;
   END LOOP;
 
