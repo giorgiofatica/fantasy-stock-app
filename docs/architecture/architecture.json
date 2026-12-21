@@ -2,13 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d7baea558922b4d885071f042e5ab8cc307b424e",
-    "commitShort": "d7baea55",
+    "commit": "a0dda8b3969d5803e2243cc6a40f1a9b9a276d6a",
+    "commitShort": "a0dda8b3",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/price-cron",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-21T18:30:10Z",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.ts"
+      }
+    ],
+    "timestamp": "2026-12-21T18:43:26Z",
     "sourceHash": "sha256:6ffad12efd685301b830e29f191e638f61c8be8933dfce4544c0c2e32435aadc",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -16,7 +29,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 84.7,
+    "ageHours": 84.9,
     "ageDays": 3.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -1328,7 +1341,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1404
+        "lines": 1410
       },
       "db": null,
       "declared": null,

@@ -86,6 +86,17 @@ export function scoredMessage(
  * fallback is allowed, so those managers are refused, never scored; the run is
  * 'failed' and the next run with a working read scores them. Empty when none.
  */
+/**
+ * The schedule could not be read (the calendar read failed, or it named no schedule in force) but no
+ * snapshot-less manager was refused for it, so scheduleReadSuffix says nothing. The run still fails:
+ * an unreadable schedule is never a clean success (review of #762). A failed calendar read is already
+ * named by scoredMessage; this names a calendar that was read but carried no schedule.
+ */
+export function scheduleMissingSuffix(scheduleMissing: boolean, readFailed: boolean, refusedManagers: number): string {
+  if (!scheduleMissing || readFailed || refusedManagers > 0) return '';
+  return '; schedule read FAILED (public.trading_calendar_windows: no schedule in force)';
+}
+
 export function scheduleReadSuffix(refusedManagers: number, readFailed: boolean): string {
   if (refusedManagers <= 0) return '';
   const why = readFailed ? 'the read failed' : 'no schedule in force';

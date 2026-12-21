@@ -37,7 +37,7 @@ import {
   type UserScore,
 } from './user-score.ts';
 import { SKIP_SYMBOL } from '../_shared/draft-validation.ts';
-import { noPendingMessage, scheduleReadSuffix, scoredMessage } from './job-status.ts';
+import { noPendingMessage, scheduleMissingSuffix, scheduleReadSuffix, scoredMessage } from './job-status.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 import { completeLeagueSeason, healUncompletedSeasons } from './season-completion.ts';
@@ -1303,8 +1303,13 @@ Deno.serve(async (req) => {
     // produced. A failure turns the run 'failed' (with the scored count kept in the
     // message) and the next run retries it.
     const waiver = waiverResetNote(await resetDueWaiverOrders(supabase));
-    const scheduleNote = scheduleReadSuffix(fallbacksRefusedScheduleUnread, tradingCalendar.error != null);
-    const scheduleBody = fallbacksRefusedScheduleUnread > 0
+    // The schedule is unreadable when the calendar read failed OR the read named no schedule in force
+    // (scheduleInForce null either way). Every path below fails the run, answers 503 and carries
+    // schedule_read: 'failed' then, whether or not a snapshot-less manager was refused (review of #762).
+    const scheduleReadFailed = scheduleInForce === null;
+    const scheduleNote = scheduleReadSuffix(fallbacksRefusedScheduleUnread, tradingCalendar.error != null) +
+      scheduleMissingSuffix(scheduleReadFailed, tradingCalendar.error != null, fallbacksRefusedScheduleUnread);
+    const scheduleBody = scheduleReadFailed
       ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
       : {};
     if (waiver.failed) {
@@ -1324,7 +1329,7 @@ Deno.serve(async (req) => {
           waiver_reset: 'failed',
           ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
           ...scheduleBody,
-        }, fallbacksRefusedScheduleUnread > 0 || tradingCalendar.error ? 503 : 200),
+        }, scheduleReadFailed ? 503 : 200),
       };
     }
 
@@ -1361,11 +1366,11 @@ Deno.serve(async (req) => {
     // calendar problem is visible rather than hidden behind a clean success (review of #681).
     // A failed calendar read is also a failed SCHEDULE read (the schedule in force comes from the same
     // rpc), so it answers 503 even when no snapshot-less manager was refused (Copilot, #762).
-    if (weeksCloseUnknown > 0 || tradingCalendar.error) {
+    if (weeksCloseUnknown > 0 || scheduleReadFailed) {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
           work: processedCount,
         },
         response: json({
@@ -1374,8 +1379,9 @@ Deno.serve(async (req) => {
           results,
           skipped,
           skipped_count: skipped.length,
-          ...(tradingCalendar.error ? { trading_calendar: 'failed', schedule_read: 'failed' } : {}),
-        }, tradingCalendar.error ? 503 : 200),
+          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
+          ...scheduleBody,
+        }, scheduleReadFailed ? 503 : 200),
       };
     }
 

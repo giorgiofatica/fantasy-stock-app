@@ -376,9 +376,11 @@ for (const [label, failLeague, expected] of [
       return undefined;
     };
     const res = await run(fake, () => call(h));
-    assertEquals(res.status, 200);
+    // The fake's empty calendar names no schedule in force: an unreadable schedule answers 503 (#762).
+    assertEquals(res.status, 503);
     assertEquals(leaguePatches, [], 'nothing advanced');
     const body = await res.json();
+    assertEquals(body.schedule_read, 'failed');
     const reasons = body.skipped.map((s: { reason: string }) => s.reason);
     // Exactly the path intended: the matchup refused, then the advance refused.
     assertEquals(reasons, ['unscoreable_participant_no_close_price', expected]);
