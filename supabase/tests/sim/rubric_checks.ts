@@ -40,8 +40,16 @@ export class Rubric {
   notes: string[] = [];
   examined(rule: string, n = 1) { this.counts.set(rule, (this.counts.get(rule) ?? 0) + n); }
   fail(v: Violation) { this.violations.push(v); }
+  /** Status rows already reported as stuck (job_name + run_date): every later job run sees the same row, report it once. */
+  stuck = new Set<string>();
+  /** W4: signed gap (stored gain minus the separate calculation) for every manager-week. */
+  w4Gaps: number[] = [];
+  /** The same gap with the calculation rounded to cents first (the stored column is numeric(12,2)). */
+  w4CentGaps: number[] = [];
 }
 
+/** W4 tolerance in dollars (the report's largest-gap line is the evidence for it). */
+export const W4_TOLERANCE = 0.05;
 const num = (v: unknown) => Number(v);
 const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) <= tol;
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
@@ -57,9 +65,12 @@ export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string
     `select job_name, run_date::text, status, updated_at, error_message from cron_job_status where status = 'running'`)).rows;
   r.examined('J1');
   for (const row of rows) {
+    const key = `${row.job_name}|${row.run_date}`;
+    if (r.stuck.has(key)) continue;
+    r.stuck.add(key);
     r.fail({
       rule: 'J1', at: since,
-      what: `Job ${job} (${fn ?? 'sql'}) ended and left its status row for ${row.job_name} on ${row.run_date} at running.`,
+      what: `Job ${job} (${fn ?? 'sql'}) ended and left its status row for ${row.job_name} on ${row.run_date} at running (first seen here; later runs see the same row and are not listed again).`,
       expected: 'a terminal status (success, failed, or retrying)', found: `status running, last updated ${row.updated_at}`,
     });
   }
@@ -201,7 +212,9 @@ export async function checkWeekGains(w: World, r: Rubric, leagueId: string, week
       r.examined('W4');
       if (got === null) continue; // an unscored matchup is W1's finding, not W4's
       const exp = expectedWeekGain(w, ev, uid, Date.parse(m.week_start), Date.parse(m.week_end));
-      if (!near(exp, num(got), 0.05)) {
+      r.w4Gaps.push(num(got) - exp);
+      r.w4CentGaps.push(num(got) - Math.round(exp * 100) / 100);
+      if (!near(exp, num(got), W4_TOLERANCE)) {
         r.fail({
           rule: 'W4', league: leagueId, week: weekNumber, user: uid, at: Date.parse(m.week_end),
           what: `A manager's week ${weekNumber} dollar gain differs from the simulator's own calculation.`,

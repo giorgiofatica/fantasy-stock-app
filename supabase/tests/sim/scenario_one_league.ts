@@ -40,7 +40,14 @@ function brief(d: unknown): string {
   return x.ok ? `ok${parts.length ? ` (${parts.join(', ')})` : ''}` : 'no answer';
 }
 
-export async function playOneLeague(w: World): Promise<OneLeagueFacts> {
+export interface PlayOpts {
+  /** Called once the draft is over, just before Monday's week-start firings (a test may break the supplier here). */
+  beforeWeekStart?: (w: World, leagueId: string, weekStartMs: number) => Promise<void>;
+  /** Stop right after that hook returns (the caller drives the rest). */
+  stopThere?: boolean;
+}
+
+export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLeagueFacts> {
   const steps: string[] = [];
   const say = (t: string) => { w.log.say(t); steps.push(t); };
 
@@ -103,6 +110,8 @@ export async function playOneLeague(w: World): Promise<OneLeagueFacts> {
   const wkStart = Date.parse(wk.week_start), wkEnd = Date.parse(wk.week_end);
   say(`week 1 runs ${new Date(wkStart).toISOString()} to ${new Date(wkEnd).toISOString()}`);
 
+  await po.beforeWeekStart?.(w, league.id, wkStart);
+  if (po.stopThere) return { leagueId: league.id, week: 1, steps };
   await w.scheduler.runUntil(wkStart + 4 * 3_600_000); // through Monday's week-start firings
 
   // Wednesday 11:00 ET: mgr1 swaps a holding for a stock nobody owns; Thursday: mgr2 sells one.
