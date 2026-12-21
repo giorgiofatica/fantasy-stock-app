@@ -4,8 +4,7 @@
 Orchestrator". He asked for it that day ("write the plan for the league simulator and
 rubric"; his words are in PRODUCT_RULES, "How decisions get made", "Checking is
 automated"). Code facts below were read on `main` @ `c8308baf`; nothing here was run by
-the Planner. Still owed by the Planner: `docs/testing/RUBRIC.md` (section 3), before
-stage 2's checks are coded.
+the Planner. The rubric is written: [`../testing/RUBRIC.md`](../testing/RUBRIC.md).
 
 **What it is for.** Today a whole league is only ever played by hand, on a phone, in real
 time. This plan builds a program that plays whole leagues by itself, checks a written list
@@ -76,7 +75,9 @@ The rubric is the list of things that must always be true. It lives in one revie
 has a short id, one plain sentence, and the ruling or code it comes from. A report names
 rules by id. A rule with no ruling behind it is a question for the Planner, not a guess.
 
-The starting list. The 12 checks of the old runner are carried over inside it.
+**[`../testing/RUBRIC.md`](../testing/RUBRIC.md) is the list that counts** (written
+2026-12-21, 44 rules, with different ids). What follows is the sketch Giorgio read before
+approving, kept for the record. The 12 checks of the old runner are carried over.
 
 **Draft**
 - D1. No stock is picked twice in a league.
@@ -136,7 +137,7 @@ wrong in the middle, the end result must be the same.
 - A manager who only ever buys mid-week. A manager who stays in cash.
 - A market holiday on a Monday. A week in which the clocks change.
 - The supplier fails at the week's end; refuses requests; goes slow.
-- A manager leaves mid-season. An account is deleted mid-season.
+- A manager tries to leave mid-season and is refused. An account is deleted mid-season.
 
 **Random seasons.** On top of the fixed list, a batch of seasons where the size, the
 bots' choices and the supplier's faults all come from the seed. These find what nobody
