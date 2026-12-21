@@ -24,6 +24,7 @@ import {
   type PlayoffRowState,
   winnerSeedForAdvance,
   resolveBySeed,
+  roundToCents,
   standingsIncrements,
   type PlayoffMatchup,
   type TeamScore,
@@ -347,4 +348,41 @@ Deno.test('FIXED 2: the seed tiebreaker the next round depends on is no longer c
 
   assertEquals(advancedSeed, 1);
   assertEquals(finals.winnerId, 'alice', 'correct champion');
+});
+
+// ===========================================================================
+// Dollars are compared in cents, as they are stored and shown (RUBRIC W6).
+// ===========================================================================
+
+Deno.test('roundToCents: half a cent rounds away from zero, both signs; float noise at the half does not split equals', () => {
+  assertEquals(roundToCents(123.454), 123.45);
+  assertEquals(roundToCents(123.456), 123.46);
+  assertEquals(roundToCents(1.005), 1.01); // 1.005 * 100 is 100.49999999999999
+  assertEquals(roundToCents(-1.005), -1.01);
+  assertEquals(roundToCents(-123.454), -123.45);
+  assert(Object.is(roundToCents(-0.001), 0), 'never negative zero');
+  assertEquals(roundToCents(0.1 + 0.2), 0.3);
+});
+
+Deno.test('less than a cent apart shows as level: percent decides, not the hidden fraction', () => {
+  // Both read $100.00. Bob is ahead by a fifth of a cent; alice has the better percent.
+  const o = decideMatchupOutcome(regular(), withPositions(100, 10), withPositions(100.002, 5));
+  assertEquals([o.winnerId, o.reason], ['alice', 'percent_tiebreak']);
+  const flipped = decideMatchupOutcome(regular(), withPositions(100.002, 5), withPositions(100, 10));
+  assertEquals([flipped.winnerId, flipped.reason], ['bob', 'percent_tiebreak']);
+});
+
+Deno.test('level in cents and on percent: a tie in the regular season, the higher seed in a playoff', () => {
+  const reg = decideMatchupOutcome(regular(), withPositions(50.0004, 5), withPositions(50, 5));
+  assertEquals([reg.winnerId, reg.isTie, reg.reason], [null, true, 'regular_season_true_tie']);
+  const po = decideMatchupOutcome(semi(), withPositions(50, 5), withPositions(50.0004, 5));
+  assertEquals([po.winnerId, po.reason], ['alice', 'playoff_seed_tiebreak']);
+});
+
+Deno.test('one shown cent apart: dollars decide, even with the worse percent', () => {
+  const o = decideMatchupOutcome(regular(), withPositions(100, 10), withPositions(100.01, 5));
+  assertEquals([o.winnerId, o.reason], ['bob', 'dollar_gain']);
+  // 0.2 cents apart, but across a rounding boundary: $100.00 against $100.01 on screen.
+  const across = decideMatchupOutcome(regular(), withPositions(100.004, 10), withPositions(100.006, 5));
+  assertEquals([across.winnerId, across.reason], ['bob', 'dollar_gain']);
 });

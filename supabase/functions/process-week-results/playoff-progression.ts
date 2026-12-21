@@ -122,6 +122,18 @@ export interface Outcome {
 
 const DEFAULT_SCORE: TeamScore = { dollarGain: 0, percentGain: 0, hasPositions: false };
 
+/**
+ * A dollar gain in cents, half a cent rounding away from zero as Postgres
+ * numeric(12,2) does. A week is decided on the figures a manager sees, so the
+ * comparison and the stored gain both use this (docs/testing/RUBRIC.md W4, W6).
+ * The millionth of a cent added before rounding absorbs float noise at the half
+ * (1.005 * 100 is 100.49999999999999). Never returns -0. PURE.
+ */
+export function roundToCents(dollars: number): number {
+  const cents = Math.round(Math.abs(dollars) * 100 + 1e-6);
+  return cents === 0 ? 0 : (Math.sign(dollars) * cents) / 100;
+}
+
 // ---------------------------------------------------------------------------
 // The outcome decision — index.ts:1166-1251
 // ---------------------------------------------------------------------------
@@ -182,11 +194,14 @@ export function decideMatchupOutcome(
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'team2_empty_auto_loss' };
   }
 
-  // index.ts:1210 — both have positions: compare dollar gain.
-  if (team1Score.dollarGain > team2Score.dollarGain) {
+  // Both have positions: compare dollar gain, in cents. A fraction of a cent is not
+  // a lead: both sides read the same figure, so the percent decides.
+  const team1Dollars = roundToCents(team1Score.dollarGain);
+  const team2Dollars = roundToCents(team2Score.dollarGain);
+  if (team1Dollars > team2Dollars) {
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'dollar_gain' };
   }
-  if (team2Score.dollarGain > team1Score.dollarGain) {
+  if (team2Dollars > team1Dollars) {
     return { winnerId: m.team2UserId, isTie: false, team1Won: false, team2Won: true, reason: 'dollar_gain' };
   }
 

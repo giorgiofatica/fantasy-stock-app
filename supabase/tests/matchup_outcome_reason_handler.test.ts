@@ -256,6 +256,15 @@ Deno.test('percent_tiebreak: equal dollars, the better percent wins; both percen
     team1_gain: 100, team2_gain: 100, team1_percent_gain: 5, team2_percent_gain: 10,
   }));
 
+// 10 shares 200 -> 210.0002: $100.002, shown and stored as $100.00.
+const UP_5_A_FIFTH_OF_A_CENT_MORE = { start: 200, end: 210.0002 };
+
+Deno.test('a fraction of a cent is not a lead: the percent decides, and the gains stored are the cents compared', async () => {
+  const { patches } = await score({ team2: B, a: UP_10, b: UP_5_A_FIFTH_OF_A_CENT_MORE });
+  const got = patches.find((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`)!.body;
+  assertEquals([got.outcome_reason, got.winner_user_id, got.team1_gain, got.team2_gain], ['percent_tiebreak', A, 100, 100]);
+});
+
 Deno.test('regular_season_true_tie: equal dollars and percent, no winner', () =>
   expectResult({ team2: B, a: UP_10, b: UP_10 }, {
     outcome_reason: 'regular_season_true_tie', winner_user_id: null, is_tie: true,
