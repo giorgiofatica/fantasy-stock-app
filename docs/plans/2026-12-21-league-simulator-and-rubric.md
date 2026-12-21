@@ -1,9 +1,11 @@
 # The league simulator and its rubric
 
-**Status:** DRAFT by the Planner, 2026-12-21. Giorgio asked for it that day ("write the plan
-for the league simulator and rubric"; his words are in PRODUCT_RULES, "How decisions get
-made", "Checking is automated"). Not approved to build until he has read this. Code facts
-below were read on `main` @ `c8308baf`; nothing here was run by the Planner.
+**Status:** APPROVED TO BUILD by Giorgio, 2026-12-21: "yes, approved, hand it to the
+Orchestrator". He asked for it that day ("write the plan for the league simulator and
+rubric"; his words are in PRODUCT_RULES, "How decisions get made", "Checking is
+automated"). Code facts below were read on `main` @ `c8308baf`; nothing here was run by
+the Planner. Still owed by the Planner: `docs/testing/RUBRIC.md` (section 3), before
+stage 2's checks are coded.
 
 **What it is for.** Today a whole league is only ever played by hand, on a phone, in real
 time. This plan builds a program that plays whole leagues by itself, checks a written list
