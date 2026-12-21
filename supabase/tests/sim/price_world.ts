@@ -75,13 +75,20 @@ export class PriceWorld {
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
   dailyOpen(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).open); }
   dailyClose(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).lastMinute); }
+  private rangeCache = new Map<string, { h: number; l: number; c: number }>();
   private dailyRange(sym: string, date: string, upTo: number): { h: number; l: number; c: number } {
     const b = sessionBounds(date);
     const last = Math.min(b.lastMinute, this.lastSessionMinute(upTo));
-    let h = 0, l = Infinity, c = 0;
-    for (let m = b.open; m <= last; m += 5 * MIN) { const p = this.tape(sym, m); h = Math.max(h, p); l = Math.min(l, p); }
-    c = this.tape(sym, last);
-    return { h: Math.max(h, c), l: Math.min(l, c), c };
+    // every session minute (the tape's true high and low), cached per symbol, day and last minute
+    const key = sym + '|' + date + '|' + last;
+    const hit = this.rangeCache.get(key);
+    if (hit) return hit;
+    let h = 0, l = Infinity;
+    for (let m = b.open; m <= last; m += MIN) { const p = this.tape(sym, m); h = Math.max(h, p); l = Math.min(l, p); }
+    const c = this.tape(sym, last);
+    const out = { h, l, c };
+    this.rangeCache.set(key, out);
+    return out;
   }
 
   // ── faults ──────────────────────────────────────────────────────────────

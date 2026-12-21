@@ -47,7 +47,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const res: SeasonResult = {
     seed, scenario: 'one league, one scored week', hours: "today's",
     violations: rubric.violations, counts: Object.fromEntries(rubric.counts), steps: facts?.steps ?? [], text: w.log.lines, jsonl: w.log.jsonl,
-    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes,
+    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
   };
   if (keep && facts) await keep({ w, facts });
   await w.close();

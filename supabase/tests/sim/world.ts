@@ -118,6 +118,14 @@ export class World {
     return w;
   }
 
+  /** Call a function once as the cron does (its key), outside the scheduler. */
+  async invoke(fn: string): Promise<{ status: number; body: unknown }> {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CRON_KEY }, body: '{}' });
+    let body: unknown = null; try { body = await res.json(); } catch { /* none */ }
+    await this.rest.idle();
+    return { status: res.status, body };
+  }
+
   async close() { this.restore?.(); seedRandom(null); await this.db.close(); }
 
   /** The app's own client for a signed-in manager: their JWT, the publishable key, rules in force. */
