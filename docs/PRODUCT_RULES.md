@@ -545,6 +545,25 @@ building anything, and don't reopen a rule without him.
 
 - **Dollars decide.** Dollar gain decides every matchup in every stake mode; percent is
   only the tiebreak. The UI shows the metric that decides the winner, via one shared helper.
+  - **Level means level as shown** (the Planner's reading, 2026-12-21; not a ruling of
+    his). A matchup is decided on the figures a manager sees: dollars in cents, then the
+    percent tiebreak at the two decimals the app prints. Two managers who both read
+    $100.00 are level on dollars. Two who are level on dollars and both read +1.76% are
+    level on percent too, so the week is a tie, or in a playoff goes to the higher seed.
+    - Why: the line above says the app shows the metric that decides the winner, and his
+      approved tiebreak line prints both percents ("won the tiebreak, +1.76% to +0.74%").
+      A winner picked by a fraction nobody can see would make those words untrue.
+    - Found 2026-12-21 by the league simulator's rubric (rule W6): the server compared
+      unrounded dollars, so two managers at the same cents were split by a hidden
+      fraction of a cent, ahead of the percent tiebreak.
+    - Weeks already scored are not scored again.
+    - **The same holds for the best-week and worst-week crests** (the Planner's reading,
+      the same day). The award already shares a crest between managers level on dollars
+      and percent; "level" there is read the same way, at the two decimals shown. Two
+      managers who both read +$100.00 and +1.76% for the league's best week both get it.
+      As built on 2026-12-21 the award compares the stored percent at full precision
+      (`20261216000003_crests_award.sql`), so one of them could be left out. A small
+      migration, not urgent, and not part of the scoring fix.
 - **A finished week that dollars did not decide says who won and why, winner first (A)**
   (2026-11-19, the Design Lead's board `#call-tiebreak-words`, branch
   `design/tiebreak-words-1119`, shown in the Planner's chat; typed there: "A"). The line
