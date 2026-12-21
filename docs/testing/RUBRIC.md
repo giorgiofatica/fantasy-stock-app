@@ -62,7 +62,7 @@ League lifecycle, "League size").
 | W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
 | W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
 | W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
-| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. | Rules, Scoring, "Dollars decide."; "A finished week that dollars did not decide says who won and why" |
+| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. | Rules, Scoring, "Dollars decide.", "Level means level as shown"; "A finished week that dollars did not decide says who won and why" |
 | W7 | Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result. | Rules, Scoring, "Regular-season byes = no result" |
 | W8 | The standings order equals the ranking rule worked out separately. | Rules, Scoring, "Ranking" |
 | W9 | Season gain is the regular season's total and does not change in the playoffs. | Rules, Scoring, "Season gain" |
