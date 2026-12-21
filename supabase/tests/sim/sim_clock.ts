@@ -18,21 +18,31 @@ export interface SimClock {
   /** Move the clock to `iso`; it keeps ticking (or stays put when frozen). */
   set(iso: string | number): void;
   now(): number;
+  /** Deterministic mode only: move forward by `ms` (the gateway calls this once per request). */
+  advance(ms: number): void;
   freeze(): void;
   unfreeze(): void;
   restore(): void;
 }
 
-export function installSimClock(iso: string | number): SimClock {
+export function installSimClock(iso: string | number, opts: { deterministic?: boolean } = {}): SimClock {
   const RealDate = globalThis.Date;
   const realNow = () => RealDate.now();
   let offset = 0;
   let frozenAt: number | null = null;
-  const virtual = () => (frozenAt ?? realNow() + offset);
+  // deterministic: DETERMINISTIC mode for the simulator. Time does not follow the machine at all: it
+  // stands still until the run calls set() or advance() (the gateway advances 1 ms per request), so
+  // the same seed and the same code give the same timestamps, run after run. (A tick on every READ was
+  // tried first and rejected: some handler code polls Date.now() while it waits on a real timer, so the
+  // number of reads, and with it the sim time, would depend on how fast the machine is.)
+  const det = opts.deterministic === true;
+  let logical = 0;
+  const virtual = () => (det ? logical : (frozenAt ?? realNow() + offset));
   const set = (at: string | number) => {
     const target = typeof at === 'number' ? at : RealDate.parse(at);
     if (Number.isNaN(target)) throw new Error(`sim clock: not a time: ${at}`);
     offset = target - realNow();
+    logical = target;
     if (frozenAt !== null) frozenAt = target;
   };
   set(iso);
@@ -55,6 +65,7 @@ export function installSimClock(iso: string | number): SimClock {
   return {
     set,
     now: virtual,
+    advance(ms: number) { logical += ms; },
     freeze() { frozenAt = virtual(); },
     unfreeze() { if (frozenAt !== null) { offset = frozenAt - realNow(); frozenAt = null; } },
     restore() { globalThis.Date = RealDate; },
