@@ -15,9 +15,13 @@
  *     opening instant (the first trade of that minute);
  *   - WEEK END:   the CLOSE of the last 1-minute bar that STARTS before the window's
  *     closing instant (the last trade before the close).
- * Both are read from HISTORY (`/v2/stocks/{symbol}/bars?timeframe=1Min`, one bar per
- * request, sorted towards the edge), never from a `latest` endpoint, and never
- * sooner than EDGE_READ_DELAY_MS after the instant.
+ * Both are read from HISTORY, never from a `latest` endpoint, and never sooner than
+ * EDGE_READ_DELAY_MS after the instant: first ONE multi-symbol read over the hour at the
+ * edge (`/v2/stocks/bars?symbols=...&timeframe=1Min`, see "one multi-symbol read at the
+ * edge" below), then, for the stocks it leaves without a bar, the single read
+ * (`/v2/stocks/{symbol}/bars?timeframe=1Min`, one bar per request, sorted towards the
+ * edge). Both give the same bar for a stock. A per-run budget (EDGE_READ_BUDGET) keeps a
+ * large run inside the plan's rate limit, and progress carries over between firings.
  *
  * WHICH TRADES COUNT (Planner, spec section 7, "Added 2026-12-18"). A trade counts
  * when its price is a market price at its own time, and the test is the SUPPLIER'S
@@ -75,7 +79,7 @@
 
 import { etWallClockToUtc, type CalendarSession } from './week-window.ts';
 import {
-  fetchWeekPrices, prevCloseRange, WEEK_PRICE_TIMEOUT_MS, type FetchFn, type PrevCloseRange,
+  fetchWeekPrices, prevCloseRange, WEEK_PRICE_CHUNK, WEEK_PRICE_TIMEOUT_MS, type FetchFn, type PrevCloseRange,
 } from './week-price.ts';
 
 const ALPACA_BASE = 'https://data.alpaca.markets/v2';
@@ -364,6 +368,263 @@ export async function searchEdgeBar(
   return { kind: 'none' };
 }
 
+// ── one multi-symbol read at the edge (spec section 7, "the edge reads must fit one run") ──
+//
+// WHY. The single read above costs one supplier request per stock (per stretch). A large first
+// run (16 managers x 6 rounds, several leagues) could pass the plan's 200 requests a minute or
+// the job's 180 seconds. So each edge is first read for MANY stocks at once from Alpaca's
+// multi-symbol history endpoint, /v2/stocks/bars?symbols=..., over a SHORT window at the edge,
+// and only the stocks it leaves without a bar fall to the single read above (its rules intact).
+//
+// WHAT ALPACA DOCUMENTS (docs.alpaca.markets/reference/stockbars, read 2026-12-20):
+//   - limit: "The limit applies to the total number of data points, not per symbol!" (max 10000);
+//     "The API may return less, even if there are more available data points in the requested
+//     interval. Always check the `next_page_token` for more pages."
+//   - "The returned results are sorted by symbol first, then by bar timestamp."
+//   - sort: "Sort data in ascending or descending order." Whether `desc` also reverses the
+//     SYMBOL order is not documented, so the batch read always asks `sort=asc` (the documented
+//     order) and picks each stock's first or last bar itself.
+//
+// THE WINDOW. A week start reads bars stamped in the first EDGE_BATCH_WINDOW_MS of the search
+// (from the window's open); a week end the last EDGE_BATCH_WINDOW_MS before the close. Both are
+// cut to the FIRST part the single read walks (feedSegments: a start's oldest part, an end's
+// newest), so the batch reads the same feed over a PREFIX (start) or SUFFIX (end) of the very
+// range the single read searches first. Hence the SAME bar: the first bar of a range that has one
+// in its prefix is the first bar of that prefix (and the last bar of a range with one in its
+// suffix is the last bar of that suffix). A stock with no bar in the window is NOT "no trade":
+// it goes to the single read, which searches the whole range under the existing rules.
+//
+// A PAGE THAT FAILS. A stock's bars are taken only when its block is COMPLETE: the read ended
+// (no next_page_token), or a later symbol followed it (the documented symbol-first order). The
+// last stock of the last page read is never complete if more pages were due. So a failed,
+// malformed or capped page prices nothing it did not fully cover; those stocks fall to single
+// reads. A page whose symbols break the documented order, or that carries a symbol not asked
+// for, or a bar outside the window, makes the WHOLE batch untrusted: nothing from it is used.
+// The recent-SIP 403 is "not yet" for every stock the batch did not price (a single read, whose
+// end is no earlier, would get the same answer).
+
+/** How far from the edge the one multi-symbol read looks. 100 stocks x 60 one-minute bars = 6000 bars: one page at the max limit. */
+export const EDGE_BATCH_WINDOW_MS = 60 * 60_000;
+
+/** Bars per page of the multi-symbol read: Alpaca's documented maximum (the limit is across symbols, not per symbol). */
+export const EDGE_BATCH_PAGE_LIMIT = 10_000;
+
+/** Pages read per chunk of WEEK_PRICE_CHUNK stocks before the rest fall to single reads (a bound, not an expectation: one page fits). */
+export const EDGE_BATCH_MAX_PAGES = 3;
+
+/**
+ * The window of the one batch read, or null when there is nothing to read. PURE. A start: the
+ * first EDGE_BATCH_WINDOW_MS of the oldest part; an end: the last EDGE_BATCH_WINDOW_MS of the
+ * newest part. Always inside that part, so always one feed.
+ */
+export function edgeBatchWindow(segments: ReadonlyArray<FeedSegment>, order: 'asc' | 'desc'): FeedSegment | null {
+  if (segments.length === 0) return null;
+  if (order === 'asc') {
+    const seg = segments[0];
+    return { fromMs: seg.fromMs, toMs: Math.min(seg.toMs, seg.fromMs + EDGE_BATCH_WINDOW_MS - 1), feed: seg.feed };
+  }
+  const seg = segments[segments.length - 1];
+  return { fromMs: Math.max(seg.fromMs, seg.toMs - EDGE_BATCH_WINDOW_MS + 1), toMs: seg.toMs, feed: seg.feed };
+}
+
+/** The multi-symbol history URL. Always `sort=asc` (the documented symbol-first order). Never a `latest` endpoint. PURE. */
+export function edgeBatchUrl(symbols: ReadonlyArray<string>, win: FeedSegment, pageToken: string | null): string {
+  return `${ALPACA_BASE}/stocks/bars?symbols=${encodeURIComponent(symbols.join(','))}&timeframe=1Min` +
+    `&start=${encodeURIComponent(new Date(win.fromMs).toISOString())}` +
+    `&end=${encodeURIComponent(new Date(win.toMs).toISOString())}` +
+    `&limit=${EDGE_BATCH_PAGE_LIMIT}&sort=asc&feed=${win.feed}` +
+    (pageToken ? `&page_token=${encodeURIComponent(pageToken)}` : '');
+}
+
+export type EdgeBatchPage =
+  | { ok: true; keys: string[]; bars: Map<string, Array<{ tMs: number; o: number; c: number }>>; next: string | null }
+  | { ok: false; why: string };
+
+/**
+ * One page of the multi-symbol reply. PURE. `bars` absent or null is an empty page; otherwise an
+ * object of ASKED symbol -> array of bars, each with a finite positive open and close and a `t`
+ * inside the window (a bar outside it is a failed page, never a price). `next_page_token` absent,
+ * null or a string. `keys` keep the reply's own order (the documented symbol-first order is
+ * checked by the caller across pages).
+ */
+export function parseEdgeBatchPage(data: unknown, win: { fromMs: number; toMs: number }, asked: ReadonlySet<string>): EdgeBatchPage {
+  if (!isRecord(data)) return { ok: false, why: 'body is not an object' };
+  const next = data.next_page_token;
+  if (next !== undefined && next !== null && typeof next !== 'string') return { ok: false, why: 'next_page_token is not a string' };
+  const out = new Map<string, Array<{ tMs: number; o: number; c: number }>>();
+  const keys: string[] = [];
+  const rows = data.bars;
+  if (rows !== undefined && rows !== null) {
+    if (!isRecord(rows)) return { ok: false, why: 'bars is not an object' };
+    for (const [rawSym, list] of Object.entries(rows)) {
+      const sym = rawSym.toUpperCase();
+      if (!asked.has(sym)) return { ok: false, why: `a symbol not asked for: ${rawSym.slice(0, 20)}` };
+      if (!Array.isArray(list)) return { ok: false, why: `bars for ${sym} is not an array` };
+      const bars: Array<{ tMs: number; o: number; c: number }> = [];
+      for (const row of list) {
+        if (!isRecord(row)) return { ok: false, why: `a bar for ${sym} is not an object` };
+        const tMs = typeof row.t === 'string' ? Date.parse(row.t) : NaN;
+        if (!positive(row.o) || !positive(row.c)) return { ok: false, why: `a bar for ${sym} has an unreadable open or close` };
+        if (!Number.isFinite(tMs)) return { ok: false, why: `a bar for ${sym} has an unreadable t` };
+        if (tMs < win.fromMs || tMs > win.toMs) return { ok: false, why: `a bar for ${sym} at ${row.t} is outside the range asked for` };
+        bars.push({ tMs, o: row.o as number, c: row.c as number });
+      }
+      keys.push(sym);
+      out.set(sym, bars);
+    }
+  }
+  return { ok: true, keys, bars: out, next: typeof next === 'string' && next ? next : null };
+}
+
+export interface EdgeBatchResult {
+  /** symbol -> its edge bar, ONLY for symbols whose block the batch read completely. */
+  found: Map<string, { price: number; tMs: number }>;
+  /**
+   * Every symbol whose block the batch read completely, with or without a bar: the symbols of a
+   * chunk read to its end, and those a later symbol followed. A covered symbol not in `found`
+   * has NO bar in the window.
+   */
+  covered: Set<string>;
+  /** The recent-SIP 403 answered a page: every symbol not in `found` is not yet. */
+  notYet: boolean;
+  errors: string[];
+}
+
+/**
+ * The one multi-symbol read over `win` for `symbols` (already upper case), in chunks of
+ * WEEK_PRICE_CHUNK, each paged up to EDGE_BATCH_MAX_PAGES. Never throws. A symbol is in `found`
+ * only when its block is complete (see the section doc). `stopped()` is asked before each page
+ * (the run's rate-limit stop). PURE apart from `fetchFn`.
+ */
+export async function readEdgeBatch(
+  fetchFn: FetchFn, symbols: ReadonlyArray<string>, win: FeedSegment, order: 'asc' | 'desc', field: 'o' | 'c',
+  key: string, secret: string, stopped: () => boolean = () => false,
+): Promise<EdgeBatchResult> {
+  const res: EdgeBatchResult = { found: new Map(), covered: new Set(), notYet: false, errors: [] };
+  for (let i = 0; i < symbols.length; i += WEEK_PRICE_CHUNK) {
+    const group = symbols.slice(i, i + WEEK_PRICE_CHUNK);
+    const asked = new Set(group);
+    const best = new Map<string, { price: number; tMs: number }>();
+    const complete = new Set<string>();
+    let lastKey: string | null = null;
+    let token: string | null = null;
+    let ended = false;
+    let untrusted = false;
+    for (let page = 0; page < EDGE_BATCH_MAX_PAGES && !stopped(); page++) {
+      let data: unknown;
+      try {
+        const r = await fetchFn(edgeBatchUrl(group, win, token), {
+          signal: AbortSignal.timeout(WEEK_PRICE_TIMEOUT_MS),
+          headers: { 'APCA-API-KEY-ID': key, 'APCA-API-SECRET-KEY': secret, 'Accept': 'application/json' },
+        });
+        if (!r.ok) {
+          const body = await r.text().catch(() => '');
+          if (isRecentDataRefusal(r.status, body)) res.notYet = true;
+          else res.errors.push(`edge batch ${r.status} ${body.slice(0, 160)}`.slice(0, 200));
+          break;
+        }
+        data = await r.json();
+      } catch (e) {
+        res.errors.push(`edge batch error ${String(e).slice(0, 160)}`.slice(0, 200));
+        break;
+      }
+      const parsed = parseEdgeBatchPage(data, win, asked);
+      if (!parsed.ok) {
+        // A malformed page cannot be read in part: what it says about any symbol is in doubt.
+        res.errors.push(`edge batch malformed: ${parsed.why}`.slice(0, 200));
+        untrusted = true;
+        break;
+      }
+      for (const k of parsed.keys) {
+        // Symbol first, ascending: a symbol may only continue from the previous page (equal to
+        // the last key read) or come after it. Anything else breaks the order the completeness
+        // rule rests on.
+        if (lastKey !== null && k < lastKey) {
+          res.errors.push(`edge batch symbols out of the documented order (${k} after ${lastKey}); batch not used`.slice(0, 200));
+          untrusted = true;
+          break;
+        }
+        if (lastKey !== null && k !== lastKey) complete.add(lastKey);
+        lastKey = k;
+        for (const b of parsed.bars.get(k)!) {
+          const cur = best.get(k);
+          if (!cur || (order === 'asc' ? b.tMs < cur.tMs : b.tMs > cur.tMs)) best.set(k, { price: b[field], tMs: b.tMs });
+        }
+      }
+      if (untrusted) break;
+      if (parsed.next === null) {
+        ended = true;
+        break;
+      }
+      token = parsed.next;
+    }
+    if (untrusted) continue;
+    if (ended) for (const s of group) complete.add(s);
+    for (const s of complete) res.covered.add(s);
+    for (const [s, b] of best) if (complete.has(s)) res.found.set(s, b);
+  }
+  return res;
+}
+
+// ── the per-run budget ──────────────────────────────────────────────────────
+//
+// THE CONDITION (Planner, spec section 7): a run that cannot finish must still leave LESS to do
+// for the next one. Progress carries over through the WRITES, not through anything kept between
+// runs: a league writes its rows as soon as all ITS OWN stocks are priced (the per-league loop of
+// both jobs, unchanged), so the leagues done in one firing are done, and the next firing's
+// per-participant gates (plan.ts classifyCoverage, close.ts classifyCloseCoverage, unchanged)
+// skip them before any read. The next firing's reads therefore go to the leagues left over.
+//
+// WHERE THE BUDGET BINDS: between leagues, never inside one. A league whose reads are cut part-way
+// writes nothing (all or nothing, unchanged), so its reads would be wasted, and a league whose own
+// stocks need more requests than the budget would be cut on EVERY firing and never converge. So a
+// league (one fetchWeekEdgePrices call) STARTS reading only while the run has spent less than the
+// budget, and once started it finishes. The first league that reads in any firing always finishes,
+// so every firing writes at least one more league (absent a failed read), and the overshoot is at
+// most one league's reads. Stocks a league already finds in the run's cache cost nothing and are
+// priced even after the budget binds. A 429 (the supplier's own per-minute limit) stops every
+// further read of the run at once: the stock it answered is a failed read, as before, and the
+// rest are unread for the budget.
+
+/**
+ * Requests one run may START leagues with. The Basic plan allows 200 a minute for the whole key,
+ * which the app's own price reads share; 120 keeps 80 of them free. With the batch read a league
+ * costs one request per 100 stocks plus one per stock with no bar in the batch window, so a
+ * normal run is far below this; it binds only on a run of many thin stocks.
+ */
+export const EDGE_READ_BUDGET = 120;
+
+export interface EdgeReadBudget {
+  readonly limit: number;
+  /** Supplier requests made by the edge reads of this run (batch pages, single reads, previous-close pages). */
+  spent: number;
+  /** A 429 came back: no further read this run. */
+  rateLimited: boolean;
+  /** Distinct stocks left unpriced because the budget bound (or the 429 stop), across the run's leagues. */
+  unread: Set<string>;
+}
+
+export function newEdgeReadBudget(limit: number = EDGE_READ_BUDGET): EdgeReadBudget {
+  return { limit, spent: 0, rateLimited: false, unread: new Set() };
+}
+
+/** True when this run left stocks unread for the budget: the run must not end as a clean success. PURE. */
+export function edgeBudgetBound(b: EdgeReadBudget): boolean {
+  return b.unread.size > 0;
+}
+
+/** The run's budget for a response body. PURE. */
+export function describeEdgeBudget(b: EdgeReadBudget): { limit: number; spent: number; rateLimited: boolean; unreadSymbols: number } {
+  return { limit: b.limit, spent: b.spent, rateLimited: b.rateLimited, unreadSymbols: b.unread.size };
+}
+
+/** The status-message line when the budget bound, else null. PURE. */
+export function edgeBudgetNote(b: EdgeReadBudget): string | null {
+  if (!edgeBudgetBound(b)) return null;
+  return `edge read budget bound: ${b.unread.size} symbol(s) left unread for the next firing ` +
+    `(${b.spent} of ${b.limit} requests${b.rateLimited ? ', stopped by a 429' : ''})`;
+}
+
 // ── the whole read ──────────────────────────────────────────────────────────
 
 /** edge_open_bar: the first 1Min bar's open at or after the open; edge_close_bar: the last 1Min bar's close before the close. */
@@ -372,6 +633,7 @@ export type EdgeSource = 'edge_open_bar' | 'edge_close_bar' | 'prev_close';
 /** Why a symbol got no edge price (logged, never written). */
 export type EdgeUnpricedReason =
   | 'edge_not_yet'           // before edge + 20 min, or the recent-SIP 403: not yet, never a failure
+  | 'edge_budget'            // not read: the run's read budget bound (or a 429 stopped the run); the next firing reads it
   | 'edge_fetch_failed'      // the history read failed: retry, never a later step
   | 'no_trade_yet'           // a start: no bar so far and the deadline not yet read; a later run prices it
   | 'no_trade_by_deadline'   // a start: no bar up to the deadline and no step-5 range from the calendar
@@ -389,10 +651,19 @@ export interface WeekEdgePrices {
   readableAtMs: number | null;
   /** Failed reads, for the log (status and Alpaca's message, never a header). */
   errors: string[];
+  /** Supplier requests this call made. */
+  requests: number;
 }
 
 /** One run's reads, shared by every league of the run (the edges are the same instants). Only clean answers are kept. */
 export type EdgeReadCache = Map<string, EdgeBarRead>;
+
+export interface EdgeReadOptions {
+  /** The run's budget (see above). Absent: no budget, no 429 stop. */
+  budget?: EdgeReadBudget;
+  /** The one multi-symbol read first (default true). false: single reads only, as before the batch existed. */
+  batch?: boolean;
+}
 
 /**
  * Price every symbol at the week's edge by the rule in the file doc. Never throws:
@@ -405,9 +676,10 @@ export async function fetchWeekEdgePrices(
   secret: string,
   fetchFn: FetchFn = fetch,
   cache?: EdgeReadCache,
+  opts: EdgeReadOptions = {},
 ): Promise<WeekEdgePrices> {
   const out: WeekEdgePrices = {
-    prices: new Map(), sources: new Map(), unpriced: new Map(), closeDates: new Map(), readableAtMs: null, errors: [],
+    prices: new Map(), sources: new Map(), unpriced: new Map(), closeDates: new Map(), readableAtMs: null, errors: [], requests: 0,
   };
   const symbols = [...new Set(req.symbols.map((s) => s.toUpperCase()))];
   if (symbols.length === 0) return out;
@@ -419,15 +691,78 @@ export async function fetchWeekEdgePrices(
     return out;
   }
 
+  const budget = opts.budget;
+  // Every supplier request of this call is counted; a 429 stops the run's reads.
+  const metered: FetchFn = async (url, init) => {
+    out.requests++;
+    if (budget) budget.spent++;
+    const res = await fetchFn(url, init);
+    if (budget && res.status === 429) budget.rateLimited = true;
+    return res;
+  };
+  const stopped = () => budget?.rateLimited === true;
+  // The budget binds between leagues: this call starts reading only while the run is under it.
+  const mayStart = !budget || (budget.spent < budget.limit && !budget.rateLimited);
+  const unread = (s: string) => {
+    out.unpriced.set(s, 'edge_budget');
+    budget?.unread.add(s);
+  };
+
   const segments = feedSegments(plan.fromMs, plan.toMs);
   const found: EdgeSource = req.edge === 'start' ? 'edge_open_bar' : 'edge_close_bar';
+  const cacheKey = (s: string) => `${s}|${plan.order}|${plan.field}|${plan.fromMs}|${plan.toMs}`;
+
+  // 1. The run's cache, then (if this league may read) the one batch read for the rest.
+  const reads = new Map<string, EdgeBarRead>();
+  const toRead: string[] = [];
+  for (const s of symbols) {
+    const hit = cache?.get(cacheKey(s));
+    if (hit) reads.set(s, hit);
+    else toRead.push(s);
+  }
+  let batchNotYet = false;
+  if (mayStart && toRead.length > 0 && opts.batch !== false) {
+    const win = edgeBatchWindow(segments, plan.order);
+    if (win) {
+      const b = await readEdgeBatch(metered, toRead, win, plan.order, plan.field, key, secret, stopped);
+      out.errors.push(...b.errors);
+      batchNotYet = b.notYet;
+      for (const [s, bar] of b.found) {
+        const r: EdgeBarRead = { kind: 'bar', price: bar.price, tMs: bar.tMs };
+        reads.set(s, r);
+        cache?.set(cacheKey(s), r);
+      }
+      // When the window IS the whole search (one part, no longer than the window: a start read
+      // soon after its open), a covered symbol with no bar is the single read's own answer,
+      // "none", over the same range and feed. Otherwise it is only "none in the window" and the
+      // single read decides.
+      const whole = segments.length === 1 && win.fromMs === segments[0].fromMs && win.toMs === segments[0].toMs;
+      if (whole) {
+        for (const s of b.covered) {
+          if (b.found.has(s)) continue;
+          const r: EdgeBarRead = { kind: 'none' };
+          reads.set(s, r);
+          cache?.set(cacheKey(s), r);
+        }
+      }
+    }
+  }
+
+  // 2. The single read (the existing reader and its rules) for every stock still without an answer.
   const empty: string[] = [];
   for (const s of symbols) {
-    const cacheKey = `${s}|${plan.order}|${plan.field}|${plan.fromMs}|${plan.toMs}`;
-    let r = cache?.get(cacheKey);
+    let r = reads.get(s);
     if (!r) {
-      r = await searchEdgeBar(segments, plan.order, (seg) => readEdgeBar(fetchFn, s, seg, plan.order, plan.field, key, secret));
-      if (cache && (r.kind === 'bar' || r.kind === 'none')) cache.set(cacheKey, r);
+      if (!mayStart || stopped()) {
+        unread(s);
+        continue;
+      }
+      if (batchNotYet) {
+        out.unpriced.set(s, 'edge_not_yet');
+        continue;
+      }
+      r = await searchEdgeBar(segments, plan.order, (seg) => readEdgeBar(metered, s, seg, plan.order, plan.field, key, secret));
+      if (cache && (r.kind === 'bar' || r.kind === 'none')) cache.set(cacheKey(s), r);
     }
     if (r.kind === 'bar') {
       out.prices.set(s, r.price);
@@ -455,8 +790,12 @@ export async function fetchWeekEdgePrices(
     for (const s of empty) out.unpriced.set(s, 'no_trade_by_deadline');
     return out;
   }
+  if (!mayStart || stopped()) {
+    for (const s of empty) unread(s);
+    return out;
+  }
   // The EXISTING previous-close step, and only it: no bar, no live price (`live: null`).
-  const prev = await fetchWeekPrices({ symbols: empty, bar: null, live: null, prevClose: req.prevClose }, key, secret, fetchFn);
+  const prev = await fetchWeekPrices({ symbols: empty, bar: null, live: null, prevClose: req.prevClose }, key, secret, metered);
   out.errors.push(...prev.errors);
   for (const s of empty) {
     const price = prev.prices.get(s);
@@ -482,5 +821,5 @@ export function describeWeekEdgePrices(p: WeekEdgePrices): string {
   }
   const unpriced = [...p.unpriced].map(([s, r]) => `${s}:${r}`);
   const readableAt = p.readableAtMs === null ? null : new Date(p.readableAtMs).toISOString();
-  return JSON.stringify({ path: 'week_edge_minute_bars', counts, prevClose, unpriced, readableAt, errors: p.errors.length });
+  return JSON.stringify({ path: 'week_edge_minute_bars', counts, prevClose, unpriced, readableAt, requests: p.requests, errors: p.errors.length });
 }

@@ -22,7 +22,8 @@ import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io
 import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import {
-  describeWeekEdgePrices, fetchWeekEdgePrices, usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
+  describeEdgeBudget, describeWeekEdgePrices, edgeBudgetNote, fetchWeekEdgePrices, newEdgeReadBudget,
+  usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
 } from '../_shared/week-edge-price.ts';
 import {
   applyReprice,
@@ -340,6 +341,8 @@ async function handleReprice(
   // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
   // it two cutoffs in one run (Copilot, #760).
   const edgeNow = new Date();
+  // The run's edge read budget (../_shared/week-edge-price.ts EDGE_READ_BUDGET): binds between leagues.
+  const edgeBudget = newEdgeReadBudget();
   const priceErrors: string[] = [...(priced?.errors ?? [])];
 
   const items: Array<RepriceItem & { name: string; result?: string }> = [];
@@ -352,7 +355,7 @@ async function handleReprice(
       for (const r of e.rows) if (r.entered_mid_week !== true) weekSymbols.add(String(r.symbol).toUpperCase());
       const edge = await fetchWeekEdgePrices(
         { ...weekStartEdgeRequest({ symbols: weekSymbols, window: { open: e.open, openSessionDate: request.sessionDate }, sessions, now: edgeNow }), prevClose: null },
-        alpacaKey, alpacaSecret, fetch, edgeReads,
+        alpacaKey, alpacaSecret, fetch, edgeReads, { budget: edgeBudget },
       );
       priceErrors.push(...edge.errors);
       planned = planRepriceRows(e.rows, edgeOpensOnly(edge), 'edge_open_bar');
@@ -395,6 +398,7 @@ async function handleReprice(
     dry_run: request.dryRun,
     totals,
     price_errors: priceErrors,
+    ...(dailyBar ? {} : { edge_read_budget: describeEdgeBudget(edgeBudget) }),
     league_weeks: leagueWeeks,
     rows: items.map((it) => ({
       league: it.name, week: it.week_number, user_id: it.user_id, symbol: it.symbol,
@@ -539,6 +543,11 @@ Deno.serve(async (req) => {
     // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
     // it two cutoffs in one run (Copilot, #760).
     const edgeNow = new Date();
+    // The run's edge read budget (../_shared/week-edge-price.ts EDGE_READ_BUDGET). It binds BETWEEN
+    // leagues: a league that starts reading finishes, and writes as soon as all its own stocks are
+    // priced, so a run cut short by the budget still leaves less for the next firing (whose
+    // per-participant gate skips the leagues written here before any read).
+    const edgeBudget = newEdgeReadBudget();
     // Set when a league is ABORTED this run — a missing price (per-league
     // all-or-nothing) or a failed read. Drives a single post-loop retry so the
     // gap self-heals, without throwing (which would abort the leagues that DID
@@ -873,7 +882,7 @@ Deno.serve(async (req) => {
           window: windowPlan,
           sessions: marketCalendarSessions,
           now: edgeNow,
-        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
+        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
@@ -938,6 +947,16 @@ Deno.serve(async (req) => {
 
     console.log(`Total snapshots created: ${totalSnapshots}`);
 
+    // The edge read budget bound: stocks were left unread, so work remains. Never a clean
+    // success (the leagues holding them already aborted above; this also says so by name).
+    const budgetNote = usesDailyBar(scheduleInForce) ? null : edgeBudgetNote(edgeBudget);
+    if (budgetNote) {
+      anyIncomplete = true;
+      console.error(`snapshot-week-start: ${budgetNote}`);
+    }
+    // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
+    const budgetBody = usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) };
+
     // If any league was ABORTED for a missing price, schedule a retry (self-heal)
     // instead of reporting success. Same retry path the catch block uses, but
     // reached WITHOUT throwing — so leagues that snapshotted this run are
@@ -948,13 +967,17 @@ Deno.serve(async (req) => {
         console.log(`One or more leagues incomplete (missing prices or failed reads); scheduling retry ${retryAttempt + 1}`);
         const scheduled = await scheduleRetry(supabase, JOB_NAME, retryAttempt + 1);
         return {
-          outcome: { status: scheduled ? 'retrying' : 'failed', attempt: retryAttempt, message: scheduled ? 'Incomplete: missing prices or failed reads for some leagues' : 'retry could not be scheduled' },
+          outcome: {
+            status: scheduled ? 'retrying' : 'failed', attempt: retryAttempt,
+            message: (scheduled ? 'Incomplete: missing prices or failed reads for some leagues' : 'retry could not be scheduled') + (budgetNote ? `; ${budgetNote}` : ''),
+          },
           response: json({
             message: 'Snapshot incomplete — retry scheduled',
             totalSnapshots,
             results,
             retryScheduled: true,
             attempt: retryAttempt,
+            ...budgetBody,
           }),
         };
       }
@@ -964,12 +987,13 @@ Deno.serve(async (req) => {
       // visibility, but do NOT throw (the leagues that snapshotted are valid).
       console.error(`Max retries (${MAX_RETRIES}) reached; some leagues still incomplete (likely unpriceable/delisted symbols).`);
       return {
-        outcome: { status: 'failed', attempt: retryAttempt, message: 'Incomplete: league-weeks still refused or incomplete after this run; see results' },
+        outcome: { status: 'failed', attempt: retryAttempt, message: 'Incomplete: league-weeks still refused or incomplete after this run; see results' + (budgetNote ? `; ${budgetNote}` : '') },
         response: json({
           message: 'Snapshot incomplete after max retries',
           totalSnapshots,
           results,
           incomplete: true,
+          ...budgetBody,
         }, 500),
       };
     }
@@ -982,6 +1006,7 @@ Deno.serve(async (req) => {
         message: 'Snapshot complete',
         totalSnapshots,
         results,
+        ...budgetBody,
       }),
     };
 

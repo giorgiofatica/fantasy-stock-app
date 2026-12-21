@@ -9,7 +9,8 @@ import { fetchTradingCalendar } from '../_shared/trading-calendar.ts';
 import { countNotDue, newWeekRunTally, weekRunSummary } from '../_shared/week-run-summary.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import {
-  describeWeekEdgePrices, fetchWeekEdgePrices, usesDailyBar, weekEndEdgeRequest, type EdgeReadCache,
+  describeEdgeBudget, describeWeekEdgePrices, edgeBudgetNote, fetchWeekEdgePrices, newEdgeReadBudget, usesDailyBar,
+  weekEndEdgeRequest, type EdgeReadCache,
 } from '../_shared/week-edge-price.ts';
 import { IN_SEASON_STATUSES, SNAPSHOT_DRAFT_STATUS, isInSeasonLeague } from '../_shared/snapshot-league-scope.ts';
 import {
@@ -336,6 +337,11 @@ Deno.serve(async (req) => {
     // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
     // it two cutoffs in one run (Copilot, #760).
     const edgeNow = new Date();
+    // The run's edge read budget (../_shared/week-edge-price.ts EDGE_READ_BUDGET). It binds BETWEEN
+    // leagues: a league that starts reading finishes, and writes as soon as all its own stocks are
+    // priced, so a run cut short by the budget still leaves less for the next firing (whose
+    // per-participant gate skips the leagues closed here before any read).
+    const edgeBudget = newEdgeReadBudget();
 
     // S8: target weeks come from each league's matchups and their CLOSE windows,
     // NOT from leagues.current_week. Read PER LEAGUE (S2, see readLeagueMatchupRows).
@@ -617,7 +623,7 @@ Deno.serve(async (req) => {
           symbols: allSymbols,
           window: windowPlan,
           now: edgeNow,
-        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
+        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} close prices: ${describeWeekEdgePrices(priced)}`);
       }
@@ -710,6 +716,15 @@ Deno.serve(async (req) => {
 
     console.log(`Total updates: ${totalUpdates}, Total new snapshots: ${totalNewSnapshots}`);
 
+    // The edge read budget bound: stocks were left unread, so work remains. Never a clean
+    // success (the leagues holding them already aborted above; this also says so by name).
+    const budgetNote = usesDailyBar(scheduleInForce) ? null : edgeBudgetNote(edgeBudget);
+    if (budgetNote) {
+      anyIncomplete = true;
+      console.error(`snapshot-week-end: ${budgetNote}`);
+    }
+    const budgetSuffix = budgetNote ? `; ${budgetNote}` : '';
+
     // Terminal status must reflect whether every league actually closed. The retry
     // is scheduled BEFORE the status is chosen: the status depends on whether it was.
     let outcome: JobOutcome;
@@ -718,12 +733,12 @@ Deno.serve(async (req) => {
         const scheduled = await scheduleRetry(supabase, JOB_NAME, retryAttempt + 1);
         outcome = {
           status: scheduled ? 'retrying' : 'failed', attempt: retryAttempt,
-          message: 'One or more leagues incomplete (unpriced symbols or failed write)',
+          message: 'One or more leagues incomplete (unpriced symbols or failed write)' + budgetSuffix,
         };
       } else {
         outcome = {
           status: 'failed', attempt: retryAttempt,
-          message: 'One or more leagues still incomplete after max retries',
+          message: 'One or more leagues still incomplete after max retries' + budgetSuffix,
         };
       }
     } else {
@@ -738,6 +753,8 @@ Deno.serve(async (req) => {
         totalUpdates,
         totalNewSnapshots,
         results,
+        // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
+        ...(usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) }),
       }),
     };
 
