@@ -539,7 +539,7 @@ const FLOWS = [
       { edge: 'e.cron.snapshot-week-start->fn.snapshot-week-start', detail: 'net.http_post with apikey from vault `cron_apikey`.' },
       { edge: 'e.fn.snapshot-week-start->mod.snapshot-week-start/plan', detail: 'Pure planning module — decides which league-weeks need snapshotting and what to fetch.', anchors: [['supabase/functions/snapshot-week-start/plan.ts', 'export function']] },
       { edge: 'e.fn.snapshot-week-start->ext.alpaca-data', detail: 'Historical bars for week-start prices.', anchors: [['supabase/functions/snapshot-week-start/index.ts', 'alpaca']] },
-      { edge: 'e.fn.snapshot-week-start->tbl.week_snapshots#insert', detail: 'ALL-OR-NOTHING per league-week with completeness-based skip (fixed in 2caf9f8). A partial price fetch writes nothing rather than a half-week.', anchors: [['supabase/functions/snapshot-week-start/index.ts', "from('week_snapshots')"]] },
+      { edge: 'e.fn.snapshot-week-start->tbl.week_snapshots#insert', detail: 'ALL-OR-NOTHING per league-week under `regular`, per MANAGER off it (a manager whose stock has no trade yet is held whole and written by a later run), with completeness-based skip (fixed in 2caf9f8). A partial price fetch never writes part of a manager.', anchors: [['supabase/functions/snapshot-week-start/index.ts', "from('week_snapshots')"]] },
       { edge: 'e.fn.snapshot-week-start->pg.schedule_snapshot_retry', detail: 'Retry scheduling, shared with snapshot-week-end.', anchors: [['supabase/functions/snapshot-week-start/index.ts', "rpc('schedule_snapshot_retry'"]] },
     ],
   },

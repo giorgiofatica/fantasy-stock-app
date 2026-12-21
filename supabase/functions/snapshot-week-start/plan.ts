@@ -38,6 +38,11 @@
  *     trades table where it belongs.
  *   - Healing writes ONLY the missing participants (selectMissingHoldings), so an
  *     already-correct user's rows are never rebuilt or overwritten.
+ *   - OFF `regular` ONLY (price spec section 7, 2026-12-21): the unit of the hold is the
+ *     MANAGER, not the league (buildManagerRows). A stock with no trade yet on Sunday night
+ *     holds back only its own manager; the rest of the league is written. A manager is still
+ *     fully written or not at all, so everything below holds unchanged. Under `regular` the
+ *     league-wide hold is kept exactly as it was.
  *
  * INHERENT LIMIT: a permanently-unpriceable symbol (e.g. delisted) can never be
  * snapshotted, so retries for that league will exhaust and it falls through to the
@@ -167,6 +172,75 @@ export function buildPricedRows(
   }
 
   return { rows, missingSymbols: [...missing] };
+}
+
+/** The one unpriced reason that is WAITING, not failing (../_shared/week-edge-price.ts EdgeUnpricedReason). */
+export const WAITING_REASON = 'no_trade_yet';
+
+/** A manager held back this run: none of their rows is written. */
+export interface HeldManager {
+  userId: string;
+  /** Their holdings' symbols with no price this run. */
+  missingSymbols: string[];
+  /**
+   * Every one of those symbols is WAITING (`no_trade_yet`: no trade yet and the search up to the
+   * deadline not yet read whole). A symbol with any other reason, or none, is a failure.
+   */
+  waiting: boolean;
+}
+
+/**
+ * Off `regular` only (price spec section 7, 2026-12-21): buildPricedRows with the MANAGER as the
+ * unit instead of the league. A manager whose every holding is priced gets all their rows; a
+ * manager with any holding unpriced gets NO row and is returned in `held`. So a user is still
+ * either fully snapshotted or not at all (the invariant classifyCoverage and the scorer's
+ * per-user gate rest on); only the hold no longer spreads to the managers whose prices are in.
+ * Never per holding: a manager with some rows and not others would read as their whole
+ * portfolio (the mid-week purchases defect, CLAUDE.md, the partial-state family).
+ *
+ * `unpriced` is the edge read's reason per symbol; it decides only `waiting`, never a price.
+ * Under `regular` the caller keeps buildPricedRows' league-wide hold, unchanged.
+ */
+export function buildManagerRows(
+  leagueId: string,
+  weekNumber: number,
+  usersToWrite: Map<string, Holding[]>,
+  prices: Map<string, number>,
+  unpriced: ReadonlyMap<string, string>,
+): { rows: SnapshotRow[]; written: string[]; held: HeldManager[] } {
+  const rows: SnapshotRow[] = [];
+  const written: string[] = [];
+  const held: HeldManager[] = [];
+  for (const [userId, holdings] of usersToWrite) {
+    // The manager's own rows, built through the league-wide builder over ONE manager.
+    const one = buildPricedRows(leagueId, weekNumber, new Map([[userId, holdings]]), prices);
+    if (one.missingSymbols.length === 0) {
+      rows.push(...one.rows);
+      written.push(userId);
+      continue;
+    }
+    held.push({
+      userId,
+      missingSymbols: one.missingSymbols,
+      waiting: one.missingSymbols.every((s) => unpriced.get(s) === WAITING_REASON),
+    });
+  }
+  return { rows, written, held };
+}
+
+/**
+ * What a league-week's held managers make of the run (off `regular`). PURE.
+ *   - 'none':    nobody held.
+ *   - 'waiting': every held manager is waiting, and the wait has an end (a finite deadline). Not a
+ *                failure: no retry, no `failed`, no server error; a later firing writes them.
+ *   - 'failing': anything else (a failed read, the read budget, no deadline): today's retries and
+ *                `failed`, unchanged.
+ * A deadline that is not finite (the open session missing from the calendar) is never waiting:
+ * that stock would wait for good, and "waiting" must always say until when.
+ */
+export function heldVerdict(held: ReadonlyArray<HeldManager>, deadlineMs: number): 'none' | 'waiting' | 'failing' {
+  if (held.length === 0) return 'none';
+  return Number.isFinite(deadlineMs) && held.every((h) => h.waiting) ? 'waiting' : 'failing';
 }
 
 // ---------------------------------------------------------------------------

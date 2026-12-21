@@ -4,10 +4,14 @@ import {
   classifyCoverage,
   selectMissingHoldings,
   buildPricedRows,
+  buildManagerRows,
+  heldVerdict,
   planWeekWindow,
   weekStartPriceRequest,
   WEEK_START_MAX_ATTEMPTS,
   type Holding,
+  type HeldManager,
+  type SnapshotRow,
 } from './plan.ts';
 import { retryAttemptFrom } from '../_shared/retry-attempt.ts';
 import { checkSnapshotReads, matchupParticipants, snapshotHoldings } from '../_shared/snapshot-holdings.ts';
@@ -23,8 +27,10 @@ import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import {
   describeEdgeBudget, describeWeekEdgePrices, edgeBudgetNote, edgeDistrustNote, edgeRunClock, edgeRunMayStartLeague,
-  fetchWeekEdgePrices, firingRotation, newEdgeReadBudget, usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
+  fetchWeekEdgePrices, firingRotation, newEdgeReadBudget, usesDailyBar, weekStartEdgeDeadlineMs, weekStartEdgeRequest,
+  type EdgeReadCache,
 } from '../_shared/week-edge-price.ts';
+import { newWaitingTally, waitingBody, waitingNote } from './waiting.ts';
 import {
   applyReprice,
   barOpensOnly,
@@ -73,7 +79,11 @@ import {
  *    open; it now uses the SAME date Monday's run would have).
  * 5. Insert snapshots into week_snapshots table
  *
- * Includes retry logic: up to 3 retries with 5-minute intervals
+ * Includes retry logic: up to 3 retries with 5-minute intervals.
+ *
+ * Off `regular` only (price spec section 7, 2026-12-21): the week start is written per MANAGER,
+ * and a run whose only unfinished managers are WAITING for a first trade (`no_trade_yet`, before
+ * the deadline) is a finished run, not a failure: no retry, no `failed`, no 5xx (./waiting.ts).
  */
 
 function env(k: string) { return Deno.env.get(k) ?? ''; }
@@ -567,6 +577,11 @@ Deno.serve(async (req) => {
     // gap self-heals, without throwing (which would abort the leagues that DID
     // snapshot).
     let anyIncomplete = false;
+    // Off `regular` only: managers held back this run because every stock they lack has had no
+    // trade yet (`no_trade_yet`) before the week start's deadline. WAITING, not failing: they
+    // alone never set anyIncomplete, so they schedule no retry and never end `failed` or 5xx
+    // (price spec section 7, 2026-12-21). Always empty under `regular`.
+    const waiting = newWaitingTally();
 
     // A failed read ABORTS the league for this run, exactly like a missing price:
     // never fall through to coverage with defaulted empty arrays (see
@@ -884,6 +899,8 @@ Deno.serve(async (req) => {
       }
 
       let prices = new Map<string, number>();
+      // Off `regular`: why each symbol has no edge price (only `no_trade_yet` is waiting).
+      let edgeUnpriced: ReadonlyMap<string, string> = new Map();
       if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0 && usesDailyBar(scheduleInForce)) {
         // `regular` (unchanged): the open bar, a live trade or midpoint from this
         // session, then step 5 on the last attempt or for a past session: all in
@@ -901,8 +918,9 @@ Deno.serve(async (req) => {
       } else if (ALPACA_KEY && ALPACA_SECRET && symbolsToPrice.size > 0) {
         // Any other schedule: the open of the first sip 1-minute bar at or after the
         // window's open, read from history at least 20 minutes after it; a thin stock
-        // waits for its first trade (the league writes nothing until then) and falls to
-        // its previous close only after the open session's 9:30 open + 10 min.
+        // waits for its first trade (its manager is written nothing until then; the rest of
+        // the league is) and falls to its previous close only after the open session's
+        // 9:30 open + 10 min.
         // ../_shared/week-edge-price.ts.
         const priced = await fetchWeekEdgePrices(weekStartEdgeRequest({
           symbols: symbolsToPrice,
@@ -911,64 +929,124 @@ Deno.serve(async (req) => {
           now: edgeNow,
         }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
+        edgeUnpriced = priced.unpriced;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
 
-      // 7. Build the snapshot rows for the missing participants — all-or-nothing
-      //    (see ./plan.ts). A per-symbol price gap must NOT produce a partial
-      //    write: that would read as "complete" to the coverage gate above AND to
-      //    the downstream process-week-results batch-level `hasSnapshots`, silently
-      //    corrupting scoring. So if ANY holding here is unpriced we write NOTHING
-      //    for this league this run and let the retry re-attempt.
-      const { rows: snapshots, missingSymbols } = buildPricedRows(
-        leagueId, currentWeek, usersToWrite, prices
-      );
+      // 7. Build the snapshot rows for the missing participants.
+      //    `regular` (unchanged): all-or-nothing over the LEAGUE (see ./plan.ts). A per-symbol
+      //    price gap must NOT produce a partial write: that would read as "complete" to the
+      //    coverage gate above AND to the downstream process-week-results batch-level
+      //    `hasSnapshots`, silently corrupting scoring. So if ANY holding here is unpriced we
+      //    write NOTHING for this league this run and let the retry re-attempt.
+      //    Any other schedule: all-or-nothing over each MANAGER (./plan.ts buildManagerRows). A
+      //    manager whose every holding is priced is written now; a manager with any holding
+      //    unpriced gets no row and is written WHOLE by a later run (the heal below writes only
+      //    managers with no rows, never one already written). A user is still fully snapshotted
+      //    or not at all, so classifyCoverage and the scorer's per-user gate hold as they are.
+      let snapshots: SnapshotRow[];
+      let held: HeldManager[] = [];
+      if (usesDailyBar(scheduleInForce)) {
+        const built = buildPricedRows(leagueId, currentWeek, usersToWrite, prices);
+        if (built.missingSymbols.length > 0) {
+          // ABORT this league — write nothing; flag the run for a post-loop retry.
+          // Other leagues this run are unaffected. A permanently-unpriceable symbol
+          // (e.g. delisted) will exhaust retries and fall through to the downstream
+          // per-user gate — the required backstop; this just makes it fire rarely.
+          anyIncomplete = true;
+          console.error(
+            `ABORT league ${leagueId} week ${currentWeek}: no price for ` +
+            `${built.missingSymbols.length} symbol(s) [${built.missingSymbols.join(', ')}] — ` +
+            `refusing partial snapshot, will retry.`
+          );
+          results.push({
+            leagueId,
+            week: currentWeek,
+            users: userIds.size,
+            snapshots: 0,
+            incomplete: true,
+            missingSymbols: built.missingSymbols,
+          });
+          continue;
+        }
+        snapshots = built.rows;
+      } else {
+        const built = buildManagerRows(leagueId, currentWeek, usersToWrite, prices, edgeUnpriced);
+        snapshots = built.rows;
+        held = built.held;
+      }
 
-      if (missingSymbols.length > 0) {
-        // ABORT this league — write nothing; flag the run for a post-loop retry.
-        // Other leagues this run are unaffected. A permanently-unpriceable symbol
-        // (e.g. delisted) will exhaust retries and fall through to the downstream
-        // per-user gate — the required backstop; this just makes it fire rarely.
-        anyIncomplete = true;
-        console.error(
-          `ABORT league ${leagueId} week ${currentWeek}: no price for ` +
-          `${missingSymbols.length} symbol(s) [${missingSymbols.join(', ')}] — ` +
-          `refusing partial snapshot, will retry.`
-        );
+      // 8. Upsert the rows built above. The unique (league_id, user_id,
+      //    week_number, symbol) constraint makes this idempotent (safe against
+      //    overlapping retries); because we only write not-yet-covered users, no
+      //    already-correct row is overwritten. (Under `regular` there is always a row
+      //    here; off it, every manager may be held, and then nothing is written.)
+      if (snapshots.length > 0) {
+        const { error: upsertErr } = await supabase
+          .from('week_snapshots')
+          .upsert(snapshots, { onConflict: 'league_id,user_id,week_number,symbol' });
+
+        if (upsertErr) {
+          // A failed write leaves the league incomplete — treat like an abort so the
+          // retry re-attempts rather than reporting a false success.
+          anyIncomplete = true;
+          console.error(`Failed to upsert snapshots for league ${leagueId}:`, upsertErr);
+          results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: 0, writeError: true });
+          continue;
+        }
+        totalSnapshots += snapshots.length;
+      }
+
+      // Off `regular`: managers held back. The league-week's baseline is NOT complete, so it is
+      // never reported as written in full; the next firing's coverage gate finds the held managers
+      // still without rows and writes only them.
+      const deadlineMs = weekStartEdgeDeadlineMs(windowPlan, marketCalendarSessions);
+      const verdict = heldVerdict(held, deadlineMs);
+      if (verdict !== 'none') {
+        const heldSymbols = [...new Set(held.flatMap((h) => h.missingSymbols))];
+        const writtenUsers = usersToWrite.size - held.length;
+        // Managers waiting on a first trade are counted (and named in the status) whatever the
+        // league's verdict; only the verdict decides whether the run is failing.
+        const waitingHere = Number.isFinite(deadlineMs) ? held.filter((h) => h.waiting).length : 0;
+        if (waitingHere > 0) {
+          waiting.managers += waitingHere;
+          waiting.leagueWeeks++;
+          waiting.untilMs = Math.max(waiting.untilMs, deadlineMs);
+        }
+        if (verdict === 'waiting') {
+          console.log(
+            `League ${leagueId} week ${currentWeek}: ${writtenUsers} participant(s) written (${snapshots.length} rows); ` +
+            `${held.length} WAITING for a first trade in [${heldSymbols.join(', ')}] — not a failure, a later run writes them.`
+          );
+        } else {
+          anyIncomplete = true;
+          console.error(
+            `INCOMPLETE league ${leagueId} week ${currentWeek}: ${writtenUsers} participant(s) written (${snapshots.length} rows); ` +
+            `${held.length} held with no price for [${heldSymbols.join(', ')}] ` +
+            `(${heldSymbols.map((sym) => `${sym}:${edgeUnpriced.get(sym) ?? 'unpriced'}`).join(', ')}) — will retry.`
+          );
+        }
         results.push({
           leagueId,
           week: currentWeek,
           users: userIds.size,
-          snapshots: 0,
+          snapshots: snapshots.length,
           incomplete: true,
-          missingSymbols,
+          ...(verdict === 'waiting' ? { waiting: true } : {}),
+          heldUsers: held.length,
+          missingSymbols: heldSymbols,
         });
         continue;
       }
 
-      // 8. Upsert the missing participants' rows. The unique (league_id, user_id,
-      //    week_number, symbol) constraint makes this idempotent (safe against
-      //    overlapping retries); because we only write not-yet-covered users, no
-      //    already-correct row is overwritten.
-      const { error: upsertErr } = await supabase
-        .from('week_snapshots')
-        .upsert(snapshots, { onConflict: 'league_id,user_id,week_number,symbol' });
-
-      if (upsertErr) {
-        // A failed write leaves the league incomplete — treat like an abort so the
-        // retry re-attempts rather than reporting a false success.
-        anyIncomplete = true;
-        console.error(`Failed to upsert snapshots for league ${leagueId}:`, upsertErr);
-        results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: 0, writeError: true });
-        continue;
-      }
-
-      // The baseline is now complete for every holder (usersToWrite was every
-      // uncovered holder, and buildPricedRows wrote them all). Mark it, so a later
-      // week-end can close this week even if zero rows were ever written for it.
+      // The baseline is now complete for every holder: usersToWrite was every uncovered
+      // holder, and every one of them was written (under `regular` buildPricedRows' league-wide
+      // hold; off it, the held branch above `continue`s while ANY holder is held). The only
+      // "baseline complete" mark is this point, and the rows themselves (S9 rows-only: no
+      // marker column; week-end gates on the rows per holder, ../_shared/baseline.ts). So the
+      // complete result below is reached only when every holder is written.
 
       console.log(`Snapshotted ${snapshots.length} rows for ${usersToWrite.size} participant(s) in league ${leagueId} week ${currentWeek}`);
-      totalSnapshots += snapshots.length;
       results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: snapshots.length });
     }
 
@@ -985,7 +1063,10 @@ Deno.serve(async (req) => {
     // status (on success too), so a reply shape that is distrusted on every run is seen.
     const distrustNote = usesDailyBar(scheduleInForce) ? null : edgeDistrustNote(edgeBudget);
     if (distrustNote) console.warn(`snapshot-week-start: ${distrustNote}`);
-    const runNotes = [budgetNote, distrustNote].filter(Boolean).map((n) => `; ${n}`).join('');
+    // Off `regular`, what waits for a first trade is named on every ending (null under `regular`).
+    const waitNote = waitingNote(waiting);
+    const readNotes = [budgetNote, distrustNote].filter(Boolean).map((n) => `; ${n}`).join('');
+    const runNotes = readNotes + (waitNote ? `; ${waitNote}` : '');
     // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
     const budgetBody = usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) };
 
@@ -1010,6 +1091,7 @@ Deno.serve(async (req) => {
             retryScheduled: true,
             attempt: retryAttempt,
             ...budgetBody,
+            ...waitingBody(waiting),
           }),
         };
       }
@@ -1026,7 +1108,26 @@ Deno.serve(async (req) => {
           results,
           incomplete: true,
           ...budgetBody,
+          ...waitingBody(waiting),
         }, 500),
+      };
+    }
+
+    // Off `regular`: nothing failed, but managers WAIT for a first trade before the deadline.
+    // A finished run (./waiting.ts): `success` with its real work count, HTTP 200, NO retry
+    // scheduled (a later firing writes them: the coverage gate finds them still without rows).
+    // Never `retrying` (no retry is scheduled) and never `failed` (nothing failed).
+    if (waitNote) {
+      console.log(`snapshot-week-start: ${waitNote}`);
+      return {
+        outcome: { status: 'success', attempt: retryAttempt, work: totalSnapshots, message: `${waitNote}; ${weekRunSummary('open', tally)}${readNotes}` },
+        response: json({
+          message: 'Snapshot written for every manager not waiting; the rest wait for a first trade',
+          totalSnapshots,
+          results,
+          ...budgetBody,
+          ...waitingBody(waiting),
+        }),
       };
     }
 
