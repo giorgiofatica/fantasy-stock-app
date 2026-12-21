@@ -2,90 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "3d870553d30efc52870a5a5f262b88075dfd4119",
-    "commitShort": "3d870553",
+    "commit": "d7baea558922b4d885071f042e5ab8cc307b424e",
+    "commitShort": "d7baea55",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/price-cron",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/price-state-parity.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/price-state.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/price-state.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/quote-answer.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/quote-answer.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/week-edge-price.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/week-edge-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/quote/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/index.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/record-trade/live-price.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/record-trade/live-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/swap.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/record-trade/swap.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/reprice.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/ticker-quotes/index.ts"
-      }
-    ],
-    "timestamp": "2026-12-21T18:08:44Z",
-    "sourceHash": "sha256:0f2828fec849fb286e2a5b5b90b1cdf3f9d02cc1b1db7091efcaa8b0ac726367",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-21T18:30:10Z",
+    "sourceHash": "sha256:6ffad12efd685301b830e29f191e638f61c8be8933dfce4544c0c2e32435aadc",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 84.4,
+    "ageHours": 84.7,
     "ageDays": 3.5,
     "staleAfterDays": 14,
     "stale": false,
@@ -547,7 +478,7 @@
         "schedule": "45 0,1 * * 6",
         "definedIn": [
           "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:108",
-          "supabase/migrations/20261231000000_price_cron_window_timing.sql:173"
+          "supabase/migrations/20261231000000_price_cron_window_timing.sql:193"
         ]
       },
       "drift": [
@@ -567,7 +498,7 @@
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
-        "line": 173
+        "line": 193
       }
     },
     {
@@ -786,7 +717,7 @@
         "schedule": "25 0,1 * * 6",
         "definedIn": [
           "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:92",
-          "supabase/migrations/20261231000000_price_cron_window_timing.sql:157"
+          "supabase/migrations/20261231000000_price_cron_window_timing.sql:177"
         ]
       },
       "drift": [
@@ -806,7 +737,7 @@
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
-        "line": 157
+        "line": 177
       }
     },
     {
@@ -854,7 +785,7 @@
         "schedule": "25 1,2 * * 1,2",
         "definedIn": [
           "supabase/migrations/20261220000001_weekly_cron_window_firings.sql:76",
-          "supabase/migrations/20261231000000_price_cron_window_timing.sql:141"
+          "supabase/migrations/20261231000000_price_cron_window_timing.sql:161"
         ]
       },
       "drift": [
@@ -874,7 +805,7 @@
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
-        "line": 141
+        "line": 161
       }
     },
     {
@@ -1397,7 +1328,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1402
+        "lines": 1404
       },
       "db": null,
       "declared": null,
@@ -19209,7 +19140,7 @@
       "protocol": "pg-net-http",
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
-        "supabase/migrations/20261231000000_price_cron_window_timing.sql:173"
+        "supabase/migrations/20261231000000_price_cron_window_timing.sql:193"
       ]
     },
     {
@@ -19281,7 +19212,7 @@
       "protocol": "pg-net-http",
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
-        "supabase/migrations/20261231000000_price_cron_window_timing.sql:157"
+        "supabase/migrations/20261231000000_price_cron_window_timing.sql:177"
       ]
     },
     {
@@ -19305,7 +19236,7 @@
       "protocol": "pg-net-http",
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
-        "supabase/migrations/20261231000000_price_cron_window_timing.sql:141"
+        "supabase/migrations/20261231000000_price_cron_window_timing.sql:161"
       ]
     },
     {
@@ -37585,7 +37516,7 @@
       "20261226000000_record_trade_league_lock.sql 91879eb63d68665e",
       "20261227000000_record_swap.sql a02a8c96cb146cca",
       "20261228000000_claims_service_read.sql 2aa14e08fac10abe",
-      "20261231000000_price_cron_window_timing.sql 56b553265368cba0"
+      "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6"
     ],
     "config": [
       "claims-run=false",
