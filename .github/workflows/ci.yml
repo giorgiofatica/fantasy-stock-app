@@ -58,13 +58,14 @@ jobs:
       # The league simulator, smoke set (docs/plans/2026-12-21-league-simulator-and-rubric.md, section 6):
       # one league plays a draft and one scored week on a simulated clock, five rules of
       # docs/testing/RUBRIC.md are checked, and the report is shown on this run's page. About a minute.
-      # It is skipped by the step above (it runs only when SIM_RUN is set), so it never runs twice.
+      # The second file plays to Monday's open with every price request timing out: no price is invented.
+      # Both are skipped by the step above (they run only when SIM_RUN is set), so neither runs twice.
       - name: League simulator (smoke)
         env:
           SIM_RUN: "1"
           SIM_KIND: pr-smoke
           SIM_CODE: ${{ github.sha }}
-        run: deno test --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts
+        run: deno test --parallel --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts supabase/tests/sim/supplier_timeout.test.ts
       - name: League simulator report
         if: always()
         run: |
