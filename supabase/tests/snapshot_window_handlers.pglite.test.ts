@@ -328,6 +328,8 @@ let alpacaCalls: string[] = [];
 const THIN = /^TH/;
 /** A stock whose every read fails (a single read answers 500; the batch has no bar for it). */
 const BAD = /^BAD/;
+/** When BAD stocks fail: 'all' reads, or only the END edge's (sort=desc) reads, so a league can open and then fail every close. */
+let badFails: 'all' | 'end' = 'all';
 /** When true, the batch's reply lists its symbols in REVERSE (out of the documented order): the batch must distrust it. */
 let batchReversed = false;
 const minuteOf = (ms: number) => new Date(Math.floor(ms / 60_000) * 60_000).toISOString();
@@ -338,8 +340,10 @@ function alpaca(url: URL): Response {
     // A THIN stock (TH...) first trades 90 minutes after the start of the asked range and last
     // trades 90 minutes before its end: outside the batch read's 60-minute window, so only a
     // single read finds it.
-    if (BAD.test(decodeURIComponent(history[1]))) return new Response('{"message":"internal error"}', { status: 500, headers: JSON_H });
     const desc = url.searchParams.get('sort') === 'desc';
+    if (BAD.test(decodeURIComponent(history[1])) && (badFails === 'all' || desc)) {
+      return new Response('{"message":"internal error"}', { status: 500, headers: JSON_H });
+    }
     const shift = THIN.test(decodeURIComponent(history[1])) ? (desc ? -90 : 90) * 60_000 : 0;
     const t = minuteOf(Date.parse(url.searchParams.get(desc ? 'end' : 'start')!) + shift);
     const bar = desc ? { t, o: 999, h: 999, l: 110, c: 110, v: 100 } : { t, o: 101, h: 999, l: 101, c: 999, v: 100 };
@@ -846,6 +850,65 @@ Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the 
     }
     assertEquals(await leagueWritten(db, LEAGUE_B), true, `B written within ${firings} firings`);
     assertEquals(await leagueWritten(db, LEAGUE_A), false, 'A still refuses (its failing stock), as before');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '2a (week END): a league that fails EVERY close and spends the budget cannot starve the league behind it: the firing order rotates' }, async () => {
+  const db = await freshDb();
+  badFails = 'end';
+  try {
+    await seedBudgetLeagues(db);
+    // League A also holds a stock whose END read always fails: A opens, then never closes, and costs
+    // its 123 reads every week-end firing. League B is made cheap: only its liquid stock.
+    await addHoldings(db, LEAGUE_A, ['BADA']);
+    await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]);
+    for (let i = 0; i < 3; i++) await fire(db, 'snapshot-week-start');
+    const opened = await coverage(db);
+    assertEquals([opened['Budget A:U1'], opened['Budget B:U2']], [[THIN_PER_LEAGUE + 1, THIN_PER_LEAGUE + 1, 0], [1, 1, 0]], 'both leagues opened');
+    const closedAll = async (name: string) =>
+      Object.entries(await coverage(db)).filter(([k]) => k.startsWith(name)).every(([, v]) => v[2] === v[0]);
+    const base = Date.parse('2026-12-21T01:05:00Z');
+    // A firing whose rotation keeps the leagues' own order (base, A, B): A reads first.
+    let m = 0;
+    while (firingOffset(base + m * 60_000, 3) !== 0) m++;
+    const starved = await withClock(() => base + m * 60_000, () => fire(db, 'snapshot-week-end'));
+    const b0 = starved.body.edgeReadBudget as Row;
+    assertEquals([b0.spent, b0.unreadSymbols], [THIN_PER_LEAGUE + 3, 1], 'A spent its 123 reads; B\'s one stock was left unread');
+    assertEquals(await closedAll('Budget B'), false, 'B is behind A and A spent the budget');
+    let firings = 1;
+    for (const step of [5, 10, 60, 65, 70, 120, 125, 130]) {
+      if (await closedAll('Budget B')) break;
+      await withClock(() => base + (m + step) * 60_000, () => fire(db, 'snapshot-week-end'));
+      firings++;
+    }
+    assertEquals(await closedAll('Budget B'), true, `B closed within ${firings} firings`);
+    assertEquals(await closedAll('Budget A'), false, 'A still refuses (its failing stock), as before');
+  } finally {
+    badFails = 'all';
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '2a (re-price): re-price has no gate that skips a repaired league, so an expensive league read first every run would starve the one behind it; the order rotates, and both get repaired' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]); // B: one stock, A: 121
+    for (let i = 0; i < 3; i++) await fire(db, 'snapshot-week-start');
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const at101 = async (id: string) =>
+      Number((await db.query<Row>(`select count(*)::int as n from week_snapshots where league_id = $1 and week_start_price = 101`, [id])).rows[0].n);
+    const body = JSON.stringify({ mode: 'reprice_week_start', session_date: d(0), dry_run: false });
+    const midWeek = MON + 2 * DAY + 12 * 3_600_000;
+    const lefts: string[][] = [];
+    for (let k = 0; k < 12 && (await at101(LEAGUE_B)) === 0; k++) {
+      const r = await withClock(() => midWeek + k * 5 * 60_000, () => fire(db, 'snapshot-week-start', { body }));
+      lefts.push(r.body.left_for_budget as string[]);
+    }
+    assert(lefts.some((l) => l.includes(LEAGUE_B)), `a run read A first and left B for the budget: ${JSON.stringify(lefts)}`);
+    assertEquals([await at101(LEAGUE_A), await at101(LEAGUE_B)], [THIN_PER_LEAGUE + 1, 1], `both repaired, without league_ids, within ${lefts.length} runs`);
   } finally {
     await db.close();
   }
