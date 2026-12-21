@@ -2,30 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "880b0123f0746a0661decd4832decfda609a173f",
-    "commitShort": "880b0123",
+    "commit": "b53223d195c021ef17351f9e93b1a89051312b4d",
+    "commitShort": "b53223d1",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/price-d-edge-batching",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/index.ts"
-      }
-    ],
-    "timestamp": "2026-12-21T07:17:04Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-21T18:31:25Z",
     "sourceHash": "sha256:657fbad8f2e897184fc53a0d3f8872b2331a16020f98ff43666fcc6c95c0dc1e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -33,8 +16,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 73.5,
-    "ageDays": 3.1,
+    "ageHours": 84.7,
+    "ageDays": 3.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",

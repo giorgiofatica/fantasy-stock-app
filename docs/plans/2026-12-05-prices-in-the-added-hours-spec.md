@@ -12,6 +12,25 @@ main thing"). What stands between this draft and his approval: the two live runs
 open in section 9 and the history check added there (item 4), the two numbers of section
 4, and section 6 written out as a design (a draft of one exists; see the end of section 6).
 
+**2026-12-18, about 4:07 PM Pacific: APPROVED TO BUILD.** Asked by the Orchestrator "Should
+I start building the price work now, so the app can switch to the real market hours as
+soon as it's done?", his words: "yes, start building the price work" (PRODUCT_RULES,
+Trading, "The price work is approved to build"). This replaces "Not approved to build"
+above. What it means here:
+
+- **The runs of section 9 tune the build; they no longer hold it.** The build starts on
+  the Planner's proposals: Q_AGE 60 seconds, Q_SPREAD 1% (section 4), and the `sip` daily
+  bar as the official close (sections 2 and 3). Each is one constant, changed when the
+  runs report.
+- **Order of the work** (the Orchestrator's, agreed by the Planner): first sections 3, 4
+  and 5 with the shared rule in a new file; then section 7; then section 6; last the
+  migration that sets `price_ready`.
+- **Section 6 waits for a discussion he asked for** the same day ("then we can have a
+  discussion about when things should fail and when not"; PRODUCT_RULES, the same entry).
+  It is not built before that discussion.
+- **Still his, and not covered by his yes:** setting `price_ready`, putting `extended` in
+  force, any supplier and any payment (section 11 is unchanged).
+
 **The app's part may start (2026-12-07).** He ruled that build 18 includes the hours
 screens that need these prices (PRODUCT_RULES, Trading: "Build 18 waits for the rest of
 the hours screens (A)"). Section 3, and the refusal in section 5, are the contract the
@@ -245,6 +264,18 @@ day's regular hours are that day's `open_et` and `close_et` in `market_calendar`
   latest quote for hours. The age test refuses it; the gap test alone would not have
   refused AAPL's (0.5%). Both tests are needed, and the age test is the one that cannot be
   dropped. The numbers are never shown on screen.
+- **Q_MIN_SIZE (added 2026-12-18, from the review of the first build; the Orchestrator's
+  reading, agreed by the Planner; not a question for him).** "Both sides have size" above
+  becomes a floor: each side of the quote must show at least Q_MIN_SIZE. A quote under it
+  is not a live price; the next source is tried, then `waiting`. Why: on a thin book at
+  night one person can post a one-share bid and ask and so set the midpoint. No "midpoint
+  near the last trade" test is added, because a real move after news would trip it.
+  **The value is not known.** The build starts at 100 shares, but no run so far printed a
+  quote's sizes, so nobody knows whether the heavy stocks' overnight quotes pass it. A
+  floor set too high would quietly make every stock wait at night, the opposite of what
+  the work is for. So the next live run prints both sizes for every quote (section 9), and
+  the floor is set from that before `price_ready`. To check then: a floor in shares treats
+  a $5 stock and a $700 stock very differently, and a floor in dollars may fit better.
 - A failed request is never an answer: a quote request that fails is `waiting` only if the
   trade request succeeded; if both fail the reply is the existing error, not a price.
 
@@ -261,6 +292,9 @@ sale, after the market gate as now.
   prose"): with `extended` in force a fill outside the regular hours can only happen on a
   quote that passed Q_AGE.
 - Preview returns the state too, and never fills.
+- **The fill is at the price read again right before the write** (stated outright
+  2026-12-18, from the review of the first build). The first read can be up to Q_AGE old
+  by the time the manager confirms. A retry reads again too.
 - Draft picks (`validate-and-record-pick/index.ts:329`, `_shared/draft-write.ts:931, 950`)
   have no hours gate today and take any price. A draft outside the regular hours with
   `extended` in force uses each stock's price under this rule, a waiting stock at its last
@@ -383,6 +417,47 @@ With any other schedule, step 1 becomes:
 The worker reports first what the 20-minute read costs the 21:15Z Friday job, whose time
 of day is set by `regular`.
 
+**Added 2026-12-18, from the first build of this section** (the worker's findings, relayed
+by the Orchestrator; the readings are the Planner's, none is a question for him):
+
+- **Which trades count.** A trade counts when its price is a market price at its own
+  time. The test is the supplier's own rule for which trades set the open and close of a
+  one-minute bar, so an edge is the price a chart of that minute shows and the price a
+  claim fills at (`claims-run/open-price.ts` reads bars). No list of our own is written.
+  **Not to be used as the test: "sets the official open or close".** Every trade in the
+  added hours is marked as outside the official last sale (the Researcher's report, A7),
+  so that test would leave no trade at either edge of the longer week and undo his
+  ruling that the scored week is the trading hours.
+- **The week end has no previous-close step.** A stock with no trade in the whole week
+  stays unpriced, as under `regular` today.
+- **The week-start deadline** is the regular open plus 10 minutes; after it the stock
+  falls to the existing previous-close step. "At the latest the 9:30 open" above means
+  this.
+- **The jobs' times of day must move before `price_ready`.** Under `extended` the three
+  window jobs fire 5 minutes after an opening or a close, inside the 20-minute wait, and
+  are refused. In winter the week's end would then be written by Monday's heal and the
+  week scored a week late. The fix is its own migration and pull request, before the one
+  that sets `price_ready`. It must leave every firing that `regular` relies on in place.
+- **Also before `price_ready`:** the scorer's fall-back for a manager with no snapshot
+  rows (`process-week-results`) still reads the one-exchange latest price. Under
+  `extended` it is either shown to be unreachable or moved to the rule above.
+  **Built 2026-12-18 (the Orchestrator's account; not verified by the Planner):** off
+  `regular` a manager with no snapshot rows is refused as unscoreable, the matchup stays
+  pending, and that price is not fetched. One change reaches `regular` too, accepted by
+  the Planner: when the schedule in force cannot be read, the same manager is refused, not
+  scored, because the code cannot know which rule applies. The refusal must stay
+  recoverable (the next run with a working read scores the matchup) and the run must end
+  `failed` with a message that names the schedule read.
+- **Also before `price_ready`: the edge reads must fit one run** (found in review of the
+  week-edges pull request, 2026-12-20; relayed by the Orchestrator, not verified by the
+  Planner). An edge is read with one supplier request per stock, where the daily path
+  reads 100 stocks per request. A large first run could pass the plan's 200 requests a
+  minute or the job's 180-second limit. As built this is recoverable: a refused request
+  is a failed read for that stock, the league writes nothing, and a later firing heals
+  it. The condition on any fix: **a run that cannot finish must still leave less to do
+  for the next one.** A cap on requests per run, with nothing kept between runs, would
+  read the same first stocks every time and never reach the rest.
+
 ## 8. The rest
 
 - **Top movers** (`rank-top-movers`): runs when the window is open, needs a trade no older
@@ -423,7 +498,8 @@ runs so far were, and keep the output with `tee` into `local/`.
 Items 1 and 3 are offered to him for Mon 2026-12-21 (5:00 to 6:30 AM Pacific) and Sun
 2026-12-20 (after 6:15 PM Pacific). Item 4 can be run at once.
 
-For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), and each feed's
+For each: the age and the gap of every quote (they set Q_AGE and Q_SPREAD), the size on
+each side of every quote (it sets Q_MIN_SIZE, section 4; added 2026-12-18), and each feed's
 daily bar close for the same day side by side (`closes` must be the official close; which
 feed's daily bar is that, is not yet shown).
 
