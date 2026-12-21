@@ -134,6 +134,18 @@ export function roundToCents(dollars: number): number {
   return cents === 0 ? 0 : (Math.sign(dollars) * cents) / 100;
 }
 
+/**
+ * A percent in hundredths, as the app prints it: the same rounding as formatPercent
+ * (apps/mobile/components/sp/logic/money.ts), which is what the tiebreak line runs on the
+ * STORED percent. Deliberately without roundToCents' float allowance: with it, a percent at
+ * the half would compare one hundredth away from the one on screen. The two are held
+ * together by apps/mobile/tests-deno/percent-tiebreak-parity.test.ts. Never returns -0. PURE.
+ */
+export function percentHundredthsAsShown(percent: number): number {
+  const hundredths = Math.round(Math.abs(percent) * 100);
+  return hundredths === 0 ? 0 : Math.sign(percent) * hundredths;
+}
+
 // ---------------------------------------------------------------------------
 // The outcome decision — index.ts:1166-1251
 // ---------------------------------------------------------------------------
@@ -205,11 +217,14 @@ export function decideMatchupOutcome(
     return { winnerId: m.team2UserId, isTie: false, team1Won: false, team2Won: true, reason: 'dollar_gain' };
   }
 
-  // index.ts:1218 — dollar tie: percentage gain breaks it.
-  if (team1Score.percentGain > team2Score.percentGain) {
+  // Level on dollars: the higher percent breaks it, compared as the app prints it. Two
+  // sides that both read +1.76% are level (PRODUCT_RULES "Level means level as shown").
+  const team1Percent = percentHundredthsAsShown(team1Score.percentGain);
+  const team2Percent = percentHundredthsAsShown(team2Score.percentGain);
+  if (team1Percent > team2Percent) {
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'percent_tiebreak' };
   }
-  if (team2Score.percentGain > team1Score.percentGain) {
+  if (team2Percent > team1Percent) {
     return { winnerId: m.team2UserId, isTie: false, team1Won: false, team2Won: true, reason: 'percent_tiebreak' };
   }
 

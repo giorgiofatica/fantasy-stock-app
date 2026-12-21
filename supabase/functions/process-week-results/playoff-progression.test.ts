@@ -386,3 +386,12 @@ Deno.test('one shown cent apart: dollars decide, even with the worse percent', (
   const across = decideMatchupOutcome(regular(), withPositions(100.004, 10), withPositions(100.006, 5));
   assertEquals([across.winnerId, across.reason], ['bob', 'dollar_gain']);
 });
+
+Deno.test('level on dollars and on the percent as shown: a hidden fraction of a percent decides nothing', () => {
+  const reg = decideMatchupOutcome(regular(), withPositions(100, 1.7551), withPositions(100, 1.7649)); // both +1.76%
+  assertEquals([reg.winnerId, reg.isTie, reg.reason], [null, true, 'regular_season_true_tie']);
+  const po = decideMatchupOutcome(semi(), withPositions(100, 1.7551), withPositions(100, 1.7649));
+  assertEquals([po.winnerId, po.reason], ['alice', 'playoff_seed_tiebreak']);
+  const apart = decideMatchupOutcome(regular(), withPositions(100, -1.7649), withPositions(100, -1.7651));
+  assertEquals([apart.winnerId, apart.reason], ['alice', 'percent_tiebreak']);
+});

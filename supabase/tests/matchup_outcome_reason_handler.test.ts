@@ -126,8 +126,9 @@ const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
 /** Run the handler once against a fake PostgREST; return every matchups PATCH. */
-async function score(s: Scenario): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[] }> {
+async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[]; standings: Json[] }> {
   const patches: Req[] = [];
+  const standings: Json[] = [];
   const statusWrites: Json[] = [];
   const cal = calendarRows ? regularCalendarRows() : null;
   const original = globalThis.fetch;
@@ -150,6 +151,15 @@ async function score(s: Scenario): Promise<{ patches: Req[]; status: number; bod
       return ok([matchupRow(s)]);
     }
     if (p === '/rest/v1/week_snapshots') return ok(snapshots(s));
+    if (p === '/rest/v1/league_standings' && standingsPointsFor !== undefined) {
+      if (method === 'PATCH') {
+        standings.push({ user: url.searchParams.get('user_id'), ...body });
+        return ok([]);
+      }
+      if (accept.includes('vnd.pgrst.object')) {
+        return ok({ wins: 0, losses: 0, ties: 0, points_for: standingsPointsFor, points_against: 0 });
+      }
+    }
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) {
       return ok({ current_week: 99, season_status: 'active' });
     }
@@ -179,7 +189,7 @@ async function score(s: Scenario): Promise<{ patches: Req[]; status: number; bod
       headers: { apikey: CRON_KEY, 'content-type': 'application/json' },
       body: '{}',
     }));
-    return { patches, status: res.status, body: await res.json(), statusWrites };
+    return { patches, status: res.status, body: await res.json(), statusWrites, standings };
   } finally {
     Object.assign(console, o);
     globalThis.fetch = original;
@@ -263,6 +273,16 @@ Deno.test('a fraction of a cent is not a lead: the percent decides, and the gain
   const { patches } = await score({ team2: B, a: UP_10, b: UP_5_A_FIFTH_OF_A_CENT_MORE });
   const got = patches.find((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`)!.body;
   assertEquals([got.outcome_reason, got.winner_user_id, got.team1_gain, got.team2_gain], ['percent_tiebreak', A, 100, 100]);
+});
+
+Deno.test('season gain adds the same cents the week stored, so the season cannot drift from its weeks', async () => {
+  const { patches, standings } = await score({ team2: B, a: UP_10, b: { start: 200, end: 210.0004 } }, 50); // $100.004 -> $100.00
+  const week = patches.find((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`)!.body;
+  assertEquals(standings.length, 2);
+  const of = (u: string) => standings.find((r) => r.user === `eq.${u}`)!;
+  assertEquals([of(A).points_for, of(A).points_against], [50 + week.team1_gain, week.team2_gain]);
+  assertEquals([of(B).points_for, of(B).points_against], [50 + week.team2_gain, week.team1_gain]);
+  assertEquals(of(B).points_for, 150);
 });
 
 Deno.test('regular_season_true_tie: equal dollars and percent, no winner', () =>
