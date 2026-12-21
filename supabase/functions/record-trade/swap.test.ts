@@ -12,6 +12,7 @@ import type { DraftRow, LeagueRow, LedgerState, SlotRow } from './commit.ts';
 import type { TradeRow } from '../_shared/draft-validation.ts';
 import { planLeague } from '../claims-run/plan.ts';
 import { decideSwap, parseSwap, runSwap, SALE_REF, type SwapDeps, type SwapRequest } from './swap.ts';
+import type { PriceRead } from '../_shared/price-state.ts';
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -294,4 +295,83 @@ Deno.test('runSwap: a failed re-read ends it with that reply', async () => {
     readState: () => Promise.resolve({ ok: false, reply: { status: 500, body: { ok: false, reason: 'unhandled' } } }),
   });
   assertEquals((await run()).status, 500);
+});
+
+// ---- runSwap and the price state (price spec section 5; live-price.ts) -------------------------
+Deno.test('runSwap: a WAITING side (either one) is no_live_price naming it, with its last trade time; nothing is written', async () => {
+  for (const waitingSym of ['NEW', 'AAA']) {
+    const { spy, run } = harness({
+      fetchPrice: (s) => {
+        spy.prices.push(s);
+        return Promise.resolve(s === waitingSym
+          ? { price: 70.5, state: 'waiting' as const, asOf: '2026-12-14T17:58:00.000Z', tradable: false }
+          : { price: s === 'NEW' ? 80 : 120, state: 'from_quotes' as const, asOf: NOW, tradable: true });
+      },
+    });
+    assertEquals(await run(), { status: 200, body: { ok: false, reason: 'no_live_price', symbol: waitingSym, last_trade_at: '2026-12-14T17:58:00.000Z' } });
+    assertEquals(spy.commits, []);
+  }
+});
+// Security review F1 (2026-12-18): with a re-read (any schedule but `regular`) each write fills at the price
+// read RIGHT BEFORE it, both legs, decided again at those prices; a lost race reads again.
+const quoted = (price: number, state: 'from_quotes' | 'waiting' = 'from_quotes'): PriceRead => ({
+  ok: true,
+  value: { price, source: 'overnight.quote.mid', state, asOf: NOW, tradable: state !== 'waiting', rule: 'data' },
+});
+/** A re-read answering each symbol's prices in turn (the last repeats). */
+function rereads(seq: Record<string, PriceRead[]>, log: string[] = []) {
+  const n: Record<string, number> = {};
+  return (s: string) => {
+    log.push(`reread ${s}`);
+    const i = n[s] = (n[s] ?? 0) + 1;
+    const list = seq[s];
+    return Promise.resolve(list[Math.min(i - 1, list.length - 1)]);
+  };
+}
+Deno.test('runSwap: re-read right before the write: BOTH legs fill at the RE-READ prices, never the first ones', async () => {
+  const order: string[] = [];
+  const { spy, run } = harness({
+    reread: rereads({ NEW: [quoted(81.234)], AAA: [quoted(119)] }, order),
+    marketRecheck: () => { order.push('market'); return null; },
+  });
+  assertEquals((await run()).body.ok, true);
+  assertEquals(spy.commits.length, 1);
+  const c = spy.commits[0];
+  assertEquals([c.p_buy_price, c.p_buy_total_value, c.p_sell_price, c.p_sell_total_value], [81.23, 81.23, 119, 119]);
+  // Market hours are checked again AFTER the re-reads, right before the write (Copilot, #759).
+  assertEquals(order, ['market', 'reread NEW', 'reread AAA', 'market']);
+});
+Deno.test('runSwap: a side gone WAITING at the re-read refuses (no_live_price), nothing written', async () => {
+  for (const sym of ['NEW', 'AAA']) {
+    const { spy, run } = harness({
+      reread: rereads({ NEW: [sym === 'NEW' ? quoted(70, 'waiting') : quoted(80)], AAA: [sym === 'AAA' ? quoted(70, 'waiting') : quoted(120)] }),
+    });
+    assertEquals(await run(), { status: 200, body: { ok: false, reason: 'no_live_price', symbol: sym, last_trade_at: NOW } });
+    assertEquals(spy.commits, []);
+  }
+});
+Deno.test('runSwap: the swap is decided AGAIN at the re-read prices: a price that no longer fits is that refusal, unwritten', async () => {
+  // Price tiers: selling AAA frees the $0-$200 slot; NEW at $150 fits it, at $250 it needs the held $200+ slot.
+  const { spy, run } = harness({ firstState: tiers(), reread: rereads({ NEW: [quoted(250)], AAA: [quoted(100)] }) }, { NEW: 150, AAA: 100 });
+  const want = decideSwap(req({ buyPrice: 250, sellPrice: 100 }), tiers(), NOW);
+  assert(!want.ok && decideSwap(req({ buyPrice: 150, sellPrice: 100 }), tiers(), NOW).ok, 'the fixture: fits at 150, not at 250');
+  assertEquals(await run(), want.reply);
+  assertEquals(spy.commits, []);
+});
+Deno.test('runSwap: a lost race reads BOTH prices again before the next write, which fills at the newest', async () => {
+  let n = 0;
+  const { spy, run } = harness({
+    reread: rereads({ NEW: [quoted(81), quoted(82)], AAA: [quoted(121), quoted(122)] }),
+    commit: (args) => {
+      spy.commits.push(args as unknown as Record<string, unknown>);
+      return Promise.resolve({ data: ++n < 2 ? { ok: false, reason: 'ledger_changed', changed: 'trades' } : { ok: true, trade: { id: 'b' }, sale: { id: 's' } }, error: null });
+    },
+  });
+  assertEquals((await run()).body.ok, true);
+  assertEquals(spy.commits.map((c) => [c.p_buy_price, c.p_sell_price]), [[81, 121], [82, 122]]);
+});
+Deno.test('runSwap: under `regular` (no re-read) both legs fill at the first prices, as before', async () => {
+  const { spy, run } = harness({ reread: null });
+  assertEquals((await run()).body.ok, true);
+  assertEquals([spy.commits[0].p_buy_price, spy.commits[0].p_sell_price], [80, 120]);
 });

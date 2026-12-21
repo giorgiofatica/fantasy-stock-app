@@ -56,6 +56,10 @@ interface World {
   onSwap?: (w: World) => void;
   /** The clock jumps this far once a price has been fetched. */
   jumpMs: number;
+  /** The schedule trading_window_status names (prod today: `regular`). */
+  schedule?: string;
+  /** Price spec: per-request Alpaca answers by symbol, endpoint and feed (`n`: this symbol's request count). Absent: `quotes`. */
+  vendor?: (symbol: string, endpoint: string, feed: string | null, n: number) => { status: number; body: unknown };
 }
 const NVDA_HI = { id: 'd1', user_id: U, symbol: 'NVDA', entry_price: 900, quantity: 1, pick_number: 1, slot_id: null };
 const TSLA = { id: 'd2', user_id: RIVAL, symbol: 'TSLA', entry_price: 100, quantity: 1, pick_number: 2, slot_id: null };
@@ -94,6 +98,7 @@ function install(w: World, seen: Seen[]): () => void {
     new Response(JSON.stringify(b), { status, headers: { 'content-type': 'application/json', ...h } });
   const list = (rows: Json[]) => json(rows, 200, { 'content-range': rows.length ? `0-${rows.length - 1}/${rows.length}` : '*/0' });
   let swaps = 0;
+  const vendorCalls: Record<string, number> = {};
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const url = new URL(req.url);
@@ -106,6 +111,12 @@ function install(w: World, seen: Seen[]): () => void {
       const symbol = url.pathname.split('/')[3];
       note(`alpaca/${symbol}`);
       shift = w.jumpMs;
+      if (w.vendor) {
+        const n = (vendorCalls[symbol] = (vendorCalls[symbol] ?? 0) + 1);
+        const a = w.vendor(symbol, url.pathname.split('/').slice(4).join('/'), url.searchParams.get('feed'), n);
+        note(`alpaca/${symbol}/${url.pathname.split('/').slice(4).join('/')}?${url.searchParams.get('feed')}`);
+        return json(a.body, a.status);
+      }
       const p = w.quotes[symbol];
       return p == null ? json({ message: 'vendor-detail: subscription does not permit' }, 403) : json({ trade: { p } });
     }
@@ -127,11 +138,11 @@ function install(w: World, seen: Seen[]): () => void {
       case 'rpc/trading_window_status': {
         if (w.window === 'error') return json({ code: 'XX000', message: 'boom' }, 500);
         const at = RealDate.parse(String(s.args!.p_now));
-        const none = { session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null };
+        const none = { session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: w.schedule ?? 'regular' };
         if (w.window === 'unknown') return json([{ ...none, status: 'unknown', reason: 'no_coverage' }]);
         if (w.window === 'closed') return json([{ ...none, status: 'closed', reason: 'weekend', next_open_at: '2026-12-21T14:30:00+00:00' }]);
         return json([{
-          status: 'open', reason: 'regular_session', next_open_at: null, trading_day: '2026-12-17',
+          status: 'open', reason: 'regular_session', next_open_at: null, trading_day: '2026-12-17', schedule: w.schedule ?? 'regular',
           session_open_at: new RealDate(at - 3_600_000).toISOString(), session_close_at: new RealDate(at + 3_600_000).toISOString(),
         }]);
       }
@@ -152,6 +163,8 @@ function install(w: World, seen: Seen[]): () => void {
       case 'symbols': return one({ symbol, is_draftable: !w.undraftable.includes(symbol), gics_industry: null });
       case 'symbol_category_overrides': return list(w.categories[symbol] ? [{ symbol, category_id: w.categories[symbol] }] : []);
       case 'category_rules': return one(null);
+      // The trading day's regular session (price spec section 4). 12-17's is long past whenever this runs.
+      case 'market_calendar': return list([{ session_date: '2026-12-17', open_et: '09:30:00', close_et: '16:00:00' }]);
     }
     return json({ code: 'PGRST205', message: `unexpected ${path}` }, 404);
   }) as typeof fetch;
@@ -352,4 +365,66 @@ Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before th
   });
   const full = await call(world(), BUY);
   assertEquals(full.text, '{"ok":false,"reason":"roster_full"}', 'no room is still no room for a plain buy');
+}});
+
+// ---- 6. the price state (price spec sections 4 and 5) with another schedule in force -------------
+// The window is open and it is outside the trading day's regular hours, so the state comes from the data:
+// a live two-sided quote fills; a stock with none waits (no_live_price) and nothing is written.
+const fresh = () => new Date().toISOString();
+const twoSided = (bid: number, ask: number, t = fresh()) => ({ status: 200, body: { quote: { bp: bid, bs: 100, ap: ask, as: 100, t } } });
+const lastTrade = (p: number, t: string) => ({ status: 200, body: { trade: { p, t } } });
+const NONE = { status: 404, body: { message: 'no trade found' } };
+const HOURS_AGO = '2026-12-17T21:00:00Z';
+/** AAPL live at 150.00 x 150.02 on `overnight`; NVDA has only an old trade; everything else empty. */
+const vendor = (opts: { aaplGoesStaleAt?: number; aaplMovesAt?: number } = {}) => (symbol: string, endpoint: string, feed: string | null, n: number) => {
+  if (endpoint === 'quotes/latest') {
+    if (symbol === 'AAPL' && feed === 'overnight') {
+      if (opts.aaplGoesStaleAt && n >= opts.aaplGoesStaleAt) return twoSided(150, 150.02, HOURS_AGO);
+      if (opts.aaplMovesAt && n >= opts.aaplMovesAt) return twoSided(150.5, 150.52);
+      return twoSided(150, 150.02);
+    }
+    return NONE;
+  }
+  if (endpoint === 'trades/latest') return feed === 'iex' ? lastTrade(symbol === 'NVDA' ? 949.5 : 149.9, HOURS_AGO) : NONE;
+  if (endpoint === 'trades') return { status: 200, body: { trades: [] } };
+  return { status: 200, body: { bars: [] } };
+};
+const EXTENDED = (over: Partial<World> = {}) => world({ schedule: 'extended', vendor: vendor(), ...over });
+
+Deno.test({ name: 'price state: a live quote outside the regular hours fills at its midpoint, read again right before the write', ...opts, async fn() {
+  const buy = await call(EXTENDED({ drafts: [TSLA] }), BUY);
+  assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150.01},"price_source":"overnight.quote.mid"}');
+  assertEquals(writes(buy), ['rpc/record_trade_atomic']);
+  assertEquals(paths(buy).filter((p) => p === 'alpaca/AAPL/quotes/latest?overnight').length, 2, 'read, then read again before the write');
+  assert(!paths(buy).some((p) => /\/(latest)\?(sip|boats)$/.test(p)), 'never a sip or boats latest endpoint');
+}});
+
+Deno.test({ name: 'price state: the quote MOVES between the first read and the re-read: the buy fills at the RE-READ price (security F1)', ...opts, async fn() {
+  const buy = await call(EXTENDED({ drafts: [TSLA], vendor: vendor({ aaplMovesAt: 2 }) }), BUY);
+  assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150.51},"price_source":"overnight.quote.mid"}');
+  assertEquals(buy.seen.at(-1)!.args!.p_price, 150.51);
+}});
+
+Deno.test({ name: 'price state: a WAITING stock is 200 no_live_price naming it, with its last trade time; nothing is written', ...opts, async fn() {
+  const sell = await call(EXTENDED(), { action: 'sell', league_id: L, symbol: 'NVDA' });
+  assertEquals([sell.status, sell.body, writes(sell)], [200, { ok: false, reason: 'no_live_price', symbol: 'NVDA', last_trade_at: '2026-12-17T21:00:00.000Z' }, []]);
+  const swap = await call(EXTENDED(), SWAP);
+  assertEquals([swap.status, swap.body, writes(swap)], [200, { ok: false, reason: 'no_live_price', symbol: 'NVDA', last_trade_at: '2026-12-17T21:00:00.000Z' }, []]);
+}});
+
+Deno.test({ name: 'price state: live at the first read, waiting at the re-read right before the write: no_live_price, nothing written', ...opts, async fn() {
+  const buy = await call(EXTENDED({ drafts: [TSLA], vendor: vendor({ aaplGoesStaleAt: 2 }) }), BUY);
+  assertEquals([buy.status, buy.body.reason, buy.body.symbol, writes(buy)], [200, 'no_live_price', 'AAPL', []]);
+}});
+
+Deno.test({ name: 'price state: a preview naming a stock carries price_state outside `regular`, and never fills', ...opts, async fn() {
+  const p = await call(EXTENDED(), { action: 'preview', league_id: L, symbol: 'NVDA' });
+  assertEquals(p.body.price_state, { state: 'waiting', as_of: '2026-12-17T21:00:00.000Z', tradable: false });
+  assertEquals(writes(p), []);
+  const live = await call(EXTENDED(), { action: 'preview', league_id: L, symbol: 'AAPL' });
+  assertEquals((live.body.price_state as Json).state, 'from_quotes');
+  // Under `regular` the preview body is the old one: no price_state, no vendor call.
+  const reg = await call(world(), { action: 'preview', league_id: L, symbol: 'AAPL' });
+  assert(!('price_state' in reg.body));
+  assertEquals(paths(reg).filter((x) => x.startsWith('alpaca/')), []);
 }});
