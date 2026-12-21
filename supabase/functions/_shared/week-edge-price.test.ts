@@ -16,6 +16,8 @@
 
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
+  EDGE_RUN_READ_BY_MS,
+  EDGE_RUN_START_BY_MS,
   EDGE_BATCH_PAGE_LIMIT,
   EDGE_BATCH_WINDOW_MS,
   EDGE_READ_BUDGET,
@@ -27,7 +29,11 @@ import {
   edgeBatchWindow,
   edgeBudgetBound,
   edgeBudgetNote,
+  edgeDistrustNote,
+  edgeRunMayStartLeague,
   edgeSearchPlan,
+  firingOffset,
+  firingRotation,
   feedSegments,
   fetchWeekEdgePrices,
   isRecentDataRefusal,
@@ -79,7 +85,8 @@ const WINDOW = { open: OPEN, close: CLOSE, openSessionDate: '2026-12-14', closeS
 //   regular-hours conditions.
 // SUN:  trades ONLY in the added hours, every print "T" (its whole week is form-T prints).
 // DEAD: no print all week (a halted name). Its last daily close is Friday 2026-12-11.
-type Trade = { t: string; p: number; s: number; x: string; c: string[] };
+/** `bar: false`: a print the supplier's bar rule does NOT let set a minute bar (an odd lot, say). It never moves a bar. */
+type Trade = { t: string; p: number; s: number; x: string; c: string[]; bar?: false };
 const tr = (t: string, p: number, c: string[] = ['@', 'T']): Trade => ({ t, p, s: 100, x: 'V', c });
 const REG = [' '];
 const TAPE: Record<string, Trade[]> = {
@@ -114,10 +121,15 @@ const DAILY_BARS: Record<string, unknown[]> = {
   ],
 };
 
-/** The tape as 1-minute bars: each minute's first and last print are its open and close. */
+/**
+ * The tape as 1-minute bars, by the supplier's rule: each minute's first and last BAR-SETTING print
+ * are its open and close; a print with `bar: false` sets nothing, and a minute with only such prints
+ * has no bar. Both edge paths (the batch and the single read) read these bars, never raw trades.
+ */
 function minuteBars(trades: Trade[]): Array<{ t: string; o: number; h: number; l: number; c: number; v: number; n: number; vw: number }> {
   const by = new Map<number, Trade[]>();
   for (const x of trades) {
+    if (x.bar === false) continue;
     const m = Math.floor(Date.parse(x.t) / MIN) * MIN;
     by.set(m, [...(by.get(m) ?? []), x]);
   }
@@ -541,7 +553,7 @@ Deno.test('reprice: edgeOpensOnly keeps edge bar opens only (never a previous cl
   const p: WeekEdgePrices = {
     prices: new Map([['AAPL', 250.1], ['DEAD', 10.5]]),
     sources: new Map([['AAPL', 'edge_open_bar'], ['DEAD', 'prev_close']]),
-    unpriced: new Map(), closeDates: new Map([['DEAD', '2026-12-11']]), readableAtMs: null, errors: [], requests: 0,
+    unpriced: new Map(), closeDates: new Map([['DEAD', '2026-12-11']]), readableAtMs: null, errors: [], requests: 0, distrustedBatches: 0,
   };
   const opens = edgeOpensOnly(p);
   assertEquals([...opens], [['AAPL', 250.1]]);
@@ -777,7 +789,7 @@ Deno.test('budget: binds BETWEEN leagues; a league that starts finishes; cached 
   const now = OPEN.getTime() + 3 * 60 * MIN;
   const { fetchFn, calls } = fakeAlpaca({ nowMs: now, tape: WIDE });
   const cache: EdgeReadCache = new Map();
-  const budget = newEdgeReadBudget(1);
+  const budget = newEdgeReadBudget({ limit: 1 });
   // League A starts under the budget (0 < 1) and finishes: 1 batch + 2 single reads, past the budget.
   const a = await fetchWeekEdgePrices(startReq(['AAPL', 'EDGE60', 'IX'], now), 'k', 's', fetchFn, cache, { budget });
   assertEquals([a.prices.get('AAPL'), a.prices.get('EDGE60'), a.unpriced.get('IX')], [250.1, 60.5, 'no_trade_yet']);
@@ -790,7 +802,7 @@ Deno.test('budget: binds BETWEEN leagues; a league that starts finishes; cached 
   assertEquals(b.prices.get('AAPL'), 250.1);
   assertEquals([b.unpriced.get('SUN'), b.unpriced.get('EDGE59')], ['edge_budget', 'edge_budget']);
   assertEquals(edgeBudgetBound(budget), true);
-  assertEquals(describeEdgeBudget(budget), { limit: 1, spent: 3, rateLimited: false, unreadSymbols: 2 });
+  assertEquals(describeEdgeBudget(budget), { limit: 1, spent: 3, rateLimited: false, timeBound: false, unreadSymbols: 2, leaguesNotStarted: 0, distrustedBatches: 0 });
   assertEquals(edgeBudgetNote(budget), 'edge read budget bound: 2 symbol(s) left unread for the next firing (3 of 1 requests)');
   // No budget given: no limit (the re-price tool's and the tests' default).
   const free = await fetchWeekEdgePrices(startReq(['SUN'], now), 'k', 's', fetchFn);
@@ -817,4 +829,131 @@ Deno.test('budget: a 429 stops every further read of the run; the stock it answe
   assertEquals(outcomeOf(q).unpriced, { EDGE60: 'edge_fetch_failed', IX: 'edge_budget' });
   assertEquals(q.prices.get('AAPL'), 250.1);
   assertEquals(singleSymbols(single429.calls), ['EDGE60']);
+});
+
+// ── one price both ways (Planner, 2026-12-21) ───────────────────────────────
+//
+// BOTH paths read the supplier's 1-MINUTE BARS (the single read: /v2/stocks/{symbol}/bars, limit 1;
+// the batch: /v2/stocks/bars?symbols=...), never raw trades. So which prints count is the supplier's
+// own bar rule on both, and a print that does not set a bar moves neither path. ODD's first print
+// of the opening minute (98.00) does not set a bar, so that minute opens at its first bar-setting
+// print (100.00). ODDMIN's only print in the opening minute does not set a bar, so its first bar is
+// two minutes later (101.00). At the end, ODD's last print before the close (105.00) does not set
+// a bar, so its last bar closes at the print before it (104.00).
+const ODD_TAPE: Record<string, Trade[]> = {
+  ...TAPE,
+  ODD: [
+    { ...tr(plus(OPEN.getTime(), 0, 1), 98.0, ['@', 'I']), bar: false },
+    tr(plus(OPEN.getTime(), 0, 20), 100.0),
+    tr(plus(OPEN.getTime(), 0, 40), 100.5),
+    tr(plus(CLOSE.getTime(), -1, 10), 104.0),
+    { ...tr(plus(CLOSE.getTime(), -1, 50), 105.0, ['@', 'I']), bar: false },
+  ],
+  ODDMIN: [
+    { ...tr(plus(OPEN.getTime(), 0, 3), 99.0, ['@', 'I']), bar: false },
+    tr(plus(OPEN.getTime(), 2, 3), 101.0),
+    tr(plus(CLOSE.getTime(), -30), 102.0),
+  ],
+};
+
+Deno.test('one price both ways: the batch and the single read give each stock the SAME number, a print that sets no bar included (both read bars, never trades)', async () => {
+  const cases: Array<[ReturnType<typeof startReq>, Record<string, number>]> = [
+    [startReq(['ODD', 'ODDMIN', 'AAPL'], OPEN.getTime() + 65 * MIN), { ODD: 100.0, ODDMIN: 101.0, AAPL: 250.1 }],
+    [endReq(['ODD', 'ODDMIN', 'AAPL'], CLOSE.getTime() + 25 * MIN), { ODD: 104.0, ODDMIN: 102.0, AAPL: 251.5 }],
+  ];
+  for (const [req, want] of cases) {
+    const single = fakeAlpaca({ nowMs: req.nowMs, tape: ODD_TAPE });
+    const a = await fetchWeekEdgePrices(req, 'k', 's', single.fetchFn, undefined, SINGLE);
+    const batched = fakeAlpaca({ nowMs: req.nowMs, tape: ODD_TAPE });
+    const b = await fetchWeekEdgePrices(req, 'k', 's', batched.fetchFn);
+    assertEquals(Object.fromEntries([...a.prices].sort()), want, `${req.edge}: the single read`);
+    assertEquals(Object.fromEntries([...b.prices].sort()), want, `${req.edge}: the batch`);
+    assertEquals(outcomeOf(b), outcomeOf(a));
+    assertEquals(batchCalls(batched.calls).length, 1);
+    assertEquals(singleSymbols(batched.calls), [], `${req.edge}: every stock priced by the batch itself`);
+    for (const u of [...single.calls, ...batched.calls]) {
+      assert(!/\/trades/.test(u), `never raw trades: ${u}`);
+      assertEquals(new URL(u).searchParams.get('timeframe'), '1Min');
+    }
+  }
+});
+
+// ── the firing's league order (Planner, 2026-12-21) ─────────────────────────
+
+Deno.test('firingRotation: stateless, keeps the cyclic order, and every league gets to go first at the cron\'s and the retries\' cadences', () => {
+  assertEquals(firingRotation(['a', 'b', 'c'], 0).length, 3);
+  for (const n of [1, 2, 3, 4, 5, 7, 8, 12]) {
+    const items = Array.from({ length: n }, (_, i) => i);
+    for (const step of [1, 5, 60, 24 * 60, 7 * 24 * 60]) { // every minute, the +5 min retries, hourly, daily, weekly firings
+      const seen = new Set<number>();
+      for (let k = 0; k < 40 * n; k++) {
+        const now = Date.parse('2026-12-14T01:05:00Z') + k * step * MIN;
+        const r = firingRotation(items, now);
+        assertEquals(r, [...items.slice(r[0]), ...items.slice(0, r[0])], 'a rotation, never a reshuffle');
+        assertEquals(firingOffset(now, n), r[0]);
+        assertEquals(firingOffset(now + 59_999 - (now % MIN), n), r[0], 'one offset per minute: stateless');
+        seen.add(r[0]);
+      }
+      assertEquals(seen.size, n, `n=${n} step=${step}min: every start reached`);
+    }
+  }
+  assertEquals(firingRotation([], 123), []);
+});
+
+// ── the wall clock (Planner, 2026-12-21) ────────────────────────────────────
+
+Deno.test('time budget: no league starts after 90 s, no read is made after 115 s (a league in progress stops; the rest are edge_budget)', async () => {
+  assertEquals([EDGE_RUN_START_BY_MS, EDGE_RUN_READ_BY_MS], [90_000, 115_000]);
+  const now = OPEN.getTime() + 3 * 60 * MIN;
+  let t = 0;
+  const clock = () => t;
+  // A league starting at 89.999 s reads; the next one at 90 s does not.
+  const b = newEdgeReadBudget({ startedMs: 0, clock });
+  t = EDGE_RUN_START_BY_MS - 1;
+  assertEquals(edgeRunMayStartLeague(b), true);
+  const f1 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const p = await fetchWeekEdgePrices(startReq(['AAPL'], now), 'k', 's', f1.fetchFn, undefined, { budget: b });
+  assertEquals(p.prices.get('AAPL'), 250.1);
+  t = EDGE_RUN_START_BY_MS;
+  assertEquals(edgeRunMayStartLeague(b), false);
+  assertEquals(b.timeBound, true);
+  const before = f1.calls.length;
+  const q = await fetchWeekEdgePrices(startReq(['SUN'], now), 'k', 's', f1.fetchFn, undefined, { budget: b });
+  assertEquals([f1.calls.length, q.unpriced.get('SUN')], [before, 'edge_budget']);
+  // A league that started in time but runs into 115 s: the reads after it are not made.
+  let calls = 0;
+  const c = newEdgeReadBudget({ startedMs: 0, clock: () => (calls >= 2 ? EDGE_RUN_READ_BY_MS : 1_000) });
+  const f2 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const counted: typeof f2.fetchFn = (u, i) => { calls++; return f2.fetchFn(u, i); };
+  const r = await fetchWeekEdgePrices(startReq(['AAPL', 'EDGE60', 'IX', 'DEAD'], now), 'k', 's', counted, undefined, { budget: c });
+  assertEquals(calls, 2, 'the batch, then one single read; then the clock is past 115 s');
+  assertEquals(outcomeOf(r).unpriced, { DEAD: 'edge_budget', IX: 'edge_budget' });
+  assertEquals(r.prices.get('EDGE60'), 60.5);
+  assertEquals(c.timeBound, true);
+  assert(edgeBudgetNote(c)!.includes('run time budget'), edgeBudgetNote(c)!);
+  // The handler's count of league-weeks it did not start is part of the bound.
+  const d = newEdgeReadBudget({ startedMs: 0, clock: () => 0 });
+  d.leaguesNotStarted = 2;
+  assertEquals(edgeBudgetNote(d), 'edge read budget bound: 2 league-week(s) not started for the next firing (0 of 120 requests)');
+});
+
+// ── a distrusted batch is said, not silent (Planner, 2026-12-21) ────────────
+
+Deno.test('a batch that distrusts itself is counted and named (the run reports it even when single reads then price everything)', async () => {
+  const now = OPEN.getTime() + 3 * 60 * MIN;
+  const budget = newEdgeReadBudget();
+  const bar = (t: string, o: number) => ({ t, o, h: o, l: o, c: o, v: 100 });
+  const { fetchFn } = fakeAlpaca({ nowMs: now, tape: WIDE, batchRaw: { page: 0, body: { bars: { SUN: [bar(OPEN.toISOString(), 1)], AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null } } });
+  const p = await fetchWeekEdgePrices(startReq(['AAPL', 'SUN'], now), 'k', 's', fetchFn, undefined, { budget });
+  assertEquals([p.prices.get('AAPL'), p.prices.get('SUN')], [250.1, 15.2], 'priced by single reads');
+  assertEquals([p.distrustedBatches, budget.distrustedBatches], [1, 1]);
+  assertEquals(edgeBudgetBound(budget), false, 'not a bound: nothing was left undone');
+  assertEquals(edgeDistrustNote(budget), 'edge batch read distrusted 1 time(s), read singly instead (see logs)');
+  assertEquals(describeEdgeBudget(budget).distrustedBatches, 1);
+  assert(describeWeekEdgePrices(p).includes('"distrustedBatches":1'));
+  // A failed REQUEST is not distrust (it is an error, in the log): only a reply the batch could not believe.
+  const b2 = newEdgeReadBudget();
+  const failing = fakeAlpaca({ nowMs: now, tape: WIDE, batchFail: { page: 0, status: 500, body: 'x' } });
+  await fetchWeekEdgePrices(startReq(['AAPL'], now), 'k', 's', failing.fetchFn, undefined, { budget: b2 });
+  assertEquals([b2.distrustedBatches, edgeDistrustNote(b2)], [0, null]);
 });

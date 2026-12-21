@@ -487,6 +487,8 @@ export interface EdgeBatchResult {
   covered: Set<string>;
   /** The recent-SIP 403 answered a page: every symbol not in `found` is not yet. */
   notYet: boolean;
+  /** Chunks whose reply the batch distrusted (malformed, a symbol not asked for, out of order): nothing used from them. */
+  distrusted: number;
   errors: string[];
 }
 
@@ -500,7 +502,7 @@ export async function readEdgeBatch(
   fetchFn: FetchFn, symbols: ReadonlyArray<string>, win: FeedSegment, order: 'asc' | 'desc', field: 'o' | 'c',
   key: string, secret: string, stopped: () => boolean = () => false,
 ): Promise<EdgeBatchResult> {
-  const res: EdgeBatchResult = { found: new Map(), covered: new Set(), notYet: false, errors: [] };
+  const res: EdgeBatchResult = { found: new Map(), covered: new Set(), notYet: false, distrusted: 0, errors: [] };
   for (let i = 0; i < symbols.length; i += WEEK_PRICE_CHUNK) {
     const group = symbols.slice(i, i + WEEK_PRICE_CHUNK);
     const asked = new Set(group);
@@ -558,7 +560,10 @@ export async function readEdgeBatch(
       }
       token = parsed.next;
     }
-    if (untrusted) continue;
+    if (untrusted) {
+      res.distrusted++;
+      continue;
+    }
     if (ended) for (const s of group) complete.add(s);
     for (const s of complete) res.covered.add(s);
     for (const [s, b] of best) if (complete.has(s)) res.found.set(s, b);
@@ -594,35 +599,115 @@ export async function readEdgeBatch(
  */
 export const EDGE_READ_BUDGET = 120;
 
+/**
+ * THE WALL CLOCK (Planner, 2026-12-21). A run killed by the platform's 150-second idle limit never
+ * writes its ending status, so cron_job_status stays at 'running' (CLAUDE.md "Success signals" #6).
+ * Off `regular`, the jobs therefore start NO new league once EDGE_RUN_START_BY_MS has passed since
+ * the run began, and make NO supplier request at all once EDGE_RUN_READ_BY_MS has passed. A request
+ * already in flight then ends within WEEK_PRICE_TIMEOUT_MS (10 s): 115 + 10 = 125 s, which leaves
+ * time for the last league's writes, the retry schedule and the status write well inside 150 s.
+ * A league that was not started, or whose reads were cut, writes nothing (all or nothing,
+ * unchanged), the run ends incomplete with its status written, and the next firing goes on.
+ */
+export const EDGE_RUN_START_BY_MS = 90_000;
+export const EDGE_RUN_READ_BY_MS = 115_000;
+
+/**
+ * The run clock, injectable for tests (a test replaces `now`). Production never changes it, so it is
+ * Date.now(). Used for the run's time budget, the firing's league order, and the edge read horizon.
+ */
+export const edgeRunClock: { now: () => number } = { now: () => Date.now() };
+
 export interface EdgeReadBudget {
   readonly limit: number;
+  /** When the run began (the handler's entry), by `clock`. */
+  readonly startedMs: number;
+  readonly clock: () => number;
   /** Supplier requests made by the edge reads of this run (batch pages, single reads, previous-close pages). */
   spent: number;
   /** A 429 came back: no further read this run. */
   rateLimited: boolean;
-  /** Distinct stocks left unpriced because the budget bound (or the 429 stop), across the run's leagues. */
+  /** The run's time budget stopped a league from starting or a read from being made. */
+  timeBound: boolean;
+  /** Distinct stocks left unpriced because the budget bound (requests, 429 or time), across the run's leagues. */
   unread: Set<string>;
+  /** League-weeks the handler did not start because the run's time budget was spent. */
+  leaguesNotStarted: number;
+  /** Batch reads that distrusted their own reply (malformed, a symbol not asked for, out of order) and fell to single reads. */
+  distrustedBatches: number;
 }
 
-export function newEdgeReadBudget(limit: number = EDGE_READ_BUDGET): EdgeReadBudget {
-  return { limit, spent: 0, rateLimited: false, unread: new Set() };
+export function newEdgeReadBudget(opts: { limit?: number; startedMs?: number; clock?: () => number } = {}): EdgeReadBudget {
+  const clock = opts.clock ?? (() => edgeRunClock.now());
+  return {
+    limit: opts.limit ?? EDGE_READ_BUDGET, startedMs: opts.startedMs ?? clock(), clock,
+    spent: 0, rateLimited: false, timeBound: false, unread: new Set(), leaguesNotStarted: 0, distrustedBatches: 0,
+  };
 }
 
-/** True when this run left stocks unread for the budget: the run must not end as a clean success. PURE. */
+const elapsedMs = (b: EdgeReadBudget) => b.clock() - b.startedMs;
+
+/** May the handler start another league-week? False once EDGE_RUN_START_BY_MS has passed (and records that). */
+export function edgeRunMayStartLeague(b: EdgeReadBudget): boolean {
+  if (elapsedMs(b) < EDGE_RUN_START_BY_MS) return true;
+  b.timeBound = true;
+  return false;
+}
+
+/** True when this run left work undone for the budget (stocks unread, or leagues not started): never a clean success. PURE. */
 export function edgeBudgetBound(b: EdgeReadBudget): boolean {
-  return b.unread.size > 0;
+  return b.unread.size > 0 || b.leaguesNotStarted > 0;
 }
 
-/** The run's budget for a response body. PURE. */
-export function describeEdgeBudget(b: EdgeReadBudget): { limit: number; spent: number; rateLimited: boolean; unreadSymbols: number } {
-  return { limit: b.limit, spent: b.spent, rateLimited: b.rateLimited, unreadSymbols: b.unread.size };
+/** The run's budget for a response body. */
+export function describeEdgeBudget(b: EdgeReadBudget): {
+  limit: number; spent: number; rateLimited: boolean; timeBound: boolean; unreadSymbols: number; leaguesNotStarted: number; distrustedBatches: number;
+} {
+  return {
+    limit: b.limit, spent: b.spent, rateLimited: b.rateLimited, timeBound: b.timeBound, unreadSymbols: b.unread.size,
+    leaguesNotStarted: b.leaguesNotStarted, distrustedBatches: b.distrustedBatches,
+  };
 }
 
-/** The status-message line when the budget bound, else null. PURE. */
+/** The status-message line when the budget bound, else null. */
 export function edgeBudgetNote(b: EdgeReadBudget): string | null {
   if (!edgeBudgetBound(b)) return null;
-  return `edge read budget bound: ${b.unread.size} symbol(s) left unread for the next firing ` +
-    `(${b.spent} of ${b.limit} requests${b.rateLimited ? ', stopped by a 429' : ''})`;
+  const why = [`${b.spent} of ${b.limit} requests`];
+  if (b.rateLimited) why.push('stopped by a 429');
+  if (b.timeBound) why.push(`run time budget ${EDGE_RUN_START_BY_MS / 1000}s/${EDGE_RUN_READ_BY_MS / 1000}s`);
+  const parts: string[] = [];
+  if (b.unread.size > 0) parts.push(`${b.unread.size} symbol(s) left unread`);
+  if (b.leaguesNotStarted > 0) parts.push(`${b.leaguesNotStarted} league-week(s) not started`);
+  return `edge read budget bound: ${parts.join(', ')} for the next firing (${why.join(', ')})`;
+}
+
+/** The status-message line when a batch read distrusted itself this run (it fell to single reads), else null. */
+export function edgeDistrustNote(b: EdgeReadBudget): string | null {
+  if (b.distrustedBatches === 0) return null;
+  return `edge batch read distrusted ${b.distrustedBatches} time(s), read singly instead (see logs)`;
+}
+
+/**
+ * THE FIRING'S LEAGUE ORDER (Planner, 2026-12-21). The budget binds between leagues, so if the
+ * leagues first in the order failed every firing (a stock that always errors) and spent the budget,
+ * the leagues behind them would never be read. Off `regular` each firing therefore starts at a
+ * different league, chosen STATELESSLY from the firing's minute (a 32-bit mix of it, so the cron's
+ * hourly firings and the 5-minute retries do not repeat one offset). Nothing is kept between runs.
+ * PURE.
+ */
+export function firingOffset(nowMs: number, n: number): number {
+  if (!(n > 1) || !Number.isFinite(nowMs)) return 0;
+  let h = Math.floor(nowMs / 60_000) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  return h % n;
+}
+
+/** `items` rotated to start at firingOffset(nowMs, items.length); the cyclic order is kept. PURE. */
+export function firingRotation<T>(items: ReadonlyArray<T>, nowMs: number): T[] {
+  const k = firingOffset(nowMs, items.length);
+  return [...items.slice(k), ...items.slice(0, k)];
 }
 
 // ── the whole read ──────────────────────────────────────────────────────────
@@ -653,6 +738,8 @@ export interface WeekEdgePrices {
   errors: string[];
   /** Supplier requests this call made. */
   requests: number;
+  /** Batch chunks this call distrusted (see EdgeBatchResult.distrusted). */
+  distrustedBatches: number;
 }
 
 /** One run's reads, shared by every league of the run (the edges are the same instants). Only clean answers are kept. */
@@ -680,6 +767,7 @@ export async function fetchWeekEdgePrices(
 ): Promise<WeekEdgePrices> {
   const out: WeekEdgePrices = {
     prices: new Map(), sources: new Map(), unpriced: new Map(), closeDates: new Map(), readableAtMs: null, errors: [], requests: 0,
+    distrustedBatches: 0,
   };
   const symbols = [...new Set(req.symbols.map((s) => s.toUpperCase()))];
   if (symbols.length === 0) return out;
@@ -700,9 +788,19 @@ export async function fetchWeekEdgePrices(
     if (budget && res.status === 429) budget.rateLimited = true;
     return res;
   };
-  const stopped = () => budget?.rateLimited === true;
+  // A 429, or the run's read deadline (EDGE_RUN_READ_BY_MS), stops every further read of the run.
+  const stopped = () => {
+    if (!budget) return false;
+    if (budget.rateLimited) return true;
+    if (budget.clock() - budget.startedMs >= EDGE_RUN_READ_BY_MS) {
+      budget.timeBound = true;
+      return true;
+    }
+    return false;
+  };
   // The budget binds between leagues: this call starts reading only while the run is under it.
-  const mayStart = !budget || (budget.spent < budget.limit && !budget.rateLimited);
+  // ...and no league starts reading past the request budget or the run's start deadline.
+  const mayStart = !budget || (budget.spent < budget.limit && !budget.rateLimited && edgeRunMayStartLeague(budget));
   const unread = (s: string) => {
     out.unpriced.set(s, 'edge_budget');
     budget?.unread.add(s);
@@ -726,6 +824,8 @@ export async function fetchWeekEdgePrices(
     if (win) {
       const b = await readEdgeBatch(metered, toRead, win, plan.order, plan.field, key, secret, stopped);
       out.errors.push(...b.errors);
+      out.distrustedBatches += b.distrusted;
+      if (budget) budget.distrustedBatches += b.distrusted;
       batchNotYet = b.notYet;
       for (const [s, bar] of b.found) {
         const r: EdgeBarRead = { kind: 'bar', price: bar.price, tMs: bar.tMs };
@@ -821,5 +921,8 @@ export function describeWeekEdgePrices(p: WeekEdgePrices): string {
   }
   const unpriced = [...p.unpriced].map(([s, r]) => `${s}:${r}`);
   const readableAt = p.readableAtMs === null ? null : new Date(p.readableAtMs).toISOString();
-  return JSON.stringify({ path: 'week_edge_minute_bars', counts, prevClose, unpriced, readableAt, requests: p.requests, errors: p.errors.length });
+  return JSON.stringify({
+    path: 'week_edge_minute_bars', counts, prevClose, unpriced, readableAt, requests: p.requests, distrustedBatches: p.distrustedBatches,
+    errors: p.errors.length,
+  });
 }
