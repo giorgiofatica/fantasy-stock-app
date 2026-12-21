@@ -17,8 +17,10 @@ import {
 import { isValidPlayoffTeams, playoffShape } from '../_shared/playoff-bracket.ts';
 import {
   decideBatchScoring,
-  decideUserScorer,
+  decideUserScorerUnderSchedule,
   decideMatchupScoring,
+  fallbackRefusedBySchedule,
+  latestPriceFallbackAllowed,
   ledgerPositionState,
   userWeekEndPricesComplete,
   BATCH_SKIP_REASON,
@@ -35,7 +37,7 @@ import {
   type UserScore,
 } from './user-score.ts';
 import { SKIP_SYMBOL } from '../_shared/draft-validation.ts';
-import { noPendingMessage, scoredMessage } from './job-status.ts';
+import { noPendingMessage, scheduleMissingSuffix, scheduleReadSuffix, scoredMessage } from './job-status.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 import { completeLeagueSeason, healUncompletedSeasons } from './season-completion.ts';
@@ -588,6 +590,15 @@ Deno.serve(async (req) => {
     if (tradingCalendar.error) {
       console.error('Trading calendar read failed; only weeks certainly over can be scored this run:', tradingCalendar.error);
     }
+    // The schedule in force, read in the same statement as the windows. It gates the
+    // snapshot-less latest-price fallback (Guard 3c, ./scoring-eligibility.ts
+    // decideUserScorerUnderSchedule): `regular` only. A failed read is null, which is
+    // not `regular`, so the fallback fails closed to a refusal.
+    const scheduleInForce: string | null = tradingCalendar.error ? null : tradingCalendar.schedule;
+    // Snapshot-less managers refused ONLY because the schedule could not be read
+    // (scheduleInForce null). Non-zero ends the run 'failed' with a non-2xx answer
+    // naming the schedule read (see the end of the run).
+    let fallbacksRefusedScheduleUnread = 0;
     let weeksNotClosed = 0; // the cut says the close has not come
     let weeksCloseUnknown = 0; // the close could not be read (and the week is not certainly over)
 
@@ -749,7 +760,7 @@ Deno.serve(async (req) => {
         );
       }
       const allParticipantsCashOnly = userIds.size > 0 && [...userIds].every((userId) =>
-        decideUserScorer({
+        decideUserScorerUnderSchedule({
           hasSnapshot: (userSnapshots.get(userId)?.length ?? 0) > 0,
           // Per-user, like the main loop below (userWeekEndPricesComplete's
           // doc) — though for THIS check it can never change the outcome: a
@@ -759,7 +770,7 @@ Deno.serve(async (req) => {
           hasWeekEndPrices: userWeekEndPricesComplete(userSnapshots.get(userId) || []),
           weekNumber,
           ledger: ledgerStates.get(userId),
-        }) === 'cash_only'
+        }, scheduleInForce) === 'cash_only'
       );
       // supabase-js resolves `{ data, error }` rather than throwing. A failed query's
       // null data would read, via the `|| []` above, as "no rows" — no snapshots,
@@ -862,7 +873,9 @@ Deno.serve(async (req) => {
 
       // Fetch current prices
       let prices = new Map<string, number>();
-      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0) {
+      // Only under `regular` (Guard 3c): these prices feed ONLY the fallback scorer,
+      // which no other schedule may reach, so off `regular` no latest price is read.
+      if (ALPACA_KEY && ALPACA_SECRET && symbols.size > 0 && latestPriceFallbackAllowed(scheduleInForce)) {
         // A trade or sane midpoint from this week onward, else step 5: the most
         // recent real close from this week's sessions (never one from before it).
         // All in ../_shared/week-price.ts scoringPriceRequest (pure, tested).
@@ -886,6 +899,10 @@ Deno.serve(async (req) => {
       // "never snapshotted" apart from "close never completed".
       const userScores = new Map<string, UserScore>();
       const unscoreableUsers = new Map<string, MatchupRefusalReason>();
+      // Users refused by Guard 3c (a fallback the schedule forbids, or a schedule that
+      // could not be read), so their matchup's skipped[] entry can say which schedule
+      // refused it: the reason code stays UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT.
+      const scheduleRefusedUsers = new Set<string>();
       for (const userId of userIds) {
         const snapshots = userSnapshots.get(userId) || [];
         const midWeekTrades = userMidWeekTrades.get(userId) || [];
@@ -897,12 +914,14 @@ Deno.serve(async (req) => {
         // per-row update loop silently drop one user's unpriced position
         // instead of refusing it (found in review of this very fix).
         const hasWeekEndPrices = userWeekEndPricesComplete(snapshots);
-        const scorerKind = decideUserScorer({
+        // Guard 3c: under any schedule but `regular` the 'fallback' kind (a latest
+        // price) is never returned; such a user is 'unscoreable' and refused below.
+        const scorerKind = decideUserScorerUnderSchedule({
           hasSnapshot: snapshots.length > 0,
           hasWeekEndPrices,
           weekNumber,
           ledger,
-        });
+        }, scheduleInForce);
 
         if (scorerKind === 'full') {
           // Use new scoring system with week_start_price, week_end_price, and mid-week trades
@@ -937,18 +956,30 @@ Deno.serve(async (req) => {
             `Percent: ${score.percentGain.toFixed(2)}%, hasPositions: ${score.hasPositions}`
           );
         } else if (scorerKind === 'unscoreable') {
-          // Snapshot-less user AFTER week 1: refuse rather than write a fabricated
-          // score. Recorded here, enforced at the matchup level below.
+          // Snapshot-less user AFTER week 1, or at any week off `regular` (Guard 3c):
+          // refuse rather than write a fabricated score. Recorded here, enforced at
+          // the matchup level below.
           unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT);
+          if (fallbackRefusedBySchedule({
+            hasSnapshot: snapshots.length > 0, hasWeekEndPrices, weekNumber, ledger,
+          }, scheduleInForce)) {
+            scheduleRefusedUsers.add(userId);
+            if (scheduleInForce === null) fallbacksRefusedScheduleUnread++;
+          }
           console.error(
             `UNSCOREABLE user ${userId} in league ${leagueId} week ${weekNumber}: ` +
             `no week_snapshot, ledger shows holdings at week_start or week_end, and ` +
-            `week_number > 1 — refusing cumulative-from-entry ` +
-            `fallback (all-time P/L, not a weekly delta). Matchup will be left pending.`
+            (weekNumber > 1
+              ? `week_number > 1 — refusing cumulative-from-entry ` +
+                `fallback (all-time P/L, not a weekly delta).`
+              : `the schedule in force is ${JSON.stringify(scheduleInForce)}, not 'regular' — ` +
+                `refusing the latest-price fallback (a week is never scored with a missing edge).`) +
+            ` Matchup will be left pending.`
           );
         } else {
-          // scorerKind === 'fallback' — week 1 only: draft entry ~= week-1 start
-          // price, so cumulative-from-entry is an acceptable proxy.
+          // scorerKind === 'fallback' — week 1 only, and `regular` only (Guard 3c):
+          // draft entry ~= week-1 start price, so cumulative-from-entry is an
+          // acceptable proxy.
           const portfolio = calculatePortfolio(userId, drafts || [], trades || [], prices);
           userScores.set(userId, {
             dollarGain: portfolio.gain,
@@ -982,11 +1013,18 @@ Deno.serve(async (req) => {
             `unscoreable participant (no week_snapshot, week > 1) — leaving team1_gain ` +
             `NULL pending snapshot backfill.`
           );
+          // Guard 3c's refusal says which schedule refused it, so the body tells it apart
+          // from a genuine missing snapshot: `schedule` when the schedule was read (not
+          // `regular`), `schedule_read: 'failed'` when it could not be read.
+          const byScheduleGuard = matchupDecision.reason === MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT &&
+            (scheduleRefusedUsers.has(matchup.team1_user_id as string) ||
+              (matchup.team2_user_id != null && scheduleRefusedUsers.has(matchup.team2_user_id as string)));
           skipped.push({
             league_id: leagueId,
             week_number: matchup.week_number,
             matchup_id: matchup.id,
             reason: matchupDecision.reason,
+            ...(byScheduleGuard ? (scheduleInForce === null ? { schedule_read: 'failed' } : { schedule: scheduleInForce }) : {}),
           });
           continue; // no matchup write, no standings increment
         }
@@ -1265,12 +1303,21 @@ Deno.serve(async (req) => {
     // produced. A failure turns the run 'failed' (with the scored count kept in the
     // message) and the next run retries it.
     const waiver = waiverResetNote(await resetDueWaiverOrders(supabase));
+    // The schedule is unreadable when the calendar read failed OR the read named no schedule in force
+    // (scheduleInForce null either way). Every path below fails the run, answers 503 and carries
+    // schedule_read: 'failed' then, whether or not a snapshot-less manager was refused (review of #762).
+    const scheduleReadFailed = scheduleInForce === null;
+    const scheduleNote = scheduleReadSuffix(fallbacksRefusedScheduleUnread, tradingCalendar.error != null) +
+      scheduleMissingSuffix(scheduleReadFailed, tradingCalendar.error != null, fallbacksRefusedScheduleUnread);
+    const scheduleBody = scheduleReadFailed
+      ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
+      : {};
     if (waiver.failed) {
       console.error(`process-week-results${waiver.note}`);
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
           work: processedCount,
         },
         response: json({
@@ -1281,20 +1328,23 @@ Deno.serve(async (req) => {
           skipped_count: skipped.length,
           waiver_reset: 'failed',
           ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
-        }),
+          ...scheduleBody,
+        }, scheduleReadFailed ? 503 : 200),
       };
     }
 
-    // A trading calendar that could not be read, or a week whose close could not be read
-    // (left pending), is not "nothing due": the run is 'failed' (the scored count kept in
-    // the message) and the next firing retries. Even when every pending week was scored
-    // because it was certainly over, a failed calendar read still fails the run, so the
-    // calendar problem is visible rather than hidden behind a clean success (review of #681).
-    if (weeksCloseUnknown > 0 || tradingCalendar.error) {
+    // Snapshot-less managers refused because the schedule could not be read (Guard 3c).
+    // That refusal is a failed READ, not the rule working, so the run must not look
+    // like a normal week with refusals (CLAUDE.md "Success signals" #4, #6): it ends
+    // 'failed', answers 503, and its message names the schedule read. Nothing else in
+    // the run changes: every other matchup was scored or refused exactly as without
+    // this check. The next run with a working read scores the refused matchups.
+    if (fallbacksRefusedScheduleUnread > 0) {
+      console.error(`process-week-results${scheduleNote}`);
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
           work: processedCount,
         },
         response: json({
@@ -1304,7 +1354,34 @@ Deno.serve(async (req) => {
           skipped,
           skipped_count: skipped.length,
           ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
-        }),
+          ...scheduleBody,
+        }, 503),
+      };
+    }
+
+    // A trading calendar that could not be read, or a week whose close could not be read
+    // (left pending), is not "nothing due": the run is 'failed' (the scored count kept in
+    // the message) and the next firing retries. Even when every pending week was scored
+    // because it was certainly over, a failed calendar read still fails the run, so the
+    // calendar problem is visible rather than hidden behind a clean success (review of #681).
+    // A failed calendar read is also a failed SCHEDULE read (the schedule in force comes from the same
+    // rpc), so it answers 503 even when no snapshot-less manager was refused (Copilot, #762).
+    if (weeksCloseUnknown > 0 || scheduleReadFailed) {
+      return {
+        outcome: {
+          status: 'failed', attempt: 1,
+          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
+          work: processedCount,
+        },
+        response: json({
+          message: 'Processing complete',
+          processed: processedCount,
+          results,
+          skipped,
+          skipped_count: skipped.length,
+          ...(tradingCalendar.error ? { trading_calendar: 'failed' } : {}),
+          ...scheduleBody,
+        }, scheduleReadFailed ? 503 : 200),
       };
     }
 

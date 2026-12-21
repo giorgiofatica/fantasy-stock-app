@@ -45,6 +45,13 @@
  *                      refused forever, with nothing to backfill) or an accidental
  *                      week-1 auto-loss. See "THE ALL-CASH RULE" below.
  *
+ *   6. Off `regular`  (decideUserScorerUnderSchedule, Guard 3c): the week-1
+ *                      fallback prices from a one-exchange LATEST price, which no
+ *                      schedule but `regular` may score from (price spec section
+ *                      7). Under any other schedule, or an unreadable one, a
+ *                      'fallback' user is 'unscoreable' instead and the matchup is
+ *                      refused, recoverably. Under `regular` nothing changes.
+ *
  * THE ALL-CASH RULE (CLAUDE.md's partial-state / existence-only family):
  *   "No snapshot row" alone proves nothing — it is exactly what a failed snapshot
  *   job also looks like. A snapshot-less user is scored as all-cash ONLY when the
@@ -112,7 +119,10 @@ export type BatchSkipReason =
 
 /** Reason a single matchup is refused (team1_gain left NULL, no standings write). */
 export const MATCHUP_REFUSAL_REASON = {
-  /** A participant is snapshot-less past week 1, so the matchup can't be scored. */
+  /**
+   * A participant is snapshot-less past week 1 (or, off `regular`, at any week:
+   * Guard 3c, decideUserScorerUnderSchedule), so the matchup can't be scored.
+   */
   UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT: 'unscoreable_participant_no_snapshot',
   /**
    * A participant HAS a week_snapshots row but no week_end_price yet — every
@@ -326,6 +336,78 @@ export function decideUserScorer(i: UserScorerInputs): ScorerKind {
   if (isProvablyCash(i.ledger)) return 'cash_only';
   if (i.weekNumber > 1) return 'unscoreable';
   return 'fallback';
+}
+
+// ---------------------------------------------------------------------------
+// GUARD 3c — the latest-price fallback is `regular`-only
+// ---------------------------------------------------------------------------
+
+/**
+ * The one schedule under which the snapshot-less fallback ('fallback',
+ * calculatePortfolio over a one-exchange LATEST price) may run.
+ *
+ * WHY (price spec docs/plans/2026-12-05-prices-in-the-added-hours-spec.md section
+ * 7, "Also before price_ready"; PRODUCT_RULES, Trading, 2026-12-03 pick A): off
+ * `regular` the week's edges are real trades on every exchange read after the
+ * close, never a latest price from one exchange. The fallback reads exactly that
+ * forbidden price (index.ts: scoringPriceRequest -> fetchWeekPrices, feed=iex,
+ * `latest`), so off `regular` it is made UNREACHABLE rather than moved to the edge
+ * rule: a week is never scored with a missing edge; it waits and heals. A
+ * snapshot-less participant is refused per participant (decideMatchupScoring),
+ * recoverably: nothing is written, team1_gain stays NULL, and the next run scores
+ * them from their snapshot once it exists.
+ *
+ * Kept equal to snapshot-week-start/-end's daily-bar rule (`regular` alone reads
+ * the session's daily bar; any other schedule, or none, reads the edges from
+ * trades), but deliberately NOT imported from it: that rule lives in a file this
+ * module must not depend on (scoring decides from stored snapshots, never from a
+ * price feed).
+ */
+export const LATEST_PRICE_FALLBACK_SCHEDULE = 'regular';
+
+/**
+ * True only when the schedule in force is `regular`. A schedule that could not be
+ * read (null / undefined: a failed calendar read) is NOT `regular`: the fallback
+ * fails closed to a refusal, never open to a latest price. PURE.
+ */
+export function latestPriceFallbackAllowed(scheduleInForce: string | null | undefined): boolean {
+  return scheduleInForce === LATEST_PRICE_FALLBACK_SCHEDULE;
+}
+
+/**
+ * decideUserScorer, with Guard 3c applied: the ONLY entry point index.ts uses.
+ *
+ *   - Under `regular` it returns exactly what decideUserScorer returns, for every
+ *     input (the parity test in scoring-eligibility.test.ts walks the whole input
+ *     space).
+ *   - Under any other schedule, or none, 'fallback' becomes 'unscoreable': the
+ *     matchup is refused (reason UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT) before the
+ *     latest-price scorer can run. Every other kind passes through unchanged, so
+ *     no completeness gate is weakened: 'full', 'close_incomplete', 'cash_only'
+ *     and 'unscoreable' mean what they meant.
+ */
+export function decideUserScorerUnderSchedule(
+  i: UserScorerInputs,
+  scheduleInForce: string | null | undefined,
+): ScorerKind {
+  const kind = decideUserScorer(i);
+  if (kind === 'fallback' && !latestPriceFallbackAllowed(scheduleInForce)) return 'unscoreable';
+  return kind;
+}
+
+/**
+ * True exactly when Guard 3c is what refused this user: decideUserScorer would
+ * have run the latest-price fallback, and the schedule does not allow it. The
+ * handler counts these when the schedule could not be READ (null), because then
+ * the refusal is a failed read, not the rule working: the run must end 'failed'
+ * and say so (price spec section 7; CLAUDE.md "Success signals" #4, #6), and the
+ * next run with a working read scores the matchup. PURE.
+ */
+export function fallbackRefusedBySchedule(
+  i: UserScorerInputs,
+  scheduleInForce: string | null | undefined,
+): boolean {
+  return decideUserScorer(i) === 'fallback' && !latestPriceFallbackAllowed(scheduleInForce);
 }
 
 // ---------------------------------------------------------------------------
