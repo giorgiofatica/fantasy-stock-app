@@ -503,18 +503,35 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     message names how many managers and leagues wait, and until when. `retrying` is not
     used for it: that status means a retry is scheduled (`_shared/job-status.ts`). A
     failed read is not waiting (`edge_fetch_failed` against `no_trade_yet`): it keeps
-    today's retries and today's `failed`. After the deadline nothing can be waiting, so a
-    league still incomplete then fails as now.
+    today's retries and today's `failed`. Waiting ends when its reason does. The read runs
+    20 minutes behind, so a stock can still be `no_trade_yet` until 20 minutes after the
+    deadline (10:00 AM in New York); the status message gives both times. A league still
+    incomplete once nothing is waiting fails as now. A week whose deadline cannot be
+    worked out (the opening day missing from the calendar) is failing, not waiting, so no
+    run waits without an end.
   - Conditions. The later run prices a waiting holding from its first trade in history,
     never from the price at the time of that run. A heal never rebuilds a manager who
-    already has rows. The marker that a league's baseline is complete is set only when
-    every holder is written. Before relying on per-manager writes, the worker greps for
+    already has rows. A league reads as complete only when every holder is written (there
+    is no stored marker for this; the Planner's first wording named one that an earlier
+    fix had removed). Before relying on per-manager writes, the worker greps for
     every read of `week_snapshots` that asks "does this league have a row" (the app's
     live matchup card and `get_home_league` included). Each half has a planted break a
     test catches: the league-wide hold put back, and waiting reported as `failed`.
-  - **Not settled here.** What the live matchup card shows on Sunday night for a manager
-    whose rows are still waiting (the Orchestrator's reading of the app code is a flat
-    week; not checked on a phone). And how many stocks wait on a real Sunday night is
+  - **Built 2026-12-21 (the Orchestrator's account; not verified by the Planner):** as
+    above, with the three corrections already folded into this text (no marker; waiting
+    lasts until the read catches up; no deadline means failing). The server's other
+    readers were checked: the scorer refuses a manager with no rows and scores them once
+    written, and the week's close is counted per holder.
+  - **Also before `price_ready`: what the Matchup shows for a manager who is still
+    waiting.** Found by that check (the Orchestrator's reading of the app code; not seen
+    on a phone): the app shows a manager with no rows as a flat $0.00 and 0.00% week with
+    an empty roster. With each manager written on their own, the other side shows its
+    real gain, so the scoreboard reads as a lead that may not exist. Nothing changes
+    under `regular`. This is a screen decision: a board from the Design Lead, picked by
+    Giorgio, once section 9 item 4 says how long the wait really is. The Planner's
+    recommendation for that board: the waiting side shows that it is waiting, and no
+    lead is called.
+  - **Not settled here.** How many stocks wait on a real Sunday night is
     unmeasured: the night's bars are read from `sip` by default
     (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
     8:00 PM and 4:00 AM is section 9, item 4. If it has none, every manager waits until
