@@ -2,44 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "687258d0c80b02eb46e235a6451c868fa37985fe",
-    "commitShort": "687258d0",
+    "commit": "7c4210f700054901f3f25c09a349a9f85b2e8980",
+    "commitShort": "7c4210f7",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/winner-in-cents",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/percent-tiebreak-parity.test.ts"
-      },
-      {
         "code": "M",
-        "path": "supabase/functions/process-week-results/playoff-progression.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/playoff-progression.ts"
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-21T19:53:19Z",
-    "sourceHash": "sha256:5cc123f7c2c87f1b5c908b28154265e7348b9abf435ff2d1077edaf9bceb38cc",
+    "timestamp": "2026-12-21T21:54:02Z",
+    "sourceHash": "sha256:794fc2d051a37bee64de4e2ae8443b0afad726f4e275213db840cc9186a98b76",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 86.1,
-    "ageDays": 3.6,
+    "capturedAt": "2026-12-21T19:04:33Z",
+    "ageHours": 2.8,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
+    "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
       "functions": 206,
       "tables": 57,
-      "cronJobs": 22
+      "cronJobs": 23
     }
   },
   "indexCoverage": {
@@ -480,7 +472,7 @@
     {
       "layer": "trigger",
       "facts": {
-        "schedule": "25 0,1 * * 6",
+        "schedule": "45 0,1 * * 6",
         "active": true,
         "username": "postgres",
         "target": "process-week-results",
@@ -494,20 +486,12 @@
           "supabase/migrations/20261231000000_price_cron_window_timing.sql:193"
         ]
       },
-      "drift": [
-        {
-          "field": "schedule",
-          "declared": "45 0,1 * * 6",
-          "live": "25 0,1 * * 6",
-          "severity": "high",
-          "note": "The live cron schedule differs from the latest migration that scheduled this job."
-        }
-      ],
+      "drift": [],
       "annotation": null,
       "verified": true,
       "id": "cron.process-weekly-matchups-window",
       "label": "process-weekly-matchups-window",
-      "sublabel": "25 0,1 * * 6",
+      "sublabel": "45 0,1 * * 6",
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
@@ -719,7 +703,7 @@
     {
       "layer": "trigger",
       "facts": {
-        "schedule": "5 0,1 * * 6",
+        "schedule": "25 0,1 * * 6",
         "active": true,
         "username": "postgres",
         "target": "snapshot-week-end",
@@ -733,20 +717,12 @@
           "supabase/migrations/20261231000000_price_cron_window_timing.sql:177"
         ]
       },
-      "drift": [
-        {
-          "field": "schedule",
-          "declared": "25 0,1 * * 6",
-          "live": "5 0,1 * * 6",
-          "severity": "high",
-          "note": "The live cron schedule differs from the latest migration that scheduled this job."
-        }
-      ],
+      "drift": [],
       "annotation": null,
       "verified": true,
       "id": "cron.snapshot-week-end-window",
       "label": "snapshot-week-end-window",
-      "sublabel": "5 0,1 * * 6",
+      "sublabel": "25 0,1 * * 6",
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
@@ -787,7 +763,35 @@
     {
       "layer": "trigger",
       "facts": {
-        "schedule": "5 1,2 * * 1,2",
+        "schedule": "5 15 * * 1,2",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-start",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "5 15 * * 1,2",
+        "definedIn": [
+          "supabase/migrations/20261231000000_price_cron_window_timing.sql:209"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-start-1505z",
+      "label": "snapshot-week-start-1505z",
+      "sublabel": "5 15 * * 1,2",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
+        "line": 209
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "25 1,2 * * 1,2",
         "active": true,
         "username": "postgres",
         "target": "snapshot-week-start",
@@ -801,20 +805,12 @@
           "supabase/migrations/20261231000000_price_cron_window_timing.sql:161"
         ]
       },
-      "drift": [
-        {
-          "field": "schedule",
-          "declared": "25 1,2 * * 1,2",
-          "live": "5 1,2 * * 1,2",
-          "severity": "high",
-          "note": "The live cron schedule differs from the latest migration that scheduled this job."
-        }
-      ],
+      "drift": [],
       "annotation": null,
       "verified": true,
       "id": "cron.snapshot-week-start-window",
       "label": "snapshot-week-start-window",
-      "sublabel": "5 1,2 * * 1,2",
+      "sublabel": "25 1,2 * * 1,2",
       "kind": "cron-job",
       "source": {
         "path": "supabase/migrations/20261231000000_price_cron_window_timing.sql",
@@ -19243,6 +19239,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.snapshot-week-start-1505z->fn.snapshot-week-start",
+      "from": "cron.snapshot-week-start-1505z",
+      "to": "fn.snapshot-week-start",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20261231000000_price_cron_window_timing.sql:209"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.snapshot-week-start-window->fn.snapshot-week-start",
       "from": "cron.snapshot-week-start-window",
       "to": "fn.snapshot-week-start",
@@ -34921,36 +34929,6 @@
   ],
   "drift": [
     {
-      "node": "cron.process-weekly-matchups-window",
-      "label": "process-weekly-matchups-window",
-      "groupKey": "schedule",
-      "field": "schedule",
-      "declared": "45 0,1 * * 6",
-      "live": "25 0,1 * * 6",
-      "severity": "high",
-      "note": "The live cron schedule differs from the latest migration that scheduled this job."
-    },
-    {
-      "node": "cron.snapshot-week-end-window",
-      "label": "snapshot-week-end-window",
-      "groupKey": "schedule",
-      "field": "schedule",
-      "declared": "25 0,1 * * 6",
-      "live": "5 0,1 * * 6",
-      "severity": "high",
-      "note": "The live cron schedule differs from the latest migration that scheduled this job."
-    },
-    {
-      "node": "cron.snapshot-week-start-window",
-      "label": "snapshot-week-start-window",
-      "groupKey": "schedule",
-      "field": "schedule",
-      "declared": "25 1,2 * * 1,2",
-      "live": "5 1,2 * * 1,2",
-      "severity": "high",
-      "note": "The live cron schedule differs from the latest migration that scheduled this job."
-    },
-    {
       "node": "tbl.categories",
       "label": "categories",
       "groupKey": "authenticated-role-policies-ungated",
@@ -36778,11 +36756,11 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 462,
-    "edges": 1079,
+    "nodes": 463,
+    "edges": 1080,
     "flows": 7,
-    "drift": 54,
-    "driftHigh": 3,
+    "drift": 51,
+    "driftHigh": 0,
     "deadCode": 94,
     "unverified": 19
   },
@@ -37557,7 +37535,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
+    "dbSnapshot": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",

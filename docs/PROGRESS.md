@@ -23,6 +23,18 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-21
+
+- Merged: #761 (the 12-18 price rulings and the spec as built, docs) at 18:08:25Z, `c8308baf`; #762 (price work stage 3: the window jobs fire after the edge wait, the latest-price fallback is `regular`-only) at 18:56:03Z, `030db5fe` (10:56 AM PT).
+- Applied (the Orchestrator's account): migration `20261231000000_price_cron_window_timing.sql` pushed after read-only pre-checks; the live cron moved the three window jobs (`snapshot-week-start-window` `25 1,2 * * 1,2`, `snapshot-week-end-window` `25 0,1 * * 6`, `process-weekly-matchups-window` `45 0,1 * * 6`) and added `snapshot-week-start-1505z` (`5 15 * * 1,2`); the six `regular` jobs untouched. `process-week-results` deployed and byte-verified (22 files identical to `main`). The app is still on `regular`. The push time in the note ("~11:15" PT) is earlier than the snapshot capture (19:04:33Z, 11:04 AM PT), so it is not recorded exactly. Still open: read this Friday's scoring run against the data (STATUS item 78). STATUS items 77 and 78.
+- **[CORRECTED, the Orchestrator's account: the push was between 18:58:46Z (dry run reported, 10:58 AM PT) and 18:59:18Z ("pushed, it applied", 10:59 AM PT), not "~11:15"; the pre-checks were before both; `process-week-results` shows UPDATED_AT 19:01:11Z.]**
+- Not live (the Orchestrator downloaded the live functions and compared them with `main` @ `030db5fe`): #755, #759 and #760, and #752/#753 in several functions. They go as one planned block on Tue 12-22 or Wed 12-23 after the 1 PM PT close; the Orchestrator will send a VERIFIED note after. Only `process-week-results` is identical to `main` among the price-work functions. STATUS item 79; `heal-account-deletions` was not checked.
+- db-snapshot re-captured at 19:04:33Z (the Orchestrator's account; its branch was not on GitHub when I looked): the drift panel's 3 HIGH rows are gone.
+
+## 2026-12-20
+
+- Merged: #759 (price work stage 1: the price state; no fill or live price without a current price) at 21:55:48Z, `cc866419` (1:55 PM PT); #760 (stage 2: the week's first and last price off `regular`) at 12-21 02:20:05Z, `1caa1927` (6:20 PM PT). Read on GitHub; no deploy note has reached me for either, so: merged, not confirmed live. STATUS item 77.
+
 ## 2026-12-18
 
 - Phone pass: step 35 (the claims fill) ran at the open, 6:30 AM PT, and is UNTICKED (the Orchestrator's account, from Giorgio's prod queries and his word). The fill passed: TCOM won at 14:33:02Z, paid by selling ASX; IX failed with `no_price` (cause being looked at, STATUS item 75); BSAC and XOM were his own deletes. He says the Claims list is empty; Portfolio not yet reported. **[SINCE: Portfolio reported on his word: "yes, TCOM is there and ASX is gone." Step 35 still unticked; only the notification is open.]**
@@ -35,6 +47,7 @@ Entries begin with the Recorder's first pass.
 - Phone pass: step 37 (a crest earned later) is NOT TESTABLE on this account in build 18, so it is UNTICKED (it was ticked on 12-17 on the crest being in Profile › Crests only). Not failed. His word: "i earned it on dec 14th"; a crest is held once per person ever (primary key on `crest_holdings`, which I read), so today's win could not award it again. Whether the 12-14 sheet opened by itself was not reported; a brand-new account's first claim win can test it.
 - Open, not merged: #755 (`validate-and-record-pick` checks membership before revealing draft state; the seat check refuses hidden and deleted seats). Follow-up recorded as STATUS item 76 (not urgent): that seat check is not atomic with the pick insert, so a deletion committing between the two could still let one pick land for a deleted manager; the full fix is a DB-side check in the insert (a migration plus a `_shared/` change). The Orchestrator's account; I read the seat check and found no such check in `draft-write.ts`.
 - Held: the record above is local branch `docs/record-2026-12-18b`, no PR until the Orchestrator says the queue is free.
+- Merged: #758 (my record through the item 76 note, the Planner's 12-18 rulings and the price spec, the claims-wait plan and the sell-to-buy board) at 00:03:58Z on 12-19 (4:03 PM PT on 12-18), `3c2421d6`. The "Held" line above is therefore out of date: that record went out in #758. Also merged that day, as I read on GitHub: #755 (17:21:42Z; its deploy was pending on 12-18), #756 (17:43:40Z) and #757 (18:13:06Z).
 
 ## 2026-12-17
 
