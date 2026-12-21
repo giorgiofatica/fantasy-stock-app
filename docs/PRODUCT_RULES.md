@@ -4861,3 +4861,37 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   block the 1.2.0 cut; P2/P3 go to a 1.3 backlog. A product rule beats a UX rule; a UX rule
   that seems to contradict one is a question for Giorgio, not a finding. Plan:
   [`plans/2026-10-06-ux-rulebook.md`](plans/2026-10-06-ux-rulebook.md).
+- **Checking is automated; Giorgio does not oversee each test** (2026-12-21, typed in the
+  Planner's chat): "once we kind of implement the new build that has the updated trading
+  hours logic, we're obviously going to check to make sure that that everything looks
+  fine, but I want to do a lot of automated stress testing. And I want to do a lot of
+  testing that doesn't involve me having to manually go in and make a league and do all
+  this. It's very slow. I want to be able to create this automated checking system,
+  automated tests, right? Maybe we create benchmarks, we create a rubric, we do something
+  like that, and then we just, a lot of tests on it to make sure that it can handle
+  things. It works as we want, but I don't want to have to oversee every single test
+  because that's just going to take a long time. And it would be great to have these
+  tests running while we're working on other things. I really want to kickstart this app
+  to be more, the building of it to be more automated. I think we're wasting a lot of
+  time with having me manually go in and check everything. And I understand the purpose
+  of that, but I really want to accelerate what we're building. And with that, I think we
+  need to be more proactive on building in these automated checks and automated tests."
+  - **The first piece is a league simulator with a rubric, and every run writes a
+    report** (the same day, after the Planner proposed a simulator that plays whole
+    leagues and checks a list of rules): "Yeah, write the plan for the leak simulator and
+    rubric. One other thing is I want each test to have like a report. So I want like
+    we're going to create a testing report folder or something, and I want to be able to
+    be able to look at the testing and get a clear understanding of what happened. So
+    logs with more of the nitty gritty, as well as like a clear kind of report that's
+    easy to digest." ("leak" is the dictation's spelling of "league".)
+    Plan: [`plans/2026-12-21-league-simulator-and-rubric.md`](plans/2026-12-21-league-simulator-and-rubric.md),
+    a draft until he has read it. He asked for the plan to be written; he has not yet
+    approved building it.
+  - **He asked when the tests run** (the same day): "So just to be clear, will these
+    tests only be ran when I ask, or will they be on a schedule? What's like if I think I
+    need laid out the different kinds of tests and checks that we're making, the
+    automated ones, and then how and when they're going to be implemented and ran." The
+    Planner's answer, in the plan's section 6: on every pull request, every night, before
+    every release, and on request.
+  - **Approved to build** (the same day, after reading that answer): "yes, approved,
+    hand it to the Orchestrator".
