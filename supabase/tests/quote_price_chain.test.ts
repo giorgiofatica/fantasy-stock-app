@@ -65,6 +65,12 @@ function install(m: Market): { restore: () => void; alpaca: string[] } {
         : ok({ code: 403, msg: 'bad_jwt' }, 403);
     }
     if (url.pathname === '/rest/v1/rpc/check_and_bump_rate_limit') return ok(true);
+    // The price state's context (_shared/price-state.ts readPriceContext): `regular` in force, as in prod
+    // today, and the calendar around today (none needed here: the closes then carry no day).
+    if (url.pathname === '/rest/v1/rpc/trading_window_status') {
+      return ok([{ status: 'closed', reason: 'after_hours', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: 'regular' }]);
+    }
+    if (url.pathname === '/rest/v1/market_calendar') return ok([]);
     throw new Error(`unexpected fetch ${req.method} ${url}`);
   }) as typeof fetch;
   return { restore: () => { globalThis.fetch = original; }, alpaca };
@@ -102,27 +108,28 @@ async function withMarket<T>(m: Market, fn: (alpaca: string[]) => Promise<T>): P
   try { return await fn(alpaca); } finally { restore(); }
 }
 
-// Every symbol is used once per handler: both functions cache 30-60 s per symbol.
+// Every symbol is used once per handler: both functions cache 30-60 s per symbol. Letters only: a symbol
+// not in ticker form (ALPACA_TICKER_RE) is refused before any supplier call (security review F6).
 const MARKET: Market = {
   trade: { TRD: 212.1 },
   quote: {
-    ASK1: { ap: 247.75, as: 100 },        // the 2026-11-16 TM case
-    BID1: { bp: 199, bs: 100 },
-    ASK2: { ap: 247.75, as: 100 },        // a lone ask AND no close: no price
+    ASKA: { ap: 247.75, as: 100 },        // the 2026-11-16 TM case
+    BIDA: { bp: 199, bs: 100 },
+    ASKB: { ap: 247.75, as: 100 },        // a lone ask AND no close: no price
     MID: { bp: 211.9, bs: 3, ap: 212.1, as: 2 },
     WIDE: { bp: 200, bs: 1, ap: 227, as: 1 },
   },
-  close: { ASK1: 212, BID1: 212, WIDE: 213, CLS: 210 },
+  close: { ASKA: 212, BIDA: 212, WIDE: 213, CLS: 210 },
 };
 
 const EXPECT: Array<[string, number | null, string | null]> = [
   ['TRD', 212.1, 'trade.p'],
-  ['ASK1', 212, 'bar1d.c'],
-  ['BID1', 212, 'bar1d.c'],
+  ['ASKA', 212, 'bar1d.c'],
+  ['BIDA', 212, 'bar1d.c'],
   ['MID', 212, 'quote.mid'],
   ['WIDE', 213, 'bar1d.c'],
   ['CLS', 210, 'bar1d.c'],
-  ['ASK2', null, null],
+  ['ASKB', null, null],
 ];
 
 for (const fn of ['quote', 'ticker-quotes']) {
@@ -140,8 +147,12 @@ for (const fn of ['quote', 'ticker-quotes']) {
             assertEquals([res.status, body.error, body.price], [404, 'no_price', undefined], sym);
           } else {
             assertEquals([res.status, body.price, body.source], [200, price, source], sym);
-            // the response shape is unchanged
-            assertEquals(Object.keys(body).sort(), ['changePercent', 'prevClose', 'price', 'source', 'symbol', 'todayOpen'], sym);
+            // the response shape is unchanged, apart from the price spec's added fields (section 3). This
+            // market serves no daily bars to the batched closes read, so fewer than two official closes are
+            // found and `closes` is not carried (never a short list; Copilot, #759).
+            assertEquals(Object.keys(body).sort(), ['as_of', 'changePercent', 'prevClose', 'price', 'source', 'state', 'symbol', 'todayOpen', 'tradable'], sym);
+            // with `regular` in force every stock is live_trade (section 3)
+            assertEquals([body.state, body.tradable], ['live_trade', true], sym);
           }
         });
       }
@@ -166,6 +177,7 @@ Deno.test({
       assertEquals(res.status, 200);
       const body = await res.json();
       assertEquals(body.prices, { BTRD: 50, BASK: 212, BMID: 100 });
+      assertEquals(body.states, { BTRD: 'live_trade', BASK: 'live_trade', BMID: 'live_trade' });
       assert(alpaca.some((u) => u.startsWith('/v2/stocks/BLONE/bars?')), 'BLONE never reached the close stage');
     });
   },

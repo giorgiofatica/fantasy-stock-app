@@ -2,35 +2,35 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "5f8d9d13bc14f6bd33e41d2dde0b327e6a38f89e",
-    "commitShort": "5f8d9d13",
+    "commit": "503b1e804aad03c265a5764a1399221cf74705fb",
+    "commitShort": "503b1e80",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/web-league-default",
+    "branch": "orch/price-week-edges",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/web/src/pages/Leagues.jsx"
-      },
-      {
-        "code": "??",
-        "path": "apps/web/src/pages/Leagues.test.jsx"
+        "path": "supabase/functions/_shared/week-edge-price.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/web/vitest.config.ts"
+        "path": "supabase/functions/snapshot-week-end/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-start/index.ts"
       }
     ],
-    "timestamp": "2026-12-18T17:50:51Z",
-    "sourceHash": "sha256:99f8a3ea1626e441b4e97ab4b60f660924d33734efb9ddcf3c16eff08614bf93",
+    "timestamp": "2026-12-20T22:06:33Z",
+    "sourceHash": "sha256:9064a1505b6ff14401d78915216693861e24bf90bc96f12c9de0df2de8392f04",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-18T05:47:05Z",
-    "ageHours": 12.1,
-    "ageDays": 0.5,
+    "ageHours": 64.3,
+    "ageDays": 2.7,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:28dfa3d4ee9d7a7233ce97b6bfb5fe435df89d47de5c65d1042363ebcc2a5b5e",
@@ -1345,7 +1345,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 301
+        "lines": 181
       },
       "db": null,
       "declared": null,
@@ -1358,7 +1358,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/quote/index.ts",
-        "line": 156
+        "line": 110
       }
     },
     {
@@ -1413,6 +1413,7 @@
           "claims-hold.ts",
           "commit.ts",
           "gate.ts",
+          "live-price.ts",
           "preview-gate.ts",
           "preview-list.ts",
           "sale-fit-pacing.ts",
@@ -1424,6 +1425,7 @@
           "claims-hold.test.ts",
           "commit.test.ts",
           "gate.test.ts",
+          "live-price.test.ts",
           "preview-list.test.ts",
           "sale-fit-pacing.test.ts",
           "sale-fit.test.ts",
@@ -1436,7 +1438,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 702
+        "lines": 764
       },
       "db": null,
       "declared": null,
@@ -1449,7 +1451,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/record-trade/index.ts",
-        "line": 312
+        "line": 331
       }
     },
     {
@@ -1544,7 +1546,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 725
+        "lines": 747
       },
       "db": null,
       "declared": null,
@@ -1557,7 +1559,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/snapshot-week-end/index.ts",
-        "line": 218
+        "line": 221
       }
     },
     {
@@ -1582,7 +1584,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 944
+        "lines": 991
       },
       "db": null,
       "declared": null,
@@ -1595,7 +1597,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/snapshot-week-start/index.ts",
-        "line": 388
+        "line": 414
       }
     },
     {
@@ -1678,7 +1680,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 236
+        "lines": 160
       },
       "db": null,
       "declared": null,
@@ -1691,7 +1693,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/ticker-quotes/index.ts",
-        "line": 109
+        "line": 98
       }
     },
     {
@@ -2407,6 +2409,25 @@
       "kind": "edge-module",
       "source": {
         "path": "supabase/functions/record-trade/gate.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "module",
+      "facts": {
+        "hasTests": true
+      },
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "mod.record-trade/live-price",
+      "label": "live-price.ts",
+      "sublabel": "record-trade",
+      "kind": "edge-module",
+      "source": {
+        "path": "supabase/functions/record-trade/live-price.ts",
         "line": 1
       }
     },
@@ -20597,18 +20618,6 @@
     {
       "annotation": null,
       "verified": true,
-      "id": "e.fn.quote->ext.alpaca-data",
-      "from": "fn.quote",
-      "to": "ext.alpaca-data",
-      "protocol": "vendor-https",
-      "payload": "https://data.alpaca.markets/v2",
-      "callSites": [
-        "supabase/functions/quote/index.ts:46"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
       "id": "e.fn.rank-top-movers->ext.alpaca-data",
       "from": "fn.rank-top-movers",
       "to": "ext.alpaca-data",
@@ -20773,6 +20782,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.record-trade->mod.record-trade/live-price",
+      "from": "fn.record-trade",
+      "to": "mod.record-trade/live-price",
+      "protocol": "esm-import",
+      "payload": "import from './live-price.ts'",
+      "callSites": [
+        "supabase/functions/record-trade/index.ts"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.record-trade->mod.record-trade/preview-gate",
       "from": "fn.record-trade",
       "to": "mod.record-trade/preview-gate",
@@ -20839,8 +20860,8 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('check_and_bump_rate_limit')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:185",
-        "supabase/functions/record-trade/index.ts:188",
+        "supabase/functions/record-trade/index.ts:204",
+        "supabase/functions/record-trade/index.ts:207",
         "supabase/functions/record-trade/preview-gate.ts:72"
       ]
     },
@@ -20865,7 +20886,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_watchlist')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:536"
+        "supabase/functions/record-trade/index.ts:555"
       ]
     },
     {
@@ -20877,7 +20898,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_swap')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:603"
+        "supabase/functions/record-trade/index.ts:656"
       ]
     },
     {
@@ -20889,7 +20910,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:676"
+        "supabase/functions/record-trade/index.ts:736"
       ]
     },
     {
@@ -20904,7 +20925,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:260"
+        "supabase/functions/record-trade/index.ts:279"
       ]
     },
     {
@@ -20919,7 +20940,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:285"
+        "supabase/functions/record-trade/index.ts:304"
       ]
     },
     {
@@ -20934,7 +20955,7 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:458"
+        "supabase/functions/record-trade/index.ts:477"
       ]
     },
     {
@@ -20947,8 +20968,8 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:249",
-        "supabase/functions/record-trade/index.ts:442"
+        "supabase/functions/record-trade/index.ts:268",
+        "supabase/functions/record-trade/index.ts:461"
       ]
     },
     {
@@ -20963,7 +20984,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:213"
+        "supabase/functions/record-trade/index.ts:232"
       ]
     },
     {
@@ -20979,7 +21000,7 @@
         "symbol, is_draftable"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:639",
+        "supabase/functions/record-trade/index.ts:694",
         "supabase/functions/record-trade/preview-gate.ts:102",
         "supabase/functions/record-trade/preview-gate.ts:122"
       ]
@@ -20996,7 +21017,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:269"
+        "supabase/functions/record-trade/index.ts:288"
       ]
     },
     {
@@ -21165,7 +21186,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('schedule_snapshot_retry')",
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:110"
+        "supabase/functions/snapshot-week-end/index.ts:113"
       ]
     },
     {
@@ -21221,7 +21242,7 @@
         "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:433"
+        "supabase/functions/snapshot-week-end/index.ts:443"
       ]
     },
     {
@@ -21236,7 +21257,7 @@
         "id, current_week, num_weeks, season_status, draft_status"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:297"
+        "supabase/functions/snapshot-week-end/index.ts:300"
       ]
     },
     {
@@ -21252,8 +21273,8 @@
         "team1_user_id, team2_user_id, team1_gain, week_start, week_end, created_at"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:201",
-        "supabase/functions/snapshot-week-end/index.ts:360"
+        "supabase/functions/snapshot-week-end/index.ts:204",
+        "supabase/functions/snapshot-week-end/index.ts:370"
       ]
     },
     {
@@ -21266,7 +21287,7 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:557"
+        "supabase/functions/snapshot-week-end/index.ts:567"
       ]
     },
     {
@@ -21281,7 +21302,7 @@
         "${cols}, id"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:174"
+        "supabase/functions/snapshot-week-end/index.ts:177"
       ]
     },
     {
@@ -21296,7 +21317,7 @@
         "id, user_id, symbol, quantity, week_start_price, week_end_price"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:428"
+        "supabase/functions/snapshot-week-end/index.ts:438"
       ]
     },
     {
@@ -21309,7 +21330,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:651"
+        "supabase/functions/snapshot-week-end/index.ts:673"
       ]
     },
     {
@@ -21322,7 +21343,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:666"
+        "supabase/functions/snapshot-week-end/index.ts:688"
       ]
     },
     {
@@ -21358,7 +21379,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('schedule_snapshot_retry')",
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:137"
+        "supabase/functions/snapshot-week-start/index.ts:141"
       ]
     },
     {
@@ -21414,7 +21435,7 @@
         "user_id, symbol, quantity"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:651"
+        "supabase/functions/snapshot-week-start/index.ts:684"
       ]
     },
     {
@@ -21430,8 +21451,8 @@
         "id, name, current_week, num_weeks, season_status, draft_status"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:252",
-        "supabase/functions/snapshot-week-start/index.ts:478"
+        "supabase/functions/snapshot-week-start/index.ts:256",
+        "supabase/functions/snapshot-week-start/index.ts:504"
       ]
     },
     {
@@ -21447,8 +21468,8 @@
         "team1_user_id, team2_user_id, team1_gain, week_start, week_end, created_at"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:219",
-        "supabase/functions/snapshot-week-start/index.ts:571"
+        "supabase/functions/snapshot-week-start/index.ts:223",
+        "supabase/functions/snapshot-week-start/index.ts:604"
       ]
     },
     {
@@ -21461,7 +21482,7 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:697"
+        "supabase/functions/snapshot-week-start/index.ts:730"
       ]
     },
     {
@@ -21476,7 +21497,7 @@
         "${cols}, id"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:192"
+        "supabase/functions/snapshot-week-start/index.ts:196"
       ]
     },
     {
@@ -21492,8 +21513,8 @@
         "user_id, symbol, week_end_price"
       ],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:305",
-        "supabase/functions/snapshot-week-start/index.ts:661"
+        "supabase/functions/snapshot-week-start/index.ts:309",
+        "supabase/functions/snapshot-week-start/index.ts:694"
       ]
     },
     {
@@ -21506,7 +21527,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:342"
+        "supabase/functions/snapshot-week-start/index.ts:368"
       ]
     },
     {
@@ -21519,7 +21540,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:871"
+        "supabase/functions/snapshot-week-start/index.ts:918"
       ]
     },
     {
@@ -21578,18 +21599,6 @@
         "supabase/functions/symbols-search/index.ts:180",
         "supabase/functions/symbols-search/index.ts:191",
         "supabase/functions/symbols-search/index.ts:202"
-      ]
-    },
-    {
-      "annotation": null,
-      "verified": true,
-      "id": "e.fn.ticker-quotes->ext.alpaca-data",
-      "from": "fn.ticker-quotes",
-      "to": "ext.alpaca-data",
-      "protocol": "vendor-https",
-      "payload": "https://data.alpaca.markets/v2",
-      "callSites": [
-        "supabase/functions/ticker-quotes/index.ts:65"
       ]
     },
     {
@@ -34533,7 +34542,7 @@
           "edge": "e.fn.snapshot-week-start->ext.alpaca-data",
           "detail": "Historical bars for week-start prices.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:244"
+            "supabase/functions/snapshot-week-start/index.ts:248"
           ],
           "verified": false
         },
@@ -34542,7 +34551,7 @@
           "edge": "e.fn.snapshot-week-start->tbl.week_snapshots",
           "detail": "ALL-OR-NOTHING per league-week with completeness-based skip (fixed in 2caf9f8). A partial price fetch writes nothing rather than a half-week.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:305"
+            "supabase/functions/snapshot-week-start/index.ts:309"
           ]
         },
         {
@@ -34550,7 +34559,7 @@
           "edge": "e.fn.snapshot-week-start->pg.schedule_snapshot_retry",
           "detail": "Retry scheduling, shared with snapshot-week-end.",
           "files": [
-            "supabase/functions/snapshot-week-start/index.ts:137"
+            "supabase/functions/snapshot-week-start/index.ts:141"
           ]
         }
       ],
@@ -34604,7 +34613,7 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#update",
           "detail": "Writes week_end_price onto existing Monday rows.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:652"
+            "supabase/functions/snapshot-week-end/index.ts:674"
           ]
         },
         {
@@ -34614,7 +34623,7 @@
           "files": [
             "supabase/functions/snapshot-week-end/close.ts:107",
             "supabase/functions/snapshot-week-end/close.ts:165",
-            "supabase/functions/snapshot-week-end/index.ts:667"
+            "supabase/functions/snapshot-week-end/index.ts:689"
           ]
         },
         {
@@ -34622,7 +34631,7 @@
           "edge": "e.fn.snapshot-week-end->pg.schedule_snapshot_retry",
           "detail": "Shared retry path.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:110"
+            "supabase/functions/snapshot-week-end/index.ts:113"
           ]
         }
       ],
@@ -34671,7 +34680,7 @@
           "edge": "e.fn.record-trade->pg.check_and_bump_rate_limit",
           "detail": "Per-user and per-IP buckets.",
           "files": [
-            "supabase/functions/record-trade/index.ts:185"
+            "supabase/functions/record-trade/index.ts:204"
           ]
         },
         {
@@ -34687,7 +34696,7 @@
           "edge": "e.fn.record-trade->tbl.symbols",
           "detail": "is_draftable gate for buys (bypassed only when the commissioner set allow_undraftable).",
           "files": [
-            "supabase/functions/record-trade/index.ts:639"
+            "supabase/functions/record-trade/index.ts:694"
           ]
         },
         {
@@ -36705,8 +36714,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 461,
-    "edges": 1080,
+    "nodes": 462,
+    "edges": 1079,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -36730,7 +36739,7 @@
       "process-week-results[grouping.ts,job-status.ts,outcome-record.ts,playoff-progression.ts,scoring-eligibility.ts,season-completion.ts,season-transition.ts,user-score.ts,waiver-reset.ts,week-advance.ts,week-closed.ts]",
       "quote[]",
       "rank-top-movers[deps.ts,handler.ts,rank.ts,run.ts,snapshots.ts]",
-      "record-trade[budget-fit.ts,claims-hold.ts,commit.ts,gate.ts,preview-gate.ts,preview-list.ts,sale-fit-pacing.ts,sale-fit.ts,swap.ts]",
+      "record-trade[budget-fit.ts,claims-hold.ts,commit.ts,gate.ts,live-price.ts,preview-gate.ts,preview-list.ts,sale-fit-pacing.ts,sale-fit.ts,swap.ts]",
       "refresh-market-calendar[plan.ts,run.ts]",
       "refresh-symbols[directory.ts]",
       "snapshot-week-end[close.ts]",
@@ -36917,15 +36926,15 @@
       "supabase/functions/process-week-results/waiver-reset.ts:31 -> reset_due_waiver_orders",
       "supabase/functions/rank-top-movers/deps.ts:65 -> replace_top_movers",
       "supabase/functions/record-trade/claims-hold.ts:28 -> claims_hold_active",
-      "supabase/functions/record-trade/index.ts:185 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:188 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:536 -> get_league_watchlist",
-      "supabase/functions/record-trade/index.ts:603 -> record_swap",
-      "supabase/functions/record-trade/index.ts:676 -> record_trade_atomic",
+      "supabase/functions/record-trade/index.ts:204 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:207 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
+      "supabase/functions/record-trade/index.ts:656 -> record_swap",
+      "supabase/functions/record-trade/index.ts:736 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
-      "supabase/functions/snapshot-week-end/index.ts:110 -> schedule_snapshot_retry",
-      "supabase/functions/snapshot-week-start/index.ts:137 -> schedule_snapshot_retry",
+      "supabase/functions/snapshot-week-end/index.ts:113 -> schedule_snapshot_retry",
+      "supabase/functions/snapshot-week-start/index.ts:141 -> schedule_snapshot_retry",
       "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
@@ -37108,6 +37117,7 @@
       "supabase/functions/_shared/job-status-io.ts:99 -> cron_job_status.upsert",
       "supabase/functions/_shared/notice-delivery.ts:46 -> league_notifications.update",
       "supabase/functions/_shared/notice-delivery.ts:70 -> league_notifications.update",
+      "supabase/functions/_shared/price-state.ts:259 -> market_calendar.select",
       "supabase/functions/_shared/push.ts:51 -> user_profiles.select",
       "supabase/functions/_shared/push.ts:56 -> push_tokens.select",
       "supabase/functions/_shared/push.ts:62 -> user_profiles.select",
@@ -37171,39 +37181,39 @@
       "supabase/functions/process-week-results/week-advance.ts:179 -> leagues.update",
       "supabase/functions/process-week-results/week-advance.ts:410 -> leagues.select",
       "supabase/functions/rank-top-movers/deps.ts:41 -> symbols.select",
-      "supabase/functions/record-trade/index.ts:213 -> matchups.select",
-      "supabase/functions/record-trade/index.ts:249 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:260 -> drafts.select",
-      "supabase/functions/record-trade/index.ts:269 -> trades.select",
-      "supabase/functions/record-trade/index.ts:285 -> league_draft_slots.select",
-      "supabase/functions/record-trade/index.ts:442 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:458 -> league_members.select",
-      "supabase/functions/record-trade/index.ts:639 -> symbols.select",
+      "supabase/functions/record-trade/index.ts:232 -> matchups.select",
+      "supabase/functions/record-trade/index.ts:268 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:279 -> drafts.select",
+      "supabase/functions/record-trade/index.ts:288 -> trades.select",
+      "supabase/functions/record-trade/index.ts:304 -> league_draft_slots.select",
+      "supabase/functions/record-trade/index.ts:461 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:477 -> league_members.select",
+      "supabase/functions/record-trade/index.ts:694 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
       "supabase/functions/refresh-market-calendar/index.ts:178 -> market_calendar_coverage.select",
       "supabase/functions/refresh-symbols/index.ts:170 -> symbols.upsert",
-      "supabase/functions/snapshot-week-end/index.ts:174 -> trades.select",
-      "supabase/functions/snapshot-week-end/index.ts:201 -> matchups.select",
-      "supabase/functions/snapshot-week-end/index.ts:297 -> leagues.select",
-      "supabase/functions/snapshot-week-end/index.ts:360 -> matchups.select",
-      "supabase/functions/snapshot-week-end/index.ts:428 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-end/index.ts:433 -> drafts.select",
-      "supabase/functions/snapshot-week-end/index.ts:557 -> matchups.update",
-      "supabase/functions/snapshot-week-end/index.ts:651 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-end/index.ts:666 -> week_snapshots.upsert",
-      "supabase/functions/snapshot-week-start/index.ts:192 -> trades.select",
-      "supabase/functions/snapshot-week-start/index.ts:219 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:252 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:305 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:342 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-start/index.ts:478 -> leagues.select",
-      "supabase/functions/snapshot-week-start/index.ts:571 -> matchups.select",
-      "supabase/functions/snapshot-week-start/index.ts:651 -> drafts.select",
-      "supabase/functions/snapshot-week-start/index.ts:661 -> week_snapshots.select",
-      "supabase/functions/snapshot-week-start/index.ts:697 -> matchups.update",
-      "supabase/functions/snapshot-week-start/index.ts:871 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-end/index.ts:177 -> trades.select",
+      "supabase/functions/snapshot-week-end/index.ts:204 -> matchups.select",
+      "supabase/functions/snapshot-week-end/index.ts:300 -> leagues.select",
+      "supabase/functions/snapshot-week-end/index.ts:370 -> matchups.select",
+      "supabase/functions/snapshot-week-end/index.ts:438 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-end/index.ts:443 -> drafts.select",
+      "supabase/functions/snapshot-week-end/index.ts:567 -> matchups.update",
+      "supabase/functions/snapshot-week-end/index.ts:673 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-end/index.ts:688 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-start/index.ts:196 -> trades.select",
+      "supabase/functions/snapshot-week-start/index.ts:223 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:256 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:309 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:368 -> week_snapshots.update",
+      "supabase/functions/snapshot-week-start/index.ts:504 -> leagues.select",
+      "supabase/functions/snapshot-week-start/index.ts:604 -> matchups.select",
+      "supabase/functions/snapshot-week-start/index.ts:684 -> drafts.select",
+      "supabase/functions/snapshot-week-start/index.ts:694 -> week_snapshots.select",
+      "supabase/functions/snapshot-week-start/index.ts:730 -> matchups.update",
+      "supabase/functions/snapshot-week-start/index.ts:918 -> week_snapshots.upsert",
       "supabase/functions/symbol-name/index.ts:68 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:160 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:169 -> symbols.select",
@@ -37491,8 +37501,8 @@
       "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
-      "supabase/functions/snapshot-week-end/index.ts:666 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
-      "supabase/functions/snapshot-week-start/index.ts:871 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-end/index.ts:688 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-start/index.ts:918 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",
       "supabase/migrations/20250819185319_leagues_rules.sql:2 drop leagues_num_participants_check",
       "supabase/migrations/20251210100000_create_user_profiles.sql:10 create_unique_index user_profiles (LOWER(username) user_profiles_username_unique",

@@ -27,6 +27,9 @@ const FAKE_ENV: Record<string, string> = {
 const SAVED_ENV = new Map(Object.keys(FAKE_ENV).map((k) => [k, Deno.env.get(k)]));
 
 type Handler = (req: Request) => Promise<Response>;
+/** A number as ticker letters (0 -> A ... 9 -> J): test symbols must be in ticker form (ALPACA_TICKER_RE). */
+const alpha = (i: number) => String(i).replace(/\d/g, (d) => 'ABCDEFGHIJ'[Number(d)]);
+
 type LimiterMode = 'ok' | 'limited' | 'error' | 'null' | 'throw';
 
 class Fake {
@@ -70,6 +73,11 @@ function install(f: Fake): () => void {
       if (f.limiter === 'error') return ok({ code: 'XX000', message: 'limiter down' }, 500);
       return ok(f.limiter === 'ok' ? true : f.limiter === 'limited' ? false : null);
     }
+    // The price state's context (_shared/price-state.ts): `regular` in force, as in prod today.
+    if (url.pathname === '/rest/v1/rpc/trading_window_status') {
+      return ok([{ status: 'closed', reason: 'after_hours', session_open_at: null, session_close_at: null, next_open_at: null, trading_day: null, schedule: 'regular' }]);
+    }
+    if (url.pathname === '/rest/v1/market_calendar') return ok([]);
     throw new Error(`unexpected fetch ${req.method} ${url}`);
   }) as typeof fetch;
   return () => { globalThis.fetch = original; };
@@ -144,18 +152,33 @@ Deno.test({
     }
 
     await t.step('batch: deduped, capped at 250, overflow REPORTED; a full 16x12 league fits', () => withFake(async (f) => {
-      const league = Array.from({ length: 192 }, (_, i) => `L${i}`);
+      const league = Array.from({ length: 192 }, (_, i) => `L${alpha(i)}`);
       const r1 = await post(quote, { symbols: [...league, ...league.map((s) => s.toLowerCase())] });
       const b1 = await r1.json();
       assertEquals(Object.keys(b1.prices).length, 192);
       assertEquals(b1.truncatedSymbols, undefined);
 
       f.alpaca = [];
-      const big = Array.from({ length: 260 }, (_, i) => `B${i}`);
+      const big = Array.from({ length: 260 }, (_, i) => `B${alpha(i)}`);
       const b2 = await (await post(quote, { symbols: big })).json();
       assertEquals(Object.keys(b2.prices).length, 250);
       assertEquals(b2.truncatedSymbols, big.slice(250));
-      assertFalse(f.alpaca.some((u) => u.includes('/B259/')), 'a truncated symbol reached Alpaca');
+      assertFalse(f.alpaca.some((u) => u.includes(`/B${alpha(259)}/`) || u.includes(`B${alpha(259)},`)), 'a truncated symbol reached Alpaca');
+    }));
+
+    // Security review F6: a symbol not in ticker form never reaches the supplier (the URL path).
+    for (const bad of ['.', '..', '../ACCOUNT', 'AAPL/../X', 'A?FEED=SIP', 'A%2F', 'TOOLONGX', 'BRK..B', '1', 'A B']) {
+      await t.step(`symbol ${JSON.stringify(bad)} -> 400 missing_symbol, no Alpaca`, () => withFake(async (f) => {
+        const res = await post(quote, { symbol: bad });
+        assertEquals([res.status, (await res.json()).error], [400, 'missing_symbol']);
+        assertEquals(f.alpaca, []);
+      }));
+    }
+    await t.step('batch: a symbol not in ticker form is REPORTED in errors, never sent; the rest are priced', () => withFake(async (f) => {
+      const b = await (await post(quote, { symbols: ['MSFT', '..', 'BRK.B'] })).json();
+      assertEquals(Object.keys(b.prices).sort(), ['BRK.B', 'MSFT']);
+      assertEquals(b.errors, { '..': { step: 'invalid_symbol', status: 400 } });
+      assertFalse(f.alpaca.some((u) => u.includes('/../') || u.includes('/stocks/../') || /symbols=[^&]*\.\./.test(u)), 'a bad symbol reached Alpaca');
     }));
 
     await t.step('a vendor failure never echoes vendor text', () => withFake(async () => {
@@ -257,6 +280,14 @@ Deno.test({
         assertEquals(res.status, mode === 'limited' ? 429 : 503);
         assertEquals(f.alpaca, []);
       }, (f) => { f.limiter = mode; }));
+    }
+
+    for (const bad of ['.', '..', 'AAPL/../X', 'A?FEED=SIP']) {
+      await t.step(`symbol ${JSON.stringify(bad)} -> 400 missing_symbol, no limiter bump, no Alpaca`, () => withFake(async (f) => {
+        const res = await post(tq, { symbol: bad });
+        assertEquals([res.status, (await res.json()).error], [400, 'missing_symbol']);
+        assertEquals([f.alpaca, f.limits], [[], []]);
+      }));
     }
 
     await t.step('signed-in, limiter limited → 429 (the user path is limited too)', () => withFake(async (f) => {
