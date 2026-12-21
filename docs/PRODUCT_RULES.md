@@ -4876,5 +4876,14 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   time with having me manually go in and check everything. And I understand the purpose
   of that, but I really want to accelerate what we're building. And with that, I think we
   need to be more proactive on building in these automated checks and automated tests."
-  - No plan is approved yet. The Planner's proposal that day is recorded in the plan
-    file once he picks a direction; until then this entry is his words only.
+  - **The first piece is a league simulator with a rubric, and every run writes a
+    report** (the same day, after the Planner proposed a simulator that plays whole
+    leagues and checks a list of rules): "Yeah, write the plan for the leak simulator and
+    rubric. One other thing is I want each test to have like a report. So I want like
+    we're going to create a testing report folder or something, and I want to be able to
+    be able to look at the testing and get a clear understanding of what happened. So
+    logs with more of the nitty gritty, as well as like a clear kind of report that's
+    easy to digest." ("leak" is the dictation's spelling of "league".)
+    Plan: [`plans/2026-12-21-league-simulator-and-rubric.md`](plans/2026-12-21-league-simulator-and-rubric.md),
+    a draft until he has read it. He asked for the plan to be written; he has not yet
+    approved building it.
