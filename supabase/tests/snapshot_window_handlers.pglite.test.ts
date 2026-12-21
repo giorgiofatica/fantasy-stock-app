@@ -385,7 +385,8 @@ function alpaca(url: URL): Response {
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
   }
   if (url.pathname === '/v2/stocks/bars') {
-    const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
+    // A NOPX stock has no daily bar at all (no open, no previous close): unpriced under `regular`.
+    const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean).filter((x) => !/^NOPX/.test(x));
     const start = url.searchParams.get('start')!;
     const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
@@ -1201,6 +1202,34 @@ Deno.test({ ...OPTS, name: 'waiting 6 (re-price): re-price never writes a row, s
     assertEquals(await prices(db), [[U1, 'AAA', 101, null]], 'U1 repaired at the edge; no row created for the waiting U2');
   } finally {
     noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so the LEAGUE writes nothing for either manager, the run is incomplete and retries, then fails on the last attempt; body and status exactly as before the per-manager path existed" }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'regular', holderU1: true, holderU2: true });
+    await seedWaitingExtra(db, U2, ['NOPX']);
+    const expectedResults = [{ leagueId: LEAGUE, week: 1, users: 2, snapshots: 0, incomplete: true, missingSymbols: ['NOPX'] }];
+    const r1 = await fire(db, 'snapshot-week-start', { attempt: 1 });
+    assertEquals(r1.status, 200);
+    assertEquals(r1.rpcs.length, 1, 'the retry is scheduled');
+    assertEquals(await prices(db), [], 'U1 (AAA priced) is NOT written: under regular the hold is league-wide');
+    assertEquals(r1.body, {
+      message: 'Snapshot incomplete — retry scheduled', totalSnapshots: 0, results: expectedResults, retryScheduled: true, attempt: 1,
+    });
+    assert(r1.errors.some((e) => e.includes('no price for 1 symbol(s) [NOPX] — refusing partial snapshot, will retry.')), r1.errors.join(' | '));
+    const row1 = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+    assertEquals([row1.status, row1.error_message], ['retrying', 'Incomplete: missing prices or failed reads for some leagues']);
+    const r3 = await fire(db, 'snapshot-week-start', { attempt: 3 });
+    assertEquals(r3.status, 500);
+    assertEquals(r3.rpcs, []);
+    assertEquals(await prices(db), []);
+    assertEquals(r3.body, { message: 'Snapshot incomplete after max retries', totalSnapshots: 0, results: expectedResults, incomplete: true });
+    const row3 = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+    assertEquals([row3.status, row3.error_message], ['failed', 'Incomplete: league-weeks still refused or incomplete after this run; see results']);
+  } finally {
     await db.close();
   }
 });
