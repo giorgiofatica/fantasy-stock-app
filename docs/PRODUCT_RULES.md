@@ -4861,3 +4861,20 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   block the 1.2.0 cut; P2/P3 go to a 1.3 backlog. A product rule beats a UX rule; a UX rule
   that seems to contradict one is a question for Giorgio, not a finding. Plan:
   [`plans/2026-10-06-ux-rulebook.md`](plans/2026-10-06-ux-rulebook.md).
+- **Checking is automated; Giorgio does not oversee each test** (2026-12-21, typed in the
+  Planner's chat): "once we kind of implement the new build that has the updated trading
+  hours logic, we're obviously going to check to make sure that that everything looks
+  fine, but I want to do a lot of automated stress testing. And I want to do a lot of
+  testing that doesn't involve me having to manually go in and make a league and do all
+  this. It's very slow. I want to be able to create this automated checking system,
+  automated tests, right? Maybe we create benchmarks, we create a rubric, we do something
+  like that, and then we just, a lot of tests on it to make sure that it can handle
+  things. It works as we want, but I don't want to have to oversee every single test
+  because that's just going to take a long time. And it would be great to have these
+  tests running while we're working on other things. I really want to kickstart this app
+  to be more, the building of it to be more automated. I think we're wasting a lot of
+  time with having me manually go in and check everything. And I understand the purpose
+  of that, but I really want to accelerate what we're building. And with that, I think we
+  need to be more proactive on building in these automated checks and automated tests."
+  - No plan is approved yet. The Planner's proposal that day is recorded in the plan
+    file once he picks a direction; until then this entry is his words only.
