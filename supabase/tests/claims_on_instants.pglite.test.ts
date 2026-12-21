@@ -182,7 +182,8 @@ async function suite(t: Deno.TestContext, clock: VirtualClock) {
     if (name === 'regular') await q(`update trading_schedules set price_ready = false where name = 'extended'`);
   }
   const et = async (wall: string): Promise<Date> => (await one(`select ($1::timestamp at time zone '${NY}') t`, [wall])).t;
-  const at = async (wall: string) => clock.set((await et(wall)).toISOString());
+  // Frozen: several statements run at each instant, and "one second before" must stay before.
+  const at = async (wall: string) => clock.freeze((await et(wall)).toISOString());
 
   // The leagues: L drafted (A and B), and four probe leagues where C holds one claim each.
   for (const u of [A, B, C]) await q(`insert into auth.users (id, email) values ($1, $2)`, [u, `${u.slice(-2)}@example.test`]);
