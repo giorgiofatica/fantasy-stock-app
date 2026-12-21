@@ -4887,3 +4887,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     Plan: [`plans/2026-12-21-league-simulator-and-rubric.md`](plans/2026-12-21-league-simulator-and-rubric.md),
     a draft until he has read it. He asked for the plan to be written; he has not yet
     approved building it.
+  - **He asked when the tests run** (the same day): "So just to be clear, will these
+    tests only be ran when I ask, or will they be on a schedule? What's like if I think I
+    need laid out the different kinds of tests and checks that we're making, the
+    automated ones, and then how and when they're going to be implemented and ran." The
+    Planner's answer, in the plan's section 6: on every pull request, every night, before
+    every release, and on request. This is the Planner's answer, not yet his approval.

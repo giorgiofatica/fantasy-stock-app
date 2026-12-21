@@ -222,10 +222,16 @@ run pages are too.
 
 ## 6. Running by itself
 
-- **Every pull request:** a short set (a few leagues, a few weeks, both hours), added to
-  the required checks. It must add no more than about three minutes.
-- **Every night:** the full fixed list, the random batch, the stress run and the
-  known-bug list, on `main`.
+Giorgio asked on 2026-12-21: "will these tests only be ran when I ask, or will they be on
+a schedule?" Both. Three of the four ways below need nobody to ask.
+
+| When | What runs | Who starts it |
+|---|---|---|
+| Every pull request | A short set: a few leagues, a few weeks, both hours. A failure blocks the merge. It must add no more than about three minutes. | Nobody; GitHub |
+| Every night | Everything: the fixed list, the random batch, the stress run and the known-bug list, on `main`. It runs on GitHub's computers, so no Mac needs to be on. | Nobody; GitHub |
+| Before every release | The same full run, on the exact code about to go out. A release step does not start until its report is clean. | Nobody; it is a step of the release |
+| On request | Any of it, or one season replayed from its seed number. | Giorgio asks; the Orchestrator or a worker runs it |
+
 - **Who looks:** nobody, while it passes. The Orchestrator reads the nightly result each
   morning and tells Giorgio in one line only when something failed.
 - **A failure** is handled like any failing check: the Orchestrator replays it, a worker
@@ -249,18 +255,23 @@ Giorgio's alone, and it is not part of this plan.
 
 Each stage is one pull request, test code only, unless stage 1's first task says otherwise.
 
-1. **The world, the doors and one week.** First task, before anything else: prove one
+1. **The world, the doors, one week, and the schedule.** First task, before anything else: prove one
    clock for the handlers and the SQL. The handlers read the time 86 times
    (`new Date()` 54 times in 20 files, `Date.now()` 32 times in 11), and `virtual_clock.ts` moves only
    `Date.now()`. If a handler cannot follow the clock without a change, that change is its
    own small pull request with today's behaviour proven unchanged. Then: requests as a
    signed-in manager, the scheduler, the price world, and one league through a draft and
-   one scored week with five rules checked and a first report.
+   one scored week with five rules checked and a first report; and the pull-request set
+   and the nightly run switched on with that one league.
 2. **A whole season, the whole rubric.** Every bot action, every rule in `RUBRIC.md`, the
    separate score calculation, the full report folder.
 3. **Scenarios, faults, stress and the known-bug list.** Section 4 in full. The old
    runner's 22 shapes pass here.
-4. **Running by itself.** The pull-request set and the nightly run, section 6.
+4. **The release step.** The full run as a step before every release, section 6.
+
+**The schedule is switched on in stage 1, not at the end.** The pull-request set and the
+nightly run start with stage 1's one league and one week, and each later stage adds to
+what they run. So there is a nightly report from the first stage on.
 
 After stage 3 passes, the old runner (`scripts/simulation-test-runner.mjs`,
 `scripts/simulate-season.sh`, `npm run test:simulation`) is retired: it is the only test
@@ -283,5 +294,5 @@ writes `RUBRIC.md`; workers do not add or loosen a rule on their own.
 - Every rule in `RUBRIC.md` is checked, and every bug on the known-bug list fails the run
   on the expected rule.
 - The same seed gives the same season twice.
-- The pull-request set and the nightly run are in place, and a failing run names its
-  replay command.
+- The pull-request set, the nightly run and the release step are in place, and a failing
+  run names its replay command.
