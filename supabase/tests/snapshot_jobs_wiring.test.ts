@@ -231,8 +231,11 @@ Deno.test('process-week-results: every pending week is checked against its close
   assertFalse(/\.(upsert|insert|update|delete)\(/.test(body), 'the week-closed refusal writes before it continues');
   assert(body.includes('weeksNotClosed++') && body.includes('weeksCloseUnknown++') && body.includes('skipped.push('), 'the refusal is not counted');
   // A close that could not be read ends the run 'failed', never 'success'.
-  // ... and so does a calendar that could not be read, even when every week was certainly over.
-  const unknown = src.indexOf('if (weeksCloseUnknown > 0 || tradingCalendar.error) {');
+  // ... and so does a calendar that could not be read, or that named no schedule in force, even when
+  // every week was certainly over (#762).
+  assert(src.includes('const scheduleReadFailed = scheduleInForce === null;'), 'the unreadable-schedule predicate is not derived from the schedule in force');
+  assert(src.includes('const scheduleInForce: string | null = tradingCalendar.error ? null : tradingCalendar.schedule;'), 'a failed calendar read does not null the schedule in force');
+  const unknown = src.indexOf('if (weeksCloseUnknown > 0 || scheduleReadFailed) {');
   const success = src.indexOf("status: 'success', attempt: 1,", guard);
   assert(unknown > guard && success > unknown && src.slice(unknown, success).includes("status: 'failed'"), 'an unreadable close does not fail the run before the success write');
   assertFalse(/\.from\(['"]market_calendar['"]\)/.test(src), 'process-week-results reads market_calendar itself');
