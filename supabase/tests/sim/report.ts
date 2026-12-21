@@ -95,7 +95,7 @@ export function reportMd(run: RunInfo): string {
   out.push('', '## Size and load', '', row('Measure', 'Largest seen', 'Limit'), row('---', '---', '---'),
     row(`Price requests in one job run (${L.supplierJob || 'none'})`, L.supplierPerRun, '200 a minute'),
     row(`Database requests in one job run (${D.dbJob || 'none'})`, D.dbPerRun, 'none set yet'),
-    row('W4 largest gap, app minus separate calculation', all.map((s) => 'seed ' + s.seed + ': $' + s.w4Gaps.reduce((m, g) => (Math.abs(g) > Math.abs(m) ? g : m), 0).toFixed(4)).join('; ') || 'none', 'tolerance $0.05'),
+    row('W4 largest gap, app minus separate calculation', all.map((s) => 'seed ' + s.seed + ': $' + s.w4Gaps.reduce((m, g) => (Math.abs(g) > Math.abs(m) ? g : m), 0).toFixed(4)).join('; ') || 'none', 'half a cent (+1e-9)'),
     row('W4 largest gap with the calculation rounded to cents first', Math.max(0, ...all.flatMap((s) => s.w4CentGaps.map(Math.abs))).toFixed(6), 'the column is numeric(12,2)'),
     row('Job runs in the season', Math.max(0, ...all.map((s) => s.load.jobRuns)), 'none set yet'));
   const notFired = [...new Set(all.flatMap((s) => s.notFired))].sort();

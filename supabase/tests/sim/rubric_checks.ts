@@ -48,8 +48,12 @@ export class Rubric {
   w4CentGaps: number[] = [];
 }
 
-/** W4 tolerance in dollars (the report's largest-gap line is the evidence for it). */
-export const W4_TOLERANCE = 0.05;
+/**
+ * W4 tolerance in dollars (docs/testing/RUBRIC.md, W4): the stored gain may differ from the UNROUNDED
+ * separate calculation by no more than half a cent (the column is numeric(12,2)) plus a float allowance.
+ * A gap above this is a finding.
+ */
+export const W4_TOLERANCE = 0.005 + 1e-9;
 const num = (v: unknown) => Number(v);
 const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) <= tol;
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);

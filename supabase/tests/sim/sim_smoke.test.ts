@@ -39,6 +39,9 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
     // W4: a stored gain $25 off the independent calculation
     await run('W4', () => w.sqlOwner.exec(`update matchups set team1_gain = team1_gain + 25 where league_id = '${L}' and week_number = 1`),
       (r) => checkWeekGains(w, r, L, facts.week));
+    // W4: one cent off must fail too (the tolerance is half a cent)
+    await run('W4', () => w.sqlOwner.exec(`update matchups set team1_gain = team1_gain - 25 + 0.01, team2_gain = coalesce(team2_gain, 0) + 0.01 where league_id = '${L}' and week_number = 1`),
+      (r) => checkWeekGains(w, r, L, facts.week));
     // W1: a matchup scored twice (the audit sees a write over an earlier score), and one never scored
     await run('W1', async () => {
       await w.sqlOwner.exec(`update matchups set team1_gain = 1 where league_id = '${L}' and week_number = 1`);
