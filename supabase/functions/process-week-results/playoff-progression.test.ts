@@ -354,11 +354,13 @@ Deno.test('FIXED 2: the seed tiebreaker the next round depends on is no longer c
 // Dollars are compared in cents, as they are stored and shown (RUBRIC W6).
 // ===========================================================================
 
-Deno.test('roundToCents: half a cent rounds away from zero, both signs; float noise at the half does not split equals', () => {
+Deno.test('roundToCents: rounds as the app prints money, half away from zero on the float, both signs', () => {
   assertEquals(roundToCents(123.454), 123.45);
   assertEquals(roundToCents(123.456), 123.46);
-  assertEquals(roundToCents(1.005), 1.01); // 1.005 * 100 is 100.49999999999999
-  assertEquals(roundToCents(-1.005), -1.01);
+  assertEquals(roundToCents(0.125), 0.13); // an exact half rounds away from zero
+  assertEquals(roundToCents(-0.125), -0.13);
+  assertEquals(roundToCents(1.005), 1); // 1.005 * 100 is 100.49999999999999: the app prints $1.00, so this is $1.00
+  assertEquals(roundToCents(-1.005), -1);
   assertEquals(roundToCents(-123.454), -123.45);
   assert(Object.is(roundToCents(-0.001), 0), 'never negative zero');
   assertEquals(roundToCents(0.1 + 0.2), 0.3);

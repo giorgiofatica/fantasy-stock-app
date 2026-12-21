@@ -2,18 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "7c4210f700054901f3f25c09a349a9f85b2e8980",
-    "commitShort": "7c4210f7",
+    "commit": "29596a2cb515b028891a63ee2efba1f49804d8c4",
+    "commitShort": "29596a2c",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/winner-in-cents",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
+        "path": "apps/mobile/tests-deno/percent-tiebreak-parity.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/playoff-progression.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/playoff-progression.ts"
       }
     ],
-    "timestamp": "2026-12-21T21:54:02Z",
+    "timestamp": "2026-12-21T22:01:53Z",
     "sourceHash": "sha256:794fc2d051a37bee64de4e2ae8443b0afad726f4e275213db840cc9186a98b76",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -21,7 +29,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 2.8,
+    "ageHours": 3,
     "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,

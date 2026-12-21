@@ -123,22 +123,24 @@ export interface Outcome {
 const DEFAULT_SCORE: TeamScore = { dollarGain: 0, percentGain: 0, hasPositions: false };
 
 /**
- * A dollar gain in cents, half a cent rounding away from zero as Postgres
- * numeric(12,2) does. A week is decided on the figures a manager sees, so the
- * comparison and the stored gain both use this (docs/testing/RUBRIC.md W4, W6).
- * The millionth of a cent added before rounding absorbs float noise at the half
- * (1.005 * 100 is 100.49999999999999). Never returns -0. PURE.
+ * A dollar gain in cents, rounded exactly as the app prints money: formatMoney
+ * (apps/mobile/components/sp/logic/money.ts) is Math.round(|x| * 100), half away from
+ * zero on the float. A week is decided on the figures a manager sees, so the comparison,
+ * the stored gain and the season gain all use this (docs/testing/RUBRIC.md W4, W6), and
+ * the live score a manager watched on Friday prints the same cents the stored one does.
+ * No float allowance: one would round 1.005 (100.49999... cents) up where the screen
+ * rounds it down. Held to formatMoney by apps/mobile/tests-deno/percent-tiebreak-parity.test.ts.
+ * Never returns -0. PURE.
  */
 export function roundToCents(dollars: number): number {
-  const cents = Math.round(Math.abs(dollars) * 100 + 1e-6);
+  const cents = Math.round(Math.abs(dollars) * 100);
   return cents === 0 ? 0 : (Math.sign(dollars) * cents) / 100;
 }
 
 /**
  * A percent in hundredths, as the app prints it: the same rounding as formatPercent
  * (apps/mobile/components/sp/logic/money.ts), which is what the tiebreak line runs on the
- * STORED percent. Deliberately without roundToCents' float allowance: with it, a percent at
- * the half would compare one hundredth away from the one on screen. The two are held
+ * STORED percent, with the same half-away-from-zero rule as roundToCents. The two are held
  * together by apps/mobile/tests-deno/percent-tiebreak-parity.test.ts. Never returns -0. PURE.
  */
 export function percentHundredthsAsShown(percent: number): number {

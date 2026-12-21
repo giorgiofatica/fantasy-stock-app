@@ -7,9 +7,9 @@
  * Run: `cd apps/mobile/tests-deno && deno test .`
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { formatPercent } from '../components/sp/logic/money.ts';
+import { formatMoney, formatPercent } from '../components/sp/logic/money.ts';
 import { finalLine, recordedOutcome } from '../lib/game/outcomeLine.ts';
-import { decideMatchupOutcome, percentHundredthsAsShown } from '../../../supabase/functions/process-week-results/playoff-progression.ts';
+import { decideMatchupOutcome, percentHundredthsAsShown, roundToCents } from '../../../supabase/functions/process-week-results/playoff-progression.ts';
 import { recordOutcome } from '../../../supabase/functions/process-week-results/outcome-record.ts';
 
 /** What formatPercent printed, back as signed hundredths: "−1.76%" -> -176. */
@@ -58,4 +58,26 @@ Deno.test('level on dollars, both print the same percent: a tie, or the higher s
 Deno.test('one printed hundredth apart: the tiebreak line always names two different percents, higher first', () => {
   assertEquals(played(1.7649, 1.7651), { reason: 'percent_tiebreak', line: 'Ben won the tiebreak, +1.77% to +1.76%' });
   assertEquals(played(-1.7649, -1.7651), { reason: 'percent_tiebreak', line: 'Ana won the tiebreak, −1.76% to −1.77%' });
+});
+
+/** What formatMoney printed, back as signed cents: "−$1,234.56" -> -123456. */
+function printedCents(dollars: number): number {
+  const text = formatMoney(dollars, { sign: 'always' });
+  const m = /^([+−]?)\$([\d,]+)\.(\d{2})$/.exec(text);
+  assert(m, `unexpected money text ${text}`);
+  const n = Number(m[2].replace(/,/g, '')) * 100 + Number(m[3]);
+  return m[1] === '−' ? -n : n;
+}
+
+Deno.test('the dollars the server compares and stores are the dollars the app prints, live or final', () => {
+  const edges = [0, 0.004, -0.004, 0.005, -0.005, 0.125, -0.125, 1.005, -1.005, 1.015, 2.675, -2.675, 100.005, 1234.565, -9999.995, 0.1 + 0.2];
+  const cents = (d: number) => Math.round(roundToCents(d) * 100);
+  for (const d of edges) assertEquals(cents(d), printedCents(d), `at ${d}`);
+  for (let i = -200_000; i <= 200_000; i += 7) {
+    const d = i / 1000 + i / 3e8; // near every half cent, and just off it
+    assertEquals(cents(d), printedCents(d), `at ${d}`);
+    assertEquals(cents(i / 1000), printedCents(i / 1000), `at ${i / 1000}`);
+  }
+  // The stored figure prints as itself: a finished week shows the cents it was decided on.
+  for (const d of edges) assertEquals(printedCents(roundToCents(d)), printedCents(d), `stored ${d}`);
 });
