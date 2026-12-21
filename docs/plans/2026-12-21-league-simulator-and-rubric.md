@@ -280,6 +280,25 @@ Each stage is one pull request, test code only, unless stage 1's first task says
      with today's behaviour proven unchanged and its list of functions to deploy written
      into this plan first.
 
+   **The finding (2026-12-21; the Orchestrator's account of the worker's trial on
+   `feat/sim-one-clock`, re-run by the Orchestrator, not by the Planner): one clock
+   works, with no change to any function or migration.**
+   - Handlers: swapping the `Date` object moves every `new Date()` and `Date.now()`.
+     Timers stay on the real clock, since they measure how long something takes. The
+     clock must be put in place once, before any handler is loaded.
+   - SQL: `now()`, `current_date`, `clock_timestamp()`, column defaults and row rules all
+     follow the swapped `Date`, including inside functions that pin their search path.
+   - Jobs: the schedule table holds 22 jobs after the migrations load, and a retry job
+     scheduled while the code runs shows up in it.
+
+   Two consequences, the Planner's:
+   - One job runs every 2 seconds (the draft's auto-pick sweep). Firing it for a whole
+     season would be millions of runs. It fires on its real schedule while any draft is
+     open, and once at each other step of the simulator outside drafts, so a sweep that
+     does something it should not outside a draft still shows.
+   - Because timers are real, a slow supplier is faked by answering as a timed-out
+     request at once, never by actually waiting.
+
    Then: requests as a
    signed-in manager, the scheduler, the price world, and one league through a draft and
    one scored week with five rules checked and a first report; and the pull-request set
