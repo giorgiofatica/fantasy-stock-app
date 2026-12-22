@@ -73,6 +73,23 @@ class Fake {
 
 const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0' };
 
+/**
+ * week_snapshots served as PostgREST serves the scorer's paged read (process-week-results/trades-read.ts
+ * readWeekSnapshots): `id=gt.` keyset, order by id, `limit`, and the exact count in content-range. A row
+ * without an id gets one from its position.
+ */
+// deno-lint-ignore no-explicit-any
+function pagedSnapshots(url: URL, all: any[]): Response {
+  let rows = all.map((s, i) => ({ id: s.id ?? `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, ...s }));
+  const after = url.searchParams.get('id');
+  if (after?.startsWith('gt.')) rows = rows.filter((r) => r.id > after.slice(3));
+  rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = rows.length;
+  const page = rows.slice(0, Number(url.searchParams.get('limit') ?? Infinity));
+  const range = page.length ? `0-${page.length - 1}` : '*';
+  return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${total}` } });
+}
+
 function install(fake: Fake): () => void {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
@@ -353,9 +370,9 @@ for (const [label, failLeague, expected] of [
       // close_incomplete, so the matchup is refused and the loop falls through
       // to the advance with nothing scored — the cheapest real path there.
       if (r.method === 'GET' && r.url.pathname === '/rest/v1/week_snapshots') {
-        return new Response(JSON.stringify(['u1', 'u2'].map((u) => ({
+        return pagedSnapshots(r.url, ['u1', 'u2'].map((u) => ({
           user_id: u, symbol: 'AAPL', quantity: 1, week_start_price: 100, week_end_price: null, entered_mid_week: false,
-        }))), { status: 200, headers: JSON_HEADERS });
+        })));
       }
       // The advance's league re-read (single).
       if (r.method === 'GET' && r.url.pathname === '/rest/v1/leagues' &&
