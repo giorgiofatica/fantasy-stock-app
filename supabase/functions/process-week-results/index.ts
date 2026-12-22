@@ -30,7 +30,7 @@ import {
   type MatchupRefusalReason,
 } from './scoring-eligibility.ts';
 import { startCoverage, startGateRefuses } from './start-coverage.ts';
-import { readLeagueTradesThrough } from './trades-read.ts';
+import { readLeagueTrades } from './trades-read.ts';
 import {
   calculatePortfolio,
   calculateUserScore,
@@ -698,12 +698,10 @@ Deno.serve(async (req) => {
       // reach cash_only off the empty list.
       let midWeekTradesErr: unknown = null;
       if (weekStart && weekEnd) {
-        const { data: tradesDuringWeek, error } = await supabase
-          .from('trades')
-          .select('user_id, symbol, action, quantity, price, created_at')
-          .eq('league_id', leagueId)
-          .gte('created_at', weekStart)
-          .lte('created_at', weekEnd);
+        // PAGED (./trades-read.ts): this read feeds the scores themselves, so a short read would
+        // mis-score silently. A failed, short or count-less read is an error here, so the batch is
+        // skipped as scoring_inputs_fetch_failed (nothing written, pending, retried next run).
+        const { data: tradesDuringWeek, error } = await readLeagueTrades(supabase, leagueId, { from: weekStart, through: weekEnd });
 
         midWeekTradesErr = error;
         midWeekTradesData = tradesDuringWeek || [];
@@ -744,7 +742,7 @@ Deno.serve(async (req) => {
       // long season, and one unpaged read returned an arbitrary subset. The ledger proof
       // and the per-stock start gate both read this. A short or failed read is an error
       // here, so the batch is skipped as scoring_inputs_fetch_failed (pending, retried).
-      const { data: trades, error: tradesErr } = await readLeagueTradesThrough(supabase, leagueId, weekEnd ?? null);
+      const { data: trades, error: tradesErr } = await readLeagueTrades(supabase, leagueId, { through: weekEnd ?? null });
 
       // ---- The all-cash ledger proof (THE ALL-CASH RULE in ./scoring-eligibility.ts)
       // A snapshot-less user is not necessarily a broken snapshot: snapshot-week-start

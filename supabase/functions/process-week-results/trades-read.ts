@@ -1,5 +1,6 @@
 /**
- * A league's whole trade ledger up to a week's close, read in pages so it is never cut short.
+ * A league's trades (its whole ledger up to a week's close, or the week's own trades), read in pages
+ * so they are never cut short.
  *
  * WHY: PostgREST caps one response at max-rows (1000 here). The old read was one unpaged, unordered
  * request, so a league past 1000 trades got an ARBITRARY subset. That read feeds the all-cash ledger
@@ -17,6 +18,10 @@
  * read returns `data: null` and an error, so the handler skips the batch as
  * scoring_inputs_fetch_failed: nothing written, the matchups stay pending, the next run reads again.
  * Never scored on a partial ledger, never refused for good because of one.
+ *
+ * THE WEEK'S OWN TRADES go through the same reader (readLeagueTrades with `from`): that read feeds the
+ * scores themselves (./user-score.ts calculateUserScore, scoreCashOnlyUser), so a short read there
+ * would mis-score silently, which is worse than a refusal.
  */
 
 /** PostgREST's max-rows on this project; one page. */
@@ -33,14 +38,15 @@ export interface TradesRead {
 }
 
 /**
- * Every trade of `leagueId` created at or before `throughIso` (all of them when it is null, as the
- * old read did with no week_end), with LEDGER_TRADE_COLUMNS plus id.
+ * Every trade of `leagueId` created at or after `from` (when given) and at or before `through` (when
+ * given; the ledger read passes week_end, or null for no bound, as the old read did), with
+ * LEDGER_TRADE_COLUMNS plus id.
  */
-export async function readLeagueTradesThrough(
+export async function readLeagueTrades(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   leagueId: string,
-  throughIso: string | null,
+  bounds: { from?: string | null; through: string | null },
   pageRows: number = TRADE_PAGE_ROWS,
 ): Promise<TradesRead> {
   // deno-lint-ignore no-explicit-any
@@ -53,7 +59,8 @@ export async function readLeagueTradesThrough(
     const countOpt: any = lastId === null ? { count: 'exact' } : {};
     // deno-lint-ignore no-explicit-any
     let q: any = supabase.from('trades').select(`${LEDGER_TRADE_COLUMNS}, id`, countOpt).eq('league_id', leagueId);
-    if (throughIso) q = q.lte('created_at', throughIso);
+    if (bounds.from) q = q.gte('created_at', bounds.from);
+    if (bounds.through) q = q.lte('created_at', bounds.through);
     if (lastId !== null) q = q.gt('id', lastId);
     const { data, error, count } = await q.order('id').limit(pageRows);
     if (error) {

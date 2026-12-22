@@ -91,8 +91,8 @@ interface Run { patches: Json[]; alpaca: URL[]; status: number; body: Json; stat
  * read return an arbitrary subset). `countSkew` is added to the exact count, to fake a set that changed
  * under the read.
  */
-const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number; noCount: boolean } =
-  { result: null, snapshots: [], trades: [], countSkew: 0, noCount: false };
+const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number; noCount: boolean; weekReadOnly: boolean } =
+  { result: null, snapshots: [], trades: [], countSkew: 0, noCount: false, weekReadOnly: false };
 const MAX_ROWS = 1000;
 function serveTrades(url: URL, prefer: string): Response {
   let rows = db.trades.filter((t) => `eq.${t.league_id}` === url.searchParams.get('league_id'));
@@ -110,7 +110,9 @@ function serveTrades(url: URL, prefer: string): Response {
   const limit = Number(url.searchParams.get('limit') ?? Infinity);
   const page = rows.slice(0, Math.min(limit, MAX_ROWS));
   const range = page.length ? `0-${page.length - 1}` : '*';
-  const count = prefer.includes('count=exact') && !db.noCount ? String(total + db.countSkew) : '*';
+  // `weekReadOnly`: the skew / missing count applies only to the week's own read (the one with a lower bound).
+  const targeted = !db.weekReadOnly || url.searchParams.getAll('created_at').some((v) => v.startsWith('gte.'));
+  const count = prefer.includes('count=exact') && !(db.noCount && targeted) ? String(total + (targeted ? db.countSkew : 0)) : '*';
   return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${count}` } });
 }
 
@@ -331,6 +333,69 @@ Deno.test('a ledger read with NO exact count is refused for the run too (never t
     db.trades = [];
   }
 });
+
+// ---------------------------------------------------------------------------
+// The WEEK'S OWN trades read is paged too: it feeds the scores themselves. More than 1000 trades inside
+// the week, with the deciding one past row 1000: A sells all 10 AAA mid-week at 120 (+200 from the
+// 100 start, instead of AAA's +100 to the close).
+// ---------------------------------------------------------------------------
+const IN_WEEK = new Date(Date.parse(WEEK_START) + DAY).toISOString();
+function weekLedger(filler: number): Json[] {
+  const t: Json[] = [];
+  for (let i = 1; i <= filler; i++) {
+    t.push({ id: tradeId(i), league_id: LEAGUE, user_id: F, symbol: 'FIL', action: i % 2 ? 'buy' : 'sell', quantity: 1, price: 10, created_at: IN_WEEK });
+  }
+  t.push({ id: tradeId(filler + 1), league_id: LEAGUE, user_id: A, symbol: 'AAA', action: 'sell', quantity: 10, price: 120, created_at: IN_WEEK });
+  t.push({ id: tradeId(filler + 2), league_id: LEAGUE, user_id: A, symbol: 'NTX', action: 'sell', quantity: 3, price: 100, created_at: BEFORE_OPEN });
+  return t;
+}
+
+for (const schedule of ['extended', 'regular'] as const) {
+  Deno.test(`${schedule}: MORE THAN 1000 TRADES INSIDE THE WEEK, the deciding mid-week sale past row 1000: the same score as the small league`, async () => {
+    const answers: Json[] = [];
+    try {
+      for (const filler of [0, 1050]) {
+        db.result = null;
+        db.snapshots = [AAA, BBB]; // A sold NTX before the open, so AAA is A's whole baseline
+        db.trades = weekLedger(filler);
+        const r = await run(schedule);
+        assertEquals(r.status, 200, JSON.stringify(r.body));
+        answers.push(outcome(r));
+      }
+    } finally {
+      db.trades = [];
+    }
+    // A: AAA sold mid-week at 120 from a 100 start = +200 (NOT AAA's +100 to the close); B: BBB +50.
+    assertEquals(answers[0], [A, 200, 50, 'dollar_gain']);
+    assertEquals(answers[1], answers[0], 'the big week reads as the small one');
+  });
+}
+
+for (const fault of ['count off by one', 'no count'] as const) {
+  Deno.test(`the WEEK'S trades read with a ${fault} is refused for the run (nothing written, pending); the next full read scores`, async () => {
+    db.result = null;
+    db.snapshots = [AAA, BBB];
+    db.trades = weekLedger(1050);
+    db.weekReadOnly = true;
+    if (fault === 'no count') db.noCount = true; else db.countSkew = 1;
+    try {
+      const r1 = await run('extended');
+      assertEquals(resultPatches(r1), [], 'scored on part of the week\'s trades');
+      assertEquals(r1.body.skipped, [{ league_id: LEAGUE, week_number: 2, matchups: 1, reason: 'scoring_inputs_fetch_failed' }]);
+      const why = fault === 'no count' ? 'trades read returned no exact count' : 'trades read incomplete: 1051 read, 1052 counted';
+      assert(r1.body.__errors.some((e: string) => e.includes(`mid-week trades: {"message":"${why}`)), r1.body.__errors.join(' | '));
+      db.countSkew = 0;
+      db.noCount = false;
+      const r2 = await run('extended');
+      assertEquals(outcome(r2), [A, 200, 50, 'dollar_gain']);
+    } finally {
+      db.countSkew = 0;
+      db.noCount = false;
+      db.weekReadOnly = false;
+      db.trades = [];
+    }
+  });
+}
 
 Deno.test('restore env', () => {
   for (const [k, v] of SAVED_ENV) {
