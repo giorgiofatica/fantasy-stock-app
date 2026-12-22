@@ -22,7 +22,8 @@ import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io
 import { runJob, type JobOutcome, type JobRun } from '../_shared/run-job.ts';
 import { describeWeekPrices, fetchWeekPrices } from '../_shared/week-price.ts';
 import {
-  describeWeekEdgePrices, fetchWeekEdgePrices, usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
+  describeEdgeBudget, describeWeekEdgePrices, edgeBudgetNote, edgeDistrustNote, edgeRunClock, edgeRunMayStartLeague,
+  fetchWeekEdgePrices, firingRotation, newEdgeReadBudget, usesDailyBar, weekStartEdgeRequest, type EdgeReadCache,
 } from '../_shared/week-edge-price.ts';
 import {
   applyReprice,
@@ -247,6 +248,7 @@ async function handleReprice(
   request: RepriceRequest,
   alpacaKey: string,
   alpacaSecret: string,
+  runStartedMs: number = edgeRunClock.now(),
 ): Promise<Response> {
   if (!alpacaKey || !alpacaSecret) return json({ error: 'Alpaca credentials not configured' }, 500);
   const { sessions, windows, coverage, schedule: scheduleInForce, error: calendarErr } = await fetchTradingCalendar(supabase);
@@ -264,7 +266,8 @@ async function handleReprice(
   if (leaguesErr) return json({ error: 'leagues read failed' }, 500);
   const leagues = (leaguesRaw ?? []).filter((l: any) => isInSeasonLeague(l));
 
-  const now = new Date();
+  // The run clock (../_shared/week-edge-price.ts edgeRunClock: Date.now() in production).
+  const now = new Date(edgeRunClock.now());
   const leagueWeeks: any[] = [];
   const eligible: Array<{ leagueId: string; name: string; week: number; open: Date; rows: SnapshotPriceRow[] }> = [];
 
@@ -339,11 +342,17 @@ async function handleReprice(
   // ONE clock for every league's edge read in this run: the read horizon (now - 20 min) is part of the
   // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
   // it two cutoffs in one run (Copilot, #760).
-  const edgeNow = new Date();
+  const edgeNow = new Date(edgeRunClock.now());
+  // The run's edge read budget (../_shared/week-edge-price.ts EDGE_READ_BUDGET): binds between leagues,
+  // with the run's time budget. Re-price has no gate that skips a league already repaired (a row is
+  // only known to be right once read), so a league left for the budget is NAMED in `left_for_budget`
+  // and written nothing; re-running with `league_ids` set to that list finishes the repair.
+  const edgeBudget = newEdgeReadBudget({ startedMs: runStartedMs });
+  const leftForBudget: string[] = [];
   const priceErrors: string[] = [...(priced?.errors ?? [])];
 
   const items: Array<RepriceItem & { name: string; result?: string }> = [];
-  for (const e of eligible) {
+  for (const e of (dailyBar ? eligible : firingRotation(eligible, edgeRunClock.now()))) {
     let planned: RepriceItem[];
     if (dailyBar) {
       planned = planRepriceRows(e.rows, opens);
@@ -352,9 +361,14 @@ async function handleReprice(
       for (const r of e.rows) if (r.entered_mid_week !== true) weekSymbols.add(String(r.symbol).toUpperCase());
       const edge = await fetchWeekEdgePrices(
         { ...weekStartEdgeRequest({ symbols: weekSymbols, window: { open: e.open, openSessionDate: request.sessionDate }, sessions, now: edgeNow }), prevClose: null },
-        alpacaKey, alpacaSecret, fetch, edgeReads,
+        alpacaKey, alpacaSecret, fetch, edgeReads, { budget: edgeBudget },
       );
       priceErrors.push(...edge.errors);
+      if ([...edge.unpriced.values()].includes('edge_budget')) {
+        leftForBudget.push(e.leagueId);
+        leagueWeeks.push({ league_id: e.leagueId, name: e.name, week: e.week, status: 'edge_budget' });
+        continue;
+      }
       planned = planRepriceRows(e.rows, edgeOpensOnly(edge), 'edge_open_bar');
     }
     const counts = { reprice: 0, unchanged: 0, no_bar: 0 };
@@ -395,6 +409,7 @@ async function handleReprice(
     dry_run: request.dryRun,
     totals,
     price_errors: priceErrors,
+    ...(dailyBar ? {} : { edge_read_budget: describeEdgeBudget(edgeBudget), left_for_budget: leftForBudget }),
     league_weeks: leagueWeeks,
     rows: items.map((it) => ({
       league: it.name, week: it.week_number, user_id: it.user_id, symbol: it.symbol,
@@ -418,6 +433,8 @@ Deno.serve(async (req) => {
   if (!isAuthorized(req)) {
     return unauthorized();
   }
+  // The run's start, for its time budget off `regular` (../_shared/week-edge-price.ts EDGE_RUN_START_BY_MS).
+  const runStartedMs = edgeRunClock.now();
 
   const JOB_NAME = 'snapshot-week-start';
   console.log('Snapshotting week start prices...');
@@ -439,7 +456,7 @@ Deno.serve(async (req) => {
   // AFTER the cron-key gate above.
   const parsedBody: ParsedRepriceBody = parseRepriceBody(req.method === 'POST' ? await req.text().catch(() => '') : '');
   if (parsedBody.kind === 'invalid') return json({ error: parsedBody.error }, 400);
-  if (parsedBody.kind === 'reprice') return await handleReprice(supabase, parsedBody.request, ALPACA_KEY, ALPACA_SECRET);
+  if (parsedBody.kind === 'reprice') return await handleReprice(supabase, parsedBody.request, ALPACA_KEY, ALPACA_SECRET, runStartedMs);
 
   // Get retry attempt from header (set by retry mechanism)
   const retryAttempt = retryAttemptFrom(req.headers.get('X-Retry-Attempt'));
@@ -538,7 +555,13 @@ Deno.serve(async (req) => {
     // ONE clock for every league's edge read in this run: the read horizon (now - 20 min) is part of the
     // cache key, so a per-league new Date() missed the cache for a symbol shared by two leagues and gave
     // it two cutoffs in one run (Copilot, #760).
-    const edgeNow = new Date();
+    const edgeNow = new Date(edgeRunClock.now());
+    // The run's edge read budget (../_shared/week-edge-price.ts EDGE_READ_BUDGET). It binds BETWEEN
+    // leagues: a league that starts reading finishes, and writes as soon as all its own stocks are
+    // priced, so a run cut short by the budget still leaves less for the next firing (whose
+    // per-participant gate skips the leagues written here before any read). It carries the run's
+    // time budget too (EDGE_RUN_START_BY_MS / EDGE_RUN_READ_BY_MS), from the handler's entry.
+    const edgeBudget = newEdgeReadBudget({ startedMs: runStartedMs });
     // Set when a league is ABORTED this run — a missing price (per-league
     // all-or-nothing) or a failed read. Drives a single post-loop retry so the
     // gap self-heals, without throwing (which would abort the leagues that DID
@@ -586,7 +609,20 @@ Deno.serve(async (req) => {
       }
     }
 
-    for (const { leagueId, week: currentWeek } of targets) {
+    // Off `regular`: the firing's league order rotates, statelessly, from the firing's minute
+    // (firingRotation), so a league that fails every firing cannot keep the ones behind it out of
+    // the read budget for good. Under `regular` the order is exactly as before.
+    const ordered = usesDailyBar(scheduleInForce) ? targets : firingRotation(targets, edgeRunClock.now());
+    for (const { leagueId, week: currentWeek } of ordered) {
+      // Off `regular`: no new league-week starts once the run's time budget is spent, so the run
+      // always reaches its ending status write (a run killed by the platform's limit leaves
+      // cron_job_status at 'running'). The league is left for the next firing.
+      if (!usesDailyBar(scheduleInForce) && !edgeRunMayStartLeague(edgeBudget)) {
+        anyIncomplete = true;
+        edgeBudget.leaguesNotStarted++;
+        results.push({ leagueId, week: currentWeek, incomplete: true, skipped: 'run_time_budget' });
+        continue;
+      }
 
       // NOTE: the "already snapshotted?" skip moved DOWN to the coverage gate
       // below (after holdings are known). It must test whether EVERY participant
@@ -873,7 +909,7 @@ Deno.serve(async (req) => {
           window: windowPlan,
           sessions: marketCalendarSessions,
           now: edgeNow,
-        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads);
+        }), ALPACA_KEY, ALPACA_SECRET, fetch, edgeReads, { budget: edgeBudget });
         prices = priced.prices;
         console.log(`League ${leagueId} week ${currentWeek} open prices: ${describeWeekEdgePrices(priced)}`);
       }
@@ -938,6 +974,21 @@ Deno.serve(async (req) => {
 
     console.log(`Total snapshots created: ${totalSnapshots}`);
 
+    // The edge read budget bound: stocks were left unread, so work remains. Never a clean
+    // success (the leagues holding them already aborted above; this also says so by name).
+    const budgetNote = usesDailyBar(scheduleInForce) ? null : edgeBudgetNote(edgeBudget);
+    if (budgetNote) {
+      anyIncomplete = true;
+      console.error(`snapshot-week-start: ${budgetNote}`);
+    }
+    // A batch read that distrusted itself fell to single reads: not a failure, but said in the
+    // status (on success too), so a reply shape that is distrusted on every run is seen.
+    const distrustNote = usesDailyBar(scheduleInForce) ? null : edgeDistrustNote(edgeBudget);
+    if (distrustNote) console.warn(`snapshot-week-start: ${distrustNote}`);
+    const runNotes = [budgetNote, distrustNote].filter(Boolean).map((n) => `; ${n}`).join('');
+    // Under `regular` the body is exactly as before; otherwise it carries the run's edge read budget.
+    const budgetBody = usesDailyBar(scheduleInForce) ? {} : { edgeReadBudget: describeEdgeBudget(edgeBudget) };
+
     // If any league was ABORTED for a missing price, schedule a retry (self-heal)
     // instead of reporting success. Same retry path the catch block uses, but
     // reached WITHOUT throwing — so leagues that snapshotted this run are
@@ -948,13 +999,17 @@ Deno.serve(async (req) => {
         console.log(`One or more leagues incomplete (missing prices or failed reads); scheduling retry ${retryAttempt + 1}`);
         const scheduled = await scheduleRetry(supabase, JOB_NAME, retryAttempt + 1);
         return {
-          outcome: { status: scheduled ? 'retrying' : 'failed', attempt: retryAttempt, message: scheduled ? 'Incomplete: missing prices or failed reads for some leagues' : 'retry could not be scheduled' },
+          outcome: {
+            status: scheduled ? 'retrying' : 'failed', attempt: retryAttempt,
+            message: (scheduled ? 'Incomplete: missing prices or failed reads for some leagues' : 'retry could not be scheduled') + runNotes,
+          },
           response: json({
             message: 'Snapshot incomplete — retry scheduled',
             totalSnapshots,
             results,
             retryScheduled: true,
             attempt: retryAttempt,
+            ...budgetBody,
           }),
         };
       }
@@ -964,12 +1019,13 @@ Deno.serve(async (req) => {
       // visibility, but do NOT throw (the leagues that snapshotted are valid).
       console.error(`Max retries (${MAX_RETRIES}) reached; some leagues still incomplete (likely unpriceable/delisted symbols).`);
       return {
-        outcome: { status: 'failed', attempt: retryAttempt, message: 'Incomplete: league-weeks still refused or incomplete after this run; see results' },
+        outcome: { status: 'failed', attempt: retryAttempt, message: 'Incomplete: league-weeks still refused or incomplete after this run; see results' + runNotes },
         response: json({
           message: 'Snapshot incomplete after max retries',
           totalSnapshots,
           results,
           incomplete: true,
+          ...budgetBody,
         }, 500),
       };
     }
@@ -977,11 +1033,12 @@ Deno.serve(async (req) => {
     // Terminal success. work = snapshots written; a run that wrote none is a no-op
     // the same-day rule will not let overwrite an earlier run's evidence.
     return {
-      outcome: { status: 'success', attempt: retryAttempt, work: totalSnapshots, message: weekRunSummary('open', tally) },
+      outcome: { status: 'success', attempt: retryAttempt, work: totalSnapshots, message: weekRunSummary('open', tally) + runNotes },
       response: json({
         message: 'Snapshot complete',
         totalSnapshots,
         results,
+        ...budgetBody,
       }),
     };
 
