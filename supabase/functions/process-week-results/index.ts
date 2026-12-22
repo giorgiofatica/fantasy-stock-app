@@ -30,6 +30,7 @@ import {
   type MatchupRefusalReason,
 } from './scoring-eligibility.ts';
 import { startCoverage, startGateRefuses } from './start-coverage.ts';
+import { readLeagueTradesThrough } from './trades-read.ts';
 import {
   calculatePortfolio,
   calculateUserScore,
@@ -739,14 +740,11 @@ Deno.serve(async (req) => {
       // toward holdings; calculatePortfolio is still cumulative-from-entry at
       // current prices — not a weekly delta.) weekEnd is normally truthy inside the
       // loop; guard anyway so a null bound never corrupts the query.
-      let tradesQuery = supabase
-        .from('trades')
-        .select('user_id, symbol, action, quantity, price, created_at')
-        .eq('league_id', leagueId);
-      if (weekEnd) {
-        tradesQuery = tradesQuery.lte('created_at', weekEnd);
-      }
-      const { data: trades, error: tradesErr } = await tradesQuery;
+      // PAGED (./trades-read.ts): a league's ledger passes PostgREST's 1000-row cap in a
+      // long season, and one unpaged read returned an arbitrary subset. The ledger proof
+      // and the per-stock start gate both read this. A short or failed read is an error
+      // here, so the batch is skipped as scoring_inputs_fetch_failed (pending, retried).
+      const { data: trades, error: tradesErr } = await readLeagueTradesThrough(supabase, leagueId, weekEnd ?? null);
 
       // ---- The all-cash ledger proof (THE ALL-CASH RULE in ./scoring-eligibility.ts)
       // A snapshot-less user is not necessarily a broken snapshot: snapshot-week-start

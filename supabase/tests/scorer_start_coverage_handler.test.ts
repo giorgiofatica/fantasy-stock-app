@@ -85,7 +85,34 @@ const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
 interface Run { patches: Json[]; alpaca: URL[]; status: number; body: Json; statusWrites: Json[] }
-const db: { result: Json | null; snapshots: Json[] } = { result: null, snapshots: [] };
+/**
+ * `trades`: the league's trades, served as PostgREST would: filters on created_at and id, order by id,
+ * `limit`, and at most MAX_ROWS rows per response whatever the limit (the cap that made one unpaged
+ * read return an arbitrary subset). `countSkew` is added to the exact count, to fake a set that changed
+ * under the read.
+ */
+const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number } =
+  { result: null, snapshots: [], trades: [], countSkew: 0 };
+const MAX_ROWS = 1000;
+function serveTrades(url: URL, prefer: string): Response {
+  let rows = db.trades.filter((t) => `eq.${t.league_id}` === url.searchParams.get('league_id'));
+  for (const [k, v] of url.searchParams.entries()) {
+    const op = v.slice(0, v.indexOf('.')), val = v.slice(v.indexOf('.') + 1);
+    if (k === 'created_at') {
+      const ms = Date.parse(val);
+      rows = rows.filter((t) => op === 'lte' ? Date.parse(t.created_at) <= ms : op === 'gte' ? Date.parse(t.created_at) >= ms
+        : op === 'lt' ? Date.parse(t.created_at) < ms : true);
+    }
+    if (k === 'id' && op === 'gt') rows = rows.filter((t) => t.id > val);
+  }
+  if ((url.searchParams.get('order') ?? '').startsWith('id')) rows = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const total = rows.length;
+  const limit = Number(url.searchParams.get('limit') ?? Infinity);
+  const page = rows.slice(0, Math.min(limit, MAX_ROWS));
+  const range = page.length ? `0-${page.length - 1}` : '*';
+  const count = prefer.includes('count=exact') ? String(total + db.countSkew) : '*';
+  return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${count}` } });
+}
 
 async function run(schedule: Schedule): Promise<Run> {
   const statusWrites: Json[] = [];
@@ -115,6 +142,9 @@ async function run(schedule: Schedule): Promise<Run> {
     }
     if (p === '/rest/v1/week_snapshots') return ok(db.snapshots);
     if (p === '/rest/v1/drafts') return ok(DRAFTS);
+    if (p === '/rest/v1/trades' && method === 'GET') {
+      return serveTrades(url, new Headers(req?.headers ?? init?.headers).get('prefer') ?? '');
+    }
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) return ok({ current_week: 99, season_status: 'active' });
     if (p === '/rest/v1/cron_job_status' && (method === 'POST' || method === 'PATCH')) {
       statusWrites.push(Array.isArray(body) ? body[0] : body);
@@ -221,6 +251,69 @@ Deno.test('the same complete week scores the same under `regular` and `extended`
   }
   assertEquals(out[0], out[1]);
   assertEquals(out[0].slice(0, 3), [A, 70, 50]);
+});
+
+// ---------------------------------------------------------------------------
+// The ledger read is PAGED (../functions/process-week-results/trades-read.ts). A league past the
+// 1000-row cap, with the SELLs that decide the answer sitting past row 1000: A sold NTX before the
+// open (so A held only AAA), and B sold all of BBB before it (so B is provably flat, 'cash_only').
+// ---------------------------------------------------------------------------
+const F = 'ffffffff-ffff-ffff-ffff-ffffffffffff'; // a third manager in the league, not in this matchup
+const tradeId = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+const BEFORE_OPEN = new Date(Date.parse(WEEK_START) - DAY).toISOString();
+function ledger(filler: number): Json[] {
+  const t: Json[] = [];
+  for (let i = 1; i <= filler; i++) {
+    t.push({ id: tradeId(i), league_id: LEAGUE, user_id: F, symbol: 'FIL', action: i % 2 ? 'buy' : 'sell', quantity: 1, price: 10, created_at: BEFORE_OPEN });
+  }
+  t.push({ id: tradeId(filler + 1), league_id: LEAGUE, user_id: A, symbol: 'NTX', action: 'sell', quantity: 3, price: 100, created_at: BEFORE_OPEN });
+  t.push({ id: tradeId(filler + 2), league_id: LEAGUE, user_id: B, symbol: 'BBB', action: 'sell', quantity: 10, price: 100, created_at: BEFORE_OPEN });
+  return t;
+}
+const outcome = (r: Run) => {
+  const x = resultPatches(r);
+  return x.length === 1 ? [x[0].body.winner_user_id, x[0].body.team1_gain, x[0].body.team2_gain, x[0].body.outcome_reason] : ['not scored', r.body.skipped];
+};
+
+for (const schedule of ['extended', 'regular'] as const) {
+  Deno.test(`${schedule}: PAST THE 1000-ROW CAP, with the deciding SELLs past row 1000, the start gate and the ledger proof give the small-league answer`, async () => {
+    const answers: Json[] = [];
+    try {
+      for (const filler of [0, 1050]) {
+        db.result = null;
+        db.snapshots = [AAA]; // A baselined AAA only (NTX was sold before the open); B holds nothing
+        db.trades = ledger(filler);
+        db.countSkew = 0;
+        const r = await run(schedule);
+        assertEquals(r.status, 200, JSON.stringify(r.body));
+        answers.push(outcome(r));
+      }
+    } finally {
+      db.trades = [];
+    }
+    // A: AAA +100, nothing missing at the open; B: flat at both edges, all-cash, 0.
+    assertEquals(answers[0], [A, 100, 0, 'dollar_gain']);
+    assertEquals(answers[1], answers[0], 'the big ledger reads as the small one');
+  });
+}
+
+Deno.test('a SHORT ledger read (the count says more rows than were read) is refused for the run, never scored or refused per manager; the next run with a full read scores', async () => {
+  db.result = null;
+  db.snapshots = [AAA];
+  db.trades = ledger(1050);
+  db.countSkew = 1;
+  try {
+    const r1 = await run('extended');
+    assertEquals(resultPatches(r1), [], 'scored on a partial ledger');
+    assertEquals(r1.body.skipped, [{ league_id: LEAGUE, week_number: 2, matchups: 1, reason: 'scoring_inputs_fetch_failed' }]);
+    assert(r1.body.__errors.some((e: string) => e.includes('trades read incomplete: 1052 read, 1053 counted')), r1.body.__errors.join(' | '));
+    db.countSkew = 0;
+    const r2 = await run('extended');
+    assertEquals(outcome(r2), [A, 100, 0, 'dollar_gain']);
+  } finally {
+    db.countSkew = 0;
+    db.trades = [];
+  }
 });
 
 Deno.test('restore env', () => {
