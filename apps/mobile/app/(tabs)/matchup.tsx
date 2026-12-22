@@ -39,6 +39,11 @@ import { buildFinalBanner } from '@/lib/game/finalBanner';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { matchupWeekLine } from '@/lib/game/weekLine';
 import { useMatchup, type MatchupDerived } from '@/lib/game/useMatchup';
+import { withStartWaiting } from '@/lib/game/buildMatchupViewModel';
+import { heldAtOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting } from '@/lib/game/weekStartWaiting';
+import { useLedgerSeesOpen } from '@/lib/money/usePortfolioLedger';
+import { matchupWeekExtras } from '@/lib/game/matchupFixture';
+import { MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
 import { COPY } from '@/lib/game/gameCopy';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 import { AllMatchupsSkeleton, MatchupSkeleton } from '@/components/game/LoadingSkeletons';
@@ -123,6 +128,28 @@ function MatchupScreen() {
         opp: { snapshots: toLiveSnapshots(cw.opponent_snapshots), trades: toLiveTrades(cw.opponent_trades) },
       }
     : null), [cw]);
+  // The stocks each side held at the week's open with no week-start row yet (weekStartWaiting.ts): on the longer
+  // hours each stock's row is written when its price arrives. They join the side's unpriced stocks (withStartWaiting),
+  // so each keeps its slot with "–", the total is the rest, and the notice names it (Giorgio, 2026-11-19). Yours
+  // from get_home_league's own ledger (the same fetch as the rows); theirs from the league ledger, and only once
+  // that ledger was read after the open (an older one is re-read once). Live views only.
+  const weekStart = fv?.weekStart ?? null;
+  const oppId = fv?.live.opp?.userId ?? null;
+  const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekStart);
+  const myLedger = m.raw?.data.my_ledger ?? null;
+  const liveKind = fv?.view.kind === 'scoreboard' || fv?.view.kind === 'bye';
+  const derived = useMemo<MatchupDerived | null>(() => {
+    if (!fv || !ledgers || !myLedger || !liveKind) return fv;
+    const me = startWaiting(heldAtOpen(openRowsOfMyLedger(myLedger), weekStart), ledgers.me.snapshots);
+    // The capture seam's league ledger is a superset of the Home fixture's holdings (the XL leagues' extras), so it
+    // cannot stand in for the open there: the fixture names its waiting stocks itself.
+    const opp = SEAM_ON
+      ? matchupWeekExtras(MATCHUP_FIXTURE_VARIANT).startWaiting.opp
+      : oppId && roster.ledger && ledgerSeesOpen
+        ? startWaiting(heldAtOpen(openRowsOfActivity(roster.ledger.activity, oppId), weekStart), ledgers.opp.snapshots)
+        : [];
+    return { ...fv, live: withStartWaiting(fv.live, { me, opp }) };
+  }, [fv, ledgers, myLedger, liveKind, weekStart, oppId, roster.ledger, ledgerSeesOpen]);
   // The order may change only when you arrive or pull to refresh, never under a poll while
   // you're looking (Design Lead, 2026-10-12, on Giorgio's "AFTER TRADING ENDS"): a newly
   // settled close is admitted only if it settled before this moment (orderAsOf).
@@ -176,7 +203,7 @@ function MatchupScreen() {
         ) : (
           // S-4: keyed by league, so a league switch mounts a fresh scoreboard and roster
           // instead of rolling league A's into league B's (Home's H5, HomeLeagueTransition).
-          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={m.derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
+          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
         )}
       </BarsRefresh>
       {walkthrough.popup}

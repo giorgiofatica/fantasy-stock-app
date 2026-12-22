@@ -18,7 +18,8 @@ export interface RosterSideInput {
   lineup: readonly LineupRow[];
   snapshots: readonly LiveSnapshot[];
   trades: readonly LiveTrade[];
-  /** liveWeekScore's unpriced symbols (upper case): held now with no live price. Each is on the
+  /** liveWeekScore's unpriced symbols (upper case): held now with no live price; plus the stocks held at
+   * the week's open with no week-start row yet (weekStartWaiting.ts, via withStartWaiting). Each is on the
    * roster with unknown figures ("–"): one with no lineup row (no sale this week) is added as its
    * own row in its slot, never left out or read as an "Empty" slot; one whose lineup row carries
    * only this week's SALE of it shows no figures either (never the part as the whole). Omit (or
@@ -136,6 +137,20 @@ export function buildRosterView(input: {
     // The close the order is CURRENTLY using (null: the draft/slot order — no label).
     orderedBy: ordering?.close.date ?? null,
   };
+}
+
+/**
+ * The player card's Week gain for a roster stock: the row's own cents, or null ("–") when the stock is
+ * unpriced (no live price, or held at the week's open with no week-start row yet: weekStartWaiting.ts) —
+ * never its row's part (a sale, or a buy after selling it) as the week. `card` is false when there is
+ * nothing to open: no row and not unpriced (a stock not on this roster).
+ */
+export function rosterCardWeek(lineup: readonly LineupRow[], unpriced: readonly string[] | undefined, symbol: string): { card: boolean; weekGain: number | null } {
+  const sym = symbol.toUpperCase();
+  const row = lineup.find((r) => r.symbol.toUpperCase() === sym);
+  const unknown = !!unpriced?.some((s) => s.toUpperCase() === sym);
+  if (!row && !unknown) return { card: false, weekGain: null };
+  return { card: true, weekGain: unknown || !row ? null : row.cents / 100 };
 }
 
 /** A final week whose per-stock rows don't reconcile (#call-mx-withheld, B): who held what,

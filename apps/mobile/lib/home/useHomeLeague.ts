@@ -180,8 +180,10 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   const matchupExtras = matchupWeekExtras(parseMatchupFixture(MATCHUP_FIXTURE_KNOB));
   const qty = (h: HoldingRow) => fixtureQty(h) * matchupExtras.qtyScale;
   const myDrafts = robRows.map((h) => ({ symbol: h.symbol, entry_price: h.draft, quantity: qty(h), created_at: '2026-08-01T00:00:00Z' }));
-  const mySnapshots = robRows.map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
-  const oppSnapshots = giaRows.map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
+  // 'waiting' (matchupFixture.ts): a stock held at the open whose week-start row is not written yet has no row here.
+  const started = (waiting: string[]) => (h: HoldingRow) => !waiting.includes(h.symbol);
+  const mySnapshots = robRows.filter(started(matchupExtras.startWaiting.me)).map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
+  const oppSnapshots = giaRows.filter(started(matchupExtras.startWaiting.opp)).map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
 
   const isPreSeason = fixture === 'pre_season';
   // EXPO_PUBLIC_SEASON_FIXTURE (capture only, seasonFixture.ts): 'week11' makes the live week week 11.

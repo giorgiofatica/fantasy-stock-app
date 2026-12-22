@@ -98,6 +98,37 @@ export function buildMatchupLive(input: MatchupInput): MatchupLiveViewModel {
 }
 
 /**
+ * The stocks each side held at the week's open that have no week-start row yet (weekStartWaiting.ts),
+ * folded into the live numbers. Such a stock is invisible to liveWeekScore (it reads holdings from the
+ * rows), so on its own it would vanish from the roster and the notice. Merged into `unpriced`, it gets
+ * every rule an unpriced stock already has (Giorgio, 2026-11-19, PR #562; docs/PRODUCT_RULES.md,
+ * Prices): it keeps its slot with "–" (matchupRosterView), the notice names it (priceNotice), and the
+ * total is the total without it — so any row it does have this week (a sale, or a buy after selling
+ * it, priced from its purchase price, not a start) is left out of the total too, never a part shown as
+ * the whole. Who leads is worked out again from those totals. `gain` and `pct` stay liveWeekScore's.
+ * A side with nothing waiting is returned unchanged; `opp` is ignored with no opponent.
+ */
+export function withStartWaiting(
+  live: MatchupLiveViewModel,
+  waiting: { me: readonly string[]; opp: readonly string[] },
+): MatchupLiveViewModel {
+  const fold = (side: SideView, w: readonly string[]): SideView => {
+    const unpriced = [...side.unpriced];
+    for (const s of w) {
+      const sym = s.toUpperCase();
+      if (!unpriced.some((u) => u.toUpperCase() === sym)) unpriced.push(sym);
+    }
+    if (unpriced.length === side.unpriced.length) return side;
+    return { ...side, unpriced, total: pricedTotal(side.lineup, unpriced) };
+  };
+  const me = fold(live.me, waiting.me);
+  const opp = live.opp ? fold(live.opp, waiting.opp) : null;
+  if (me === live.me && opp === live.opp) return live;
+  if (!opp) return { ...live, me };
+  return { ...live, me, opp, leader: leaderOf(me.total, opp.total), leadDollars: Math.abs(me.total - opp.total) };
+}
+
+/**
  * The scored week's gains, from the server's matchup row: the authoritative
  * numbers once both post (Matchup final), with the week's result from the one
  * decider (lib/game/weekResult). Null until both post: nothing reads final

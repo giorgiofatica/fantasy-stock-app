@@ -13,14 +13,18 @@ export interface LedgerCache<T> {
   load(leagueId: string): Promise<T | null>;
   peek(leagueId: string): T | undefined;
   has(leagueId: string): boolean;
+  /** When the cached ledger was read (the injected clock, ms), or undefined when none is cached. A ledger
+   * read before a week's open cannot say what anyone held at it (weekStartWaiting.ledgerSeesOpen). */
+  readAt(leagueId: string): number | undefined;
   /** Drops the league's ledger; a load already in flight can no longer cache its (older) answer. */
   invalidate(leagueId: string): void;
   /** Called with the league id after each invalidate. Returns the unsubscribe. */
   subscribe(listener: (leagueId: string) => void): () => void;
 }
 
-export function createLedgerCache<T>(fetchLedger: (leagueId: string) => Promise<T | null>): LedgerCache<T> {
+export function createLedgerCache<T>(fetchLedger: (leagueId: string) => Promise<T | null>, now: () => number = () => Date.now()): LedgerCache<T> {
   const loaded = new Map<string, T>();
+  const readAtOf = new Map<string, number>();
   const inFlight = new Map<string, Promise<T | null>>();
   const generation = new Map<string, number>();
   const listeners = new Set<(leagueId: string) => void>();
@@ -32,9 +36,14 @@ export function createLedgerCache<T>(fetchLedger: (leagueId: string) => Promise<
       const pending = inFlight.get(leagueId);
       if (pending) return pending;
       const startedAt = generation.get(leagueId) ?? 0;
+      // The read time is the request's START: whatever the answer holds was already there then.
+      const askedAt = now();
       const p: Promise<T | null> = fetchLedger(leagueId)
         .then((value) => {
-          if (value !== null && (generation.get(leagueId) ?? 0) === startedAt) loaded.set(leagueId, value);
+          if (value !== null && (generation.get(leagueId) ?? 0) === startedAt) {
+            loaded.set(leagueId, value);
+            readAtOf.set(leagueId, askedAt);
+          }
           return value;
         })
         .finally(() => {
@@ -45,8 +54,10 @@ export function createLedgerCache<T>(fetchLedger: (leagueId: string) => Promise<
     },
     peek: (leagueId) => loaded.get(leagueId),
     has: (leagueId) => loaded.has(leagueId),
+    readAt: (leagueId) => (loaded.has(leagueId) ? readAtOf.get(leagueId) : undefined),
     invalidate(leagueId) {
       loaded.delete(leagueId);
+      readAtOf.delete(leagueId);
       inFlight.delete(leagueId);
       generation.set(leagueId, (generation.get(leagueId) ?? 0) + 1);
       for (const listener of [...listeners]) listener(leagueId);
