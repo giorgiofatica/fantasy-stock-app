@@ -3,9 +3,9 @@
  *
  * Off `regular`, a week start's stock with no trade yet has no week-start price until the
  * deadline (the open session's regular 9:30 open plus 10 minutes, ../_shared/week-edge-price.ts
- * weekStartEdgeDeadlineMs): nothing was missed. A manager holding one is held back WHOLE
- * (./plan.ts buildManagerRows) and written by a later firing. A run whose ONLY unfinished
- * managers are such waiting managers is a FINISHED run: status `success` (with its real work
+ * weekStartEdgeDeadlineMs): nothing was missed. That stock gets no row (its manager's other
+ * stocks are written: ./plan.ts buildStockRows) and is written by a later firing. A run whose
+ * ONLY unwritten stocks are such waiting stocks is a FINISHED run: status `success` (with its real work
  * count), HTTP 200, no retry scheduled. Its status message says how many managers and
  * league-weeks wait, and until when.
  *
@@ -15,7 +15,7 @@
  * run with both keeps them too, and its message also names what waits.
  *
  * The same-day status rule is unchanged: a waiting run that wrote nothing is a work=0 success
- * (written only over a trivial row), and the heal that writes the waiting managers is a work>0
+ * (written only over a trivial row), and the heal that writes the waiting stocks is a work>0
  * success, which is always written.
  *
  * Pure: no DB. See waiting.test.ts.
@@ -24,7 +24,7 @@
 import { EDGE_READ_DELAY_MS } from '../_shared/week-edge-price.ts';
 
 export interface WaitingTally {
-  /** Managers held back only by stocks with no trade yet. */
+  /** Managers whose only unwritten stocks have no trade yet (their other stocks are written). */
   managers: number;
   /** League-weeks with at least one such manager (a league-week may also hold a failing one: then the run fails). */
   leagueWeeks: number;

@@ -1,13 +1,15 @@
 /**
  * A week start that is only waiting (price spec section 7, 2026-12-21; rubric J2/J5): the pure
- * halves. Per-manager writes (plan.ts buildManagerRows), the held verdict (heldVerdict), the
+ * halves. Per-stock writes (plan.ts buildStockRows) with the per-position gate, the held verdict (heldVerdict), the
  * status clause (./waiting.ts), and the same-day status rule in both orders. The handler-level
  * cases are in supabase/tests/snapshot_window_handlers.pglite.test.ts ("waiting 1" .. "waiting 6").
  *
  *   deno test supabase/functions/snapshot-week-start/waiting.test.ts
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { buildManagerRows, buildPricedRows, classifyCoverage, heldVerdict, selectMissingHoldings, type Holding } from './plan.ts';
+import {
+  buildPricedRows, buildStockRows, classifyCoverage, classifyPositionCoverage, heldVerdict, selectMissingPositions, type Holding,
+} from './plan.ts';
 import { newWaitingTally, waitingBody, waitingNote } from './waiting.ts';
 import { shouldWriteJobStatus, successMessage, type StoredJobStatus } from '../_shared/job-status.ts';
 
@@ -15,43 +17,49 @@ const holdings = (o: Record<string, Array<[string, number]>>) =>
   new Map<string, Holding[]>(Object.entries(o).map(([u, hs]) => [u, hs.map(([symbol, quantity]) => ({ symbol, quantity }))]));
 const priceMap = (o: Record<string, number>) => new Map(Object.entries(o));
 
-Deno.test('buildManagerRows: a manager with every price is written whole; a manager with any stock unpriced gets NO row', () => {
+Deno.test('buildStockRows: every priced stock is written; an unpriced stock gets NO row and only its manager is named', () => {
   const uh = holdings({ u1: [['AAPL', 2], ['MSFT', 1]], u2: [['AAPL', 1], ['IX', 10]] });
-  const b = buildManagerRows('L', 1, uh, priceMap({ AAPL: 100, MSFT: 400 }), new Map([['IX', 'no_trade_yet']]));
-  assertEquals(b.rows.map((r) => [r.user_id, r.symbol, r.week_start_price]), [['u1', 'AAPL', 100], ['u1', 'MSFT', 400]]);
-  assertEquals(b.written, ['u1']);
+  const b = buildStockRows('L', 1, uh, priceMap({ AAPL: 100, MSFT: 400 }), new Map([['IX', 'no_trade_yet']]));
+  // Per stock: u2's priced AAPL IS written while IX waits; IX has no row (no NULL, no stand-in price).
+  assertEquals(b.rows.map((r) => [r.user_id, r.symbol, r.week_start_price]), [['u1', 'AAPL', 100], ['u1', 'MSFT', 400], ['u2', 'AAPL', 100]]);
+  assertEquals(b.rows.every((r) => typeof r.week_start_price === 'number' && r.week_start_price > 0), true);
   assertEquals(b.held, [{ userId: 'u2', missingSymbols: ['IX'], waiting: true }]);
-  // Never per holding: u2's priced AAPL is NOT written while IX waits.
-  assertEquals(b.rows.some((r) => r.user_id === 'u2'), false);
   // The league-wide builder (`regular`) over the same input holds everyone: the difference IS the change.
   assertEquals(buildPricedRows('L', 1, uh, priceMap({ AAPL: 100, MSFT: 400 })).missingSymbols, ['IX']);
 });
 
-Deno.test('buildManagerRows: each written manager\'s rows are exactly buildPricedRows\' rows for that manager', () => {
-  const uh = holdings({ u1: [['AAPL', 2]], u2: [['MSFT', 3]], u3: [['IX', 1]] });
+Deno.test("buildStockRows: its rows are exactly buildPricedRows' rows for the priced positions", () => {
+  const uh = holdings({ u1: [['AAPL', 2]], u2: [['MSFT', 3], ['IX', 4]], u3: [['IX', 1]] });
   const p = priceMap({ AAPL: 100, MSFT: 400 });
-  const b = buildManagerRows('L', 4, uh, p, new Map([['IX', 'no_trade_yet']]));
+  const b = buildStockRows('L', 4, uh, p, new Map([['IX', 'no_trade_yet']]));
   const full = buildPricedRows('L', 4, holdings({ u1: [['AAPL', 2]], u2: [['MSFT', 3]] }), p);
   assertEquals(b.rows, full.rows);
+  assertEquals(b.held.map((h) => h.userId), ['u2', 'u3']);
 });
 
-Deno.test('buildManagerRows: waiting only when EVERY missing stock is no_trade_yet; any other reason (or none) is failing', () => {
+Deno.test('buildStockRows: waiting only when EVERY missing stock is no_trade_yet; any other reason (or none) is failing', () => {
   const uh = holdings({ a: [['IX', 1], ['BAD', 1]], b: [['BUD', 1]], c: [['GONE', 1]], d: [['IX', 1], ['IY', 1]] });
   const unpriced = new Map([['IX', 'no_trade_yet'], ['IY', 'no_trade_yet'], ['BAD', 'edge_fetch_failed'], ['BUD', 'edge_budget']]);
-  const b = buildManagerRows('L', 1, uh, new Map(), unpriced);
+  const b = buildStockRows('L', 1, uh, new Map(), unpriced);
   assertEquals(b.held.map((h) => [h.userId, h.waiting]), [['a', false], ['b', false], ['c', false], ['d', true]]);
   assertEquals(b.rows, []);
 });
 
-Deno.test('buildManagerRows keeps the per-user invariant: the next run\'s coverage gate heals only the held manager', () => {
-  const uh = holdings({ u1: [['AAPL', 2]], u2: [['IX', 1]] });
-  const run1 = buildManagerRows('L', 1, uh, priceMap({ AAPL: 100 }), new Map([['IX', 'no_trade_yet']]));
-  const covered = new Set(run1.rows.map((r) => r.user_id));
-  assertEquals(classifyCoverage(uh, covered), 'incomplete', 'never complete while a holder is held');
-  assertEquals([...selectMissingHoldings(uh, covered).keys()], ['u2'], 'the heal writes ONLY the held manager');
-  const run2 = buildManagerRows('L', 1, selectMissingHoldings(uh, covered), priceMap({ IX: 32.55, AAPL: 999 }), new Map());
+Deno.test('buildStockRows + the per-position gate: never complete while a stock waits; the heal writes ONLY that stock, never an existing row', () => {
+  const uh = holdings({ u1: [['AAPL', 2]], u2: [['MSFT', 1], ['IX', 1]] });
+  const run1 = buildStockRows('L', 1, uh, priceMap({ AAPL: 100, MSFT: 400 }), new Map([['IX', 'no_trade_yet']]));
+  const rows = run1.rows.map((r) => ({ user_id: r.user_id, symbol: r.symbol }));
+  assertEquals(rows, [{ user_id: 'u1', symbol: 'AAPL' }, { user_id: 'u2', symbol: 'MSFT' }]);
+  assertEquals(classifyPositionCoverage(uh, rows), 'incomplete', 'u2 has a row, but not for every stock held at the open');
+  // The per-participant reading (the trap): u2 has a row, so it reads complete and IX is never written.
+  assertEquals(classifyCoverage(uh, new Set(rows.map((r) => r.user_id))), 'complete');
+  const toWrite = selectMissingPositions(uh, rows);
+  assertEquals([...toWrite.entries()], [['u2', [{ symbol: 'IX', quantity: 1 }]]], 'the heal writes ONLY the waiting stock');
+  // Later prices for the written stocks are never read into a row.
+  const run2 = buildStockRows('L', 1, toWrite, priceMap({ IX: 32.55, AAPL: 999, MSFT: 999 }), new Map());
   assertEquals(run2.rows.map((r) => [r.user_id, r.symbol, r.week_start_price]), [['u2', 'IX', 32.55]]);
-  assertEquals(classifyCoverage(uh, new Set([...covered, ...run2.written])), 'complete');
+  assertEquals(run2.held, []);
+  assertEquals(classifyPositionCoverage(uh, [...rows, ...run2.rows]), 'complete');
 });
 
 Deno.test('heldVerdict: none / waiting / failing; a deadline that is not finite is never waiting', () => {

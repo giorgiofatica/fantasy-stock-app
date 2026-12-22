@@ -29,6 +29,7 @@ import {
   type LedgerState,
   type MatchupRefusalReason,
 } from './scoring-eligibility.ts';
+import { startCoverage, startGateRefuses } from './start-coverage.ts';
 import {
   calculatePortfolio,
   calculateUserScore,
@@ -909,6 +910,26 @@ Deno.serve(async (req) => {
         const midWeekTrades = userMidWeekTrades.get(userId) || [];
 
         const ledger = ledgerStates.get(userId);
+        // PER-STOCK START GATE (./start-coverage.ts): a manager WITH rows is scored only when
+        // every stock they held at the week's open has a starting-price row. Off `regular` a
+        // stock still waiting for its first trade has no row yet while the manager's other
+        // stocks do; scoring those rows would score part of the portfolio as the whole.
+        // Refused per participant and recoverable (the heal writes the row, the close follows,
+        // the next run scores). Snapshot-less managers go on to the existing paths unchanged.
+        if (snapshots.length > 0) {
+          const start = startCoverage(userId, drafts || [], trades || [], weekStart, snapshots);
+          if (startGateRefuses(true, start)) {
+            unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_START_PRICE);
+            console.error(
+              `UNSCOREABLE (start incomplete) user ${userId} in league ${leagueId} week ${weekNumber}: ` +
+              ('unknown' in start
+                ? `holdings at the open cannot be worked out (${start.unknown})`
+                : `no starting price for [${start.missingSymbols.join(', ')}] held at the open`) +
+              ` — refusing to score part of the portfolio. Matchup left pending; a week-start run writes the missing row.`
+            );
+            continue;
+          }
+        }
         // THIS USER's OWN rows, all priced — not "some row in the batch has a
         // price". See userWeekEndPricesComplete's doc: a batch-level flag here
         // let a genuine partial write from snapshot-week-end's non-atomic

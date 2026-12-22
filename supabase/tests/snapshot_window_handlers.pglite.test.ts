@@ -852,8 +852,13 @@ Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the 
   const db = await freshDb();
   try {
     await seedBudgetLeagues(db);
-    // League A also holds a stock whose read always fails: A never writes, and costs its 122 reads every firing.
-    await addHoldings(db, LEAGUE_A, ['BADA']);
+    // League A also holds a stock whose read always fails: A never completes, and costs its 122 reads every
+    // firing. Since the week start is written per STOCK off `regular` (price spec section 7, second ruling of
+    // 2026-12-21), a priced stock is written on the first firing and never read again, so A's thin stocks are
+    // made failing reads too (BAD...): they are read singly, fail, and are read again on every firing. U1 also
+    // holds one liquid stock (LIQAX), which is written while U1's failing stocks are not.
+    await addHoldings(db, LEAGUE_A, ['BADA', 'LIQAX']);
+    await db.query(`update drafts set symbol = 'BAD' || symbol where league_id = $1 and symbol like 'TH%'`, [LEAGUE_A]);
     // League B is made cheap: only its liquid stock.
     await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]);
     const targets = [LEAGUE, LEAGUE_A, LEAGUE_B]; // the leagues' read order (insertion order), checked below
@@ -873,11 +878,11 @@ Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the 
       firings++;
     }
     assertEquals(await leagueWritten(db, LEAGUE_B), true, `B written within ${firings} firings`);
-    // A still refuses its failing stock's MANAGER (U1, who holds BADA), as before. Since the week start
-    // writes per manager off `regular` (price spec section 7, 2026-12-21), A's other manager (U2, one
-    // liquid stock) is written: the hold no longer spreads to the managers whose prices are in.
-    const aRows = (await db.query<Row>(`select distinct user_id from week_snapshots where league_id = $1`, [LEAGUE_A])).rows.map((r) => r.user_id);
-    assertEquals(aRows, [U2], 'A: the failing manager has no row; the other is written');
+    // A's failing stocks still have no row (A is never complete). Per stock: every PRICED stock in A is
+    // written, U1's liquid one included; the hold spreads neither to U2 nor to U1's other stocks.
+    const aRows = (await db.query<Row>(`select user_id, symbol from week_snapshots where league_id = $1 order by user_id, symbol`, [LEAGUE_A])).rows
+      .map((r) => [r.user_id, r.symbol]);
+    assertEquals(aRows, [[U1, 'LIQAX'], [U2, 'LIQA']].sort((x, y) => (x[0] < y[0] ? -1 : 1)), 'A: only the priced stocks are written; no failing stock has a row');
   } finally {
     await db.close();
   }
@@ -1026,8 +1031,8 @@ Deno.test({ ...OPTS, name: '5: a batch that distrusts its reply falls to single 
 
 // ---------------------------------------------------------------------------
 // A week start that is only WAITING (price spec section 7, 2026-12-21; rubric J2/J5). Off
-// `regular`, a stock with no trade yet holds back only its own manager, and waiting is not
-// failing. The clock below is the edge read's (edgeRunClock); the week is W, so its open is
+// `regular`, a stock with no trade yet holds back only ITSELF (second ruling of 2026-12-21: each
+// stock's starting price is written when it arrives), and waiting is not failing. The clock below is the edge read's (edgeRunClock); the week is W, so its open is
 // Sunday 21:00 ET and its deadline is Monday's regular 9:30 ET open + 10 minutes.
 // ---------------------------------------------------------------------------
 const MIN = 60_000;
@@ -1057,7 +1062,7 @@ async function fireAt(db: PGlite, ms: number, opts: { attempt?: number; body?: s
 }
 const leagueResults = (body: Row) => (body.results as Row[]).filter((r) => r.leagueId === LEAGUE);
 
-Deno.test({ ...OPTS, name: 'waiting 1: Sunday night, one stock with no trade yet holds back ONLY its manager; the run is a finished success (200, no retry) that names what waits and until when; a later run writes that manager whole at the FIRST trade, never rebuilding the written one' }, async () => {
+Deno.test({ ...OPTS, name: 'waiting 1: Sunday night, one stock with no trade yet holds back ONLY ITSELF (its manager\'s other stock is written); the run is a finished success (200, no retry) that names what waits and until when; a later run writes ONLY that stock at its FIRST trade, never rebuilding a written row' }, async () => {
   const db = await freshDb();
   noTradeUntilMs = W_REG_OPEN() + MIN; // NTX first trades at 9:31 ET
   try {
@@ -1066,43 +1071,49 @@ Deno.test({ ...OPTS, name: 'waiting 1: Sunday night, one stock with no trade yet
     assertEquals(r1.status, 200, 'waiting is never a server error (J5)');
     assertEquals(r1.rpcs, [], 'waiting schedules no retry');
     assertEquals(r1.errors, [], 'nothing failed');
-    // Per manager: U1 (every stock priced) is written; U2 (NTX waiting) has NO row at all.
-    assertEquals(await prices(db), [[U1, 'AAA', 101, null]]);
+    // Per stock: U1's AAA and U2's BBB are written; U2's NTX has NO row (no NULL, no stand-in price).
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
     const row1 = await statusRow(db);
     assertEquals(row1.status, 'success', 'a finished run: never retrying (no retry is scheduled), never failed');
     const msg1 = String(row1.error_message);
-    assert(msg1.startsWith('work=1 waiting for a first trade'), msg1);
+    assert(msg1.startsWith('work=2 waiting for a first trade'), msg1);
     assert(msg1.includes('1 manager(s) in 1 league-week(s)'), msg1);
     assert(msg1.includes(`until ${new Date(W_DEADLINE()).toISOString()}`), msg1);
     assertEquals(r1.body.waiting, { managers: 1, leagueWeeks: 1, until: new Date(W_DEADLINE()).toISOString(), readWholeFrom: new Date(W_DEADLINE() + 20 * MIN).toISOString() });
-    // The league-week is never reported complete while a holder is held (the "baseline complete" point).
-    assertEquals(leagueResults(r1.body).map((r) => [r.snapshots, r.incomplete, r.waiting, r.heldUsers]), [[1, true, true, 1]]);
+    // The league-week is never reported complete while a stock is unwritten (the "baseline complete" point).
+    assertEquals(leagueResults(r1.body).map((r) => [r.snapshots, r.incomplete, r.waiting, r.heldUsers, r.missingSymbols]), [[2, true, true, 1, ['NTX']]]);
 
-    // U1's row is moved off the edge price, as if written at another moment: a rebuild would show.
-    await db.query(`update week_snapshots set week_start_price = 77 where user_id = $1`, [U1]);
-    // Monday, after NTX's first trade and before the deadline is read whole: U2 is written whole, NTX
-    // at its FIRST trade (55), not the later bar near the run's time (66); U1 is not read or rebuilt.
+    // Both written rows are moved off the edge price, as if written at another moment: a rebuild would show.
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    // Monday, after NTX's first trade and before the deadline is read whole: ONLY NTX is written, at its
+    // FIRST trade (55), not the later bar near the run's time (66); neither written stock is read or rebuilt.
     const r2 = await fireAt(db, W_REG_OPEN() + 26 * MIN);
     assertEquals([r2.status, r2.rpcs, r2.errors], [200, [], []]);
-    assertEquals(await prices(db), [[U1, 'AAA', 77, null], [U2, 'BBB', 101, null], [U2, 'NTX', 55, null]]);
-    assert(!alpacaCalls.some((u) => (new URL(u).searchParams.get('symbols') ?? new URL(u).pathname).includes('AAA')), 'the written manager is not read again');
+    assertEquals(await prices(db), [[U1, 'AAA', 77, null], [U2, 'BBB', 77, null], [U2, 'NTX', 55, null]]);
+    const readSymbols = alpacaCalls.map((u) => new URL(u).searchParams.get('symbols') ?? new URL(u).pathname);
+    assert(!readSymbols.some((x) => /AAA|BBB/.test(x)), `a written stock is not read again: ${readSymbols.join(' | ')}`);
     assert(!alpacaCalls.some((u) => /latest/.test(u)), 'never a latest price');
-    // work>0 then heal: the heal's success (work=2) replaces the waiting run's success (work=1).
+    // work>0 then heal: the heal's success (work=1) replaces the waiting run's success (work=2).
     const row2 = await statusRow(db);
     assertEquals(row2.status, 'success');
-    assert(String(row2.error_message).startsWith('work=2 not yet due'), String(row2.error_message));
-    assertEquals(leagueResults(r2.body).map((r) => [r.snapshots, r.incomplete ?? false]), [[2, false]]);
+    assert(String(row2.error_message).startsWith('work=1 not yet due'), String(row2.error_message));
+    assertEquals(leagueResults(r2.body).map((r) => [r.snapshots, r.incomplete ?? false]), [[1, false]]);
+    // Complete: a further firing writes nothing and reads nothing.
+    const r3 = await fireAt(db, W_REG_OPEN() + 31 * MIN);
+    assertEquals([r3.status, r3.errors, alpacaCalls], [200, [], []]);
+    assertEquals(leagueResults(r3.body).map((r) => r.skipped), ['already_complete']);
   } finally {
     noTradeUntilMs = Number.POSITIVE_INFINITY;
     await db.close();
   }
 });
 
-Deno.test({ ...OPTS, name: 'waiting 2: every manager waits, so nothing is written (work=0): still a finished success, no retry, no 5xx, on EVERY attempt; the heal after the deadline overwrites it (work=0 then heal)' }, async () => {
+Deno.test({ ...OPTS, name: 'waiting 2: every stock waits, so nothing is written (work=0): still a finished success, no retry, no 5xx, on EVERY attempt; the heal after the deadline writes them (work=0 then heal)' }, async () => {
   const db = await freshDb();
   noTradeUntilMs = W_REG_OPEN() + MIN;
   try {
     await seedWaiting(db, { [U1]: ['NTA'], [U2]: ['NTB'] });
+    await db.query(`delete from drafts where symbol in ('AAA', 'BBB')`); // only the waiting stocks are held
     for (const attempt of [1, 3]) {
       const r = await fireAt(db, SUNDAY_NIGHT(), { attempt });
       assertEquals([r.status, r.rpcs, r.errors], [200, [], []], `attempt ${attempt}`);
@@ -1111,14 +1122,38 @@ Deno.test({ ...OPTS, name: 'waiting 2: every manager waits, so nothing is writte
       assertEquals(row.status, 'success', `attempt ${attempt}: not failed, not retrying`);
       assert(String(row.error_message).startsWith('work=0 waiting for a first trade') && String(row.error_message).includes('2 manager(s) in 1 league-week(s)'), String(row.error_message));
     }
-    // After the deadline is read whole: nothing waits any more; both managers are written at the first trade.
+    // After the deadline is read whole: nothing waits any more; both stocks are written at the first trade.
     const r = await fireAt(db, W_DEADLINE() + 25 * MIN);
     assertEquals([r.status, r.rpcs, r.errors], [200, [], []]);
-    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U1, 'NTA', 55, null], [U2, 'BBB', 101, null], [U2, 'NTB', 55, null]]);
+    assertEquals(await prices(db), [[U1, 'NTA', 55, null], [U2, 'NTB', 55, null]]);
     const row = await statusRow(db);
     assertEquals(row.status, 'success');
-    assert(String(row.error_message).startsWith('work=4 not yet due'), String(row.error_message));
+    assert(String(row.error_message).startsWith('work=2 not yet due'), String(row.error_message));
     assertEquals(r.body.waiting, undefined);
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 2b: a manager whose stocks are partly in waits only for the rest, on every attempt; a later attempt before the first trade writes nothing and rewrites nothing' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U1]: ['NTA'], [U2]: ['NTB'] });
+    const r1 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 1 });
+    assertEquals([r1.status, r1.rpcs, r1.errors], [200, [], []]);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    assert(String((await statusRow(db)).error_message).startsWith('work=2 waiting for a first trade'));
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const r3 = await fireAt(db, SUNDAY_NIGHT() + 5 * MIN, { attempt: 3 });
+    assertEquals([r3.status, r3.rpcs, r3.errors], [200, [], []], 'the last attempt still only waits');
+    assertEquals(await prices(db), [[U1, 'AAA', 77, null], [U2, 'BBB', 77, null]], 'nothing rewritten');
+    assertEquals(leagueResults(r3.body).map((r) => [r.snapshots, r.waiting, r.missingSymbols]), [[0, true, ['NTA', 'NTB']]]);
+    // The same-day rule: the work=0 waiting success does not replace the work=2 one.
+    const row = await statusRow(db);
+    assertEquals(row.status, 'success');
+    assert(String(row.error_message).startsWith('work=2 waiting for a first trade'), String(row.error_message));
   } finally {
     noTradeUntilMs = Number.POSITIVE_INFINITY;
     await db.close();
@@ -1138,7 +1173,7 @@ Deno.test({ ...OPTS, name: 'waiting 3: after the deadline nothing waits: a stock
   }
 });
 
-Deno.test({ ...OPTS, name: 'waiting 4: a FAILED read is not waiting: the run retries (retrying), then ends failed with a 500 on the last attempt, as today; the managers whose prices are in are still written' }, async () => {
+Deno.test({ ...OPTS, name: 'waiting 4: a FAILED read is not waiting: the run retries (retrying), then ends failed with a 500 on the last attempt, as today; the stocks whose prices are in are still written' }, async () => {
   const db = await freshDb();
   try {
     await seedWaiting(db, { [U2]: ['BADBX'] });
@@ -1146,7 +1181,7 @@ Deno.test({ ...OPTS, name: 'waiting 4: a FAILED read is not waiting: the run ret
     assertEquals(r1.status, 200);
     assertEquals(r1.rpcs.length, 1, "a retry is scheduled");
     assertEquals((await statusRow(db)).status, 'retrying');
-    assertEquals(await prices(db), [[U1, 'AAA', 101, null]], 'U1 is written; U2 (a failed read) is held whole');
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'every priced stock is written; only the failed read (BADBX) has no row');
     assert(r1.errors.some((e) => e.includes('BADBX:edge_fetch_failed')), r1.errors.join(' | '));
     assertEquals(r1.body.waiting, undefined, 'a failed read is never counted as waiting');
     const r3 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 3 });
@@ -1168,13 +1203,13 @@ Deno.test({ ...OPTS, name: 'waiting 5: a manager who waits AND a manager with a 
     const row = await statusRow(db);
     assertEquals(row.status, 'retrying');
     assert(String(row.error_message).includes('waiting for a first trade'), String(row.error_message));
-    assertEquals(await prices(db), []);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'the priced stocks are written; NTA and BADBX are not');
     // One manager with BOTH a waiting and a failed stock is failing, not waiting.
     await db.query(`delete from drafts where symbol = 'NTA'`);
     await seedWaitingExtra(db, U2, ['NTB']);
     const r3 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 3 });
     assertEquals([r3.status, (await statusRow(db)).status], [500, 'failed']);
-    assertEquals(await prices(db), [[U1, 'AAA', 101, null]]);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
   } finally {
     noTradeUntilMs = Number.POSITIVE_INFINITY;
     await db.close();
@@ -1189,7 +1224,7 @@ async function seedWaitingExtra(db: PGlite, uid: string, syms: string[]) {
   await db.exec(`set session_replication_role = origin`);
 }
 
-Deno.test({ ...OPTS, name: 'waiting 6 (re-price): re-price never writes a row, so a waiting manager stays unwritten and only the written managers are repaired' }, async () => {
+Deno.test({ ...OPTS, name: 'waiting 6 (re-price): re-price never writes a row, so a waiting stock stays unwritten and only the written rows are repaired' }, async () => {
   const db = await freshDb();
   noTradeUntilMs = W_REG_OPEN() + MIN;
   try {
@@ -1199,7 +1234,35 @@ Deno.test({ ...OPTS, name: 'waiting 6 (re-price): re-price never writes a row, s
     const body = JSON.stringify({ mode: 'reprice_week_start', session_date: d(0), dry_run: false });
     const r = await fireAt(db, SUNDAY_NIGHT() + 5 * MIN, { body });
     assertEquals(r.status, 200);
-    assertEquals(await prices(db), [[U1, 'AAA', 101, null]], 'U1 repaired at the edge; no row created for the waiting U2');
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'both written rows repaired at the edge; no row created for the waiting NTX');
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 7 (week END): a week is never closed while a stock held at the open has no starting price; the refusal clears by itself once the heal writes it' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] });
+    await fireAt(db, SUNDAY_NIGHT());
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    // Past the close, the week end runs before any heal: U2 has a row, but not for every stock held at
+    // the open, so NOTHING is closed (not U1, not U2's BBB) and the run is incomplete.
+    const we1 = await fire(db, 'snapshot-week-end');
+    assert(we1.errors.some((e) => e.includes('1 position(s) held at the open have no baseline row')), we1.errors.join(' | '));
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'no week_end_price written');
+    const res1 = (we1.body.results as Row[]).filter((r) => r.leagueId === LEAGUE);
+    assertEquals(res1.map((r) => [r.incomplete, r.baselineRefused]), [[true, 'refuse_no_baseline']]);
+    // The heal writes the missing start (NTX at its first trade); the next week end closes every row.
+    const ws = await fire(db, 'snapshot-week-start');
+    assertEquals(ws.errors, []);
+    const we2 = await fire(db, 'snapshot-week-end');
+    assertEquals(we2.errors, []);
+    const after = await prices(db);
+    assertEquals(after.map((r) => [r[0], r[1], r[2]]), [[U1, 'AAA', 101], [U2, 'BBB', 101], [U2, 'NTX', 55]]);
+    assert(after.every((r) => typeof r[3] === 'number' && (r[3] as number) > 0), JSON.stringify(after));
   } finally {
     noTradeUntilMs = Number.POSITIVE_INFINITY;
     await db.close();

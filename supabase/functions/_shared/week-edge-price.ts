@@ -52,11 +52,11 @@
  * A STOCK WITH NO TRADE YET AT THE WEEK START (a thin stock on Sunday night). The
  * search runs from the open to min(now - 20 min, the deadline), the deadline being
  * the open session's regular 9:30 open plus OPENING_PRINT_GRACE_MS. Until the whole
- * of that is read, an empty answer is `no_trade_yet`: no price, its MANAGER is written
- * nothing (snapshot-week-start/plan.ts buildManagerRows is all-or-nothing per manager;
- * the rest of the league is written) and a later run prices the stock at its first bar
- * when it comes. A run whose only unfinished managers wait so is a finished run, not a
- * failure (snapshot-week-start/waiting.ts). Once it is all read and still empty, the stock
+ * of that is read, an empty answer is `no_trade_yet`: no price, and only THAT STOCK gets
+ * no row (snapshot-week-start/plan.ts buildStockRows writes each stock as its price
+ * arrives; its manager's other stocks and the rest of the league are written) and a later
+ * run prices the stock at its first bar when it comes. A run whose only unwritten stocks
+ * wait so is a finished run, not a failure (snapshot-week-start/waiting.ts). Once it is all read and still empty, the stock
  * falls to the EXISTING previous-close step (./week-price.ts step 5, the same range
  * as under `regular`). A week end has no such step: its search covers the whole week
  * (open .. close), so "no bar" there means no trade all week, and a close from before
@@ -69,10 +69,10 @@
  * retries. A bar outside the asked range is never priced: it is exactly the bar from
  * after the close (or before the open) the rule forbids.
  *
- * The per-participant completeness gates (snapshot-week-start/plan.ts,
- * snapshot-week-end/close.ts) are untouched: this module only decides prices. An unpriced
- * symbol makes its league write nothing at a week end, and its manager write nothing at a
- * week start (per manager since 2026-12-21; under `regular`, ./week-price.ts, the league).
+ * The completeness gates (snapshot-week-start/plan.ts, per position at the open;
+ * snapshot-week-end/close.ts) are not here: this module only decides prices. An unpriced
+ * symbol makes its league write nothing at a week end, and only itself go unwritten at a
+ * week start (per stock since 2026-12-21; under `regular`, ./week-price.ts, the league).
  *
  * This file is NEW so that ./week-price.ts (imported by quote, ticker-quotes,
  * record-trade, the draft functions, claims-run, process-week-results ...) does not
@@ -594,12 +594,12 @@ export async function readEdgeBatch(
 // for the next one. Progress carries over through the WRITES, not through anything kept between
 // runs: a league writes its rows as soon as all ITS OWN stocks are priced (the per-league loop of
 // both jobs, unchanged), so the leagues done in one firing are done, and the next firing's
-// per-participant gates (plan.ts classifyCoverage, close.ts classifyCloseCoverage, unchanged)
+// coverage gates (plan.ts classifyPositionCoverage, close.ts classifyCloseCoverage)
 // skip them before any read. The next firing's reads therefore go to the leagues left over.
 //
 // WHERE THE BUDGET BINDS: between leagues, never inside one. A league whose reads are cut part-way
-// writes nothing at a week end (all or nothing; at a week start only the managers whose every
-// stock was read are written, per manager since 2026-12-21), so its reads would be largely wasted, and a league whose own
+// writes nothing at a week end (all or nothing; at a week start the stocks that were read are
+// written and the rest wait for a later firing, per stock since 2026-12-21), so its reads would be largely wasted, and a league whose own
 // stocks need more requests than the budget would be cut on EVERY firing and never converge. So a
 // league (one fetchWeekEdgePrices call) STARTS reading only while the run has spent less than the
 // budget, and once started it finishes. The first league that reads in any firing always finishes,
