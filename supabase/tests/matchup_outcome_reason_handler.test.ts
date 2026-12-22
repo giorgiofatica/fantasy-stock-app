@@ -125,6 +125,23 @@ function snapshots(s: Scenario): Json[] {
 const JSON_HEADERS = { 'content-type': 'application/json', 'content-range': '*/0' };
 const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 
+/**
+ * week_snapshots served as PostgREST serves the scorer's paged read (process-week-results/trades-read.ts
+ * readWeekSnapshots): `id=gt.` keyset, order by id, `limit`, and the exact count in content-range. A row
+ * without an id gets one from its position.
+ */
+// deno-lint-ignore no-explicit-any
+function pagedSnapshots(url: URL, all: any[]): Response {
+  let rows = all.map((s, i) => ({ id: s.id ?? `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, ...s }));
+  const after = url.searchParams.get('id');
+  if (after?.startsWith('gt.')) rows = rows.filter((r) => r.id > after.slice(3));
+  rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const total = rows.length;
+  const page = rows.slice(0, Number(url.searchParams.get('limit') ?? Infinity));
+  const range = page.length ? `0-${page.length - 1}` : '*';
+  return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${total}` } });
+}
+
 /** Run the handler once against a fake PostgREST; return every matchups PATCH. */
 async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[]; standings: Json[] }> {
   const patches: Req[] = [];
@@ -150,7 +167,7 @@ async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patche
     if (p === '/rest/v1/matchups' && method === 'GET' && (url.searchParams.get('select') ?? '').includes('leagues!inner')) {
       return ok([matchupRow(s)]);
     }
-    if (p === '/rest/v1/week_snapshots') return ok(snapshots(s));
+    if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, snapshots(s));
     if (p === '/rest/v1/league_standings' && standingsPointsFor !== undefined) {
       if (method === 'PATCH') {
         standings.push({ user: url.searchParams.get('user_id'), ...body });
