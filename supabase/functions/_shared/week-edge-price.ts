@@ -895,17 +895,36 @@ export async function fetchWeekEdgePrices(
     return out;
   }
   // The EXISTING previous-close step, and only it: no bar, no live price (`live: null`).
-  const prev = await fetchWeekPrices({ symbols: empty, bar: null, live: null, prevClose: req.prevClose }, key, secret, metered);
-  out.errors.push(...prev.errors);
-  for (const s of empty) {
-    const price = prev.prices.get(s);
-    if (price !== undefined && prev.sources.get(s) === 'prev_close') {
-      out.prices.set(s, price);
-      out.sources.set(s, 'prev_close');
-      const d = prev.closeDates.get(s);
-      if (d) out.closeDates.set(s, d);
-    } else {
-      out.unpriced.set(s, prev.unpriced.get(s) === 'prev_close_fetch_failed' ? 'prev_close_fetch_failed' : 'no_recent_close');
+  // It is asked one WEEK_PRICE_CHUNK at a time, under the same stops as the edge reads: once a 429
+  // or the run's read deadline stops the run, no further request is sent (the guard refuses it
+  // before the supplier), so every later chunk, and a chunk cut off between its pages, prices
+  // nothing and is left unread (edge_budget), never reported as a failed close.
+  for (let i = 0; i < empty.length; i += WEEK_PRICE_CHUNK) {
+    const group = empty.slice(i, i + WEEK_PRICE_CHUNK);
+    let refused = false;
+    const guarded: FetchFn = (url, init) => {
+      if (stopped()) {
+        refused = true;
+        return Promise.resolve(new Response(null, { status: 599 }));
+      }
+      return metered(url, init);
+    };
+    const prev = await fetchWeekPrices({ symbols: group, bar: null, live: null, prevClose: req.prevClose }, key, secret, guarded);
+    if (refused) {
+      for (const s of group) unread(s);
+      continue;
+    }
+    out.errors.push(...prev.errors);
+    for (const s of group) {
+      const price = prev.prices.get(s);
+      if (price !== undefined && prev.sources.get(s) === 'prev_close') {
+        out.prices.set(s, price);
+        out.sources.set(s, 'prev_close');
+        const d = prev.closeDates.get(s);
+        if (d) out.closeDates.set(s, d);
+      } else {
+        out.unpriced.set(s, prev.unpriced.get(s) === 'prev_close_fetch_failed' ? 'prev_close_fetch_failed' : 'no_recent_close');
+      }
     }
   }
   return out;

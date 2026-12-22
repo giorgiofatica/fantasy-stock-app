@@ -831,6 +831,67 @@ Deno.test('budget: a 429 stops every further read of the run; the stock it answe
   assertEquals(singleSymbols(single429.calls), ['EDGE60']);
 });
 
+Deno.test('budget: the previous-close step stops too: after a 429 or past the read deadline no later chunk is asked; those stocks are edge_budget', async () => {
+  // 250 stocks with no trade by the deadline reach the previous-close step: three chunks of WEEK_PRICE_CHUNK.
+  const now = DEADLINE_MS + 20 * MIN;
+  const syms = Array.from({ length: 250 }, (_, i) => `Z${String(i).padStart(3, '0')}`);
+  const isPrevClose = (url: string) => {
+    const u = new URL(url);
+    return u.pathname === '/v2/stocks/bars' && u.searchParams.get('timeframe') !== '1Min';
+  };
+  const chunkOf = (url: string) => new URL(url).searchParams.get('symbols')!.split(',');
+
+  // A 429 on the first previous-close chunk: that chunk is a failed close (as before), the two after it are never asked.
+  const base = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const fetch429: FetchFn = (url, init) =>
+    isPrevClose(url) ? Promise.resolve(new Response('too many requests', { status: 429 })) : base.fetchFn(url, init);
+  const budget = newEdgeReadBudget();
+  const prevCalls: string[] = [];
+  const p = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (isPrevClose(url)) prevCalls.push(url);
+    return fetch429(url, init);
+  }, undefined, { budget });
+  assertEquals(prevCalls.length, 1, 'no previous-close request after the 429');
+  const first = new Set(chunkOf(prevCalls[0]));
+  assertEquals(first.size, 100);
+  for (const s of syms) assertEquals(p.unpriced.get(s), first.has(s) ? 'prev_close_fetch_failed' : 'edge_budget', s);
+  assertEquals(budget.unread.size, 150);
+  assert(edgeBudgetNote(budget)!.includes('stopped by a 429'));
+
+  // Past the read deadline after the first chunk: the later chunks are never asked; the first keeps its answer.
+  let t = 0;
+  const timed = newEdgeReadBudget({ clock: () => t });
+  const base2 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const prevCalls2: string[] = [];
+  const q = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (isPrevClose(url)) {
+      prevCalls2.push(url);
+      t = EDGE_RUN_READ_BY_MS; // the run's read deadline passes while this chunk is answered
+    }
+    return base2.fetchFn(url, init);
+  }, undefined, { budget: timed });
+  assertEquals(prevCalls2.length, 1, 'no previous-close request past the read deadline');
+  const firstQ = new Set(chunkOf(prevCalls2[0]));
+  for (const s of syms) assertEquals(q.unpriced.get(s), firstQ.has(s) ? 'no_recent_close' : 'edge_budget', s);
+  assertEquals(timed.timeBound, true);
+
+  // Past the read deadline BETWEEN the pages of one chunk: the next page is never asked, and the
+  // chunk's partial pages price nothing; its stocks are edge_budget, not a failed close.
+  let t3 = 0;
+  const paged = newEdgeReadBudget({ clock: () => t3 });
+  const base3 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const prevCalls3: string[] = [];
+  const few = syms.slice(0, 3);
+  const r = await fetchWeekEdgePrices(startReq(few, now), 'k', 's', (url, init) => {
+    if (!isPrevClose(url)) return base3.fetchFn(url, init);
+    prevCalls3.push(url);
+    t3 = EDGE_RUN_READ_BY_MS;
+    return Promise.resolve(new Response(JSON.stringify({ bars: {}, next_page_token: 'p2' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  }, undefined, { budget: paged });
+  assertEquals(prevCalls3.length, 1, 'the second page is never asked past the deadline');
+  for (const s of few) assertEquals(r.unpriced.get(s), 'edge_budget', s);
+});
+
 // ── one price both ways (Planner, 2026-12-21) ───────────────────────────────
 //
 // BOTH paths read the supplier's 1-MINUTE BARS (the single read: /v2/stocks/{symbol}/bars, limit 1;
