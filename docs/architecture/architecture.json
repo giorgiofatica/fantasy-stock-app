@@ -2,34 +2,18 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "76df09128a68900b1becc6e2c3bb38ccfe5b56ef",
-    "commitShort": "76df0912",
+    "commit": "7f308bea68c7693580e2a92b5deac911dad770a2",
+    "commitShort": "7f308bea",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/price-d",
+    "branch": "fix/arch-weekly-scoring-anchors",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "A",
-        "path": "apps/mobile/tests-deno/percent-tiebreak-parity.test.ts"
-      },
-      {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/playoff-progression.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/playoff-progression.ts"
+        "path": "scripts/gen-architecture.mjs"
       }
     ],
-    "timestamp": "2026-12-22T00:35:42Z",
+    "timestamp": "2026-12-22T06:59:02Z",
     "sourceHash": "sha256:dd82bf0be22eaddf229629222e45d469b008d85cab8502a304603cc845831921",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -37,8 +21,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 5.5,
-    "ageDays": 0.2,
+    "ageHours": 11.9,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -19285,6 +19269,7 @@
       "protocol": "vendor-https",
       "payload": "https://data.alpaca.markets/v2",
       "callSites": [
+        "supabase/functions/_shared/week-price.ts:70",
         "supabase/functions/claims-run/open-price.ts:31"
       ]
     },
@@ -20287,6 +20272,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.process-week-results->ext.alpaca-data",
+      "from": "fn.process-week-results",
+      "to": "ext.alpaca-data",
+      "protocol": "vendor-https",
+      "payload": "https://data.alpaca.markets/v2",
+      "callSites": [
+        "supabase/functions/_shared/week-price.ts:70"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.process-week-results->mod.process-week-results/grouping",
       "from": "fn.process-week-results",
       "to": "mod.process-week-results/grouping",
@@ -21220,6 +21217,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.snapshot-week-end->ext.alpaca-data",
+      "from": "fn.snapshot-week-end",
+      "to": "ext.alpaca-data",
+      "protocol": "vendor-https",
+      "payload": "https://data.alpaca.markets/v2",
+      "callSites": [
+        "supabase/functions/_shared/week-price.ts:70"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.snapshot-week-end->mod.snapshot-week-end/close",
       "from": "fn.snapshot-week-end",
       "to": "mod.snapshot-week-end/close",
@@ -21396,6 +21405,18 @@
       "columns": [],
       "callSites": [
         "supabase/functions/snapshot-week-end/index.ts:710"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.fn.snapshot-week-start->ext.alpaca-data",
+      "from": "fn.snapshot-week-start",
+      "to": "ext.alpaca-data",
+      "protocol": "vendor-https",
+      "payload": "https://data.alpaca.markets/v2",
+      "callSites": [
+        "supabase/functions/_shared/week-price.ts:70"
       ]
     },
     {
@@ -34420,6 +34441,7 @@
         "mod.process-week-results/scoring-eligibility",
         "tbl.trades",
         "tbl.drafts",
+        "ext.alpaca-data",
         "tbl.league_standings",
         "tbl.leagues",
         "pg.complete_league_season"
@@ -34494,16 +34516,21 @@
         {
           "n": 9,
           "edge": "e.fn.process-week-results->ext.alpaca-data",
-          "detail": "Latest quotes, IEX feed. Failures are swallowed into an empty price map rather than throwing.",
-          "files": [],
-          "verified": false
+          "detail": "Current prices for the fallback scorer only, and only under the `regular` schedule (Guard 3c). One fetchWeekPrices call (_shared/week-price.ts, the price rule shared with both snapshot jobs) with no session bar: the last trade from this week onward, else a sane two-sided IEX midpoint, else the most recent real close from this week's sessions. Never throws: a failed request leaves its symbols unpriced (logged), and the fallback scorer then values an unpriced holding at its cost.",
+          "files": [
+            "supabase/functions/process-week-results/index.ts:883",
+            "supabase/functions/_shared/week-price.ts:201",
+            "supabase/functions/_shared/week-price.ts:594"
+          ]
         },
         {
           "n": 10,
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
-          "detail": "GUARD 3a — decideUserScorer picks full | legacy | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta.",
+          "detail": "GUARD 3a — decideUserScorer picks full | close_incomplete | cash_only | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta. index.ts reaches it only through decideUserScorerUnderSchedule (Guard 3c), which turns fallback into unscoreable under any schedule but `regular`.",
           "files": [
-            "supabase/functions/process-week-results/scoring-eligibility.ts:331"
+            "supabase/functions/process-week-results/index.ts:920",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:331",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:389"
           ]
         },
         {
@@ -34534,28 +34561,26 @@
         {
           "n": 14,
           "edge": "e.fn.process-week-results->tbl.leagues#update",
-          "detail": "current_week re-read per batch and advanced only when the batch IS the current week — so a guard-skipped week blocks advancement instead of being stepped over.",
+          "detail": "current_week re-read per batch and advanced only when the batch IS the current week and every game of it is scored on both halves — so a guard-skipped week blocks advancement instead of being stepped over. The write is compare-and-set on the week read; a failed read or write refuses (skipped[]) and healMissedWeekAdvances retries it on the next run.",
           "files": [
-            "supabase/functions/process-week-results/week-advance.ts:179"
+            "supabase/functions/process-week-results/index.ts:1285",
+            "supabase/functions/process-week-results/week-advance.ts:265",
+            "supabase/functions/process-week-results/week-advance.ts:182"
           ]
         },
         {
           "n": 15,
           "edge": "e.fn.process-week-results->pg.complete_league_season",
-          "detail": "Season end: champion and runner-up from the scored playoff final (round W of W). Every matchup league has playoffs (playoff_teams 2..managers, required since 20261012000000), so there is no standings-only completion path.",
+          "detail": "Season end: champion and runner-up from the scored playoff final (round W of W). Every matchup league has playoffs (playoff_teams 2..managers, required since 20261012000000), so there is no standings-only completion path. The rpc's { error } is checked; a failed completion is refused and healUncompletedSeasons retries it on every run.",
           "files": [
-            "supabase/functions/process-week-results/season-completion.ts:134"
+            "supabase/functions/process-week-results/week-advance.ts:296",
+            "supabase/functions/process-week-results/season-completion.ts:134",
+            "supabase/functions/process-week-results/season-completion.ts:150"
           ]
         }
       ],
       "annotation": "The most defensive path in the codebase, and the reason it is defensive is that league_standings increments are irreversible. There is no transaction around the read-then-increment and no compensating write, so a fabricated score cannot be undone by re-running. Three guards therefore refuse rather than guess. Read them in order: decideBatchScoring kills a whole snapshot-less league-week; decideUserScorer marks an individual snapshot-less user unscoreable past week 1; decideMatchupScoring refuses any matchup containing one. All three exist because the fallback scorer returns cumulative-from-draft-entry P/L, which is only a valid weekly delta in week 1.",
-      "unverified": [
-        "step 9: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"stocks/quotes/latest\"",
-        "step 9: edge 'e.fn.process-week-results->ext.alpaca-data' was not generated from any call site",
-        "step 10: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"decideUserScorer({\"",
-        "step 14: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"weekNumber === currentWeek\"",
-        "step 15: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"rpc('complete_league_season'\""
-      ]
+      "unverified": []
     },
     {
       "id": "flow.week-start-snapshot",
@@ -34569,6 +34594,7 @@
         "cron.snapshot-week-start",
         "fn.snapshot-week-start",
         "mod.snapshot-week-start/plan",
+        "ext.alpaca-data",
         "tbl.week_snapshots",
         "pg.schedule_snapshot_retry"
       ],
@@ -34595,8 +34621,7 @@
           "detail": "Historical bars for week-start prices.",
           "files": [
             "supabase/functions/snapshot-week-start/index.ts:249"
-          ],
-          "verified": false
+          ]
         },
         {
           "n": 4,
@@ -34616,9 +34641,7 @@
         }
       ],
       "annotation": null,
-      "unverified": [
-        "step 3: edge 'e.fn.snapshot-week-start->ext.alpaca-data' was not generated from any call site"
-      ]
+      "unverified": []
     },
     {
       "id": "flow.week-end-snapshot",
@@ -34631,6 +34654,7 @@
       "nodePath": [
         "cron.snapshot-week-end",
         "fn.snapshot-week-end",
+        "ext.alpaca-data",
         "mod.snapshot-week-end/close",
         "tbl.week_snapshots",
         "pg.schedule_snapshot_retry"
@@ -34648,8 +34672,9 @@
           "n": 2,
           "edge": "e.fn.snapshot-week-end->ext.alpaca-data",
           "detail": "Friday close prices.",
-          "files": [],
-          "verified": false
+          "files": [
+            "supabase/functions/_shared/week-price.ts:70"
+          ]
         },
         {
           "n": 3,
@@ -34689,8 +34714,7 @@
       ],
       "annotation": "Read this against flow.week-start-snapshot. The asymmetry USED to be that week-end had no extracted module, no tests and an unaudited write path; that was closed on 2026-07-28 (see fn.snapshot-week-end). Both now have a pure decision module with hermetic tests, a completeness-based coverage gate that runs before any Alpaca call, and all-or-nothing per-league writes.\n\nThe REMAINING asymmetry is intrinsic and load-bearing, not debt: week-start inserts one row per holding, while week-end must both CLOSE existing Monday rows and INSERT mid-week buys. That is why close.ts models two kinds of 'missing' where plan.ts models one. Do not refactor them into a shared module on the assumption they are the same shape — they are not.\n\nTiming still matters: week-end runs only ten minutes before scoring, so an aborted league has little room to be healed by a retry before process-week-results reads the same rows. The downstream per-user gate (decideUserScorer -> 'unscoreable') remains the required backstop.",
       "unverified": [
-        "step 2: anchor not found — supabase/functions/snapshot-week-end/index.ts no longer contains \"alpaca\"",
-        "step 2: edge 'e.fn.snapshot-week-end->ext.alpaca-data' was not generated from any call site"
+        "step 2: anchor not found — supabase/functions/snapshot-week-end/index.ts no longer contains \"alpaca\""
       ]
     },
     {
@@ -36674,51 +36698,9 @@
       "resolve": "Re-run docs/architecture/db-snapshot.sql against prod (it now records indexes and unique constraints) and replace db-snapshot.json."
     },
     {
-      "scope": "flow.weekly-scoring",
-      "claim": "flow step is current",
-      "reason": "step 9: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"stocks/quotes/latest\"",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.weekly-scoring",
-      "claim": "flow step is current",
-      "reason": "step 9: edge 'e.fn.process-week-results->ext.alpaca-data' was not generated from any call site",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.weekly-scoring",
-      "claim": "flow step is current",
-      "reason": "step 10: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"decideUserScorer({\"",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.weekly-scoring",
-      "claim": "flow step is current",
-      "reason": "step 14: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"weekNumber === currentWeek\"",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.weekly-scoring",
-      "claim": "flow step is current",
-      "reason": "step 15: anchor not found — supabase/functions/process-week-results/index.ts no longer contains \"rpc('complete_league_season'\"",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.week-start-snapshot",
-      "claim": "flow step is current",
-      "reason": "step 3: edge 'e.fn.snapshot-week-start->ext.alpaca-data' was not generated from any call site",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
       "scope": "flow.week-end-snapshot",
       "claim": "flow step is current",
       "reason": "step 2: anchor not found — supabase/functions/snapshot-week-end/index.ts no longer contains \"alpaca\"",
-      "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
-    },
-    {
-      "scope": "flow.week-end-snapshot",
-      "claim": "flow step is current",
-      "reason": "step 2: edge 'e.fn.snapshot-week-end->ext.alpaca-data' was not generated from any call site",
       "resolve": "Update the FLOWS block in scripts/gen-architecture.mjs."
     },
     {
@@ -36773,12 +36755,12 @@
   "orphanAnnotations": [],
   "stats": {
     "nodes": 463,
-    "edges": 1080,
+    "edges": 1083,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
     "deadCode": 94,
-    "unverified": 19
+    "unverified": 12
   },
   "sourceIndex": {
     "edgeFunctions": [
