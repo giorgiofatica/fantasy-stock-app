@@ -122,6 +122,32 @@ export interface Outcome {
 
 const DEFAULT_SCORE: TeamScore = { dollarGain: 0, percentGain: 0, hasPositions: false };
 
+/**
+ * A dollar gain in cents, rounded exactly as the app prints money: formatMoney
+ * (apps/mobile/components/sp/logic/money.ts) is Math.round(|x| * 100), half away from
+ * zero on the float. A week is decided on the figures a manager sees, so the comparison,
+ * the stored gain and the season gain all use this (docs/testing/RUBRIC.md W4, W6), and
+ * the live score a manager watched on Friday prints the same cents the stored one does.
+ * No float allowance: one would round 1.005 (100.49999... cents) up where the screen
+ * rounds it down. Held to formatMoney by apps/mobile/tests-deno/percent-tiebreak-parity.test.ts.
+ * Never returns -0. PURE.
+ */
+export function roundToCents(dollars: number): number {
+  const cents = Math.round(Math.abs(dollars) * 100);
+  return cents === 0 ? 0 : (Math.sign(dollars) * cents) / 100;
+}
+
+/**
+ * A percent in hundredths, as the app prints it: the same rounding as formatPercent
+ * (apps/mobile/components/sp/logic/money.ts), which is what the tiebreak line runs on the
+ * STORED percent, with the same half-away-from-zero rule as roundToCents. The two are held
+ * together by apps/mobile/tests-deno/percent-tiebreak-parity.test.ts. Never returns -0. PURE.
+ */
+export function percentHundredthsAsShown(percent: number): number {
+  const hundredths = Math.round(Math.abs(percent) * 100);
+  return hundredths === 0 ? 0 : Math.sign(percent) * hundredths;
+}
+
 // ---------------------------------------------------------------------------
 // The outcome decision — index.ts:1166-1251
 // ---------------------------------------------------------------------------
@@ -182,19 +208,25 @@ export function decideMatchupOutcome(
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'team2_empty_auto_loss' };
   }
 
-  // index.ts:1210 — both have positions: compare dollar gain.
-  if (team1Score.dollarGain > team2Score.dollarGain) {
+  // Both have positions: compare dollar gain, in cents. A fraction of a cent is not
+  // a lead: both sides read the same figure, so the percent decides.
+  const team1Dollars = roundToCents(team1Score.dollarGain);
+  const team2Dollars = roundToCents(team2Score.dollarGain);
+  if (team1Dollars > team2Dollars) {
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'dollar_gain' };
   }
-  if (team2Score.dollarGain > team1Score.dollarGain) {
+  if (team2Dollars > team1Dollars) {
     return { winnerId: m.team2UserId, isTie: false, team1Won: false, team2Won: true, reason: 'dollar_gain' };
   }
 
-  // index.ts:1218 — dollar tie: percentage gain breaks it.
-  if (team1Score.percentGain > team2Score.percentGain) {
+  // Level on dollars: the higher percent breaks it, compared as the app prints it. Two
+  // sides that both read +1.76% are level (PRODUCT_RULES "Level means level as shown").
+  const team1Percent = percentHundredthsAsShown(team1Score.percentGain);
+  const team2Percent = percentHundredthsAsShown(team2Score.percentGain);
+  if (team1Percent > team2Percent) {
     return { winnerId: m.team1UserId, isTie: false, team1Won: true, team2Won: false, reason: 'percent_tiebreak' };
   }
-  if (team2Score.percentGain > team1Score.percentGain) {
+  if (team2Percent > team1Percent) {
     return { winnerId: m.team2UserId, isTie: false, team1Won: false, team2Won: true, reason: 'percent_tiebreak' };
   }
 
