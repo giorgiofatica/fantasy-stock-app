@@ -639,9 +639,10 @@ async function suite(t: Deno.TestContext, clock: ReturnType<typeof installVirtua
     const cmd = (await one(`select command from cron.job where jobname = 'claims_run_check'`)).command as string;
     await claim(L1, A, 'XA', '2027-02-09');
     const posts = async () => (await one(`select count(*)::int n from pg_temp_posts`)).n as number;
-    for (const [at, want] of [[AT.tue0209_0944, 0], [AT.tue0209_0945, 1], [AT.tue0209_0946, 1], ['2027-02-09T14:49:00Z', 1],
+    // Frozen: the cron reads now(), and the 5 minutes are counted from the first post's own now().
+    for (const [at, want] of [[AT.tue0209_0944, 0], [AT.tue0209_0945, 1], [AT.tue0209_0946, 1], ['2027-02-09T14:49:59Z', 1],
                               ['2027-02-09T14:50:00Z', 2], ['2027-02-09T14:51:00Z', 2]] as const) {
-      clock.set(at);
+      clock.freeze(at);
       await db.exec(cmd);
       assertEquals(await posts(), want, at);
     }
