@@ -675,6 +675,19 @@ building anything, and don't reopen a rule without him.
         a posted week always includes every stock, and only the LIVE total during the week
         leaves one out. Told this, his words: "yes, i want the running total to not be zero
         if there is an issue with one stock." The ruling stands, for the live screen.
+      - **The same ruling covers a stock that has not traded yet when a week starts in
+        the longer hours** (the Planner's reading, 2026-12-21; not his words, and not put
+        to him). Such a stock has no starting price until its first trade (price spec,
+        section 7). Until then its row shows "–", its manager's total is the total of
+        their other stocks, and the line that says who leads is worked out from those
+        totals. Ruled out by his words above: a waiting manager's total shown as $0.00,
+        and a dash in place of the total. The Planner first recommended that dash, on
+        2026-12-21, without reading this entry, and withdrew it the same day. For this
+        the server records each stock's starting price as it arrives; no manager is
+        scored and no week is closed while one of their stocks still waits.
+        Open, for the next copy summary: whether the notice below ("The price for AAPL
+        isn't loading right now.") is the right wording for a stock that has only not
+        traded yet. Until he says otherwise the notice shows as approved.
     - **A notice at the top of Matchup while a price is missing** (2026-11-19; his idea,
       then A/B mockups for the wording and the colour, in the Planner's chat). His words:
       "maybe what we do is we put a small info/warning banner at the top of the matchup page
