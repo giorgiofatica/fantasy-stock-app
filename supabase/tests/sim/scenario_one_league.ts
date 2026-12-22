@@ -114,6 +114,19 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
   if (po.stopThere) return { leagueId: league.id, week: 1, steps };
   await w.scheduler.runUntil(wkStart + 4 * 3_600_000); // through Monday's week-start firings
 
+  // A trade the season depends on must really happen: a refused or failed request would leave the
+  // ledger unchanged, the rules would still hold, and the run would report a clean season that never
+  // exercised a mid-week trade. So the reply must be ok AND the trade rows must exist.
+  const mustHaveTraded = async (r: { data: unknown; error: unknown }, uid: string, want: Array<[string, 'buy' | 'sell']>, what: string) => {
+    const d = (r.data ?? {}) as { ok?: boolean };
+    if (r.error || d.ok !== true) throw new Error(`scenario: ${what} did not go through (${r.error ? String((r.error as { message?: string }).message ?? r.error) : brief(r.data)})`);
+    for (const [symbol, action] of want) {
+      const n = (await w.sqlOwner.query<{ n: number }>(
+        `select count(*)::int n from trades where league_id = $1 and user_id::text = $2 and symbol = $3 and action = $4`, [league.id, uid, symbol, action])).rows[0].n;
+      if (n < 1) throw new Error(`scenario: ${what} answered ok but wrote no ${action} row for ${symbol}`);
+    }
+  };
+
   // Wednesday 11:00 ET: mgr1 swaps a holding for a stock nobody owns; Thursday: mgr2 sells one.
   await w.scheduler.runUntil(Date.parse('2027-01-06T16:00:00Z'));
   const held = async (uid: string) => (await w.sqlOwner.query<{ symbol: string }>(
@@ -127,12 +140,14 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
     const target = SYMBOLS.find((s) => !taken.has(s))!;
     const r = await w.as(MANAGERS[0].id).functions.invoke('record-trade', { body: { action: 'swap', league_id: league.id, symbol: target, sell_symbol: mine[0] } });
     say(`${MANAGERS[0].name} swaps ${mine[0]} for ${target}: ${brief(r.data)}`);
+    await mustHaveTraded(r, MANAGERS[0].id, [[mine[0], 'sell'], [target, 'buy']], `${MANAGERS[0].name}'s swap of ${mine[0]} for ${target}`);
   }
   await w.scheduler.runUntil(Date.parse('2027-01-07T17:00:00Z'));
   {
     const mine = await held(MANAGERS[1].id);
     const r = await w.as(MANAGERS[1].id).functions.invoke('record-trade', { body: { action: 'sell', league_id: league.id, symbol: mine[0] } });
     say(`${MANAGERS[1].name} sells ${mine[0]}: ${brief(r.data)}`);
+    await mustHaveTraded(r, MANAGERS[1].id, [[mine[0], 'sell']], `${MANAGERS[1].name}'s sale of ${mine[0]}`);
   }
 
   await w.scheduler.runUntil(Date.parse('2027-01-09T17:00:00Z')); // past Friday's close, scoring, and the Saturday heal

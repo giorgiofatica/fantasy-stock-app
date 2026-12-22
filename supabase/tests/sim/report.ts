@@ -116,8 +116,8 @@ export async function writeRun(run: RunInfo): Promise<string> {
   await Deno.writeTextFile(`${dir}/report.md`, md);
   for (const s of run.seasons) {
     await Deno.writeTextFile(`${dir}/logs/season-${pad(s.seed)}.txt`, s.text.join('\n') + '\n');
-    // passed seasons keep the plain log; a failed season keeps the full one too
-    if (s.violations.length) await Deno.writeTextFile(`${dir}/logs/season-${pad(s.seed)}.jsonl`, s.jsonl.join('\n') + '\n');
+    // every season keeps both: the plain log and the full request/reply trace (the report names both)
+    await Deno.writeTextFile(`${dir}/logs/season-${pad(s.seed)}.jsonl`, s.jsonl.join('\n') + '\n');
     const seen = new Set<string>();
     for (const v of s.violations) {
       const f = `${dir}/failures/${pad(s.seed)}-${v.rule}${seen.has(v.rule) ? `-${seen.size}` : ''}.md`;

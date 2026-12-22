@@ -105,13 +105,20 @@ Deno.test({ ...OPTS, name: 'week-start handler decisions follow the sim clock (b
   }
 });
 
-Deno.test({ ...OPTS, name: 'control: the SAME 10:00 ET instant on the machine clock (Dec 2026, week not yet open) writes nothing' }, async () => {
+// The control does NOT use the machine clock: that would pass only while the real date is before the
+// January 2027 fixture. It sets the sim clock to the same 10:00 ET one week EARLIER: the handler that
+// wrote the baseline at 10:00 ET on the week's Monday writes nothing a week before it, so its decision
+// follows the clock it is given, whatever the real date. (The test above covers the other direction:
+// 08:00 ET on the Monday writes nothing even once the real date is past the open.)
+Deno.test({ ...OPTS, name: 'control: the same 10:00 ET one week earlier on the sim clock writes nothing (the decision follows the sim clock, whatever the real date)' }, async () => {
   const db = await freshDb();
+  const clock = installSimClock(at(-7, 15)); // the Monday before, 10:00 ET
   try {
     await seed(db);
-    await fire(db, 'snapshot-week-start');
-    assertEquals(await snapshots(db), [], 'without the sim clock the January week is not due');
+    const r = await fire(db, 'snapshot-week-start');
+    assertEquals(await snapshots(db), [], `a week before the fixture's open the week is not due (${JSON.stringify(r.body)})`);
   } finally {
+    clock.restore();
     await db.close();
   }
 });
