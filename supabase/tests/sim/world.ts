@@ -1,0 +1,169 @@
+/**
+ * The world (not a test): one throwaway database built from every migration, ONE clock, the price
+ * world, the doors (a gateway that serves PostgREST, GoTrue's user lookup and the edge functions
+ * in-process) and the scheduler. A run plays through `World`; the checker and reporter read it.
+ *
+ * Import order matters: `./boot.ts` first (installs the sim clock before any handler loads).
+ */
+import { clock, seedRandom } from './boot.ts';
+import { PGlite } from 'npm:@electric-sql/pglite@0.2';
+import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { loadChain } from '../full_chain.ts';
+import { CRON_KEY, FAKE_ENV, install, PUBLISHABLE, Rest, userToken } from './harness.ts';
+import { etDate, isSession, PriceWorld } from './price_world.ts';
+import { Scheduler, SWEEP } from './scheduler.ts';
+import { SimLog } from './simlog.ts';
+
+export const SUPABASE_URL = FAKE_ENV.SUPABASE_URL;
+let BASE: File | Blob | null = null;
+
+const SYMBOL_COUNT = 60;
+export const SYMBOLS = Array.from({ length: SYMBOL_COUNT }, (_, i) => `S${String.fromCharCode(65 + Math.floor(i / 26))}${String.fromCharCode(65 + (i % 26))}`);
+
+/** What every run starts from: the chain, plus the stand-ins' extra rows (once per process). */
+async function baseDb(): Promise<File | Blob> {
+  if (BASE) return BASE;
+  const db0 = new PGlite();
+  await loadChain(db0);
+  await db0.exec(`set timezone = 'UTC'`);
+  await db0.exec(`
+    create table net.sim_outbox (id bigserial primary key, url text, headers jsonb, body jsonb, at timestamptz default now());
+    create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+      headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint
+      language plpgsql as $$ declare v bigint; begin
+        insert into net.sim_outbox (url, headers, body) values (url, headers, body) returning id into v; return v; end $$;
+    insert into vault.secrets (name, secret) values ('cron_apikey', '${CRON_KEY}');
+    -- OBSERVATION ONLY (this throwaway database, never a migration): every change to a matchup's score.
+    create table public.sim_audit_matchup (id bigserial primary key, matchup_id uuid, at timestamptz default now(),
+      old_gain1 numeric, new_gain1 numeric, old_winner text, new_winner text);
+    create function public.sim_audit_matchup_fn() returns trigger language plpgsql security definer as $f$ begin
+      insert into public.sim_audit_matchup (matchup_id, old_gain1, new_gain1, old_winner, new_winner)
+      values (new.id, old.team1_gain, new.team1_gain, old.winner_user_id, new.winner_user_id); return new; end $f$;
+    create trigger sim_audit_matchup after update on public.matchups for each row
+      when (old.team1_gain is distinct from new.team1_gain or old.team2_gain is distinct from new.team2_gain
+            or old.winner_user_id is distinct from new.winner_user_id)
+      execute function public.sim_audit_matchup_fn();
+  `);
+  BASE = await db0.dumpDataDir();
+  await db0.close();
+  return BASE;
+}
+
+let WORLDS = 0;
+export interface WorldOpts { seed: number; outDir: string; /** Share handler instances (and their caches) with other worlds: only for the isolation control. */ sharedHandlers?: boolean; include?: (job: string, w: World) => boolean }
+
+export class World {
+  db!: PGlite;
+  rest!: Rest;
+  prices: PriceWorld;
+  log: SimLog;
+  /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
+  phase: 'draft' | 'season' = 'draft';
+  /** Callbacks run after every job run, once its handler has answered and its background work finished. */
+  afterJob: Array<(r: import('./scheduler.ts').JobRun) => Promise<void>> = [];
+  scheduler!: Scheduler;
+  private restore: (() => void) | null = null;
+  /** Direct SQL as the table owner, queued behind every gateway request (one connection, one role at a time). */
+  sqlOwner = {
+    query: <T = Record<string, unknown>>(text: string, params?: unknown[]) => this.rest.exclusive(() => this.db.query<T>(text, params)),
+    exec: (text: string) => this.rest.exclusive(() => this.db.exec(text)),
+  } as unknown as Pick<PGlite, 'query' | 'exec'>;
+  private clients = new Map<string, SupabaseClient>();
+  constructor(readonly opts: WorldOpts) {
+    this.prices = new PriceWorld(opts.seed, () => clock.now());
+    this.log = new SimLog(opts.outDir, () => clock.now());
+  }
+
+  static async create(opts: WorldOpts): Promise<World> {
+    const w = new World(opts);
+    // The base database is built once per process and consumes randomness the first time: build it BEFORE
+    // seeding, so the first world of a process and every later one start from the same random stream.
+    const base = await baseDb();
+    w.db = new PGlite({ loadDataDir: base });
+    seedRandom(opts.seed);
+    await w.db.exec(`set timezone = 'UTC'`);
+    // Postgres's random() (the draft's random order, among others) is seeded from the run's seed.
+    await w.db.query(`select setseed($1)`, [((opts.seed % 1000) + 1) / 1001]);
+    w.rest = new Rest(w.db);
+    w.restore = install(w.rest, {
+      alpaca: w.prices.alpaca,
+      tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
+      log: (e) => w.log.request(e),
+    });
+    w.scheduler = new Scheduler(w.sqlOwner, clock, {
+      include: opts.include ? (j: string) => opts.include!(j, w) : undefined,
+      // A draft is "open" while one is in progress, or is due to start within two hours either way
+      // (the start, watch and room-opening passes of the sweep all live in that window).
+      draftOpen: async () => (await w.sqlOwner.query(`select 1 from leagues where draft_status = 'in_progress'
+          or (draft_status = 'not_started' and draft_date is not null and (
+                abs(extract(epoch from (draft_date - now()))) < 90                         -- the start pass
+             or abs(extract(epoch from (draft_date - interval '1 hour' - now()))) < 90))   -- the room-opening gate
+          limit 1`)).rows.length > 0,
+      draftOpensAt: async () => {
+        // the next instant a draft's fast window opens: 90 s before its room-opening gate or its start
+        const r = (await w.sqlOwner.query<{ t: string | null }>(`select (extract(epoch from min(t)) * 1000)::bigint::text t from (
+            select draft_date - interval '1 hour' - interval '90 seconds' t from leagues where draft_status = 'not_started' and draft_date is not null
+            union all select draft_date - interval '90 seconds' from leagues where draft_status = 'not_started' and draft_date is not null) x
+          where t > now()`)).rows[0];
+        return r?.t ? Number(r.t) : null;
+      },
+      deliver: async (url, headers, body) => {
+        const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
+          method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
+        });
+        let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
+        await w.rest.idle(); // work a handler left running after it answered finishes before the next step
+        return { status: res.status, body: b };
+      },
+      onRun: (r) => w.log.job(r),
+      after: async (r) => { for (const f of w.afterJob) await f(r); },
+    });
+    return w;
+  }
+
+  /** Call a function once as the cron does (its key), outside the scheduler. */
+  async invoke(fn: string): Promise<{ status: number; body: unknown }> {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/${fn}`, { method: 'POST', headers: { 'content-type': 'application/json', apikey: CRON_KEY }, body: '{}' });
+    let body: unknown = null; try { body = await res.json(); } catch { /* none */ }
+    await this.rest.idle();
+    return { status: res.status, body };
+  }
+
+  async close() { this.restore?.(); seedRandom(null); await this.db.close(); }
+
+  /** The app's own client for a signed-in manager: their JWT, the publishable key, rules in force. */
+  as(uid: string): SupabaseClient {
+    let c = this.clients.get(uid);
+    if (!c) {
+      c = createClient(SUPABASE_URL, PUBLISHABLE, {
+        global: { headers: { Authorization: `Bearer ${userToken(uid)}` } },
+        auth: { persistSession: false, autoRefreshToken: false },
+      });
+      this.clients.set(uid, c);
+    }
+    return c;
+  }
+
+  /** Seed the market: weekdays as sessions (no holidays), coverage, symbols, schedule `regular`. */
+  async seedMarket(fromDate: string, throughDate: string) {
+    const q = (s: string, p: unknown[] = []) => this.db.query(s, p);
+    await this.db.exec(`delete from market_calendar; delete from market_calendar_coverage;`);
+    await q(`insert into market_calendar_coverage (covered_from, covered_through) values ($1, $2)`, [fromDate, throughDate]);
+    await q(`insert into market_calendar (session_date, open_et, close_et)
+             select g::date, '09:30', '16:00' from generate_series($1::date, $2::date, interval '1 day') g
+              where extract(isodow from g) between 1 and 5`, [fromDate, throughDate]);
+    await q(`update trading_schedule_in_force set schedule = 'regular'`);
+    for (const s of SYMBOLS) {
+      await q(`insert into symbols (symbol, name, exchange, is_etf, active, is_draftable, last_price, last_price_at, enriched_at)
+               values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now()) on conflict (symbol) do nothing`,
+        [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now())]);
+    }
+  }
+
+  /** Create a signed-up manager (auth.users + profile), as sign-up leaves them. */
+  async signUp(uid: string, username: string) {
+    await this.db.query(`insert into auth.users (id, email, aud, role) values ($1, $2, 'authenticated', 'authenticated') on conflict do nothing`, [uid, `${username}@sim.test`]);
+    await this.db.query(`insert into user_profiles (id, username) values ($1, $2) on conflict (id) do update set username = excluded.username`, [uid, username]);
+  }
+}
+export { SWEEP, etDate, isSession };

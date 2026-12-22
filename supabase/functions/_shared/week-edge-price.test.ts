@@ -773,6 +773,7 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
     { bars: { AAPL: [bar('2026-12-14T01:59:00Z', 1)] }, next_page_token: null },
     { bars: { AAPL: [bar(iso(OPEN.getTime() + 60 * MIN), 1)] }, next_page_token: null },
     { bars: { SUN: [bar(OPEN.toISOString(), 1)], AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null },
+    { bars: { AAPL: [bar(iso(OPEN.getTime() + 2 * MIN), 1), bar(OPEN.toISOString(), 2)] }, next_page_token: null },
     { bars: { AAPL: [{ t: OPEN.toISOString(), o: 1, c: '2' }] }, next_page_token: null },
     { bars: [], next_page_token: null },
     { bars: {}, next_page_token: 7 },
@@ -791,6 +792,25 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
   assertEquals(batchCalls(late.calls).length, 2);
   assertEquals(singleSymbols(late.calls).sort(), [...syms].sort());
   assertEquals(outcomeOf(lp), want);
+  // A symbol's bars out of time order ACROSS pages (it continues on page 1 from before its page-0
+  // bar) distrusts the chunk too: every stock read singly, same outcome, counted as distrusted.
+  const scripted = [
+    { bars: { AAPL: [bar(iso(OPEN.getTime() + 5 * MIN), 9)] }, next_page_token: '1' },
+    { bars: { AAPL: [bar(OPEN.toISOString(), 1)] }, next_page_token: null },
+  ];
+  const base = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const crossCalls: string[] = [];
+  const cross = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (!BATCH.test(url)) return base.fetchFn(url, init);
+    crossCalls.push(url);
+    const body = scripted[Number(new URL(url).searchParams.get('page_token') ?? '0')];
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+  });
+  assertEquals(crossCalls.length, 2);
+  assertEquals(singleSymbols(base.calls).sort(), [...syms].sort());
+  assertEquals(outcomeOf(cross), want);
+  assertEquals(cross.distrustedBatches, 1);
+  assert(cross.errors.some((e) => e.includes('out of the documented time order')));
   // The documented order, read across pages: SUN on page 1 after MANY ended page 0 is fine...
   const ok = parseEdgeBatchPage({ bars: { MANY: [bar(OPEN.toISOString(), 3)] }, next_page_token: 'x' }, { fromMs: OPEN.getTime(), toMs: OPEN.getTime() + 60 * MIN - 1 }, new Set(syms));
   assert(ok.ok && ok.next === 'x' && ok.keys[0] === 'MANY');
@@ -856,6 +876,67 @@ Deno.test('budget: a 429 stops every further read of the run; the stock it answe
   assertEquals(outcomeOf(q).unpriced, { EDGE60: 'edge_fetch_failed', IX: 'edge_budget' });
   assertEquals(q.prices.get('AAPL'), 250.1);
   assertEquals(singleSymbols(single429.calls), ['EDGE60']);
+});
+
+Deno.test('budget: the previous-close step stops too: after a 429 or past the read deadline no later chunk is asked; those stocks are edge_budget', async () => {
+  // 250 stocks with no trade by the deadline reach the previous-close step: three chunks of WEEK_PRICE_CHUNK.
+  const now = DEADLINE_MS + 20 * MIN;
+  const syms = Array.from({ length: 250 }, (_, i) => `Z${String(i).padStart(3, '0')}`);
+  const isPrevClose = (url: string) => {
+    const u = new URL(url);
+    return u.pathname === '/v2/stocks/bars' && u.searchParams.get('timeframe') !== '1Min';
+  };
+  const chunkOf = (url: string) => new URL(url).searchParams.get('symbols')!.split(',');
+
+  // A 429 on the first previous-close chunk: that chunk is a failed close (as before), the two after it are never asked.
+  const base = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const fetch429: FetchFn = (url, init) =>
+    isPrevClose(url) ? Promise.resolve(new Response('too many requests', { status: 429 })) : base.fetchFn(url, init);
+  const budget = newEdgeReadBudget();
+  const prevCalls: string[] = [];
+  const p = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (isPrevClose(url)) prevCalls.push(url);
+    return fetch429(url, init);
+  }, undefined, { budget });
+  assertEquals(prevCalls.length, 1, 'no previous-close request after the 429');
+  const first = new Set(chunkOf(prevCalls[0]));
+  assertEquals(first.size, 100);
+  for (const s of syms) assertEquals(p.unpriced.get(s), first.has(s) ? 'prev_close_fetch_failed' : 'edge_budget', s);
+  assertEquals(budget.unread.size, 150);
+  assert(edgeBudgetNote(budget)!.includes('stopped by a 429'));
+
+  // Past the read deadline after the first chunk: the later chunks are never asked; the first keeps its answer.
+  let t = 0;
+  const timed = newEdgeReadBudget({ clock: () => t });
+  const base2 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const prevCalls2: string[] = [];
+  const q = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (isPrevClose(url)) {
+      prevCalls2.push(url);
+      t = EDGE_RUN_READ_BY_MS; // the run's read deadline passes while this chunk is answered
+    }
+    return base2.fetchFn(url, init);
+  }, undefined, { budget: timed });
+  assertEquals(prevCalls2.length, 1, 'no previous-close request past the read deadline');
+  const firstQ = new Set(chunkOf(prevCalls2[0]));
+  for (const s of syms) assertEquals(q.unpriced.get(s), firstQ.has(s) ? 'no_recent_close' : 'edge_budget', s);
+  assertEquals(timed.timeBound, true);
+
+  // Past the read deadline BETWEEN the pages of one chunk: the next page is never asked, and the
+  // chunk's partial pages price nothing; its stocks are edge_budget, not a failed close.
+  let t3 = 0;
+  const paged = newEdgeReadBudget({ clock: () => t3 });
+  const base3 = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const prevCalls3: string[] = [];
+  const few = syms.slice(0, 3);
+  const r = await fetchWeekEdgePrices(startReq(few, now), 'k', 's', (url, init) => {
+    if (!isPrevClose(url)) return base3.fetchFn(url, init);
+    prevCalls3.push(url);
+    t3 = EDGE_RUN_READ_BY_MS;
+    return Promise.resolve(new Response(JSON.stringify({ bars: {}, next_page_token: 'p2' }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  }, undefined, { budget: paged });
+  assertEquals(prevCalls3.length, 1, 'the second page is never asked past the deadline');
+  for (const s of few) assertEquals(r.unpriced.get(s), 'edge_budget', s);
 });
 
 // ── one price both ways (Planner, 2026-12-21) ───────────────────────────────

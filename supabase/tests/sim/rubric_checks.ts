@@ -1,0 +1,309 @@
+/**
+ * The checker (not a test): stage 1's five rules of docs/testing/RUBRIC.md, W1, W4, J1, O7 and O1,
+ * worded as the rubric words them. Each check reads the database the run left (and the price world's
+ * own tape) and records how many things it examined and every violation it found.
+ *
+ * A check never trusts the app's own arithmetic: W4 recomputes every manager's weekly dollar gain
+ * from the price world and the trade list alone (see `expectedWeekGain`).
+ */
+import type { World } from './world.ts';
+import { etDate } from './price_world.ts';
+
+export const RULES: Record<string, string> = {
+  W1: 'Every matchup is scored exactly once.',
+  W4: "Each manager's weekly dollar gain equals the simulator's own separate calculation from the price world and the trade list.",
+  J1: 'Every job run ends with an ending status. None is left at `running`.',
+  O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
+  O1: 'A stock has at most one owner in a league, at every moment.',
+};
+export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
+
+export interface Violation {
+  rule: string;
+  /** One plain sentence: what broke. */
+  what: string;
+  expected: string;
+  found: string;
+  league?: string;
+  week?: number;
+  user?: string;
+  /** Sim time of the thing (ms), for the failure page. */
+  at?: number;
+  /** The steps just before it (filled by the runner). */
+  before?: string[];
+}
+
+export class Rubric {
+  counts = new Map<string, number>();
+  violations: Violation[] = [];
+  /** Rules that could not be checked as worded, and why (for the Planner, not a pass). */
+  notes: string[] = [];
+  examined(rule: string, n = 1) { this.counts.set(rule, (this.counts.get(rule) ?? 0) + n); }
+  fail(v: Violation) { this.violations.push(v); }
+  /** Status rows already reported as stuck (job_name + run_date): every later job run sees the same row, report it once. */
+  stuck = new Set<string>();
+  /** W4: signed gap (stored gain minus the separate calculation) for every manager-week. */
+  w4Gaps: number[] = [];
+  /** The same gap with the calculation rounded to cents first (the stored column is numeric(12,2)). */
+  w4CentGaps: number[] = [];
+}
+
+/**
+ * W4 tolerance in dollars (docs/testing/RUBRIC.md, W4): the stored gain may differ from the UNROUNDED
+ * separate calculation by no more than half a cent (the column is numeric(12,2)) plus a float allowance.
+ * A gap above this is a finding.
+ */
+export const W4_TOLERANCE = 0.005 + 1e-9;
+const num = (v: unknown) => Number(v);
+const near = (a: number, b: number, tol = 0.02) => Math.abs(a - b) <= tol;
+const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+
+// ── J1 ────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * Run after a job's handler has answered and its background work has finished: no cron_job_status row
+ * written by this run may still say `running`. Called after every handler run, and once at the end
+ * for every row (a row left at `running` by an earlier run is the same violation).
+ */
+/** The functions that write a cron_job_status row (job_name = the function's name) on every run. */
+export const STATUS_WRITERS = new Set(['snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'refresh-market-calendar', 'heal-account-deletions']);
+
+export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string | undefined, since: number) {
+  // A status-writing function's run must leave the job's row for the day (one row per job per UTC
+  // day, ../../functions/_shared/job-status-io.ts) at a terminal status. A later no-op run the same
+  // day KEEPS the earlier row by design (the same-day overwrite rule), so "this run wrote nothing" is
+  // fine; "the day has no row at all" is not: a run whose status writes were lost has no ending status.
+  if (fn !== undefined && STATUS_WRITERS.has(fn)) {
+    const day = new Date(since).toISOString().split('T')[0];
+    const today = (await w.sqlOwner.query<{ status: string }>(
+      `select status from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows;
+    r.examined('J1');
+    if (!today.some((x) => x.status !== 'running')) {
+      r.fail({
+        rule: 'J1', at: since,
+        what: `Job ${job} (${fn}) ended and its status row for ${day} is ${today.length ? 'not at an ending status' : 'missing'}.`,
+        expected: `a status row for ${fn} on ${day} at a terminal status (success, failed, or retrying)`,
+        found: today.length ? `status ${today.map((x) => x.status).join(', ')}` : 'no status row for the day',
+      });
+    }
+  }
+  const rows = (await w.sqlOwner.query<{ job_name: string; run_date: string; status: string; updated_at: string; error_message: string | null }>(
+    `select job_name, run_date::text, status, updated_at, error_message from cron_job_status where status = 'running'`)).rows;
+  r.examined('J1');
+  for (const row of rows) {
+    const key = `${row.job_name}|${row.run_date}`;
+    if (r.stuck.has(key)) continue;
+    r.stuck.add(key);
+    r.fail({
+      rule: 'J1', at: since,
+      what: `Job ${job} (${fn ?? 'sql'}) ended and left its status row for ${row.job_name} on ${row.run_date} at running (first seen here; later runs see the same row and are not listed again).`,
+      expected: 'a terminal status (success, failed, or retrying)', found: `status running, last updated ${row.updated_at}`,
+    });
+  }
+}
+
+// ── O1 and O7 ─────────────────────────────────────────────────────────────────────────────────
+interface Event { t: number; user: string; symbol: string; kind: 'pick' | 'buy' | 'sell'; qty: number; price: number; tie: number }
+
+async function events(w: World, leagueId: string): Promise<Event[]> {
+  const d = (await w.sqlOwner.query<{ t: string; user_id: string; symbol: string; quantity: string; entry_price: string }>(
+    `select coalesce(recorded_at, created_at) t, user_id, symbol, quantity, entry_price from drafts where league_id = $1`, [leagueId])).rows;
+  const t = (await w.sqlOwner.query<{ t: string; user_id: string; symbol: string; action: string; quantity: string; price: string }>(
+    `select created_at t, user_id::text user_id, symbol, action, quantity, price from trades where league_id = $1`, [leagueId])).rows;
+  return [
+    ...d.map((x): Event => ({ t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), tie: 1 })),
+    // at the same instant a sell comes before a buy (a swap writes both at one time)
+    ...t.map((x): Event => ({ t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price), tie: x.action === 'sell' ? 0 : 1 })),
+  ].sort((a, b) => a.t - b.t || a.tie - b.tie);
+}
+
+/** O1: replay every acquisition and sale in time order; a stock may never have two owners. */
+export async function checkOneOwner(w: World, r: Rubric, leagueId: string) {
+  // symbol -> user -> shares held. A manager owns a stock while their balance is positive, so a
+  // partial sale leaves them the owner (selling 1 of 10 shares does not free the stock).
+  const held = new Map<string, Map<string, number>>();
+  for (const e of await events(w, leagueId)) {
+    r.examined('O1');
+    const byUser = held.get(e.symbol) ?? new Map<string, number>();
+    held.set(e.symbol, byUser);
+    if (e.kind === 'sell') {
+      const left = (byUser.get(e.user) ?? 0) - e.qty;
+      if (left > 1e-6) byUser.set(e.user, left);
+      else byUser.delete(e.user);
+      continue;
+    }
+    const others = [...byUser].filter(([u, q]) => u !== e.user && q > 1e-6).map(([u]) => u);
+    if (others.length > 0) {
+      r.fail({
+        rule: 'O1', league: leagueId, user: e.user, at: e.t,
+        what: `${e.symbol} was acquired by a second manager while another still held it.`,
+        expected: 'at most one owner of the stock', found: `owned by ${others.join(', ')}, then ${e.kind === 'pick' ? 'picked' : 'bought'} by ${e.user}`,
+      });
+    }
+    byUser.set(e.user, (byUser.get(e.user) ?? 0) + e.qty);
+  }
+}
+
+/**
+ * O7: for each manager, the holdings the app's own records show (its portfolio ledger as that manager
+ * reads it, and the week's snapshot rows) equal the picks plus buys minus sells added up separately
+ * from the raw draft and trade rows.
+ */
+export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekNumber: number, uids: string[]) {
+  const ev = await events(w, leagueId);
+  const net = (uid: string, until = Infinity) => {
+    const m = new Map<string, number>();
+    for (const e of ev) {
+      if (e.user !== uid || e.t >= until) continue;
+      m.set(e.symbol, (m.get(e.symbol) ?? 0) + (e.kind === 'sell' ? -e.qty : e.qty));
+    }
+    for (const [k, v] of m) if (Math.abs(v) < 1e-6) m.delete(k);
+    return m;
+  };
+  const show = (m: Map<string, number>) => [...m].sort().map(([s, q]) => `${s} x${q.toFixed(4)}`).join(', ') || '(nothing)';
+  const same = (a: Map<string, number>, b: Map<string, number>) => a.size === b.size && [...a].every(([s, q]) => near(b.get(s) ?? NaN, q, 1e-4));
+
+  const wk = (await w.sqlOwner.query<{ week_start: string }>(
+    `select week_start from matchups where league_id = $1 and week_number = $2 limit 1`, [leagueId, weekNumber])).rows[0];
+  const weekStart = Date.parse(wk.week_start);
+
+  for (const uid of uids) {
+    // (1) the ledger the manager's own client reads (rules in force)
+    const led = await w.as(uid).rpc('get_portfolio_ledger', { p_league_id: leagueId });
+    const act = ((led.data as { activity?: Array<{ user_id: string; symbol: string; action: string | null; kind: string; quantity: string }> } | null)?.activity ?? [])
+      .filter((a) => a.user_id === uid);
+    const fromLedger = new Map<string, number>();
+    for (const a of act) {
+      const q = num(a.quantity);
+      fromLedger.set(a.symbol, (fromLedger.get(a.symbol) ?? 0) + (a.kind === 'trade' && a.action === 'sell' ? -q : q));
+    }
+    for (const [k, v] of fromLedger) if (Math.abs(v) < 1e-6) fromLedger.delete(k);
+    r.examined('O7');
+    const raw = net(uid);
+    if (!same(raw, fromLedger)) {
+      r.fail({ rule: 'O7', league: leagueId, user: uid, what: "A manager's portfolio ledger does not equal their picks plus buys minus sells.", expected: show(raw), found: show(fromLedger) });
+    }
+
+    // (2) the week's snapshot rows: what was held entering the week, plus what was bought in it
+    const snaps = (await w.sqlOwner.query<{ symbol: string; quantity: string; entered_mid_week: boolean }>(
+      `select symbol, quantity, entered_mid_week from week_snapshots where league_id = $1 and user_id = $2 and week_number = $3`, [leagueId, uid, weekNumber])).rows;
+    const atStart = net(uid, weekStart);
+    const expectStart = new Map(atStart);
+    const gotStart = new Map(snaps.filter((s) => !s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
+    r.examined('O7');
+    if (!same(expectStart, gotStart)) {
+      r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's week-start snapshot does not equal what they held entering the week.", expected: show(expectStart), found: show(gotStart) });
+    }
+    const boughtMid = new Map<string, number>();
+    for (const e of ev) if (e.user === uid && e.kind === 'buy' && e.t >= weekStart) boughtMid.set(e.symbol, (boughtMid.get(e.symbol) ?? 0) + e.qty);
+    const gotMid = new Map(snaps.filter((s) => s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
+    r.examined('O7');
+    if (!same(boughtMid, gotMid)) {
+      r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's mid-week purchases are not what their week's snapshot rows show.", expected: show(boughtMid), found: show(gotMid) });
+    }
+  }
+}
+
+// ── W4 ────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * The simulator's own weekly dollar gain for a manager, from the price world and the raw rows only.
+ *   held entering the week (net of everything before the open): gain = qty x (close - open price),
+ *     or qty x (sale price - open price) if sold during the week;
+ *   bought during the week: gain = qty x (close - the purchase price), or (sale - purchase) if sold.
+ * `open` is the first session's opening minute, `close` the last session's closing minute (the
+ * regular hours' edges, as scoring reads them under `regular`).
+ */
+export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: number, weekEnd: number): number {
+  const startDate = etDate(weekStart), endDate = etDate(weekEnd - 60_000);
+  type Lot = { symbol: string; qty: number; cost: number; sold?: number };
+  const lots: Lot[] = [];
+  const held = new Map<string, number>();
+  for (const e of ev) {
+    if (e.user !== uid || e.t >= weekStart) continue;
+    held.set(e.symbol, (held.get(e.symbol) ?? 0) + (e.kind === 'sell' ? -e.qty : e.qty));
+  }
+  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: w.prices.dailyOpen(symbol, startDate) });
+  for (const e of ev) {
+    if (e.user !== uid || e.t < weekStart || e.t > weekEnd) continue;
+    if (e.kind === 'sell') {
+      // A sale closes only the shares it sells, oldest lot first; a lot sold in part is split into
+      // the sold shares (at the sale price) and the rest (still valued at the close). The week's
+      // dollar gain does not depend on which lot is sold: every lot's cost is subtracted either way.
+      let left = e.qty;
+      for (let i = 0; i < lots.length && left > 1e-9; i++) {
+        const l = lots[i];
+        if (l.symbol !== e.symbol || l.sold !== undefined) continue;
+        if (l.qty > left + 1e-9) {
+          lots.splice(i + 1, 0, { symbol: l.symbol, qty: l.qty - left, cost: l.cost });
+          l.qty = left;
+        }
+        l.sold = e.price;
+        left -= l.qty;
+      }
+    } else {
+      lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price });
+    }
+  }
+  return lots.reduce((sum, l) => sum + l.qty * ((l.sold ?? w.prices.dailyClose(l.symbol, endDate)) - l.cost), 0);
+}
+
+export async function checkWeekGains(w: World, r: Rubric, leagueId: string, weekNumber: number) {
+  const ev = await events(w, leagueId);
+  const ms = (await w.sqlOwner.query<{ id: string; team1_user_id: string; team2_user_id: string | null; team1_gain: string | null; team2_gain: string | null; week_start: string; week_end: string }>(
+    `select id, team1_user_id, team2_user_id, team1_gain, team2_gain, week_start, week_end from matchups where league_id = $1 and week_number = $2`, [leagueId, weekNumber])).rows;
+  for (const m of ms) {
+    for (const [uid, got] of [[m.team1_user_id, m.team1_gain], [m.team2_user_id, m.team2_gain]] as const) {
+      if (!uid) continue;
+      r.examined('W4');
+      if (got === null) continue; // an unscored matchup is W1's finding, not W4's
+      const exp = expectedWeekGain(w, ev, uid, Date.parse(m.week_start), Date.parse(m.week_end));
+      r.w4Gaps.push(num(got) - exp);
+      r.w4CentGaps.push(num(got) - Math.round(exp * 100) / 100);
+      if (!near(exp, num(got), W4_TOLERANCE)) {
+        r.fail({
+          rule: 'W4', league: leagueId, week: weekNumber, user: uid, at: Date.parse(m.week_end),
+          what: `A manager's week ${weekNumber} dollar gain differs from the simulator's own calculation.`,
+          expected: `$${money(exp)} (from the price world and the trade list)`, found: `$${money(num(got))} (stored on the matchup)`,
+        });
+      }
+    }
+  }
+}
+
+// ── W1 ────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * W1: every matchup whose week has ended is scored, and scored once. Evidence: the audit table the
+ * simulator's database carries (a trigger that records every write of a matchup's gains), and the
+ * standings (they are incremented per scored matchup, so a second scoring shows as a count that is
+ * too high): the wins, losses and ties of the league must add to two per scored matchup.
+ */
+export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now: number) {
+  const ms = (await w.sqlOwner.query<{ id: string; week_number: number; team1_gain: string | null; team2_gain: string | null; week_end: string; team2_user_id: string | null }>(
+    `select id, week_number, team1_gain, team2_gain, week_end, team2_user_id from matchups where league_id = $1`, [leagueId])).rows;
+  const audit = (await w.sqlOwner.query<{ matchup_id: string; n: number; rewrites: number }>(
+    `select matchup_id, count(*)::int n, count(*) filter (where old_gain1 is not null)::int rewrites from sim_audit_matchup group by matchup_id`)).rows;
+  const byId = new Map(audit.map((a) => [a.matchup_id, a]));
+  let scored = 0;
+  for (const m of ms) {
+    if (Date.parse(m.week_end) >= now) continue; // its week has not ended
+    r.examined('W1');
+    const a = byId.get(m.id);
+    if (m.team1_gain === null) {
+      r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was never scored although its week ended.`, expected: 'scored once', found: 'not scored' });
+      continue;
+    }
+    if (m.team2_user_id !== null && m.team2_gain === null) {
+      r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was scored for one side only.`, expected: 'both sides scored', found: 'team 1 scored, team 2 not' });
+      continue;
+    }
+    if (m.team2_user_id !== null) scored++;
+    if (a && (a.n > 1 || a.rewrites > 0)) {
+      r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was written more than once.`, expected: 'one scoring write', found: `${a.n} writes, ${a.rewrites} of them over an earlier score` });
+    }
+  }
+  const st = (await w.sqlOwner.query<{ games: string }>(
+    `select coalesce(sum(wins + losses + ties), 0)::text games from league_standings where league_id = $1`, [leagueId])).rows[0];
+  r.examined('W1');
+  if (!near(num(st.games), scored * 2, 1e-9)) {
+    r.fail({ rule: 'W1', league: leagueId, what: 'The standings count a different number of results than there are scored matchups.', expected: `${scored * 2} results (two per scored matchup)`, found: `${st.games} results in the standings` });
+  }
+}

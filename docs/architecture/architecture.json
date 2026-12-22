@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9545129f7a0cc235469a1036fe4cb01c78e10f35",
-    "commitShort": "9545129f",
+    "commit": "a17bb82bbf7ae6791650b39b3174d620a7c885ce",
+    "commitShort": "a17bb82b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/week-start-waiting",
+    "branch": "orch/week-start-waiting",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
+        "path": "supabase/functions/_shared/week-edge-price.test.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/process-week-results/trades-read.ts"
+        "path": "supabase/functions/_shared/week-edge-price.ts"
       }
     ],
-    "timestamp": "2026-12-22T01:22:37Z",
+    "timestamp": "2026-12-22T06:02:08Z",
     "sourceHash": "sha256:17451ca7b2f1c02b61b52d03fd11245412f11308f21331dda27ad9367e5cb741",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -25,8 +25,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 6.3,
-    "ageDays": 0.3,
+    "ageHours": 11,
+    "ageDays": 0.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",

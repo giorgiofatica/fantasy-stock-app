@@ -504,7 +504,7 @@ export interface EdgeBatchResult {
   covered: Set<string>;
   /** The recent-SIP 403 answered a page: every symbol not in `found` is not yet. */
   notYet: boolean;
-  /** Chunks whose reply the batch distrusted (malformed, a symbol not asked for, out of order): nothing used from them. */
+  /** Chunks whose reply the batch distrusted (malformed, a symbol not asked for, symbols or a symbol's bars out of order): nothing used from them. */
   distrusted: number;
   errors: string[];
 }
@@ -526,6 +526,7 @@ export async function readEdgeBatch(
     const best = new Map<string, { price: number; tMs: number }>();
     const complete = new Set<string>();
     let lastKey: string | null = null;
+    let lastT: number | null = null;
     let token: string | null = null;
     let ended = false;
     let untrusted = false;
@@ -563,12 +564,23 @@ export async function readEdgeBatch(
           untrusted = true;
           break;
         }
-        if (lastKey !== null && k !== lastKey) complete.add(lastKey);
+        if (lastKey !== null && k !== lastKey) {
+          complete.add(lastKey);
+          lastT = null;
+        }
         lastKey = k;
         for (const b of parsed.bars.get(k)!) {
+          // ...then by bar timestamp, ascending, within a symbol and across the pages it spans.
+          if (lastT !== null && b.tMs < lastT) {
+            res.errors.push(`edge batch bars of ${k} out of the documented time order; batch not used`.slice(0, 200));
+            untrusted = true;
+            break;
+          }
+          lastT = b.tMs;
           const cur = best.get(k);
           if (!cur || (order === 'asc' ? b.tMs < cur.tMs : b.tMs > cur.tMs)) best.set(k, { price: b[field], tMs: b.tMs });
         }
+        if (untrusted) break;
       }
       if (untrusted) break;
       if (parsed.next === null) {
@@ -913,17 +925,36 @@ export async function fetchWeekEdgePrices(
     return out;
   }
   // The EXISTING previous-close step, and only it: no bar, no live price (`live: null`).
-  const prev = await fetchWeekPrices({ symbols: empty, bar: null, live: null, prevClose: req.prevClose }, key, secret, metered);
-  out.errors.push(...prev.errors);
-  for (const s of empty) {
-    const price = prev.prices.get(s);
-    if (price !== undefined && prev.sources.get(s) === 'prev_close') {
-      out.prices.set(s, price);
-      out.sources.set(s, 'prev_close');
-      const d = prev.closeDates.get(s);
-      if (d) out.closeDates.set(s, d);
-    } else {
-      out.unpriced.set(s, prev.unpriced.get(s) === 'prev_close_fetch_failed' ? 'prev_close_fetch_failed' : 'no_recent_close');
+  // It is asked one WEEK_PRICE_CHUNK at a time, under the same stops as the edge reads: once a 429
+  // or the run's read deadline stops the run, no further request is sent (the guard refuses it
+  // before the supplier), so every later chunk, and a chunk cut off between its pages, prices
+  // nothing and is left unread (edge_budget), never reported as a failed close.
+  for (let i = 0; i < empty.length; i += WEEK_PRICE_CHUNK) {
+    const group = empty.slice(i, i + WEEK_PRICE_CHUNK);
+    let refused = false;
+    const guarded: FetchFn = (url, init) => {
+      if (stopped()) {
+        refused = true;
+        return Promise.resolve(new Response(null, { status: 599 }));
+      }
+      return metered(url, init);
+    };
+    const prev = await fetchWeekPrices({ symbols: group, bar: null, live: null, prevClose: req.prevClose }, key, secret, guarded);
+    if (refused) {
+      for (const s of group) unread(s);
+      continue;
+    }
+    out.errors.push(...prev.errors);
+    for (const s of group) {
+      const price = prev.prices.get(s);
+      if (price !== undefined && prev.sources.get(s) === 'prev_close') {
+        out.prices.set(s, price);
+        out.sources.set(s, 'prev_close');
+        const d = prev.closeDates.get(s);
+        if (d) out.closeDates.set(s, d);
+      } else {
+        out.unpriced.set(s, prev.unpriced.get(s) === 'prev_close_fetch_failed' ? 'prev_close_fetch_failed' : 'no_recent_close');
+      }
     }
   }
   return out;
