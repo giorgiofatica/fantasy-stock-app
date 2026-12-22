@@ -457,6 +457,129 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   it. The condition on any fix: **a run that cannot finish must still leave less to do
   for the next one.** A cap on requests per run, with nothing kept between runs, would
   read the same first stocks every time and never reach the rest.
+  **Built 2026-12-21 (the Orchestrator's account; not verified by the Planner):** one
+  request reads many stocks' one-minute bars for the 60 minutes at the edge; a single
+  read is kept only for a stock with no bar there; a cap of 120 requests a run is checked
+  between leagues, so a league that starts always finishes and the next firing skips it.
+  The Planner's conditions on it:
+  - A stock gets the same price whether the many-stock read or the single read priced
+    it. Otherwise a week's score depends on which path ran.
+  - A run stops starting leagues before the platform would cut it off, so it always
+    writes its own ending status.
+  - A run says when it stopped at the cap and when it distrusted a many-stock reply.
+  - **Known limit, to settle before there are many leagues:** a league left unread at
+    the week's end is scored late. The run's report names how many were left.
+    **How late, as rebuilt 2026-12-21 (the Orchestrator's account):** the same night. A
+    run that stops at the cap ends `retrying` and fires again 5 minutes later, up to
+    three attempts, and the scoring job at :25 of that hour scores what those close. The
+    cap is reached past about 120 leagues a firing when holdings trade every minute,
+    about 40 when each league holds two quiet stocks, about 11 with ten. Each firing
+    starts at a different league, so one league that always fails cannot hold back the
+    rest. Both paths read one-minute bars, so the two prices cannot differ.
+  - The real shape of the many-stock reply is unmeasured; one line in a measuring run
+    before `price_ready` checks it.
+- **Also before `price_ready`: a stock that has not traded yet holds back only itself,
+  and waiting is not failing** (found by the league simulator, 2026-12-21; the
+  run is the Orchestrator's account, the code was read by the Planner on main `030db5fe`;
+  the readings are the Planner's, none is a question for him). As built, one holding with
+  no trade yet stops every row for its league (`buildPricedRows` is all-or-nothing over
+  every manager being written), the run asks for two retries five minutes apart, and the
+  third attempt ends `failed` with a server error. The run after Monday's 9:30 open
+  writes the league and the week scores correctly, so no score is wrong. Two things are
+  wrong, and both change:
+  - **Each stock's starting price is written when it arrives** (ruled twice on
+    2026-12-21; this is the second ruling and it stands). A waiting stock holds back only
+    itself: its manager's other stocks are written in that run. The reason is his ruling
+    of 2026-11-19 on the live Matchup (`docs/PRODUCT_RULES.md`, "On Matchup, an unpriced
+    stock shows a dash on its row, and the team's total is the total without that
+    stock"; his words, "yes, i want the running total to not be zero if there is an issue
+    with one stock"). The app reads starting prices only from these rows, so a manager
+    with no rows shows a $0.00 week, which those words rule out.
+    **First ruled, and withdrawn:** each manager written whole or not at all, so that no
+    gate had to change. It was built that way (below). The Planner had not read the
+    2026-11-19 ruling when choosing it.
+    **What writing per stock requires.** The gates on main count a manager with one row
+    as whole (`plan.ts` `classifyCoverage`: one row is "covered";
+    `scoring-eligibility.ts` `decideUserScorer` and `userWeekEndPricesComplete`:
+    `length > 0`). So completeness is counted per stock, against what the manager held at
+    the week's open, in all three places: the week-start heal (so a waiting stock is
+    still written later), the week's close, and the scorer. No manager is scored and no
+    week is closed while one of their stocks at the open has no starting price, and that
+    refusal clears by itself once the price is written. Without this a manager is scored
+    on part of a portfolio (the mid-week purchases defect in the repo notes). Under
+    `regular` every result stays what it is today.
+  - **A run that is only waiting ends as a finished run that says what waits.** Before
+    the deadline (the regular open plus 10 minutes) a stock with no trade has no
+    week-start price by the rule above, so nothing was missed. Such a run asks for no
+    retry, does not end `failed` and does not answer with a server error. Its status
+    message names how many managers and leagues wait, and until when. `retrying` is not
+    used for it: that status means a retry is scheduled (`_shared/job-status.ts`). A
+    failed read is not waiting (`edge_fetch_failed` against `no_trade_yet`): it keeps
+    today's retries and today's `failed`. Waiting ends when its reason does. The read runs
+    20 minutes behind, so a stock can still be `no_trade_yet` until 20 minutes after the
+    deadline (10:00 AM in New York); the status message gives both times. A league still
+    incomplete once nothing is waiting fails as now. A week whose deadline cannot be
+    worked out (the opening day missing from the calendar) is failing, not waiting, so no
+    run waits without an end.
+  - Conditions. The later run prices a waiting holding from its first trade in history,
+    never from the price at the time of that run. A heal never rebuilds a row that
+    already exists. A league reads as complete only when every holder is written (there
+    is no stored marker for this; the Planner's first wording named one that an earlier
+    fix had removed). The worker greps for every read of `week_snapshots` that asks "does
+    this league have a row" or "does this manager have a row" (the app's live matchup
+    card and `get_home_league` included) and reports each. Planted breaks a test must
+    catch: the league-wide hold put back; waiting reported as `failed`; a manager with
+    one stock still waiting scored; a manager with one stock still waiting never healed;
+    a week closed with a starting price missing.
+  - **Built 2026-12-21 to the first ruling (the Orchestrator's account; not verified by
+    the Planner):** each manager written whole, and the waiting half as above with three
+    corrections folded into this text (no marker; waiting lasts until the read catches
+    up; no deadline means failing). The waiting half stands. The writing half is redone
+    per stock before `price_ready`.
+  - **Rebuilt per stock, 2026-12-21 (the Orchestrator's account; not verified by the
+    Planner):** the week-start heal counts each stock a manager held at the open; the
+    scorer refuses a manager with a starting price missing (and refuses when it cannot
+    work out what they held); the week's close already counted each stock. Two readings
+    of the Planner's on it:
+    - **Under `regular` a manager with some starting prices and not others is now
+      refused and healed, where before they were scored on part of a portfolio.** The
+      `regular` job cannot leave that state itself; only an old fault or another writer
+      can. Accepted: a posted week always includes every stock
+      (`docs/PRODUCT_RULES.md`, the correction of 2026-11-19). The condition: the refusal
+      clears with no person involved, shown by a test that plants the state under
+      `regular` twice, once before the week's close and once after other rows carry
+      their closing prices. If the second case cannot heal (the week-start job refuses to
+      touch a week that has closing prices), that is reported and fixed, not left: a
+      missing starting price is read from history and written beside the rows that
+      exist, which are never rewritten.
+    - **The app does not yet show the 2026-11-19 state for a stock with no starting
+      price** (read from the code by the Orchestrator; not seen on a screen). It builds a
+      manager's stocks from the rows, so a waiting stock has no row to show a dash on.
+      Its own pull request after this one, before `price_ready`, confirmed on a
+      simulator first. It builds what is already ruled for each screen that shows a
+      week's figure and brings the Planner anything the rules do not cover. A stock held
+      at the open and sold before its starting price exists follows the same rule, with
+      no case of its own. "Held at the open" has one definition: the server's. If the
+      app must work it out itself, a test holds the two together.
+  - **What the Matchup shows for a stock still waiting was ruled on 2026-11-19.** Its
+    row keeps its slot and shows "–". The manager's total is the total of their other
+    stocks: a number, never a dash and never a flat $0.00. Who leads is worked out from
+    those totals. No pick is needed from him. Ruled out by his words: the Planner's dash
+    for the whole score (recommended and withdrawn on 2026-12-21), and a waiting stock
+    shown at $0.00 ("A missing number never shows as zero"). The app reads a starting
+    price from these rows and nowhere else. The worker checks on a simulator screen
+    whether the app already shows this for a manager with some rows (pull request #547
+    built it for a stock with no recorded start) and reports what it sees; an app change,
+    if one is needed, is its own pull request. One wording question waits for the next
+    copy summary: whether the approved notice ("The price for AAPL isn't loading right
+    now.") suits a stock that has only not traded yet. Until he says, it shows as
+    approved.
+  - **Not settled here.** How many stocks wait on a real Sunday night is
+    unmeasured: the night's bars are read from `sip` by default
+    (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
+    8:00 PM and 4:00 AM is section 9, item 4. If it has none, every manager waits until
+    the 4:00 AM bars whatever this rule says. The simulator's 6 to 8 of 12 holdings come
+    from its invented prices.
 
 ## 8. The rest
 

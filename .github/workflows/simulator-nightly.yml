@@ -1,0 +1,59 @@
+# The league simulator, every night, on main (docs/plans/2026-12-21-league-simulator-and-rubric.md,
+# section 6). Nobody starts it and nobody has to be watching: it plays whole leagues on a simulated
+# clock against a throwaway database, checks the rules of docs/testing/RUBRIC.md after the run, and
+# writes its report to this run's page (the job summary). A broken rule fails the run.
+#
+# Rules this file keeps (the same as ci.yml):
+#   - read-only token, no secrets, no production access, no network the tests need;
+#   - actions pinned to a commit.
+name: Simulator nightly
+
+on:
+  schedule:
+    - cron: "0 10 * * *" # 2:00 AM PT in winter (3:00 AM in summer)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: simulator-nightly
+  cancel-in-progress: false
+
+env:
+  DENO_VERSION: "2.9.4"
+
+jobs:
+  simulator:
+    name: League simulator (nightly)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+      # Five seeds today (one league, one scored week each); later stages add scenarios and seeds.
+      - name: Play the seasons and write the report
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git supabase/tests/sim/run.ts --seeds 1,2,3,4,5 --kind nightly
+      - name: Report on this run's page
+        if: always()
+        run: |
+          if [ -f local/test-reports/LATEST.md ]; then cat local/test-reports/LATEST.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Keep the report folder
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: simulator-report
+          path: local/test-reports/
+          retention-days: 14
+          if-no-files-found: error
+      # The same seed must give the same season twice (plan, section 10).
+      - name: Same seed, same season
+        env:
+          SIM_RUN: "1"
+          SIM_DETERMINISM: "1"
+        run: deno test --frozen --allow-read --allow-env --filter "same seed" supabase/tests/sim/sim_smoke.test.ts

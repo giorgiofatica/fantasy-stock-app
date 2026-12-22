@@ -39,6 +39,18 @@
  *   - Healing writes ONLY the missing participants (selectMissingHoldings), so an
  *     already-correct user's rows are never rebuilt or overwritten.
  *
+ * SUPERSEDED IN THE HANDLER (price spec section 7, second ruling of 2026-12-21): the handler now
+ * counts coverage PER POSITION (classifyPositionCoverage / selectMissingPositions below), against
+ * what each participant held at the week's OPEN, and off `regular` writes each stock's row as
+ * its price arrives (buildStockRows). The drift argument above was about holdings read "as of
+ * whenever the cron runs"; since the single-cut fix the holdings are netted from trades strictly
+ * before the open, so a Monday-afternoon buy is not in them and per position is drift-immune too.
+ * Under `regular` the writer is still all-or-nothing over the league (buildPricedRows), so every
+ * participant it leaves is fully written or not at all, and per position and per participant
+ * give the same answer on every state it produces: `regular` results are unchanged.
+ * classifyCoverage / selectMissingHoldings are kept (the per-participant reading, still pinned by
+ * tests) but no longer decide anything in the handler.
+ *
  * INHERENT LIMIT: a permanently-unpriceable symbol (e.g. delisted) can never be
  * snapshotted, so retries for that league will exhaust and it falls through to the
  * downstream per-user gate (decideUserScorer -> 'unscoreable' in
@@ -125,6 +137,66 @@ export function selectMissingHoldings(
   return missing;
 }
 
+/** A week_snapshots row as far as coverage needs it (any kind: a coverage read selects these). */
+export interface CoveredRow {
+  user_id: string;
+  symbol: string | null;
+}
+
+/** One (participant, stock) position. Symbols compare upper-cased, as snapshotHoldings writes them. */
+function positionKey(userId: string, symbol: string): string {
+  return `${String(userId)}\u0000${symbol.toUpperCase()}`;
+}
+
+function rowPositions(rows: ReadonlyArray<CoveredRow>): Set<string> {
+  const out = new Set<string>();
+  for (const r of rows) if (r.symbol) out.add(positionKey(r.user_id, r.symbol));
+  return out;
+}
+
+/**
+ * Coverage PER POSITION: every stock each participant held at the week's OPEN (userHoldings is
+ * netted from drafts plus trades strictly before the open) must have a row. A participant with
+ * rows for some of those stocks and not others is 'incomplete' (one row is not "covered": the
+ * partial-state family, CLAUDE.md). Rows for stocks not held at the open are ignored; they never
+ * make a league complete or incomplete. 'none_expected' when nobody held anything at the open.
+ */
+export function classifyPositionCoverage(
+  userHoldings: Map<string, Holding[]>,
+  rows: ReadonlyArray<CoveredRow>,
+): Coverage {
+  const have = rowPositions(rows);
+  let expected = 0;
+  let covered = 0;
+  for (const [userId, holdings] of userHoldings) {
+    for (const h of holdings) {
+      expected++;
+      if (have.has(positionKey(userId, h.symbol))) covered++;
+    }
+  }
+  if (expected === 0) return 'none_expected';
+  return covered === expected ? 'complete' : 'incomplete';
+}
+
+/**
+ * The positions held at the open that have NO row yet, per participant — the only rows a heal
+ * writes. A position that already has a row is never in the result, so a heal never rebuilds or
+ * re-prices an existing row (only a missing one is written). Participants with nothing missing
+ * are omitted.
+ */
+export function selectMissingPositions(
+  userHoldings: Map<string, Holding[]>,
+  rows: ReadonlyArray<CoveredRow>,
+): Map<string, Holding[]> {
+  const have = rowPositions(rows);
+  const missing = new Map<string, Holding[]>();
+  for (const [userId, holdings] of userHoldings) {
+    const todo = holdings.filter((h) => !have.has(positionKey(userId, h.symbol)));
+    if (todo.length > 0) missing.set(userId, todo);
+  }
+  return missing;
+}
+
 /**
  * Build the COMPLETE set of snapshot rows for the given users, or report which
  * symbols block it. ALL-OR-NOTHING: `rows` is only safe to write when
@@ -167,6 +239,75 @@ export function buildPricedRows(
   }
 
   return { rows, missingSymbols: [...missing] };
+}
+
+/** The one unpriced reason that is WAITING, not failing (../_shared/week-edge-price.ts EdgeUnpricedReason). */
+export const WAITING_REASON = 'no_trade_yet';
+
+/** A manager with at least one stock unwritten this run (their priced stocks ARE written). */
+export interface HeldManager {
+  userId: string;
+  /** Their holdings' symbols with no price this run: the stocks left with no row. */
+  missingSymbols: string[];
+  /**
+   * Every one of those symbols is WAITING (`no_trade_yet`: no trade yet and the search up to the
+   * deadline not yet read whole). A symbol with any other reason, or none, is a failure.
+   */
+  waiting: boolean;
+}
+
+/**
+ * Off `regular` only (price spec section 7, second ruling of 2026-12-21): each stock's row is
+ * written when its price arrives. Every priced holding gets its row now; a holding with no price
+ * gets NO row (never a NULL, never a stand-in price) and its manager is returned in `held` with
+ * the stocks still to come. The next firing's per-position gate (classifyPositionCoverage /
+ * selectMissingPositions) finds exactly those stocks missing and writes only them.
+ *
+ * A manager with some rows and not others is therefore a normal state here, and every reader
+ * that decides on it counts per position against the holdings at the open: the week-end
+ * baseline gate (../_shared/baseline.ts, per position) refuses to close the week, and the scorer
+ * (../process-week-results/start-coverage.ts) refuses the manager, until the last stock is in.
+ *
+ * `unpriced` is the edge read's reason per symbol; it decides only `waiting`, never a price.
+ * Under `regular` the caller keeps buildPricedRows' league-wide hold, unchanged.
+ */
+export function buildStockRows(
+  leagueId: string,
+  weekNumber: number,
+  usersToWrite: Map<string, Holding[]>,
+  prices: Map<string, number>,
+  unpriced: ReadonlyMap<string, string>,
+): { rows: SnapshotRow[]; held: HeldManager[] } {
+  const rows: SnapshotRow[] = [];
+  const held: HeldManager[] = [];
+  for (const [userId, holdings] of usersToWrite) {
+    // The manager's rows through the league-wide builder over ONE manager: the priced ones are
+    // written, the unpriced ones are named.
+    const one = buildPricedRows(leagueId, weekNumber, new Map([[userId, holdings]]), prices);
+    rows.push(...one.rows);
+    if (one.missingSymbols.length === 0) continue;
+    held.push({
+      userId,
+      missingSymbols: one.missingSymbols,
+      waiting: one.missingSymbols.every((s) => unpriced.get(s) === WAITING_REASON),
+    });
+  }
+  return { rows, held };
+}
+
+/**
+ * What a league-week's held managers make of the run (off `regular`). PURE.
+ *   - 'none':    nobody held.
+ *   - 'waiting': every held manager is waiting, and the wait has an end (a finite deadline). Not a
+ *                failure: no retry, no `failed`, no server error; a later firing writes them.
+ *   - 'failing': anything else (a failed read, the read budget, no deadline): today's retries and
+ *                `failed`, unchanged.
+ * A deadline that is not finite (the open session missing from the calendar) is never waiting:
+ * that stock would wait for good, and "waiting" must always say until when.
+ */
+export function heldVerdict(held: ReadonlyArray<HeldManager>, deadlineMs: number): 'none' | 'waiting' | 'failing' {
+  if (held.length === 0) return 'none';
+  return Number.isFinite(deadlineMs) && held.every((h) => h.waiting) ? 'waiting' : 'failing';
 }
 
 // ---------------------------------------------------------------------------

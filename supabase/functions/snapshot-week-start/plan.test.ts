@@ -24,7 +24,9 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import {
   classifyCoverage,
+  classifyPositionCoverage,
   selectMissingHoldings,
+  selectMissingPositions,
   buildPricedRows,
   planWeekWindow,
   weekStartPriceRequest,
@@ -133,6 +135,71 @@ Deno.test('selectMissingHoldings: a covered user is EXCLUDED so their rows are n
   // a covered u1 is not returned, so buildPricedRows never rebuilds/overwrites them.
   const uh = userHoldings({ u1: holdings(['AAPL', 1], ['GOOG', 2]) });
   assertEquals(selectMissingHoldings(uh, new Set(['u1'])).size, 0);
+});
+
+// ===========================================================================
+// classifyPositionCoverage / selectMissingPositions (per POSITION at the open:
+// the handler's gate since the second ruling of 2026-12-21)
+// ===========================================================================
+
+const rowsOf = (...pairs: [string, string][]) => pairs.map(([user_id, symbol]) => ({ user_id, symbol }));
+
+Deno.test('classifyPositionCoverage: none_expected / incomplete / complete, like the per-participant gate on whole managers', () => {
+  assertEquals(classifyPositionCoverage(new Map(), []), 'none_expected');
+  assertEquals(classifyPositionCoverage(userHoldings({ u1: [] }), rowsOf(['u1', 'AAPL'])), 'none_expected');
+  const uh = userHoldings({ u1: holdings(['AAPL', 1]), u2: holdings(['MSFT', 2]) });
+  assertEquals(classifyPositionCoverage(uh, []), 'incomplete');
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u1', 'AAPL'])), 'incomplete');
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u1', 'AAPL'], ['u2', 'MSFT'])), 'complete');
+});
+
+Deno.test('classifyPositionCoverage: ONE row is not "covered": a manager with a stock still missing is incomplete (the per-participant trap)', () => {
+  const uh = userHoldings({ u1: holdings(['AAPL', 1], ['IX', 3]) });
+  const rows = rowsOf(['u1', 'AAPL']);
+  assertEquals(classifyCoverage(uh, new Set(['u1'])), 'complete', 'the old reading: one row covers the manager');
+  assertEquals(classifyPositionCoverage(uh, rows), 'incomplete');
+  assertEquals([...selectMissingPositions(uh, rows).entries()], [['u1', holdings(['IX', 3])]]);
+});
+
+Deno.test('classifyPositionCoverage: symbols compare upper-cased; rows for stocks not held at the open are ignored; null symbols never cover', () => {
+  const uh = userHoldings({ u1: holdings(['AAPL', 1]) });
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u1', 'aapl'])), 'complete');
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u1', 'AAPL'], ['u1', 'GOOG'], ['u9', 'AAPL'])), 'complete');
+  assertEquals(classifyPositionCoverage(uh, [{ user_id: 'u1', symbol: null }]), 'incomplete');
+  // Another manager's row for the same stock never covers this one's.
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u2', 'AAPL'])), 'incomplete');
+});
+
+Deno.test('REGRESSION B, per position: holdings are AS OF THE OPEN, so a buy after it is not in them and Tuesday stays a no-op', () => {
+  // The drift the per-participant gate was built against: u1 baselined Monday, bought GOOG Monday
+  // afternoon. The handler nets holdings from trades STRICTLY before the open, so Tuesday's
+  // holdings at the open are still [AAPL]: complete, nothing written, Monday's price kept.
+  const drafts = [{ user_id: 'u1', symbol: 'AAPL', quantity: 1 }];
+  const trades = [{ user_id: 'u1', symbol: 'GOOG', action: 'buy', quantity: 2, created_at: '2026-11-16T18:00:00Z' }];
+  const openMs = Date.parse('2026-11-16T14:30:00Z');
+  const beforeOpen = trades.filter((t) => Date.parse(t.created_at) < openMs);
+  const uh = userHoldings({ u1: snapshotHoldings('u1', drafts, beforeOpen) });
+  assertEquals(classifyPositionCoverage(uh, rowsOf(['u1', 'AAPL'])), 'complete');
+  assertEquals(selectMissingPositions(uh, rowsOf(['u1', 'AAPL'])).size, 0);
+});
+
+Deno.test('selectMissingPositions: returns only positions with no row; an existing row is NEVER returned (a heal never rebuilds it)', () => {
+  const uh = userHoldings({ u1: holdings(['AAPL', 1], ['GOOG', 2]), u2: holdings(['MSFT', 5]), u3: [] });
+  const missing = selectMissingPositions(uh, rowsOf(['u1', 'AAPL']));
+  assertEquals([...missing.entries()], [['u1', holdings(['GOOG', 2])], ['u2', holdings(['MSFT', 5])]]);
+  assertEquals(selectMissingPositions(uh, rowsOf(['u1', 'AAPL'], ['u1', 'GOOG'], ['u2', 'MSFT'])).size, 0);
+});
+
+Deno.test('per position == per participant on every state the `regular` league-wide writer produces (each manager all rows or none)', () => {
+  const uh = userHoldings({ a: holdings(['AAPL', 1], ['MSFT', 2]), b: holdings(['IX', 3]), c: holdings(['GOOG', 1], ['TSLA', 1]), d: [] });
+  const users = ['a', 'b', 'c', 'd'];
+  for (let mask = 0; mask < 1 << users.length; mask++) {
+    const written = users.filter((_, i) => mask & (1 << i));
+    const rows = written.flatMap((u) => (uh.get(u) ?? []).map((h) => ({ user_id: u, symbol: h.symbol })));
+    const covered = new Set(rows.map((r) => r.user_id));
+    assertEquals(classifyPositionCoverage(uh, rows), classifyCoverage(uh, covered), `mask ${mask}`);
+    assertEquals(selectMissingPositions(uh, rows), selectMissingHoldings(uh, covered), `mask ${mask}`);
+  }
 });
 
 // ===========================================================================

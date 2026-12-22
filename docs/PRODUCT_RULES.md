@@ -545,6 +545,25 @@ building anything, and don't reopen a rule without him.
 
 - **Dollars decide.** Dollar gain decides every matchup in every stake mode; percent is
   only the tiebreak. The UI shows the metric that decides the winner, via one shared helper.
+  - **Level means level as shown** (the Planner's reading, 2026-12-21; not a ruling of
+    his). A matchup is decided on the figures a manager sees: dollars in cents, then the
+    percent tiebreak at the two decimals the app prints. Two managers who both read
+    $100.00 are level on dollars. Two who are level on dollars and both read +1.76% are
+    level on percent too, so the week is a tie, or in a playoff goes to the higher seed.
+    - Why: the line above says the app shows the metric that decides the winner, and his
+      approved tiebreak line prints both percents ("won the tiebreak, +1.76% to +0.74%").
+      A winner picked by a fraction nobody can see would make those words untrue.
+    - Found 2026-12-21 by the league simulator's rubric (rule W6): the server compared
+      unrounded dollars, so two managers at the same cents were split by a hidden
+      fraction of a cent, ahead of the percent tiebreak.
+    - Weeks already scored are not scored again.
+    - **The same holds for the best-week and worst-week crests** (the Planner's reading,
+      the same day). The award already shares a crest between managers level on dollars
+      and percent; "level" there is read the same way, at the two decimals shown. Two
+      managers who both read +$100.00 and +1.76% for the league's best week both get it.
+      As built on 2026-12-21 the award compares the stored percent at full precision
+      (`20261216000003_crests_award.sql`), so one of them could be left out. A small
+      migration, not urgent, and not part of the scoring fix.
 - **A finished week that dollars did not decide says who won and why, winner first (A)**
   (2026-11-19, the Design Lead's board `#call-tiebreak-words`, branch
   `design/tiebreak-words-1119`, shown in the Planner's chat; typed there: "A"). The line
@@ -656,6 +675,19 @@ building anything, and don't reopen a rule without him.
         a posted week always includes every stock, and only the LIVE total during the week
         leaves one out. Told this, his words: "yes, i want the running total to not be zero
         if there is an issue with one stock." The ruling stands, for the live screen.
+      - **The same ruling covers a stock that has not traded yet when a week starts in
+        the longer hours** (the Planner's reading, 2026-12-21; not his words, and not put
+        to him). Such a stock has no starting price until its first trade (price spec,
+        section 7). Until then its row shows "–", its manager's total is the total of
+        their other stocks, and the line that says who leads is worked out from those
+        totals. Ruled out by his words above: a waiting manager's total shown as $0.00,
+        and a dash in place of the total. The Planner first recommended that dash, on
+        2026-12-21, without reading this entry, and withdrew it the same day. For this
+        the server records each stock's starting price as it arrives; no manager is
+        scored and no week is closed while one of their stocks still waits.
+        Open, for the next copy summary: whether the notice below ("The price for AAPL
+        isn't loading right now.") is the right wording for a stock that has only not
+        traded yet. Until he says otherwise the notice shows as approved.
     - **A notice at the top of Matchup while a price is missing** (2026-11-19; his idea,
       then A/B mockups for the wording and the colour, in the Planner's chat). His words:
       "maybe what we do is we put a small info/warning banner at the top of the matchup page
@@ -4861,3 +4893,37 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
   block the 1.2.0 cut; P2/P3 go to a 1.3 backlog. A product rule beats a UX rule; a UX rule
   that seems to contradict one is a question for Giorgio, not a finding. Plan:
   [`plans/2026-10-06-ux-rulebook.md`](plans/2026-10-06-ux-rulebook.md).
+- **Checking is automated; Giorgio does not oversee each test** (2026-12-21, typed in the
+  Planner's chat): "once we kind of implement the new build that has the updated trading
+  hours logic, we're obviously going to check to make sure that that everything looks
+  fine, but I want to do a lot of automated stress testing. And I want to do a lot of
+  testing that doesn't involve me having to manually go in and make a league and do all
+  this. It's very slow. I want to be able to create this automated checking system,
+  automated tests, right? Maybe we create benchmarks, we create a rubric, we do something
+  like that, and then we just, a lot of tests on it to make sure that it can handle
+  things. It works as we want, but I don't want to have to oversee every single test
+  because that's just going to take a long time. And it would be great to have these
+  tests running while we're working on other things. I really want to kickstart this app
+  to be more, the building of it to be more automated. I think we're wasting a lot of
+  time with having me manually go in and check everything. And I understand the purpose
+  of that, but I really want to accelerate what we're building. And with that, I think we
+  need to be more proactive on building in these automated checks and automated tests."
+  - **The first piece is a league simulator with a rubric, and every run writes a
+    report** (the same day, after the Planner proposed a simulator that plays whole
+    leagues and checks a list of rules): "Yeah, write the plan for the leak simulator and
+    rubric. One other thing is I want each test to have like a report. So I want like
+    we're going to create a testing report folder or something, and I want to be able to
+    be able to look at the testing and get a clear understanding of what happened. So
+    logs with more of the nitty gritty, as well as like a clear kind of report that's
+    easy to digest." ("leak" is the dictation's spelling of "league".)
+    Plan: [`plans/2026-12-21-league-simulator-and-rubric.md`](plans/2026-12-21-league-simulator-and-rubric.md),
+    a draft until he has read it. He asked for the plan to be written; he has not yet
+    approved building it.
+  - **He asked when the tests run** (the same day): "So just to be clear, will these
+    tests only be ran when I ask, or will they be on a schedule? What's like if I think I
+    need laid out the different kinds of tests and checks that we're making, the
+    automated ones, and then how and when they're going to be implemented and ran." The
+    Planner's answer, in the plan's section 6: on every pull request, every night, before
+    every release, and on request.
+  - **Approved to build** (the same day, after reading that answer): "yes, approved,
+    hand it to the Orchestrator".

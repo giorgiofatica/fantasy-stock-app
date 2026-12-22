@@ -1,0 +1,117 @@
+# The simulator's rubric
+
+The list of things that must always be true while the league simulator plays
+([`../plans/2026-12-21-league-simulator-and-rubric.md`](../plans/2026-12-21-league-simulator-and-rubric.md)).
+Written by the Planner, 2026-12-21. A report names a rule by its id.
+
+**How to read it.** Each rule is one sentence, then where it comes from. "Rules" means
+[`../PRODUCT_RULES.md`](../PRODUCT_RULES.md), cited by section and by the rule's own bold
+opening words, which do not move when lines do. "Repo notes" means the lessons in
+`CLAUDE.md`. A rule marked *consistency* needs no ruling: it says two records of the same
+fact agree.
+
+**Who changes it.** The Planner. A worker who finds a rule that cannot be checked, a rule
+the app breaks on purpose, or a gap, reports it and does not edit this file. A rule is
+never loosened to make a run pass.
+
+**Bots here stand in for real people.** No rule below is written around a bot (Rules,
+League lifecycle, "League size").
+
+## Draft
+
+| Id | Rule | From |
+|---|---|---|
+| D1 | A draft whose league has at least 4 managers starts by itself at its set time. | Rules, Draft, "The draft starts by itself"; League lifecycle, "League size" |
+| D2 | Every draft that starts finishes with every slot of every manager filled. A missed turn is auto-picked. | Rules, Draft, "A draft pick CAN NEVER be unused." |
+| D3 | Once a manager's clock has run out (2 seconds' grace), their own pick is refused and the auto-pick takes the turn. | Rules, Draft, "No late picks" |
+| D4 | An auto-pick obeys every league rule a manual pick does. | Rules, Draft, "The auto-pick always stays within the league's rules" |
+| D5 | In a budget league no pick costs more than the budget left, and a draft is never stuck. | Rules, Draft, "Draft budget: no cushion, never stuck" |
+| D6 | Picks are made in the order the league's draft-order mode sets. | Rules, Draft, "Draft order" |
+
+## Owning and trading
+
+| Id | Rule | From |
+|---|---|---|
+| O1 | A stock has at most one owner in a league, at every moment. | Rules, Trading: "a stock has one owner per league" |
+| O2 | A manager can sell only a stock they hold, and a sell is the whole position. | Rules, Trading, "You can only sell what you own"; "Trades are whole positions" |
+| O3 | A buy follows the league's stake rule: Equal stakes spends exactly the sold slot's proceeds; a budget league buys one share and never goes over budget; a price-tier buy fits a free slot by its price. | Rules, Trading, "Per-slot (fixed_notional) leagues", "Budget-cap and price-tier leagues", "Price-tier trades" |
+| O4 | No buy or sell goes through without a current price, and the refusal says the stock has no live price. | Rules, Scoring, "There is always a price for a stock"; Trading, "a stock without a price says it can't be traded right now" |
+| O5 | A buy or sell fills at the price world's price for that stock at the moment of the write. | Price spec, section 5 |
+| O6 | A buy or sell goes through only inside the trading hours in force; outside them it is refused. | Rules, Trading, "The app follows the market's hours"; "Trading window" |
+| O7 | Each manager's holdings equal their draft picks plus buys minus sells. | *consistency* |
+| O8 | A roster never holds more stocks than the league's slots. | *consistency* with the league's settings |
+
+## Claims
+
+| Id | Rule | From |
+|---|---|---|
+| C1 | A claim can be placed only while the market is closed. | Rules, Trading, "The waiver wire: daily claims" |
+| C2 | Claims run at the times the hours in force set, and not at any other time. | Rules, Trading, "The waiver wire: daily claims"; price spec, section 6 |
+| C3 | A manager cannot learn who else has claimed a stock, or how many have. | Rules, Trading, "Claims are blind", with the one exception recorded on 2026-11-23 |
+| C4 | When two managers claim one stock, the one earlier in the claim order gets it. The order starts as reverse draft order, a winner goes to the back, and after each scored week it resets to reverse standings. | Rules, Trading, "The waiver wire: daily claims" |
+| C5 | When a claim loses, the stock that would have paid for it is not sold. | Rules, Trading, "The waiver wire: daily claims" |
+| C6 | No claim is lost. Each one is won, lost, cancelled, or still waiting for a reason the rules name. | Rules, Trading, the claim rulings of 2026-12-18 |
+| C7 | A manager has at most five claims waiting. | Rules, Trading: "Several claims are built (five at most)" |
+
+## Weeks and scores
+
+| Id | Rule | From |
+|---|---|---|
+| W1 | Every matchup is scored exactly once. | Repo notes, the all-or-nothing family |
+| W2 | Every manager is scored on their whole portfolio, never on part of it. | Repo notes, the all-or-nothing family, cases 1 to 4 |
+| W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
+| W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
+| W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
+| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. | Rules, Scoring, "Dollars decide.", "Level means level as shown"; "A finished week that dollars did not decide says who won and why" |
+| W7 | Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result. | Rules, Scoring, "Regular-season byes = no result" |
+| W8 | The standings order equals the ranking rule worked out separately. | Rules, Scoring, "Ranking" |
+| W9 | Season gain is the regular season's total and does not change in the playoffs. | Rules, Scoring, "Season gain" |
+
+## Season
+
+| Id | Rule | From |
+|---|---|---|
+| S1 | The playoffs are seeded from the final standings, with the number of teams the commissioner set. | Rules, Scoring, "Ranking"; League lifecycle, "Playoffs" |
+| S2 | Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser. | Repo notes, success signals, case 5 |
+| S3 | The finished season's order puts the champion first, the final's loser second, and the better-seeded semifinal loser third. | Rules, Scoring, "Once the season is over, medals follow the playoffs" |
+| S4 | A manager cannot leave between the hour before the draft and the season's end; a commissioner cannot leave at all without handing over. | Rules, League lifecycle, "Leaving a league"; "The commissioner" |
+| S5 | Only the commissioner can renew a finished league, and the finished season's results do not change when they do. | Rules, League lifecycle, "Run it back" |
+
+## Jobs
+
+| Id | Rule | From |
+|---|---|---|
+| J1 | Every job run ends with an ending status. None is left at `running`. | Repo notes, success signals, case 6 |
+| J2 | A job that had work to do and did none is recorded as a failure, not a success. | Repo notes, success signals, cases 4 and 7 |
+| J3 | Nothing is refused forever: once its cause is gone, a refusal clears within two firings of the job. | Repo notes, the all-or-nothing family |
+| J4 | After a fault ends, the league reaches the same scores, standings and champion as the same season with no fault. | Repo notes, the all-or-nothing family |
+| J5 | No handler answers with a server error unless a fault was injected for it. | *consistency* |
+
+## Who can do what
+
+| Id | Rule | From |
+|---|---|---|
+| P1 | A manager cannot change another manager's picks, trades, claims or settings. | Rules, Direction, "Lock everything down; nothing scrapable" |
+| P2 | Someone who is not in a league cannot read that league's data. | Rules, Direction, "Lock everything down; nothing scrapable" |
+| P3 | Someone signed out can read nothing but what the invite preview shows. | Rules, Direction, "Lock everything down; nothing scrapable" |
+| P4 | A commissioner-only action is refused for everyone else. | Rules, League lifecycle, "The commissioner" |
+
+## Notes on single rules
+
+- **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
+  eight seasons, the largest gap between the stored figure and the unrounded separate
+  calculation was $0.0046, and zero once that calculation was rounded to cents. So the
+  rule is exact: the stored figure must be a correct rounding of the true one. Half a cent
+  allows a figure that sits on the boundary to round either way and nothing more. A gap
+  above half a cent is a finding, including one caused by rounding each stock before
+  adding them up.
+- **J2 and J5, a week-start run that is only waiting** (2026-12-21). Under a schedule
+  other than `regular`, a stock with no trade yet has no week-start price until the
+  deadline (price spec, section 7). A run that writes nothing because every unwritten
+  manager is waiting had no work it could do, so J2 does not ask for a failure. J5 holds
+  in full: that run must not answer with a server error. A run with a failed read is not
+  waiting, and J2 applies to it as written.
+
+## Stage 1's five
+
+W1, W4, J1, O7 and O1. They need one league, one draft and one scored week.

@@ -34,6 +34,7 @@ import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { loadChain } from './full_chain.ts';
 import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
 import { weekWindow as nominalWeekWindow } from '../functions/_shared/schedule.ts';
+import { EDGE_READ_BUDGET, EDGE_RUN_START_BY_MS, edgeRunClock, firingOffset } from '../functions/_shared/week-edge-price.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
 const FAKE_ENV: Record<string, string> = {
@@ -174,7 +175,8 @@ function whereOf(url: URL, params: unknown[]): string {
     const op = v.slice(0, dot), arg = v.slice(dot + 1);
     let sql: string;
     switch (op) {
-      case 'eq': sql = `${ident(col)} = ${p(arg)}`; break;
+      // A boolean literal goes in as SQL (PGlite will not bind the TEXT 'false' to a boolean parameter).
+      case 'eq': sql = arg === 'true' || arg === 'false' ? `${ident(col)} = ${arg}` : `${ident(col)} = ${p(arg)}`; break;
       case 'neq': sql = `${ident(col)} <> ${p(arg)}`; break;
       case 'lt': sql = `${ident(col)} < ${p(arg)}`; break;
       case 'lte': sql = `${ident(col)} <= ${p(arg)}`; break;
@@ -206,6 +208,8 @@ class Rest {
   calls: string[] = [];
   /** A table whose PATCH fails (a resolved PostgREST error, as a real write failure would be). */
   failPatchOn: string | null = null;
+  /** Runs just before a POST to this table is applied: a concurrent writer landing between a job's read and its write. */
+  beforePost: { table: string; run: (db: PGlite) => Promise<unknown> } | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private db: PGlite) {}
 
@@ -265,6 +269,32 @@ class Rest {
     }
 
     const table = `public.${ident(path)}`;
+    // One embedded resource, `<rel>!inner(<cols>)` (process-week-results' pending-matchups read:
+    // `leagues!inner(...)` filtered by `leagues.league_type`): the related row as a JSON object,
+    // and only rows that have one passing the relation's filters.
+    const embedded = method === 'GET' ? /(\w+)!inner\(([^)]*)\)/.exec(url.searchParams.get('select') ?? '') : null;
+    if (embedded) {
+      const [whole, rel, relCols] = embedded;
+      const fk = ({ leagues: 'league_id' } as Record<string, string>)[rel];
+      if (!fk) throw new Error(`fake PostgREST: unsupported embed ${rel}`);
+      const baseUrl = new URL(url.href);
+      const relUrl = new URL('http://embed.local/');
+      for (const [k, v] of [...url.searchParams]) {
+        if (k.startsWith(`${rel}.`)) { baseUrl.searchParams.delete(k); relUrl.searchParams.append(k.slice(rel.length + 1), v); }
+      }
+      const params: unknown[] = [];
+      const relWhere = whereOf(relUrl, params).replace(/^ where /, ' and ');
+      const where = whereOf(baseUrl, params);
+      const baseSel = (url.searchParams.get('select') ?? '').replace(whole, '').split(',').map((c) => c.trim()).filter(Boolean)
+        .map((c) => (c === '*' ? `${table}.*` : `${table}.${ident(c)}`)).join(', ');
+      const relSel = relCols.split(',').map((c) => ident(c)).join(', ');
+      const relFrom = `from public.${ident(rel)} r where r.id = ${table}.${ident(fk)}${relWhere}`;
+      const rows = await this.rows(
+        `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from (select ${baseSel},
+           (select to_jsonb(y) from (select ${relSel} ${relFrom}) y) as ${ident(rel)}
+           from ${table}${where}${where ? ' and' : ' where'} exists (select 1 ${relFrom})${orderOf(url)}) x`, params);
+      return this.reply(rows, headers, 200, null);
+    }
     if (method === 'GET' || method === 'HEAD') {
       const params: unknown[] = [];
       const where = whereOf(url, params);
@@ -290,6 +320,11 @@ class Rest {
       const where = whereOf(url, params);
       const rows = await this.rows(`with x as (update ${table} set ${sets}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
       return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
+    }
+    if (method === 'POST' && this.beforePost?.table === path) {
+      const hook = this.beforePost;
+      this.beforePost = null; // once
+      await hook.run(this.db);
     }
     if (method === 'POST') {
       const list = (Array.isArray(body) ? body : [body]) as Row[];
@@ -323,18 +358,68 @@ let alpacaCalls: string[] = [];
  * (open 999, close 110). So the open of the first bar at or after the window open is 101 and the
  * close of the last bar before the window close is 110; a 999 anywhere means the wrong field was read.
  */
+const THIN = /^TH/;
+/** A stock whose every read fails (a single read answers 500; the batch has no bar for it). */
+const BAD = /^BAD/;
+/** When BAD stocks fail: 'all' reads, or only the END edge's (sort=desc) reads, so a league can open and then fail every close. */
+let badFails: 'all' | 'end' = 'all';
+/** When true, the batch's reply lists its symbols in REVERSE (out of the documented order): the batch must distrust it. */
+let batchReversed = false;
+const minuteOf = (ms: number) => new Date(Math.floor(ms / 60_000) * 60_000).toISOString();
+/**
+ * A stock with NO TRADE until `noTradeUntilMs` (NT...): a thin stock on Sunday night. Its first
+ * 1-minute bar is stamped at that instant (open 55); every later bar opens at 66, so a run that
+ * priced it at the run's time instead of its FIRST trade would read 66. Never before that
+ * instant, in the batch or a single read. +Infinity: it never trades.
+ */
+const NO_TRADE = /^NT/;
+const BAD_BATCH = /^BADB/;
+let noTradeUntilMs = Number.POSITIVE_INFINITY;
+function noTradeReply(sym: string, fromMs: number, toMs: number, desc: boolean): Response {
+  const first = Math.max(fromMs, noTradeUntilMs);
+  const bars = first > toMs ? null : desc
+    ? [{ t: minuteOf(toMs), o: 66, h: 66, l: 66, c: 66, v: 1 }]
+    : [{ t: minuteOf(first), o: 55, h: 55, l: 55, c: 55, v: 1 }, ...(minuteOf(toMs) !== minuteOf(first) ? [{ t: minuteOf(toMs), o: 66, h: 66, l: 66, c: 66, v: 1 }] : [])];
+  return new Response(JSON.stringify({ bars, symbol: sym, next_page_token: null }), { status: 200, headers: JSON_H });
+}
 function alpaca(url: URL): Response {
   alpacaCalls.push(url.href);
   const history = /^\/v2\/stocks\/([^/]+)\/bars$/.exec(url.pathname);
+  if (history && NO_TRADE.test(decodeURIComponent(history[1]))) {
+    return noTradeReply(decodeURIComponent(history[1]), Date.parse(url.searchParams.get('start')!), Date.parse(url.searchParams.get('end')!),
+      url.searchParams.get('sort') === 'desc');
+  }
   if (history) {
+    // A THIN stock (TH...) first trades 90 minutes after the start of the asked range and last
+    // trades 90 minutes before its end: outside the batch read's 60-minute window, so only a
+    // single read finds it.
     const desc = url.searchParams.get('sort') === 'desc';
-    const at = Date.parse(url.searchParams.get(desc ? 'end' : 'start')!);
-    const t = new Date(Math.floor(at / 60_000) * 60_000).toISOString();
+    if (BAD.test(decodeURIComponent(history[1])) && (badFails === 'all' || desc)) {
+      return new Response('{"message":"internal error"}', { status: 500, headers: JSON_H });
+    }
+    const shift = THIN.test(decodeURIComponent(history[1])) ? (desc ? -90 : 90) * 60_000 : 0;
+    const t = minuteOf(Date.parse(url.searchParams.get(desc ? 'end' : 'start')!) + shift);
     const bar = desc ? { t, o: 999, h: 999, l: 110, c: 110, v: 100 } : { t, o: 101, h: 999, l: 101, c: 999, v: 100 };
     return new Response(JSON.stringify({ bars: [bar], symbol: history[1], next_page_token: null }), { status: 200, headers: JSON_H });
   }
+  if (url.pathname === '/v2/stocks/bars' && url.searchParams.get('timeframe') === '1Min') {
+    // The multi-symbol read (sort=asc, symbol first): every non-thin stock has a bar at the
+    // window's first minute (open 101, close 999) and at its last (open 999, close 110).
+    const symbols = [...new Set((url.searchParams.get('symbols') ?? '').split(',').filter(Boolean))].sort();
+    // A BADB stock fails the multi-symbol read too (a 500 for the whole read), so its single read,
+    // which also fails, is what answers for it: a failed read, never "no trade".
+    if (symbols.some((x) => BAD_BATCH.test(x))) return new Response('{"message":"internal error"}', { status: 500, headers: JSON_H });
+    const from = minuteOf(Date.parse(url.searchParams.get('start')!));
+    const to = minuteOf(Date.parse(url.searchParams.get('end')!));
+    const bars: Record<string, unknown[]> = {};
+    for (const sym of (batchReversed ? [...symbols].reverse() : symbols).filter((x) => !THIN.test(x) && !BAD.test(x) && !NO_TRADE.test(x))) {
+      bars[sym] = [{ t: from, o: 101, h: 999, l: 101, c: 999, v: 100 }, ...(to !== from ? [{ t: to, o: 999, h: 999, l: 110, c: 110, v: 100 }] : [])];
+    }
+    return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
+  }
   if (url.pathname === '/v2/stocks/bars') {
-    const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
+    // A NOPX stock has no daily bar at all (no open, no previous close): unpriced under `regular`.
+    const symbols = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean).filter((x) => !/^NOPX/.test(x));
     const start = url.searchParams.get('start')!;
     const bars = Object.fromEntries(symbols.map((s) => [s, [{ t: `${start}T05:00:00Z`, o: 100, h: 111, l: 99, c: 110, v: 1000 }]]));
     return new Response(JSON.stringify({ bars, next_page_token: null }), { status: 200, headers: JSON_H });
@@ -384,12 +469,14 @@ async function load(fn: string): Promise<Handler> {
 
 /** Run one handler firing against `db`; returns its JSON body and its console.error lines. */
 async function fire(
-  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end', opts: { failPatchOn?: string } = {},
-): Promise<{ body: Row; errors: string[] }> {
+  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end' | 'process-week-results',
+  opts: { failPatchOn?: string; attempt?: number; body?: string; beforePost?: Rest['beforePost'] } = {},
+): Promise<{ body: Row; errors: string[]; status: number; rpcs: string[] }> {
   const h = await load(fn);
   alpacaCalls = [];
   const rest = new Rest(db);
   rest.failPatchOn = opts.failPatchOn ?? null;
+  rest.beforePost = opts.beforePost ?? null;
   const restore = install(rest);
   const o = { log: console.log, error: console.error, warn: console.warn };
   const errors: string[] = [];
@@ -397,9 +484,11 @@ async function fire(
   console.error = (...a: unknown[]) => { errors.push(a.map(String).join(' ')); };
   try {
     const res = await h(new Request('http://localhost/fn', {
-      method: 'POST', headers: { apikey: CRON_KEY, 'content-type': 'application/json' }, body: '{}',
+      method: 'POST',
+      headers: { apikey: CRON_KEY, 'content-type': 'application/json', ...(opts.attempt ? { 'X-Retry-Attempt': String(opts.attempt) } : {}) },
+      body: opts.body ?? '{}',
     }));
-    return { body: await res.json(), errors };
+    return { body: await res.json(), errors, status: res.status, rpcs: rest.calls.filter((c) => c.includes('rpc/schedule_snapshot_retry')) };
   } finally {
     Object.assign(console, o);
     restore();
@@ -619,25 +708,30 @@ Deno.test({ ...OPTS, name: 'regular is unchanged at the handlers: both edges rea
   }
 });
 
-Deno.test({ ...OPTS, name: 'extended: the open of the first sip 1Min bar at or after the window open and the close of the last one before its close; no daily bar, no latest endpoint' }, async () => {
+Deno.test({ ...OPTS, name: 'extended: the open of the first sip 1Min bar at or after the window open and the close of the last one before its close, ONE multi-symbol read per edge; no daily bar, no latest endpoint' }, async () => {
   const db = await freshDb();
   try {
     await seed(db, { schedule: 'extended', holderU1: true, holderU2: true });
     const [open, close] = extendedCut(d(0), d(4));
     const ws = await fire(db, 'snapshot-week-start');
     assertEquals(ws.errors, []);
-    assertEquals(paths(), ['/v2/stocks/{symbol}/bars']);
+    assertEquals(paths(), ['/v2/stocks/bars']);
+    assertEquals(alpacaCalls.length, 1, 'both stocks in one request');
     for (const u of alpacaCalls) {
       const q = new URL(u).searchParams;
-      assertEquals([q.get('timeframe'), q.get('start'), q.get('sort'), q.get('limit'), q.get('feed')], ['1Min', open, 'asc', '1', 'sip']);
+      assertEquals([q.get('symbols'), q.get('timeframe'), q.get('start'), q.get('end'), q.get('sort'), q.get('limit'), q.get('feed')],
+        ['AAA,BBB', '1Min', open, new Date(Date.parse(open) + 3_600_000 - 1).toISOString(), 'asc', '10000', 'sip']);
     }
     assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    assertEquals(ws.body.edgeReadBudget, { limit: 120, spent: 1, rateLimited: false, timeBound: false, unreadSymbols: 0, leaguesNotStarted: 0, distrustedBatches: 0 });
     const we = await fire(db, 'snapshot-week-end');
     assertEquals(we.errors, []);
-    assertEquals(paths(), ['/v2/stocks/{symbol}/bars']);
+    assertEquals(paths(), ['/v2/stocks/bars']);
+    assertEquals(alpacaCalls.length, 1);
     for (const u of alpacaCalls) {
       const q = new URL(u).searchParams;
-      assertEquals([q.get('timeframe'), q.get('start'), q.get('end'), q.get('sort'), q.get('feed')], ['1Min', open, new Date(Date.parse(close) - 1).toISOString(), 'desc', 'sip']);
+      assertEquals([q.get('timeframe'), q.get('start'), q.get('end'), q.get('sort'), q.get('feed')],
+        ['1Min', new Date(Date.parse(close) - 3_600_000).toISOString(), new Date(Date.parse(close) - 1).toISOString(), 'asc', 'sip']);
     }
     assertEquals(await prices(db), [[U1, 'AAA', 101, 110], [U2, 'BBB', 101, 110]]);
   } finally {
@@ -659,7 +753,7 @@ Deno.test({ ...OPTS, name: 'extended, a partial set heals per participant: only 
     const ws = await fire(db, 'snapshot-week-start');
     assertEquals(ws.errors, []);
     assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 77, null]], 'U1 healed at the first trade; U2 left as written');
-    assertEquals(alpacaCalls.map((u) => new URL(u).pathname), ['/v2/stocks/AAA/bars'], 'only the missing participant\'s symbol is read');
+    assertEquals(alpacaCalls.map((u) => [new URL(u).pathname, new URL(u).searchParams.get('symbols')]), [['/v2/stocks/bars', 'AAA']], 'only the missing participant\'s symbol is read');
     // A week-end run closed U2 and stopped: the next run closes U1 only.
     await db.query(`update week_snapshots set week_end_price = 99 where league_id = $1 and user_id = $2`, [LEAGUE, U2]);
     const we = await fire(db, 'snapshot-week-end');
@@ -669,6 +763,712 @@ Deno.test({ ...OPTS, name: 'extended, a partial set heals per participant: only 
     await fire(db, 'snapshot-week-end');
     assertEquals(alpacaCalls, []);
     assertEquals(await prices(db), [[U1, 'AAA', 101, 110], [U2, 'BBB', 77, 99]]);
+  } finally {
+    await db.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The edge read budget (price spec section 7: "a run that cannot finish must still leave LESS
+// to do for the next one"). Two leagues, each with more thin stocks than one run's budget can
+// read (every thin stock costs a single read). The first league to read finishes and writes;
+// the other is left unread FOR THE BUDGET and the run says so. The next firing skips the written
+// league at its per-participant gate before any read, and finishes the other.
+// ---------------------------------------------------------------------------
+const LEAGUE_A = '00000000-0000-4000-8000-0000000000a2';
+const LEAGUE_B = '00000000-0000-4000-8000-0000000000a3';
+const THIN_PER_LEAGUE = EDGE_READ_BUDGET; // + 2 batch pages per league: past the budget on its own
+
+async function seedBudgetLeagues(db: PGlite) {
+  await seed(db, { schedule: 'extended' }); // the base league: everyone in cash, nothing to read
+  await db.exec(`set session_replication_role = replica`);
+  for (const [i, id] of [LEAGUE_A, LEAGUE_B].entries()) {
+    const tag = i === 0 ? 'A' : 'B';
+    await db.query(`insert into leagues (id, name, commissioner_id, invite_code, num_participants, league_type,
+                                         draft_status, season_status, current_week, num_weeks)
+                    values ($1, $2, $3, $4, 4, 'matchup', 'completed', 'active', 1, 1)`, [id, `Budget ${tag}`, U1, `BUD00${tag}`]);
+    await db.query(`insert into matchups (league_id, week_number, team1_user_id, team2_user_id, week_start, week_end, created_at)
+                    values ($1, 1, $2, $3, $4, $5, $6)`, [id, U1, U2, NOMINAL.start.toISOString(), NOMINAL.end.toISOString(), FLOOR]);
+    // U1 holds THIN_PER_LEAGUE thin stocks; U2 one liquid stock. Distinct per league (no shared cache).
+    await db.query(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number, created_at)
+                    select $1::uuid, $2::text, 'TH' || $4::text || lpad(g::text, 3, '0'), 100, 1, g + 1, g + 1, $5::timestamptz
+                      from generate_series(0, $6::int - 1) g
+                    union all select $1::uuid, $3::text, 'LIQ' || $4::text, 100, 2, 999, 999, $5::timestamptz`,
+      [id, U1, U2, tag, at(-1, 14), THIN_PER_LEAGUE]);
+  }
+  await db.exec(`set session_replication_role = origin`);
+}
+
+/** Per league and participant: [rows, rows with a start price, rows with an end price]. */
+async function coverage(db: PGlite): Promise<Record<string, number[]>> {
+  const r = await db.query<Row>(
+    `select l.name || ':' || case when s.user_id = $1 then 'U1' else 'U2' end as k, count(*)::int as n,
+            count(s.week_start_price)::int as started, count(s.week_end_price)::int as ended
+       from week_snapshots s join leagues l on l.id = s.league_id
+      where s.week_number = 1 group by 1 order by 1`, [U1]);
+  return Object.fromEntries(r.rows.map((x) => [String(x.k), [Number(x.n), Number(x.started), Number(x.ended)]]));
+}
+async function jobMessage(db: PGlite, job: string): Promise<string> {
+  const r = await db.query<Row>(`select status, error_message from cron_job_status where job_name = $1 order by updated_at desc limit 1`, [job]);
+  return `${r.rows[0]?.status} ${r.rows[0]?.error_message}`;
+}
+
+Deno.test({ ...OPTS, name: "THE PLANNER'S TEST: more stocks than one run can read; two firings per edge; each firing leaves less, says so, and the rows end complete per participant" }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    const full = { 'Budget A:U1': THIN_PER_LEAGUE, 'Budget A:U2': 1, 'Budget B:U1': THIN_PER_LEAGUE, 'Budget B:U2': 1 };
+    const done = (n: Record<string, number>, ended: boolean, which: string[]) =>
+      Object.fromEntries(Object.entries(n).filter(([k]) => which.some((w) => k.startsWith(w))).map(([k, v]) => [k, [v, v, ended ? v : 0]]));
+
+    for (const [fn, ended] of [['snapshot-week-start', false], ['snapshot-week-end', true]] as const) {
+      // Firing 1: the first league to read finishes and writes; the other is left for the budget.
+      const f1 = await fire(db, fn);
+      const after1 = await coverage(db);
+      const written = Object.keys(after1).filter((k) => after1[k][ended ? 2 : 1] > 0).map((k) => k.split(':')[0]);
+      const first = [...new Set(written)];
+      assertEquals(first.length, 1, `${fn}: exactly one league finished in firing 1 (${JSON.stringify(after1)})`);
+      const other = first[0] === 'Budget A' ? 'Budget B' : 'Budget A';
+      const budget = f1.body.edgeReadBudget as Row;
+      assertEquals(budget.unreadSymbols, THIN_PER_LEAGUE + 1, `${fn}: the other league's every stock was left unread`);
+      assertEquals(budget.spent, THIN_PER_LEAGUE + 2, `${fn}: one league's reads (2 batch pages + ${THIN_PER_LEAGUE} single reads), no more`);
+      assert(f1.errors.some((e) => e.includes(`edge read budget bound: ${THIN_PER_LEAGUE + 1} symbol(s) left unread`)), f1.errors.join(' | '));
+      const status1 = await jobMessage(db, fn);
+      assert(status1.startsWith('retrying ') && status1.includes('edge read budget bound'), `${fn}: never a clean success: ${status1}`);
+      assertNotEquals(f1.body.message, fn === 'snapshot-week-start' ? 'Snapshot complete' : 'Week end snapshot complete');
+
+      // Firing 2: the finished league costs nothing (its gate skips it); the other finishes.
+      const f2 = await fire(db, fn);
+      assertEquals(f2.errors, [], `${fn} firing 2`);
+      assert(!alpacaCalls.some((u) => new URL(u).searchParams.get('symbols')?.includes(`LIQ${first[0].slice(-1)}`)),
+        `${fn}: the league written in firing 1 is not read again`);
+      assertEquals((f2.body.edgeReadBudget as Row).unreadSymbols, 0);
+      assertEquals((f2.body.edgeReadBudget as Row).spent, THIN_PER_LEAGUE + 2);
+      assert((await jobMessage(db, fn)).startsWith('success '), await jobMessage(db, fn));
+      const after2 = await coverage(db);
+      assertEquals(after2, done(full, ended, ['Budget A', 'Budget B']), `${fn}: complete per participant`);
+      // Firing 1's league is unchanged by firing 2 (rows written once).
+      for (const k of Object.keys(after1).filter((k) => k.startsWith(first[0]))) assertEquals(after2[k], after1[k]);
+      assert(other !== first[0]);
+    }
+    // The prices are the edge bars: thin stocks from their single read, liquid ones from the batch.
+    const p = (await db.query<Row>(`select distinct week_start_price::float8 as s, week_end_price::float8 as e from week_snapshots`)).rows;
+    assertEquals(p, [{ s: 101, e: 110 }]);
+  } finally {
+    await db.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// The firing's league order, the wall clock, re-price, and a distrusted batch (Planner, 2026-12-21)
+// ---------------------------------------------------------------------------
+const realClock = edgeRunClock.now;
+async function withClock<T>(now: () => number, f: () => Promise<T>): Promise<T> {
+  edgeRunClock.now = now;
+  try {
+    return await f();
+  } finally {
+    edgeRunClock.now = realClock;
+  }
+}
+/** U1 of league `id` holds these drafted stocks (on top of seedBudgetLeagues' holdings). */
+async function addHoldings(db: PGlite, id: string, symbols: string[]) {
+  await db.exec(`set session_replication_role = replica`);
+  for (const [i, sym] of symbols.entries()) {
+    await db.query(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number, created_at)
+                    values ($1, $2, $3, 100, 1, 500 + $4::int, 500 + $4::int, $5)`, [id, U1, sym, i, at(-1, 14)]);
+  }
+  await db.exec(`set session_replication_role = origin`);
+}
+const leagueWritten = async (db: PGlite, id: string) =>
+  Number((await db.query<Row>(`select count(*)::int as n from week_snapshots where league_id = $1`, [id])).rows[0].n) > 0;
+
+Deno.test({ ...OPTS, name: '2a: a league that fails EVERY firing and spends the budget cannot starve the league behind it: the firing order rotates, statelessly, by the firing minute' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    // League A also holds a stock whose read always fails: A never completes, and costs its 122 reads every
+    // firing. Since the week start is written per STOCK off `regular` (price spec section 7, second ruling of
+    // 2026-12-21), a priced stock is written on the first firing and never read again, so A's thin stocks are
+    // made failing reads too (BAD...): they are read singly, fail, and are read again on every firing. U1 also
+    // holds one liquid stock (LIQAX), which is written while U1's failing stocks are not.
+    await addHoldings(db, LEAGUE_A, ['BADA', 'LIQAX']);
+    await db.query(`update drafts set symbol = 'BAD' || symbol where league_id = $1 and symbol like 'TH%'`, [LEAGUE_A]);
+    // League B is made cheap: only its liquid stock.
+    await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]);
+    const targets = [LEAGUE, LEAGUE_A, LEAGUE_B]; // the leagues' read order (insertion order), checked below
+    const base = Date.parse('2026-12-21T01:05:00Z');
+    // A firing whose rotation keeps that order (A before B): B is starved in it.
+    let m = 0;
+    while (firingOffset(base + m * 60_000, 3) !== 0) m++;
+    const starved = await withClock(() => base + m * 60_000, () => fire(db, 'snapshot-week-start'));
+    assertEquals((starved.body.results as Row[]).map((r) => r.leagueId), targets, 'the unrotated order is A before B');
+    assertEquals(await leagueWritten(db, LEAGUE_B), false, 'B is behind A and A spent the budget');
+    assertEquals((starved.body.edgeReadBudget as Row).unreadSymbols, 1);
+    // Later firings (+5 min retries, then the next hour's firing): within a few, B goes first and is written.
+    let firings = 1;
+    for (const step of [5, 10, 60, 65, 70, 120, 125, 130]) {
+      if (await leagueWritten(db, LEAGUE_B)) break;
+      await withClock(() => base + (m + step) * 60_000, () => fire(db, 'snapshot-week-start'));
+      firings++;
+    }
+    assertEquals(await leagueWritten(db, LEAGUE_B), true, `B written within ${firings} firings`);
+    // A's failing stocks still have no row (A is never complete). Per stock: every PRICED stock in A is
+    // written, U1's liquid one included; the hold spreads neither to U2 nor to U1's other stocks.
+    const aRows = (await db.query<Row>(`select user_id, symbol from week_snapshots where league_id = $1 order by user_id, symbol`, [LEAGUE_A])).rows
+      .map((r) => [r.user_id, r.symbol]);
+    assertEquals(aRows, [[U1, 'LIQAX'], [U2, 'LIQA']].sort((x, y) => (x[0] < y[0] ? -1 : 1)), 'A: only the priced stocks are written; no failing stock has a row');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '2a (week END): a league that fails EVERY close and spends the budget cannot starve the league behind it: the firing order rotates' }, async () => {
+  const db = await freshDb();
+  badFails = 'end';
+  try {
+    await seedBudgetLeagues(db);
+    // League A also holds a stock whose END read always fails: A opens, then never closes, and costs
+    // its 123 reads every week-end firing. League B is made cheap: only its liquid stock.
+    await addHoldings(db, LEAGUE_A, ['BADA']);
+    await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]);
+    for (let i = 0; i < 3; i++) await fire(db, 'snapshot-week-start');
+    const opened = await coverage(db);
+    assertEquals([opened['Budget A:U1'], opened['Budget B:U2']], [[THIN_PER_LEAGUE + 1, THIN_PER_LEAGUE + 1, 0], [1, 1, 0]], 'both leagues opened');
+    const closedAll = async (name: string) =>
+      Object.entries(await coverage(db)).filter(([k]) => k.startsWith(name)).every(([, v]) => v[2] === v[0]);
+    const base = Date.parse('2026-12-21T01:05:00Z');
+    // A firing whose rotation keeps the leagues' own order (base, A, B): A reads first.
+    let m = 0;
+    while (firingOffset(base + m * 60_000, 3) !== 0) m++;
+    const starved = await withClock(() => base + m * 60_000, () => fire(db, 'snapshot-week-end'));
+    const b0 = starved.body.edgeReadBudget as Row;
+    assertEquals([b0.spent, b0.unreadSymbols], [THIN_PER_LEAGUE + 3, 1], 'A spent its 123 reads; B\'s one stock was left unread');
+    assertEquals(await closedAll('Budget B'), false, 'B is behind A and A spent the budget');
+    let firings = 1;
+    for (const step of [5, 10, 60, 65, 70, 120, 125, 130]) {
+      if (await closedAll('Budget B')) break;
+      await withClock(() => base + (m + step) * 60_000, () => fire(db, 'snapshot-week-end'));
+      firings++;
+    }
+    assertEquals(await closedAll('Budget B'), true, `B closed within ${firings} firings`);
+    assertEquals(await closedAll('Budget A'), false, 'A still refuses (its failing stock), as before');
+  } finally {
+    badFails = 'all';
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '2a (re-price): re-price has no gate that skips a repaired league, so an expensive league read first every run would starve the one behind it; the order rotates, and both get repaired' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    await db.query(`delete from drafts where league_id = $1 and symbol like 'TH%'`, [LEAGUE_B]); // B: one stock, A: 121
+    for (let i = 0; i < 3; i++) await fire(db, 'snapshot-week-start');
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const at101 = async (id: string) =>
+      Number((await db.query<Row>(`select count(*)::int as n from week_snapshots where league_id = $1 and week_start_price = 101`, [id])).rows[0].n);
+    const body = JSON.stringify({ mode: 'reprice_week_start', session_date: d(0), dry_run: false });
+    const midWeek = MON + 2 * DAY + 12 * 3_600_000;
+    const lefts: string[][] = [];
+    for (let k = 0; k < 12 && (await at101(LEAGUE_B)) === 0; k++) {
+      const r = await withClock(() => midWeek + k * 5 * 60_000, () => fire(db, 'snapshot-week-start', { body }));
+      lefts.push(r.body.left_for_budget as string[]);
+    }
+    assert(lefts.some((l) => l.includes(LEAGUE_B)), `a run read A first and left B for the budget: ${JSON.stringify(lefts)}`);
+    assertEquals([await at101(LEAGUE_A), await at101(LEAGUE_B)], [THIN_PER_LEAGUE + 1, 1], `both repaired, without league_ids, within ${lefts.length} runs`);
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '3: a SLOW run stops starting leagues at the time budget and ENDS with a written status (retrying, then failed on the last attempt), never stranded at running' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    // Both leagues cheap (their liquid stock only): only the clock can bind.
+    await db.query(`delete from drafts where symbol like 'TH%'`);
+    // Every supplier request takes "100 s" on the run clock: after the first league's read the run
+    // is past EDGE_RUN_START_BY_MS, so no further league starts.
+    const t0 = Date.parse('2026-12-21T01:05:00Z');
+    const clock = () => t0 + alpacaCalls.length * 100_000;
+    assert(100_000 > EDGE_RUN_START_BY_MS);
+    for (const [fn, attempt, status] of [['snapshot-week-start', 1, 'retrying'], ['snapshot-week-end', 3, 'failed']] as const) {
+      await db.query(`delete from cron_job_status`);
+      const r = await withClock(clock, () => fire(db, fn, { attempt }));
+      const budget = r.body.edgeReadBudget as Row;
+      assertEquals([budget.timeBound, budget.leaguesNotStarted], [true, 1], `${fn}: one league read, the other not started`);
+      assert((r.body.results as Row[]).some((x) => x.skipped === 'run_time_budget'), JSON.stringify(r.body.results));
+      const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = $1`, [fn])).rows;
+      assertEquals(row.length, 1);
+      assertEquals(row[0].status, status, `${fn}: an ending status was written`);
+      assert(String(row[0].error_message).includes('1 league-week(s) not started'), String(row[0].error_message));
+      assert(String(row[0].error_message).includes('run time budget'), String(row[0].error_message));
+    }
+    // The next firing, at a normal pace, finishes the rest (both edges complete per participant).
+    await fire(db, 'snapshot-week-start');
+    await fire(db, 'snapshot-week-end');
+    await fire(db, 'snapshot-week-end');
+    assertEquals(await coverage(db), { 'Budget A:U2': [1, 1, 1], 'Budget B:U2': [1, 1, 1] });
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '4: re-price under the budget converges: run 1 repairs one league and NAMES the other (left_for_budget, written nothing); run 2 on that list repairs it' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedBudgetLeagues(db);
+    await fire(db, 'snapshot-week-start');
+    await fire(db, 'snapshot-week-start');
+    assertEquals((await db.query<Row>(`select count(*)::int as n from week_snapshots where week_start_price = 101`)).rows[0].n, 2 * (THIN_PER_LEAGUE + 1));
+    // The prices go wrong (the case re-price exists for); re-price runs while the week is live.
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const midWeek = MON + 2 * DAY + 12 * 3_600_000; // Wednesday of W, 12:00Z
+    const body = (ids?: string[]) => JSON.stringify({ mode: 'reprice_week_start', session_date: d(0), dry_run: false, ...(ids ? { league_ids: ids } : {}) });
+    const r1 = await withClock(() => midWeek, () => fire(db, 'snapshot-week-start', { body: body() }));
+    const left = r1.body.left_for_budget as string[];
+    assertEquals(left.length, 1, JSON.stringify(r1.body.league_weeks));
+    const done = left[0] === LEAGUE_A ? LEAGUE_B : LEAGUE_A;
+    const at101 = async (id: string) => Number((await db.query<Row>(`select count(*)::int as n from week_snapshots where league_id = $1 and week_start_price = 101`, [id])).rows[0].n);
+    assertEquals([await at101(done), await at101(left[0])], [THIN_PER_LEAGUE + 1, 0], 'one league repaired, the other untouched');
+    assertEquals((r1.body.league_weeks as Row[]).filter((x) => x.league_id === left[0]).map((x) => x.status), ['edge_budget'], 'named once, and not planned');
+    assertEquals([(r1.body.totals as Row).reprice, (r1.body.totals as Row).no_bar], [THIN_PER_LEAGUE + 1, 0], 'nothing planned for the league left over');
+    const r2 = await withClock(() => midWeek, () => fire(db, 'snapshot-week-start', { body: body(left) }));
+    assertEquals(r2.body.left_for_budget, []);
+    assertEquals([await at101(done), await at101(left[0])], [THIN_PER_LEAGUE + 1, THIN_PER_LEAGUE + 1], 'converged');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: '5: a batch that distrusts its reply falls to single reads and SAYS so: the success status names it and the body counts it' }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'extended', holderU1: true, holderU2: true });
+    batchReversed = true;
+    let ws: { body: Row; errors: string[] };
+    try {
+      ws = await fire(db, 'snapshot-week-start');
+    } finally {
+      batchReversed = false;
+    }
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'priced by single reads');
+    assertEquals(paths().sort(), ['/v2/stocks/bars', '/v2/stocks/{symbol}/bars']);
+    assertEquals((ws.body.edgeReadBudget as Row).distrustedBatches, 1);
+    const row = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+    assertEquals(row.status, 'success');
+    assert(String(row.error_message).includes('edge batch read distrusted 1 time(s)'), String(row.error_message));
+  } finally {
+    await db.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A week start that is only WAITING (price spec section 7, 2026-12-21; rubric J2/J5). Off
+// `regular`, a stock with no trade yet holds back only ITSELF (second ruling of 2026-12-21: each
+// stock's starting price is written when it arrives), and waiting is not failing. The clock below is the edge read's (edgeRunClock); the week is W, so its open is
+// Sunday 21:00 ET and its deadline is Monday's regular 9:30 ET open + 10 minutes.
+// ---------------------------------------------------------------------------
+const MIN = 60_000;
+const W_OPEN = () => Date.parse(extendedCut(d(0), d(4))[0]);
+const W_REG_OPEN = () => Date.parse(et(d(0), '09:30'));
+const W_DEADLINE = () => W_REG_OPEN() + 10 * MIN;
+const SUNDAY_NIGHT = () => W_OPEN() + 25 * MIN; // the window firing: the first readable run
+/** U1 holds AAA and U2 holds BBB (seed), plus `extra` per user, all drafted before the open. */
+async function seedWaiting(db: PGlite, extra: Record<string, string[]>) {
+  await seed(db, { schedule: 'extended', holderU1: true, holderU2: true });
+  await db.exec(`set session_replication_role = replica`);
+  for (const [uid, syms] of Object.entries(extra)) {
+    for (const [i, sym] of syms.entries()) {
+      await db.query(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number, created_at)
+                      values ($1, $2, $3, 100, 3, 700 + $4::int, 700 + $4::int, $5)`, [LEAGUE, uid, sym, i + (uid === U1 ? 0 : 50), at(-1, 14)]);
+    }
+  }
+  await db.exec(`set session_replication_role = origin`);
+}
+async function statusRow(db: PGlite): Promise<Row> {
+  const r = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows;
+  assertEquals(r.length, 1, 'one status row for the day');
+  return r[0];
+}
+async function fireAt(db: PGlite, ms: number, opts: { attempt?: number; body?: string } = {}) {
+  return await withClock(() => ms, () => fire(db, 'snapshot-week-start', opts));
+}
+const leagueResults = (body: Row) => (body.results as Row[]).filter((r) => r.leagueId === LEAGUE);
+
+Deno.test({ ...OPTS, name: 'waiting 1: Sunday night, one stock with no trade yet holds back ONLY ITSELF (its manager\'s other stock is written); the run is a finished success (200, no retry) that names what waits and until when; a later run writes ONLY that stock at its FIRST trade, never rebuilding a written row' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN; // NTX first trades at 9:31 ET
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] });
+    const r1 = await fireAt(db, SUNDAY_NIGHT());
+    assertEquals(r1.status, 200, 'waiting is never a server error (J5)');
+    assertEquals(r1.rpcs, [], 'waiting schedules no retry');
+    assertEquals(r1.errors, [], 'nothing failed');
+    // Per stock: U1's AAA and U2's BBB are written; U2's NTX has NO row (no NULL, no stand-in price).
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    const row1 = await statusRow(db);
+    assertEquals(row1.status, 'success', 'a finished run: never retrying (no retry is scheduled), never failed');
+    const msg1 = String(row1.error_message);
+    assert(msg1.startsWith('work=2 waiting for a first trade'), msg1);
+    assert(msg1.includes('1 manager(s) in 1 league-week(s)'), msg1);
+    assert(msg1.includes(`until ${new Date(W_DEADLINE()).toISOString()}`), msg1);
+    assertEquals(r1.body.waiting, { managers: 1, leagueWeeks: 1, until: new Date(W_DEADLINE()).toISOString(), readWholeFrom: new Date(W_DEADLINE() + 20 * MIN).toISOString() });
+    // The league-week is never reported complete while a stock is unwritten (the "baseline complete" point).
+    assertEquals(leagueResults(r1.body).map((r) => [r.snapshots, r.incomplete, r.waiting, r.heldUsers, r.missingSymbols]), [[2, true, true, 1, ['NTX']]]);
+
+    // Both written rows are moved off the edge price, as if written at another moment: a rebuild would show.
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    // Monday, after NTX's first trade and before the deadline is read whole: ONLY NTX is written, at its
+    // FIRST trade (55), not the later bar near the run's time (66); neither written stock is read or rebuilt.
+    const r2 = await fireAt(db, W_REG_OPEN() + 26 * MIN);
+    assertEquals([r2.status, r2.rpcs, r2.errors], [200, [], []]);
+    assertEquals(await prices(db), [[U1, 'AAA', 77, null], [U2, 'BBB', 77, null], [U2, 'NTX', 55, null]]);
+    const readSymbols = alpacaCalls.map((u) => new URL(u).searchParams.get('symbols') ?? new URL(u).pathname);
+    assert(!readSymbols.some((x) => /AAA|BBB/.test(x)), `a written stock is not read again: ${readSymbols.join(' | ')}`);
+    assert(!alpacaCalls.some((u) => /latest/.test(u)), 'never a latest price');
+    // work>0 then heal: the heal's success (work=1) replaces the waiting run's success (work=2).
+    const row2 = await statusRow(db);
+    assertEquals(row2.status, 'success');
+    assert(String(row2.error_message).startsWith('work=1 not yet due'), String(row2.error_message));
+    assertEquals(leagueResults(r2.body).map((r) => [r.snapshots, r.incomplete ?? false]), [[1, false]]);
+    // Complete: a further firing writes nothing and reads nothing.
+    const r3 = await fireAt(db, W_REG_OPEN() + 31 * MIN);
+    assertEquals([r3.status, r3.errors, alpacaCalls], [200, [], []]);
+    assertEquals(leagueResults(r3.body).map((r) => r.skipped), ['already_complete']);
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 2: every stock waits, so nothing is written (work=0): still a finished success, no retry, no 5xx, on EVERY attempt; the heal after the deadline writes them (work=0 then heal)' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U1]: ['NTA'], [U2]: ['NTB'] });
+    await db.query(`delete from drafts where symbol in ('AAA', 'BBB')`); // only the waiting stocks are held
+    for (const attempt of [1, 3]) {
+      const r = await fireAt(db, SUNDAY_NIGHT(), { attempt });
+      assertEquals([r.status, r.rpcs, r.errors], [200, [], []], `attempt ${attempt}`);
+      assertEquals(await prices(db), []);
+      const row = await statusRow(db);
+      assertEquals(row.status, 'success', `attempt ${attempt}: not failed, not retrying`);
+      assert(String(row.error_message).startsWith('work=0 waiting for a first trade') && String(row.error_message).includes('2 manager(s) in 1 league-week(s)'), String(row.error_message));
+    }
+    // After the deadline is read whole: nothing waits any more; both stocks are written at the first trade.
+    const r = await fireAt(db, W_DEADLINE() + 25 * MIN);
+    assertEquals([r.status, r.rpcs, r.errors], [200, [], []]);
+    assertEquals(await prices(db), [[U1, 'NTA', 55, null], [U2, 'NTB', 55, null]]);
+    const row = await statusRow(db);
+    assertEquals(row.status, 'success');
+    assert(String(row.error_message).startsWith('work=2 not yet due'), String(row.error_message));
+    assertEquals(r.body.waiting, undefined);
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 2b: a manager whose stocks are partly in waits only for the rest, on every attempt; a later attempt before the first trade writes nothing and rewrites nothing' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U1]: ['NTA'], [U2]: ['NTB'] });
+    const r1 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 1 });
+    assertEquals([r1.status, r1.rpcs, r1.errors], [200, [], []]);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    assert(String((await statusRow(db)).error_message).startsWith('work=2 waiting for a first trade'));
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const r3 = await fireAt(db, SUNDAY_NIGHT() + 5 * MIN, { attempt: 3 });
+    assertEquals([r3.status, r3.rpcs, r3.errors], [200, [], []], 'the last attempt still only waits');
+    assertEquals(await prices(db), [[U1, 'AAA', 77, null], [U2, 'BBB', 77, null]], 'nothing rewritten');
+    assertEquals(leagueResults(r3.body).map((r) => [r.snapshots, r.waiting, r.missingSymbols]), [[0, true, ['NTA', 'NTB']]]);
+    // The same-day rule: the work=0 waiting success does not replace the work=2 one.
+    const row = await statusRow(db);
+    assertEquals(row.status, 'success');
+    assert(String(row.error_message).startsWith('work=2 waiting for a first trade'), String(row.error_message));
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 3: after the deadline nothing waits: a stock that never traded falls to its previous close and its manager is written' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] }); // never trades
+    const r = await fireAt(db, W_DEADLINE() + 25 * MIN);
+    assertEquals([r.status, r.rpcs, r.errors], [200, [], []]);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null], [U2, 'NTX', 110, null]]);
+    assertEquals((await statusRow(db)).status, 'success');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 4: a FAILED read is not waiting: the run retries (retrying), then ends failed with a 500 on the last attempt, as today; the stocks whose prices are in are still written' }, async () => {
+  const db = await freshDb();
+  try {
+    await seedWaiting(db, { [U2]: ['BADBX'] });
+    const r1 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 1 });
+    assertEquals(r1.status, 200);
+    assertEquals(r1.rpcs.length, 1, "a retry is scheduled");
+    assertEquals((await statusRow(db)).status, 'retrying');
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'every priced stock is written; only the failed read (BADBX) has no row');
+    assert(r1.errors.some((e) => e.includes('BADBX:edge_fetch_failed')), r1.errors.join(' | '));
+    assertEquals(r1.body.waiting, undefined, 'a failed read is never counted as waiting');
+    const r3 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 3 });
+    assertEquals(r3.status, 500);
+    assertEquals(r3.rpcs, []);
+    assertEquals((await statusRow(db)).status, 'failed');
+  } finally {
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 5: a manager who waits AND a manager with a failed read: the failure wins (retry, then failed), and the message still names what waits' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U1]: ['NTA'], [U2]: ['BADBX'] });
+    const r1 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 1 });
+    assertEquals([r1.status, r1.rpcs.length], [200, 1]);
+    const row = await statusRow(db);
+    assertEquals(row.status, 'retrying');
+    assert(String(row.error_message).includes('waiting for a first trade'), String(row.error_message));
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'the priced stocks are written; NTA and BADBX are not');
+    // One manager with BOTH a waiting and a failed stock is failing, not waiting.
+    await db.query(`delete from drafts where symbol = 'NTA'`);
+    await seedWaitingExtra(db, U2, ['NTB']);
+    const r3 = await fireAt(db, SUNDAY_NIGHT(), { attempt: 3 });
+    assertEquals([r3.status, (await statusRow(db)).status], [500, 'failed']);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+async function seedWaitingExtra(db: PGlite, uid: string, syms: string[]) {
+  await db.exec(`set session_replication_role = replica`);
+  for (const [i, sym] of syms.entries()) {
+    await db.query(`insert into drafts (league_id, user_id, symbol, entry_price, quantity, round, pick_number, created_at)
+                    values ($1, $2, $3, 100, 3, 800 + $4::int, 800 + $4::int, $5)`, [LEAGUE, uid, sym, i, at(-1, 14)]);
+  }
+  await db.exec(`set session_replication_role = origin`);
+}
+
+Deno.test({ ...OPTS, name: 'waiting 6 (re-price): re-price never writes a row, so a waiting stock stays unwritten and only the written rows are repaired' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] });
+    await fireAt(db, SUNDAY_NIGHT());
+    await db.query(`update week_snapshots set week_start_price = 77`);
+    const body = JSON.stringify({ mode: 'reprice_week_start', session_date: d(0), dry_run: false });
+    const r = await fireAt(db, SUNDAY_NIGHT() + 5 * MIN, { body });
+    assertEquals(r.status, 200);
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'both written rows repaired at the edge; no row created for the waiting NTX');
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+Deno.test({ ...OPTS, name: 'waiting 7 (week END): a week is never closed while a stock held at the open has no starting price; the refusal clears by itself once the heal writes it' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] });
+    await fireAt(db, SUNDAY_NIGHT());
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    // Past the close, the week end runs before any heal: U2 has a row, but not for every stock held at
+    // the open, so NOTHING is closed (not U1, not U2's BBB) and the run is incomplete.
+    const we1 = await fire(db, 'snapshot-week-end');
+    assert(we1.errors.some((e) => e.includes('1 position(s) held at the open have no baseline row')), we1.errors.join(' | '));
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]], 'no week_end_price written');
+    const res1 = (we1.body.results as Row[]).filter((r) => r.leagueId === LEAGUE);
+    assertEquals(res1.map((r) => [r.incomplete, r.baselineRefused]), [[true, 'refuse_no_baseline']]);
+    // The heal writes the missing start (NTX at its first trade); the next week end closes every row.
+    const ws = await fire(db, 'snapshot-week-start');
+    assertEquals(ws.errors, []);
+    const we2 = await fire(db, 'snapshot-week-end');
+    assertEquals(we2.errors, []);
+    const after = await prices(db);
+    assertEquals(after.map((r) => [r[0], r[1], r[2]]), [[U1, 'AAA', 101], [U2, 'BBB', 101], [U2, 'NTX', 55]]);
+    assert(after.every((r) => typeof r[3] === 'number' && (r[3] as number) > 0), JSON.stringify(after));
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// A manager with SOME start rows and one held stock with none heals with no person involved, under
+// either schedule, planted twice (the Planner's condition, spec section 7, 2026-12-21):
+//   (i)  before the week's close;
+//   (ii) after the other rows already carry their closing prices.
+// The missing start is read for the week's own open (from history) and written BESIDE the rows that
+// exist, which are never rewritten; the close then closes the new row; the scorer scores the whole
+// portfolio. Planted rows carry odd prices (91 / 97) so any rewrite would show.
+// ---------------------------------------------------------------------------
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: the week-start write is INSERT-ONLY: a row another firing wrote between this run's coverage read and its write keeps the first writer's price` }, async () => {
+    const db = await freshDb();
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      // An overlapping firing writes U1's AAA at 99 after this run read coverage (both missing) and before it writes.
+      const ws = await fire(db, 'snapshot-week-start', {
+        beforePost: {
+          table: 'week_snapshots',
+          run: (d) => d.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, entered_mid_week)
+                               values ($1, $2, 1, 'AAA', 10, 99, false)`, [LEAGUE, U1]),
+        },
+      });
+      assertEquals(ws.errors, []);
+      const open = schedule === 'regular' ? 100 : 101;
+      assertEquals(await prices(db), [[U1, 'AAA', 99, null], [U2, 'BBB', open, null]], 'the first price stands; the missing row is written');
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+Deno.test({ ...OPTS, name: 'waiting 7b (week END, review of #768): a stock held at the open still WAITING and bought again mid-week gets NO row from week-end (the close is refused whole); the heal writes its start row; the close then closes it and the score counts both lots' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] }); // U2 holds BBB (10) and NTX (3) at the open; NTX has no trade yet
+    await fireAt(db, SUNDAY_NIGHT());
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    // U2 buys 2 more NTX on Wednesday at 50: a mid-week buy of a symbol already held at the open.
+    await db.exec(`set session_replication_role = replica`);
+    await db.query(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+                    values ($1, $2, 'NTX', 'buy', 2, 50, 100, $3)`, [LEAGUE, U2, at(2, 16)]);
+    await db.exec(`set session_replication_role = origin`);
+    // Week-end: the per-(holder, symbol) baseline gate refuses the WHOLE close before any mid-week insert.
+    const we1 = await fire(db, 'snapshot-week-end');
+    assert(we1.errors.some((e) => e.includes('1 position(s) held at the open have no baseline row')), we1.errors.join(' | '));
+    assertEquals(await snapshots(db).then((r) => r.map((x) => [x.user_id, x.symbol, x.entered_mid_week, x.week_end_price])),
+      [[U1, 'AAA', false, null], [U2, 'BBB', false, null]], 'no NTX row of any kind, nothing closed');
+    // The heal writes NTX's START row (the open quantity, 3, at its first trade), not a mid-week row.
+    const ws = await fire(db, 'snapshot-week-start');
+    assertEquals(ws.errors, []);
+    const healed = (await snapshots(db)).find((x) => x.symbol === 'NTX')!;
+    assertEquals([healed.quantity, healed.week_start_price, healed.entered_mid_week, healed.week_end_price], [3, 55, false, null]);
+    // The close closes every row; the scorer scores the whole portfolio, the mid-week lot included.
+    const we2 = await fire(db, 'snapshot-week-end');
+    assertEquals(we2.errors, []);
+    const rows = await snapshots(db);
+    assert(rows.every((x) => typeof x.week_end_price === 'number'), JSON.stringify(rows));
+    assertEquals(rows.filter((x) => x.entered_mid_week), [], 'the mid-week buy of an open-held symbol adds no row');
+    const ps = await fire(db, 'process-week-results');
+    const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+    const end = (sym: string) => rows.find((x) => x.symbol === sym)!.week_end_price as number;
+    const g1 = 10 * (end('AAA') - 101);
+    const g2 = 10 * (end('BBB') - 101) + 3 * (end('NTX') - 55) + 2 * (end('NTX') - 50);
+    assertEquals([m.g1, m.g2], [Math.round(g1 * 100) / 100, Math.round(g2 * 100) / 100], JSON.stringify({ body: ps.body, rows }));
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
+for (const schedule of ['regular', 'extended'] as const) {
+  for (const closedFirst of [false, true]) {
+    const label = closedFirst ? '(ii) after the other rows are closed' : '(i) before the close';
+    Deno.test({ ...OPTS, name: `${schedule} heal ${label}: the missing start is written beside the rows, the week closes, the whole portfolio is scored` }, async () => {
+      const db = await freshDb();
+      try {
+        await seed(db, { schedule, holderU1: true, holderU2: true });
+        await seedWaitingExtra(db, U2, ['CCC']); // U2 held BBB (10) and CCC (3) at the open
+        const [open, close] = schedule === 'regular' ? regularCut(d(0), d(4)) : extendedCut(d(0), d(4));
+        await db.query(`update matchups set week_start = $2, week_end = $3 where league_id = $1`, [LEAGUE, open, close]);
+        await db.exec(`set session_replication_role = replica`);
+        const endPrice = closedFirst ? 97 : null;
+        await db.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, week_end_price, entered_mid_week)
+                        values ($1, $2, 1, 'AAA', 10, 91, $4, false), ($1, $3, 1, 'BBB', 10, 91, $4, false)`, [LEAGUE, U1, U2, endPrice]);
+        await db.exec(`set session_replication_role = origin`);
+
+        // Before the heal, the scorer refuses U2 (CCC held at the open, no start row): nothing scored.
+        const ps0 = await fire(db, 'process-week-results');
+        assertEquals((await db.query<Row>(`select team1_gain from matchups where league_id = $1`, [LEAGUE])).rows[0].team1_gain, null, JSON.stringify(ps0.body));
+        assertEquals((ps0.body.skipped as Row[]).map((x) => x.reason), ['unscoreable_participant_no_start_price'], JSON.stringify(ps0.body));
+
+        const ws = await fire(db, 'snapshot-week-start');
+        assertEquals(ws.errors, [], `week-start heals (${schedule}) ${label}`);
+        const startCCC = schedule === 'regular' ? 100 : 101; // the week's own open, read from history
+        assertEquals(await prices(db), [[U1, 'AAA', 91, endPrice], [U2, 'BBB', 91, endPrice], [U2, 'CCC', startCCC, null]], 'only CCC written; the rows that exist untouched');
+        const we = await fire(db, 'snapshot-week-end');
+        assertEquals(we.errors, []);
+        const rows = await prices(db);
+        assertEquals(rows.map((r) => [r[0], r[1], r[2]]), [[U1, 'AAA', 91], [U2, 'BBB', 91], [U2, 'CCC', startCCC]]);
+        if (closedFirst) assertEquals([rows[0][3], rows[1][3]], [97, 97], 'a closed row is never re-closed');
+        assert(rows.every((r) => typeof r[3] === 'number'), JSON.stringify(rows));
+
+        const ps = await fire(db, 'process-week-results');
+        const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+        const gain = (u: string) => rows.filter((r) => r[0] === u).reduce((n, r) => n + (r[1] === 'AAA' || r[1] === 'BBB' ? 10 : 3) * ((r[3] as number) - (r[2] as number)), 0);
+        assertEquals([m.g1, m.g2], [Math.round(gain(U1) * 100) / 100, Math.round(gain(U2) * 100) / 100], JSON.stringify(ps.body));
+      } finally {
+        await db.close();
+      }
+    });
+  }
+}
+
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: the re-baseline refusal still protects a partly CLOSED week (every open position has a row); with one position missing too, ONLY that row is written` }, async () => {
+    const db = await freshDb();
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      const [open, close] = schedule === 'regular' ? regularCut(d(0), d(4)) : extendedCut(d(0), d(4));
+      await db.query(`update matchups set week_start = $2, week_end = $3 where league_id = $1`, [LEAGUE, open, close]);
+      await db.exec(`set session_replication_role = replica`);
+      // AAA closed, BBB not yet closed: a partly closed week with every open position baselined.
+      await db.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, week_end_price, entered_mid_week)
+                      values ($1, $2, 1, 'AAA', 10, 91, 97, false), ($1, $3, 1, 'BBB', 10, 91, null, false)`, [LEAGUE, U1, U2]);
+      await db.exec(`set session_replication_role = origin`);
+      const ws1 = await fire(db, 'snapshot-week-start');
+      assert(ws1.errors.some((e) => e.includes('partly end-priced but not fully closed — refusing to re-baseline a closed week')), ws1.errors.join(' | '));
+      assertEquals((ws1.body.results as Row[]).filter((r) => r.leagueId === LEAGUE).map((r) => r.windowRefused), ['end_priced_incomplete']);
+      assertEquals(alpacaCalls, [], 'no price read');
+      assertEquals(await prices(db), [[U1, 'AAA', 91, 97], [U2, 'BBB', 91, null]]);
+      // Now U2 also held CCC at the open with no row: only CCC is written; BBB keeps its start and stays unclosed.
+      await seedWaitingExtra(db, U2, ['CCC']);
+      const ws2 = await fire(db, 'snapshot-week-start');
+      assertEquals(ws2.errors, []);
+      assertEquals(await prices(db), [[U1, 'AAA', 91, 97], [U2, 'BBB', 91, null], [U2, 'CCC', schedule === 'regular' ? 100 : 101, null]]);
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so the LEAGUE writes nothing for either manager, the run is incomplete and retries, then fails on the last attempt; body and status exactly as before the per-manager path existed" }, async () => {
+  const db = await freshDb();
+  try {
+    await seed(db, { schedule: 'regular', holderU1: true, holderU2: true });
+    await seedWaitingExtra(db, U2, ['NOPX']);
+    const expectedResults = [{ leagueId: LEAGUE, week: 1, users: 2, snapshots: 0, incomplete: true, missingSymbols: ['NOPX'] }];
+    const r1 = await fire(db, 'snapshot-week-start', { attempt: 1 });
+    assertEquals(r1.status, 200);
+    assertEquals(r1.rpcs.length, 1, 'the retry is scheduled');
+    assertEquals(await prices(db), [], 'U1 (AAA priced) is NOT written: under regular the hold is league-wide');
+    assertEquals(r1.body, {
+      message: 'Snapshot incomplete — retry scheduled', totalSnapshots: 0, results: expectedResults, retryScheduled: true, attempt: 1,
+    });
+    assert(r1.errors.some((e) => e.includes('no price for 1 symbol(s) [NOPX] — refusing partial snapshot, will retry.')), r1.errors.join(' | '));
+    const row1 = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+    assertEquals([row1.status, row1.error_message], ['retrying', 'Incomplete: missing prices or failed reads for some leagues']);
+    const r3 = await fire(db, 'snapshot-week-start', { attempt: 3 });
+    assertEquals(r3.status, 500);
+    assertEquals(r3.rpcs, []);
+    assertEquals(await prices(db), []);
+    assertEquals(r3.body, { message: 'Snapshot incomplete after max retries', totalSnapshots: 0, results: expectedResults, incomplete: true });
+    const row3 = (await db.query<Row>(`select status, error_message from cron_job_status where job_name = 'snapshot-week-start'`)).rows[0];
+    assertEquals([row3.status, row3.error_message], ['failed', 'Incomplete: league-weeks still refused or incomplete after this run; see results']);
   } finally {
     await db.close();
   }

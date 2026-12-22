@@ -9,6 +9,7 @@ import {
   planAdvance,
   isScoreableNow,
   findMissedAdvances,
+  roundToCents,
   standingsIncrements,
   type RecordIncrement,
   type PlayoffRound,
@@ -28,6 +29,8 @@ import {
   type LedgerState,
   type MatchupRefusalReason,
 } from './scoring-eligibility.ts';
+import { startCoverage, startGateRefuses } from './start-coverage.ts';
+import { readLeagueTrades, readWeekSnapshots } from './trades-read.ts';
 import {
   calculatePortfolio,
   calculateUserScore,
@@ -637,11 +640,10 @@ Deno.serve(async (req) => {
       }
 
       // Fetch week snapshots for this league/week (including week_end_price)
-      const { data: snapshotData, error: snapshotErr } = await supabase
-        .from('week_snapshots')
-        .select('user_id, symbol, quantity, week_start_price, week_end_price, entered_mid_week')
-        .eq('league_id', leagueId)
-        .eq('week_number', weekNumber);
+      // PAGED and count-checked (./trades-read.ts readWeekSnapshots): the per-stock start gate
+      // trusts this read, so a short or count-less one is an error and the batch is skipped as
+      // scoring_inputs_fetch_failed (pending, retried), never read as "these are all the rows".
+      const { data: snapshotData, error: snapshotErr } = await readWeekSnapshots(supabase, leagueId, weekNumber);
 
       // Build snapshots map by user
       const userSnapshots = new Map<string, WeekSnapshot[]>();
@@ -695,12 +697,10 @@ Deno.serve(async (req) => {
       // reach cash_only off the empty list.
       let midWeekTradesErr: unknown = null;
       if (weekStart && weekEnd) {
-        const { data: tradesDuringWeek, error } = await supabase
-          .from('trades')
-          .select('user_id, symbol, action, quantity, price, created_at')
-          .eq('league_id', leagueId)
-          .gte('created_at', weekStart)
-          .lte('created_at', weekEnd);
+        // PAGED (./trades-read.ts): this read feeds the scores themselves, so a short read would
+        // mis-score silently. A failed, short or count-less read is an error here, so the batch is
+        // skipped as scoring_inputs_fetch_failed (nothing written, pending, retried next run).
+        const { data: tradesDuringWeek, error } = await readLeagueTrades(supabase, leagueId, { from: weekStart, through: weekEnd });
 
         midWeekTradesErr = error;
         midWeekTradesData = tradesDuringWeek || [];
@@ -737,14 +737,11 @@ Deno.serve(async (req) => {
       // toward holdings; calculatePortfolio is still cumulative-from-entry at
       // current prices — not a weekly delta.) weekEnd is normally truthy inside the
       // loop; guard anyway so a null bound never corrupts the query.
-      let tradesQuery = supabase
-        .from('trades')
-        .select('user_id, symbol, action, quantity, price, created_at')
-        .eq('league_id', leagueId);
-      if (weekEnd) {
-        tradesQuery = tradesQuery.lte('created_at', weekEnd);
-      }
-      const { data: trades, error: tradesErr } = await tradesQuery;
+      // PAGED (./trades-read.ts): a league's ledger passes PostgREST's 1000-row cap in a
+      // long season, and one unpaged read returned an arbitrary subset. The ledger proof
+      // and the per-stock start gate both read this. A short or failed read is an error
+      // here, so the batch is skipped as scoring_inputs_fetch_failed (pending, retried).
+      const { data: trades, error: tradesErr } = await readLeagueTrades(supabase, leagueId, { through: weekEnd ?? null });
 
       // ---- The all-cash ledger proof (THE ALL-CASH RULE in ./scoring-eligibility.ts)
       // A snapshot-less user is not necessarily a broken snapshot: snapshot-week-start
@@ -908,6 +905,26 @@ Deno.serve(async (req) => {
         const midWeekTrades = userMidWeekTrades.get(userId) || [];
 
         const ledger = ledgerStates.get(userId);
+        // PER-STOCK START GATE (./start-coverage.ts): a manager WITH rows is scored only when
+        // every stock they held at the week's open has a starting-price row. Off `regular` a
+        // stock still waiting for its first trade has no row yet while the manager's other
+        // stocks do; scoring those rows would score part of the portfolio as the whole.
+        // Refused per participant and recoverable (the heal writes the row, the close follows,
+        // the next run scores). Snapshot-less managers go on to the existing paths unchanged.
+        if (snapshots.length > 0) {
+          const start = startCoverage(userId, drafts || [], trades || [], weekStart, snapshots);
+          if (startGateRefuses(true, start)) {
+            unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_START_PRICE);
+            console.error(
+              `UNSCOREABLE (start incomplete) user ${userId} in league ${leagueId} week ${weekNumber}: ` +
+              ('unknown' in start
+                ? `holdings at the open cannot be worked out (${start.unknown})`
+                : `no starting price for [${start.missingSymbols.join(', ')}] held at the open`) +
+              ` — refusing to score part of the portfolio. Matchup left pending; a week-start run writes the missing row.`
+            );
+            continue;
+          }
+        }
         // THIS USER's OWN rows, all priced — not "some row in the batch has a
         // price". See userWeekEndPricesComplete's doc: a batch-level flag here
         // let a genuine partial write from snapshot-week-end's non-atomic
@@ -1035,14 +1052,15 @@ Deno.serve(async (req) => {
         const isPlayoff = matchup.is_playoff === true;
 
         const team1Score = userScores.get(matchup.team1_user_id) ?? { dollarGain: 0, percentGain: 0, hasPositions: false };
-        const team1Gain = team1Score.dollarGain;
+        // In cents, as compared and as numeric(12,2) stores it (./playoff-progression.ts roundToCents).
+        const team1Gain = roundToCents(team1Score.dollarGain);
 
         // On a bye there is no opponent, so team2 keeps the zero default and
         // team2Gain stays 0 — identical to the previous `let` initialisation.
         const team2Score: UserScore = isByeWeek
           ? { dollarGain: 0, percentGain: 0, hasPositions: false }
           : (userScores.get(matchup.team2_user_id) ?? { dollarGain: 0, percentGain: 0, hasPositions: false });
-        const team2Gain = isByeWeek ? 0 : team2Score.dollarGain;
+        const team2Gain = isByeWeek ? 0 : roundToCents(team2Score.dollarGain);
 
         // Winner determination is decided in ./playoff-progression.ts — pure and
         // unit-tested. Both former defects are fixed there: a both-empty PLAYOFF

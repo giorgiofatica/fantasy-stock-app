@@ -138,6 +138,16 @@ export const MATCHUP_REFUSAL_REASON = {
    * 22:00Z/Saturday heal crons — re-reads hasWeekEndPrices as true).
    */
   UNSCOREABLE_PARTICIPANT_NO_CLOSE_PRICE: 'unscoreable_participant_no_close_price',
+  /**
+   * A participant HAS week_snapshots rows, but a stock they held at the week's OPEN
+   * has no starting-price row (./start-coverage.ts). Off `regular` each stock's row is
+   * written when its price arrives (snapshot-week-start/plan.ts buildStockRows), so a
+   * stock still waiting for its first trade leaves exactly this state. Scoring the rows
+   * that exist would score part of a portfolio as the whole (the mid-week purchases
+   * defect, CLAUDE.md). Self-heals: the next week-start run writes the missing row, the
+   * close follows, and the next process-week-results run scores the matchup.
+   */
+  UNSCOREABLE_PARTICIPANT_NO_START_PRICE: 'unscoreable_participant_no_start_price',
 } as const;
 export type MatchupRefusalReason =
   (typeof MATCHUP_REFUSAL_REASON)[keyof typeof MATCHUP_REFUSAL_REASON];
@@ -232,9 +242,12 @@ export function decideBatchScoring(i: BatchScoringInputs): BatchDecision {
   // A batch where EVERY participant is provably all-cash has no snapshots BECAUSE
   // nobody held anything — the batch is complete, not broken. A MIXED
   // snapshot-less batch (someone ledger-held) still falls through to the guards:
-  // snapshot-week-start writes league-atomically, so any held participant without
-  // a row means the whole league's write failed, and a backfill heals it (after
-  // which the per-user path scores the cash users as 'cash_only').
+  // snapshot-week-start writes league-atomically under `regular` (so a held
+  // participant without a row means the league's write failed) and per stock off it
+  // (so it can also mean every held stock is still waiting for a first trade); either
+  // way a later week-start run heals it, after which the per-user path scores the cash
+  // users as 'cash_only'. A participant with SOME rows is gated per stock in the
+  // handler (./start-coverage.ts), not here.
   if (!i.hasSnapshots && i.allParticipantsCashOnly === true) {
     return { action: 'proceed' };
   }
