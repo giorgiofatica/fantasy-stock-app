@@ -139,15 +139,25 @@ function pagedSnapshots(url: URL, all: any[]): Response {
   return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${total}` } });
 }
 
-interface Run { patches: Json[]; alpaca: URL[]; status: number; body: Json; statusWrites: Json[] }
+interface Run { standings: Json[]; patches: Json[]; alpaca: URL[]; status: number; body: Json; statusWrites: Json[] }
 
 /**
  * The fake database's one piece of state: the matchup's result, once a run writes it. A pending
  * matchup (team1_gain NULL) is served to the next run; a scored one is not (the handler's
  * `.is('team1_gain', null)`), so "recoverable" is tested as the real query would see it.
  */
-const db: { result: Json | null; withSnapshottedLeague: boolean; waiverFails: boolean } =
-  { result: null, withSnapshottedLeague: false, waiverFails: false };
+const db: {
+  result: Json | null; withSnapshottedLeague: boolean; waiverFails: boolean;
+  /** Fields of the pending matchup to override (a bye, an older week_end). */
+  matchup: Json;
+  drafts: Json[];
+  /** This league's week_snapshots rows (none, for every fallback test but the mixed one). */
+  snapshots: Json[];
+  /** The latest trade per symbol; a symbol absent here has no trade at all. */
+  latest: Record<string, number>;
+  /** Every price request answers 500. */
+  alpacaDown: boolean;
+} = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
 const LEAGUE2 = '33333333-3333-3333-3333-333333333333';
@@ -169,6 +179,7 @@ const SNAPSHOTS2 = [
 
 async function run(schedule: Schedule): Promise<Run> {
   const statusWrites: Json[] = [];
+  const standings: Json[] = [];
   const patches: Json[] = [];
   const alpaca: URL[] = [];
   const cal = schedule === 'unreadable' ? null : calendar(schedule);
@@ -183,10 +194,11 @@ async function run(schedule: Schedule): Promise<Run> {
 
     if (url.hostname !== 'stub.supabase.test') {
       alpaca.push(url);
+      if (db.alpacaDown) return ok({ message: 'internal error' }, 500);
       if (url.pathname.endsWith('/stocks/trades/latest')) {
         const t = new Date(Date.now() - 30 * 60_000).toISOString();
         const syms = (url.searchParams.get('symbols') ?? '').split(',').filter(Boolean);
-        return ok({ trades: Object.fromEntries(syms.map((s) => [s, { p: LATEST[s as keyof typeof LATEST], t }])) });
+        return ok({ trades: Object.fromEntries(syms.filter((s) => s in db.latest).map((s) => [s, { p: db.latest[s], t }])) });
       }
       return ok({});
     }
@@ -197,11 +209,18 @@ async function run(schedule: Schedule): Promise<Run> {
       return ok([]);
     }
     if (p === '/rest/v1/matchups' && method === 'GET' && (url.searchParams.get('select') ?? '').includes('leagues!inner')) {
-      return ok([...(db.result ? [] : [matchupRow()]), ...(db.withSnapshottedLeague ? [snapshottedRow()] : [])]);
+      return ok([...(db.result ? [] : [{ ...matchupRow(), ...db.matchup }]), ...(db.withSnapshottedLeague ? [snapshottedRow()] : [])]);
     }
     const inLeague2 = url.searchParams.get('league_id') === `eq.${LEAGUE2}`;
-    if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : []);
-    if (p === '/rest/v1/drafts') return ok(inLeague2 ? [] : DRAFTS);
+    if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : db.snapshots);
+    if (p === '/rest/v1/drafts') return ok(inLeague2 ? [] : db.drafts);
+    if (p === '/rest/v1/league_standings' && method !== 'GET') {
+      standings.push(body);
+      return new Response(null, { status: 201 });
+    }
+    if (p === '/rest/v1/league_standings' && accept.includes('vnd.pgrst.object')) {
+      return ok({ code: 'PGRST116', message: 'no rows' }, 406);
+    }
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) return ok({ current_week: 99, season_status: 'active' });
     if (p === '/rest/v1/cron_job_status' && (method === 'POST' || method === 'PATCH')) {
       statusWrites.push(Array.isArray(body) ? body[0] : body);
@@ -232,7 +251,7 @@ async function run(schedule: Schedule): Promise<Run> {
     const res = await h(new Request('http://localhost/fn', {
       method: 'POST', headers: { apikey: CRON_KEY, 'content-type': 'application/json' }, body: '{}',
     }));
-    return { patches, alpaca, status: res.status, body: await res.json(), statusWrites };
+    return { standings, patches, alpaca, status: res.status, body: await res.json(), statusWrites };
   } finally {
     Object.assign(console, o);
     globalThis.fetch = original;
@@ -383,6 +402,95 @@ Deno.test('SCOPE: with the schedule unread, ONLY the snapshot-less fallback is r
     assert(String(lastStatus(r)?.error_message).startsWith('processed 1 matchups'), String(lastStatus(r)?.error_message));
   } finally {
     db.withSnapshottedLeague = false;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// An UNPRICED holding is never scored at its cost (PRODUCT_RULES: "A missing number never shows as
+// zero"). The price request can fail, be skipped (no keys), or answer 0; the matchup is refused.
+// ---------------------------------------------------------------------------
+const REASON = 'unscoreable_participant_no_current_price';
+const resetDb = () => Object.assign(db, { result: null, matchup: {}, drafts: DRAFTS, snapshots: [], latest: LATEST, alpacaDown: false });
+/** Refused: no result, no standings, the matchup pending, and the entry names every unpriced stock. */
+function assertRefused(r: Run, symbols: string[]) {
+  assertEquals([resultPatches(r), r.standings], [[], []], 'a result or standings row was written from a missing price');
+  assertEquals(db.result, null);
+  assertEquals(r.body.processed, 0);
+  assertEquals(r.body.skipped, [{ league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: REASON, unpriced_symbols: symbols }]);
+  assert(String(lastStatus(r)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(r)?.error_message));
+}
+
+const UNPRICED_CASES: Array<[string, () => void, string[]]> = [
+  ['every price request FAILED', () => { db.alpacaDown = true; }, ['AAA', 'BBB']],
+  ['NO ALPACA KEYS (the fetch is skipped)', () => { Deno.env.delete('ALPACA_API_KEY'); }, ['AAA', 'BBB']],
+  ['one stock has no price, the other side is priced', () => { db.latest = { BBB: 105 }; }, ['AAA']],
+  ['one stock answers a price of 0', () => { db.latest = { AAA: 0, BBB: 105 }; }, ['AAA']],
+  ['one of a manager\'s TWO stocks is unpriced', () => {
+    db.drafts = [...DRAFTS, { user_id: A, symbol: 'ZZZ', entry_price: 50, quantity: 4 }];
+  }, ['ZZZ']],
+  ['a BYE whose manager holds an unpriced stock', () => { db.matchup = { team2_user_id: null }; db.latest = { BBB: 105 }; }, ['AAA']],
+];
+for (const [name, setup, symbols] of UNPRICED_CASES) {
+  Deno.test(`UNPRICED under \`regular\`: ${name}: refused, nothing written; the next run with prices scores it once`, async () => {
+    resetDb();
+    try {
+      setup();
+      const first = await run('regular');
+      assertRefused(first, symbols);
+      // Prices come back.
+      Deno.env.set('ALPACA_API_KEY', FAKE_ENV.ALPACA_API_KEY);
+      Object.assign(db, { alpacaDown: false, latest: { ...LATEST, ZZZ: 60 } });
+      const second = await run('regular');
+      const zzz = db.drafts.length > 2 ? 40 : 0;
+      const bye = 'team2_user_id' in db.matchup;
+      assertEquals(resultPatches(second).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[200 + zzz, bye ? null : 50]]);
+      assertEquals(second.standings.map((x) => [x.user_id, x.points_for]), bye ? [[A, 200]] : [[A, 200 + zzz], [B, 50]]);
+      assertEquals([second.body.processed, second.body.skipped], [1, []]);
+    } finally {
+      Deno.env.set('ALPACA_API_KEY', FAKE_ENV.ALPACA_API_KEY);
+      resetDb();
+    }
+  });
+}
+
+Deno.test('UNPRICED in a PARTLY snapshotted week 1: the snapshot-less manager\'s stock is never asked for, so they are refused, not scored $0', async () => {
+  resetDb();
+  try {
+    db.snapshots = [{ user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false }];
+    assertRefused(await run('regular'), ['BBB']);
+    // week-start and week-end heal B's row: scored from both baselines.
+    db.snapshots = [...db.snapshots, { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false }];
+    assertEquals(resultPatches(await run('regular')).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+  } finally {
+    resetDb();
+  }
+});
+
+Deno.test('72 HOURS: a refused week 1 past the stale limit is refused as stale_no_snapshots (still pending), and scores once its snapshot rows exist', async () => {
+  resetDb();
+  try {
+    db.matchup = { week_end: new Date(Date.now() - 73 * HOUR).toISOString() };
+    const stale = await run('regular'); // prices are back, but a latest price is too old to stand for the close
+    assertEquals([resultPatches(stale), stale.standings, stale.body.skipped[0].reason], [[], [], 'stale_no_snapshots']);
+    db.snapshots = [
+      { user_id: A, symbol: 'AAA', quantity: 10, week_start_price: 100, week_end_price: 110, entered_mid_week: false },
+      { user_id: B, symbol: 'BBB', quantity: 10, week_start_price: 100, week_end_price: 105, entered_mid_week: false },
+    ];
+    assertEquals(resultPatches(await run('regular')).map((x) => [x.body.team1_gain, x.body.team2_gain]), [[100, 50]]);
+  } finally {
+    resetDb();
+  }
+});
+
+Deno.test('UNCHANGED: an empty portfolio still auto-loses and is never "unpriced"', async () => {
+  resetDb();
+  try {
+    db.drafts = [DRAFTS[0]]; // B never drafted
+    const r = await run('regular');
+    assertEquals(resultPatches(r).map((x) => [x.body.winner_user_id, x.body.team1_gain, x.body.team2_gain, x.body.outcome_reason]),
+      [[A, 200, 0, 'team2_empty_auto_loss']]);
+  } finally {
+    resetDb();
   }
 });
 

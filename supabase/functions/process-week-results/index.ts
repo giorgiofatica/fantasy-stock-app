@@ -900,6 +900,8 @@ Deno.serve(async (req) => {
       // could not be read), so their matchup's skipped[] entry can say which schedule
       // refused it: the reason code stays UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT.
       const scheduleRefusedUsers = new Set<string>();
+      // Fallback managers refused for an unpriced holding -> the stocks, for skipped[].
+      const unpricedByUser = new Map<string, string[]>();
       for (const userId of userIds) {
         const snapshots = userSnapshots.get(userId) || [];
         const midWeekTrades = userMidWeekTrades.get(userId) || [];
@@ -998,6 +1000,17 @@ Deno.serve(async (req) => {
           // draft entry ~= week-1 start price, so cumulative-from-entry is an
           // acceptable proxy.
           const portfolio = calculatePortfolio(userId, drafts || [], trades || [], prices);
+          // Every stock held must have a price; one without is refused, never scored at cost.
+          if (portfolio.unpriced.length > 0) {
+            unscoreableUsers.set(userId, MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_CURRENT_PRICE);
+            unpricedByUser.set(userId, portfolio.unpriced);
+            console.error(
+              `UNSCOREABLE (no price) user ${userId} in league ${leagueId} week ${weekNumber}: ` +
+              `no week_snapshot, and no latest price for [${portfolio.unpriced.join(', ')}] — refusing to ` +
+              `score an unpriced holding at its cost. Matchup left pending; the next run with prices scores it.`
+            );
+            continue;
+          }
           userScores.set(userId, {
             dollarGain: portfolio.gain,
             percentGain: portfolio.totalCost > 0 ? (portfolio.gain / portfolio.totalCost) * 100 : 0,
@@ -1036,11 +1049,14 @@ Deno.serve(async (req) => {
           const byScheduleGuard = matchupDecision.reason === MATCHUP_REFUSAL_REASON.UNSCOREABLE_PARTICIPANT_NO_SNAPSHOT &&
             (scheduleRefusedUsers.has(matchup.team1_user_id as string) ||
               (matchup.team2_user_id != null && scheduleRefusedUsers.has(matchup.team2_user_id as string)));
+          const unpricedSymbols = [...new Set([matchup.team1_user_id, matchup.team2_user_id]
+            .flatMap((id) => unpricedByUser.get(id as string) ?? []))].sort();
           skipped.push({
             league_id: leagueId,
             week_number: matchup.week_number,
             matchup_id: matchup.id,
             reason: matchupDecision.reason,
+            ...(unpricedSymbols.length > 0 ? { unpriced_symbols: unpricedSymbols } : {}),
             ...(byScheduleGuard ? (scheduleInForce === null ? { schedule_read: 'failed' } : { schedule: scheduleInForce }) : {}),
           });
           continue; // no matchup write, no standings increment
