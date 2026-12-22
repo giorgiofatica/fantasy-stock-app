@@ -590,6 +590,25 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
       before `price_ready`.
     One question waits for the next copy summary: whether a waiting stock should carry
     any words at all, and which.
+  - **Week 1 with no saved starting prices, under `regular`** (2026-12-22; found and
+    fixed by the Orchestrator on `fix/fallback-unpriced-refuses` `f9602098`, its account;
+    the Planner read neither the fix nor its tests). The week-1 fallback valued a stock
+    with no price at its cost, a gain of $0.00, and posted that as a final result with
+    standings. It now refuses that manager's matchup, which stays pending and is tried
+    again (reason `unscoreable_participant_no_current_price`). Already ruled: "A
+    missing number never shows as zero", and a posted week includes every stock.
+    - **A week 1 saved for some managers and not others is not scored on two bases**
+      (the Planner's reading, confirming the Orchestrator's). A manager with no saved
+      rows is refused even when a latest price could be had, and waits for the
+      week-start heal and the next scoring run, about a week. Scoring them the same
+      night from a latest price while the other side is scored from saved start and
+      close prices would decide one matchup on two different measures. The wait is
+      rare and both sides get the same measure.
+    - **Known, not closed here:** a stock that never gets another price keeps its
+      matchup pending until a person acts. A stock whose company is bought out is
+      ruled (2026-11-24: the holding is sold at its last real price) and not built;
+      its plan is the Planner's to write. A stock that stops trading for another
+      reason, or is halted for a long time, has no ruling.
   - **Not settled here.** How many stocks wait on a real Sunday night is
     unmeasured: the night's bars are read from `sip` by default
     (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
