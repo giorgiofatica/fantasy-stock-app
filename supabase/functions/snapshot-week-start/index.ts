@@ -838,6 +838,12 @@ Deno.serve(async (req) => {
       // is closed. Skip ONLY when the close is complete for every participant (the
       // same gate week-end uses). A partly-closed week is refused loudly: a
       // baseline can never be re-taken after a close.
+      // EXCEPT a position held at the open with NO row at all (a starting price that was
+      // never written: a stock still waiting when the rest closed, or an old fault). Writing
+      // that one row is not a re-baseline: no existing row is touched (the heal below writes
+      // only positions with no row, selectMissingPositions), and the week's own open is read
+      // from history. Without this, week-end refuses to close (its per-position baseline
+      // gate) and the scorer refuses the manager, and nothing ever moves: a permanent refusal.
       if (existingSnapshots.some((r: any) => r.week_end_price != null)) {
         if (classifyCloseCoverage(userHoldings, existingSnapshots) === 'complete') {
           console.log(`League ${leagueId} week ${currentWeek}: already fully closed, skipping week-start snapshot`);
@@ -845,10 +851,19 @@ Deno.serve(async (req) => {
           results.push({ leagueId, week: currentWeek, users: userIds.size, snapshots: coveredUserIds.size, skipped: 'already_end_priced' });
           continue;
         }
-        anyIncomplete = true;
-        console.error(`ABORT league ${leagueId} week ${currentWeek}: partly end-priced but not fully closed — refusing to re-baseline a closed week, will retry the close.`);
-        results.push({ leagueId, week: currentWeek, incomplete: true, windowRefused: 'end_priced_incomplete' });
-        continue;
+        const missingStarts = selectMissingPositions(userHoldings, existingSnapshots);
+        if (missingStarts.size > 0) {
+          const n = [...missingStarts.values()].reduce((k, hs) => k + hs.length, 0);
+          console.warn(
+            `League ${leagueId} week ${currentWeek}: partly end-priced, and ${n} position(s) held at the open have NO row — ` +
+            `writing only those starting prices beside the existing rows (never re-baselining a row that exists).`,
+          );
+        } else {
+          anyIncomplete = true;
+          console.error(`ABORT league ${leagueId} week ${currentWeek}: partly end-priced but not fully closed — refusing to re-baseline a closed week, will retry the close.`);
+          results.push({ leagueId, week: currentWeek, incomplete: true, windowRefused: 'end_priced_incomplete' });
+          continue;
+        }
       }
 
       const coverage = classifyPositionCoverage(userHoldings, existingSnapshots);

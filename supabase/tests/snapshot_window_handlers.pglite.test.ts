@@ -267,6 +267,32 @@ class Rest {
     }
 
     const table = `public.${ident(path)}`;
+    // One embedded resource, `<rel>!inner(<cols>)` (process-week-results' pending-matchups read:
+    // `leagues!inner(...)` filtered by `leagues.league_type`): the related row as a JSON object,
+    // and only rows that have one passing the relation's filters.
+    const embedded = method === 'GET' ? /(\w+)!inner\(([^)]*)\)/.exec(url.searchParams.get('select') ?? '') : null;
+    if (embedded) {
+      const [whole, rel, relCols] = embedded;
+      const fk = ({ leagues: 'league_id' } as Record<string, string>)[rel];
+      if (!fk) throw new Error(`fake PostgREST: unsupported embed ${rel}`);
+      const baseUrl = new URL(url.href);
+      const relUrl = new URL('http://embed.local/');
+      for (const [k, v] of [...url.searchParams]) {
+        if (k.startsWith(`${rel}.`)) { baseUrl.searchParams.delete(k); relUrl.searchParams.append(k.slice(rel.length + 1), v); }
+      }
+      const params: unknown[] = [];
+      const relWhere = whereOf(relUrl, params).replace(/^ where /, ' and ');
+      const where = whereOf(baseUrl, params);
+      const baseSel = (url.searchParams.get('select') ?? '').replace(whole, '').split(',').map((c) => c.trim()).filter(Boolean)
+        .map((c) => (c === '*' ? `${table}.*` : `${table}.${ident(c)}`)).join(', ');
+      const relSel = relCols.split(',').map((c) => ident(c)).join(', ');
+      const relFrom = `from public.${ident(rel)} r where r.id = ${table}.${ident(fk)}${relWhere}`;
+      const rows = await this.rows(
+        `select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from (select ${baseSel},
+           (select to_jsonb(y) from (select ${relSel} ${relFrom}) y) as ${ident(rel)}
+           from ${table}${where}${where ? ' and' : ' where'} exists (select 1 ${relFrom})${orderOf(url)}) x`, params);
+      return this.reply(rows, headers, 200, null);
+    }
     if (method === 'GET' || method === 'HEAD') {
       const params: unknown[] = [];
       const where = whereOf(url, params);
@@ -436,7 +462,7 @@ async function load(fn: string): Promise<Handler> {
 
 /** Run one handler firing against `db`; returns its JSON body and its console.error lines. */
 async function fire(
-  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end', opts: { failPatchOn?: string; attempt?: number; body?: string } = {},
+  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end' | 'process-week-results', opts: { failPatchOn?: string; attempt?: number; body?: string } = {},
 ): Promise<{ body: Row; errors: string[]; status: number; rpcs: string[] }> {
   const h = await load(fn);
   alpacaCalls = [];
@@ -1268,6 +1294,86 @@ Deno.test({ ...OPTS, name: 'waiting 7 (week END): a week is never closed while a
     await db.close();
   }
 });
+
+// ---------------------------------------------------------------------------
+// A manager with SOME start rows and one held stock with none heals with no person involved, under
+// either schedule, planted twice (the Planner's condition, spec section 7, 2026-12-21):
+//   (i)  before the week's close;
+//   (ii) after the other rows already carry their closing prices.
+// The missing start is read for the week's own open (from history) and written BESIDE the rows that
+// exist, which are never rewritten; the close then closes the new row; the scorer scores the whole
+// portfolio. Planted rows carry odd prices (91 / 97) so any rewrite would show.
+// ---------------------------------------------------------------------------
+for (const schedule of ['regular', 'extended'] as const) {
+  for (const closedFirst of [false, true]) {
+    const label = closedFirst ? '(ii) after the other rows are closed' : '(i) before the close';
+    Deno.test({ ...OPTS, name: `${schedule} heal ${label}: the missing start is written beside the rows, the week closes, the whole portfolio is scored` }, async () => {
+      const db = await freshDb();
+      try {
+        await seed(db, { schedule, holderU1: true, holderU2: true });
+        await seedWaitingExtra(db, U2, ['CCC']); // U2 held BBB (10) and CCC (3) at the open
+        const [open, close] = schedule === 'regular' ? regularCut(d(0), d(4)) : extendedCut(d(0), d(4));
+        await db.query(`update matchups set week_start = $2, week_end = $3 where league_id = $1`, [LEAGUE, open, close]);
+        await db.exec(`set session_replication_role = replica`);
+        const endPrice = closedFirst ? 97 : null;
+        await db.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, week_end_price, entered_mid_week)
+                        values ($1, $2, 1, 'AAA', 10, 91, $4, false), ($1, $3, 1, 'BBB', 10, 91, $4, false)`, [LEAGUE, U1, U2, endPrice]);
+        await db.exec(`set session_replication_role = origin`);
+
+        // Before the heal, the scorer refuses U2 (CCC held at the open, no start row): nothing scored.
+        const ps0 = await fire(db, 'process-week-results');
+        assertEquals((await db.query<Row>(`select team1_gain from matchups where league_id = $1`, [LEAGUE])).rows[0].team1_gain, null, JSON.stringify(ps0.body));
+        assertEquals((ps0.body.skipped as Row[]).map((x) => x.reason), ['unscoreable_participant_no_start_price'], JSON.stringify(ps0.body));
+
+        const ws = await fire(db, 'snapshot-week-start');
+        assertEquals(ws.errors, [], `week-start heals (${schedule}) ${label}`);
+        const startCCC = schedule === 'regular' ? 100 : 101; // the week's own open, read from history
+        assertEquals(await prices(db), [[U1, 'AAA', 91, endPrice], [U2, 'BBB', 91, endPrice], [U2, 'CCC', startCCC, null]], 'only CCC written; the rows that exist untouched');
+        const we = await fire(db, 'snapshot-week-end');
+        assertEquals(we.errors, []);
+        const rows = await prices(db);
+        assertEquals(rows.map((r) => [r[0], r[1], r[2]]), [[U1, 'AAA', 91], [U2, 'BBB', 91], [U2, 'CCC', startCCC]]);
+        if (closedFirst) assertEquals([rows[0][3], rows[1][3]], [97, 97], 'a closed row is never re-closed');
+        assert(rows.every((r) => typeof r[3] === 'number'), JSON.stringify(rows));
+
+        const ps = await fire(db, 'process-week-results');
+        const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+        const gain = (u: string) => rows.filter((r) => r[0] === u).reduce((n, r) => n + (r[1] === 'AAA' || r[1] === 'BBB' ? 10 : 3) * ((r[3] as number) - (r[2] as number)), 0);
+        assertEquals([m.g1, m.g2], [Math.round(gain(U1) * 100) / 100, Math.round(gain(U2) * 100) / 100], JSON.stringify(ps.body));
+      } finally {
+        await db.close();
+      }
+    });
+  }
+}
+
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: the re-baseline refusal still protects a partly CLOSED week (every open position has a row); with one position missing too, ONLY that row is written` }, async () => {
+    const db = await freshDb();
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      const [open, close] = schedule === 'regular' ? regularCut(d(0), d(4)) : extendedCut(d(0), d(4));
+      await db.query(`update matchups set week_start = $2, week_end = $3 where league_id = $1`, [LEAGUE, open, close]);
+      await db.exec(`set session_replication_role = replica`);
+      // AAA closed, BBB not yet closed: a partly closed week with every open position baselined.
+      await db.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, week_end_price, entered_mid_week)
+                      values ($1, $2, 1, 'AAA', 10, 91, 97, false), ($1, $3, 1, 'BBB', 10, 91, null, false)`, [LEAGUE, U1, U2]);
+      await db.exec(`set session_replication_role = origin`);
+      const ws1 = await fire(db, 'snapshot-week-start');
+      assert(ws1.errors.some((e) => e.includes('partly end-priced but not fully closed — refusing to re-baseline a closed week')), ws1.errors.join(' | '));
+      assertEquals((ws1.body.results as Row[]).filter((r) => r.leagueId === LEAGUE).map((r) => r.windowRefused), ['end_priced_incomplete']);
+      assertEquals(alpacaCalls, [], 'no price read');
+      assertEquals(await prices(db), [[U1, 'AAA', 91, 97], [U2, 'BBB', 91, null]]);
+      // Now U2 also held CCC at the open with no row: only CCC is written; BBB keeps its start and stays unclosed.
+      await seedWaitingExtra(db, U2, ['CCC']);
+      const ws2 = await fire(db, 'snapshot-week-start');
+      assertEquals(ws2.errors, []);
+      assertEquals(await prices(db), [[U1, 'AAA', 91, 97], [U2, 'BBB', 91, null], [U2, 'CCC', schedule === 'regular' ? 100 : 101, null]]);
+    } finally {
+      await db.close();
+    }
+  });
+}
 
 Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so the LEAGUE writes nothing for either manager, the run is incomplete and retries, then fails on the last attempt; body and status exactly as before the per-manager path existed" }, async () => {
   const db = await freshDb();

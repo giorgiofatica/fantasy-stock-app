@@ -2,23 +2,19 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "3ae3a15f81bf4aa3f2b980533bd2d0d284978575",
-    "commitShort": "3ae3a15f",
+    "commit": "f2019d4b54a8bf800e178b452ae29043cac92a80",
+    "commitShort": "f2019d4b",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/week-start-waiting",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
-      },
-      {
-        "code": "??",
-        "path": "supabase/functions/process-week-results/trades-read.ts"
+        "path": "supabase/functions/snapshot-week-start/index.ts"
       }
     ],
-    "timestamp": "2026-12-22T01:09:38Z",
-    "sourceHash": "sha256:f3bff6a9ab144a01690570c7f59941fe8e84b1727acbb09f2fe7cd1946da7dba",
+    "timestamp": "2026-12-22T01:12:23Z",
+    "sourceHash": "sha256:36006e29f5c29572de6cf89fc8929a4c7e78918c8701a31c9c668e58a52e76ec",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
@@ -1617,7 +1613,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1159
+        "lines": 1174
       },
       "db": null,
       "declared": null,
@@ -21679,7 +21675,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-start/index.ts:995"
+        "supabase/functions/snapshot-week-start/index.ts:1010"
       ]
     },
     {
@@ -37348,6 +37344,7 @@
       "supabase/functions/snapshot-week-end/index.ts:589 -> matchups.update",
       "supabase/functions/snapshot-week-end/index.ts:695 -> week_snapshots.update",
       "supabase/functions/snapshot-week-end/index.ts:710 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-start/index.ts:1010 -> week_snapshots.upsert",
       "supabase/functions/snapshot-week-start/index.ts:212 -> trades.select",
       "supabase/functions/snapshot-week-start/index.ts:239 -> matchups.select",
       "supabase/functions/snapshot-week-start/index.ts:273 -> leagues.select",
@@ -37358,7 +37355,6 @@
       "supabase/functions/snapshot-week-start/index.ts:740 -> drafts.select",
       "supabase/functions/snapshot-week-start/index.ts:750 -> week_snapshots.select",
       "supabase/functions/snapshot-week-start/index.ts:786 -> matchups.update",
-      "supabase/functions/snapshot-week-start/index.ts:995 -> week_snapshots.upsert",
       "supabase/functions/symbol-name/index.ts:68 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:160 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:169 -> symbols.select",
@@ -37648,7 +37644,7 @@
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
       "supabase/functions/snapshot-week-end/index.ts:710 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
-      "supabase/functions/snapshot-week-start/index.ts:995 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-start/index.ts:1010 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",
       "supabase/migrations/20250819185319_leagues_rules.sql:2 drop leagues_num_participants_check",
       "supabase/migrations/20251210100000_create_user_profiles.sql:10 create_unique_index user_profiles (LOWER(username) user_profiles_username_unique",
