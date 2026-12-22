@@ -2,66 +2,13 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f3434715ef14be017740062e556496bf9789ec4c",
-    "commitShort": "f3434715",
+    "commit": "ea134ec5145d171382360091cc5f605a689397a4",
+    "commitShort": "ea134ec5",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "orch/arch-anchors",
-    "dirty": true,
-    "dirtyPaths": [
-      {
-        "code": "M",
-        "path": "scripts/gen-architecture.mjs"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/week-edge-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/scoring-eligibility.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/process-week-results/start-coverage.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/process-week-results/start-coverage.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/process-week-results/trades-read.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-start/plan.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/snapshot-week-start/waiting.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/snapshot-week-start/waiting.ts"
-      }
-    ],
-    "timestamp": "2026-12-22T17:59:28Z",
+    "dirty": false,
+    "dirtyPaths": [],
+    "timestamp": "2026-12-22T17:59:36Z",
     "sourceHash": "sha256:8067543ec022aa10acaab324a170a86873825f6c8fd962ab689e4ceef3c2230b",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
