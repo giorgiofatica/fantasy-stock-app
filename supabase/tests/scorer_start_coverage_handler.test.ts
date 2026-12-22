@@ -91,8 +91,10 @@ interface Run { patches: Json[]; alpaca: URL[]; status: number; body: Json; stat
  * read return an arbitrary subset). `countSkew` is added to the exact count, to fake a set that changed
  * under the read.
  */
-const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number; noCount: boolean; weekReadOnly: boolean } =
-  { result: null, snapshots: [], trades: [], countSkew: 0, noCount: false, weekReadOnly: false };
+const db: {
+  result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number; noCount: boolean; weekReadOnly: boolean;
+  snapCountSkew: number; snapNoCount: boolean;
+} = { result: null, snapshots: [], trades: [], countSkew: 0, noCount: false, weekReadOnly: false, snapCountSkew: 0, snapNoCount: false };
 const MAX_ROWS = 1000;
 function serveTrades(url: URL, prefer: string): Response {
   let rows = db.trades.filter((t) => `eq.${t.league_id}` === url.searchParams.get('league_id'));
@@ -113,6 +115,24 @@ function serveTrades(url: URL, prefer: string): Response {
   // `weekReadOnly`: the skew / missing count applies only to the week's own read (the one with a lower bound).
   const targeted = !db.weekReadOnly || url.searchParams.getAll('created_at').some((v) => v.startsWith('gte.'));
   const count = prefer.includes('count=exact') && !(db.noCount && targeted) ? String(total + (targeted ? db.countSkew : 0)) : '*';
+  return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${count}` } });
+}
+
+/**
+ * `week_snapshots`, served the same way (id filter, order by id, limit, the MAX_ROWS cap, an exact count
+ * when asked). A fixture row without an id gets one from its position. `snapCountSkew` / `snapNoCount`
+ * fault this read alone.
+ */
+const snapId = (i: number) => `11111111-0000-4000-8000-${String(i).padStart(12, '0')}`;
+function serveSnapshots(url: URL, prefer: string): Response {
+  let rows = db.snapshots.map((s, i) => ({ id: s.id ?? snapId(i), ...s }));
+  const after = url.searchParams.get('id');
+  if (after?.startsWith('gt.')) rows = rows.filter((r) => r.id > after.slice(3));
+  if ((url.searchParams.get('order') ?? '').startsWith('id')) rows = [...rows].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const total = rows.length;
+  const page = rows.slice(0, Math.min(Number(url.searchParams.get('limit') ?? Infinity), MAX_ROWS));
+  const range = page.length ? `0-${page.length - 1}` : '*';
+  const count = prefer.includes('count=exact') && !db.snapNoCount ? String(total + db.snapCountSkew) : '*';
   return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${count}` } });
 }
 
@@ -142,7 +162,7 @@ async function run(schedule: Schedule): Promise<Run> {
     if (p === '/rest/v1/matchups' && method === 'GET' && (url.searchParams.get('select') ?? '').includes('leagues!inner')) {
       return ok(db.result ? [] : [matchupRow()]);
     }
-    if (p === '/rest/v1/week_snapshots') return ok(db.snapshots);
+    if (p === '/rest/v1/week_snapshots') return serveSnapshots(url, new Headers(req?.headers ?? init?.headers).get('prefer') ?? '');
     if (p === '/rest/v1/drafts') return ok(DRAFTS);
     if (p === '/rest/v1/trades' && method === 'GET') {
       return serveTrades(url, new Headers(req?.headers ?? init?.headers).get('prefer') ?? '');
@@ -393,6 +413,64 @@ for (const fault of ['count off by one', 'no count'] as const) {
       db.noCount = false;
       db.weekReadOnly = false;
       db.trades = [];
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// The week_snapshots read is paged and count-checked too: the per-stock start gate trusts it, so a
+// short read must never read as "these are all the rows". More than 1000 rows (other managers' stocks),
+// with A's and B's rows past row 1000.
+// ---------------------------------------------------------------------------
+function bigSnapshots(filler: number): Json[] {
+  const rows: Json[] = [];
+  for (let i = 1; i <= filler; i++) {
+    rows.push({ id: snapId(i), user_id: F, symbol: `F${i}`, quantity: 1, week_start_price: 10, week_end_price: 10, entered_mid_week: false });
+  }
+  // A's and B's rows sort LAST, so a one-page read never sees them.
+  rows.push({ id: snapId(filler + 1), ...AAA }, { id: snapId(filler + 2), ...NTX }, { id: snapId(filler + 3), ...BBB });
+  return rows;
+}
+
+for (const schedule of ['extended', 'regular'] as const) {
+  Deno.test(`${schedule}: MORE THAN 1000 week_snapshots rows, the matchup's rows past row 1000: the same score as the small league`, async () => {
+    const answers: Json[] = [];
+    try {
+      for (const filler of [0, 1050]) {
+        db.result = null;
+        db.snapshots = bigSnapshots(filler);
+        const r = await run(schedule);
+        assertEquals(r.status, 200, JSON.stringify(r.body));
+        answers.push(outcome(r));
+      }
+    } finally {
+      db.snapshots = [];
+    }
+    // A: AAA +100, NTX -30 = +70; B: BBB +50.
+    assertEquals(answers[0], [A, 70, 50, 'dollar_gain']);
+    assertEquals(answers[1], answers[0], 'the big week reads as the small one');
+  });
+}
+
+for (const fault of ['count off by one', 'no count'] as const) {
+  Deno.test(`the week_snapshots read with a ${fault} is refused for the run (nothing written, pending); the next full read scores`, async () => {
+    db.result = null;
+    db.snapshots = bigSnapshots(1050);
+    if (fault === 'no count') db.snapNoCount = true; else db.snapCountSkew = 1;
+    try {
+      const r1 = await run('extended');
+      assertEquals(resultPatches(r1), [], 'scored on part of the week\'s rows');
+      assertEquals(r1.body.skipped, [{ league_id: LEAGUE, week_number: 2, matchups: 1, reason: 'scoring_inputs_fetch_failed' }]);
+      const why = fault === 'no count' ? 'week_snapshots read returned no exact count' : 'week_snapshots read incomplete: 1053 read, 1054 counted';
+      assert(r1.body.__errors.some((e: string) => e.includes(`snapshots: {"message":"${why}`)), r1.body.__errors.join(' | '));
+      db.snapCountSkew = 0;
+      db.snapNoCount = false;
+      const r2 = await run('extended');
+      assertEquals(outcome(r2), [A, 70, 50, 'dollar_gain']);
+    } finally {
+      db.snapCountSkew = 0;
+      db.snapNoCount = false;
+      db.snapshots = [];
     }
   });
 }

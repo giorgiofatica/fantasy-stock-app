@@ -38,16 +38,15 @@ export interface TradesRead {
 }
 
 /**
- * Every trade of `leagueId` created at or after `from` (when given) and at or before `through` (when
- * given; the ledger read passes week_end, or null for no bound, as the old read did), with
- * LEDGER_TRADE_COLUMNS plus id.
+ * The paging core: keyset on `id` (every table read here has a uuid primary key `id`), `pageRows` a
+ * page, until an EMPTY page, with the exact count asked on the first page. FAIL CLOSED: the rows read
+ * must equal that count, and a missing count is a failure. `label` names the read in the error.
  */
-export async function readLeagueTrades(
+async function readAllById(
   // deno-lint-ignore no-explicit-any
-  supabase: any,
-  leagueId: string,
-  bounds: { from?: string | null; through: string | null },
-  pageRows: number = TRADE_PAGE_ROWS,
+  page: (countOpt: any, afterId: string | null, pageRows: number) => PromiseLike<{ data: any[] | null; error: unknown; count: number | null }>,
+  label: string,
+  pageRows: number,
 ): Promise<TradesRead> {
   // deno-lint-ignore no-explicit-any
   const rows: any[] = [];
@@ -55,30 +54,71 @@ export async function readLeagueTrades(
   let lastId: string | null = null;
   for (;;) {
     // The exact count is only asked on the first page (the expected total).
-    // deno-lint-ignore no-explicit-any
-    const countOpt: any = lastId === null ? { count: 'exact' } : {};
+    const { data, error, count } = await page(lastId === null ? { count: 'exact' } : {}, lastId, pageRows);
+    if (error) {
+      const message = typeof error === 'object' && error !== null && 'message' in error ? String((error as { message: unknown }).message) : String(error);
+      return { data: null, error: { message }, count: total };
+    }
+    // supabase-js turns a missing count ('*') into NaN: only a whole number is a count.
+    if (lastId === null) total = Number.isInteger(count) && (count as number) >= 0 ? count : null;
+    const got = data ?? [];
+    rows.push(...got);
+    if (got.length === 0) break;
+    lastId = String(got[got.length - 1].id);
+  }
+  if (total === null) {
+    return { data: null, error: { message: `${label} read returned no exact count (${rows.length} rows read)` }, count: null };
+  }
+  if (rows.length !== total) {
+    return { data: null, error: { message: `${label} read incomplete: ${rows.length} read, ${total} counted` }, count: total };
+  }
+  return { data: rows, error: null, count: total };
+}
+
+/**
+ * Every trade of `leagueId` created at or after `from` (when given) and at or before `through` (when
+ * given; the ledger read passes week_end, or null for no bound, as the old read did), with
+ * LEDGER_TRADE_COLUMNS plus id.
+ */
+export function readLeagueTrades(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  leagueId: string,
+  bounds: { from?: string | null; through: string | null },
+  pageRows: number = TRADE_PAGE_ROWS,
+): Promise<TradesRead> {
+  // deno-lint-ignore no-explicit-any
+  return readAllById((countOpt: any, afterId, n) => {
     // deno-lint-ignore no-explicit-any
     let q: any = supabase.from('trades').select(`${LEDGER_TRADE_COLUMNS}, id`, countOpt).eq('league_id', leagueId);
     if (bounds.from) q = q.gte('created_at', bounds.from);
     if (bounds.through) q = q.lte('created_at', bounds.through);
-    if (lastId !== null) q = q.gt('id', lastId);
-    const { data, error, count } = await q.order('id').limit(pageRows);
-    if (error) {
-      const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : String(error);
-      return { data: null, error: { message }, count: total };
-    }
-    // supabase-js turns a missing count ('*') into NaN: only a whole number is a count.
-    if (lastId === null) total = Number.isInteger(count) && count >= 0 ? count : null;
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length === 0) break;
-    lastId = String(page[page.length - 1].id);
-  }
-  if (total === null) {
-    return { data: null, error: { message: `trades read returned no exact count (${rows.length} rows read)` }, count: null };
-  }
-  if (rows.length !== total) {
-    return { data: null, error: { message: `trades read incomplete: ${rows.length} read, ${total} counted` }, count: total };
-  }
-  return { data: rows, error: null, count: total };
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.order('id').limit(n);
+  }, 'trades', pageRows);
+}
+
+export const WEEK_SNAPSHOT_COLUMNS = 'user_id, symbol, quantity, week_start_price, week_end_price, entered_mid_week';
+
+/**
+ * One league-week's week_snapshots rows (WEEK_SNAPSHOT_COLUMNS plus id), paged on the table's uuid
+ * primary key exactly as the trades are. Far below the cap today, but the per-stock start gate
+ * (./start-coverage.ts) and the close check now trust this read, so a short one must never pass:
+ * a missing row would read as a missing start (a manager refused) or hide a missing close.
+ */
+export function readWeekSnapshots(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  leagueId: string,
+  weekNumber: number,
+  pageRows: number = TRADE_PAGE_ROWS,
+): Promise<TradesRead> {
+  // deno-lint-ignore no-explicit-any
+  return readAllById((countOpt: any, afterId, n) => {
+    // deno-lint-ignore no-explicit-any
+    let q: any = supabase.from('week_snapshots').select(`${WEEK_SNAPSHOT_COLUMNS}, id`, countOpt)
+      .eq('league_id', leagueId).eq('week_number', weekNumber);
+    if (afterId !== null) q = q.gt('id', afterId);
+    return q.order('id').limit(n);
+  }, 'week_snapshots', pageRows);
 }

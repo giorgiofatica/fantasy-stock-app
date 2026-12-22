@@ -30,7 +30,7 @@ import {
   type MatchupRefusalReason,
 } from './scoring-eligibility.ts';
 import { startCoverage, startGateRefuses } from './start-coverage.ts';
-import { readLeagueTrades } from './trades-read.ts';
+import { readLeagueTrades, readWeekSnapshots } from './trades-read.ts';
 import {
   calculatePortfolio,
   calculateUserScore,
@@ -640,11 +640,10 @@ Deno.serve(async (req) => {
       }
 
       // Fetch week snapshots for this league/week (including week_end_price)
-      const { data: snapshotData, error: snapshotErr } = await supabase
-        .from('week_snapshots')
-        .select('user_id, symbol, quantity, week_start_price, week_end_price, entered_mid_week')
-        .eq('league_id', leagueId)
-        .eq('week_number', weekNumber);
+      // PAGED and count-checked (./trades-read.ts readWeekSnapshots): the per-stock start gate
+      // trusts this read, so a short or count-less one is an error and the batch is skipped as
+      // scoring_inputs_fetch_failed (pending, retried), never read as "these are all the rows".
+      const { data: snapshotData, error: snapshotErr } = await readWeekSnapshots(supabase, leagueId, weekNumber);
 
       // Build snapshots map by user
       const userSnapshots = new Map<string, WeekSnapshot[]>();

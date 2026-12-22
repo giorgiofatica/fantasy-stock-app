@@ -1000,15 +1000,17 @@ Deno.serve(async (req) => {
         held = built.held;
       }
 
-      // 8. Upsert the rows built above. The unique (league_id, user_id,
-      //    week_number, symbol) constraint makes this idempotent (safe against
-      //    overlapping retries); because we only write positions with no row yet, no
-      //    existing row is overwritten. (Under `regular` there is always a row here; off
-      //    it, every stock may be waiting, and then nothing is written.)
+      // 8. Write the rows built above, INSERT-ONLY (ON CONFLICT DO NOTHING on the unique
+      //    (league_id, user_id, week_number, symbol)). Every path here writes only positions
+      //    with no row yet, so outside a race this is a plain insert. In a race (a firing
+      //    overlapping a retry, both reading a position as missing) the FIRST writer's price
+      //    stands and a later one never overwrites it (e.g. a later bar replacing the first
+      //    trade): a heal never rewrites an existing row. (Under `regular` there is always a
+      //    row here; off it, every stock may be waiting, and then nothing is written.)
       if (snapshots.length > 0) {
         const { error: upsertErr } = await supabase
           .from('week_snapshots')
-          .upsert(snapshots, { onConflict: 'league_id,user_id,week_number,symbol' });
+          .upsert(snapshots, { onConflict: 'league_id,user_id,week_number,symbol', ignoreDuplicates: true });
 
         if (upsertErr) {
           // A failed write leaves the league incomplete — treat like an abort so the

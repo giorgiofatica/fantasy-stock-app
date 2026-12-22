@@ -208,6 +208,8 @@ class Rest {
   calls: string[] = [];
   /** A table whose PATCH fails (a resolved PostgREST error, as a real write failure would be). */
   failPatchOn: string | null = null;
+  /** Runs just before a POST to this table is applied: a concurrent writer landing between a job's read and its write. */
+  beforePost: { table: string; run: (db: PGlite) => Promise<unknown> } | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   constructor(private db: PGlite) {}
 
@@ -318,6 +320,11 @@ class Rest {
       const where = whereOf(url, params);
       const rows = await this.rows(`with x as (update ${table} set ${sets}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
       return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
+    }
+    if (method === 'POST' && this.beforePost?.table === path) {
+      const hook = this.beforePost;
+      this.beforePost = null; // once
+      await hook.run(this.db);
     }
     if (method === 'POST') {
       const list = (Array.isArray(body) ? body : [body]) as Row[];
@@ -462,12 +469,14 @@ async function load(fn: string): Promise<Handler> {
 
 /** Run one handler firing against `db`; returns its JSON body and its console.error lines. */
 async function fire(
-  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end' | 'process-week-results', opts: { failPatchOn?: string; attempt?: number; body?: string } = {},
+  db: PGlite, fn: 'snapshot-week-start' | 'snapshot-week-end' | 'process-week-results',
+  opts: { failPatchOn?: string; attempt?: number; body?: string; beforePost?: Rest['beforePost'] } = {},
 ): Promise<{ body: Row; errors: string[]; status: number; rpcs: string[] }> {
   const h = await load(fn);
   alpacaCalls = [];
   const rest = new Rest(db);
   rest.failPatchOn = opts.failPatchOn ?? null;
+  rest.beforePost = opts.beforePost ?? null;
   const restore = install(rest);
   const o = { log: console.log, error: console.error, warn: console.warn };
   const errors: string[] = [];
@@ -1304,6 +1313,68 @@ Deno.test({ ...OPTS, name: 'waiting 7 (week END): a week is never closed while a
 // exist, which are never rewritten; the close then closes the new row; the scorer scores the whole
 // portfolio. Planted rows carry odd prices (91 / 97) so any rewrite would show.
 // ---------------------------------------------------------------------------
+for (const schedule of ['regular', 'extended'] as const) {
+  Deno.test({ ...OPTS, name: `${schedule}: the week-start write is INSERT-ONLY: a row another firing wrote between this run's coverage read and its write keeps the first writer's price` }, async () => {
+    const db = await freshDb();
+    try {
+      await seed(db, { schedule, holderU1: true, holderU2: true });
+      // An overlapping firing writes U1's AAA at 99 after this run read coverage (both missing) and before it writes.
+      const ws = await fire(db, 'snapshot-week-start', {
+        beforePost: {
+          table: 'week_snapshots',
+          run: (d) => d.query(`insert into week_snapshots (league_id, user_id, week_number, symbol, quantity, week_start_price, entered_mid_week)
+                               values ($1, $2, 1, 'AAA', 10, 99, false)`, [LEAGUE, U1]),
+        },
+      });
+      assertEquals(ws.errors, []);
+      const open = schedule === 'regular' ? 100 : 101;
+      assertEquals(await prices(db), [[U1, 'AAA', 99, null], [U2, 'BBB', open, null]], 'the first price stands; the missing row is written');
+    } finally {
+      await db.close();
+    }
+  });
+}
+
+Deno.test({ ...OPTS, name: 'waiting 7b (week END, review of #768): a stock held at the open still WAITING and bought again mid-week gets NO row from week-end (the close is refused whole); the heal writes its start row; the close then closes it and the score counts both lots' }, async () => {
+  const db = await freshDb();
+  noTradeUntilMs = W_REG_OPEN() + MIN;
+  try {
+    await seedWaiting(db, { [U2]: ['NTX'] }); // U2 holds BBB (10) and NTX (3) at the open; NTX has no trade yet
+    await fireAt(db, SUNDAY_NIGHT());
+    assertEquals(await prices(db), [[U1, 'AAA', 101, null], [U2, 'BBB', 101, null]]);
+    // U2 buys 2 more NTX on Wednesday at 50: a mid-week buy of a symbol already held at the open.
+    await db.exec(`set session_replication_role = replica`);
+    await db.query(`insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+                    values ($1, $2, 'NTX', 'buy', 2, 50, 100, $3)`, [LEAGUE, U2, at(2, 16)]);
+    await db.exec(`set session_replication_role = origin`);
+    // Week-end: the per-(holder, symbol) baseline gate refuses the WHOLE close before any mid-week insert.
+    const we1 = await fire(db, 'snapshot-week-end');
+    assert(we1.errors.some((e) => e.includes('1 position(s) held at the open have no baseline row')), we1.errors.join(' | '));
+    assertEquals(await snapshots(db).then((r) => r.map((x) => [x.user_id, x.symbol, x.entered_mid_week, x.week_end_price])),
+      [[U1, 'AAA', false, null], [U2, 'BBB', false, null]], 'no NTX row of any kind, nothing closed');
+    // The heal writes NTX's START row (the open quantity, 3, at its first trade), not a mid-week row.
+    const ws = await fire(db, 'snapshot-week-start');
+    assertEquals(ws.errors, []);
+    const healed = (await snapshots(db)).find((x) => x.symbol === 'NTX')!;
+    assertEquals([healed.quantity, healed.week_start_price, healed.entered_mid_week, healed.week_end_price], [3, 55, false, null]);
+    // The close closes every row; the scorer scores the whole portfolio, the mid-week lot included.
+    const we2 = await fire(db, 'snapshot-week-end');
+    assertEquals(we2.errors, []);
+    const rows = await snapshots(db);
+    assert(rows.every((x) => typeof x.week_end_price === 'number'), JSON.stringify(rows));
+    assertEquals(rows.filter((x) => x.entered_mid_week), [], 'the mid-week buy of an open-held symbol adds no row');
+    const ps = await fire(db, 'process-week-results');
+    const m = (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+    const end = (sym: string) => rows.find((x) => x.symbol === sym)!.week_end_price as number;
+    const g1 = 10 * (end('AAA') - 101);
+    const g2 = 10 * (end('BBB') - 101) + 3 * (end('NTX') - 55) + 2 * (end('NTX') - 50);
+    assertEquals([m.g1, m.g2], [Math.round(g1 * 100) / 100, Math.round(g2 * 100) / 100], JSON.stringify({ body: ps.body, rows }));
+  } finally {
+    noTradeUntilMs = Number.POSITIVE_INFINITY;
+    await db.close();
+  }
+});
+
 for (const schedule of ['regular', 'extended'] as const) {
   for (const closedFirst of [false, true]) {
     const label = closedFirst ? '(ii) after the other rows are closed' : '(i) before the close';
