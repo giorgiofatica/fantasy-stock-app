@@ -1,0 +1,212 @@
+/**
+ * The price world (not a test): a stand-in for the price supplier. From ONE seed number it invents
+ * every stock's trades and quotes minute by minute, and answers every Alpaca request the handlers
+ * make from that single history. No network, no real supplier, no real key.
+ *
+ * The tape: stock S at session minute m has price tape(S, m), a pure function of (seed, S, m).
+ * Sessions are Monday..Friday, regular hours 09:30 to 16:00 ET (the last minute is 15:59); no
+ * holidays (the simulated market_calendar matches: calendar.ts). Outside a session the "latest"
+ * trade is the last minute of the previous session, so a stock always has a price.
+ *
+ * The tape is read by: the fake supplier (alpaca()), the simulator's own separate score calculation
+ * (W4: dailyOpen / dailyClose / priceAt) and the fill-price check. It never reads the handlers.
+ *
+ * FAULTS (misbehaving on purpose): a fault names a request kind and a sim-time window; a "timeout"
+ * fault answers AT ONCE as a timed-out request (the DOMException a real AbortSignal.timeout raises),
+ * never by waiting, because timers run on the real clock.
+ */
+import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+
+const MIN = 60_000;
+const DAY = 86_400_000;
+const JSON_H = { 'content-type': 'application/json' };
+const ET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The ET calendar date (YYYY-MM-DD) of an instant. */
+export const etDate = (ms: number): string => ET.format(new Date(ms));
+const isoWeekday = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 Mon .. 7 Sun
+export const isSession = (date: string) => isoWeekday(date) <= 5;
+const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+
+/** A session's first and last trading minute (UTC ms): 09:30 ET and 15:59 ET. */
+export function sessionBounds(date: string): { open: number; lastMinute: number; close: number } {
+  const open = etWallClockToUtc(date, '09:30').getTime();
+  const close = etWallClockToUtc(date, '16:00').getTime();
+  return { open, close, lastMinute: close - MIN };
+}
+
+function hash(...parts: (string | number)[]): number {
+  let h = 2166136261;
+  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+
+export type FaultKind = 'timeout' | 'refuse' | 'no_trade';
+export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
+
+export class PriceWorld {
+  readonly requests: Array<{ at: number; url: string }> = [];
+  readonly faults: Fault[] = [];
+  /** The clock the supplier answers by (the sim clock). */
+  constructor(readonly seed: number, private now: () => number) {}
+
+  // ── the tape ────────────────────────────────────────────────────────────
+  /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
+  tape(sym: string, minuteMs: number): number {
+    const base = 20 + (hash(this.seed, sym, 'base') % 180);
+    const phase = (hash(this.seed, sym, 'phase') % 628) / 100;
+    const drift = Math.sin(minuteMs / (21 * DAY) * 2 * Math.PI + phase) * 0.10;
+    const noise = ((hash(this.seed, sym, minuteMs / MIN) % 2001) - 1000) / 1000 * 0.004;
+    return Math.max(1, Math.round(base * (1 + drift + noise) * 100) / 100);
+  }
+  /** The last session minute at or before `ms` (a session minute is 09:30..15:59 ET on a weekday). */
+  lastSessionMinute(ms: number): number {
+    let date = etDate(ms);
+    for (let i = 0; i < 10; i++, date = addDays(date, -1)) {
+      if (!isSession(date)) continue;
+      const b = sessionBounds(date);
+      if (ms >= b.open) return Math.min(Math.floor(ms / MIN) * MIN, b.lastMinute);
+    }
+    throw new Error('price world: no session within 10 days');
+  }
+  /** The price a stock has at `ms`: its latest trade. */
+  priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
+  tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
+  dailyOpen(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).open); }
+  dailyClose(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).lastMinute); }
+  private rangeCache = new Map<string, { h: number; l: number; c: number }>();
+  private dailyRange(sym: string, date: string, upTo: number): { h: number; l: number; c: number } {
+    const b = sessionBounds(date);
+    const last = Math.min(b.lastMinute, this.lastSessionMinute(upTo));
+    // every session minute (the tape's true high and low), cached per symbol, day and last minute
+    const key = sym + '|' + date + '|' + last;
+    const hit = this.rangeCache.get(key);
+    if (hit) return hit;
+    let h = 0, l = Infinity;
+    for (let m = b.open; m <= last; m += MIN) { const p = this.tape(sym, m); h = Math.max(h, p); l = Math.min(l, p); }
+    const c = this.tape(sym, last);
+    const out = { h, l, c };
+    this.rangeCache.set(key, out);
+    return out;
+  }
+
+  // ── faults ──────────────────────────────────────────────────────────────
+  private faultFor(url: URL): Fault | undefined {
+    const t = this.now();
+    return this.faults.find((f) => t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
+      (!f.symbols || f.symbols.some((s) => url.href.toUpperCase().includes(s))));
+  }
+
+  // ── the supplier ────────────────────────────────────────────────────────
+  alpaca = (url: URL): Response => {
+    const now = this.now();
+    this.requests.push({ at: now, url: url.href });
+    const fault = this.faultFor(url);
+    if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
+    if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });
+    const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: JSON_H });
+    const none = () => new Response(JSON.stringify({ message: 'no trade found' }), { status: 404, headers: JSON_H });
+    const p = url.pathname.replace(/^\/v2/, '');
+    const q = url.searchParams;
+    const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    const t0 = this.lastSessionMinute(now);
+    const trade = (s: string) => ({ t: new Date(t0).toISOString(), p: this.tape(s, t0), s: 100, x: 'V' });
+    const quote = (s: string) => {
+      const mid = this.tape(s, t0);
+      return { t: new Date(t0).toISOString(), bp: Math.round((mid - 0.01) * 100) / 100, ap: Math.round((mid + 0.01) * 100) / 100, bs: 5, as: 5 };
+    };
+    const bar = (s: string) => { const c = this.tape(s, t0); return { t: new Date(t0).toISOString(), o: c, h: c, l: c, c, v: 1000 }; };
+
+    // latest, multi-symbol
+    let m = /^\/stocks\/(trades|quotes|bars)\/latest$/.exec(p);
+    if (m) {
+      if (fault?.kind === 'no_trade') return none();
+      const key = m[1];
+      const f = key === 'trades' ? trade : key === 'quotes' ? quote : bar;
+      return ok({ [key]: Object.fromEntries(symbolsOf().map((s) => [s, f(s)])) });
+    }
+    // latest, one symbol
+    m = /^\/stocks\/([^/]+)\/(trades|quotes|bars)\/latest$/.exec(p);
+    if (m) {
+      if (fault?.kind === 'no_trade') return none();
+      const s = decodeURIComponent(m[1]).toUpperCase();
+      return m[2] === 'trades' ? ok({ symbol: s, trade: trade(s) }) : m[2] === 'quotes' ? ok({ symbol: s, quote: quote(s) }) : ok({ symbol: s, bar: bar(s) });
+    }
+    m = /^\/stocks\/([^/]+)\/snapshot$/.exec(p);
+    if (m) {
+      const s = decodeURIComponent(m[1]).toUpperCase();
+      return ok({ symbol: s, latestTrade: trade(s), latestQuote: quote(s), minuteBar: bar(s), dailyBar: this.dailyBars(s, etDate(now), etDate(now), now)[0] ?? null });
+    }
+    if (p === '/stocks/snapshots') {
+      return ok(Object.fromEntries(symbolsOf().map((s) => [s, { latestTrade: trade(s), latestQuote: quote(s), minuteBar: bar(s), dailyBar: this.dailyBars(s, etDate(now), etDate(now), now)[0] ?? null }])));
+    }
+    // history trades, one symbol
+    m = /^\/stocks\/([^/]+)\/trades$/.exec(p);
+    if (m) {
+      const s = decodeURIComponent(m[1]).toUpperCase();
+      const end = q.get('end') ? Math.min(parseTime(q.get('end'), now, 'end'), now) : now;
+      const at = this.lastSessionMinute(end);
+      return ok({ symbol: s, trades: [{ t: new Date(at).toISOString(), p: this.tape(s, at), s: 100, x: 'V' }], next_page_token: null });
+    }
+    // bars, many symbols or one
+    const multi = p === '/stocks/bars';
+    m = /^\/stocks\/([^/]+)\/bars$/.exec(p);
+    if (multi || m) {
+      const syms = multi ? symbolsOf() : [decodeURIComponent(m![1]).toUpperCase()];
+      const tf = q.get('timeframe') ?? '1Day';
+      const startMs = parseTime(q.get('start'), now - 5 * DAY, 'start'), endMs = Math.min(parseTime(q.get('end'), now, 'end'), now);
+      const desc = q.get('sort') === 'desc';
+      const limit = Number(q.get('limit') ?? 10000);
+      const per = (s: string) => {
+        let rows = tf === '1Day' ? this.dailyBars(s, etDate(startMs), etDate(endMs), now, startMs) : this.minuteBars(s, startMs, endMs);
+        if (desc) rows = rows.reverse();
+        return rows.slice(0, limit);
+      };
+      return multi
+        ? ok({ bars: Object.fromEntries(syms.map((s) => [s, per(s)])), next_page_token: null })
+        : ok({ symbol: syms[0], bars: per(syms[0]), next_page_token: null });
+    }
+    return new Response(JSON.stringify({ message: `price world: no such endpoint ${p}` }), { status: 404, headers: JSON_H });
+  };
+
+  private dailyBars(sym: string, fromDate: string, toDate: string, now: number, _minStartMs = 0) {
+    const out: Array<Record<string, unknown>> = [];
+    for (let d = fromDate; d <= toDate; d = addDays(d, 1)) {
+      if (!isSession(d)) continue;
+      const b = sessionBounds(d);
+      if (b.open > now) continue;
+      const r = this.dailyRange(sym, d, now);
+      out.push({ t: etWallClockToUtc(d, '00:00').toISOString(), o: this.dailyOpen(sym, d), h: r.h, l: r.l, c: r.c, v: 100000 });
+    }
+    return out;
+  }
+  private minuteBars(sym: string, startMs: number, endMs: number) {
+    const out: Array<Record<string, unknown>> = [];
+    let d = etDate(startMs);
+    for (; d <= etDate(endMs); d = addDays(d, 1)) {
+      if (!isSession(d)) continue;
+      const b = sessionBounds(d);
+      for (let m = Math.max(b.open, Math.ceil(startMs / MIN) * MIN); m <= Math.min(b.lastMinute, endMs); m += MIN) {
+        const c = this.tape(sym, m);
+        out.push({ t: new Date(m).toISOString(), o: c, h: c, l: c, c, v: 100 });
+        if (out.length >= 3000) return out;
+      }
+    }
+    return out;
+  }
+}
+
+/**
+ * A supplier time parameter. Alpaca reads a date-only value as an Eastern date: a `start` is that day's
+ * midnight ET, an `end` is the end of that ET day. A full timestamp is itself.
+ */
+function parseTime(v: string | null, dflt: number, edge: 'start' | 'end' = 'start'): number {
+  if (!v) return dflt;
+  if (v.length === 10) {
+    const start = etWallClockToUtc(v, '00:00').getTime();
+    return edge === 'start' ? start : etWallClockToUtc(addDays(v, 1), '00:00').getTime() - 1;
+  }
+  const ms = Date.parse(v);
+  return Number.isNaN(ms) ? dflt : ms;
+}

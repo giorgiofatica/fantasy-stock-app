@@ -55,6 +55,21 @@ jobs:
       # --frozen: a stale deno.lock is a failure, not a silent re-resolve.
       - name: Backend and SQL tests
         run: deno test --frozen --allow-read --allow-env supabase/
+      # The league simulator, smoke set (docs/plans/2026-12-21-league-simulator-and-rubric.md, section 6):
+      # one league plays a draft and one scored week on a simulated clock, five rules of
+      # docs/testing/RUBRIC.md are checked, and the report is shown on this run's page. About a minute.
+      # The second file plays to Monday's open with every price request timing out: no price is invented.
+      # Both are skipped by the step above (they run only when SIM_RUN is set), so neither runs twice.
+      - name: League simulator (smoke)
+        env:
+          SIM_RUN: "1"
+          SIM_KIND: pr-smoke
+          SIM_CODE: ${{ github.sha }}
+        run: deno test --parallel --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts supabase/tests/sim/supplier_timeout.test.ts
+      - name: League simulator report
+        if: always()
+        run: |
+          if [ -f local/test-reports/LATEST.md ]; then cat local/test-reports/LATEST.md >> "$GITHUB_STEP_SUMMARY"; fi
       - name: Architecture map is current
         run: node scripts/gen-architecture.mjs --check
       - name: Edge functions type-check (no new errors)

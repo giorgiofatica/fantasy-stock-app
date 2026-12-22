@@ -1,0 +1,156 @@
+/**
+ * Stage 1's one league (not a test): four managers sign up, one creates a league, three join with
+ * its invite code, the draft starts by itself at its set time, three managers pick on their turn
+ * and one never opens the app (so the pick clock runs out and the sweep auto-picks for them), then a
+ * scored week plays out: week-start snapshot, a mid-week swap and a mid-week sale, week-end snapshot,
+ * scoring. Every action goes through a door the app uses (the manager's own client, rules in force);
+ * every job fires from the cron.job table on the sim clock.
+ */
+import { clock } from './boot.ts';
+import { SYMBOLS, World } from './world.ts';
+
+export const MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name: `mgr${i}` }));
+/** The manager who never opens the app: their picks come from the auto-pick. */
+export const AFK = MANAGERS[3];
+
+const DRAFT_AT = '2027-01-03T15:00:00Z'; // Sunday 10:00 ET
+export const WEEK_JOBS = (j: string, w: World) =>
+  j === 'draft_autopick_sweep' || (j === 'draft_order_notify' && w.phase === 'draft') ||
+  /^snapshot-week-(start|end)/.test(j) || /^process-weekly-matchups/.test(j);
+
+export interface OneLeagueFacts {
+  leagueId: string;
+  week: number;
+  /** The scored week's window as stored on its matchups. */
+  steps: string[];
+}
+
+/** A small deterministic shuffle of the symbol list, per manager, from the run's seed. */
+function prefs(seed: number, uid: string): string[] {
+  let h = seed ^ uid.charCodeAt(uid.length - 1) * 2654435761;
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0), (h % 100000) / 100000);
+  return [...SYMBOLS].map((s) => [rnd(), s] as const).sort((a, b) => a[0] - b[0]).map(([, s]) => s);
+}
+
+/** A reply in plain words, without the random ids a database invents (so one seed reads the same twice). */
+function brief(d: unknown): string {
+  const x = (d ?? {}) as { ok?: boolean; reason?: string; trade?: { price?: number; action?: string; symbol?: string }; sale?: { price?: number } };
+  if (x.ok === false) return `refused (${x.reason ?? 'no reason given'})`;
+  const parts = [x.trade && `${x.trade.action} ${x.trade.symbol} at ${x.trade.price}`, x.sale && `sold at ${x.sale.price}`].filter(Boolean);
+  return x.ok ? `ok${parts.length ? ` (${parts.join(', ')})` : ''}` : 'no answer';
+}
+
+export interface PlayOpts {
+  /** Called once the draft is over, just before Monday's week-start firings (a test may break the supplier here). */
+  beforeWeekStart?: (w: World, leagueId: string, weekStartMs: number) => Promise<void>;
+  /** Stop right after that hook returns (the caller drives the rest). */
+  stopThere?: boolean;
+}
+
+export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLeagueFacts> {
+  const steps: string[] = [];
+  const say = (t: string) => { w.log.say(t); steps.push(t); };
+
+  clock.set('2027-01-01T12:00:00Z'); // Friday 7:00 AM ET
+  await w.seedMarket('2026-12-01', '2027-03-31');
+  for (const m of MANAGERS) await w.signUp(m.id, m.name);
+  say(`${MANAGERS.length} managers sign up`);
+
+  // ── create the league as the commissioner (the app's own two inserts) ──────────────────────
+  const boss = w.as(MANAGERS[0].id);
+  const created = await boss.from('leagues').insert({
+    name: `Sim League ${w.opts.seed}`, commissioner_id: MANAGERS[0].id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3,
+    stake_mode: 'fixed_notional', notional_per_slot: 10000, allow_undraftable: false, league_type: 'matchup',
+    duration_days: 30, num_weeks: 4, playoff_teams: 2, draft_status: 'not_started', draft_date: DRAFT_AT,
+  }).select().single();
+  if (created.error || !created.data) throw new Error(`create league refused: ${created.error?.message}`);
+  const league = created.data as { id: string; invite_code: string };
+  const mem = await boss.from('league_members').insert({ league_id: league.id, user_id: MANAGERS[0].id, role: 'commissioner' });
+  if (mem.error) throw new Error(`commissioner seat refused: ${mem.error.message}`);
+  say(`${MANAGERS[0].name} creates "Sim League ${w.opts.seed}" (4 managers, 3 rounds, draft Sun 10:00 ET)`);
+
+  for (const m of MANAGERS.slice(1)) {
+    const r = await w.as(m.id).functions.invoke('join-league', { body: { code: league.invite_code } });
+    say(`${m.name} joins with the invite code: ${brief(r.data)}`);
+  }
+
+  // ── the draft starts by itself; run the clock to its set time ───────────────────────────────
+  await w.scheduler.runUntil(Date.parse(DRAFT_AT) + 30_000);
+  const status = async () => (await w.sqlOwner.query<{ draft_status: string }>(`select draft_status from leagues where id = $1`, [league.id])).rows[0].draft_status;
+  say(`draft status at 10:00:30 ET: ${await status()}`);
+
+  // ── the draft: three managers pick on their turn, the fourth never shows up ────────────────
+  const wants = new Map(MANAGERS.map((m) => [m.id, prefs(w.opts.seed, m.id)]));
+  for (let guard = 0; (await status()) === 'in_progress' && guard < 4000; guard++) {
+    let picked = false;
+    for (const m of MANAGERS) {
+      if (m.id === AFK.id) continue;
+      const owned = new Set(((await w.as(m.id).from('drafts').select('symbol').eq('league_id', league.id)).data ?? []).map((r: { symbol: string }) => r.symbol));
+      const list = (await w.sqlOwner.query<{ symbol: string }>(`select symbol from drafts where league_id = $1`, [league.id])).rows.map((r) => r.symbol);
+      for (const s of list) owned.add(s);
+      for (const s of wants.get(m.id)!) {
+        if (owned.has(s)) continue;
+        const r = await w.as(m.id).functions.invoke('validate-and-record-pick', { body: { league_id: league.id, action: 'pick', symbol: s } });
+        const reason = (r.data as { reason?: string } | null)?.reason;
+        if (r.data && (r.data as { ok?: boolean }).ok) { say(`${m.name} picks ${s}`); picked = true; }
+        else if (reason === 'symbol_owned') continue;
+        break; // not their turn (or another refusal): stop trying symbols for this manager
+      }
+    }
+    if (!picked) await w.scheduler.runUntil(clock.now() + 2_000);
+  }
+  const picks = (await w.sqlOwner.query<{ n: number }>(`select count(*)::int n from drafts where league_id = $1`, [league.id])).rows[0].n;
+  w.phase = 'season';
+  say(`draft over: ${picks} picks, status ${await status()}`);
+
+  // ── week 1: Monday's open, a mid-week swap and sale, Friday's close, scoring ───────────────
+  const wk = (await w.sqlOwner.query<{ week_start: string; week_end: string }>(
+    `select week_start, week_end from matchups where league_id = $1 and week_number = 1 limit 1`, [league.id])).rows[0];
+  if (!wk) throw new Error('no week 1 matchups after the draft');
+  const wkStart = Date.parse(wk.week_start), wkEnd = Date.parse(wk.week_end);
+  say(`week 1 runs ${new Date(wkStart).toISOString()} to ${new Date(wkEnd).toISOString()}`);
+
+  await po.beforeWeekStart?.(w, league.id, wkStart);
+  if (po.stopThere) return { leagueId: league.id, week: 1, steps };
+  await w.scheduler.runUntil(wkStart + 4 * 3_600_000); // through Monday's week-start firings
+
+  // A trade the season depends on must really happen: a refused or failed request would leave the
+  // ledger unchanged, the rules would still hold, and the run would report a clean season that never
+  // exercised a mid-week trade. So the reply must be ok AND the trade rows must exist.
+  const mustHaveTraded = async (r: { data: unknown; error: unknown }, uid: string, want: Array<[string, 'buy' | 'sell']>, what: string) => {
+    const d = (r.data ?? {}) as { ok?: boolean };
+    if (r.error || d.ok !== true) throw new Error(`scenario: ${what} did not go through (${r.error ? String((r.error as { message?: string }).message ?? r.error) : brief(r.data)})`);
+    for (const [symbol, action] of want) {
+      const n = (await w.sqlOwner.query<{ n: number }>(
+        `select count(*)::int n from trades where league_id = $1 and user_id::text = $2 and symbol = $3 and action = $4`, [league.id, uid, symbol, action])).rows[0].n;
+      if (n < 1) throw new Error(`scenario: ${what} answered ok but wrote no ${action} row for ${symbol}`);
+    }
+  };
+
+  // Wednesday 11:00 ET: mgr1 swaps a holding for a stock nobody owns; Thursday: mgr2 sells one.
+  await w.scheduler.runUntil(Date.parse('2027-01-06T16:00:00Z'));
+  const held = async (uid: string) => (await w.sqlOwner.query<{ symbol: string }>(
+    `select symbol from drafts where league_id = $1 and user_id = $2 and symbol not in
+       (select symbol from trades where league_id = $1 and user_id::text = $2 and action = 'sell')`, [league.id, uid])).rows.map((r) => r.symbol);
+  const owned = async () => new Set((await w.sqlOwner.query<{ symbol: string }>(
+    `select symbol from drafts where league_id = $1 union select symbol from trades where league_id = $1 and action = 'buy'`, [league.id])).rows.map((r) => r.symbol));
+  {
+    const mine = await held(MANAGERS[0].id);
+    const taken = await owned();
+    const target = SYMBOLS.find((s) => !taken.has(s))!;
+    const r = await w.as(MANAGERS[0].id).functions.invoke('record-trade', { body: { action: 'swap', league_id: league.id, symbol: target, sell_symbol: mine[0] } });
+    say(`${MANAGERS[0].name} swaps ${mine[0]} for ${target}: ${brief(r.data)}`);
+    await mustHaveTraded(r, MANAGERS[0].id, [[mine[0], 'sell'], [target, 'buy']], `${MANAGERS[0].name}'s swap of ${mine[0]} for ${target}`);
+  }
+  await w.scheduler.runUntil(Date.parse('2027-01-07T17:00:00Z'));
+  {
+    const mine = await held(MANAGERS[1].id);
+    const r = await w.as(MANAGERS[1].id).functions.invoke('record-trade', { body: { action: 'sell', league_id: league.id, symbol: mine[0] } });
+    say(`${MANAGERS[1].name} sells ${mine[0]}: ${brief(r.data)}`);
+    await mustHaveTraded(r, MANAGERS[1].id, [[mine[0], 'sell']], `${MANAGERS[1].name}'s sale of ${mine[0]}`);
+  }
+
+  await w.scheduler.runUntil(Date.parse('2027-01-09T17:00:00Z')); // past Friday's close, scoring, and the Saturday heal
+  say('week 1 closed and scored');
+  return { leagueId: league.id, week: 1, steps };
+}
