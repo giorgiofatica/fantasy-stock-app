@@ -487,7 +487,7 @@ export interface EdgeBatchResult {
   covered: Set<string>;
   /** The recent-SIP 403 answered a page: every symbol not in `found` is not yet. */
   notYet: boolean;
-  /** Chunks whose reply the batch distrusted (malformed, a symbol not asked for, out of order): nothing used from them. */
+  /** Chunks whose reply the batch distrusted (malformed, a symbol not asked for, symbols or a symbol's bars out of order): nothing used from them. */
   distrusted: number;
   errors: string[];
 }
@@ -509,6 +509,7 @@ export async function readEdgeBatch(
     const best = new Map<string, { price: number; tMs: number }>();
     const complete = new Set<string>();
     let lastKey: string | null = null;
+    let lastT: number | null = null;
     let token: string | null = null;
     let ended = false;
     let untrusted = false;
@@ -546,12 +547,23 @@ export async function readEdgeBatch(
           untrusted = true;
           break;
         }
-        if (lastKey !== null && k !== lastKey) complete.add(lastKey);
+        if (lastKey !== null && k !== lastKey) {
+          complete.add(lastKey);
+          lastT = null;
+        }
         lastKey = k;
         for (const b of parsed.bars.get(k)!) {
+          // ...then by bar timestamp, ascending, within a symbol and across the pages it spans.
+          if (lastT !== null && b.tMs < lastT) {
+            res.errors.push(`edge batch bars of ${k} out of the documented time order; batch not used`.slice(0, 200));
+            untrusted = true;
+            break;
+          }
+          lastT = b.tMs;
           const cur = best.get(k);
           if (!cur || (order === 'asc' ? b.tMs < cur.tMs : b.tMs > cur.tMs)) best.set(k, { price: b[field], tMs: b.tMs });
         }
+        if (untrusted) break;
       }
       if (untrusted) break;
       if (parsed.next === null) {

@@ -746,6 +746,7 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
     { bars: { AAPL: [bar('2026-12-14T01:59:00Z', 1)] }, next_page_token: null },
     { bars: { AAPL: [bar(iso(OPEN.getTime() + 60 * MIN), 1)] }, next_page_token: null },
     { bars: { SUN: [bar(OPEN.toISOString(), 1)], AAPL: [bar(OPEN.toISOString(), 2)] }, next_page_token: null },
+    { bars: { AAPL: [bar(iso(OPEN.getTime() + 2 * MIN), 1), bar(OPEN.toISOString(), 2)] }, next_page_token: null },
     { bars: { AAPL: [{ t: OPEN.toISOString(), o: 1, c: '2' }] }, next_page_token: null },
     { bars: [], next_page_token: null },
     { bars: {}, next_page_token: 7 },
@@ -764,6 +765,25 @@ Deno.test('a malformed batch page, a symbol not asked for, a bar outside the win
   assertEquals(batchCalls(late.calls).length, 2);
   assertEquals(singleSymbols(late.calls).sort(), [...syms].sort());
   assertEquals(outcomeOf(lp), want);
+  // A symbol's bars out of time order ACROSS pages (it continues on page 1 from before its page-0
+  // bar) distrusts the chunk too: every stock read singly, same outcome, counted as distrusted.
+  const scripted = [
+    { bars: { AAPL: [bar(iso(OPEN.getTime() + 5 * MIN), 9)] }, next_page_token: '1' },
+    { bars: { AAPL: [bar(OPEN.toISOString(), 1)] }, next_page_token: null },
+  ];
+  const base = fakeAlpaca({ nowMs: now, tape: WIDE });
+  const crossCalls: string[] = [];
+  const cross = await fetchWeekEdgePrices(startReq(syms, now), 'k', 's', (url, init) => {
+    if (!BATCH.test(url)) return base.fetchFn(url, init);
+    crossCalls.push(url);
+    const body = scripted[Number(new URL(url).searchParams.get('page_token') ?? '0')];
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
+  });
+  assertEquals(crossCalls.length, 2);
+  assertEquals(singleSymbols(base.calls).sort(), [...syms].sort());
+  assertEquals(outcomeOf(cross), want);
+  assertEquals(cross.distrustedBatches, 1);
+  assert(cross.errors.some((e) => e.includes('out of the documented time order')));
   // The documented order, read across pages: SUN on page 1 after MANY ended page 0 is fine...
   const ok = parseEdgeBatchPage({ bars: { MANY: [bar(OPEN.toISOString(), 3)] }, next_page_token: 'x' }, { fromMs: OPEN.getTime(), toMs: OPEN.getTime() + 60 * MIN - 1 }, new Set(syms));
   assert(ok.ok && ok.next === 'x' && ok.keys[0] === 'MANY');
