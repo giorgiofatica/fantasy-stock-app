@@ -9,6 +9,7 @@ import {
   planAdvance,
   isScoreableNow,
   findMissedAdvances,
+  roundToCents,
   standingsIncrements,
   type RecordIncrement,
   type PlayoffRound,
@@ -1035,14 +1036,15 @@ Deno.serve(async (req) => {
         const isPlayoff = matchup.is_playoff === true;
 
         const team1Score = userScores.get(matchup.team1_user_id) ?? { dollarGain: 0, percentGain: 0, hasPositions: false };
-        const team1Gain = team1Score.dollarGain;
+        // In cents, as compared and as numeric(12,2) stores it (./playoff-progression.ts roundToCents).
+        const team1Gain = roundToCents(team1Score.dollarGain);
 
         // On a bye there is no opponent, so team2 keeps the zero default and
         // team2Gain stays 0 — identical to the previous `let` initialisation.
         const team2Score: UserScore = isByeWeek
           ? { dollarGain: 0, percentGain: 0, hasPositions: false }
           : (userScores.get(matchup.team2_user_id) ?? { dollarGain: 0, percentGain: 0, hasPositions: false });
-        const team2Gain = isByeWeek ? 0 : team2Score.dollarGain;
+        const team2Gain = isByeWeek ? 0 : roundToCents(team2Score.dollarGain);
 
         // Winner determination is decided in ./playoff-progression.ts — pure and
         // unit-tested. Both former defects are fixed there: a both-empty PLAYOFF

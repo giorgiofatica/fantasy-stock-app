@@ -60,9 +60,9 @@ League lifecycle, "League size").
 | W1 | Every matchup is scored exactly once. | Repo notes, the all-or-nothing family |
 | W2 | Every manager is scored on their whole portfolio, never on part of it. | Repo notes, the all-or-nothing family, cases 1 to 4 |
 | W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
-| W4 | Each manager's weekly dollar gain equals the simulator's own separate calculation from the price world and the trade list. | Rules, Scoring, "Dollars decide." |
+| W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
 | W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
-| W6 | The matchup's winner is the manager with the larger dollar gain. | Rules, Scoring, "Dollars decide." |
+| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. | Rules, Scoring, "Dollars decide.", "Level means level as shown"; "A finished week that dollars did not decide says who won and why" |
 | W7 | Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result. | Rules, Scoring, "Regular-season byes = no result" |
 | W8 | The standings order equals the ranking rule worked out separately. | Rules, Scoring, "Ranking" |
 | W9 | Season gain is the regular season's total and does not change in the playoffs. | Rules, Scoring, "Season gain" |
@@ -95,6 +95,16 @@ League lifecycle, "League size").
 | P2 | Someone who is not in a league cannot read that league's data. | Rules, Direction, "Lock everything down; nothing scrapable" |
 | P3 | Someone signed out can read nothing but what the invite preview shows. | Rules, Direction, "Lock everything down; nothing scrapable" |
 | P4 | A commissioner-only action is refused for everyone else. | Rules, League lifecycle, "The commissioner" |
+
+## Notes on single rules
+
+- **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
+  eight seasons, the largest gap between the stored figure and the unrounded separate
+  calculation was $0.0046, and zero once that calculation was rounded to cents. So the
+  rule is exact: the stored figure must be a correct rounding of the true one. Half a cent
+  allows a figure that sits on the boundary to round either way and nothing more. A gap
+  above half a cent is a finding, including one caused by rounding each stock before
+  adding them up.
 
 ## Stage 1's five
 
