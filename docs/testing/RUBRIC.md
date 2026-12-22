@@ -105,6 +105,12 @@ League lifecycle, "League size").
   allows a figure that sits on the boundary to round either way and nothing more. A gap
   above half a cent is a finding, including one caused by rounding each stock before
   adding them up.
+- **J2 and J5, a week-start run that is only waiting** (2026-12-21). Under a schedule
+  other than `regular`, a stock with no trade yet has no week-start price until the
+  deadline (price spec, section 7). A run that writes nothing because every unwritten
+  manager is waiting had no work it could do, so J2 does not ask for a failure. J5 holds
+  in full: that run must not answer with a server error. A run with a failed read is not
+  waiting, and J2 applies to it as written.
 
 ## Stage 1's five
 
