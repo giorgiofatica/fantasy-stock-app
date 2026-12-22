@@ -563,17 +563,33 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
       app must work it out itself, a test holds the two together.
   - **What the Matchup shows for a stock still waiting was ruled on 2026-11-19.** Its
     row keeps its slot and shows "–". The manager's total is the total of their other
-    stocks: a number, never a dash and never a flat $0.00. Who leads is worked out from
-    those totals. No pick is needed from him. Ruled out by his words: the Planner's dash
+    stocks: a number, never a dash, and never $0.00 while one of their stocks has a
+    figure. Who leads is worked out from those totals. No pick is needed from him. Ruled out by his words: the Planner's dash
     for the whole score (recommended and withdrawn on 2026-12-21), and a waiting stock
     shown at $0.00 ("A missing number never shows as zero"). The app reads a starting
     price from these rows and nowhere else. The worker checks on a simulator screen
     whether the app already shows this for a manager with some rows (pull request #547
     built it for a stock with no recorded start) and reports what it sees; an app change,
-    if one is needed, is its own pull request. One wording question waits for the next
-    copy summary: whether the approved notice ("The price for AAPL isn't loading right
-    now.") suits a stock that has only not traded yet. Until he says, it shows as
-    approved.
+    if one is needed, is its own pull request.
+  - **The app change, ruled after it was built** (2026-12-21; `feat/week-start-per-stock-app`
+    `5e0f367a`, the Orchestrator's account; built from code and tests, no simulator
+    booted). Four things the rules did not cover, each the Planner's reading and each
+    recorded in `docs/PRODUCT_RULES.md` under the 2026-11-19 Matchup ruling:
+    - Every stock of a manager waiting: the total is $0.00, the sum of no figures, as
+      the app already shows when no stock has a live price. Each row shows "–".
+    - The "isn't loading" notice is not raised for a waiting stock. This reverses
+      "it shows as approved", written here earlier the same day. A waiting stock can
+      have a live price, and the app sees the same state for everyone in the minutes at
+      every week's open before a starting price is recorded, under `regular` too. The
+      app keeps the stocks that wait in a list of their own: they get the dash and are
+      left out of the total, and only a stock with no live price reaches the notice.
+      No words, seen or spoken, say that a waiting stock's price is not loading.
+    - Home shows no caption for a waiting stock; its week figure leaves the stock out.
+    - A waiting stock sold and bought back before its starting price arrives differs
+      between My matchup and Home or All matchups. Accepted as rare; no server field
+      before `price_ready`.
+    One question waits for the next copy summary: whether a waiting stock should carry
+    any words at all, and which.
   - **Not settled here.** How many stocks wait on a real Sunday night is
     unmeasured: the night's bars are read from `sip` by default
     (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
