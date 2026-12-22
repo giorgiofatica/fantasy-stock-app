@@ -91,8 +91,8 @@ interface Run { patches: Json[]; alpaca: URL[]; status: number; body: Json; stat
  * read return an arbitrary subset). `countSkew` is added to the exact count, to fake a set that changed
  * under the read.
  */
-const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number } =
-  { result: null, snapshots: [], trades: [], countSkew: 0 };
+const db: { result: Json | null; snapshots: Json[]; trades: Json[]; countSkew: number; noCount: boolean } =
+  { result: null, snapshots: [], trades: [], countSkew: 0, noCount: false };
 const MAX_ROWS = 1000;
 function serveTrades(url: URL, prefer: string): Response {
   let rows = db.trades.filter((t) => `eq.${t.league_id}` === url.searchParams.get('league_id'));
@@ -110,7 +110,7 @@ function serveTrades(url: URL, prefer: string): Response {
   const limit = Number(url.searchParams.get('limit') ?? Infinity);
   const page = rows.slice(0, Math.min(limit, MAX_ROWS));
   const range = page.length ? `0-${page.length - 1}` : '*';
-  const count = prefer.includes('count=exact') ? String(total + db.countSkew) : '*';
+  const count = prefer.includes('count=exact') && !db.noCount ? String(total + db.countSkew) : '*';
   return new Response(JSON.stringify(page), { status: 200, headers: { 'content-type': 'application/json', 'content-range': `${range}/${count}` } });
 }
 
@@ -312,6 +312,22 @@ Deno.test('a SHORT ledger read (the count says more rows than were read) is refu
     assertEquals(outcome(r2), [A, 100, 0, 'dollar_gain']);
   } finally {
     db.countSkew = 0;
+    db.trades = [];
+  }
+});
+
+Deno.test('a ledger read with NO exact count is refused for the run too (never trusted as whole)', async () => {
+  db.result = null;
+  db.snapshots = [AAA];
+  db.trades = ledger(0);
+  db.noCount = true;
+  try {
+    const r = await run('extended');
+    assertEquals(resultPatches(r), []);
+    assertEquals(r.body.skipped, [{ league_id: LEAGUE, week_number: 2, matchups: 1, reason: 'scoring_inputs_fetch_failed' }]);
+    assert(r.body.__errors.some((e: string) => e.includes('trades read returned no exact count')), r.body.__errors.join(' | '));
+  } finally {
+    db.noCount = false;
     db.trades = [];
   }
 });

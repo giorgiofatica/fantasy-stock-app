@@ -2,18 +2,18 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f2019d4b54a8bf800e178b452ae29043cac92a80",
-    "commitShort": "f2019d4b",
+    "commit": "f30b237eec39c5e1f3086d0b81c64b9b9b460eab",
+    "commitShort": "f30b237e",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/week-start-waiting",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/snapshot-week-start/index.ts"
+        "path": "supabase/functions/process-week-results/trades-read.ts"
       }
     ],
-    "timestamp": "2026-12-22T01:12:23Z",
+    "timestamp": "2026-12-22T01:13:10Z",
     "sourceHash": "sha256:36006e29f5c29572de6cf89fc8929a4c7e78918c8701a31c9c668e58a52e76ec",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1

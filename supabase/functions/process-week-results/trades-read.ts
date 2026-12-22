@@ -60,7 +60,8 @@ export async function readLeagueTradesThrough(
       const message = typeof error === 'object' && error !== null && 'message' in error ? String(error.message) : String(error);
       return { data: null, error: { message }, count: total };
     }
-    if (lastId === null) total = typeof count === 'number' ? count : null;
+    // supabase-js turns a missing count ('*') into NaN: only a whole number is a count.
+    if (lastId === null) total = Number.isInteger(count) && count >= 0 ? count : null;
     const page = data ?? [];
     rows.push(...page);
     if (page.length === 0) break;
