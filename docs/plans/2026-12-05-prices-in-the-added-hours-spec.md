@@ -536,6 +536,31 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     corrections folded into this text (no marker; waiting lasts until the read catches
     up; no deadline means failing). The waiting half stands. The writing half is redone
     per stock before `price_ready`.
+  - **Rebuilt per stock, 2026-12-21 (the Orchestrator's account; not verified by the
+    Planner):** the week-start heal counts each stock a manager held at the open; the
+    scorer refuses a manager with a starting price missing (and refuses when it cannot
+    work out what they held); the week's close already counted each stock. Two readings
+    of the Planner's on it:
+    - **Under `regular` a manager with some starting prices and not others is now
+      refused and healed, where before they were scored on part of a portfolio.** The
+      `regular` job cannot leave that state itself; only an old fault or another writer
+      can. Accepted: a posted week always includes every stock
+      (`docs/PRODUCT_RULES.md`, the correction of 2026-11-19). The condition: the refusal
+      clears with no person involved, shown by a test that plants the state under
+      `regular` twice, once before the week's close and once after other rows carry
+      their closing prices. If the second case cannot heal (the week-start job refuses to
+      touch a week that has closing prices), that is reported and fixed, not left: a
+      missing starting price is read from history and written beside the rows that
+      exist, which are never rewritten.
+    - **The app does not yet show the 2026-11-19 state for a stock with no starting
+      price** (read from the code by the Orchestrator; not seen on a screen). It builds a
+      manager's stocks from the rows, so a waiting stock has no row to show a dash on.
+      Its own pull request after this one, before `price_ready`, confirmed on a
+      simulator first. It builds what is already ruled for each screen that shows a
+      week's figure and brings the Planner anything the rules do not cover. A stock held
+      at the open and sold before its starting price exists follows the same rule, with
+      no case of its own. "Held at the open" has one definition: the server's. If the
+      app must work it out itself, a test holds the two together.
   - **What the Matchup shows for a stock still waiting was ruled on 2026-11-19.** Its
     row keeps its slot and shows "–". The manager's total is the total of their other
     stocks: a number, never a dash and never a flat $0.00. Who leads is worked out from
