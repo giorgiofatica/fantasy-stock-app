@@ -27,12 +27,31 @@ export interface SideView {
   isBot: boolean;
   gain: number;
   pct: number;
+  /** The stocks with NO live price (liveWeekScore's, plus a waiting stock that has none either): the
+   * price notice names these, and only these. */
   unpriced: string[];
+  /** The stocks held at the week's open with no week-start row yet (weekStartWaiting.ts), upper case, each
+   * once. Their own list, never merged into `unpriced`: such a stock can have a live price (only its start is
+   * missing), so the notice never names it for this (the Planner, 2026-12-21). It is "–" on its row and left
+   * out of the total, like an unpriced one (dashedSymbols). [] when nothing waits (always under `regular`'s
+   * complete weeks). */
+  waiting: string[];
   lineup: LineupRow[];
   /** The side's live total as the Scoreboard shows it: the sum of the rows of the stocks that have
-   * a live price (lineupLedger.pricedTotal). Always a number (Giorgio, PR #562); an unpriced stock is
-   * "–" on its row and named in the price notice. */
+   * a live price and a start (lineupLedger.pricedTotal over dashedSymbols). Always a number (Giorgio,
+   * PR #562); such a stock is "–" on its row, and an unpriced one is named in the price notice. */
   total: number;
+}
+
+/** The stocks a side's roster draws with "–" and its total leaves out: the unpriced ones and the waiting
+ * ones, upper case, each once (unpriced first). */
+export function dashedSymbols(side: Pick<SideView, 'unpriced' | 'waiting'>): string[] {
+  const out: string[] = [];
+  for (const s of [...side.unpriced, ...side.waiting]) {
+    const sym = s.toUpperCase();
+    if (!out.includes(sym)) out.push(sym);
+  }
+  return out;
 }
 
 export interface MatchupLiveViewModel {
@@ -64,6 +83,7 @@ function side(input: MatchupInput, userId: string, snapshots: GetHomeLeagueResul
     gain: live.gain,
     pct: live.pct,
     unpriced: live.unpriced,
+    waiting: [],
     lineup,
     total: pricedTotal(lineup, live.unpriced),
   };
@@ -100,26 +120,39 @@ export function buildMatchupLive(input: MatchupInput): MatchupLiveViewModel {
 /**
  * The stocks each side held at the week's open that have no week-start row yet (weekStartWaiting.ts),
  * folded into the live numbers. Such a stock is invisible to liveWeekScore (it reads holdings from the
- * rows), so on its own it would vanish from the roster and the notice. Merged into `unpriced`, it gets
- * every rule an unpriced stock already has (Giorgio, 2026-11-19, PR #562; docs/PRODUCT_RULES.md,
- * Prices): it keeps its slot with "–" (matchupRosterView), the notice names it (priceNotice), and the
- * total is the total without it — so any row it does have this week (a sale, or a buy after selling
- * it, priced from its purchase price, not a start) is left out of the total too, never a part shown as
- * the whole. Who leads is worked out again from those totals. `gain` and `pct` stay liveWeekScore's.
+ * rows), so on its own it would vanish from the roster. Giorgio's rule (docs/PRODUCT_RULES.md, Prices,
+ * 2026-11-19: "row has the dash but up top accounts for total without that stock"; 2026-11-18: "A missing
+ * number never shows as zero"): it keeps its slot with "–" and the total is the total without it, so any
+ * row it does have this week (a sale, or a buy after selling it, priced from its purchase price, not a
+ * start) is left out of the total too, never a part shown as the whole. Who leads is worked out again
+ * from those totals. `gain` and `pct` stay liveWeekScore's.
+ *
+ * THE NOTICE IS NOT RAISED FOR IT (the Planner, 2026-12-21): a waiting stock can have a live price, so
+ * "isn't loading" would be false, and it would show every Monday. The stocks stay in `waiting`, their own
+ * list; only one that ALSO has no live price joins `unpriced` (the notice's list), as any stock with no
+ * live price does. `noLivePrice` must answer true only when the app ASKED for the stock's price and got
+ * none: a stock it never asked about (the opponent's, whose ledger get_home_league does not carry) is
+ * not known to have no price, so it is never named on a guess.
+ *
  * A side with nothing waiting is returned unchanged; `opp` is ignored with no opponent.
  */
 export function withStartWaiting(
   live: MatchupLiveViewModel,
   waiting: { me: readonly string[]; opp: readonly string[] },
+  noLivePrice: (symbol: string) => boolean,
 ): MatchupLiveViewModel {
   const fold = (side: SideView, w: readonly string[]): SideView => {
-    const unpriced = [...side.unpriced];
+    const waits: string[] = [];
     for (const s of w) {
       const sym = s.toUpperCase();
-      if (!unpriced.some((u) => u.toUpperCase() === sym)) unpriced.push(sym);
+      if (!waits.includes(sym)) waits.push(sym);
     }
-    if (unpriced.length === side.unpriced.length) return side;
-    return { ...side, unpriced, total: pricedTotal(side.lineup, unpriced) };
+    if (waits.length === 0) return side;
+    const unpriced = [...side.unpriced];
+    for (const sym of waits) {
+      if (noLivePrice(sym) && !unpriced.some((u) => u.toUpperCase() === sym)) unpriced.push(sym);
+    }
+    return { ...side, unpriced, waiting: waits, total: pricedTotal(side.lineup, dashedSymbols({ unpriced, waiting: waits })) };
   };
   const me = fold(live.me, waiting.me);
   const opp = live.opp ? fold(live.opp, waiting.opp) : null;

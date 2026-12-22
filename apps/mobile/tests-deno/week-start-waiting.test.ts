@@ -3,27 +3,32 @@
  * `regular`, snapshot-week-start writes each stock's row when its price arrives). Giorgio's rulings
  * (docs/PRODUCT_RULES.md, Prices): "A missing number never shows as zero" (2026-11-18); on Matchup "row has
  * the dash but up top accounts for total without that stock" (2026-11-19), the leads worked out from those
- * totals, and the price notice as approved. The Planner's condition 3: a stock held at the open and sold
- * before its starting price exists follows the same rule.
+ * totals. The Planner's condition 3: a stock held at the open and sold before its starting price exists
+ * follows the same rule. The Planner's ruling of 2026-12-21: the price notice is NOT raised for a waiting
+ * stock (it can have a live price); it names only stocks with no live price, a waiting one included when it
+ * has none. Every stock waiting: both totals $0.00, every row "–", no notice.
  *
  * Planted breaks this file must catch (each named where it is caught):
  *   M1  the waiting stock counted at $0.00 (a 0 where "–" belongs)
  *   M2  the waiting stock dropped from the roster (its slot lost)
  *   M3  the total including a stand-in price (a buy after selling it, priced from its purchase, as the week)
  *   M4  a sale of a waiting stock counted in the total
+ *   W1  a waiting stock fed to the price notice
+ *   W2  the waiting list dropped (the waiting stocks back to no row at all)
  *
  *   cd apps/mobile/tests-deno && deno test .
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { heldAtOpen, ledgerSeesOpen, firstAskForOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, type OpenRows } from '../lib/game/weekStartWaiting.ts';
-import { buildMatchupLive, withStartWaiting, type MatchupInput } from '../lib/game/buildMatchupViewModel.ts';
+import { heldAtOpen, ledgerSeesOpen, firstAskForOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, weekOpenOf, type OpenRows } from '../lib/game/weekStartWaiting.ts';
+import { buildMatchupLive, dashedSymbols, withStartWaiting, type MatchupInput } from '../lib/game/buildMatchupViewModel.ts';
 import { buildRosterView, rosterCardWeek, type RosterView } from '../lib/game/matchupRosterView.ts';
 import { stockWeek } from '../lib/game/playerCardModel.ts';
 import { missingPriceSymbols, priceNoticeText } from '../lib/game/priceNotice.ts';
 import { createLedgerCache } from '../lib/money/ledgerCache.ts';
-import { fixtureLedger, fixtureSlots, matchupWeekExtras, parseMatchupFixture } from '../lib/game/matchupFixture.ts';
-import { GIANLUIGI_HOLDINGS, ROBERTO_HOLDINGS } from '../lib/home/homeFixtureData.ts';
-import { toLiveSnapshots, type GetHomeLeagueResult, type HomeLedgerRow } from '../lib/home/buildHomeViewModel.ts';
+import { fixtureLedger, fixtureSlots, fixtureWaits, matchupWeekExtras, parseMatchupFixture } from '../lib/game/matchupFixture.ts';
+import { fixtureRosters, GIANLUIGI_HOLDINGS, ROBERTO_HOLDINGS, XL_MILLION_ROBERTO_HOLDINGS } from '../lib/home/homeFixtureData.ts';
+import { homeQuoteSymbols, toLiveSnapshots, type GetHomeLeagueResult, type HomeLedgerRow } from '../lib/home/buildHomeViewModel.ts';
+import { pricedTotal } from '../lib/game/lineupLedger.ts';
 import type { LedgerActivityRow } from '../lib/money/portfolioLedger.ts';
 import type { SlotRow } from '../lib/game/matchupRoster.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
@@ -126,14 +131,18 @@ const PRICES: Record<string, number> = { NVDA: 112.5, AAPL: 198, AMZN: 60, KO: 7
 const quote = (s: string) => PRICES[s] ?? null;
 const NOW = new Date('2026-09-28T15:00:00Z');
 
-/** The screen's own steps (app/(tabs)/matchup.tsx): the live numbers, then each side's waiting stocks folded in. */
-function screen(d: GetHomeLeagueResult, activity: LedgerActivityRow[] = ACTIVITY) {
-  const input: MatchupInput = { data: d, myUserId: 'roberto', quote, now: NOW };
+/** The screen's own steps (app/(tabs)/matchup.tsx): the live numbers, then each side's waiting stocks folded in.
+ * "No live price" only for a stock Home asked `quote` about (homeQuoteSymbols), as the screen reads it. */
+function screen(d: GetHomeLeagueResult, activity: LedgerActivityRow[] = ACTIVITY, q: (s: string) => number | null = quote) {
+  const input: MatchupInput = { data: d, myUserId: 'roberto', quote: q, now: NOW };
   const live = buildMatchupLive(input);
   const me = startWaiting(heldAtOpen(openRowsOfMyLedger(d.my_ledger), OPEN), toLiveSnapshots(d.current_week.my_snapshots));
   const opp = startWaiting(heldAtOpen(openRowsOfActivity([...activity, ...ledgerTrades(d)], 'gianluigi'), OPEN), toLiveSnapshots(d.current_week.opponent_snapshots));
-  return { before: live, after: withStartWaiting(live, { me, opp }) };
+  const asked = new Set(homeQuoteSymbols(d).map((s) => s.toUpperCase()));
+  return { before: live, after: withStartWaiting(live, { me, opp }, (s) => asked.has(s) && q(s) == null) };
 }
+/** The screen's notice (app/(tabs)/matchup.tsx): both sides' stocks with no live price. */
+const noticeOf = (live: ReturnType<typeof screen>['after']) => priceNoticeText(missingPriceSymbols(live.me.unpriced, live.opp?.unpriced));
 /** The opponent's trades as the league ledger carries them. */
 function ledgerTrades(d: GetHomeLeagueResult): LedgerActivityRow[] {
   return d.current_week.opponent_trades.map((t) => ({ kind: 'trade', user_id: 'gianluigi', symbol: t.symbol, action: t.action!, quantity: t.quantity, round: null, pick_number: null, occurred_at: t.created_at, total_value: null, price: t.price ?? null }));
@@ -147,8 +156,8 @@ const SLOT_OF = { roberto: { NVDA: 'tech', AAPL: 'tech' }, gianluigi: { AMZN: 'f
 
 function roster(live: ReturnType<typeof screen>['after'], d: GetHomeLeagueResult): RosterView {
   return buildRosterView({
-    me: { userId: 'roberto', lineup: live.me.lineup, snapshots: toLiveSnapshots(d.current_week.my_snapshots), trades: [], unpriced: live.me.unpriced },
-    opp: { userId: 'gianluigi', lineup: live.opp!.lineup, snapshots: toLiveSnapshots(d.current_week.opponent_snapshots), trades: [], unpriced: live.opp!.unpriced },
+    me: { userId: 'roberto', lineup: live.me.lineup, snapshots: toLiveSnapshots(d.current_week.my_snapshots), trades: [], unpriced: dashedSymbols(live.me) },
+    opp: { userId: 'gianluigi', lineup: live.opp!.lineup, snapshots: toLiveSnapshots(d.current_week.opponent_snapshots), trades: [], unpriced: dashedSymbols(live.opp!) },
     activity: ACTIVITY,
     names: { NVDA: 'NVIDIA', AAPL: 'Apple', AMZN: 'Amazon.com', KO: 'Coca-Cola' },
     slots: SLOTS,
@@ -173,12 +182,70 @@ Deno.test('Matchup: each total is the rest (a number, never $0.00 and never a da
   const { after } = screen(data());
   assertEquals([after.me.total, after.opp!.total], [125, 40]);
   assertEquals([after.leader, after.leadDollars], ['me', 85]);
-  assertEquals([after.me.unpriced, after.opp!.unpriced], [['AAPL'], ['KO']]);
+  assertEquals([after.me.waiting, after.opp!.waiting], [['AAPL'], ['KO']], 'their own list');
+  assertEquals([after.me.unpriced, after.opp!.unpriced], [[], []], 'never merged into the notice\'s list');
 });
 
-Deno.test('Matchup: the notice names both teams\' waiting stocks, in the approved words', () => {
+Deno.test('W1: a side whose only gap is a waiting stock (it HAS a live price) raises NO notice', () => {
   const { after } = screen(data());
-  assertEquals(priceNoticeText(missingPriceSymbols(after.me.unpriced, after.opp!.unpriced)), "Prices for AAPL and KO aren't loading right now.");
+  assertEquals(noticeOf(after), null);
+  // Only mine waiting (theirs started): still no notice.
+  const d = data();
+  d.current_week.opponent_snapshots = [snap('AMZN', 4, 50), snap('KO', 2, 70)];
+  assertEquals(noticeOf(screen(d).after), null);
+});
+
+Deno.test('W1: waiting + ONE stock with no live price: the notice names only the one with no price', () => {
+  // Roberto's AAPL waits (live 198); Gianluigi's AMZN has a start but no live price right now.
+  const q = (s: string) => (s === 'AMZN' ? null : quote(s));
+  const { after } = screen(data(), ACTIVITY, q);
+  assertEquals(after.opp!.unpriced, ['AMZN']);
+  assertEquals(noticeOf(after), "The price for AMZN isn't loading right now.");
+  // Both still "–" on their rows, both left out of their totals.
+  assertEquals([after.me.total, after.opp!.total], [125, 0]);
+  const cells = cellsOf(roster(after, data()));
+  for (const sym of ['AAPL', 'AMZN', 'KO']) assertEquals(cells.find((c) => c!.symbol === sym)!.weekGain, null, sym);
+});
+
+Deno.test('a waiting stock that ALSO has no live price is named, as any stock with no live price is', () => {
+  const q = (s: string) => (s === 'AAPL' ? null : quote(s));
+  const { after } = screen(data(), ACTIVITY, q);
+  assertEquals([after.me.unpriced, after.me.waiting], [['AAPL'], ['AAPL']]);
+  assertEquals(noticeOf(after), "The price for AAPL isn't loading right now.");
+  assertEquals(after.me.total, 125, 'left out once, not twice');
+});
+
+Deno.test('the opponent\'s waiting stock is never ASKED about (no row: not in Home\'s quote batch), so a null quote names nothing', () => {
+  assert(!homeQuoteSymbols(data()).includes('KO'), 'KO has no row this week and is not in my ledger');
+  // KO quoted null because it was never asked: not "no live price", so not named.
+  const q = (s: string) => (s === 'KO' ? null : quote(s));
+  const { after } = screen(data(), ACTIVITY, q);
+  assertEquals([after.opp!.unpriced, after.opp!.waiting], [[], ['KO']]);
+  assertEquals(noticeOf(after), null);
+});
+
+Deno.test('EVERY stock waiting (the Monday open before any start is written): both totals $0.00, every row "–", no notice', () => {
+  const d = data();
+  d.current_week.my_snapshots = [];
+  d.current_week.opponent_snapshots = [];
+  const { before, after } = screen(d);
+  assertEquals([before.me.lineup.length, before.opp!.lineup.length], [0, 0], 'the live score sees nothing');
+  assertEquals([after.me.waiting, after.opp!.waiting], [['AAPL', 'NVDA'], ['AMZN', 'KO']]);
+  assertEquals([after.me.total, after.opp!.total], [0, 0], 'the total of no started stocks: $0.00 (the Planner\'s ruling 1)');
+  assertEquals([after.leader, after.leadDollars], ['tie', 0]);
+  assertEquals(noticeOf(after), null);
+  const v = roster(after, d);
+  const cells = cellsOf(v);
+  assertEquals(cells.map((c) => c!.symbol).sort(), ['AAPL', 'AMZN', 'KO', 'NVDA'], 'every held stock keeps its row (W2)');
+  for (const c of cells) assertEquals([c!.weekGain, c!.weekPct], [null, null], `${c!.symbol}: "–"`);
+  assertEquals([groupOf(v, 'NVDA'), groupOf(v, 'AAPL'), groupOf(v, 'KO')], ['Tech ×2', 'Tech ×2', 'Flex ×2'], 'each in its slot');
+});
+
+Deno.test('W2: the waiting stocks are the dashed rows and the left-out total, from their own list', () => {
+  const { after } = screen(data());
+  assertEquals(dashedSymbols(after.me), ['AAPL']);
+  assertEquals(dashedSymbols({ unpriced: ['nvda', 'AAPL'], waiting: ['aapl', 'KO'] }), ['NVDA', 'AAPL', 'KO'], 'unpriced first, each once');
+  assertEquals(after.me.total, pricedTotal(after.me.lineup, dashedSymbols(after.me)));
 });
 
 Deno.test('M2: the waiting stock keeps its row IN ITS SLOT on both sides, with "–" (M1: never $0.00)', () => {
@@ -204,7 +271,7 @@ Deno.test('M4: a waiting stock SOLD before its starting price exists: left out o
   const { before, after } = screen(d);
   assertEquals(before.me.total, 125, 'the live score never counted the sale');
   assertEquals(after.me.total, 125, 'still the rest: NVDA alone');
-  assertEquals(after.me.unpriced, ['AAPL'], 'still held at the open, so it is waiting: named in the notice');
+  assertEquals([after.me.waiting, after.me.unpriced], [['AAPL'], []], 'still held at the open, so it is waiting (live price: no notice)');
   const v = roster(after, d);
   assertEquals(groupOf(v, 'AAPL'), 'Tech ×2', 'the sold stock stays on this week\'s roster in its slot');
   assertEquals(cellsOf(v).find((c) => c!.symbol === 'AAPL')!.weekGain, null);
@@ -222,14 +289,14 @@ Deno.test('M3: a waiting stock sold and BOUGHT BACK: the buy (priced from its pu
   const v = roster(after, d);
   assertEquals(cellsOf(v).find((c) => c!.symbol === 'AAPL')!.weekGain, null, 'its row is "–", not +40.00');
   // The card opened from that row says the same.
-  assertEquals(rosterCardWeek(after.me.lineup, after.me.unpriced, 'AAPL'), { card: true, weekGain: null });
+  assertEquals(rosterCardWeek(after.me.lineup, dashedSymbols(after.me), 'AAPL'), { card: true, weekGain: null });
 });
 
 Deno.test('the player card from the roster: a waiting stock opens with Week gain "–" (M1); a started one with its row', () => {
   const { after } = screen(data());
-  assertEquals(rosterCardWeek(after.me.lineup, after.me.unpriced, 'aapl'), { card: true, weekGain: null }, 'no row at all: still a card, "–"');
-  assertEquals(rosterCardWeek(after.me.lineup, after.me.unpriced, 'NVDA'), { card: true, weekGain: 125 });
-  assertEquals(rosterCardWeek(after.me.lineup, after.me.unpriced, 'TSLA'), { card: false, weekGain: null }, 'not on this roster');
+  assertEquals(rosterCardWeek(after.me.lineup, dashedSymbols(after.me), 'aapl'), { card: true, weekGain: null }, 'no row at all: still a card, "–"');
+  assertEquals(rosterCardWeek(after.me.lineup, dashedSymbols(after.me), 'NVDA'), { card: true, weekGain: 125 });
+  assertEquals(rosterCardWeek(after.me.lineup, dashedSymbols(after.me), 'TSLA'), { card: false, weekGain: null }, 'not on this roster');
 });
 
 Deno.test('Portfolio\'s card (stockWeek): a waiting stock is "–", never $0.00 and never its rebuy as the week (M1, M3)', () => {
@@ -255,20 +322,47 @@ Deno.test('`regular` (every start written): nothing changes — withStartWaiting
   assertEquals([after.me.total, after.opp!.total], [115, 42]);
 });
 
-Deno.test('a waiting stock that ALSO has no live price is named once', () => {
-  const live = buildMatchupLive({ data: data(), myUserId: 'roberto', quote: (s) => (s === 'NVDA' ? null : quote(s)), now: NOW });
-  const w = withStartWaiting(live, { me: ['NVDA', 'aapl'], opp: [] });
-  assertEquals(w.me.unpriced, ['NVDA', 'AAPL']);
-  assertEquals(w.me.total, 0, 'every stock out: the empty sum (see the hand-back: uncovered by the rules)');
+Deno.test('a stock in BOTH lists (a row with no live price, and waiting) is named once and left out once', () => {
+  const q = (s: string) => (s === 'NVDA' ? null : quote(s));
+  const live = buildMatchupLive({ data: data(), myUserId: 'roberto', quote: q, now: NOW });
+  const w = withStartWaiting(live, { me: ['NVDA', 'aapl'], opp: [] }, (s) => q(s) == null);
+  assertEquals([w.me.unpriced, w.me.waiting], [['NVDA'], ['NVDA', 'AAPL']]);
+  assertEquals(dashedSymbols(w.me), ['NVDA', 'AAPL']);
+  assertEquals(w.me.total, 0, 'every stock out: the empty sum, $0.00 (the Planner\'s ruling 1)');
 });
 
 Deno.test('a bye: only your side is folded; no opponent is invented', () => {
   const d = data();
   d.matchups[0].team2_user_id = null;
   const live = buildMatchupLive({ data: d, myUserId: 'roberto', quote, now: NOW });
-  const w = withStartWaiting(live, { me: ['AAPL'], opp: ['KO'] });
+  const w = withStartWaiting(live, { me: ['AAPL'], opp: ['KO'] }, () => false);
   assertEquals(w.opp, null);
-  assertEquals([w.me.unpriced, w.me.total, w.leader], [['AAPL'], 125, null]);
+  assertEquals([w.me.waiting, w.me.unpriced, w.me.total, w.leader], [['AAPL'], [], 125, null]);
+});
+
+// ── Which open: the week's cut, never the stored nominal Tuesday ───────────────────────────────
+
+/** A regular week's calendar (Mon 2026-09-28 .. Fri 10-02; EDT, so 9:30 ET = 13:30Z). */
+const CAL = ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02'].map((sessionDate) => ({ sessionDate, openEt: '09:30', closeEt: '16:00' }));
+const NOMINAL = { week_start: '2026-09-29T14:30:00.000Z', week_end: '2026-10-02T21:00:00.000Z' }; // schedule.ts: Tue 14:30Z .. Fri 21:00Z
+
+Deno.test('weekOpenOf: until the week-start run rewrites the row, the open is the calendar\'s (the cut), never the nominal Tuesday', () => {
+  assertEquals(Date.parse(weekOpenOf(NOMINAL, CAL)!), Date.parse(OPEN), 'Mon 9:30 ET, the instant the run will cut at');
+  // Rewritten by the run: the stored instant IS the cut.
+  assertEquals(weekOpenOf({ week_start: OPEN, week_end: '2026-10-02T20:00:00.000Z' }, CAL), OPEN);
+  assertEquals(weekOpenOf({ week_start: OPEN, week_end: '2026-10-02T20:00:00.000Z' }, []), OPEN, 'needs no calendar once rewritten');
+  // Unknown: nothing waits.
+  assertEquals(weekOpenOf(NOMINAL, []), null, 'nominal and no calendar for the week: unknown, never the nominal instant');
+  assertEquals(weekOpenOf(null, CAL), null);
+  assertEquals(weekOpenOf({ week_start: null, week_end: NOMINAL.week_end }, CAL), null);
+  assertEquals(weekOpenOf({ week_start: 'garbled', week_end: NOMINAL.week_end }, CAL), null);
+});
+
+Deno.test('weekOpenOf: a Monday-morning trade (before the run, after the open) is the week\'s, not the open\'s', () => {
+  // Roberto sold all his AAPL at 10:00 ET Monday, before the 14:35Z run: he did hold it at the open.
+  const r = rows([{ symbol: 'NVDA', quantity: 10 }, { symbol: 'AAPL', quantity: 5 }], [{ symbol: 'AAPL', action: 'sell', quantity: 5, at: '2026-09-28T14:00:00Z' }]);
+  assertEquals(heldAtOpen(r, weekOpenOf(NOMINAL, CAL)), ['AAPL', 'NVDA']);
+  assertEquals(heldAtOpen(r, NOMINAL.week_start), ['NVDA'], 'what the stored nominal instant would have said: the sale "before" the open');
 });
 
 // ── The league ledger must have been read after the open ───────────────────────────────────────
@@ -314,18 +408,32 @@ Deno.test('ledger cache: the read time is the request\'s START, kept on a hit, d
 Deno.test('Matchup tab: the waiting stocks are folded into the LIVE views only, yours from my_ledger, theirs from a ledger read after the open', () => {
   const src = strip(SOURCES['app/(tabs)/matchup.tsx']);
   assert(src.includes("const liveKind = fv?.view.kind === 'scoreboard' || fv?.view.kind === 'bye';"));
-  assert(src.includes('if (!fv || !ledgers || !myLedger || !liveKind) return fv;'));
-  assert(src.includes('const me = startWaiting(heldAtOpen(openRowsOfMyLedger(myLedger), weekStart), ledgers.me.snapshots);'));
-  assert(src.includes(': oppId && roster.ledger && ledgerSeesOpen\n        ? startWaiting(heldAtOpen(openRowsOfActivity(roster.ledger.activity, oppId), weekStart), ledgers.opp.snapshots)\n        : [];'));
-  assert(src.includes('return { ...fv, live: withStartWaiting(fv.live, { me, opp }) };'));
-  assert(src.includes('const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekStart);'));
+  assert(src.includes('if (!fv || !ledgers || !homeData || !quote || !liveKind) return fv;'));
+  assert(src.includes('weekOpenOf({ week_start: fv.weekStart, week_end: fv.weekEnd }, m.raw.marketCalendar)'), 'the cut, not the stored instant');
+  assert(src.includes('const me = startWaiting(heldAtOpen(openRowsOfMyLedger(homeData.my_ledger), weekOpen), ledgers.me.snapshots);'));
+  assert(src.includes(': oppId && roster.ledger && ledgerSeesOpen\n        ? startWaiting(heldAtOpen(openRowsOfActivity(roster.ledger.activity, oppId), weekOpen), ledgers.opp.snapshots)\n        : [];'));
+  assert(src.includes('const asked = new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase()));'));
+  assert(src.includes('const noLivePrice = (s: string) => asked.has(s) && quote(s) == null;'));
+  assert(src.includes('return { ...fv, live: withStartWaiting(fv.live, { me, opp }, noLivePrice) };'));
+  assert(src.includes('const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen);'));
+  const block = src.slice(src.indexOf('const weekOpen'), src.indexOf('// The order may change'));
+  assertEquals(block.match(/fv\.weekStart/g)?.length, 1, 'the stored instant is read once, only through weekOpenOf');
+  assert(!block.includes(', weekStart)'), 'heldAtOpen / useLedgerSeesOpen never read the stored instant');
   assert(src.includes('<MatchupBody key={activeLeagueId ?? \'none\'} status={m.status} derived={derived} '), 'the body draws the folded view');
   assert(!src.includes('derived={m.derived}'));
+  // W1: the notice reads ONLY the stocks with no live price; W2: the roster reads the dashed list (waiting included).
+  assert(src.includes('const missing = missingPriceSymbols(live.me.unpriced, live.opp?.unpriced);'));
+  assertEquals(src.match(/unpriced: dashedSymbols\(live\.me\)/g)?.length, 2, 'your side on both rosters: the bye\'s and the live one');
+  assertEquals(src.match(/unpriced: dashedSymbols\(live\.opp\)/g)?.length, 1);
+  assert(src.includes('(live.me.lineup.length || dashedSymbols(live.me).length)'), 'a bye with only waiting stocks still draws the roster');
+  assert(!/unpriced: live\.(me|opp)\.unpriced/.test(src), 'the roster never reads the notice\'s list alone');
+  // Home's quote batch is the one list the "asked" test reads.
+  assert(strip(SOURCES['lib/home/useHomeLeague.ts']).includes('const symbols = homeQuoteSymbols(data);'));
 });
 
 Deno.test('Portfolio and a manager\'s team: the card\'s week reads the waiting stocks', () => {
   const p = strip(SOURCES['components/money/PortfolioScreen.tsx']);
-  assert(p.includes('const waiting = startWaiting(heldAtOpen(openRowsOfMyLedger(raw.data.my_ledger), weekStart), snapshots);'));
+  assert(p.includes('const waiting = startWaiting(heldAtOpen(openRowsOfMyLedger(raw.data.my_ledger), weekOpenOf(weekRow, raw.marketCalendar)), snapshots);'));
   const t = strip(SOURCES['components/money/PlayerPortfolioScreen.tsx']);
   assert(t.includes('const waiting = ledgerSeesOpen && !weekUnknown && scoredWeek?.weekStart'));
   assert(t.includes('startWaiting(heldAtOpen(openRowsOfActivity(ledger.activity, userId), scoredWeek.weekStart), snapshots)'));
@@ -339,7 +447,7 @@ Deno.test("capture: 'waiting' — category slots, one stock per side held at the
   assertEquals(parseMatchupFixture('waiting'), 'waiting');
   const x = matchupWeekExtras('waiting');
   assertEquals(x.startWaiting, { me: ['AAPL'], opp: ['JPM'] });
-  assertEquals([x.unpriced, x.trades], [[], []], 'not a missing live price, and no trade');
+  assertEquals([x.unpriced, x.trades], [[], []], 'not a missing live price (so no notice), and no trade');
   assert(ROBERTO_HOLDINGS.some((h) => h.symbol === 'AAPL') && GIANLUIGI_HOLDINGS.some((h) => h.symbol === 'JPM'), 'both are held');
   assertEquals(fixtureSlots('waiting', 'me', 'gia'), fixtureSlots('category', 'me', 'gia'), 'the category board: a slot to keep');
   assertEquals(fixtureSlots('waiting', 'me', 'gia')!.bySide.gia.JPM, 'finance');
@@ -350,8 +458,32 @@ Deno.test("capture: 'waiting' — category slots, one stock per side held at the
     assertEquals(matchupWeekExtras(v).startWaiting, { me: [], opp: [] }, v);
   }
   const home = strip(SOURCES['lib/home/useHomeLeague.ts']);
+  assert(home.includes('const { rob: robRows, gia: giaRows } = fixtureRosters(fixture);'));
+  assert(home.includes('const started = (waiting: WaitingSet) => (h: HoldingRow) => !fixtureWaits(waiting, h.symbol);'));
   assert(home.includes('const mySnapshots = robRows.filter(started(matchupExtras.startWaiting.me))'));
   assert(home.includes('const oppSnapshots = giaRows.filter(started(matchupExtras.startWaiting.opp))'));
-  assert(strip(SOURCES['app/(tabs)/matchup.tsx']).includes('? matchupWeekExtras(MATCHUP_FIXTURE_VARIANT).startWaiting.opp'));
-  assertEquals(priceNoticeText(['AAPL', 'JPM']), "Prices for AAPL and JPM aren't loading right now.");
+  // The seam's opponent: the Home fixture's own roster, less its started rows (so 'waiting' gives JPM, 'waiting_all' all).
+  assert(strip(SOURCES['app/(tabs)/matchup.tsx']).includes('? startWaiting(fixtureRosters(HOME_FIXTURE).gia.map((h) => h.symbol), ledgers.opp.snapshots)'));
+  const gia = fixtureRosters(null).gia;
+  const started = (w: ReturnType<typeof matchupWeekExtras>['startWaiting']['opp']) => toLiveSnapshots(gia.filter((h) => !fixtureWaits(w, h.symbol)).map((h) => snap(h.symbol, 1, h.mon)));
+  assertEquals(startWaiting(gia.map((h) => h.symbol), started(x.startWaiting.opp)), ['JPM']);
+  assertEquals(startWaiting(gia.map((h) => h.symbol), started(matchupWeekExtras('category').startWaiting.opp)), [], 'every other variant: nothing waits');
+});
+
+Deno.test("capture: 'waiting_all' — the Monday open before any start is written: EVERY held stock on both sides waits", () => {
+  assertEquals(parseMatchupFixture('waiting_all'), 'waiting_all');
+  const x = matchupWeekExtras('waiting_all');
+  assertEquals(x.startWaiting, { me: 'all', opp: 'all' });
+  assertEquals([x.unpriced, x.trades], [[], []], 'every stock keeps its live price: no notice');
+  assertEquals(fixtureSlots('waiting_all', 'me', 'gia'), fixtureSlots('category', 'me', 'gia'), 'the same board as the two-stock case');
+  const { rob, gia } = fixtureRosters(null);
+  assert(rob.every((h) => fixtureWaits('all', h.symbol)) && gia.every((h) => fixtureWaits('all', h.symbol)), 'no snapshot row on either side');
+  // The seam's opponent side: every stock of theirs waits (no rows at all).
+  assertEquals(startWaiting(gia.map((h) => h.symbol), []), gia.map((h) => h.symbol));
+  assertEquals(fixtureWaits(['AAPL'], 'aapl'), true);
+  assertEquals(fixtureWaits(['AAPL'], 'JPM'), false);
+  // The rosters follow the Home fixture (the stress fixture swaps the million rosters).
+  assertEquals(fixtureRosters('stress').rob, fixtureRosters('xl_million').gia);
+  assertEquals(fixtureRosters('xl_million').rob, XL_MILLION_ROBERTO_HOLDINGS);
+  assertEquals(fixtureRosters('monday_preclose'), { rob: ROBERTO_HOLDINGS, gia: GIANLUIGI_HOLDINGS });
 });

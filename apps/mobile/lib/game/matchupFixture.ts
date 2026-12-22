@@ -28,7 +28,10 @@
  *               no week-start row yet (the longer hours' per-stock write: price spec section 7,
  *               2026-12-21): Roberto's AAPL (Flex), Gianluigi's JPM (Finance). Both have live prices;
  *               only their starting prices are missing. Each keeps its slot with "–", each total is
- *               the rest, and the notice names both (weekStartWaiting.ts).
+ *               the rest, and no price notice (the Planner, 2026-12-21: a waiting stock has a live price).
+ *  - 'waiting_all' the same slots at the Monday open before any start is written: EVERY held stock on both
+ *               sides waits, so both totals are $0.00, every row is "–", and there is no notice (the Planner's
+ *               ruling 1, 2026-12-21). Pair with EXPO_PUBLIC_HOME_FIXTURE=monday_preclose.
  */
 import {
   ROBERTO_HOLDINGS, GIANLUIGI_HOLDINGS, XL_ROBERTO_HOLDINGS, XL_GIANLUIGI_HOLDINGS, XL_MILLION_ROBERTO_HOLDINGS,
@@ -38,10 +41,16 @@ import type { LedgerActivityRow, PortfolioLedger } from '../money/portfolioLedge
 import type { Category } from '../../components/sp/logic/gameNight';
 import type { SlotRow } from './matchupRoster';
 
-export type MatchupFixtureVariant = 'unslotted' | 'category' | 'tiers' | 'bought' | 'sold' | 'stress' | 'unpriced' | 'unpriced1' | 'unpriced5' | 'waiting';
+export type MatchupFixtureVariant = 'unslotted' | 'category' | 'tiers' | 'bought' | 'sold' | 'stress' | 'unpriced' | 'unpriced1' | 'unpriced5' | 'waiting' | 'waiting_all';
+
+/** A side's waiting stocks in a fixture: the named ones, or every stock that side holds ('all'). */
+export type WaitingSet = readonly string[] | 'all';
+export function fixtureWaits(set: WaitingSet, symbol: string): boolean {
+  return set === 'all' || set.includes(symbol.toUpperCase());
+}
 
 export function parseMatchupFixture(raw: string | undefined): MatchupFixtureVariant {
-  return raw === 'category' || raw === 'tiers' || raw === 'bought' || raw === 'sold' || raw === 'stress' || raw === 'unpriced' || raw === 'unpriced1' || raw === 'unpriced5' || raw === 'waiting' ? raw : 'unslotted';
+  return raw === 'category' || raw === 'tiers' || raw === 'bought' || raw === 'sold' || raw === 'stress' || raw === 'unpriced' || raw === 'unpriced1' || raw === 'unpriced5' || raw === 'waiting' || raw === 'waiting_all' ? raw : 'unslotted';
 }
 
 const NAMES: Record<string, string> = {
@@ -141,7 +150,7 @@ function bySide(me: string, opp: string, slotOf: (sym: string) => string): Recor
 
 /** The variant's slots and each side's recorded slot per symbol (the server's record). */
 export function fixtureSlots(variant: MatchupFixtureVariant, me: string, opp: string): { slots: SlotRow[]; bySide: Record<string, Record<string, string | null>> } | null {
-  if (variant === 'category' || variant === 'waiting') {
+  if (variant === 'category' || variant === 'waiting' || variant === 'waiting_all') {
     // Both rosters fill it, each leaving ONE slot open: Roberto's second Retail, Gianluigi's Tech.
     const slots: SlotRow[] = [
       { id: 'tech', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category: 'tech' },
@@ -258,12 +267,13 @@ export function matchupWeekExtras(variant: MatchupFixtureVariant): {
   qtyScale: number;
   /** Symbols with NO live quote ('unpriced'): the seam's quote returns null for them. */
   unpriced: string[];
-  /** 'waiting': each side's stocks held at the open whose week-start row is not written yet (the
+  /** 'waiting' / 'waiting_all': each side's stocks held at the open whose week-start row is not written yet (the
    * fixture's snapshots leave them out). */
-  startWaiting: { me: string[]; opp: string[] };
+  startWaiting: { me: WaitingSet; opp: WaitingSet };
 } {
-  const none = { me: [] as string[], opp: [] as string[] };
+  const none = { me: [] as WaitingSet, opp: [] as WaitingSet };
   if (variant === 'waiting') return { trades: [], quotes: {}, bars: {}, qtyScale: 1, unpriced: [], startWaiting: { me: ['AAPL'], opp: ['JPM'] } };
+  if (variant === 'waiting_all') return { trades: [], quotes: {}, bars: {}, qtyScale: 1, unpriced: [], startWaiting: { me: 'all', opp: 'all' } };
   if (variant === 'stress') return { trades: [], quotes: {}, bars: {}, qtyScale: STRESS_QTY_SCALE, unpriced: [], startWaiting: none };
   if (variant === 'sold') return { trades: boughtWeekTrades().filter((t) => t.action === 'sell'), quotes: {}, bars: {}, qtyScale: 1, unpriced: [], startWaiting: none };
   if (variant === 'unpriced') return { trades: [], quotes: {}, bars: {}, qtyScale: 1, unpriced: [...UNPRICED_FIXTURE_SYMBOLS], startWaiting: none };

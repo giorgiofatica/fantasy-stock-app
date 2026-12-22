@@ -62,7 +62,7 @@ import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { useRosterData } from '@/lib/game/useRosterData';
 import { cardSlotPill, etDateOf } from '@/lib/game/matchupRoster';
 import { cardWeekGain, openingOf, playerCardData, stockWeek } from '@/lib/game/playerCardModel';
-import { heldAtOpen, openRowsOfMyLedger, startWaiting } from '@/lib/game/weekStartWaiting';
+import { heldAtOpen, openRowsOfMyLedger, startWaiting, weekOpenOf } from '@/lib/game/weekStartWaiting';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
@@ -196,9 +196,10 @@ export function PortfolioScreen() {
     const snapshots = toLiveSnapshots(raw.data.current_week.my_snapshots);
     const trades = toLiveTrades(raw.data.current_week.my_trades);
     // A stock held at the week's open with no week-start row yet: its week is "–" (weekStartWaiting.ts), from the
-    // same fetch as the rows (get_home_league's own ledger and the week's matchup row).
-    const weekStart = raw.data.matchups.find((mu) => mu.week_number === raw.data.current_week.week_number)?.week_start ?? null;
-    const waiting = startWaiting(heldAtOpen(openRowsOfMyLedger(raw.data.my_ledger), weekStart), snapshots);
+    // same fetch as the rows (get_home_league's own ledger and the week's matchup row). The open is the week's cut
+    // (weekOpenOf), never the stored nominal Tuesday the row holds until the week-start run.
+    const weekRow = raw.data.matchups.find((mu) => mu.week_number === raw.data.current_week.week_number) ?? null;
+    const waiting = startWaiting(heldAtOpen(openRowsOfMyLedger(raw.data.my_ledger), weekOpenOf(weekRow, raw.marketCalendar)), snapshots);
     const cardData = playerCardData({
       symbol: shown,
       company: ledgerState.ledger.symbol_names[shown] ?? '',

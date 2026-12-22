@@ -88,8 +88,9 @@ Deno.test('Matchup tab: the roster sides carry the live unpriced symbols; the ca
   const src = strip(SOURCES['components/game/MatchupRoster.tsx']);
   assert(src.includes('unpriced: final ? [] : s.unpriced });'), 'both sides');
   const tab = strip(SOURCES['app/(tabs)/matchup.tsx']);
-  assert(tab.includes('ledger: ledgers.me, unpriced: live.me.unpriced }}'), 'your side');
-  assert(tab.includes('ledger: ledgers.opp, unpriced: live.opp.unpriced }}'), 'their side');
+  // The roster's "–" stocks: the unpriced ones and the waiting ones (buildMatchupViewModel dashedSymbols).
+  assert(tab.includes('ledger: ledgers.me, unpriced: dashedSymbols(live.me) }}'), 'your side');
+  assert(tab.includes('ledger: ledgers.opp, unpriced: dashedSymbols(live.opp) }}'), 'their side');
   assert(src.includes('hasWeeks: leagueHasWeeks(activeLeague?.league_type),'), 'no hard-coded week flag');
   assert(!src.includes('hasWeeks: true'));
   assert(strip(SOURCES['lib/game/matchupRosterView.ts']).includes('const c = side.unpriced?.includes(e.symbol) ? undefined : centsBy.get(e.symbol);'));

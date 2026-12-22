@@ -10,9 +10,17 @@
  *
  * Giorgio's ruling covers it (docs/PRODUCT_RULES.md, Prices, 2026-11-19: "row has the dash but up top
  * accounts for total without that stock"; 2026-11-18: "A missing number never shows as zero"): the
- * stock keeps its slot with "–", the team's total is the total without it, and the notice names it.
- * Callers merge these symbols into the side's `unpriced` list, which already carries every one of
- * those rules (lineupLedger.pricedTotal, matchupRosterView, priceNotice).
+ * stock keeps its slot with "–" and the team's total is the total without it. The price notice does NOT
+ * name it for this (the Planner, 2026-12-21: such a stock can have a live price, so "isn't loading" would
+ * be false); only one that also has no live price is named, as any such stock is. Callers keep these
+ * symbols in their own list (buildMatchupViewModel withStartWaiting, SideView.waiting), never in
+ * `unpriced`.
+ *
+ * WHICH OPEN: the week's cut, the instant the server's week-start run cuts the ledger at. Until that run
+ * first writes, matchups.week_start still holds schedule.ts's NOMINAL Tuesday 14:30Z, while the app is
+ * already showing the week live from the calendar's Monday open (buildHomeViewModel matchupRowFor). So the
+ * open is read through weekOpenOf, never off the stored column alone: a Monday-morning trade before the
+ * run is the week's, not the open's.
  *
  * "HELD AT THE OPEN" HAS ONE DEFINITION, THE SERVER'S: supabase/functions/_shared/snapshot-holdings.ts
  * snapshotHoldings over the manager's drafts plus their trades STRICTLY BEFORE the week's open (the
@@ -31,6 +39,7 @@
  * Pure: no React, no network. See tests-deno/week-start-waiting.test.ts.
  */
 import type { LiveSnapshot } from '../home/liveWeekScore';
+import { isNominalWeekWindow, resolveWeekWindow, type MarketCalendarSession } from '../time/marketWeek';
 import type { LedgerActivityRow } from '../money/portfolioLedger';
 
 /** A draft pick as the holdings need it (drafts.symbol, drafts.quantity; SKIP rows included or not). */
@@ -156,4 +165,21 @@ export function firstAskForOpen(asked: Set<string>, leagueId: string, weekStart:
   if (asked.has(key)) return false;
   asked.add(key);
   return true;
+}
+
+/**
+ * The week's OPEN, the cut the server's week-start run cuts the ledger at. A stored window that is not
+ * schedule.ts's nominal one was rewritten by that run to the real cut, so it is the open. A nominal one is
+ * not yet rewritten: the open is then the start of the week's first trading window on the calendar (the
+ * same cut the weekly jobs make: marketWeek resolveWeekWindow, which also gives the app its live week).
+ * Null when that cannot be said (no row, unreadable instants, no calendar for the week): nothing waits.
+ */
+export function weekOpenOf(
+  row: { week_start: string | null; week_end: string | null } | null,
+  sessions: readonly MarketCalendarSession[],
+): string | null {
+  if (!row?.week_start || !row.week_end) return null;
+  if (!Number.isFinite(Date.parse(row.week_start)) || !Number.isFinite(Date.parse(row.week_end))) return null;
+  if (!isNominalWeekWindow(row.week_start, row.week_end)) return row.week_start;
+  return resolveWeekWindow(row.week_end, sessions)?.weekStart ?? null;
 }
