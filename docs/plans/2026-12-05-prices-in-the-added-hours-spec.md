@@ -478,8 +478,8 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     rest. Both paths read one-minute bars, so the two prices cannot differ.
   - The real shape of the many-stock reply is unmeasured; one line in a measuring run
     before `price_ready` checks it.
-- **Also before `price_ready`: a stock that has not traded yet holds back only its own
-  manager, and waiting is not failing** (found by the league simulator, 2026-12-21; the
+- **Also before `price_ready`: a stock that has not traded yet holds back only itself,
+  and waiting is not failing** (found by the league simulator, 2026-12-21; the
   run is the Orchestrator's account, the code was read by the Planner on main `030db5fe`;
   the readings are the Planner's, none is a question for him). As built, one holding with
   no trade yet stops every row for its league (`buildPricedRows` is all-or-nothing over
@@ -487,15 +487,27 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
   third attempt ends `failed` with a server error. The run after Monday's 9:30 open
   writes the league and the week scores correctly, so no score is wrong. Two things are
   wrong, and both change:
-  - **Each manager is written on their own.** A manager whose every holding has its
-    week-start price is written in that run. A manager with a holding still waiting gets
-    no rows at all and is written whole by a later run. A manager is still either fully
-    written or not written, so the gates stay as they are: a league is complete when
-    every manager who held something at the open has rows, a heal writes only the
-    managers without rows, and the scorer still refuses a manager with none.
-    **Not chosen: writing each holding as its price arrives.** That leaves a manager
-    with some rows and not others, which the scorer would read as the whole portfolio
-    (the mid-week purchases defect in the repo notes).
+  - **Each stock's starting price is written when it arrives** (ruled twice on
+    2026-12-21; this is the second ruling and it stands). A waiting stock holds back only
+    itself: its manager's other stocks are written in that run. The reason is his ruling
+    of 2026-11-19 on the live Matchup (`docs/PRODUCT_RULES.md`, "On Matchup, an unpriced
+    stock shows a dash on its row, and the team's total is the total without that
+    stock"; his words, "yes, i want the running total to not be zero if there is an issue
+    with one stock"). The app reads starting prices only from these rows, so a manager
+    with no rows shows a $0.00 week, which those words rule out.
+    **First ruled, and withdrawn:** each manager written whole or not at all, so that no
+    gate had to change. It was built that way (below). The Planner had not read the
+    2026-11-19 ruling when choosing it.
+    **What writing per stock requires.** The gates on main count a manager with one row
+    as whole (`plan.ts` `classifyCoverage`: one row is "covered";
+    `scoring-eligibility.ts` `decideUserScorer` and `userWeekEndPricesComplete`:
+    `length > 0`). So completeness is counted per stock, against what the manager held at
+    the week's open, in all three places: the week-start heal (so a waiting stock is
+    still written later), the week's close, and the scorer. No manager is scored and no
+    week is closed while one of their stocks at the open has no starting price, and that
+    refusal clears by itself once the price is written. Without this a manager is scored
+    on part of a portfolio (the mid-week purchases defect in the repo notes). Under
+    `regular` every result stays what it is today.
   - **A run that is only waiting ends as a finished run that says what waits.** Before
     the deadline (the regular open plus 10 minutes) a stock with no trade has no
     week-start price by the rule above, so nothing was missed. Such a run asks for no
@@ -510,27 +522,33 @@ by the Orchestrator; the readings are the Planner's, none is a question for him)
     worked out (the opening day missing from the calendar) is failing, not waiting, so no
     run waits without an end.
   - Conditions. The later run prices a waiting holding from its first trade in history,
-    never from the price at the time of that run. A heal never rebuilds a manager who
-    already has rows. A league reads as complete only when every holder is written (there
+    never from the price at the time of that run. A heal never rebuilds a row that
+    already exists. A league reads as complete only when every holder is written (there
     is no stored marker for this; the Planner's first wording named one that an earlier
-    fix had removed). Before relying on per-manager writes, the worker greps for
-    every read of `week_snapshots` that asks "does this league have a row" (the app's
-    live matchup card and `get_home_league` included). Each half has a planted break a
-    test catches: the league-wide hold put back, and waiting reported as `failed`.
-  - **Built 2026-12-21 (the Orchestrator's account; not verified by the Planner):** as
-    above, with the three corrections already folded into this text (no marker; waiting
-    lasts until the read catches up; no deadline means failing). The server's other
-    readers were checked: the scorer refuses a manager with no rows and scores them once
-    written, and the week's close is counted per holder.
-  - **Also before `price_ready`: what the Matchup shows for a manager who is still
-    waiting.** Found by that check (the Orchestrator's reading of the app code; not seen
-    on a phone): the app shows a manager with no rows as a flat $0.00 and 0.00% week with
-    an empty roster. With each manager written on their own, the other side shows its
-    real gain, so the scoreboard reads as a lead that may not exist. Nothing changes
-    under `regular`. This is a screen decision: a board from the Design Lead, picked by
-    Giorgio, once section 9 item 4 says how long the wait really is. The Planner's
-    recommendation for that board: the waiting side shows that it is waiting, and no
-    lead is called.
+    fix had removed). The worker greps for every read of `week_snapshots` that asks "does
+    this league have a row" or "does this manager have a row" (the app's live matchup
+    card and `get_home_league` included) and reports each. Planted breaks a test must
+    catch: the league-wide hold put back; waiting reported as `failed`; a manager with
+    one stock still waiting scored; a manager with one stock still waiting never healed;
+    a week closed with a starting price missing.
+  - **Built 2026-12-21 to the first ruling (the Orchestrator's account; not verified by
+    the Planner):** each manager written whole, and the waiting half as above with three
+    corrections folded into this text (no marker; waiting lasts until the read catches
+    up; no deadline means failing). The waiting half stands. The writing half is redone
+    per stock before `price_ready`.
+  - **What the Matchup shows for a stock still waiting was ruled on 2026-11-19.** Its
+    row keeps its slot and shows "–". The manager's total is the total of their other
+    stocks: a number, never a dash and never a flat $0.00. Who leads is worked out from
+    those totals. No pick is needed from him. Ruled out by his words: the Planner's dash
+    for the whole score (recommended and withdrawn on 2026-12-21), and a waiting stock
+    shown at $0.00 ("A missing number never shows as zero"). The app reads a starting
+    price from these rows and nowhere else. The worker checks on a simulator screen
+    whether the app already shows this for a manager with some rows (pull request #547
+    built it for a stock with no recorded start) and reports what it sees; an app change,
+    if one is needed, is its own pull request. One wording question waits for the next
+    copy summary: whether the approved notice ("The price for AAPL isn't loading right
+    now.") suits a stock that has only not traded yet. Until he says, it shows as
+    approved.
   - **Not settled here.** How many stocks wait on a real Sunday night is
     unmeasured: the night's bars are read from `sip` by default
     (`HISTORY_BAR_FEED_BY_STRETCH`), and whether `sip` history has any bar between
