@@ -64,7 +64,28 @@ const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
  * written by this run may still say `running`. Called after every handler run, and once at the end
  * for every row (a row left at `running` by an earlier run is the same violation).
  */
+/** The functions that write a cron_job_status row (job_name = the function's name) on every run. */
+export const STATUS_WRITERS = new Set(['snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'refresh-market-calendar', 'heal-account-deletions']);
+
 export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string | undefined, since: number) {
+  // A status-writing function's run must leave the job's row for the day (one row per job per UTC
+  // day, ../../functions/_shared/job-status-io.ts) at a terminal status. A later no-op run the same
+  // day KEEPS the earlier row by design (the same-day overwrite rule), so "this run wrote nothing" is
+  // fine; "the day has no row at all" is not: a run whose status writes were lost has no ending status.
+  if (fn !== undefined && STATUS_WRITERS.has(fn)) {
+    const day = new Date(since).toISOString().split('T')[0];
+    const today = (await w.sqlOwner.query<{ status: string }>(
+      `select status from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows;
+    r.examined('J1');
+    if (!today.some((x) => x.status !== 'running')) {
+      r.fail({
+        rule: 'J1', at: since,
+        what: `Job ${job} (${fn}) ended and its status row for ${day} is ${today.length ? 'not at an ending status' : 'missing'}.`,
+        expected: `a status row for ${fn} on ${day} at a terminal status (success, failed, or retrying)`,
+        found: today.length ? `status ${today.map((x) => x.status).join(', ')}` : 'no status row for the day',
+      });
+    }
+  }
   const rows = (await w.sqlOwner.query<{ job_name: string; run_date: string; status: string; updated_at: string; error_message: string | null }>(
     `select job_name, run_date::text, status, updated_at, error_message from cron_job_status where status = 'running'`)).rows;
   r.examined('J1');
@@ -97,22 +118,28 @@ async function events(w: World, leagueId: string): Promise<Event[]> {
 
 /** O1: replay every acquisition and sale in time order; a stock may never have two owners. */
 export async function checkOneOwner(w: World, r: Rubric, leagueId: string) {
-  const owner = new Map<string, string>(); // symbol -> user
+  // symbol -> user -> shares held. A manager owns a stock while their balance is positive, so a
+  // partial sale leaves them the owner (selling 1 of 10 shares does not free the stock).
+  const held = new Map<string, Map<string, number>>();
   for (const e of await events(w, leagueId)) {
     r.examined('O1');
+    const byUser = held.get(e.symbol) ?? new Map<string, number>();
+    held.set(e.symbol, byUser);
     if (e.kind === 'sell') {
-      if (owner.get(e.symbol) === e.user) owner.delete(e.symbol);
+      const left = (byUser.get(e.user) ?? 0) - e.qty;
+      if (left > 1e-6) byUser.set(e.user, left);
+      else byUser.delete(e.user);
       continue;
     }
-    const cur = owner.get(e.symbol);
-    if (cur !== undefined && cur !== e.user) {
+    const others = [...byUser].filter(([u, q]) => u !== e.user && q > 1e-6).map(([u]) => u);
+    if (others.length > 0) {
       r.fail({
         rule: 'O1', league: leagueId, user: e.user, at: e.t,
         what: `${e.symbol} was acquired by a second manager while another still held it.`,
-        expected: 'at most one owner of the stock', found: `owned by ${cur}, then ${e.kind === 'pick' ? 'picked' : 'bought'} by ${e.user}`,
+        expected: 'at most one owner of the stock', found: `owned by ${others.join(', ')}, then ${e.kind === 'pick' ? 'picked' : 'bought'} by ${e.user}`,
       });
     }
-    owner.set(e.symbol, e.user);
+    byUser.set(e.user, (byUser.get(e.user) ?? 0) + e.qty);
   }
 }
 
@@ -198,7 +225,20 @@ export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: 
   for (const e of ev) {
     if (e.user !== uid || e.t < weekStart || e.t > weekEnd) continue;
     if (e.kind === 'sell') {
-      for (const l of lots) if (l.symbol === e.symbol && l.sold === undefined) l.sold = e.price;
+      // A sale closes only the shares it sells, oldest lot first; a lot sold in part is split into
+      // the sold shares (at the sale price) and the rest (still valued at the close). The week's
+      // dollar gain does not depend on which lot is sold: every lot's cost is subtracted either way.
+      let left = e.qty;
+      for (let i = 0; i < lots.length && left > 1e-9; i++) {
+        const l = lots[i];
+        if (l.symbol !== e.symbol || l.sold !== undefined) continue;
+        if (l.qty > left + 1e-9) {
+          lots.splice(i + 1, 0, { symbol: l.symbol, qty: l.qty - left, cost: l.cost });
+          l.qty = left;
+        }
+        l.sold = e.price;
+        left -= l.qty;
+      }
     } else {
       lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price });
     }
@@ -237,8 +277,8 @@ export async function checkWeekGains(w: World, r: Rubric, leagueId: string, week
  * too high): the wins, losses and ties of the league must add to two per scored matchup.
  */
 export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now: number) {
-  const ms = (await w.sqlOwner.query<{ id: string; week_number: number; team1_gain: string | null; week_end: string; team2_user_id: string | null }>(
-    `select id, week_number, team1_gain, week_end, team2_user_id from matchups where league_id = $1`, [leagueId])).rows;
+  const ms = (await w.sqlOwner.query<{ id: string; week_number: number; team1_gain: string | null; team2_gain: string | null; week_end: string; team2_user_id: string | null }>(
+    `select id, week_number, team1_gain, team2_gain, week_end, team2_user_id from matchups where league_id = $1`, [leagueId])).rows;
   const audit = (await w.sqlOwner.query<{ matchup_id: string; n: number; rewrites: number }>(
     `select matchup_id, count(*)::int n, count(*) filter (where old_gain1 is not null)::int rewrites from sim_audit_matchup group by matchup_id`)).rows;
   const byId = new Map(audit.map((a) => [a.matchup_id, a]));
@@ -249,6 +289,10 @@ export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now
     const a = byId.get(m.id);
     if (m.team1_gain === null) {
       r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was never scored although its week ended.`, expected: 'scored once', found: 'not scored' });
+      continue;
+    }
+    if (m.team2_user_id !== null && m.team2_gain === null) {
+      r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was scored for one side only.`, expected: 'both sides scored', found: 'team 1 scored, team 2 not' });
       continue;
     }
     if (m.team2_user_id !== null) scored++;

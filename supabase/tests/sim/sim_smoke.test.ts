@@ -14,7 +14,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { runSeason } from './run_season.ts';
 import { writeRun } from './report.ts';
-import { checkHoldings, checkJobEnded, checkOneOwner, checkScoredOnce, checkWeekGains, Rubric } from './rubric_checks.ts';
+import { checkHoldings, checkJobEnded, checkOneOwner, checkScoredOnce, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
 import { MANAGERS } from './scenario_one_league.ts';
 import { clock } from './boot.ts';
 
@@ -28,11 +28,12 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   const season = await runSeason(1, '', async ({ w, facts }) => {
     const L = facts.leagueId;
     const uids = MANAGERS.map((m) => m.id);
-    const run = async (rule: string, tamper: () => Promise<unknown>, check: (r: Rubric) => Promise<void>) => {
+    const run = async (rule: string, tamper: () => Promise<unknown>, check: (r: Rubric) => Promise<void>, about?: string) => {
       await tamper();
       const r = new Rubric();
       await check(r);
-      const got = r.violations.filter((v) => v.rule === rule).length;
+      // `about`: the violation must be THIS break's (an earlier tamper may still fail the same rule)
+      const got = r.violations.filter((v) => v.rule === rule && (about === undefined || v.what.includes(about))).length;
       assert(got > 0, `${rule}: the checker did not fail on deliberately broken data`);
       bites.push(`${rule} fails on broken data (${got} violation${got === 1 ? '' : 's'})`);
     };
@@ -58,6 +59,44 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
       await w.sqlOwner.exec(`set session_replication_role = replica; insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
         values ('${L}', '${uids[0]}', '${held}', 'buy', 1, 10, 10, now()); set session_replication_role = origin;`);
     }, (r) => checkOneOwner(w, r, L));
+    // W1: a matchup scored for one side only (team 2's gain still empty) is not scored
+    await run('W1', () => w.sqlOwner.exec(`update matchups set team1_gain = 5, team2_gain = null where league_id = '${L}' and week_number = 1 and team2_user_id is not null`),
+      (r) => checkScoredOnce(w, r, L, clock.now()), 'one side only');
+    // J1: a status-writing job whose day has no status row at all (its writes were lost)
+    await run('J1', async () => {
+      const day = (await w.sqlOwner.query<{ d: string }>(`select run_date::text d from cron_job_status where job_name = 'process-week-results' limit 1`)).rows[0].d;
+      await w.sqlOwner.exec(`delete from cron_job_status where job_name = 'process-week-results'`);
+      (globalThis as Record<string, unknown>).__simJ1Day = day;
+    }, (r) => checkJobEnded(w, r, 'sim', 'process-week-results', Date.parse(`${(globalThis as Record<string, unknown>).__simJ1Day}T12:00:00Z`)), 'missing');
+    // O1: a partial sale leaves the seller the owner; a second manager buying the stock then is a violation
+    {
+      const pick = (await w.sqlOwner.query<{ symbol: string; quantity: string }>(
+        `select d.symbol, d.quantity::text from drafts d where d.league_id = $1 and d.user_id = $2
+           and not exists (select 1 from trades t where t.league_id = d.league_id and t.user_id::text = d.user_id and t.symbol = d.symbol)
+           and not exists (select 1 from trades t where t.league_id = d.league_id and t.symbol = d.symbol and t.user_id::text <> d.user_id)
+         order by d.symbol limit 1`, [L, uids[1]])).rows[0];
+      assert(pick && Number(pick.quantity) > 0, 'O1 probe: manager 2 still holds a drafted stock nobody else has traded');
+      await run('O1', () => w.sqlOwner.exec(`set session_replication_role = replica;
+        insert into trades (league_id, user_id, symbol, action, quantity, price, total_value, created_at)
+          values ('${L}', '${uids[1]}', '${pick.symbol}', 'sell', ${Number(pick.quantity) / 2}, 10, 10, now()),
+                 ('${L}', '${uids[2]}', '${pick.symbol}', 'buy', 1, 10, 10, now() + interval '1 second');
+        set session_replication_role = origin;`), (r) => checkOneOwner(w, r, L), pick.symbol);
+    }
+    // W4: a partial sale values only the sold shares at the sale price; the rest stay at the close
+    {
+      const m = (await w.sqlOwner.query<{ week_start: string; week_end: string; symbol: string }>(
+        `select m.week_start, m.week_end, (select symbol from drafts where league_id = m.league_id order by symbol limit 1) symbol
+           from matchups m where league_id = $1 and week_number = 1 limit 1`, [L])).rows[0];
+      const ws = Date.parse(m.week_start), we = Date.parse(m.week_end);
+      const pick = { t: ws - 86_400_000, user: 'w4probe', symbol: m.symbol, kind: 'pick', qty: 10, price: 1, tie: 1 };
+      const sell = (qty: number) => ({ t: ws + 3_600_000, user: 'w4probe', symbol: m.symbol, kind: 'sell', qty, price: 123.45, tie: 0 });
+      // deno-lint-ignore no-explicit-any
+      const g = (ev: any[]) => expectedWeekGain(w, ev, 'w4probe', ws, we);
+      const kept = g([pick]), all = g([pick, sell(10)]), part = g([pick, sell(4)]);
+      assert(Math.abs(part - (0.4 * all + 0.6 * kept)) < 1e-9, `W4: a sale of 4 of 10 shares is 4 sold + 6 held (got ${part}, want ${0.4 * all + 0.6 * kept})`);
+      assert(Math.abs(part - all) > 1e-6, 'W4: the partial-sale case must differ from selling everything');
+      bites.push('W4 values a partial sale as sold shares + held shares');
+    }
     // O7: a snapshot row for a manager's holding goes missing
     await run('O7', () => w.sqlOwner.exec(`delete from week_snapshots where ctid in (select ctid from week_snapshots where league_id = '${L}' and user_id = '${uids[1]}' limit 1)`),
       (r) => checkHoldings(w, r, L, facts.week, uids));

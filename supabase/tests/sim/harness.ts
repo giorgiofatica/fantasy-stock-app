@@ -21,8 +21,10 @@ function termSql(col: string, raw: string, p: (v: unknown) => string): string {
   const c = ident(col);
   let sql: string;
   switch (op) {
-    case 'eq': sql = `${c} = ${p(arg)}`; break;
-    case 'neq': sql = `${c} <> ${p(arg)}`; break;
+    // A boolean literal goes in as SQL: PGlite will not bind the TEXT 'false' to a boolean column
+    // (the same rule as snapshot_window_handlers.pglite.test.ts). Handlers filter `.eq('is_playoff', false)`.
+    case 'eq': sql = arg === 'true' || arg === 'false' ? `${c} = ${arg}` : `${c} = ${p(arg)}`; break;
+    case 'neq': sql = arg === 'true' || arg === 'false' ? `${c} <> ${arg}` : `${c} <> ${p(arg)}`; break;
     case 'lt': sql = `${c} < ${p(arg)}`; break;
     case 'lte': sql = `${c} <= ${p(arg)}`; break;
     case 'gt': sql = `${c} > ${p(arg)}`; break;
