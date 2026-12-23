@@ -50,7 +50,7 @@ League lifecycle, "League size").
 | C3 | A manager cannot learn who else has claimed a stock, or how many have. | Rules, Trading, "Claims are blind", with the one exception recorded on 2026-11-23 |
 | C4 | When two managers claim one stock, the one earlier in the claim order gets it. The order starts as reverse draft order, a winner goes to the back, and after each scored week it resets to reverse standings. | Rules, Trading, "The waiver wire: daily claims" |
 | C5 | When a claim loses, the stock that would have paid for it is not sold. | Rules, Trading, "The waiver wire: daily claims" |
-| C6 | No claim is lost. Each one is won, lost, cancelled, or still waiting for a reason the rules name. | Rules, Trading, the claim rulings of 2026-12-18 |
+| C6 | No claim goes missing. Each one is won, lost, failed, void, cancelled, or still waiting, and it ends that way only when the rules give that ending for what was true when the run reached it. | Rules, Trading, the claim rulings of 2026-11-23 and 2026-12-18 |
 | C7 | A manager has at most five claims waiting. | Rules, Trading: "Several claims are built (five at most)" |
 | C8 | A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
 
@@ -129,6 +129,16 @@ League lifecycle, "League size").
   are priced from the same reading. Ruled and not built yet: a claimed stock with no price
   at the opening keeps waiting and fills when one appears (2026-12-09, 2026-12-18). The
   app today ends that claim as `no_price` after three minutes, which C8 does not excuse.
+- **C6, the endings** (2026-12-22). Raised by the Test Lead. The first text named four
+  endings and the app has six. `failed` is a claim that could not be completed when its
+  turn came: over budget, no slot takes the stock, the stock to sell is no longer held,
+  the stock has left the league's list, or the league is not in a season. `void` is a
+  claim whose sale had already paid for an earlier claim of the same manager that filled
+  (ruled 2026-11-23). Both are allowed only when the facts of that run call for them: the
+  check works the run out on its own and compares. `failed` for no price is not allowed,
+  because that claim keeps waiting (see the C8 note). `failed` because the run did not
+  happen that day is not ruled. A report says it was not judged and never counts it as
+  passed.
 
 ## Stage 1's five
 
