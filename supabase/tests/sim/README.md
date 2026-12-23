@@ -76,7 +76,7 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   two claims, or an app that serves whoever asked first would pass C4.
 - C6 asks whether a failed claim's reason was TRUE when its turn came, not only whether the claim had to fail. A
   claim that ended `missed_run`, or for a reason claim_checks.ts does not work out, is reported as "not judged" and
-  not counted.
+  not counted. A reason no rule names does not excuse a claim that should have won: that is a finding.
 - Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
   claim keeps waiting; today's code ends it as `no_price` after three. C6 reports that when it is met.
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,
