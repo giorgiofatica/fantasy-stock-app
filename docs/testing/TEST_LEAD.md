@@ -112,6 +112,11 @@ status."
     the first thing the Test Lead does is add every run it missed, oldest first.
   - The page says which run is the newest it holds and when that was. So a page that
     is behind reads as behind, never as "nothing has run".
+  - **Proved on its first day, not assumed:** with the Claude app left open, the lid is
+    closed over a run, opened again, and the run must appear on the page within a few
+    minutes with nobody asking. Then the same after the app was quit and reopened. If
+    either fails, the Test Lead says so to Giorgio with what it would take (a scheduled
+    check is the fallback) before calling the dashboard done.
 
 ## What it does not do
 
