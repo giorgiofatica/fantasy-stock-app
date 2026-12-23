@@ -243,6 +243,15 @@ a schedule?" Both. Three of the four ways below need nobody to ask.
   morning and tells Giorgio in one line only when something failed.
 - **A failure** is handled like any failing check: the Orchestrator replays it, a worker
   fixes the app or the rule, and the report of the fixed run closes it.
+- **Changed 2026-12-22: the Test Lead has these jobs.** Giorgio asked for one chat that
+  owns the automated testing ("i dont want the orchestrator bogged down with handling
+  it") and approved its brief, [`../testing/TEST_LEAD.md`](../testing/TEST_LEAD.md),
+  the same day. Where this section says the Orchestrator reads the nightly result, runs
+  a request or replays a failure, read the Test Lead. An app fix still goes to a worker
+  through the Orchestrator, and a rule question to the Planner. The Test Lead also
+  builds stages 2 to 4 itself (section 8), keeps every report in one folder
+  (`/Users/giorgio/fantasy-stock/local/test-reports/`), and keeps a private dashboard
+  that is updated after every run of every named test.
 
 ## 7. What it does not cover
 
