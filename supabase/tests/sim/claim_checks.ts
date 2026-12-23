@@ -238,20 +238,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
 
   for (let i = 0; i < B.events.length; i++) {
     const e = B.events[i];
-    if ('line' in e) {
-      r.examined('C4');
-      if (line === null) {
-        const want = [...B.draftOrder].reverse();
-        if (!same(e.line, want)) fail('C4', e.at, 'The claim order did not start as the reverse of the draft order.', short(want), short(e.line));
-      } else {
-        const week = scoredThrough(e.at), due = week > resetThrough;
-        const want = due ? resetTo(week) : line;
-        if (!same(e.line, want)) fail('C4', e.at, due ? `The claim order was not reset to reverse standings after week ${week}.` : 'The claim order changed with no claim filled and no week scored.', short(want), short(e.line));
-        if (due) resetThrough = week;
-      }
-      line = e.line;
-      continue;
-    }
+    if ('line' in e) { orderSet(e.at, e.line); continue; }
     const { claim, was } = e;
     if (!was && claim) {
       // placed
@@ -300,7 +287,9 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
       }
       else if (x.was && !x.claim) gone(x.at, x.was);
     }
+    // (with nothing but claims whose day passed there was no run, so a new order here is judged like any other)
     if (ended.size) run(e.at, ended, after ?? line ?? []);
+    else if (after) orderSet(e.at, after);
     for (const id of ended.keys()) waiting.delete(id);
     line = after ?? line;
     i = j - 1;
@@ -340,6 +329,20 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
   function gone(at: number, c: Claim) {
     r.examined('C6');
     if (!B.gone.includes(c.user)) fail('C6', at, `The claim on ${c.symbol} was deleted.`, 'every claim kept, with how it ended', `a ${c.status} claim is gone`, c.user);
+  }
+  /** A claim order written outside a run: the first one, or a weekly reset. */
+  function orderSet(at: number, next: string[]) {
+    r.examined('C4');
+    if (line === null) {
+      const want = [...B.draftOrder].reverse();
+      if (!same(next, want)) fail('C4', at, 'The claim order did not start as the reverse of the draft order.', short(want), short(next));
+    } else {
+      const week = scoredThrough(at), due = week > resetThrough;
+      const want = due ? resetTo(week) : line;
+      if (!same(next, want)) fail('C4', at, due ? `The claim order was not reset to reverse standings after week ${week}.` : 'The claim order changed with no claim filled and no week scored.', short(want), short(next));
+      if (due) resetThrough = week;
+    }
+    line = next;
   }
   /** Its day passed without a run. Nobody has ruled how such a claim ends (C6's note), so its ending is not judged; the run that never came is C2's. */
   function missed(at: number, c: Claim) {

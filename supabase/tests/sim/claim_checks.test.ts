@@ -181,6 +181,12 @@ Deno.test('a claim whose day passed with no run: C2 fails, C6 is not judged', ()
   assertEquals(r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), ['C2: run at the opening on 2027-01-01 | no run that day']);
   assertEquals(r.notes.map((n) => n.slice(0, 21)), ['C6 was not judged for']);
 });
+Deno.test('C4: an order that moves by itself fails also at the moment a missed claim ends', () => {
+  const missedAt = RUN + DAY, x = { ...claim('c9', 'u3', 'Y', 'C', 1), runDate: '2027-01-05' };
+  const at = (line: string[]) => broken((c) => c.book.events.push({ at: RUN + 10 * 60 * MIN, claim: x, was: null }, { at: missedAt + DAY, claim: ends(x, 'failed', 'missed_run'), was: x }, { at: missedAt + DAY, line }));
+  assertEquals(at(['u3', 'u1', 'u2']), ['C2: run at the opening on 2027-01-05 | no run that day']);
+  assertEquals(at(['u2', 'u3', 'u1']), ['C2: run at the opening on 2027-01-05 | no run that day', 'C4: u3, u1, u2 | u2, u3, u1']);
+});
 Deno.test('C7 fails on a sixth waiting claim', () => {
   assertEquals(broken((c) => {
     for (let i = 0; i < 6; i++) { const x = claim(`d${i}`, 'u3', `Z${i}`, 'C', i + 1); c.book.events.splice(4 + i, 0, { at: SUN + 30_000 + i, claim: x, was: null }); }
