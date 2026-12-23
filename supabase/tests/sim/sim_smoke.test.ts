@@ -37,6 +37,23 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
       assert(got > 0, `${rule}: the checker did not fail on deliberately broken data`);
       bites.push(`${rule} fails on broken data (${got} violation${got === 1 ? '' : 's'})`);
     };
+    // O7 on the untouched week first: a snapshot row the real week-end job wrote is taken away, and it must
+    // fail for that row. mgr1's swap left a mid-week row; mgr3 sold a stock and bought it back, which has
+    // only its week-start row. Each row is put back afterwards.
+    for (const [who, midWeek, about] of [[uids[0], true, 'mid-week purchases'], [uids[2], false, 'week-start snapshot']] as const) {
+      const symbol = (await w.sqlOwner.query<{ symbol: string }>(
+        midWeek ? `select symbol from week_snapshots where league_id = $1 and user_id::text = $2 and entered_mid_week`
+          : `select symbol from trades where league_id = $1 and user_id::text = $2 and action = 'buy'`, [L, who])).rows[0].symbol;
+      const its = `league_id = '${L}' and user_id = '${who}' and symbol = '${symbol}'`;
+      const rows = (await w.sqlOwner.query<{ m: boolean }>(`select entered_mid_week m from week_snapshots where ${its}`)).rows;
+      assertEquals(rows.map((x) => x.m), [midWeek], `O7 probe: ${symbol} has one row of the expected kind`);
+      const clean = new Rubric();
+      await checkHoldings(w, clean, L, facts.week, uids);
+      assertEquals(clean.violations, [], 'O7 holds before the break');
+      await w.sqlOwner.exec(`create table sim_kept as select * from week_snapshots where ${its}`);
+      await run('O7', () => w.sqlOwner.exec(`delete from week_snapshots where ${its}`), (r) => checkHoldings(w, r, L, facts.week, uids), about);
+      await w.sqlOwner.exec(`insert into week_snapshots select * from sim_kept; drop table sim_kept`);
+    }
     // W4: a stored gain $25 off the independent calculation
     await run('W4', () => w.sqlOwner.exec(`update matchups set team1_gain = team1_gain + 25 where league_id = '${L}' and week_number = 1`),
       (r) => checkWeekGains(w, r, L, facts.week));

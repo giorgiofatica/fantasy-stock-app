@@ -6,7 +6,7 @@ All of this is test code. Nothing here is imported by a function or deployed.
 **What it does.** Builds a throwaway database from every migration, puts ONE clock under the real
 handlers and the SQL, and plays a league the way managers do: sign up, create, join with the invite
 code, a draft that starts by itself, picks (one manager never shows up, so the auto-pick runs), a
-mid-week swap and sale, Friday's close, scoring. Every action goes through a door the app uses (a
+mid-week swap and sale, a stock sold and bought back, Friday's close, scoring. Every action goes through a door the app uses (a
 signed-in manager's own client, row rules in force); every scheduled job fires from the `cron.job`
 table on the simulated clock. Then it checks W1, W4, J1, O7 and O1 and writes a report.
 
@@ -17,7 +17,8 @@ may not; one leaves and rejoins before the draft and one deletes their account m
 checks J5 and S2. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
-of the scenario, not a rule of the rubric.
+of the scenario, not a rule of the rubric. `JOB` is the same kind of thing: a scheduled job whose SQL
+fails with a database error fails the run, once per job.
 
 | File | What |
 |---|---|
@@ -30,6 +31,7 @@ of the scenario, not a rule of the rubric.
 | `scenario_one_league.ts`, `scenario_season.ts` | The one week; the whole season. |
 | `rubric_checks.ts` | The checks, worded as the rubric words them. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
+| `rubric_checks.test.ts`, `report.test.ts` | Fast, no database: O7 on hand-made weeks, failed jobs, the list line. |
 | `sim_smoke.test.ts` | The PR smoke set and the checker's own proof (each check fails on broken data). |
 
 **Run.**
@@ -55,5 +57,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Each world loads its own copy of every handler's `index.ts` (`?sim=<tag>`): the quote handler's
   cache is stamped with `Date.now()` and a world that starts earlier would be served another world's price
   (`world_isolation.test.ts` shows the leak and the fix).
-- The database carries one extra thing a migration does not: `sim_audit_matchup` (a trigger that records
-  every write of a matchup's score), for W1.
+- The database carries two extra things a migration does not: `sim_audit_matchup` (a trigger that records
+  every write of a matchup's score), for W1, and `cron.job.username` (pg_cron's own column, which the
+  shared stand-in table lacks and `purge_cron_run_details` reads).
+- `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week
+  keeps its week-start row and gets no mid-week row; that is right, its trades are scored.
+- `index.md` has one line format, `indexLine` in `report.ts`; the Test Lead's tool rebuilds the same list.

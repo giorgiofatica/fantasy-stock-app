@@ -7,6 +7,7 @@
  * from the price world and the trade list alone (see `expectedWeekGain`).
  */
 import type { World } from './world.ts';
+import type { JobRun } from './scheduler.ts';
 import { etDate } from './price_world.ts';
 
 export const RULES: Record<string, string> = {
@@ -18,6 +19,7 @@ export const RULES: Record<string, string> = {
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
   ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
+  JOB: "Every scheduled job's SQL runs without a database error (a simulator expectation, not a RUBRIC.md rule).",
 };
 export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
 
@@ -201,11 +203,11 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
     if (!same(expectStart, gotStart)) {
       r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's week-start snapshot does not equal what they held entering the week.", expected: show(expectStart), found: show(gotStart) });
     }
-    const boughtMid = new Map<string, number>();
-    for (const e of ev) if (e.user === uid && e.kind === 'buy' && e.t >= weekStart && e.t <= weekEnd) boughtMid.set(e.symbol, (boughtMid.get(e.symbol) ?? 0) + e.qty);
-    // a stock bought and sold again inside the week has no row: it is scored from the trade list
-    const atEnd = net(uid, weekEnd + 1);
-    for (const symbol of boughtMid.keys()) if (!atEnd.has(symbol)) boughtMid.delete(symbol);
+    // The mid-week rows: what is held at the close and was not held entering the week, in the shares held
+    // at the close. The app keeps ONE row per stock and week, so a stock held entering the week, sold, and
+    // bought back has its week-start row (compared just above) and no second one; a stock bought and sold
+    // again inside the week has none. Either way its trades are scored from the trade list (W4).
+    const boughtMid = new Map([...net(uid, weekEnd + 1)].filter(([symbol]) => !atStart.has(symbol)));
     const gotMid = new Map(snaps.filter((s) => s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
     r.examined('O7');
     if (!same(boughtMid, gotMid)) {
@@ -348,5 +350,28 @@ export async function checkSeasonEnded(w: World, r: Rubric, leagueId: string) {
   const loser = final.winner_user_id === final.team1_user_id ? final.team2_user_id : final.team1_user_id;
   if (rec.champion_user_id !== final.winner_user_id || rec.runner_up_user_id !== loser) {
     fail("The recorded champion and runner-up are not the final's winner and loser.", `${final.winner_user_id} then ${loser}`, `${rec.champion_user_id} then ${rec.runner_up_user_id}`);
+  }
+}
+
+// ── JOB ───────────────────────────────────────────────────────────────────────────────────────
+/**
+ * JOB (a simulator expectation, not a RUBRIC.md rule): a scheduled job's SQL ran without an error. The
+ * scheduler records a failed command and goes on, as pg_cron does, so without this a job broken on every
+ * firing passes unseen. One violation per job, with how often it failed.
+ */
+export function checkSqlJobs(r: Rubric, runs: JobRun[]) {
+  const byJob = new Map<string, { n: number; bad: JobRun[] }>();
+  for (const x of runs) {
+    if (x.kind !== 'sql') continue;
+    r.examined('JOB');
+    const e = byJob.get(x.job) ?? { n: 0, bad: [] };
+    e.n++;
+    if (x.note?.startsWith('FAILED')) e.bad.push(x);
+    byJob.set(x.job, e);
+  }
+  for (const [job, { n, bad }] of byJob) {
+    if (!bad.length) continue;
+    r.fail({ rule: 'JOB', at: bad[0].at, what: `The scheduled job ${job} failed with a database error.`, expected: 'its SQL runs without an error',
+      found: `${bad.length} of ${n} runs failed: ${bad[0].note!.replace(/^FAILED: /, '')}` });
   }
 }

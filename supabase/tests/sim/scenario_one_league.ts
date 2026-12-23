@@ -2,8 +2,8 @@
  * Stage 1's one league (not a test): four managers sign up, one creates a league, three join with
  * its invite code, the draft starts by itself at its set time, three managers pick on their turn
  * and one never opens the app (so the pick clock runs out and the sweep auto-picks for them), then a
- * scored week plays out: week-start snapshot, a mid-week swap and a mid-week sale, week-end snapshot,
- * scoring. Every action goes through a door the app uses (the manager's own client, rules in force);
+ * scored week plays out: week-start snapshot, a mid-week swap, a mid-week sale, a stock sold and bought
+ * back, week-end snapshot, scoring. Every action goes through a door the app uses (the manager's own client, rules in force);
  * every job fires from the cron.job table on the sim clock.
  */
 import { clock } from './boot.ts';
@@ -147,7 +147,17 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
     say(`${MANAGERS[0].name} swaps ${mine[0]} for ${target}: ${brief(r.data)}`);
     await mustHaveTraded(r, MANAGERS[0].id, [[mine[0], 'sell'], [target, 'buy']], `${MANAGERS[0].name}'s swap of ${mine[0]} for ${target}`);
   }
+  // mgr3 sells a stock they held entering the week, and buys the same one back on Thursday: the app keeps
+  // one snapshot row for it (its week-start row), and both lots are scored from the trades.
+  const back = (await held(MANAGERS[2].id)).sort()[0];
+  const trade = async (action: 'sell' | 'buy') => {
+    const r = await w.as(MANAGERS[2].id).functions.invoke('record-trade', { body: { action, league_id: league.id, symbol: back } });
+    say(`${MANAGERS[2].name} ${action === 'sell' ? 'sells' : 'buys back'} ${back}: ${brief(r.data)}`);
+    await mustHaveTraded(r, MANAGERS[2].id, [[back, action]], `${MANAGERS[2].name}'s ${action} of ${back}`);
+  };
+  await trade('sell');
   await w.scheduler.runUntil(Date.parse('2027-01-07T17:00:00Z'));
+  await trade('buy');
   {
     const mine = await held(MANAGERS[1].id);
     const r = await w.as(MANAGERS[1].id).functions.invoke('record-trade', { body: { action: 'sell', league_id: league.id, symbol: mine[0] } });

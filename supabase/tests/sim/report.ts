@@ -135,6 +135,30 @@ export function reportMd(run: RunInfo): string {
   return out.filter((l) => l !== undefined).join('\n') + '\n';
 }
 
+/** index.md's name for a run, from what it played and where (the dashboard's names). */
+function testName(run: RunInfo, onGitHub: boolean): string {
+  if (onGitHub && run.kind === 'nightly') return 'Simulator: nightly';
+  if (run.seasons.some((s) => s.scenario.includes('whole season'))) return 'Simulator: full season';
+  return run.kind === 'nightly' ? 'Simulator: nightly' : 'Simulator: one week';
+}
+
+/**
+ * One run's line in index.md. THE ONE FORMAT: the Test Lead's tool rebuilds the same list from the run
+ * folders (local/test-reports/.tools/rebuild_index.py), so a change here is a change there too;
+ * report.test.ts pins the exact line. `githubRun` is the workflow run's id, or undefined on a Mac.
+ */
+export function indexLine(run: RunInfo, folder: string, githubRun?: string): string {
+  const t = new Date(run.startedAtReal);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(t).replace(/\s/g, ' ');
+  const name = testName(run, githubRun !== undefined);
+  const n = run.seasons.length, failed = run.seasons.filter((s) => s.violations.length).length;
+  const rules = RUBRIC_IDS.filter((id) => run.seasons.some((s) => id in s.counts)).length;
+  const where = githubRun !== undefined ? `on GitHub, ${run.code}, run ${githubRun}`
+    : `on this Mac${name === 'Simulator: one week' ? '' : ', on request'} (${run.code})`;
+  return `- ${day} ${time} PT · ${name} · ${failed ? `FAILED (${failed} of ${n} seasons broke a rule)` : 'passed'} · ${n} season${n === 1 ? '' : 's'}, ${rules} of ${RUBRIC_IDS.length} rules · ${where} · ${folder}/report.md`;
+}
+
 export async function writeRun(run: RunInfo): Promise<string> {
   const minute = new Date(run.startedAtReal).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
   const root = run.root.replace(/\/+$/, '');
@@ -164,7 +188,7 @@ export async function writeRun(run: RunInfo): Promise<string> {
     })),
   }, null, 2));
   await Deno.writeTextFile(`${root}/LATEST.md`, md);
-  const line = `- ${stamp} ${run.kind}: ${run.seasons.some((s) => s.violations.length) ? 'FAILED' : 'passed'} (${run.seasons.length} season${run.seasons.length === 1 ? '' : 's'}) ${stamp}-${run.kind}/report.md`;
+  const line = indexLine(run, `${stamp}-${run.kind}`, Deno.env.get('GITHUB_RUN_ID'));
   let prev = '';
   try { prev = await Deno.readTextFile(`${root}/index.md`); } catch { /* first run */ }
   await Deno.writeTextFile(`${root}/index.md`, `# Simulator runs, newest first\n\n${line}\n${prev.replace(/^# .*\n\n/, '')}`);
