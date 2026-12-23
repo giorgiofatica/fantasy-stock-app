@@ -1,6 +1,6 @@
 /** index.md's one line format, exactly as local/test-reports/.tools/rebuild_index.py writes it. */
 import { assertEquals } from 'jsr:@std/assert';
-import { indexLine, RUBRIC_IDS, type RunInfo, type SeasonResult } from './report.ts';
+import { indexLine, reportMd, RUBRIC_IDS, type RunInfo, type SeasonResult } from './report.ts';
 
 // S2 is there with nothing examined: a rule counts as checked only once something was
 const season = (scenario: string, broke = false) => ({
@@ -18,4 +18,15 @@ Deno.test('index.md: one line per run, in one format', () => {
     `- 2026-12-22 7:57 PM PT · Simulator: one week · passed · 1 season, 2 of ${N} rules · on this Mac (main @ abc1234) · f/report.md`);
   assertEquals(indexLine(run('nightly', [season(WHOLE)]), 'f', '51123218774'),
     `- 2026-12-22 7:57 PM PT · Simulator: nightly · passed · 1 season, 2 of ${N} rules · on GitHub, main @ abc1234, run 51123218774 · f/report.md`);
+});
+
+Deno.test('a job one season fires and another leaves out is not listed as never fired', () => {
+  const s = (notFired: string[], fired: Record<string, number>) => ({
+    ...season(WEEK), notFired, fired, skipped: {}, notes: [], w4Gaps: [], w4CentGaps: [], load: { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 },
+  } as unknown as SeasonResult);
+  const page = reportMd(run('verify', [s(['claims_run', 'rank'], { sweep: 2 }), s(['rank'], { sweep: 2, claims_run: 5 })]));
+  assertEquals(page.split('\n').filter((l) => l.startsWith('- Scheduled jobs')), [
+    '- Scheduled jobs this run never fired: rank.',
+    '- Scheduled jobs fired in part of this run only (some seasons leave them out, or stop them once the draft is over): claims_run.',
+  ]);
 });
