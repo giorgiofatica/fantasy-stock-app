@@ -312,7 +312,7 @@ export interface Gateway {
   /** Handler instance tag (see load). */
   tag?: string;
   /** Called for every request and reply (the full log). */
-  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string }) => void;
+  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string; /** The signed-in manager who sent it, if one did. */ user?: string }) => void;
 }
 
 /** A signed-in manager's token in this world: `sim.<uuid>`; the gateway turns it into claims. */
@@ -352,7 +352,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
     const body = raw ? JSON.parse(raw) : undefined;
     const done = async (r: Response | Promise<Response>) => {
       const res = await r;
-      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000) });
+      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000), user: identify(headers).uid });
       return res;
     };
     if (url.hostname === 'data.alpaca.markets') {

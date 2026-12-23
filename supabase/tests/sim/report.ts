@@ -127,9 +127,11 @@ export function reportMd(run: RunInfo): string {
   }
   // every rule of RUBRIC.md that was looked at zero times is named: never shown as passed
   const checked = new Set(all.flatMap((s) => Object.entries(s.counts).filter(([, n]) => n > 0).map(([k]) => k)));
+  const notes = all.flatMap((s) => s.notes.map((n) => `- Season ${pad(s.seed)}: ${n}`));
   const missing = RUBRIC_IDS.filter((id) => !checked.has(id));
   out.push('', '## Not covered by this run', '',
     `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
+    ...notes,
     notFired.length ? `- Scheduled jobs this run did not fire (or stopped firing once the draft was over): ${notFired.join(', ')}.` : '',
     skipped.length ? `- Jobs that posted to a function this run does not simulate: ${skipped.join(', ')}.` : '');
   return out.filter((l) => l !== undefined).join('\n') + '\n';

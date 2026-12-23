@@ -59,8 +59,8 @@ export class World {
   rest!: Rest;
   prices: PriceWorld;
   log: SimLog;
-  /** Every edge function call the app made (a manager's own client), with the status it answered. */
-  doorCalls: Array<{ fn: string; status: number; at: number }> = [];
+  /** Every edge function call the app made (a manager's own client), with what it sent and what it was answered. */
+  doorCalls: Array<{ fn: string; status: number; at: number; user?: string; req?: unknown; res?: unknown }> = [];
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
@@ -93,9 +93,12 @@ export class World {
       alpaca: w.prices.alpaca,
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
       log: (e) => {
-        w.log.request(e);
+        w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
         const fn = /\/functions\/v1\/([\w-]+)/.exec(e.url)?.[1];
-        if (fn) w.doorCalls.push({ fn, status: e.status, at: clock.now() });
+        if (!fn) return;
+        let res: unknown;
+        try { res = JSON.parse(e.resBody ?? ''); } catch { /* not JSON, or cut short */ }
+        w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, req: e.reqBody, res });
       },
     });
     w.scheduler = new Scheduler(w.sqlOwner, clock, {

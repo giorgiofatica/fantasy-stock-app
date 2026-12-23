@@ -21,9 +21,9 @@ const start = (symbol: string, quantity: number): Snap => ({ symbol, quantity, e
 const mid = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: true, week_end_price: 12 });
 
 /** A world that answers only what checkHoldings asks; an unknown question is an error, never an empty answer. */
-async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[], faults: unknown[] = []): Promise<string[]> {
+async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[], down = false): Promise<string[]> {
   const w = {
-    prices: { faults },
+    prices: { supplierDown: () => down },
     sqlOwner: {
       query: (sql: string) => {
         const rows = /from drafts/.test(sql) ? picks.map(([symbol, q]) => ({ t: '2027-01-03T15:00:00Z', user_id: U, symbol, quantity: q, entry_price: 10 }))
@@ -86,9 +86,9 @@ Deno.test('O7: a new stock bought and sold again inside the week has no row', as
 Deno.test('CLOSE: the kept week-start row of a stock bought back must carry the closing price', async () => {
   const unpriced = { ...start('SBO', 40), week_end_price: null };
   assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)]), ['CLOSE: SBO: expected a closing price above zero, found null']);
-  // sold and not bought back: nothing is valued at the close; and a season with an injected price fault is not asked
+  // sold and not bought back: nothing is valued at the close; and a week whose supplier was down after the close is not asked
   assertEquals(await broken([['SBO', 40]], BACK.slice(0, 2), [unpriced, mid('SBK', 46)]), []);
-  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], [{}]), []);
+  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], true), []);
 });
 
 Deno.test('GATE: a request the stand-in could not answer is reported once, with how often', () => {

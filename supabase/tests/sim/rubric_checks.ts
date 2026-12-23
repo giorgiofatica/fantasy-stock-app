@@ -16,6 +16,12 @@ export const RULES: Record<string, string> = {
   J1: 'Every job run ends with an ending status. None is left at `running`.',
   O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
   O1: 'A stock has at most one owner in a league, at every moment.',
+  O2: 'A manager can sell only a stock they hold, and a sell is the whole position.',
+  O3: "A buy follows the league's stake rule: Equal stakes spends exactly the sold slot's proceeds; a budget league buys one share and never goes over budget; a price-tier buy fits a free slot by its price.",
+  O4: 'No buy or sell goes through without a current price, and the refusal says the stock has no live price.',
+  O5: "A buy or sell fills at the price world's price for that stock at the moment of the write.",
+  O6: 'A buy or sell goes through only inside the trading hours in force; outside them it is refused.',
+  O8: "A roster never holds more stocks than the league's slots.",
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
@@ -217,8 +223,8 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
       r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's mid-week purchases are not what their week's snapshot rows show.", expected: show(boughtMid), found: show(gotMid) });
     }
     // CLOSE: a stock bought back is valued at the close from its week-start row, so that row must carry the
-    // price. Not asked of a season with an injected fault: a price may then be missing for good reason.
-    if (w.prices.faults.length > 0) continue;
+    // price. Not asked when the supplier was down in the day after the close: a price may then be missing for good reason.
+    if (w.prices.supplierDown(weekEnd, weekEnd + 86_400_000)) continue;
     for (const s of snaps) {
       if (!atEnd.has(s.symbol)) continue;
       r.examined('CLOSE');

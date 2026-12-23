@@ -56,7 +56,8 @@ export async function playDraft(w: World, leagueId: string, managers: Array<{ id
         const r = await w.as(m.id).functions.invoke('validate-and-record-pick', { body: { league_id: leagueId, action: 'pick', symbol: s } });
         const reason = (r.data as { reason?: string } | null)?.reason;
         if (r.data && (r.data as { ok?: boolean }).ok) { say(`${m.name} picks ${s}`); picked = true; }
-        else if (reason === 'symbol_owned') continue;
+        // taken, or against the league's stake rule: try the next one on the list
+        else if (['symbol_owned', 'over_budget', 'budget_reserve', 'no_eligible_slot', 'would_strand_slot'].includes(reason ?? '')) continue;
         break; // not their turn (or another refusal): stop trying symbols for this manager
       }
     }
