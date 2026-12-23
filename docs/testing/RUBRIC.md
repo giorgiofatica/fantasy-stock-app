@@ -86,6 +86,7 @@ League lifecycle, "League size").
 | J3 | Nothing is refused forever: once its cause is gone, a refusal clears within two firings of the job. | Repo notes, the all-or-nothing family |
 | J4 | After a fault ends, the league reaches the same scores, standings and champion as the same season with no fault. | Repo notes, the all-or-nothing family |
 | J5 | No handler answers with a server error unless a fault was injected for it. | *consistency* |
+| J6 | No scheduled job's own SQL fails unless a fault was injected for it. | *consistency*, J5's rule for a job's SQL |
 
 ## Who can do what
 
@@ -111,6 +112,13 @@ League lifecycle, "League size").
   manager is waiting had no work it could do, so J2 does not ask for a failure. J5 holds
   in full: that run must not answer with a server error. A run with a failed read is not
   waiting, and J2 applies to it as written.
+- **J6, why it is a rule of its own** (2026-12-22). Raised by the Test Lead. In the
+  simulator, the job that clears old job-run history failed on every firing of a season,
+  and every season still passed. J1 was met, because `failed` is an ending status. J2 was
+  met, because the failure was recorded. J5 did not apply, because that job is SQL with
+  no handler. That time the cause was the simulator's own job table missing a column, not
+  the app. The rule covers every job the schedule runs: a job that is only SQL, and the
+  SQL that sends a request to a handler. What the handler then answers is J5's.
 
 ## Stage 1's five
 
