@@ -1992,6 +1992,10 @@ building anything, and don't reopen a rule without him.
   locks. The order is set at the later of T−1h and the league reaching 4 members. A
   joiner after T−1h picks last. (Since 2026-10-14 nobody can join after T−1h; see "Share hides
   while teams are locked" under League lifecycle.)
+  - **The order reverses each round** (the Planner's reading, 2026-12-23; written down for
+    the simulator's rule D6). Round 2 runs back from the last manager to the first, and
+    round 3 runs forward again. He approved it as copy on Create league ("Either way, it
+    reverses each round.", with its example), and the app does it. No rule here said so.
 - **The draft starts by itself** (2026-10-06): "the draft is not something that is
   started manually. It should be something that starts at the minute that is selected by
   the commissioner. So if the commissioner sets it for noon tomorrow, the draft room will
