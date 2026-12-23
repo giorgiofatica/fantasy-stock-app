@@ -326,6 +326,10 @@ again afterwards. That is expected.
 
 ---
 
+## Proposed for the next build (the Orchestrator's request, 2026-12-23; not a build 18 step)
+
+Build 18 does not carry #774 or #776 (STATUS, 2026-12-23). When a build does, one check on a real league, on a Monday just after the open, once trades are re-read: the opponent's stock that is still waiting for its starting price shows "–", never "Empty", stays out of the total, and tapping it opens its card. The steps above are not renumbered; the Planner's next-build checklist is where it gets a number.
+
 ## Not phone checks (for the record)
 
 - **Official closes (#718), waiting stocks on Home (#714), the waiting stock's sheet (#710).**
