@@ -79,6 +79,11 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   not counted. A reason no rule names does not excuse a claim that should have won: that is a finding.
 - Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
   claim keeps waiting; today's code ends it as `no_price` after three. C6 reports that when it is met.
+- The trading and claims weeks must be playable on ANY seed. `PriceWorld.spreadPrices` gives every price range
+  enough stocks (left to chance, the app rightly postpones the price-tier draft on some seeds: it counts only the
+  stocks 10% inside a range). Who makes a planned move is whoever can, in the scenario's order of preference. A
+  move nobody can make in one league is a "Not played" line in the report; a situation that came up in no league
+  is a finding (`RUN`).
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week

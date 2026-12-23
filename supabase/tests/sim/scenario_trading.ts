@@ -31,6 +31,9 @@ export interface TradingFacts {
   steps: string[];
   surprises: Surprise[];
   actions: Map<string, { ok: number; refused: number }>;
+  /** Planned moves nobody could make in one league, and what the week was meant to bring about and did not. */
+  notPlayed: string[];
+  missing: string[];
 }
 
 export interface OpenLeague { id: string; mode: string; name: string; draftAt: string }
@@ -39,6 +42,7 @@ export interface OpenLeague { id: string; mode: string; name: string; draftAt: s
 export async function openLeagues(w: World, say: (t: string) => void, act: ReturnType<typeof makeAct>): Promise<OpenLeague[]> {
   const m1 = TRADERS[0];
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the first draft room opens
+  w.prices.spreadPrices(SYMBOLS); // every price range has enough stocks, whatever the seed
   await w.seedMarket('2026-12-01', '2027-03-31');
   for (const m of TRADERS) await w.signUp(m.id, m.name);
 
@@ -91,7 +95,7 @@ export async function bookOf(w: World, leagueId: string) {
 }
 
 export async function playTrading(w: World): Promise<TradingFacts> {
-  const facts: TradingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map() };
+  const facts: TradingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map(), notPlayed: [], missing: [] };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   const act = makeAct(facts, say, () => 1);
   const [m1, m2, m3, m4] = TRADERS;
@@ -114,12 +118,10 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     return slot;
   };
   const range = (s: Slot) => (s.min == null ? `up to $${s.max}` : s.max == null ? `$${s.min} up` : `$${s.min} to $${s.max}`);
-  /** The first of `xs` that will do; a seed that has none stops with a sentence, not an undefined stock. */
-  const oneOf = (xs: string[], will: (s: string) => boolean, what: string) => {
-    const s = xs.find(will);
-    if (!s) throw new Error(`scenario: no free stock ${what}`);
-    return s;
-  };
+  const NEEDED = ['a buy over the budget', "a buy outside the free slot's prices", 'a buy with only the number of slots in the way', 'a swap seconds before the close'];
+  const played = new Set<string>();
+  /** A planned move with nobody to make it: named in the report, never left out in silence. */
+  const skip = (what: string, l: OpenLeague) => { facts.notPlayed.push(`${what} (${l.name})`); say(`not played: ${what} (${l.name})`); };
 
   // ── Monday, half a minute before the open: closed ───────────────────────────────────────────
   await until('2027-01-04T14:29:30Z');
@@ -157,39 +159,71 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     await act('buy with no free slot', `${m1.name} tries to buy ${byPrice(b.free)[0]} with every slot taken (${l.name})`, 'refused', trade(m1, l.id, { action: 'buy', symbol: byPrice(b.free)[0] }));
     await act('sell unheld', `${m1.name} tries to sell ${b.of(m2.id).stocks[0]}, which ${m2.name} holds (${l.name})`, 'refused', trade(m1, l.id, { action: 'sell', symbol: b.of(m2.id).stocks[0] }));
 
-    // mgr2 sells one, then buys: first what the league's rule refuses, then what it allows
-    const gone = byPrice(b.of(m2.id).stocks)[0];
-    await act('sell', `${m2.name} sells ${gone} (${l.name})`, 'ok', trade(m2, l.id, { action: 'sell', symbol: gone }));
+    // one manager sells a stock, then buys: first what the league's rule refuses, then what it allows. It is the first
+    // manager and the first of their stocks, cheapest first, whose sale leaves both to try: mgr2 if they can.
+    const seller = async () => {
+      if (l.mode === 'fixed_notional') return { m: m2, gone: byPrice(b.of(m2.id).stocks)[0] };
+      // in the price-tier league mgr3 has a second slot free already, so nothing would be refused for the one just freed
+      for (const m of l.mode === 'budget_cap' ? [m2, m1, m4, m3] : [m2, m1, m4]) {
+        for (const x of byPrice(b.of(m.id).stocks)) {
+          if (l.mode === 'budget_cap') {
+            // a little over is not enough: a price can move before the request is sent. What the sale brought always buys the stock back.
+            if (b.free.some((f) => price(f) > (BUDGET - b.of(m.id).spent + price(x)) * 1.02)) return { m, gone: x };
+          } else {
+            const slot = await slotOf(l.id, m.id, x);
+            if (b.free.some((f) => slotTakes(slot, price(f))) && b.free.some((f) => !slotTakes(slot, price(f)))) return { m, gone: x };
+          }
+        }
+      }
+      return { m: m2, gone: byPrice(b.of(m2.id).stocks)[0] };
+    };
+    const { m, gone } = await seller();
+    await act('sell', `${m.name} sells ${gone} (${l.name})`, 'ok', trade(m, l.id, { action: 'sell', symbol: gone }));
     b = await book(l.id);
-    const left = Math.round((BUDGET - b.of(m2.id).spent) * 100) / 100;
+    const left = Math.round((BUDGET - b.of(m.id).spent) * 100) / 100;
     const cheap = byPrice(b.free);
-    let target = cheap[Math.floor(cheap.length / 2)];
+    let target: string | undefined = cheap[Math.floor(cheap.length / 2)];
     if (l.mode === 'budget_cap') {
       const over = cheap.find((s) => price(s) > left);
-      if (over) await act('buy over budget', `${m2.name} tries to buy ${over} at $${price(over)} with $${left} left`, 'refused', trade(m2, l.id, { action: 'buy', symbol: over }));
-      target = cheap.filter((s) => price(s) <= left).pop()!; // the dearest one the budget covers
+      if (!over) skip(NEEDED[0], l);
+      else played.add(NEEDED[0]);
+      if (over) await act('buy over budget', `${m.name} tries to buy ${over} at $${price(over)} with $${left} left`, 'refused', trade(m, l.id, { action: 'buy', symbol: over }));
+      target = cheap.filter((s) => price(s) <= left).pop(); // the dearest one the budget covers
     }
     if (l.mode === 'price_tiers') {
-      // the slot a held stock sits in was set when it came in; the low tier is the one this sale freed
-      const freed = await slotOf(l.id, m2.id, gone);
-      const wrong = oneOf(b.free, (s) => !slotTakes(freed, price(s)), `outside the slot for ${range(freed)}`);
-      await act('buy outside the slot', `${m2.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m2, l.id, { action: 'buy', symbol: wrong }));
-      target = oneOf(b.free, (s) => slotTakes(freed, price(s)), `for the slot for ${range(freed)}`);
+      // the slot a held stock sits in was set when it came in
+      const freed = await slotOf(l.id, m.id, gone);
+      const wrong = b.free.find((s) => !slotTakes(freed, price(s)));
+      if (!wrong) skip(NEEDED[1], l);
+      else played.add(NEEDED[1]);
+      if (wrong) await act('buy outside the slot', `${m.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m, l.id, { action: 'buy', symbol: wrong }));
+      target = b.free.find((s) => slotTakes(freed, price(s)));
     }
-    await act('buy', `${m2.name} buys ${target} (${l.name})`, 'ok', trade(m2, l.id, { action: 'buy', symbol: target }));
+    if (!target) skip('a buy into the slot just freed', l);
+    else await act('buy', `${m.name} buys ${target} (${l.name})`, 'ok', trade(m, l.id, { action: 'buy', symbol: target }));
   }
 
-  // The number of slots, on its own: in the budget league mgr4 trades their dearest stock for the cheapest
-  // free one, so their roster is full and there is money left. Only the slot limit can refuse one more.
+  // The number of slots, on its own: in the budget league a manager with every slot taken trades a stock, dearest
+  // first, for the cheapest free one, so there is money left. Only the slot limit can refuse one more.
   {
     const l = leagues.find((x) => x.mode === 'budget_cap')!;
     let b = await book(l.id);
-    const dear = byPrice(b.of(m4.id).stocks).pop()!;
-    await act('swap', `${m4.name} swaps ${dear} for ${byPrice(b.free)[0]} (${l.name})`, 'ok', trade(m4, l.id, { action: 'swap', symbol: byPrice(b.free)[0], sell_symbol: dear }));
-    b = await book(l.id);
-    const more = byPrice(b.free)[0], left = Math.round((BUDGET - b.of(m4.id).spent) * 100) / 100;
-    if (price(more) > left) throw new Error(`scenario: ${m4.name} has $${left} left, too little for ${more} at $${price(more)}`);
-    await act('buy a stock too many', `${m4.name} tries to buy ${more} at $${price(more)} with every slot taken and $${left} left`, 'refused', trade(m4, l.id, { action: 'buy', symbol: more }));
+    const [c0, c1] = byPrice(b.free);
+    const fits = (m: { id: string }, x: string) => BUDGET - b.of(m.id).spent + price(x) - price(c0) > price(c1) * 1.02;
+    const move = [m4, m1, m2, m3].filter((m) => b.of(m.id).stocks.length === 3)
+      .flatMap((m) => byPrice(b.of(m.id).stocks).reverse().map((dear) => ({ m, dear }))).find((x) => fits(x.m, x.dear));
+    if (!move) skip(NEEDED[2], l);
+    else {
+      const { m, dear } = move;
+      await act('swap', `${m.name} swaps ${dear} for ${c0} (${l.name})`, 'ok', trade(m, l.id, { action: 'swap', symbol: c0, sell_symbol: dear }));
+      b = await book(l.id);
+      const more = byPrice(b.free)[0], left = Math.round((BUDGET - b.of(m.id).spent) * 100) / 100;
+      if (price(more) > left) skip(NEEDED[2], l);
+      else {
+        played.add(NEEDED[2]);
+        await act('buy a stock too many', `${m.name} tries to buy ${more} at $${price(more)} with every slot taken and $${left} left`, 'refused', trade(m, l.id, { action: 'buy', symbol: more }));
+      }
+    }
   }
 
   // ── Wednesday 8:00 PM ET: closed ────────────────────────────────────────────────────────────
@@ -202,11 +236,22 @@ export async function playTrading(w: World): Promise<TradingFacts> {
   // ── Friday, half a minute before the close and half a minute after it ───────────────────────
   await until('2027-01-08T20:59:30Z');
   for (const l of leagues) {
-    const b = await book(l.id), mine = byPrice(b.of(m1.id).stocks)[0];
-    const left = BUDGET - b.of(m1.id).spent + price(mine);
-    const sits = l.mode === 'price_tiers' ? await slotOf(l.id, m1.id, mine) : null;
-    const target = oneOf(byPrice(b.free), (s) => l.mode === 'budget_cap' ? price(s) <= left : sits ? slotTakes(sits, price(s)) : true, `for ${m1.name} to swap ${mine} for (${l.name})`);
-    await act('swap', `${m1.name} swaps ${mine} for ${target} seconds before the close (${l.name})`, 'ok', trade(m1, l.id, { action: 'swap', symbol: target, sell_symbol: mine }));
+    const b = await book(l.id);
+    // mgr1 swaps their cheapest; if nothing free may take its place, the next stock, then the next manager
+    let move: { m: typeof m1; mine: string; target: string } | undefined;
+    for (const m of [m1, m2, m3, m4]) {
+      for (const mine of byPrice(b.of(m.id).stocks)) {
+        const left = BUDGET - b.of(m.id).spent + price(mine);
+        const sits = l.mode === 'price_tiers' ? await slotOf(l.id, m.id, mine) : null;
+        const target = byPrice(b.free).find((s) => l.mode === 'budget_cap' ? price(s) <= left : sits ? slotTakes(sits, price(s)) : true);
+        if (target) { move = { m, mine, target }; break; }
+      }
+      if (move) break;
+    }
+    if (!move) { skip(NEEDED[3], l); continue; }
+    played.add(NEEDED[3]);
+    const { m, mine, target } = move;
+    await act('swap', `${m.name} swaps ${mine} for ${target} seconds before the close (${l.name})`, 'ok', trade(m, l.id, { action: 'swap', symbol: target, sell_symbol: mine }));
   }
   await until('2027-01-08T21:00:30Z');
   for (const l of leagues) {
@@ -216,5 +261,6 @@ export async function playTrading(w: World): Promise<TradingFacts> {
 
   await until('2027-01-09T17:00:00Z'); // past scoring and the Saturday heal
   say('week 1 closed and scored in all three leagues');
+  facts.missing.push(...NEEDED.filter((x) => !played.has(x)));
   return facts;
 }
