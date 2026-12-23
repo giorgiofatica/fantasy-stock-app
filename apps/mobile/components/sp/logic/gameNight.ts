@@ -115,6 +115,21 @@ export function rosterHalfShow(half: { weekGain: number | null; weekPct: number 
   return { kind: 'figures', gain: half.weekGain, pct: half.weekPct };
 }
 
+/**
+ * How a roster half lays out its number slot (the Design Lead, 2026-12-22, on the waiting-stock gate):
+ *  - `nameGrows`: side by side the stock's name grows ACROSS the half (the week keeps its size). Stacked (large text) the half is a
+ *    column, and a growing name grew DOWN, into the space a missing percent leaves: an unknown week's "–" fell to the half's foot,
+ *    under where the percent sits, not on the dollar line. Stacked, it never grows.
+ *  - `holdPctLine`: stacked, an unknown week keeps the percent's line empty, so the half is as tall now as when the price arrives
+ *    (nothing jumps). It is space only: nothing drawn, nothing spoken.
+ *  - `groupSized`: the slot is drawn at its column's ONE size (rosterColumns, fitGroup). Figures always; stacked, the "–" too, so it
+ *    sits on the dollar line at the gain's size. Side by side the "–" keeps its own size, exactly as before.
+ */
+export function rosterHalfSlots(show: RosterHalfShow, stacked: boolean): { nameGrows: boolean; holdPctLine: boolean; groupSized: boolean } {
+  const unknownStacked = stacked && show.kind === 'unknown';
+  return { nameGrows: !stacked, holdPctLine: unknownStacked, groupSized: show.kind === 'figures' || unknownStacked };
+}
+
 /** One column of the roster's stock rows, as ONE group of amounts (the Design Lead's ruling, 2026-12-11: a column is the group, not a
  * row): each row's week gain and week percent in FULL form, null for a row that draws none (an empty slot, an unknown week "–", a
  * withheld final). Every row of the column fits against all of them, so the column shares one size and one cents choice. */

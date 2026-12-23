@@ -30,6 +30,7 @@ import { MATCHUP_FIXTURE_VARIANT, SEAM_ON } from '@/lib/game/devSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
 import { marketOpensLabel } from '@/lib/money/marketOpensLabel';
 import { useCaptureAction } from '@/lib/money/captureScript';
+import type { WaitingPrices } from '@/lib/game/useWaitingPrices';
 
 // The Matchup roster (W4) and the player card it opens, moved out of app/(tabs)/matchup.tsx
 // so the live tab and the recap's week detail (app/matchup-week, via FinishedWeek) draw the
@@ -84,6 +85,11 @@ export interface MatchupRosterProps {
   seasonEnd?: string | null;
   /** Told whether a player card is up (open, or leaving): the Matchup walkthrough never opens over it. */
   onCardBusy?: (busy: boolean) => void;
+  /** Live only: the league ledger predates the week's open and is being re-read for it (usePortfolioLedger.useLedgerOpen). The
+   * opponent's waiting stocks are not known until it lands, so the rows keep their loading placeholder, never a false "Empty". */
+  oppPending?: boolean;
+  /** Live only: the prices of the opponent's waiting stocks, which Home never reads (useWaitingPrices). Only for the card. */
+  waitingPrices?: WaitingPrices;
 }
 
 /** Capture seam: the fixture's daily path up to Wednesday, then Home's own bars after it
@@ -97,7 +103,7 @@ function seamBars(symbol: string, homeBars: readonly { date: string; close: numb
 type Side = 'me' | 'opp';
 
 /** The roster and the player card it opens. */
-export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null, onCardBusy }: MatchupRosterProps) {
+export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderAsOf, seamResumesAt, seamMarketOpen, seasonEnd = null, onCardBusy, oppPending = false, waitingPrices }: MatchupRosterProps) {
   const zone = useDeviceTimeZone(); // times read in the phone zone (plan 2026-11-10-local-time-zone)
   const { market, activeLeague, marketCalendar } = useLeagueContext();
   const seasonNow = serverNow(market); // every season check reads the server's clock
@@ -139,7 +145,8 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
   const close = useMemo(() => lastWeekClose(now, sessions), [now, sessions]);
   // A row's percent: live, or at the week's close once final.
   const closeOn = close?.date ?? '';
-  const rowPrice = (symbol: string) => (final ? env.bars[symbol]?.find((b) => b.date === closeOn)?.close ?? env.quote(symbol) : env.quote(symbol));
+  // A live row with no price from Home (the opponent's waiting stock) takes the one read for it (useWaitingPrices).
+  const rowPrice = (symbol: string) => (final ? env.bars[symbol]?.find((b) => b.date === closeOn)?.close ?? env.quote(symbol) : env.quote(symbol) ?? waitingPrices?.prices[symbol] ?? null);
 
   const ready = roster.ledgerStatus === 'ready' && roster.slots.status === 'ready' && roster.ledger;
   const view = useMemo(() => {
@@ -183,7 +190,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
       price,
       // Under the capture seam the fixture's own daily bars (a real move every day); MSFT, bought
       // this week in the 'bought' fixture, has its bars in Home's raw inputs.
-      bars: SEAM_ON ? seamBars(shown.symbol, env.bars[shown.symbol] ?? []) : env.bars[shown.symbol] ?? [],
+      bars: SEAM_ON ? seamBars(shown.symbol, env.bars[shown.symbol] ?? []) : env.bars[shown.symbol] ?? (final ? undefined : waitingPrices?.bars[shown.symbol]) ?? [],
       now,
     });
     if (!data) return null;
@@ -191,7 +198,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
     const pill = cardSlotPill(roster.slots.slots.find((s) => s.id === slotId) ?? null);
     return { data, pill };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, roster.ledger, roster.slots, sides, now, env, final, activeLeague?.league_type]);
+  }, [shown, roster.ledger, roster.slots, sides, now, env, final, activeLeague?.league_type, waitingPrices]);
 
   // Sell is live only while the market is open (the trade gate fails closed); the capture
   // seam plays the Home fixture's own market.
@@ -202,7 +209,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
   if (roster.ledgerStatus === 'error' || roster.slots.status === 'error') {
     return <LoadFailure title="Couldn't load this matchup" message={MONEY_COPY.loadRetryMessage} onRetry={roster.retry} />;
   }
-  if (!view) return <RosterRowsSkeleton />;
+  if (!view || oppPending) return <RosterRowsSkeleton />;
 
   const open = (side: Side, symbol: string) => {
     setSelected({ side, symbol });

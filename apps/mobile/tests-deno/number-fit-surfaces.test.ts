@@ -309,7 +309,7 @@ Deno.test('Matchup\'s stock rows: each column is ONE group of gains and ONE of p
   assert(g.fontPt < alone.fontPt || g.texts[0] !== alone.texts[0], 'row 1 follows the column\'s widest');
   assertEquals(g.texts[1] === null, false);
   const row = strip(SOURCES['components/sp/gn/RosterRow.tsx']);
-  assert(row.includes('const gainFit = column && figs') && row.includes('const pctFit = column && figs'), 'the week gain and the percent are each a column group');
+  assert(row.includes('const gainFit = column && slots.groupSized') && row.includes('const pctFit = column && slots.groupSized'), 'the week gain and the percent are each a column group (figures; stacked, the "–" too)');
   assert(row.includes('texts: [g.texts[column.at] ?? gainText]') && row.includes('texts: [g.texts[column.at] ?? pctText]'));
   const ros = strip(SOURCES['components/game/MatchupRoster.tsx']);
   assert(ros.includes('const columns = rosterColumns(allRows);') && ros.includes('columns={{ ...columns, at: rowAt++ }}'), 'across the slot groups too');
