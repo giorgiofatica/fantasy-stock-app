@@ -64,7 +64,8 @@ const MIN = 60_000;
 const RUN_BY = 2 * MIN;
 /** The longest a league's claims may wait for a price: the ten minutes trading is held (PRODUCT_RULES, 2026-11-23). */
 const HOLD = 10 * MIN;
-const SHARE = 1e-6;
+/** The reasons for `failed` that the rubric's C6 note allows, when the run's facts call for them (2026-12-22). */
+const RULED = ['over_budget', 'no_eligible_slot', 'not_owned', 'not_draftable', 'draft_not_completed', 'season_completed'];
 const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -287,10 +288,12 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
       const x = B.events[j];
       if ('line' in x) after = x.line; // the last one is what the run left
       // (a claim still waiting here only moved up its manager's list)
-      else if (x.was?.status === 'pending' && x.claim && x.claim.status !== 'pending') ended.set(x.claim.id, x.claim);
+      else if (x.was?.status === 'pending' && x.claim && x.claim.status !== 'pending') {
+        if (x.claim.reason === 'missed_run') { missed(x.at, x.claim); waiting.delete(x.claim.id); } else ended.set(x.claim.id, x.claim);
+      }
       else if (x.was && !x.claim) gone(x.at, x.was);
     }
-    run(e.at, ended, after ?? line ?? []);
+    if (ended.size) run(e.at, ended, after ?? line ?? []);
     for (const id of ended.keys()) waiting.delete(id);
     line = after ?? line;
     i = j - 1;
@@ -331,6 +334,16 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     r.examined('C6');
     if (!B.gone.includes(c.user)) fail('C6', at, `The claim on ${c.symbol} was deleted.`, 'every claim kept, with how it ended', `a ${c.status} claim is gone`, c.user);
   }
+  /** Its day passed without a run. Nobody has ruled how such a claim ends (C6's note), so its ending is not judged; the run that never came is C2's. */
+  function missed(at: number, c: Claim) {
+    notJudged(at, c);
+    r.examined('C2');
+    const s = tape.nextSession(Date.parse(`${c.runDate}T00:00:00Z`));
+    if (!broken([c], s.open, s.open + HOLD)) fail('C2', at, `The claim on ${c.symbol} did not run on its day.`, `run at the opening on ${c.runDate}`, 'no run that day', c.user);
+  }
+  function notJudged(at: number, c: Claim) {
+    r.notes.push(`C6 was not judged for the claim on ${c.symbol} that ended ${c.status} (${c.reason}) at ${iso(at)}: the rules do not say whether a claim may end that way.`);
+  }
   function run(at: number, ended: Map<string, Claim>, now: string[]) {
     const claims = [...ended.keys()].map((id) => waiting.get(id)!).filter(Boolean);
     const s = tape.sessionAt(at);
@@ -358,8 +371,11 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     // C4 and C6: who got what
     const mine = workOut(B.ledger, claims, line ?? [], at, (x) => { const p = prices.get(x); return p && p.at <= at ? p.price : null; });
     r.examined('C4', mine.verdicts.length);
-    r.examined('C6', mine.verdicts.length);
-    const off = mine.verdicts.filter((v) => ended.get(v.claim.id)!.status !== v.status);
+    // a claim with no price waits: giving it up for that is never right, whatever else was true of it
+    const off = mine.verdicts.filter((v) => { const got = ended.get(v.claim.id)!; return got.status !== v.status || got.reason === 'no_price'; });
+    const unruled = mine.verdicts.filter((v) => !off.includes(v) && v.status === 'failed' && !RULED.includes(ended.get(v.claim.id)!.reason ?? ''));
+    for (const v of unruled) notJudged(at, ended.get(v.claim.id)!);
+    r.examined('C6', mine.verdicts.length - unruled.length);
     if (off.length) {
       // the first one is the cause; the ones after it may only follow from it
       const v = off[0], got = ended.get(v.claim.id)!;

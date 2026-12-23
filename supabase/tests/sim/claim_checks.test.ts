@@ -147,6 +147,36 @@ Deno.test('C6: a claim given up as "no price" while its stock did trade that day
   c.book.events.splice(4, 0, { at: MON + 4 * MIN, claim: ends(y, 'failed', 'no_price'), was: y });
   assertEquals(found(c), ['C6: waiting: Y has no price yet | failed: no_price']);
 });
+/** u1 also claims Y with no sale, though their one slot stays full. */
+const extra = (reason: string, at = RUN) => {
+  const c = good(), x: Claim = { ...claim('c9', 'u1', 'Y', 'A', 2), sell: null };
+  c.book.events.splice(4, 0, { at: SUN + 40_000, claim: x, was: null });
+  c.book.events.splice(at === RUN ? 7 : c.book.events.length, 0, { at, claim: ends(x, 'failed', reason), was: x });
+  const r = new Rubric();
+  checkClaims(r, c.book, c.calls, c.tape);
+  return { broke: r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), notes: r.notes, c6: r.counts.get('C6') };
+};
+Deno.test('C6: an ending nobody has ruled is reported as not judged, and is not counted', () => {
+  const ruled = extra('no_eligible_slot'), not = extra('roster_full');
+  assertEquals([ruled.broke, ruled.notes], [[], []]);
+  assertEquals(not.broke, []);
+  assertEquals(not.notes.length, 1);
+  assertEquals(not.c6, ruled.c6! - 1);
+});
+Deno.test('C6: "no price" is a fault even for a claim that could not have been filled', () => {
+  assertEquals(extra('no_price').broke, ['C6: failed: no slot is free | failed: no_price']);
+});
+Deno.test('a claim whose day passed with no run: C2 fails, C6 is not judged', () => {
+  const c = good(), x = claim('c9', 'u3', 'Y', 'C', 1);
+  // the claim was for the Friday before, and nothing ran it
+  x.runDate = '2027-01-01';
+  c.book.events.splice(1, 0, { at: MON - 4 * DAY + 8 * 60 * MIN, claim: x, was: null });
+  c.book.events.splice(5, 0, { at: RUN, claim: ends(x, 'failed', 'missed_run'), was: x });
+  const r = new Rubric();
+  checkClaims(r, c.book, c.calls, c.tape);
+  assertEquals(r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), ['C2: run at the opening on 2027-01-01 | no run that day']);
+  assertEquals(r.notes.map((n) => n.slice(0, 21)), ['C6 was not judged for']);
+});
 Deno.test('C7 fails on a sixth waiting claim', () => {
   assertEquals(broken((c) => {
     for (let i = 0; i < 6; i++) { const x = claim(`d${i}`, 'u3', `Z${i}`, 'C', i + 1); c.book.events.splice(4 + i, 0, { at: SUN + 30_000 + i, claim: x, was: null }); }
