@@ -64,10 +64,11 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Each world loads its own copy of every handler's `index.ts` (`?sim=<tag>`): the quote handler's
   cache is stamped with `Date.now()` and a world that starts earlier would be served another world's price
   (`world_isolation.test.ts` shows the leak and the fix).
-- The database carries three extra things a migration does not: `sim_audit_claims` (triggers that record
-  every change to a claim and every state of the claim order, which the app's own tables overwrite), for C1 to C8; `sim_audit_matchup` (a trigger that records
-  every write of a matchup's score), for W1, and `cron.job.username` (pg_cron's own column, which the
-  shared stand-in table lacks and `purge_cron_run_details` reads).
+- The database carries three extra things a migration does not: `sim_audit_matchup` (a trigger that records
+  every write of a matchup's score), for W1; `sim_audit_claims` (triggers that record every change to a
+  claim and every state of the claim order, which the app's own tables overwrite), for C1 to C8; and
+  `cron.job.username` (pg_cron's own column, which the shared stand-in table lacks and
+  `purge_cron_run_details` reads).
 - O5 is a manager's own trade; a claim's trades are C8's (its run writes a minute after the opening price).
 - C3 compares everything a manager can read just before and just after someone else's claim. Some answers
   carry the time, so the clock may move before the first look, never between the two.
