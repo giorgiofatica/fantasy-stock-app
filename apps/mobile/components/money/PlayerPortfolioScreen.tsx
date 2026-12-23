@@ -43,6 +43,8 @@ import { useMemberSnapshots } from '@/lib/game/useMemberSnapshots';
 import { memberSnapshots, memberTrades } from '@/lib/game/memberWeek';
 import { cardSlotPill, etDateOf } from '@/lib/game/matchupRoster';
 import { cardWeekGain, openingOf, playerCardData, stockWeek } from '@/lib/game/playerCardModel';
+import { heldAtOpen, openRowsOfActivity, startWaiting } from '@/lib/game/weekStartWaiting';
+import { useLedgerSeesOpen } from '@/lib/money/usePortfolioLedger';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { seasonEndCloses } from '@/lib/money/portfolioChart';
 import { decideTradeGate } from '@/lib/money/tradeGate';
@@ -144,6 +146,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
   const sessions = useMemo(() => sessionsOfWeek(now.toISOString(), calendar), [calendar, todayEt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const ledger = data.ledger;
+  const ledgerSeesOpen = useLedgerSeesOpen(MONEY_FIXTURE ? null : leagueId, data.ledgerReadAt, scoredWeek?.weekStart ?? null);
   // A card can be whole when the ledger names how they got the stock, the stock has a price,
   // and the week's reads are in. Otherwise the row is information only.
   const cardReady = !!ledger && !!raw && snaps.status === 'ready';
@@ -164,6 +167,11 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
     const weekUnknown = !!scoredWeek && (!scoredWeek.weekStart || !scoredWeek.weekEnd);
     const snapshots = weekUnknown ? [] : memberSnapshots(snaps.rows);
     const trades = scoredWeek?.weekStart && scoredWeek.weekEnd ? memberTrades(ledger.activity, userId, scoredWeek.weekStart, scoredWeek.weekEnd) : [];
+    // A stock they held at the week's open with no week-start row yet: its week is "–" (weekStartWaiting.ts). Read
+    // from the league ledger only when it was read after the open (an older one is re-read once); else nothing waits.
+    const waiting = ledgerSeesOpen && !weekUnknown && scoredWeek?.weekStart
+      ? startWaiting(heldAtOpen(openRowsOfActivity(ledger.activity, userId), scoredWeek.weekStart), snapshots)
+      : [];
     const cardData = playerCardData({
       symbol: shown,
       company: ledger.symbol_names[shown] ?? '',
@@ -173,7 +181,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
       trades,
       // An unknown week is null (the card's "–"), never a stand-in $0.00; a league without weeks
       // (Duration) has no week figure at all. A season that is over has no week: null, not 0 (the card hides it).
-      weekGain: cardWeekGain(finished, () => stockWeek(shown, snapshots, trades, price).gain),
+      weekGain: cardWeekGain(finished, () => stockWeek(shown, snapshots, trades, price, waiting).gain),
       hasWeeks: leagueHasWeeks(activeLeague?.league_type),
       price,
       bars: finished ? [] : data.bars[shown] ?? raw.bars[shown] ?? [],
@@ -183,7 +191,7 @@ export function PlayerPortfolioScreen({ userId, username }: { userId: string; us
     const slotId = roster.slots.bySide[userId]?.[shown] ?? null;
     return { data: cardData, pill: cardSlotPill(roster.slots.slots.find((s) => s.id === slotId) ?? null) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, ledger, raw, snaps.status, snaps.rows, data.prices, data.bars, finished, endEt, scoredWeek, roster.slots, userId, activeLeague?.league_type]);
+  }, [shown, ledger, raw, snaps.status, snaps.rows, data.prices, data.bars, finished, endEt, scoredWeek, roster.slots, userId, activeLeague?.league_type, ledgerSeesOpen]);
 
   function pillFor(symbol: string) {
     const slotId = roster.slots.bySide[userId]?.[symbol] ?? null;

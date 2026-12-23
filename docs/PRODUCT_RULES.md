@@ -680,14 +680,43 @@ building anything, and don't reopen a rule without him.
         to him). Such a stock has no starting price until its first trade (price spec,
         section 7). Until then its row shows "–", its manager's total is the total of
         their other stocks, and the line that says who leads is worked out from those
-        totals. Ruled out by his words above: a waiting manager's total shown as $0.00,
-        and a dash in place of the total. The Planner first recommended that dash, on
-        2026-12-21, without reading this entry, and withdrew it the same day. For this
+        totals. Ruled out by his words above: a total of $0.00 for a manager who has a
+        stock with a figure, and a dash in place of the total. The Planner first
+        recommended that dash, on 2026-12-21, without reading this entry, and withdrew
+        it the same day. For this
         the server records each stock's starting price as it arrives; no manager is
         scored and no week is closed while one of their stocks still waits.
-        Open, for the next copy summary: whether the notice below ("The price for AAPL
-        isn't loading right now.") is the right wording for a stock that has only not
-        traded yet. Until he says otherwise the notice shows as approved.
+        - **When every one of a manager's stocks is waiting, the total is $0.00** (the
+          Planner's reading, 2026-12-21, after the app change was built; not put to him).
+          It is the sum of no figures, and it is what the app already shows when none of
+          a manager's stocks has a live price (`lineupLedger.pricedTotal`). His two
+          rulings leave nothing else: the total is a number, never a dash. Each row
+          still shows "–".
+        - **The notice below is not raised for a waiting stock** (the Planner's reading,
+          2026-12-21; it reverses "the notice shows as approved", written earlier the
+          same day). Three reasons. He approved its words for "an issue pulling the
+          price of a stock", and a waiting stock can have a live price, so "isn't
+          loading" would be false. The app cannot tell a stock that waits from the
+          minutes at every week's open before any starting price is recorded (under
+          today's hours, from Monday 9:30 AM New York time until the 14:35Z job has run;
+          on the longer hours, the first twenty minutes or more; the Orchestrator's
+          account), so the notice would show to everyone every week while nothing is
+          wrong. And a pick covers what was boarded. So in those minutes every row shows
+          "–", both totals are $0.00 and there is no notice. Before this change the same
+          minutes showed $0.00 and no stocks at all (the Orchestrator's account of main).
+          A stock that waits AND has no live price is named by the notice as before, for
+          the live price.
+        - **Home says nothing for a waiting stock** (same reading). "1 holding counted at
+          cost (no live price yet)" is for a stock with no live price and would be false
+          here. Home's week figure leaves the stock out, as Matchup's total does.
+        - **Accepted, not fixed** (the Planner's ruling, 2026-12-21): a waiting stock that
+          is sold and bought back before its starting price arrives is left out on My
+          matchup and still counted on Home and All matchups, which do not read the
+          league's trades. Main already has the same difference for a partly sold stock
+          with no live price. Both are rare. A server field would close them; it is not
+          planned before `price_ready`.
+        - Open, for the next copy summary: whether a stock waiting for its starting price
+          should carry any words at all, on Matchup or on Home, and which.
     - **A notice at the top of Matchup while a price is missing** (2026-11-19; his idea,
       then A/B mockups for the wording and the colour, in the Planner's chat). His words:
       "maybe what we do is we put a small info/warning banner at the top of the matchup page

@@ -22,7 +22,7 @@ import type { BarsBySymbol } from '@/lib/home/buildHomeViewModel';
 import type { MarketCalendarSession } from '@/lib/time/marketWeek';
 import { sessionsOfWeek } from '@/lib/time/marketWeek';
 import { cardSlotPill, closesBefore, lastWeekClose, orderBarsAt } from '@/lib/game/matchupRoster';
-import { buildRosterView, buildWithheldView, WITHHELD_LINE, type RosterSideInput } from '@/lib/game/matchupRosterView';
+import { buildRosterView, buildWithheldView, rosterCardWeek, WITHHELD_LINE, type RosterSideInput } from '@/lib/game/matchupRosterView';
 import type { RosterData } from '@/lib/game/useRosterData';
 import { openingOf, playerCardData } from '@/lib/game/playerCardModel';
 import { fixtureSeasonBars, fixtureWeekBars } from '@/lib/game/matchupFixture';
@@ -164,9 +164,11 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
     if (!shown || !roster.ledger) return null;
     const side = shown.side === 'me' ? sides.me : sides.opp;
     if (!side) return null;
-    const row = side.lineup.find((r) => r.symbol.toUpperCase() === shown.symbol);
+    // An unpriced stock (no live price, or held at the open with no week-start row yet) is on the roster with
+    // "–", with or without a row: its card's Week gain is "–" too, never the row's part (a sale) as the week.
+    const week = rosterCardWeek(side.lineup, side.unpriced, shown.symbol);
     const price = rowPrice(shown.symbol);
-    if (!row || price == null) return null;
+    if (!week.card || price == null) return null;
     const data = playerCardData({
       symbol: shown.symbol,
       company: roster.ledger.symbol_names[shown.symbol] ?? '',
@@ -174,7 +176,7 @@ export function MatchupRoster({ left, right, final, weekEnd, env, roster, orderA
       activity: roster.ledger.activity,
       snapshots: side.snapshots,
       trades: side.trades,
-      weekGain: row.cents / 100,
+      weekGain: week.weekGain,
       // The same gate as Portfolio's card. (Unreachable without weeks today: a league with no
       // matchups reads as pre_season, whose view has no roster; this keeps it structural.)
       hasWeeks: leagueHasWeeks(activeLeague?.league_type),

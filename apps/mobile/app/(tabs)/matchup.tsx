@@ -39,6 +39,13 @@ import { buildFinalBanner } from '@/lib/game/finalBanner';
 import { useLeagueContext } from '@/lib/LeagueContext';
 import { matchupWeekLine } from '@/lib/game/weekLine';
 import { useMatchup, type MatchupDerived } from '@/lib/game/useMatchup';
+import { dashedSymbols, withStartWaiting } from '@/lib/game/buildMatchupViewModel';
+import { heldAtOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, weekOpenOf } from '@/lib/game/weekStartWaiting';
+import { useLedgerSeesOpen } from '@/lib/money/usePortfolioLedger';
+import { homeQuoteSymbols } from '@/lib/home/buildHomeViewModel';
+import { fixtureRosters } from '@/lib/home/homeFixtureData';
+import { HOME_FIXTURE } from '@/lib/home/devFixture';
+import { SEAM_ON } from '@/lib/game/devSeam';
 import { COPY } from '@/lib/game/gameCopy';
 import { COPY as MONEY_COPY } from '@/lib/money/moneyCopy';
 import { AllMatchupsSkeleton, MatchupSkeleton } from '@/components/game/LoadingSkeletons';
@@ -123,6 +130,37 @@ function MatchupScreen() {
         opp: { snapshots: toLiveSnapshots(cw.opponent_snapshots), trades: toLiveTrades(cw.opponent_trades) },
       }
     : null), [cw]);
+  // The stocks each side held at the week's open with no week-start row yet (weekStartWaiting.ts): on the longer
+  // hours each stock's row is written when its price arrives. Kept in their own list (withStartWaiting): each keeps
+  // its slot with "–" and the total is the rest (Giorgio, 2026-11-19), but the price notice does not name it (the
+  // Planner, 2026-12-21: it can have a live price); one that also has no live price is named, as any such stock is.
+  // "No live price" only for a stock Home asked `quote` about (homeQuoteSymbols): the opponent's waiting stocks
+  // are never asked, so never named on a guess. Yours from get_home_league's own ledger (the same fetch as the
+  // rows); theirs from the league ledger, and only once that ledger was read after the open (an older one is
+  // re-read once). The open is the week's cut (weekOpenOf), not the stored nominal one. Live views only.
+  const weekOpen = useMemo(
+    () => (fv && m.raw ? weekOpenOf({ week_start: fv.weekStart, week_end: fv.weekEnd }, m.raw.marketCalendar) : null),
+    [fv, m.raw],
+  );
+  const oppId = fv?.live.opp?.userId ?? null;
+  const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen);
+  const homeData = m.raw?.data ?? null;
+  const quote = m.raw?.quote ?? null;
+  const liveKind = fv?.view.kind === 'scoreboard' || fv?.view.kind === 'bye';
+  const derived = useMemo<MatchupDerived | null>(() => {
+    if (!fv || !ledgers || !homeData || !quote || !liveKind) return fv;
+    const me = startWaiting(heldAtOpen(openRowsOfMyLedger(homeData.my_ledger), weekOpen), ledgers.me.snapshots);
+    // The capture seam's league ledger is a superset of the Home fixture's holdings (the XL leagues' extras), so it
+    // cannot stand in for the open there: the Home fixture's own opponent roster is what they held.
+    const opp = SEAM_ON
+      ? startWaiting(fixtureRosters(HOME_FIXTURE).gia.map((h) => h.symbol), ledgers.opp.snapshots)
+      : oppId && roster.ledger && ledgerSeesOpen
+        ? startWaiting(heldAtOpen(openRowsOfActivity(roster.ledger.activity, oppId), weekOpen), ledgers.opp.snapshots)
+        : [];
+    const asked = new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase()));
+    const noLivePrice = (s: string) => asked.has(s) && quote(s) == null;
+    return { ...fv, live: withStartWaiting(fv.live, { me, opp }, noLivePrice) };
+  }, [fv, ledgers, homeData, quote, liveKind, weekOpen, oppId, roster.ledger, ledgerSeesOpen]);
   // The order may change only when you arrive or pull to refresh, never under a poll while
   // you're looking (Design Lead, 2026-10-12, on Giorgio's "AFTER TRADING ENDS"): a newly
   // settled close is admitted only if it settled before this moment (orderAsOf).
@@ -176,7 +214,7 @@ function MatchupScreen() {
         ) : (
           // S-4: keyed by league, so a league switch mounts a fresh scoreboard and roster
           // instead of rolling league A's into league B's (Home's H5, HomeLeagueTransition).
-          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={m.derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
+          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
         )}
       </BarsRefresh>
       {walkthrough.popup}
@@ -268,7 +306,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
 
   const { view, live, final, week } = derived;
   const youName = live.me.name;
-  // A LIVE week with a missing price names the stocks (both teams', each once); never on a scored week.
+  // A LIVE week with a missing price names the stocks (both teams', each once); never on a scored week. Only stocks
+  // with no live price: a waiting stock (no start yet) is never named for that alone (SideView.waiting).
   const missing = missingPriceSymbols(live.me.unpriced, live.opp?.unpriced);
   const notice = view.kind === 'scoreboard' || view.kind === 'bye' ? priceNoticeText(missing) : null;
 
@@ -300,10 +339,10 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
       <View style={styles.stack}>
         {notice ? <PriceNotice text={notice} symbols={missing} /> : null}
         <Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }} opponent={null} bye={{ label: BYE_HALF, line: COPY.byeNoResult }} openYou={openTeam(user.id, youName, true)} />
-        {/* A held-but-unpriced stock is on the roster too (with "–"), even if it is all you hold. */}
-        {raw && ledgers && (live.me.lineup.length || live.me.unpriced.length) ? (
+        {/* A held-but-unpriced or waiting stock is on the roster too (with "–"), even if it is all you hold. */}
+        {raw && ledgers && (live.me.lineup.length || dashedSymbols(live.me).length) ? (
           <MatchupRoster
-            left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
+            left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: dashedSymbols(live.me) }}
             right={null}
             final={false}
             weekEnd={derived.weekEnd}
@@ -402,7 +441,7 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
     );
   }
 
-  // LIVE: each total is the sum of the stocks that HAVE a live price (SideView.total; Giorgio, PR #562), and
+  // LIVE: each total is the sum of the stocks that HAVE a live price and a start (SideView.total; Giorgio, PR #562), and
   // who leads (VoiceOver's) is worked out from those totals. A stock with no price is "–" on its row and named in the
   // notice above the card (which replaced the old "counted at cost" caption). A FINAL week never comes here: it
   // is FinishedWeek's, with the server's own gains and verdict, which these priced totals never override.
@@ -418,8 +457,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
       />
       {live.opp && raw && ledgers?.opp ? (
         <MatchupRoster
-          left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: live.me.unpriced }}
-          right={{ userId: live.opp.userId, name: live.opp.name, crestId: live.opp.crestId, isYou: false, rows: live.opp.lineup, ledger: ledgers.opp, unpriced: live.opp.unpriced }}
+          left={{ userId: user.id, name: youName, crestId: live.me.crestId, isYou: true, rows: live.me.lineup, ledger: ledgers.me, unpriced: dashedSymbols(live.me) }}
+          right={{ userId: live.opp.userId, name: live.opp.name, crestId: live.opp.crestId, isYou: false, rows: live.opp.lineup, ledger: ledgers.opp, unpriced: dashedSymbols(live.opp) }}
           final={false}
           weekEnd={derived.weekEnd}
           env={raw}

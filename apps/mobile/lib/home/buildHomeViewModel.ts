@@ -193,6 +193,25 @@ function rawMatchupFor(data: GetHomeLeagueResult, week: number): GetHomeLeagueRe
 }
 
 /**
+ * The symbols Home asks `quote` for: every symbol either side could hold or have traded THIS WEEK — a
+ * mid-week buy of a symbol with no Monday snapshot row was missing from this list (code review,
+ * 2026-09-29), so `quote` never priced it and liveWeekScore silently dropped that position's gain.
+ * The opponent's are only those in this week's rows (get_home_league carries no opponent ledger), so a
+ * stock of theirs with no row is never asked about: a null quote for it means "not asked", not "no
+ * price" (Matchup's notice reads this list for that reason: weekStartWaiting.ts).
+ */
+export function homeQuoteSymbols(data: Pick<GetHomeLeagueResult, 'my_ledger' | 'current_week'>): string[] {
+  return Array.from(new Set([
+    ...data.my_ledger.drafts.map((d) => d.symbol),
+    ...data.my_ledger.trades.map((t) => t.symbol),
+    ...data.current_week.my_snapshots.map((s) => s.symbol),
+    ...data.current_week.my_trades.map((t) => t.symbol),
+    ...data.current_week.opponent_snapshots.map((s) => s.symbol),
+    ...data.current_week.opponent_trades.map((t) => t.symbol),
+  ].filter((s) => s?.toUpperCase() !== 'SKIP')));
+}
+
+/**
  * B1 (Design Lead, 2026-09-30): `m.week_start`/`m.week_end` are schedule.ts's
  * fixed-UTC, nominal-Tuesday-to-Friday timestamps -- never the real
  * Monday-open/Friday-close a person sees (wrong by an hour every summer,
