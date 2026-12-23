@@ -24,7 +24,7 @@ import { SYMBOLS, type World } from './world.ts';
 import { playDraft } from './scenario_one_league.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
 import { etDate, sessionBounds } from './price_world.ts';
-import type { Met } from './score_checks.ts';
+import { type Met, shown } from './score_checks.ts';
 
 export const PLAYERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: `mgr${i}` }));
 const H = 3_600_000, D = 24 * H;
@@ -134,7 +134,7 @@ export async function playScoring(w: World): Promise<ScoringFacts> {
       const a = await held(even, e[0].t1), b = await held(even, e[0].t2);
       nobodyShort(a, b);
       const m = levelCents(a, b);
-      price(monday, [...a.map((h, i): [string, number, number] => [h.symbol, 12000, 12000 + (m.a[i] ?? 0)]), ...b.map((h, i): [string, number, number] => [h.symbol, 6000, 6000 + (m.b[i] ?? 0)])]);
+      price(monday, [...a.map((h, i): [string, number, number] => [h.symbol, m.openA, m.openA + (m.a[i] ?? 0)]), ...b.map((h, i): [string, number, number] => [h.symbol, m.openB, m.openB + (m.b[i] ?? 0)])]);
       say(`even league: ${name(e[0].t1)} and ${name(e[0].t2)} will be level to the cent`);
     }
     if (week === 2) {
@@ -233,11 +233,15 @@ export async function playScoring(w: World): Promise<ScoringFacts> {
 }
 
 /**
- * Two managers' moves (whole cents a share, on their first two stocks) that give the same dollars to the
- * cent, with the first manager ahead by a fraction nobody sees. The first opens twice as high, so on percent
- * the second is ahead: a scorer that compared the hidden fraction would name the wrong winner.
+ * Two managers' opening prices, and moves of their first two stocks, in whole cents a share, that give the
+ * same dollars to the cent, with the first manager ahead by a fraction nobody sees and the second ahead on
+ * percent as shown: a scorer that compared the hidden fraction would name the wrong winner. The first opens
+ * with twice the second's money in stocks, whatever number of shares each of them holds.
  */
-export function levelCents(a: Array<{ qty: number }>, b: Array<{ qty: number }>): { a: number[]; b: number[] } {
+export function levelCents(a: Array<{ qty: number }>, b: Array<{ qty: number }>): { openA: number; openB: number; a: number[]; b: number[] } {
+  const shares = (h: Array<{ qty: number }>) => h.reduce((n, x) => n + x.qty, 0);
+  const openB = 6000, openA = Math.ceil(2 * openB * shares(b) / shares(a));
+  const percent = (dollars: number, h: Array<{ qty: number }>, open: number) => shown(dollars / (shares(h) * open / 100) * 100);
   const sums = (h: Array<{ qty: number }>) => {
     const out: Array<{ exact: number; move: number[] }> = [];
     for (let i = 1; i <= 80; i++) for (let j = 1; j <= 80; j++) out.push({ exact: (h[0].qty * i + h[1].qty * j) / 100, move: [i, j] });
@@ -249,8 +253,8 @@ export function levelCents(a: Array<{ qty: number }>, b: Array<{ qty: number }>)
   for (const x of sums(b)) if (safe(x.exact)) { const c = Math.round(x.exact * 100); byCent.set(c, [...(byCent.get(c) ?? []), x]); }
   for (const x of sums(a)) {
     if (!safe(x.exact)) continue;
-    const y = byCent.get(Math.round(x.exact * 100))?.find((z) => x.exact - z.exact > 0.001);
-    if (y) return { a: x.move, b: y.move };
+    const y = byCent.get(Math.round(x.exact * 100))?.find((z) => x.exact - z.exact > 0.001 && percent(z.exact, b, openB) > percent(x.exact, a, openA));
+    if (y) return { openA, openB, a: x.move, b: y.move };
   }
   throw new Error('scenario: no moves leave these two level to the cent');
 }
