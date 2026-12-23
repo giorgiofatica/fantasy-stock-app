@@ -236,7 +236,7 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   }
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
-  for (const rule of ['W1', 'W4', 'J1', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  for (const rule of ['W1', 'W4', 'J1', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'D1', 'D2', 'D3', 'D4', 'D6', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
   assertEquals(season.counts.J5, answered, 'J5: every handler run and every manager call, each once');
   // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
   assertEquals(season.counts.S2 ?? 0, 0);

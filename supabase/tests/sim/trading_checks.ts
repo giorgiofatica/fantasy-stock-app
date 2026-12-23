@@ -8,6 +8,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
+import { instant } from './price_world.ts';
 import { SKIP_SYMBOL } from '../../functions/_shared/draft-validation.ts';
 
 export interface Slot { id: string; count: number; min: number | null; max: number | null }
@@ -65,9 +66,9 @@ export async function readLedger(w: World, leagueId: string): Promise<Ledger> {
     slots: slots.map((s) => ({ id: s.id, count: num(s.slot_count), min: s.price_min == null ? null : num(s.price_min), max: s.price_max == null ? null : num(s.price_max) })),
     rows: [
       // a forfeited draft turn is stored as a pick of SKIP, quantity 0: nobody holds it
-      ...d.filter((x) => x.symbol.toUpperCase() !== SKIP_SYMBOL).map((x): LedgerRow => ({ id: x.id, t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), slot: x.slot_id })),
+      ...d.filter((x) => x.symbol.toUpperCase() !== SKIP_SYMBOL).map((x): LedgerRow => ({ id: x.id, t: instant(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), slot: x.slot_id })),
       ...t.map((x): LedgerRow => ({
-        id: x.id, t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price),
+        id: x.id, t: instant(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price),
         total: num(x.total_value), slot: x.slot_id, fundedBy: x.funded_by_trade_id, claim: x.claim as unknown as boolean,
       })),
       // at the same instant a sell comes before a buy (a swap writes both at one time)

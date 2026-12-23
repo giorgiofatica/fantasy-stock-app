@@ -10,7 +10,7 @@ mid-week swap and sale, a stock sold and bought back, Friday's close, scoring. E
 signed-in manager's own client, row rules in force); every scheduled job fires from the `cron.job`
 table on the simulated clock. Then it checks W1, W4, J1, O7 and O1 and writes a report.
 
-**Five scenarios.** `week` (the default, the pull-request smoke test): one league, one scored week.
+**Six scenarios.** `week` (the default, the pull-request smoke test): one league, one scored week.
 `season` (the nightly): six managers, five weeks and a four-team playoff to a champion, then "run it
 back"; every week they swap, sell, buy, claim (two on one stock), cancel, reorder and try what they
 may not; one leaves and rejoins before the draft and one deletes their account mid-season. It also
@@ -20,7 +20,11 @@ market closed). `claims` (also nightly): the same three leagues claiming on four
 is won, lost, failed, void and cancelled at least once each, a stock opens late, and the order is reset
 after week 1. `scoring` (also nightly): two whole seasons side by side, five managers with byes and a
 three-team playoff, and four managers with a four-team one, where some stocks are given a week's prices so
-that games end level to the cent, level on percent as shown, or on the seed. Every scenario checks the
+that games end level to the cent, level on percent as shown, or on the seed. `draft` (also nightly): six drafts
+on one Sunday: a saved order with a pick just inside the grace and one just past it, a budget with no room to
+spare, price ranges and a category with two managers away, an order never saved and no prices while a missed
+turn waits, three managers (postponed, then put right and started at a new time), and a price range no stock
+is in (postponed, never started). Every scenario checks the draft rules D1 to D6 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -38,10 +42,10 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 | `harness.ts` | The gateway: PostgREST over PGlite (as `anon` / `authenticated` with the caller's claims / `service_role`), GoTrue's user lookup, password proof and admin delete, `/functions/v1/<name>` served in-process by the real handler. |
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
-| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks. |
-| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth. |
+| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts`, `scenario_draft.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks; the six drafts. |
+| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D6) in the fifth. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
-| `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `score_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers, claims and seasons, the list line. |
+| `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `score_checks.test.ts`, `draft_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers, claims, seasons and drafts, the list line. |
 | `sim_smoke.test.ts` | The PR smoke set and the checker's own proof (each check fails on broken data). |
 
 **Run.**
@@ -50,7 +54,7 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git \
   supabase/tests/sim/run.ts --seed 1 --scenario season        # about 4 minutes on a laptop
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno \
-  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14 --kind nightly   # one process per seed
+  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14+draft:15,16 --kind nightly   # one process per seed
 SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts
 ```
 
@@ -58,7 +62,7 @@ SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-r
 already there is never written over: the new run takes the next free name.
 
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
-(plus `--scenario season`, `trading`, `claims` or `scoring`).
+(plus `--scenario season`, `trading`, `claims`, `scoring` or `draft`).
 The same seed and the same code give the same season, line for line (`SIM_DETERMINISM=1` checks it).
 
 **Traps (each cost time once).**
@@ -67,11 +71,21 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Each world loads its own copy of every handler's `index.ts` (`?sim=<tag>`): the quote handler's
   cache is stamped with `Date.now()` and a world that starts earlier would be served another world's price
   (`world_isolation.test.ts` shows the leak and the fix).
-- The database carries four extra things a migration does not: `sim_audit_matchup` (a trigger that records
+- The database carries five extra things a migration does not: `sim_audit_matchup` (a trigger that records
   every write of a matchup's score), for W1; `sim_audit_claims` (triggers that record every change to a
   claim and every state of the claim order, which the app's own tables overwrite), for C1 to C8; `sim_audit_draft_date` (every draft date a league has had: the app clears it when a
-  manager leaves), for S4; and `cron.job.username` (pg_cron's own column, which the shared stand-in table lacks and
+  manager leaves), for S4 and D1; `sim_audit_draft_order` (every order a league has had: the app rewrites it in
+  place until it locks), for D6; and `cron.job.username` (pg_cron's own column, which the shared stand-in table lacks and
   `purge_cron_run_details` reads).
+- A time read from the database comes back as a Date. Read it with `instant` (`price_world.ts`): `Date.parse` of
+  a Date goes through its text and drops the milliseconds, which hid a pick made half a second past the grace.
+- To pick just after a clock runs out, the scenario moves the time in steps shorter than the 2-second sweep.
+  One longer step lets the sweep take the turn first, and then nothing late was tried.
+- D1 knows a draft cannot start from its managers (fewer than four), or because the scenario said so
+  (`world.cannotStart`). Any other postponement is a finding.
+- Not played: a draft queue, a commissioner's own draft controls, a turn with no stock that fits. How fast the
+  auto-pick is, and whether it took the queue's first or the largest company, are not judged: no rule of the
+  rubric says it.
 - O5 is a manager's own trade; a claim's trades are C8's (its run writes a minute after the opening price).
 - C3 compares everything a manager can read just before and just after someone else's claim. Some answers
   carry the time, so the clock may move before the first look, never between the two.

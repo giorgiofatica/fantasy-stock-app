@@ -8,7 +8,7 @@
  */
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
-import { etDate } from './price_world.ts';
+import { etDate, instant } from './price_world.ts';
 
 export const RULES: Record<string, string> = {
   W1: 'Every matchup is scored exactly once.',
@@ -42,6 +42,12 @@ export const RULES: Record<string, string> = {
   S3: "The finished season's order puts the champion first, the final's loser second, and the better-seeded semifinal loser third.",
   S4: "A manager cannot leave between the hour before the draft and the season's end; a commissioner cannot leave at all without handing over.",
   S5: "Only the commissioner can renew a finished league, and the finished season's results do not change when they do.",
+  D1: 'A draft whose league has at least 4 managers starts by itself at its set time.',
+  D2: 'Every draft that starts finishes with every slot of every manager filled. A missed turn is auto-picked.',
+  D3: "Once a manager's clock has run out (2 seconds' grace), their own pick is refused and the auto-pick takes the turn.",
+  D4: 'An auto-pick obeys every league rule a manual pick does.',
+  D5: 'In a budget league no pick costs more than the budget left, and a draft is never stuck.',
+  D6: "Picks are made in the order the league's draft-order mode sets.",
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
@@ -143,9 +149,9 @@ export async function events(w: World, leagueId: string): Promise<Event[]> {
   const t = (await w.sqlOwner.query<{ t: string; user_id: string; symbol: string; action: string; quantity: string; price: string }>(
     `select created_at t, user_id::text user_id, symbol, action, quantity, price from trades where league_id = $1`, [leagueId])).rows;
   return [
-    ...d.map((x): Event => ({ t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), tie: 1 })),
+    ...d.map((x): Event => ({ t: instant(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), tie: 1 })),
     // at the same instant a sell comes before a buy (a swap writes both at one time)
-    ...t.map((x): Event => ({ t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price), tie: x.action === 'sell' ? 0 : 1 })),
+    ...t.map((x): Event => ({ t: instant(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price), tie: x.action === 'sell' ? 0 : 1 })),
   ].sort((a, b) => a.t - b.t || a.tie - b.tie);
 }
 
@@ -198,7 +204,7 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
 
   const wk = (await w.sqlOwner.query<{ week_start: string; week_end: string }>(
     `select week_start, week_end from matchups where league_id = $1 and week_number = $2 limit 1`, [leagueId, weekNumber])).rows[0];
-  const weekStart = Date.parse(wk.week_start), weekEnd = Date.parse(wk.week_end);
+  const weekStart = instant(wk.week_start), weekEnd = instant(wk.week_end);
   // Snapshot rows exist to score a week, so they are compared only for managers with a matchup in it
   // (in a playoff week the others have none). The ledger is compared for everyone.
   const playing = new Set((await w.sqlOwner.query<{ u: string }>(
@@ -314,12 +320,12 @@ export async function checkWeekGains(w: World, r: Rubric, leagueId: string, week
       if (!uid) continue;
       r.examined('W4');
       if (got === null) continue; // an unscored matchup is W1's finding, not W4's
-      const exp = expectedWeekGain(w, ev, uid, Date.parse(m.week_start), Date.parse(m.week_end));
+      const exp = expectedWeekGain(w, ev, uid, instant(m.week_start), instant(m.week_end));
       r.w4Gaps.push(num(got) - exp);
       r.w4CentGaps.push(num(got) - Math.round(exp * 100) / 100);
       if (!near(exp, num(got), W4_TOLERANCE)) {
         r.fail({
-          rule: 'W4', league: leagueId, week: weekNumber, user: uid, at: Date.parse(m.week_end),
+          rule: 'W4', league: leagueId, week: weekNumber, user: uid, at: instant(m.week_end),
           what: `A manager's week ${weekNumber} dollar gain differs from the simulator's own calculation.`,
           expected: `$${money(exp)} (from the price world and the trade list)`, found: `$${money(num(got))} (stored on the matchup)`,
         });
@@ -343,7 +349,7 @@ export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now
   const byId = new Map(audit.map((a) => [a.matchup_id, a]));
   let scored = 0;
   for (const m of ms) {
-    if (Date.parse(m.week_end) >= now) continue; // its week has not ended
+    if (instant(m.week_end) >= now) continue; // its week has not ended
     r.examined('W1');
     const a = byId.get(m.id);
     if (m.team1_gain === null) {
