@@ -18,7 +18,7 @@ Repo conventions and hard-won operational rules are in the root [`CLAUDE.md`](..
 | [`fixes/`](fixes/) | Post-mortems of production incidents | Append-only |
 | [`security/`](security/) | Security reviews and runbooks (`REMAINING-SECURITY-WORK.md`, `DEPLOY-RUNBOOK.md`), the SQL effect tests that prove a lockdown, and point-in-time security reads such as the Claude Data connector read (2026-11-10) | Security reads are dated records; effect tests are re-runnable |
 | [`audits/`](audits/) | Point-in-time audits from reading code: the week-window audit (2026-09-30) and the market-data dependency audit (2026-11-13: what we fetch, who sees it, what we keep); a findings file is not a plan | Dated records; findings are not kept current |
-| [`testing/`](testing/) | Season simulation harness guide, testing roadmap, and running the mobile app in the iOS Simulator (`MOBILE_SIMULATOR.md`) | Yes |
+| [`testing/`](testing/) | Season simulation harness guide, testing roadmap, and running the mobile app in the iOS Simulator (`MOBILE_SIMULATOR.md`); the league simulator's rubric (`RUBRIC.md`) and the Test Lead's standing brief (`TEST_LEAD.md`, on `main` since #772, 2026-12-23) | Yes |
 | [`assets/`](assets/) | Screenshots used by the root README | — |
 | [`history/`](history/) | Superseded plans, old session logs, completed handoffs | **No — archive, read for context only** |
 
