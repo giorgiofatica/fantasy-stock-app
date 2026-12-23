@@ -42,6 +42,9 @@ deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --al
 SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts
 ```
 
+`--out DIR` puts the report folder somewhere else (allow writing there). A report folder that is
+already there is never written over: the new run takes the next free name.
+
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
 (plus `--scenario season` for a season).
 The same seed and the same code give the same season, line for line (`SIM_DETERMINISM=1` checks it).

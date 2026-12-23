@@ -180,16 +180,19 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     const zs = await held(z.id);
     if (zs.length > 1) {
       await act('claim', `${z.name} claims ${spare}, dropping ${zs[1]}`, 'ok', rpc(z.id, 'place_claim', { p_league_id: league.id, p_symbol: spare, p_sell_symbol: zs[1] }));
-      await act('claim order', `${z.name} saves their claim order`, 'ok', rpc(z.id, 'set_claim_order', { p_league_id: league.id, p_symbols: [spare] }));
+      const second = await free(14);
+      await act('claim', `${z.name} claims ${second}, dropping ${zs[0]}`, 'ok', rpc(z.id, 'place_claim', { p_league_id: league.id, p_symbol: second, p_sell_symbol: zs[0] }));
+      await act('claim order', `${z.name} puts ${second} ahead of ${spare}`, 'ok', rpc(z.id, 'set_claim_order', { p_league_id: league.id, p_symbols: [second, spare] }));
       if (week % 2 === 0) await act('cancel claim', `${z.name} cancels the claim on ${spare}`, 'ok', rpc(z.id, 'cancel_claim', { p_league_id: league.id, p_symbol: spare }));
     }
     await act('buy while closed', `${y.name} tries to buy while the market is closed`, 'refused', invoke(y.id, 'record-trade', { action: 'buy', league_id: league.id, symbol: await free(13) }));
     if (week === 1) {
       const zz = await held(z.id);
       for (let i = 0; i < 6; i++) {
-        // five may wait at once (the one above counts): the sixth is refused
+        // five may wait at once (the two above count): the sixth is refused
         const waiting = (await rows<{ n: number }>(`select count(*)::int n from claims where league_id = $1 and user_id::text = $2 and status = 'pending'`, [league.id, z.id]))[0].n;
-        const target = SYMBOLS.filter((s) => !(new Set([hot, spare])).has(s)).reverse()[i];
+        const mineAlready = new Set((await rows<{ symbol: string }>(`select symbol from claims where league_id = $1 and user_id::text = $2 and status = 'pending'`, [league.id, z.id])).map((r) => r.symbol));
+        const target = SYMBOLS.filter((s) => s !== hot && !mineAlready.has(s)).reverse()[i];
         if (!zz.length || (await owned()).has(target)) continue;
         await act('claim limit', `${z.name} claims ${target} with ${waiting} already waiting`, waiting >= 5 ? 'refused' : 'ok', rpc(z.id, 'place_claim', { p_league_id: league.id, p_symbol: target, p_sell_symbol: zz[0] }));
       }

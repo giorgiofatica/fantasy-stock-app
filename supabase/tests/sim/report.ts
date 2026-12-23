@@ -136,8 +136,12 @@ export function reportMd(run: RunInfo): string {
 }
 
 export async function writeRun(run: RunInfo): Promise<string> {
-  const stamp = new Date(run.startedAtReal).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
-  const dir = `${run.root}/${stamp}-${run.kind}`;
+  const minute = new Date(run.startedAtReal).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+  const root = run.root.replace(/\/+$/, '');
+  // a folder that is already there is another run's report: take the next free name
+  let stamp = minute;
+  for (let n = 2; await Deno.stat(`${root}/${stamp}-${run.kind}`).then(() => true, () => false); n++) stamp = `${minute}-${n}`;
+  const dir = `${root}/${stamp}-${run.kind}`;
   await Deno.mkdir(`${dir}/failures`, { recursive: true });
   await Deno.mkdir(`${dir}/logs`, { recursive: true });
   const md = reportMd(run);
@@ -159,10 +163,10 @@ export async function writeRun(run: RunInfo): Promise<string> {
       seed: s.seed, scenario: s.scenario, hours: s.hours, counts: s.counts, violations: s.violations, load: s.load, notes: s.notes, seconds: s.seconds,
     })),
   }, null, 2));
-  await Deno.writeTextFile(`${run.root}/LATEST.md`, md);
+  await Deno.writeTextFile(`${root}/LATEST.md`, md);
   const line = `- ${stamp} ${run.kind}: ${run.seasons.some((s) => s.violations.length) ? 'FAILED' : 'passed'} (${run.seasons.length} season${run.seasons.length === 1 ? '' : 's'}) ${stamp}-${run.kind}/report.md`;
   let prev = '';
-  try { prev = await Deno.readTextFile(`${run.root}/index.md`); } catch { /* first run */ }
-  await Deno.writeTextFile(`${run.root}/index.md`, `# Simulator runs, newest first\n\n${line}\n${prev.replace(/^# .*\n\n/, '')}`);
+  try { prev = await Deno.readTextFile(`${root}/index.md`); } catch { /* first run */ }
+  await Deno.writeTextFile(`${root}/index.md`, `# Simulator runs, newest first\n\n${line}\n${prev.replace(/^# .*\n\n/, '')}`);
   return dir;
 }
