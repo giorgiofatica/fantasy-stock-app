@@ -63,10 +63,11 @@ League lifecycle, "League size").
 | W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
 | W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
 | W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
-| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. | Rules, Scoring, "Dollars decide.", "Level means level as shown"; "A finished week that dollars did not decide says who won and why" |
+| W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. A manager who never had a stock in the league loses to one who has. A manager holding only cash is scored at $0.00 like any other. | Rules, Scoring, "Dollars decide.", "Level means level as shown", "A manager holding only cash is scored at $0.00, and can win"; "A finished week that dollars did not decide says who won and why" |
 | W7 | Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result. | Rules, Scoring, "Regular-season byes = no result" |
 | W8 | The standings order equals the ranking rule worked out separately. | Rules, Scoring, "Ranking" |
 | W9 | Season gain is the regular season's total and does not change in the playoffs. | Rules, Scoring, "Season gain" |
+| W10 | Each manager's weekly percent gain is their dollar gain divided by the money put into that week's stocks, times 100. The stored figure and the simulator's own separate calculation differ by no more than half of one hundredth of a point. | Rules, Scoring, "A week's percent gain is the dollar gain over the money put into that week's stocks" |
 
 ## Season
 
@@ -141,6 +142,14 @@ League lifecycle, "League size").
   `failed` for no price, or for a price of zero or less, is never allowed, because that
   claim keeps waiting (see the C8 note). `failed` because the run did not happen that day
   is not ruled. A report says it was not judged and never counts it as passed.
+- **W6 and W10, a manager in cash and the percent** (2026-12-23). Raised by the Test
+  Lead. Two things decided games and no rule wrote them down. First, the rules said a
+  manager with no stocks loses, and did not say whether a manager who sold everything is
+  one. They are not: cash gained $0.00 and is compared on dollars, so it beats a loss.
+  "No stocks" is a manager who never had one. Second, the percent that breaks a tie on
+  dollars had no written definition, and its check sat under W2. It is W10 now, with the
+  definition in the rules. Both are the Planner's readings of the app as built, not
+  rulings, and the rules say so.
 
 ## Stage 1's five
 

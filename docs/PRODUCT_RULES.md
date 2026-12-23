@@ -564,6 +564,31 @@ building anything, and don't reopen a rule without him.
       As built on 2026-12-21 the award compares the stored percent at full precision
       (`20261216000003_crests_award.sql`), so one of them could be left out. A small
       migration, not urgent, and not part of the scoring fix.
+  - **A manager holding only cash is scored at $0.00, and can win** (the Planner's
+    reading, 2026-12-23; not a ruling of his). A manager who has sold every stock and
+    holds none all week gained $0.00. That figure is compared like any other: it beats a
+    manager who lost money and loses to one who made some. "Had no stocks", on a finished
+    week's card, means a manager who never had a stock in the league, by a pick or a trade.
+    - Why: the line above says dollar gain decides every matchup, and $0.00 is the true
+      gain of money that sat in cash. It is also what the app does
+      (`process-week-results/user-score.ts`, `scoreCashOnlyUser`).
+    - A manager in cash at the week's open and close who bought and sold inside the week
+      is scored on those trades.
+    - Raised 2026-12-23 by the Test Lead, from the simulator's scoring checks (rule W6).
+      Nothing was broken and nothing is to be built.
+  - **A week's percent gain is the dollar gain over the money put into that week's
+    stocks** (the Planner's reading, 2026-12-23; not a ruling of his). The money put in is
+    each stock at its entry that week: the week's opening price for a stock held at the
+    open, the price paid for one bought during the week. With no money in, the percent is
+    0.00%.
+    - Money from a sale that is spent again in the same week counts once for each stock
+      it was in. So a manager who moved money during the week shows a lower percent than
+      one who made the same dollars and held.
+    - Why it is written down: the percent decides a game that is level on dollars, and no
+      rule said how it is worked out. This is the app's way (`user-score.ts`,
+      `calculateUserScore`), recorded so a test can hold it (rule W10).
+    - A different way of working it out would change who wins a tiebreak, so it would be
+      his to rule.
 - **A finished week that dollars did not decide says who won and why, winner first (A)**
   (2026-11-19, the Design Lead's board `#call-tiebreak-words`, branch
   `design/tiebreak-words-1119`, shown in the Planner's chat; typed there: "A"). The line
