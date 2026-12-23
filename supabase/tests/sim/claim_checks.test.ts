@@ -267,4 +267,6 @@ Deno.test('the standings: win percentage, then the games among the tied, then do
   assertEquals(standings([g(1, 'a', null, 1, null), g(1, 'b', null, 3, null)], m, 1), ['b', 'a', 'c', 'd']);
   // a tie counts half, and a later week is not looked at
   assertEquals(standings([g(1, 'a', 'b', 5, 5), g(1, 'c', 'd', 2, 1), g(2, 'd', 'c', 9, 0)], m, 1), ['c', 'a', 'b', 'd']);
+  // level on dollars and won on percent is a win, not a tie (trading seed 7): the winner c is ahead of a, who gained as much
+  assertEquals(standings([{ ...g(1, 'a', 'c', 13.45, 13.45), winner: 'c' }, g(1, 'b', 'd', 2.61, 2.49)], m, 1), ['c', 'b', 'a', 'd']);
 });
