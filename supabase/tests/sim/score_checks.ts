@@ -1,6 +1,6 @@
 /**
  * The checker (not a test), stage 2: the scoring and season rules of docs/testing/RUBRIC.md, W2, W3, W5 to
- * W9, S1 and S3 to S5, worded as the rubric words them.
+ * W10, S1 and S3 to S5, worded as the rubric words them.
  *
  * The winner, the table, the order and the seeds are each worked out again here from the written rules, never
  * by calling the app's own code. The one exception is S3's other side: the finished season's order is made on
@@ -49,7 +49,7 @@ const usd = (c: number) => `${c < 0 ? '-' : '+'}$${(Math.abs(c) / 100).toFixed(2
 const pct = (h: number) => `${h < 0 ? '-' : '+'}${(Math.abs(h) / 100).toFixed(2)}%`;
 const last4 = (u: string | null) => (u === null ? 'nobody' : u.slice(-4));
 
-/** `stocks`: held at least one at some moment of the week. `cash`: sold everything before it. `none`: never had one. */
+/** `stocks`: held at least one at some moment of the week. `cash`: sold everything before it, so $0.00 like any other. `none`: never had one in the league. */
 export type Hand = 'stocks' | 'cash' | 'none';
 export interface Side { user: string; cents: number; hundredths: number; hand: Hand; seed: number | null }
 export interface Verdict { winner: string | null; tie: boolean; by: 'dollars' | 'percent' | 'tie' | 'seed' | 'no stocks' }
@@ -139,8 +139,8 @@ export function finishedOrder(playoffs: Game[], regular: string[]): string[] {
 /** Situations that came up, by the simulator's own working-out: a rule whose hard case never came up was not tested on it. */
 export type Met = 'percent' | 'hidden cents' | 'tie' | 'hidden percent' | 'seed' | 'cash' | 'bye' | 'playoff bye' | 'bought mid-week' | 'bought and sold in one week' | Step;
 
-/** A percent is stored unrounded, from the same prices and shares: a gap above this is not rounding. */
-const PERCENT_TOLERANCE = 1e-6;
+/** W10: half of one hundredth of a point. */
+const PERCENT_TOLERANCE = 0.005 + 1e-9;
 const gain = (ls: Lot[]) => ls.reduce((n, l) => n + l.qty * (l.out - l.cost), 0);
 const basis = (ls: Lot[]) => ls.reduce((n, l) => n + l.qty * l.cost, 0);
 const percentOf = (ls: Lot[]) => (basis(ls) > 0 ? gain(ls) / basis(ls) * 100 : 0);
@@ -197,7 +197,7 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     }
   }
 
-  // ── W2, W5, W6: every scored game ──
+  // ── W2, W5, W6, W10: every scored game ──
   for (const g of end.games) {
     if (g.g1 === null || g.t1 === null) continue;
     const sides: Array<Side & { exact: number; percent: number }> = [];
@@ -206,7 +206,7 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
       const lots = weekLots(prices, b.events, user, g.start, g.end);
       const hand: Hand = lots.length ? 'stocks' : b.events.some((e) => e.user === user && e.t < g.end) ? 'cash' : 'none';
       sides.push({ user, cents, hundredths: shown(percent ?? 0), hand, seed, exact: gain(lots), percent: percentOf(lots) });
-      if (hand === 'stocks') portfolio(g, user, cents, percent, lots);
+      if (hand !== 'none') portfolio(g, user, cents, percent, lots);
       if (hand === 'cash') met.add('cash');
     }
     if (g.t2 === null) {
@@ -217,15 +217,9 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
       continue;
     }
     if (sides.length < 2) continue; // scored for one side only: W1's
-    // Selling everything is not in the rules: it may count as $0.00, or as having no stocks. Judged only where both give one answer.
-    const read = (cash: Hand) => { const [x, y] = sides.map((s) => (s.hand === 'cash' ? { ...s, hand: cash } : s)); return decide(x, y, g.playoff); };
-    const v = read('stocks'), other = read('none');
-    if (v.winner !== other.winner || v.tie !== other.tie) {
-      r.notes.push(`W6 not judged for week ${g.week}: one manager had sold every stock before the week, and the rules do not say whether that is $0.00 or having no stocks.`);
-      continue;
-    }
     r.examined('W6');
     const [x, y] = sides, stocks = x.hand === 'stocks' && y.hand === 'stocks';
+    const v = decide(x, y, g.playoff);
     if (v.by === 'percent' || v.by === 'tie' || v.by === 'seed') met.add(v.by);
     // a lead in fractions nobody sees, that would have given the game to somebody else
     if (stocks && v.by !== 'dollars' && Math.abs(x.exact - y.exact) > 1e-6 && (x.exact > y.exact ? x : y).user !== v.winner) met.add('hidden cents');
@@ -234,12 +228,12 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     const figures = sides.map((s) => `${last4(s.user)} ${usd(s.cents)} (${pct(s.hundredths)}${s.seed ? `, seed ${s.seed}` : ''})`).join(' against ');
     if (g.winner !== v.winner || g.tie !== v.tie) {
       fail('W6', `Week ${g.week}'s matchup has the wrong result: ${figures}.`, `${says(v.winner, v.tie)}, on ${v.by}`, says(g.winner, g.tie), { week: g.week, at: g.end });
-    } else if (v.by === other.by && !REASONS[v.by].includes(g.reason ?? '')) {
+    } else if (!REASONS[v.by].includes(g.reason ?? '')) {
       fail('W6', `Week ${g.week}'s matchup is recorded as decided another way than it was: ${figures}.`, `decided on ${v.by}`, String(g.reason), { week: g.week, at: g.end });
     }
   }
 
-  /** W2 and W5: the stored dollars AND percent of one manager's week are those of every share they held in it. */
+  /** W2, W5 and W10: the stored dollars and percent of one manager's week are those of every share they held in it. */
   function portfolio(g: Game, user: string, cents: number, percent: number | null, lots: Lot[]) {
     const dollars = (ls: Lot[]) => Math.abs(gain(ls) - cents / 100) <= 0.005 + 1e-9;
     const fits = (ls: Lot[]) => dollars(ls) && percent !== null && Math.abs(percentOf(ls) - percent) <= PERCENT_TOLERANCE;
@@ -248,10 +242,14 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     if (buys.some((i) => lots.every((l) => l.buy !== i || l.sold))) met.add('bought and sold in one week');
     r.examined('W2');
     r.examined('W5', buys.length);
-    if (fits(lots)) return;
+    r.examined('W10');
     const where = { week: g.week, user, at: g.end };
     const found = `${usd(cents)} and ${percent === null ? 'no percent' : `${percent.toFixed(4)}%`}`;
     const whole = `${usd(shown(gain(lots)))} and ${percentOf(lots).toFixed(4)}%`;
+    if (percent === null || Math.abs(percentOf(lots) - percent) > PERCENT_TOLERANCE) {
+      fail('W10', `A manager's week ${g.week} percent is not their gain over the money put into that week's stocks.`, `${percentOf(lots).toFixed(4)}%`, percent === null ? 'no percent' : `${percent.toFixed(4)}%`, where);
+    }
+    if (dollars(lots)) return;
     for (const i of buys) {
       const its = lots.filter((l) => l.buy === i), twice = fits([...lots, ...its]);
       if (!twice && !fits(lots.filter((l) => l.buy !== i))) continue;
@@ -264,8 +262,7 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     let left: Lot[] = [];
     for (let m = 1; m < 1 << n && !left.length; m++) if (fits(lots.filter((_, i) => !out(m, i)))) left = lots.filter((_, i) => out(m, i));
     if (left.length) fail('W2', `A manager's week ${g.week} was scored without ${[...new Set(left.map((l) => l.symbol))].join(' and ')}.`, whole, found, where);
-    // dollars that no missing part explains are W4's finding; a wrong percent beside the right dollars is this rule's
-    else if (dollars(lots)) fail('W2', `A manager's week ${g.week} percent is not that of their whole portfolio, though the dollars are.`, whole, found, where);
+    // dollars that no missing part explains are W4's finding
   }
 
   // ── W7, W8, W9: the table after every scoring run ──

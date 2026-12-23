@@ -68,7 +68,7 @@ Deno.test('a right season breaks no rule, and every rule was looked at', () => {
   const r = new Rubric();
   checkScores(r, season(), prices);
   assertEquals(r.violations, []);
-  for (const id of ['W2', 'W3', 'W6', 'W7', 'W8', 'W9', 'S1', 'S3', 'S4', 'S5']) assert((r.counts.get(id) ?? 0) > 0, `${id} was not looked at`);
+  for (const id of ['W2', 'W3', 'W6', 'W7', 'W8', 'W9', 'W10', 'S1', 'S3', 'S4', 'S5']) assert((r.counts.get(id) ?? 0) > 0, `${id} was not looked at`);
 });
 
 // ── W6 ──
@@ -91,20 +91,22 @@ Deno.test('W6 fails on the wrong winner, on a tie that was not one, and on the w
   assertEquals(rules((b) => edit(b, '3a', { winner: null, tie: true })).includes('W6'), true);
   assertEquals(broken((b) => edit(b, '3a', { reason: 'percent_tiebreak' })), ['W6: decided on dollars | percent_tiebreak']);
 });
-Deno.test('W6: a manager who holds nothing after selling everything is judged only where both readings agree', () => {
-  const sold = (u: string) => (b: SeasonBook) => { b.events.push({ t: start(4) - DAY, user: u, symbol: u.toUpperCase(), kind: 'sell', qty: 10, price: 10, tie: 0 }); };
-  const r = new Rubric(), b = season();
-  sold('a')(b); // a holds nothing and loses to b's +$30.00 either way
-  checkScores(r, b, prices);
-  assertEquals([r.violations.length, r.notes.length], [0, 0]);
-  const q = new Rubric(), c = season();
-  sold('b')(c);
-  edit(c, '4a', { g1: -1000, p1: -10, g2: 0, p2: 0, winner: 'b' }); // $0.00 beats -$10.00; no stocks would lose to it
-  checkScores(q, c, { ...prices, dailyClose: (s: string, d: string) => (s === 'A' && d === '2027-01-29' ? 9 : prices.dailyClose(s, d)) } as World['prices']);
-  assertEquals([q.violations.map((v) => v.rule), q.notes.length], [[], 1]);
+Deno.test('W6: a manager who sold everything has $0.00: it beats a loss and loses to a gain', () => {
+  const cash = (u: string, more: Partial<Game> = {}) => {
+    const r = new Rubric(), b = season();
+    b.events.push({ t: start(4) - DAY, user: u, symbol: u.toUpperCase(), kind: 'sell', qty: 10, price: 10, tie: 0 });
+    edit(b, '4a', more);
+    // a's stock closes the final's week a dollar down
+    checkScores(r, b, { ...prices, dailyClose: (s: string, d: string) => (s === 'A' && d === '2027-01-29' ? 9 : prices.dailyClose(s, d)) } as World['prices']);
+    return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
+  };
+  assertEquals(cash('a'), []); // $0.00 against b's +$30.00
+  const loss = { g1: -1000, p1: -10, g2: 0, p2: 0 };
+  assertEquals(cash('b', { ...loss, winner: 'b' }), []);
+  assertEquals(cash('b', { ...loss, winner: 'a', reason: 'team2_empty_auto_loss' })[0], 'W6: won by b, on dollars | won by a');
 });
 
-// ── W2, W5 ──
+// ── W2, W5, W10 ──
 /** In week 2, a also buys five D2 at $10 (closing at $10) and five D3 at $20 that they sell at $26. */
 const traded = (b: SeasonBook, gain: number, percent: number) => {
   const buy = (symbol: string, price: number, t: number, kind: 'buy' | 'sell' = 'buy'): Event => ({ t, user: 'a', symbol, kind, qty: 5, price, tie: 1 });
@@ -113,12 +115,14 @@ const traded = (b: SeasonBook, gain: number, percent: number) => {
   for (const s of b.shots.slice(1)) s.table[0].gain = (10 + gain) * 100;
 };
 // A +20 on 100, D2 +10 on 40, D3 +30 on 100
-Deno.test('W5 and W2: a week with two stocks bought in it', () => {
+Deno.test('W5, W2 and W10: a week with two stocks bought in it', () => {
   assertEquals(broken((b) => traded(b, 60, 25)), []);
-  assertEquals(broken((b) => traded(b, 90, 90 / 340 * 100)), ['W5: +$60.00 and 25.0000%, counting it once | +$90.00 and 26.4706%']);
-  assertEquals(rules((b) => traded(b, 30, 30 / 140 * 100)), ['W5', 'W2']); // D3 left out
-  assertEquals(rules((b) => traded(b, 40, 40 / 140 * 100)), ['W2']); // A, held since the draft, left out
-  assertEquals(rules((b) => traded(b, 60, 60)), ['W2']); // the right dollars on part of the money
+  assertEquals(broken((b) => traded(b, 90, 90 / 340 * 100)), ['W10: 25.0000% | 26.4706%', 'W5: +$60.00 and 25.0000%, counting it once | +$90.00 and 26.4706%']);
+  assertEquals(rules((b) => traded(b, 30, 30 / 140 * 100)), ['W10', 'W5', 'W2']); // D3 left out
+  assertEquals(rules((b) => traded(b, 40, 40 / 140 * 100)), ['W10', 'W2']); // A, held since the draft, left out
+  assertEquals(rules((b) => traded(b, 60, 60)), ['W10']); // the right dollars over part of the money
+  assertEquals(rules((b) => traded(b, 60, 25.004)), []); // within half of one hundredth
+  assertEquals(rules((b) => traded(b, 60, 25.006)), ['W10']);
 });
 
 // ── W3, W7, W8, W9 ──

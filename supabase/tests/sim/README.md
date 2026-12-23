@@ -22,7 +22,7 @@ after week 1. `scoring` (also nightly): two whole seasons side by side, five man
 three-team playoff, and four managers with a four-team one, where some stocks are given a week's prices so
 that games end level to the cent, level on percent as shown, or on the seed. Every scenario checks the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
-season rules W2, W3, W5 to W9, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
+season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
 of the scenario, not a rule of the rubric. `GATE` and `CLOSE` are the same
@@ -85,8 +85,6 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - S3's order is made on the phone, so the check runs the phone's own code (`apps/mobile/lib/game/`) on what the
   server answers. That code is loaded as one text with its imports taken out; an import it starts to need from
   anywhere else stops the check with an error.
-- The rules do not say whether a manager who sold every stock before the week has $0.00 or "had no stocks".
-  W6 is judged there only when both give one answer; otherwise the report says "not judged".
 - `PriceWorld.pin` gives a stock one price for a time still to come, never for one that has begun: a price
   somebody has read must not change.
 - Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
