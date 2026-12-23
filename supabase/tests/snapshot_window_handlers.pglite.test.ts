@@ -1474,6 +1474,43 @@ Deno.test({ ...OPTS, name: "regular pin: one manager's stock has no price, so th
   }
 });
 
+Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing prices recovers BY ITSELF past the 72-hour limit: refused, then stale, then week-start and week-end write the rows and the next run scores it once' }, async () => {
+  const db = await freshDb();
+  const key = Deno.env.get('ALPACA_API_KEY')!;
+  const result = async () => (await db.query<Row>(
+    `select team1_gain::float8 as g1, team2_gain::float8 as g2, week_end from matchups where league_id = $1`, [LEAGUE])).rows[0];
+  const standings = async () => (await db.query<Row>(
+    `select user_id, points_for::float8 as pf from league_standings where league_id = $1 and (wins + losses + ties) > 0 order by user_id`, [LEAGUE])).rows.map((r) => [r.user_id, r.pf]);
+  const reasons = (b: Row) => (b.skipped as Row[]).map((x) => x.reason);
+  try {
+    // No week-start run ever wrote this week's rows; both managers hold at the open and at the close.
+    await seed(db, { schedule: 'regular', holderU1: true, holderU2: true });
+    const nominalEnd = (await result()).week_end;
+    // Inside 72 hours, with no price readable: refused, nothing written.
+    await db.query(`update matchups set week_end = $2 where league_id = $1`, [LEAGUE, new Date(Date.now() - 3_600_000).toISOString()]);
+    Deno.env.delete('ALPACA_API_KEY');
+    const first = await fire(db, 'process-week-results');
+    Deno.env.set('ALPACA_API_KEY', key);
+    assertEquals(reasons(first.body), ['unscoreable_participant_no_current_price'], JSON.stringify(first.body));
+    // Past it, with prices back: the batch guard refuses instead. Still pending.
+    await db.query(`update matchups set week_end = $2 where league_id = $1`, [LEAGUE, nominalEnd]);
+    assertEquals(reasons((await fire(db, 'process-week-results')).body), ['stale_no_snapshots']);
+    assertEquals([(await result()).g1, await standings()], [null, []]);
+    // The Monday and Tuesday firings still target the past, unscored week and read ITS session prices.
+    assertEquals((await fire(db, 'snapshot-week-start')).errors, []);
+    assertEquals((await fire(db, 'snapshot-week-end')).errors, []);
+    assertEquals(await prices(db), [[U1, 'AAA', 100, 110], [U2, 'BBB', 100, 110]]);
+    const scored = await fire(db, 'process-week-results');
+    assertEquals([(await result()).g1, (await result()).g2], [100, 100], JSON.stringify(scored.body));
+    assertEquals(await standings(), [[U1, 100], [U2, 100]]);
+    await fire(db, 'process-week-results');
+    assertEquals(await standings(), [[U1, 100], [U2, 100]], 'counted once');
+  } finally {
+    Deno.env.set('ALPACA_API_KEY', key);
+    await db.close();
+  }
+});
+
 Deno.test('restore env', () => {
   for (const [k, v] of SAVED_ENV) {
     if (v === undefined) Deno.env.delete(k);

@@ -148,6 +148,17 @@ export const MATCHUP_REFUSAL_REASON = {
    * close follows, and the next process-week-results run scores the matchup.
    */
   UNSCOREABLE_PARTICIPANT_NO_START_PRICE: 'unscoreable_participant_no_start_price',
+  /**
+   * A participant on the week-1 fallback (no week_snapshots row, `regular` only) holds a
+   * stock with no usable latest price: the request failed, was skipped (no keys), was never
+   * made (someone else in the league-week has rows, so only snapshot symbols are asked
+   * for), or answered nothing. Scoring it would value the stock at its cost, a made-up
+   * $0.00 (./user-score.ts calculatePortfolio `unpriced`). Heals two ways: a later run
+   * inside the 72-hour limit that gets the prices scores the fallback; past it, once
+   * snapshot-week-start and snapshot-week-end have written the week's rows (both read the
+   * week's own session prices, also for a week that is over), the next run scores those.
+   */
+  UNSCOREABLE_PARTICIPANT_NO_CURRENT_PRICE: 'unscoreable_participant_no_current_price',
 } as const;
 export type MatchupRefusalReason =
   (typeof MATCHUP_REFUSAL_REASON)[keyof typeof MATCHUP_REFUSAL_REASON];
