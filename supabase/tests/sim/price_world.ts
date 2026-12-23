@@ -86,11 +86,11 @@ export class PriceWorld {
   /** The price a stock has at `ms`: its latest trade. */
   priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
-  /** The stock's first price of that day's session, or null if it has none all day (or the day has no session). */
+  /** The stock's first real price of that day's session, or null if it has none all day (or the day has no session). */
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
     const b = sessionBounds(date), s = sym.toUpperCase();
-    for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at)) return { at, price: this.tape(s, at) };
+    for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at) && Math.round(this.tape(s, at) * 100) > 0) return { at, price: this.tape(s, at) };
     return null;
   }
   dailyOpen(sym: string, date: string): number { return this.firstPrice(sym, date)?.price ?? this.tape(sym.toUpperCase(), sessionBounds(date).open); }

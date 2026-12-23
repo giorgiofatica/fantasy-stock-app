@@ -27,7 +27,7 @@ export const RULES: Record<string, string> = {
   C3: 'A manager cannot learn who else has claimed a stock, or how many have.',
   C4: 'When two managers claim one stock, the one earlier in the claim order gets it. The order starts as reverse draft order, a winner goes to the back, and after each scored week it resets to reverse standings.',
   C5: 'When a claim loses, the stock that would have paid for it is not sold.',
-  C6: 'No claim is lost. Each one is won, lost, cancelled, or still waiting for a reason the rules name.',
+  C6: 'No claim goes missing. Each one is won, lost, failed, void, cancelled, or still waiting, and it ends that way only when the rules give that ending for what was true when the run reached it.',
   C7: 'A manager has at most five claims waiting.',
   C8: "A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them.",
   J5: 'No handler answers with a server error unless a fault was injected for it.',

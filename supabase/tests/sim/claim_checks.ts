@@ -11,7 +11,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
-import { type Ledger, type LedgerRow, rosterCap, slotTakes } from './trading_checks.ts';
+import { type Ledger, type LedgerRow, slotTakes } from './trading_checks.ts';
 
 export interface Claim {
   id: string; user: string; symbol: string; sell: string | null; runDate: string; status: string; reason: string | null;
@@ -53,7 +53,7 @@ export interface ClaimTape {
   sessionAt(ms: number): { date: string; open: number } | null;
   /** The first session that opens after `ms`. */
   nextSession(ms: number): { date: string; open: number };
-  /** The stock's first price of that day's session. */
+  /** The stock's first real price of that day's session. A price of zero, or one that rounds to it, is none. */
   firstPrice(symbol: string, date: string): { at: number; price: number } | null;
   /** Did an injected fault break a request for this stock's price in [from, to]? */
   readBroken(symbol: string, from: number, to: number): boolean;
@@ -64,7 +64,12 @@ const MIN = 60_000;
 const RUN_BY = 2 * MIN;
 /** The longest a league's claims may wait for a price: the ten minutes trading is held (PRODUCT_RULES, 2026-11-23). */
 const HOLD = 10 * MIN;
-const SHARE = 1e-6;
+/** `failed` reasons this file works out for itself: allowed only when true at that claim's turn (RUBRIC.md, the C6 note). */
+const WORKED_OUT = ['symbol_owned', 'not_owned', 'roster_full', 'no_proceeds', 'proceeds_unavailable', 'over_budget', 'no_eligible_slot'];
+/** Never a reason to end a claim: without a real price it keeps waiting. */
+const NEVER = ['no_price', 'invalid_price'];
+/** Allowed when true, but not worked out here. */
+const UNCHECKED = ['not_draftable', 'draft_not_completed', 'season_completed'];
 const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -138,7 +143,7 @@ export function standings(games: Game[], members: ClaimBook['members'], throughW
 
 // ── one run, worked out from the rules ─────────────────────────────────────────────────────
 interface Holding { qty: number; slot: string | null }
-interface Verdict { claim: Claim; status: 'won' | 'lost' | 'failed' | 'void' | 'waiting'; why: string }
+interface Verdict { claim: Claim; status: 'won' | 'lost' | 'failed' | 'void' | 'waiting'; why: string; /** For `failed`: every reason that was true. */ reasons: string[] }
 
 /** What a manager holds, has spent and has sold but not spent, from the rows before `t`. */
 function replay(L: Ledger, t: number) {
@@ -159,8 +164,10 @@ function replay(L: Ledger, t: number) {
 /**
  * Who gets what: the manager nearest the front who still has a claim waiting has the first claim in their
  * own list judged; one that fills sends them to the back at once; a claim that cannot be filled is passed over.
+ * A claim `unknown` answers for ended for a reason this file cannot check, so it is passed over: what comes after
+ * it is worked out as if that reason was true.
  */
-export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, price: (s: string) => number | null): { verdicts: Verdict[]; line: string[] } {
+export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, price: (s: string) => number | null, unknown: (c: Claim) => boolean = () => false): { verdicts: Verdict[]; line: string[] } {
   const st = replay(L, t);
   const queue = [...line, ...[...new Set(claims.map((c) => c.user))].filter((u) => !line.includes(u)).sort()];
   const lists = new Map(queue.map((u) => [u, claims.filter((c) => c.user === u).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))]));
@@ -168,33 +175,38 @@ export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, p
   const verdicts: Verdict[] = [];
   for (let u = queue.find((x) => lists.get(x)!.length); u; u = queue.find((x) => lists.get(x)!.length)) {
     const c = lists.get(u)!.shift()!;
-    const end = (status: Verdict['status'], why: string) => { verdicts.push({ claim: c, status, why }); };
+    const end = (status: Verdict['status'], why: string, reasons: string[] = []) => { verdicts.push({ claim: c, status, why, reasons }); };
     const mine = st.of(u);
     if (c.sell && usedSale.has(`${u}|${c.sell}`)) { end('void', `the sale of ${c.sell} already paid for an earlier claim`); continue; }
     if (wonBy.has(c.symbol)) { end('lost', `${wonBy.get(c.symbol)!.slice(-2)} was served first`); continue; }
+    if (unknown(c)) { end('failed', 'for a reason not checked here'); continue; }
     const p = price(c.symbol), sp = c.sell ? price(c.sell) : 0;
     if (p === null || sp === null) { end('waiting', `${p === null ? c.symbol : c.sell} has no price yet`); continue; }
-    if (st.ownerOf(c.symbol)) { end('failed', `${c.symbol} already has an owner`); continue; }
+    // every refusal that is true of this buy, not only the first: the app may name any of them
+    const no = new Map<string, string>();
+    if (st.ownerOf(c.symbol)) no.set('symbol_owned', `${c.symbol} already has an owner`);
     const drop = c.sell ? mine.get(c.sell) : undefined;
-    if (c.sell && !drop) { end('failed', `they no longer hold ${c.sell}`); continue; }
+    if (c.sell && !drop) no.set('not_owned', `they no longer hold ${c.sell}`);
     const left = new Map(mine);
     if (c.sell) left.delete(c.sell);
     const brings = drop ? cents(drop.qty * sp) / 100 : 0;
     const freed = st.sales.get(u) ?? [];
     let qty = 1, slot: string | null = null;
-    if (left.size >= rosterCap(L)) { end('failed', 'no slot is free'); continue; }
+    if (left.size >= L.rounds) no.set('roster_full', 'the roster is full');
     if (L.mode === 'fixed_notional') {
       const cash = c.sell ? brings : freed[0]?.total;
-      if (cash === undefined) { end('failed', 'no sale pays for it'); continue; }
-      qty = cash / p;
+      // `proceeds_unavailable` is about a sale the buy named, and a claim names none but its own: never true here
+      if (cash === undefined) no.set('no_proceeds', 'no sale pays for it');
+      else qty = cash / p;
     } else if (L.mode === 'budget_cap' && cents((st.spent.get(u) ?? 0) - brings + p) > cents(L.budget ?? 0)) {
-      end('failed', `it costs ${usd(p)}, over their budget`); continue;
+      no.set('over_budget', `it costs ${usd(p)}, over their budget`);
     }
     if (L.slots.length) {
       const free = L.slots.find((s) => slotTakes(s, p) && [...left.values()].filter((h) => h.slot === s.id).length < s.count);
-      if (!free) { end('failed', `no free slot takes a stock at ${usd(p)}`); continue; }
-      slot = free.id;
+      if (free) slot = free.id;
+      else no.set('no_eligible_slot', `no free slot takes a stock at ${usd(p)}`);
     }
+    if (no.size) { end('failed', [...new Set(no.values())].join(', and '), [...no.keys()]); continue; }
     end('won', 'first in line who could have it');
     if (c.sell) { mine.delete(c.sell); usedSale.add(`${u}|${c.sell}`); } else if (L.mode === 'fixed_notional') st.sales.set(u, freed.slice(1));
     mine.set(c.symbol, { qty, slot });
@@ -211,6 +223,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
   const league = B.leagueId;
   const fail = (rule: string, at: number, what: string, expected: string, found: string, user?: string) => r.fail({ rule, league, user, at, what, expected, found });
   const broken = (cs: Claim[], from: number, to: number) => cs.some((c) => [c.symbol, c.sell].some((x) => x && tape.readBroken(x, from, to)));
+  const firstPrice = (x: string, date: string) => { const p = tape.firstPrice(x, date); return p && cents(p.price) > 0 ? p : null; };
   const waiting = new Map<string, Claim>();
   const placed: Array<{ at: number; user: string; symbol: string; /** claims this manager then had waiting */ mine: number; /** other managers waiting for the same stock */ others: number }> = [];
   const trades = new Map(B.ledger.rows.map((e) => [e.id, e]));
@@ -230,20 +243,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
 
   for (let i = 0; i < B.events.length; i++) {
     const e = B.events[i];
-    if ('line' in e) {
-      r.examined('C4');
-      if (line === null) {
-        const want = [...B.draftOrder].reverse();
-        if (!same(e.line, want)) fail('C4', e.at, 'The claim order did not start as the reverse of the draft order.', short(want), short(e.line));
-      } else {
-        const week = scoredThrough(e.at), due = week > resetThrough;
-        const want = due ? resetTo(week) : line;
-        if (!same(e.line, want)) fail('C4', e.at, due ? `The claim order was not reset to reverse standings after week ${week}.` : 'The claim order changed with no claim filled and no week scored.', short(want), short(e.line));
-        if (due) resetThrough = week;
-      }
-      line = e.line;
-      continue;
-    }
+    if ('line' in e) { orderSet(e.at, e.line); continue; }
     const { claim, was } = e;
     if (!was && claim) {
       // placed
@@ -287,10 +287,14 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
       const x = B.events[j];
       if ('line' in x) after = x.line; // the last one is what the run left
       // (a claim still waiting here only moved up its manager's list)
-      else if (x.was?.status === 'pending' && x.claim && x.claim.status !== 'pending') ended.set(x.claim.id, x.claim);
+      else if (x.was?.status === 'pending' && x.claim && x.claim.status !== 'pending') {
+        if (x.claim.reason === 'missed_run') { missed(x.at, x.claim); waiting.delete(x.claim.id); } else ended.set(x.claim.id, x.claim);
+      }
       else if (x.was && !x.claim) gone(x.at, x.was);
     }
-    run(e.at, ended, after ?? line ?? []);
+    // (with nothing but claims whose day passed there was no run, so a new order here is judged like any other)
+    if (ended.size) run(e.at, ended, after ?? line ?? []);
+    else if (after) orderSet(e.at, after);
     for (const id of ended.keys()) waiting.delete(id);
     line = after ?? line;
     i = j - 1;
@@ -300,7 +304,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
   for (const c of waiting.values()) {
     r.examined('C6');
     const s = tape.nextSession(Date.parse(`${c.runDate}T00:00:00Z`));
-    if (B.end >= s.open + RUN_BY && !broken([c], s.open, B.end) && [c.symbol, c.sell].every((x) => !x || tape.firstPrice(x, c.runDate))) {
+    if (B.end >= s.open + RUN_BY && !broken([c], s.open, B.end) && [c.symbol, c.sell].every((x) => !x || firstPrice(x, c.runDate))) {
       fail('C6', B.end, `The claim on ${c.symbol} is still waiting after its opening, for no reason the rules name.`, `ended at the opening on ${c.runDate}`, 'still waiting', c.user);
     }
   }
@@ -331,6 +335,30 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     r.examined('C6');
     if (!B.gone.includes(c.user)) fail('C6', at, `The claim on ${c.symbol} was deleted.`, 'every claim kept, with how it ended', `a ${c.status} claim is gone`, c.user);
   }
+  /** A claim order written outside a run: the first one, or a weekly reset. */
+  function orderSet(at: number, next: string[]) {
+    r.examined('C4');
+    if (line === null) {
+      const want = [...B.draftOrder].reverse();
+      if (!same(next, want)) fail('C4', at, 'The claim order did not start as the reverse of the draft order.', short(want), short(next));
+    } else {
+      const week = scoredThrough(at), due = week > resetThrough;
+      const want = due ? resetTo(week) : line;
+      if (!same(next, want)) fail('C4', at, due ? `The claim order was not reset to reverse standings after week ${week}.` : 'The claim order changed with no claim filled and no week scored.', short(want), short(next));
+      if (due) resetThrough = week;
+    }
+    line = next;
+  }
+  /** Its day passed without a run. Nobody has ruled how such a claim ends (C6's note), so its ending is not judged; the run that never came is C2's. */
+  function missed(at: number, c: Claim) {
+    notJudged(at, c);
+    r.examined('C2');
+    const s = tape.nextSession(Date.parse(`${c.runDate}T00:00:00Z`));
+    if (!broken([c], s.open, s.open + HOLD)) fail('C2', at, `The claim on ${c.symbol} did not run on its day.`, `run at the opening on ${c.runDate}`, 'no run that day', c.user);
+  }
+  function notJudged(at: number, c: Claim) {
+    r.notes.push(`C6 was not judged for the claim on ${c.symbol} that ended ${c.status} (${c.reason}) at ${iso(at)}: ${UNCHECKED.includes(c.reason ?? '') ? 'this check cannot tell whether that was so' : 'the rules do not say whether a claim may end that way'}.`);
+  }
   function run(at: number, ended: Map<string, Claim>, now: string[]) {
     const claims = [...ended.keys()].map((id) => waiting.get(id)!).filter(Boolean);
     const s = tape.sessionAt(at);
@@ -338,7 +366,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     r.examined('C2', ended.size);
     const wants = [...new Set(claims.flatMap((c) => [c.symbol, c.sell]).filter((x): x is string => !!x))];
     if (!s) return fail('C2', at, `${ended.size} claims were processed while the market was closed.`, 'claims run when the market opens', iso(at));
-    const prices = new Map(wants.map((x) => [x, tape.firstPrice(x, s.date)]));
+    const prices = new Map(wants.map((x) => [x, firstPrice(x, s.date)]));
     const late = wants.some((x) => (prices.get(x)?.at ?? Infinity) > s.open + HOLD) || broken(claims, s.open, at);
     const by = late ? s.open + HOLD + RUN_BY : Math.max(s.open, ...wants.map((x) => prices.get(x)!.at)) + RUN_BY;
     if (at > by) fail('C2', at, `${ended.size} claims were processed long after the opening.`, `by ${iso(by)}`, iso(at));
@@ -356,10 +384,16 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
       resetThrough = week;
     }
     // C4 and C6: who got what
-    const mine = workOut(B.ledger, claims, line ?? [], at, (x) => { const p = prices.get(x); return p && p.at <= at ? p.price : null; });
+    const unknown = (c: Claim) => { const got = ended.get(c.id)!; return got.status === 'failed' && UNCHECKED.includes(got.reason ?? ''); };
+    const mine = workOut(B.ledger, claims, line ?? [], at, (x) => { const p = prices.get(x); return p && p.at <= at ? p.price : null; }, unknown);
     r.examined('C4', mine.verdicts.length);
-    r.examined('C6', mine.verdicts.length);
-    const off = mine.verdicts.filter((v) => ended.get(v.claim.id)!.status !== v.status);
+    const off = mine.verdicts.filter((v) => {
+      const got = ended.get(v.claim.id)!, why = got.reason ?? '';
+      return got.status !== v.status || (v.status === 'failed' && (NEVER.includes(why) || (WORKED_OUT.includes(why) && !v.reasons.includes(why))));
+    });
+    const unruled = mine.verdicts.filter((v) => !off.includes(v) && v.status === 'failed' && !WORKED_OUT.includes(ended.get(v.claim.id)!.reason ?? ''));
+    for (const v of unruled) notJudged(at, ended.get(v.claim.id)!);
+    r.examined('C6', mine.verdicts.length - unruled.length);
     if (off.length) {
       // the first one is the cause; the ones after it may only follow from it
       const v = off[0], got = ended.get(v.claim.id)!;

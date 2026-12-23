@@ -147,6 +147,82 @@ Deno.test('C6: a claim given up as "no price" while its stock did trade that day
   c.book.events.splice(4, 0, { at: MON + 4 * MIN, claim: ends(y, 'failed', 'no_price'), was: y });
   assertEquals(found(c), ['C6: waiting: Y has no price yet | failed: no_price']);
 });
+Deno.test('C6: a price of zero is no price, for the stock claimed and for the stock sold', () => {
+  for (const [zero, buy, sell] of [['Y', 'Y', 'C'], ['C', 'Y', 'C']]) {
+    const c = good(), x = claim('c9', 'u3', buy, sell, 1);
+    c.tape = tapeWith({ firstPrice: (s, d) => ({ at: openOn(d), price: s === zero ? 0.004 : PRICE[s] }) });
+    c.book.events = c.book.events.filter((e) => 'line' in e || (e.was?.id ?? e.claim?.id) !== 'c3');
+    c.calls.pop();
+    c.book.events.splice(3, 0, { at: SUN + 40_000, claim: x, was: null }, { at: RUN, claim: ends(x, 'failed', 'no_price'), was: x });
+    assertEquals(found(c), [`C6: waiting: ${zero} has no price yet | failed: no_price`]);
+  }
+});
+/** u2's first claim, which would have won, fails instead; their second and u1's then win. */
+const failsFirst = (reason: string) => {
+  const c = good(), t = RUN;
+  endAs(c, 'c2', ends(c2, 'failed', reason));
+  endAs(c, 'c3', ends(c3, 'won', null, { buy: 'buyY', sale: 'sellB' }));
+  endAs(c, 'c1', ends(c1, 'won', null, { buy: 'buyX', sale: 'sellA' }));
+  c.book.events[c.book.events.length - 1] = { at: t, line: ['u3', 'u2', 'u1'] };
+  const row = (id: string, user: string, symbol: string, kind: 'sell' | 'buy') => ({ id, t, user, symbol, kind, qty: 1, price: PRICE[symbol], total: PRICE[symbol], slot: null, claim: true });
+  c.book.ledger.rows.splice(3, 2, row('sellB', 'u2', 'B', 'sell'), row('buyY', 'u2', 'Y', 'buy'), row('sellA', 'u1', 'A', 'sell'), row('buyX', 'u1', 'X', 'buy'));
+  const r = new Rubric();
+  checkClaims(r, c.book, c.calls, c.tape);
+  return { broke: r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), notes: r.notes.length, c6: r.counts.get('C6') };
+};
+Deno.test('C6: a reason this check cannot verify is not judged, and the claims after it are', () => {
+  const whole = new Rubric(), g = good();
+  checkClaims(whole, g.book, g.calls, g.tape);
+  for (const why of ['not_draftable', 'draft_not_completed', 'season_completed']) assertEquals(failsFirst(why), { broke: [], notes: 1, c6: whole.counts.get('C6')! - 1 });
+});
+Deno.test('C6: a claim that should have won is a fault when the app names a reason nobody knows', () => {
+  assertEquals(failsFirst('a_new_reason').broke, ['C6: won: first in line who could have it | failed: a_new_reason']);
+});
+/** u1 also claims Y with no sale, though their one slot stays full. */
+const extra = (reason: string, at = RUN, mode?: 'fixed_notional') => {
+  const c = good(), x: Claim = { ...claim('c9', 'u1', 'Y', 'A', 2), sell: null };
+  c.book.events.splice(4, 0, { at: SUN + 40_000, claim: x, was: null });
+  if (mode) c.book.ledger.mode = mode;
+  c.book.events.splice(at === RUN ? 7 : c.book.events.length, 0, { at, claim: ends(x, 'failed', reason), was: x });
+  const r = new Rubric();
+  checkClaims(r, c.book, c.calls, c.tape);
+  return { broke: r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), notes: r.notes, c6: r.counts.get('C6') };
+};
+Deno.test('C6: an ending nobody has ruled is reported as not judged, and is not counted', () => {
+  const ruled = extra('roster_full'), not = extra('a_new_reason');
+  assertEquals([ruled.broke, ruled.notes], [[], []]);
+  assertEquals(not.broke, []);
+  assertEquals(not.notes.length, 1);
+  assertEquals(not.c6, ruled.c6! - 1);
+});
+Deno.test('C6: a reason that was not true is a fault, though the claim had to fail', () => {
+  assertEquals(extra('over_budget').broke, ['C6: failed: the roster is full | failed: over_budget']);
+  assertEquals(extra('symbol_owned').broke, ['C6: failed: the roster is full | failed: symbol_owned']);
+});
+Deno.test('C6: with no sale to pay for it a claim fails as no_proceeds, never as proceeds_unavailable', () => {
+  assertEquals(extra('no_proceeds', RUN, 'fixed_notional').broke, []);
+  assertEquals(extra('proceeds_unavailable', RUN, 'fixed_notional').broke, ['C6: failed: the roster is full, and no sale pays for it | failed: proceeds_unavailable']);
+});
+Deno.test('C6: no price, or a price of zero, is a fault even for a claim that could not have been filled', () => {
+  for (const why of ['no_price', 'invalid_price']) assertEquals(extra(why).broke, [`C6: failed: the roster is full | failed: ${why}`]);
+});
+Deno.test('a claim whose day passed with no run: C2 fails, C6 is not judged', () => {
+  const c = good(), x = claim('c9', 'u3', 'Y', 'C', 1);
+  // the claim was for the Friday before, and nothing ran it
+  x.runDate = '2027-01-01';
+  c.book.events.splice(1, 0, { at: MON - 4 * DAY + 8 * 60 * MIN, claim: x, was: null });
+  c.book.events.splice(5, 0, { at: RUN, claim: ends(x, 'failed', 'missed_run'), was: x });
+  const r = new Rubric();
+  checkClaims(r, c.book, c.calls, c.tape);
+  assertEquals(r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), ['C2: run at the opening on 2027-01-01 | no run that day']);
+  assertEquals(r.notes.map((n) => n.slice(0, 21)), ['C6 was not judged for']);
+});
+Deno.test('C4: an order that moves by itself fails also at the moment a missed claim ends', () => {
+  const missedAt = RUN + DAY, x = { ...claim('c9', 'u3', 'Y', 'C', 1), runDate: '2027-01-05' };
+  const at = (line: string[]) => broken((c) => c.book.events.push({ at: RUN + 10 * 60 * MIN, claim: x, was: null }, { at: missedAt + DAY, claim: ends(x, 'failed', 'missed_run'), was: x }, { at: missedAt + DAY, line }));
+  assertEquals(at(['u3', 'u1', 'u2']), ['C2: run at the opening on 2027-01-05 | no run that day']);
+  assertEquals(at(['u2', 'u3', 'u1']), ['C2: run at the opening on 2027-01-05 | no run that day', 'C4: u3, u1, u2 | u2, u3, u1']);
+});
 Deno.test('C7 fails on a sixth waiting claim', () => {
   assertEquals(broken((c) => {
     for (let i = 0; i < 6; i++) { const x = claim(`d${i}`, 'u3', `Z${i}`, 'C', i + 1); c.book.events.splice(4 + i, 0, { at: SUN + 30_000 + i, claim: x, was: null }); }
