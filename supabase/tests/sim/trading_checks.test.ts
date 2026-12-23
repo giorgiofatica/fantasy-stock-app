@@ -4,7 +4,8 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
-import { checkTrading, type Ledger, type LedgerRow, type Tape, type TradeCall } from './trading_checks.ts';
+import type { World } from './world.ts';
+import { checkTrading, type Ledger, type LedgerRow, readLedger, slotTakes, type Tape, type TradeCall } from './trading_checks.ts';
 
 const H = 3_600_000;
 const DRAFT = Date.parse('2027-01-03T15:00:00Z'); // a Sunday: a draft has no trading hours
@@ -86,6 +87,29 @@ Deno.test('O4 and O6 fail on a trade with no price, and on one at night', () => 
 });
 Deno.test('O8 fails the moment a roster holds one stock too many, even if one is sold right after', () => {
   assertEquals(found(league([...PICKS, trade('buy', 'X'), trade('sell', 'A', { t: WED + H })])), ['O8: at most 3 | 4: A, B, C, X']);
+});
+
+Deno.test('O8 counts the smaller of the rounds and the slots', () => {
+  const X = trade('buy', 'X', { slot: 'low' });
+  const two = SLOTS.slice(0, 2), four = [...SLOTS, { id: 'any', count: 1, min: null, max: null }];
+  const held = [pick('A', { slot: 'any' }), pick('B', { slot: 'mid' })];
+  const at = (rounds: number, slots: Ledger['slots']) => found(league([...held, X], { mode: 'price_tiers', budget: null, rounds, slots }));
+  assertEquals(at(6, two), ['O8: at most 2 | 3: A, B, X'], 'six rounds, two places');
+  assertEquals(at(2, four), ['O8: at most 2 | 3: A, B, X'], 'two rounds, four places');
+  assertEquals(at(3, four), []);
+});
+Deno.test('a slot takes both ends of its range, so an edge price fits two tiers', () => {
+  assertEquals(SLOTS.map((s) => slotTakes(s, 70)), [true, true, false]);
+  assertEquals(SLOTS.map((s) => slotTakes(s, 70.01)), [false, true, false]);
+  assertEquals(SLOTS.map((s) => slotTakes(s, 140)), [false, true, true]);
+});
+Deno.test('a forfeited draft turn (SKIP, quantity 0) is not a stock anyone holds', async () => {
+  const row = (symbol: string, quantity: string, entry_price: string) => ({ id: symbol, t: '2027-01-03T15:00:00Z', user_id: 'u1', symbol, quantity, entry_price, slot_id: null });
+  const w = { sqlOwner: { query: (sql: string) => Promise.resolve({ rows: /from leagues/.test(sql) ? [{ stake_mode: 'budget_cap', num_rounds: 1, budget_amount: '400' }]
+    : /from drafts/.test(sql) ? [row('SKIP', '0', '0'), row('A', '1', '50')] : [] }) } } as unknown as World;
+  const L = await readLedger(w, 'L');
+  assertEquals(L.rows.map((e) => e.symbol), ['A']);
+  assertEquals(found(L), [], 'one round, one stock');
 });
 
 // ── what was asked and refused ─────────────────────────────────────────────────────────────────

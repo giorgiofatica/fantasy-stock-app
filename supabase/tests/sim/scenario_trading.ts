@@ -11,7 +11,7 @@ import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
 import { playDraft } from './scenario_one_league.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
-import { readLedger } from './trading_checks.ts';
+import { readLedger, type Slot, slotTakes } from './trading_checks.ts';
 
 export const TRADERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000002${i}`, name: `mgr${i}` }));
 export const BUDGET = 300;
@@ -95,7 +95,21 @@ export async function playTrading(w: World): Promise<TradingFacts> {
   const trade = (m: { id: string }, leagueId: string, body: Record<string, unknown>) =>
     () => w.as(m.id).functions.invoke('record-trade', { body: { league_id: leagueId, ...body } }) as PromiseLike<Reply>;
   const until = (iso: string) => w.scheduler.runUntil(Date.parse(iso));
-  const tierOf = (p: number) => (p < 80 ? 0 : p < 140 ? 1 : 2);
+  /** The slot a manager's stock sat in, as its row says (a price on a tier's edge fits two of them). */
+  const slotOf = async (leagueId: string, uid: string, symbol: string): Promise<Slot> => {
+    const L = await readLedger(w, leagueId);
+    const row = L.rows.filter((e) => e.user === uid && e.symbol === symbol && e.kind !== 'sell').pop();
+    const slot = L.slots.find((s) => s.id === row?.slot);
+    if (!slot) throw new Error(`scenario: ${symbol} sits in no slot of the league`);
+    return slot;
+  };
+  const range = (s: Slot) => (s.min == null ? `up to $${s.max}` : s.max == null ? `$${s.min} up` : `$${s.min} to $${s.max}`);
+  /** The first of `xs` that will do; a seed that has none stops with a sentence, not an undefined stock. */
+  const oneOf = (xs: string[], will: (s: string) => boolean, what: string) => {
+    const s = xs.find(will);
+    if (!s) throw new Error(`scenario: no free stock ${what}`);
+    return s;
+  };
 
   // ── Monday, half a minute before the open: closed ───────────────────────────────────────────
   await until('2027-01-04T14:29:30Z');
@@ -147,11 +161,10 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     }
     if (l.mode === 'price_tiers') {
       // the slot a held stock sits in was set when it came in; the low tier is the one this sale freed
-      const freed = (await readLedger(w, l.id)).rows.find((e) => e.user === m2.id && e.symbol === gone && e.kind !== 'sell')!;
-      const tier = tierOf(freed.price);
-      const wrong = b.free.find((s) => tierOf(price(s)) !== tier)!;
-      await act('buy outside the slot', `${m2.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${freed.price < 80 ? 'up to $80' : freed.price < 140 ? '$80 to $140' : '$140 up'}`, 'refused', trade(m2, l.id, { action: 'buy', symbol: wrong }));
-      target = b.free.find((s) => tierOf(price(s)) === tier)!;
+      const freed = await slotOf(l.id, m2.id, gone);
+      const wrong = oneOf(b.free, (s) => !slotTakes(freed, price(s)), `outside the slot for ${range(freed)}`);
+      await act('buy outside the slot', `${m2.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m2, l.id, { action: 'buy', symbol: wrong }));
+      target = oneOf(b.free, (s) => slotTakes(freed, price(s)), `for the slot for ${range(freed)}`);
     }
     await act('buy', `${m2.name} buys ${target} (${l.name})`, 'ok', trade(m2, l.id, { action: 'buy', symbol: target }));
   }
@@ -181,8 +194,8 @@ export async function playTrading(w: World): Promise<TradingFacts> {
   for (const l of leagues) {
     const b = await book(l.id), mine = byPrice(b.of(m1.id).stocks)[0];
     const left = BUDGET - b.of(m1.id).spent + price(mine);
-    const sits = (await readLedger(w, l.id)).rows.filter((e) => e.user === m1.id && e.symbol === mine && e.kind !== 'sell').pop()!;
-    const target = byPrice(b.free).find((s) => l.mode === 'budget_cap' ? price(s) <= left : l.mode === 'price_tiers' ? tierOf(price(s)) === tierOf(sits.price) : true)!;
+    const sits = l.mode === 'price_tiers' ? await slotOf(l.id, m1.id, mine) : null;
+    const target = oneOf(byPrice(b.free), (s) => l.mode === 'budget_cap' ? price(s) <= left : sits ? slotTakes(sits, price(s)) : true, `for ${m1.name} to swap ${mine} for (${l.name})`);
     await act('swap', `${m1.name} swaps ${mine} for ${target} seconds before the close (${l.name})`, 'ok', trade(m1, l.id, { action: 'swap', symbol: target, sell_symbol: mine }));
   }
   await until('2027-01-08T21:00:30Z');
