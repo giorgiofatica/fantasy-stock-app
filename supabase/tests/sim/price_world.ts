@@ -56,6 +56,12 @@ function hash(...parts: (string | number)[]): number {
 export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'unpriced';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
+/** A company's size, from the seed and not from its price: $1 billion to $1 trillion, and a few nobody has a figure for. */
+export function marketCap(seed: number, sym: string): number | null {
+  const h = hash(seed, sym, 'cap');
+  return h % 26 === 0 ? null : Math.round(1e9 * Math.pow(1000, (h % 9973) / 9973));
+}
+
 export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
@@ -153,6 +159,8 @@ export class PriceWorld {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
     throw new Error('price world: no session within 10 days');
   }
+  /** Whether the supplier itself failed (not one stock without a price) at any moment from `from` to `to`. */
+  downBetween(from: number, to: number): boolean { return this.faults.some((f) => f.kind !== 'unpriced' && f.from <= to && f.to > from); }
   /** Does the stock have a price at `ms`? */
   hasPrice(sym: string, ms: number): boolean {
     return !this.faults.some((f) => f.kind === 'unpriced' && ms >= f.from && ms < f.to && f.symbols?.includes(sym.toUpperCase()));

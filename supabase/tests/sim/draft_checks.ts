@@ -1,14 +1,16 @@
 /**
- * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D6.
+ * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D8.
  *
  * One league's draft is read as plain rows (`DraftBook`), next to the price world and the calls the
  * managers' own clients made. `checkDraft` is pure, so draft_checks.test.ts can hand it broken rows;
  * `readDraft` fills it from the run's database. Whose turn it is, when a turn's clock runs out, which
- * slot takes a stock and what is left of a budget are all worked out here, never asked of the app.
+ * slot takes a stock, what is left of a budget and which stock an auto-pick should take are all worked
+ * out here, never asked of the app.
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
+import { SWEEP } from './scheduler.ts';
 
 export interface DraftSlot { id: string; count: number; min: number | null; max: number | null; category: string | null }
 export interface DraftPick { n: number; round: number; user: string; symbol: string; price: number; qty: number; slot: string | null; source: string; at: number }
@@ -38,10 +40,19 @@ export interface DraftBook {
   picks: DraftPick[];
   calls: PickCall[];
   /** Stocks a draft may use, and the categories each belongs to. */
-  stocks: Map<string, { draftable: boolean; categories: string[] }>;
+  stocks: Map<string, { draftable: boolean; categories: string[]; /** its market cap, if the app knows one */ cap?: number | null }>;
   anyStock: boolean;
+  /** Queues the managers' own clients saved and the app accepted, whole lists in the order they were saved. */
+  queues: Array<{ at: number; user: string; symbols: string[] }>;
+  /** When the auto-pick sweep fired. */
+  sweeps: number[];
 }
-export interface DraftTape { priceAt(symbol: string, ms: number): number; hasPrice(symbol: string, ms: number): boolean }
+export interface DraftTape {
+  priceAt(symbol: string, ms: number): number;
+  hasPrice(symbol: string, ms: number): boolean;
+  /** Whether the supplier failed at any moment in between. */
+  downBetween(from: number, to: number): boolean;
+}
 export interface DraftOpts {
   now: number;
   /** Why this league must be postponed, when the scenario made it so on purpose. */
@@ -72,6 +83,54 @@ export function deadlineOf(b: Pick<DraftBook, 'startedAt' | 'picks' | 'pickSecon
 /** The date that counted at `ms`, if one was set. */
 export function dateAt(b: Pick<DraftBook, 'dates'>, ms: number): number | null {
   return b.dates.filter((d) => d.at <= ms).pop()?.date ?? null;
+}
+
+/** Stock by slot, as many as can be filled at once (each open place takes one stock, each stock one place). */
+function filled(places: DraftSlot[], stocks: string[], fits: (s: DraftSlot, symbol: string) => boolean): number {
+  const by = new Map<string, number>(); // stock -> the place it fills
+  const place = (i: number, seen: Set<string>): boolean => stocks.some((x) => {
+    if (seen.has(x) || !fits(places[i], x)) return false;
+    seen.add(x);
+    const other = by.get(x);
+    if (other !== undefined && !place(other, seen)) return false;
+    by.set(x, i);
+    return true;
+  });
+  return places.filter((_, i) => place(i, new Set())).length;
+}
+
+/**
+ * What the rules say the auto-pick at pick `n` takes, at the prices of the moment `at`: the first stock of
+ * the manager's queue that is legal, or the legal stock with the largest market cap. Legal: nobody has it, the
+ * league may draft it, it has a price, an open slot of the manager takes it without leaving some slot of the
+ * league that no stock can fill any more, and in a budget league it costs no more than the budget left and
+ * leaves enough for the manager's other slots (or does not widen a gap already there).
+ */
+export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: number, at: number) {
+  const user = pickerAt(order, n), before = b.picks.filter((p) => p.n < n && !isSkip(p));
+  const own = before.filter((p) => p.user === user), taken = new Set(before.map((p) => p.symbol));
+  const free = [...b.stocks.keys()].filter((s) => !taken.has(s) && (b.anyStock || b.stocks.get(s)!.draftable) && tape.hasPrice(s, at));
+  const cost = new Map(free.map((s) => [s, cents(tape.priceAt(s, at))]));
+  const fits = (slot: DraftSlot, s: string) => (slot.min == null || cost.get(s)! >= cents(slot.min)) && (slot.max == null || cost.get(s)! <= cents(slot.max)) &&
+    (slot.category == null || b.stocks.get(s)!.categories.includes(slot.category));
+  const open = (u: string) => b.slots.flatMap((slot) => Array<DraftSlot>(Math.max(0, slot.count - before.filter((p) => p.user === u && p.slot === slot.id).length)).fill(slot));
+  const others = order.filter((u) => u !== user).flatMap(open), places = open(user);
+  const could = b.slots.length ? filled([...others, ...places], free, fits) : 0, wanted = others.length + places.length;
+  const slotted = (s: string) => !b.slots.length || places.some((slot, i) => places.indexOf(slot) === i && fits(slot, s) &&
+    (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could);
+  const left = cents(b.budget ?? 0) - own.reduce((t, p) => t + cents(p.qty * p.price), 0), cheap = [...free].sort((x, y) => cost.get(x)! - cost.get(y)!);
+  const gap = (from: string[], k: number, money: number) => Math.max(0, from.slice(0, k).reduce((t, x) => t + cost.get(x)!, 0) - money);
+  const affordable = (s: string) => b.stake !== 'budget_cap' || (cost.get(s)! <= left && gap(cheap.filter((x) => x !== s), b.rounds - own.length - 1, left - cost.get(s)!) <= gap(cheap, b.rounds - own.length, left));
+  const cap = (s: string) => b.stocks.get(s)!.cap ?? -1;
+  const legal = free.filter((s) => affordable(s) && slotted(s)), top = Math.max(...legal.map(cap));
+  const queue = b.queues.filter((q) => q.user === user && q.at < at).pop()?.symbols ?? [];
+  const first = queue.findIndex((s) => legal.includes(s));
+  return {
+    legal, queue, from: first >= 0 ? 'queue' as const : 'largest' as const,
+    take: first >= 0 ? [queue[first]] : legal.filter((s) => cap(s) === top),
+    /** what stood before it: queued stocks, or larger ones, that may not be taken */
+    passed: first >= 0 ? queue.slice(0, first) : free.filter((s) => cap(s) > top),
+  };
 }
 
 export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpts) {
@@ -156,6 +215,7 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
     // ── D4: an auto-pick obeys what a manual pick must ────────────────────────────────────────
     if (isAuto(p)) {
       r.examined('D4');
+      const clean = r.violations.length;
       const bad = (what: string, expected: string, found: string) => fail('D4', `the auto-pick of ${p.symbol} (pick ${p.n}) ${what}.`, expected, found, p.at, p.user);
       if (taken.has(p.symbol)) bad('is a stock another manager has', 'a stock nobody has', p.symbol);
       if (!allowed(p.symbol)) bad('is a stock this league may not draft', 'a stock on the list', p.symbol);
@@ -173,6 +233,27 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
         }
       }
       if (b.stake === 'budget_cap' && cents(cost) > cents((b.budget ?? 0) - spent)) bad('costs more than the budget left', usd((b.budget ?? 0) - spent), usd(cost));
+
+      // ── D7: which stock ─────────────────────────────────────────────────────────────────────
+      const choice = choiceAt({ ...b, picks }, tape, order, p.n, p.at);
+      if (b.stake === 'budget_cap' && b.slots.length) r.notes.push(`D7 was not judged for pick ${p.n} of ${b.name}: a budget league with slots is not worked out here.`);
+      else if (r.violations.length === clean) { // a pick another rule already refuses has no right choice to compare with
+        r.examined('D7');
+        const size = (s: string) => `market cap ${b.stocks.get(s)?.cap ?? 'unknown'}`;
+        if (!choice.take.includes(p.symbol)) {
+          fail('D7', choice.from === 'queue' ? `the auto-pick (pick ${p.n}) did not take the first stock it may take from the manager's queue.` : `the auto-pick (pick ${p.n}) did not take the largest company it may take.`,
+            choice.from === 'queue' ? `${choice.take[0]}, number ${choice.queue.indexOf(choice.take[0]) + 1} in the queue` : choice.take.map((s) => `${s} (${size(s)})`).join(' or ') || 'no pick: no stock fits', `${p.symbol} (${size(p.symbol)}, ${p.source})`, p.at, p.user);
+        }
+      }
+
+      // ── D8: how soon ────────────────────────────────────────────────────────────────────────
+      const fired = b.sweeps.filter((t) => t > end && t <= p.at).length;
+      if (fired > 2 && tape.downBetween(end, p.at)) r.notes.push(`D8 was not judged for pick ${p.n} of ${b.name}: prices were out while the turn waited (${fired} firings of the sweep).`);
+      else if (fired > 2 && !choiceAt({ ...b, picks }, tape, order, p.n, end).legal.length) r.notes.push(`D8 was not judged for pick ${p.n} of ${b.name}: no stock fitted when the clock ran out (${fired} firings of the sweep).`);
+      else {
+        r.examined('D8');
+        if (fired > 2) fail('D8', `the auto-pick (pick ${p.n}) was not made by the second firing of the sweep after the clock ran out.`, 'within 2 firings', `${fired} firings, ${((p.at - end) / 1000).toFixed(1)} s`, p.at, p.user);
+      }
     }
 
     // ── D5: the budget ────────────────────────────────────────────────────────────────────────
@@ -235,8 +316,8 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
   const post = (await q(`select postponed_from, postponed_at from draft_postponements where league_id = $1`))[0];
   const told = post ? (await q(`select user_id::text user_id from league_notifications where league_id = $1 and kind = 'draft_postponed'`)).map((x) => x.user_id) : [];
   const audit = await q<{ at: string; line: string[] | null }>(`select at, line from sim_audit_draft_order where league_id = $1 order by id`);
-  const stocks = await q<{ symbol: string; is_draftable: boolean; cats: string[] | null }>(
-    `select s.symbol, s.is_draftable, coalesce(
+  const stocks = await q<{ symbol: string; is_draftable: boolean; cap: string | null; cats: string[] | null }>(
+    `select s.symbol, s.is_draftable, s.market_cap::text cap, coalesce(
         (select array_agg(o.category_id::text) from symbol_category_overrides o where o.symbol = s.symbol),
         (select array_agg(c.category_id::text) from category_rules c where c.gics_industry = s.gics_industry)) cats
        from symbols s where s.active`, []);
@@ -258,7 +339,9 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
       return c.fn === 'validate-and-record-pick' && x.league_id === leagueId && (x.action ?? 'pick') === 'pick' && !x.user_id
         ? [{ at: c.at, user: c.user, symbol: String(x.symbol), ok: a.ok === true, reason: a.reason }] : [];
     }),
-    stocks: new Map(stocks.map((s) => [s.symbol, { draftable: s.is_draftable, categories: s.cats ?? [] }])),
+    stocks: new Map(stocks.map((s) => [s.symbol, { draftable: s.is_draftable, categories: s.cats ?? [], cap: orNull(s.cap) }])),
     anyStock: l.allow_undraftable as unknown as boolean,
+    queues: w.rpcCalls.filter((c) => c.fn === 'set_draft_queue' && c.req.p_league_id === leagueId && (c.res as { ok?: boolean } | undefined)?.ok === true).map((c) => ({ at: c.at, user: c.user, symbols: c.req.p_symbols as string[] })),
+    sweeps: [...new Set(w.scheduler.runs.filter((x) => x.job === SWEEP).map((x) => x.at))],
   };
 }

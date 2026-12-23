@@ -2,8 +2,9 @@
  * SIX DRAFTS (not a test), stage 2 part 4: what the other scenarios' drafts never reach.
  *   1. a saved order: the commissioner arranges it, tries again after the lock, and a manager picks one
  *      second after their clock ran out (inside the grace) and later half a second past the grace;
- *   2. a budget with no room to spare: everyone reaches for the dearest stock they may still take;
- *   3. price ranges and a category, with two managers who never show up;
+ *   2. a budget with no room to spare: everyone reaches for the dearest stock they may still take, and the
+ *      manager who is away left a queue that starts with one they can't afford;
+ *   3. price ranges and a category, with two managers who never show up: one left a queue that runs out, one none;
  *   4. Manual order never saved, and no prices at all while a missed turn waits;
  *   5. three managers, an hour before: postponed, then a fourth joins, a new time is set and it starts;
  *   6. a price range no stock is in: postponed, and it stays unstarted.
@@ -11,8 +12,9 @@
  */
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
+import { marketCap } from './price_world.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
-import { deadlineOf, type DraftBook, GRACE_MS, pickerAt, readDraft } from './draft_checks.ts';
+import { choiceAt, deadlineOf, type DraftBook, GRACE_MS, pickerAt, readDraft } from './draft_checks.ts';
 
 export const DRAFTERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: `mgr${i}` }));
 const PICK_SECONDS = 30;
@@ -101,6 +103,20 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     }
     throw new Error(`"${l.name}" never finished`);
   }
+  /** Note what the auto-picks of a finished draft had to do: follow a queue, step over a stock, fall back to the largest. */
+  async function meetChoices(l: League) {
+    const b = await readDraft(w, l.id), queued = new Set<string>();
+    for (const p of b.picks.filter((x) => x.source.startsWith('auto_'))) {
+      const c = choiceAt(b, w.prices, b.seats, p.n, p.at);
+      if (c.from === 'queue') { met.add("an auto-pick from a manager's queue"); queued.add(p.user); }
+      if (c.from === 'queue' && c.passed.some((s) => !b.picks.some((x) => x.n < p.n && x.symbol === s))) met.add('a queued stock that may not be taken');
+      if (c.from === 'largest') met.add(queued.has(p.user) ? 'an auto-pick after the queue ran out' : 'an auto-pick with no queue');
+      if (c.from === 'largest' && c.passed.length) met.add('a larger company that may not be taken');
+    }
+  }
+  /** Stocks by the size of the company, smallest first: a queue of these is never what "the largest" would take. */
+  const smallFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).sort((a, b) => (marketCap(seed, a) ?? 0) - (marketCap(seed, b) ?? 0) || (a < b ? -1 : 1));
+  const saveQueue = (l: League, m: Who, symbols: string[]) => act('save a draft queue', `${m.name} saves a queue of ${symbols.length} ("${l.name}")`, 'ok', () => rpc(m, 'set_draft_queue', { p_league_id: l.id, p_symbols: symbols }));
   /** A manager's own order of preference, from the seed. */
   const liking = (m: Who, free: string[]) => { const k = seed * 31 + Number(m.id.slice(-2)) * 17; return [...free].sort((a, b) => ((SYMBOLS.indexOf(a) * 37 + k) % 61) - ((SYMBOLS.indexOf(b) * 37 + k) % 61) || (a < b ? -1 : 1)); };
   const stakes = { stake_mode: 'fixed_notional', notional_per_slot: 10000 };
@@ -146,13 +162,22 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   });
 
   // ── 2. the budget with no room to spare ─────────────────────────────────────────────────────
+  // a stock they can't afford, then two small and cheap ones
+  const affordable = smallFirst().filter((s) => priceNow(s) < budget / 5);
+  await saveQueue(tight, DRAFTERS[4], [[...SYMBOLS].sort((a, b) => priceNow(b) - priceNow(a))[0], ...affordable.slice(0, 2)]);
   await until(tight.at + 10_000);
   say(`the budget is $${budget} for five stocks`);
   await play(tight, [DRAFTERS[4]], (_m, free) => [...free].sort((a, b) => priceNow(b) - priceNow(a) || (a < b ? -1 : 1)));
 
+  await meetChoices(tight);
+
   // ── 3. price ranges and a category ──────────────────────────────────────────────────────────
+  // a stock nobody may draft, then a small company of the lowest range and one of the next
+  const priced = (lo: number, hi: number) => smallFirst().filter((s) => priceNow(s) > lo && priceNow(s) < hi && !inCategory.includes(s));
+  await saveQueue(ranges, four[1], [barred[0], ...priced(0, 75).slice(0, 1), ...priced(85, 135).slice(0, 1)]);
   await until(ranges.at + 10_000);
   await play(ranges, [four[1], four[3]], liking);
+  await meetChoices(ranges);
   if ((await readDraft(w, ranges.id)).picks.some((p) => p.source.startsWith('auto_') && p.slot && inCategory.includes(p.symbol))) met.add('an auto-pick of a stock in the category');
 
   // ── 4. the order never saved, and no prices while a missed turn waits ───────────────────────
@@ -189,6 +214,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   met.add('a postponed draft that then starts');
 
   const NEEDED = ['a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
+    "an auto-pick from a manager's queue", 'a queued stock that may not be taken', 'an auto-pick after the queue ran out', 'an auto-pick with no queue', 'a larger company that may not be taken',
     'a missed turn with no prices', 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
   facts.missing.push(...NEEDED.filter((x) => !met.has(x)).map((x) => `the situation "${x}"`));
   facts.leagueIds = [saved, tight, ranges, unsaved, short].map((l) => l.id);

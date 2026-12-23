@@ -4,7 +4,7 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
-import { checkDraft, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt } from './draft_checks.ts';
+import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt } from './draft_checks.ts';
 import { instant } from './price_world.ts';
 
 const H = 3_600_000, S = 1_000;
@@ -13,13 +13,13 @@ const NOW = AT + 2 * H;
 const SEATS = ['u1', 'u2', 'u3', 'u4'];
 const STOCKS = Array.from({ length: 12 }, (_, i) => `S${i + 1}`); // S1 costs $10, S2 $20, up to S12 at $120
 const price = (s: string) => Number(s.slice(1)) * 10;
-const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12' };
+const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12', downBetween: () => false };
 
 /** Four managers, two rounds, ten seconds between picks, the stocks in `take` order. */
 function draft(take = STOCKS.slice(0, 8), over: Partial<DraftBook> = {}, each: (p: DraftPick, i: number) => Partial<DraftPick> = () => ({})): DraftBook {
   const b: DraftBook = {
     leagueId: 'L', name: 'league', stake: 'fixed_notional', rounds: 2, budget: null, notional: 1000, pickSeconds: 30, orderMode: 'random', status: 'completed',
-    startedAt: AT, dates: [{ at: AT - 5 * H, date: AT }], postponed: null, seats: SEATS, orders: [{ at: AT - H, order: SEATS }], saved: [], slots: [], picks: [], calls: [],
+    startedAt: AT, dates: [{ at: AT - 5 * H, date: AT }], postponed: null, seats: SEATS, orders: [{ at: AT - H, order: SEATS }], saved: [], slots: [], picks: [], calls: [], queues: [], sweeps: [],
     stocks: new Map(STOCKS.map((s, i) => [s, { draftable: s !== 'S11', categories: i % 2 ? ['tech'] : [] }])), anyStock: false, ...over,
   };
   b.picks = take.map((symbol, i) => {
@@ -155,4 +155,72 @@ Deno.test('D6: the order locks an hour before, and a random one does not exist s
   assertEquals(manual([{ at: AT - 3 * H, order: other }, { at: AT - 2 * H, order: SEATS }], [{ at: AT - 2 * H, order: SEATS }]), []);
   assertEquals(manual([{ at: AT - 3 * H, order: other }, { at: AT - H + 1, order: SEATS }], []), ['D6: the draft order changed after it was locked.']);
   assertEquals(manual([{ at: AT - 3 * H, order: SEATS }], [{ at: AT - 2 * H, order: other }]), ["D6: the draft did not use the commissioner's order."]);
+});
+
+// ── D7 ─────────────────────────────────────────────────────────────────────────────────────────
+/** Every stock with a size: `big` first, then the rest in the order of STOCKS. */
+const sized = (big: string[], over: Partial<DraftBook['stocks'] extends Map<string, infer V> ? V : never> = {}): DraftBook['stocks'] =>
+  new Map(STOCKS.map((s, i) => [s, { draftable: s !== 'S11', categories: i % 2 ? ['tech'] : [], cap: big.includes(s) ? 1000 - big.indexOf(s) : 100 - i, ...over }]));
+const LATE = { source: 'auto_best', at: AT + 101 * S };
+const queue = (symbols: string[], at = AT, user = 'u1') => ({ at, user, symbols });
+Deno.test('D7: with no queue the auto-pick takes the largest company it may take', () => {
+  const eighth = (symbol: string, stocks = sized(['S11', 'S12', 'S3', 'S9']), over: Partial<DraftBook> = {}) =>
+    found(draft(undefined, { stocks, ...over }, (_, i) => (i === 7 ? { ...stock(symbol), ...LATE } : {})));
+  // S11 may not be drafted, S12 has no price and S3 is taken: S9 is the largest left
+  assertEquals(eighth('S9'), []);
+  assertEquals(eighth('S10'), ['D7: the auto-pick (pick 8) did not take the largest company it may take.']);
+  // two of one size: either will do; a company of unknown size comes last
+  assertEquals(['S8', 'S9', 'S10'].map((s) => eighth(s, sized([], { cap: 5 }))), [[], [], []]);
+  const unknown = sized(['S9']);
+  unknown.get('S9')!.cap = null;
+  assertEquals([eighth('S9', unknown).length, eighth('S8', unknown).length], [1, 0]);
+});
+Deno.test('D7: the queue comes first, in its order, and a stock that may not be taken is stepped over', () => {
+  const eighth = (symbol: string, queues: DraftBook['queues']) => found(draft(undefined, { stocks: sized(['S9']), queues }, (_, i) => (i === 7 ? { ...stock(symbol), ...LATE } : {})));
+  const not = "D7: the auto-pick (pick 8) did not take the first stock it may take from the manager's queue.";
+  assertEquals(eighth('S10', [queue(['S10', 'S8'])]), []);
+  assertEquals(eighth('S8', [queue(['S10', 'S8'])]), [not]);
+  assertEquals(eighth('S9', [queue(['S10', 'S8'])]), [not]);
+  assertEquals(eighth('S8', [queue(['S3', 'S11', 'S12', 'S8'])]), []); // taken, barred, no price
+  assertEquals(eighth('S9', [queue(['S3', 'S11'])]), []); // nothing in it may be taken: the largest
+  assertEquals(eighth('S10', [queue(['S8']), queue(['S10'], AT + S)]), []); // the last list saved counts
+  assertEquals(eighth('S9', [queue(['S8'], AT, 'u2'), queue(['S8'], AT + 200 * S)]), []); // not another manager's, not a later one
+});
+Deno.test('D7: a budget rules out what is too dear and what leaves too little', () => {
+  // u4 picks fourth and fifth on $110: S10 leaves $10 for S1, S9 would leave more
+  const fourth = (symbol: string, budget: number, big: string[]) => found(draft(['S5', 'S6', 'S7', symbol, 'S1', 'S2', 'S3', 'S4'], { stake: 'budget_cap', notional: null, budget, stocks: sized(big) },
+    (p, i) => ({ qty: 1, at: AT + (i < 3 ? (i + 1) * 10 : 61 + (i - 3) * 10) * S, ...(i === 3 ? { source: 'auto_best' } : { price: p.price }) })));
+  assertEquals(fourth('S10', 110, ['S10', 'S9']), []);
+  assertEquals(fourth('S9', 110, ['S10', 'S9']), ['D7: the auto-pick (pick 4) did not take the largest company it may take.']);
+  assertEquals(fourth('S9', 105, ['S10', 'S9']), []); // S10 would leave $5, and the cheapest stock costs $10
+});
+Deno.test('D7: a stock that would leave a slot nobody can fill is not a legal choice', () => {
+  const slots = [{ id: 'any', count: 1, min: null, max: null, category: null }, { id: 'tech', count: 1, min: null, max: null, category: 'tech' }];
+  // six stocks are in the category, S12 has no price: after S2 four are left for four managers, and S4 is the largest
+  const order = ['u1', 'u2', 'u3', 'u4'], stocks = sized(['S4', 'S5']);
+  const b = draft(['S1', 'S2'], { stake: 'price_tiers', slots, stocks }, () => ({ slot: 'any' }));
+  assertEquals(choiceAt(b, tape, order, 3, AT + 60 * S).take, ['S4']); // it can go in u3's tech slot
+  const full = draft(['S1', 'S2', 'S3', 'S5', 'S4'], { stake: 'price_tiers', slots, stocks: sized(['S6', 'S7']) }, (_, i) => ({ slot: i < 4 ? 'any' : 'tech' }));
+  assertEquals(choiceAt(full, tape, order, 6, AT + 90 * S).take, ['S6']);
+  // already one stock short: a pick that makes it no worse is still legal
+  const last = draft(['S1', 'S2'], { stake: 'price_tiers', slots, stocks: sized(['S4', 'S7']) }, () => ({ slot: 'any' }));
+  last.stocks.get('S10')!.draftable = false; // S4, S6 and S8 are left for four tech slots
+  assertEquals(choiceAt(last, tape, order, 3, AT + 60 * S).take, ['S4']);
+  const mine = draft(['S2', 'S1', 'S3', 'S5'], { stake: 'price_tiers', slots, stocks: sized(['S4', 'S7']) }, (_, i) => ({ slot: i ? 'any' : 'tech' }));
+  mine.stocks.get('S10')!.draftable = false; // three tech stocks for the other three, and u1's own open slot is `any`
+  assertEquals(choiceAt(mine, tape, order, 8, AT + 90 * S), { ...choiceAt(mine, tape, order, 8, AT + 90 * S), take: ['S7'], passed: ['S4'] });
+});
+
+// ── D8 ─────────────────────────────────────────────────────────────────────────────────────────
+Deno.test('D8: the auto-pick is made by the second firing of the sweep', () => {
+  const end = AT + 100 * S;
+  const run = (at: number, down = false) => {
+    const r = new Rubric();
+    checkDraft(r, { ...pick(8, { source: 'auto_best', at }), sweeps: [end - 1 * S, end, end + 1 * S, end + 3 * S, end + 5 * S] }, { ...tape, downBetween: () => down }, { now: NOW });
+    return [r.violations.map((v) => `${v.rule}: ${v.found}`), r.counts.get('D8') ?? 0, r.notes.length];
+  };
+  assertEquals(run(end + 1 * S + 50), [[], 1, 0]);
+  assertEquals(run(end + 3 * S + 50), [[], 1, 0]);
+  assertEquals(run(end + 5 * S + 40), [['D8: 3 firings, 5.0 s'], 1, 0]);
+  assertEquals(run(end + 5 * S + 50, true), [[], 0, 1]); // prices were out: said, and not counted as a pass
 });
