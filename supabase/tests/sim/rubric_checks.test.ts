@@ -8,7 +8,7 @@
  * must pass, and each broken one must fail for its own reason.
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { checkHoldings, checkSqlJobs, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkSqlJobs, Rubric } from './rubric_checks.ts';
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
 
@@ -16,13 +16,14 @@ const U = 'u1', L = 'league';
 const OPEN = '2027-02-01T14:30:00Z', CLOSE = '2027-02-05T21:00:00Z';
 const at = (day: number, hour = 17) => `2027-02-0${day}T${hour}:00:00Z`;
 type Trade = { t: string; symbol: string; action: 'buy' | 'sell'; quantity: number };
-type Snap = { symbol: string; quantity: number; entered_mid_week: boolean };
-const start = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: false });
-const mid = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: true });
+type Snap = { symbol: string; quantity: number; entered_mid_week: boolean; week_end_price: number | null };
+const start = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: false, week_end_price: 12 });
+const mid = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: true, week_end_price: 12 });
 
 /** A world that answers only what checkHoldings asks; an unknown question is an error, never an empty answer. */
-async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[]): Promise<string[]> {
+async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[], faults: unknown[] = []): Promise<string[]> {
   const w = {
+    prices: { faults },
     sqlOwner: {
       query: (sql: string) => {
         const rows = /from drafts/.test(sql) ? picks.map(([symbol, q]) => ({ t: '2027-01-03T15:00:00Z', user_id: U, symbol, quantity: q, entry_price: 10 }))
@@ -41,7 +42,7 @@ async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Sn
   } as unknown as World;
   const r = new Rubric();
   await checkHoldings(w, r, L, 5, [U]);
-  return r.violations.map((v) => `${v.rule}: ${/mid-week/.test(v.what) ? 'mid-week' : /week-start/.test(v.what) ? 'week-start' : 'ledger'}: expected ${v.expected}, found ${v.found}`);
+  return r.violations.map((v) => `${v.rule}: ${v.rule === 'CLOSE' ? v.what.split(' ')[0] : /mid-week/.test(v.what) ? 'mid-week' : /week-start/.test(v.what) ? 'week-start' : 'ledger'}: expected ${v.expected}, found ${v.found}`);
 }
 
 // held SBO entering the week, lost it on Monday to a claim for SBK, bought it back on Thursday (season 6)
@@ -80,6 +81,20 @@ Deno.test('O7: a new stock bought and sold again inside the week has no row', as
   const trades: Trade[] = [{ t: at(2), symbol: 'SCA', action: 'buy', quantity: 10 }, { t: at(3), symbol: 'SCA', action: 'sell', quantity: 10 }];
   assertEquals(await broken([['SBO', 40]], trades, [start('SBO', 40)]), []);
   assertEquals(await broken([['SBO', 40]], trades, [start('SBO', 40), mid('SCA', 10)]), ['O7: mid-week: expected (nothing), found SCA x10.0000']);
+});
+
+Deno.test('CLOSE: the kept week-start row of a stock bought back must carry the closing price', async () => {
+  const unpriced = { ...start('SBO', 40), week_end_price: null };
+  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)]), ['CLOSE: SBO: expected a closing price above zero, found null']);
+  // sold and not bought back: nothing is valued at the close; and a season with an injected price fault is not asked
+  assertEquals(await broken([['SBO', 40]], BACK.slice(0, 2), [unpriced, mid('SBK', 46)]), []);
+  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], [{}]), []);
+});
+
+Deno.test('GATE: a request the stand-in could not answer is reported once, with how often', () => {
+  const r = new Rubric();
+  checkGateway(r, { calls: ['a', 'b', 'c'], gaps: ['GET /x: no', 'GET /x: no', 'GET /y: no'] });
+  assertEquals([r.counts.get('GATE'), r.violations.map((v) => `${v.rule} ${v.found}`)], [3, ['GATE GET /x: no (2 times)', 'GATE GET /y: no (1 time)']]);
 });
 
 Deno.test('a scheduled SQL job whose command fails is reported once per job, with how often', () => {

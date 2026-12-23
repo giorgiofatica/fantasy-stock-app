@@ -20,6 +20,8 @@ export const RULES: Record<string, string> = {
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
   ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
   JOB: "Every scheduled job's SQL runs without a database error (a simulator expectation, not a RUBRIC.md rule).",
+  GATE: 'The simulator could answer every request as production would (a simulator expectation, not a RUBRIC.md rule).',
+  CLOSE: "A stock held at the week's close has a closing price on its snapshot row (a simulator expectation, not a RUBRIC.md rule).",
 };
 export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
 
@@ -194,8 +196,8 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
 
     if (!playing.has(uid)) continue;
     // (2) the week's snapshot rows: what was held entering the week, plus what was bought in it
-    const snaps = (await w.sqlOwner.query<{ symbol: string; quantity: string; entered_mid_week: boolean }>(
-      `select symbol, quantity, entered_mid_week from week_snapshots where league_id = $1 and user_id = $2 and week_number = $3`, [leagueId, uid, weekNumber])).rows;
+    const snaps = (await w.sqlOwner.query<{ symbol: string; quantity: string; entered_mid_week: boolean; week_end_price: string | null }>(
+      `select symbol, quantity, entered_mid_week, week_end_price from week_snapshots where league_id = $1 and user_id = $2 and week_number = $3`, [leagueId, uid, weekNumber])).rows;
     const atStart = net(uid, weekStart);
     const expectStart = new Map(atStart);
     const gotStart = new Map(snaps.filter((s) => !s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
@@ -207,11 +209,22 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
     // at the close. The app keeps ONE row per stock and week, so a stock held entering the week, sold, and
     // bought back has its week-start row (compared just above) and no second one; a stock bought and sold
     // again inside the week has none. Either way its trades are scored from the trade list (W4).
-    const boughtMid = new Map([...net(uid, weekEnd + 1)].filter(([symbol]) => !atStart.has(symbol)));
+    const atEnd = net(uid, weekEnd + 1);
+    const boughtMid = new Map([...atEnd].filter(([symbol]) => !atStart.has(symbol)));
     const gotMid = new Map(snaps.filter((s) => s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
     r.examined('O7');
     if (!same(boughtMid, gotMid)) {
       r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's mid-week purchases are not what their week's snapshot rows show.", expected: show(boughtMid), found: show(gotMid) });
+    }
+    // CLOSE: a stock bought back is valued at the close from its week-start row, so that row must carry the
+    // price. Not asked of a season with an injected fault: a price may then be missing for good reason.
+    if (w.prices.faults.length > 0) continue;
+    for (const s of snaps) {
+      if (!atEnd.has(s.symbol)) continue;
+      r.examined('CLOSE');
+      if (!(num(s.week_end_price ?? 0) > 0)) {
+        r.fail({ rule: 'CLOSE', league: leagueId, week: weekNumber, user: uid, what: `${s.symbol} was held at the week's close and its snapshot row has no closing price.`, expected: 'a closing price above zero', found: String(s.week_end_price) });
+      }
     }
   }
 }
@@ -350,6 +363,17 @@ export async function checkSeasonEnded(w: World, r: Rubric, leagueId: string) {
   const loser = final.winner_user_id === final.team1_user_id ? final.team2_user_id : final.team1_user_id;
   if (rec.champion_user_id !== final.winner_user_id || rec.runner_up_user_id !== loser) {
     fail("The recorded champion and runner-up are not the final's winner and loser.", `${final.winner_user_id} then ${loser}`, `${rec.champion_user_id} then ${rec.runner_up_user_id}`);
+  }
+}
+
+// ── GATE ──────────────────────────────────────────────────────────────────────────────────────
+/** GATE (a simulator expectation, not a RUBRIC.md rule): see Rest.gaps in harness.ts. One violation per different gap. */
+export function checkGateway(r: Rubric, rest: { calls: string[]; gaps: string[] }) {
+  r.examined('GATE', rest.calls.length);
+  const times = new Map<string, number>();
+  for (const g of rest.gaps) times.set(g, (times.get(g) ?? 0) + 1);
+  for (const [gap, n] of times) {
+    r.fail({ rule: 'GATE', what: 'The simulator could not answer a request as production would.', expected: 'every request is answered', found: `${gap} (${n} time${n === 1 ? '' : 's'})` });
   }
 }
 

@@ -10,7 +10,7 @@ import { clock } from './boot.ts';
 import { World } from './world.ts';
 import { playOneLeague, WEEK_JOBS } from './scenario_one_league.ts';
 import { playSeason, SEASON_JOBS } from './scenario_season.ts';
-import { checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
 export type Scenario = 'week' | 'season';
@@ -64,7 +64,9 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   } catch (e) {
     rubric.fail({ rule: 'RUN', what: `The season could not be played to its end: ${(e as Error).message}`, expected: 'a played season', found: String((e as Error).stack ?? e).slice(0, 400) });
   }
-  checkSqlJobs(rubric, w.scheduler.runs); // also after a season that stopped early
+  // also after a season that stopped early
+  checkSqlJobs(rubric, w.scheduler.runs);
+  checkGateway(rubric, w.rest);
   load.jobRuns = w.scheduler.runs.length;
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);

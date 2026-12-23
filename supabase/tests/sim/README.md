@@ -18,7 +18,10 @@ checks J5 and S2. The report names every rule of the rubric that was not checked
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
 of the scenario, not a rule of the rubric. `JOB` is the same kind of thing: a scheduled job whose SQL
-fails with a database error fails the run, once per job.
+fails with a database error fails the run, once per job. So are `GATE` (a request the stand-in could not
+answer as production would: an unknown shape or address, a column, table or function that is not there;
+`Rest.gaps` in `harness.ts`, with one named exception) and `CLOSE` (a stock held at the week's close has
+a closing price on its snapshot row).
 
 | File | What |
 |---|---|

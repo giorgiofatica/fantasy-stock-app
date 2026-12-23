@@ -14,7 +14,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { runSeason } from './run_season.ts';
 import { writeRun } from './report.ts';
-import { checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkSeasonEnded, checkScoredOnce, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkSeasonEnded, checkScoredOnce, checkSqlJobs, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
 import { MANAGERS } from './scenario_one_league.ts';
 import { clock } from './boot.ts';
 
@@ -53,6 +53,42 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
       await w.sqlOwner.exec(`create table sim_kept as select * from week_snapshots where ${its}`);
       await run('O7', () => w.sqlOwner.exec(`delete from week_snapshots where ${its}`), (r) => checkHoldings(w, r, L, facts.week, uids), about);
       await w.sqlOwner.exec(`insert into week_snapshots select * from sim_kept; drop table sim_kept`);
+    }
+    // CLOSE: the real close of mgr3's bought-back stock is taken off its week-start row
+    {
+      const its = `league_id = '${L}' and user_id = '${uids[2]}' and not entered_mid_week and symbol in (select symbol from trades where league_id = '${L}' and user_id::text = '${uids[2]}' and action = 'buy')`;
+      await w.sqlOwner.exec(`create table sim_kept as select id, week_end_price p from week_snapshots where ${its}`);
+      await run('CLOSE', () => w.sqlOwner.exec(`update week_snapshots set week_end_price = null where ${its}`), (r) => checkHoldings(w, r, L, facts.week, uids));
+      await w.sqlOwner.exec(`update week_snapshots s set week_end_price = k.p from sim_kept k where k.id = s.id; drop table sim_kept`);
+    }
+    // JOB: a scheduled job whose SQL raises, run by the real scheduler
+    await run('JOB', () => w.scheduler.runJob({ jobname: 'sim_broken', command: 'select 1/0' }), (r) => Promise.resolve(checkSqlJobs(r, w.scheduler.runs)), 'sim_broken');
+    // GATE: each kind of request the stand-in cannot answer, sent through the app's own client or fetch
+    {
+      const app = w.as(uids[0]);
+      const gaps: Array<[string, () => PromiseLike<unknown>]> = [
+        ['unsupported filter', () => app.from('leagues').select('id').textSearch('name', 'x')],
+        ['unsupported PUT', () => fetch('http://stub.supabase.test/rest/v1/leagues', { method: 'PUT', body: '{}' })],
+        ['column "no_such_column" does not exist', () => app.from('user_profiles').select('no_such_column')],
+        ['no such database function', () => app.rpc('no_such_function')],
+        ['nothing answers this address', () => fetch('https://example.test/x').catch(() => null)],
+        ['the price world does not serve it', () => fetch('https://data.alpaca.markets/v9/nothing')],
+      ];
+      for (const [says, send] of gaps) {
+        w.rest.gaps = [];
+        await send();
+        const r = new Rubric();
+        checkGateway(r, w.rest);
+        assertEquals(r.violations.map((v) => v.rule), ['GATE'], `GATE: ${says}: one gap, found ${JSON.stringify(w.rest.gaps)}`);
+        assert(r.violations[0].found.includes(says), `GATE: expected "${says}", found ${r.violations[0].found}`);
+        bites.push(`GATE fails on: ${says}`);
+      }
+      // a refusal production would give too is an answer, and so is the one named exception (push.ts)
+      w.rest.gaps = [];
+      await app.rpc('renew_league', { p_league_id: '00000000-0000-4000-8000-0000000000ff' });
+      await w.as(uids[1]).from('leagues').delete().eq('id', L);
+      await app.from('user_profiles').select('expo_push_token');
+      assertEquals(w.rest.gaps, [], 'GATE: a real refusal is not a gap');
     }
     // W4: a stored gain $25 off the independent calculation
     await run('W4', () => w.sqlOwner.exec(`update matchups set team1_gain = team1_gain + 25 where league_id = '${L}' and week_number = 1`),
@@ -147,7 +183,7 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   }
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
-  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5', 'JOB', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
   // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
   assertEquals(season.counts.S2 ?? 0, 0);
 });
