@@ -312,7 +312,9 @@ export interface Gateway {
   /** Handler instance tag (see load). */
   tag?: string;
   /** Called for every request and reply (the full log). */
-  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string; /** The signed-in manager who sent it, if one did. */ user?: string }) => void;
+  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string; /** The signed-in manager who sent it, if one did. */ user?: string; /** What `mark` said when the request came in. */ since?: number }) => void;
+  /** Read as each request comes in and handed to `log` with its reply (the simulator counts injected faults here). */
+  mark?: () => number;
 }
 
 /** A signed-in manager's token in this world: `sim.<uuid>`; the gateway turns it into claims. */
@@ -344,6 +346,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     gw.onRequest?.();
+    const since = gw.mark?.();
     const req = input instanceof Request ? input : null;
     const url = new URL(req ? req.url : String(input));
     const method = (req?.method ?? init?.method ?? 'GET').toUpperCase();
@@ -352,7 +355,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
     const body = raw ? JSON.parse(raw) : undefined;
     const done = async (r: Response | Promise<Response>) => {
       const res = await r;
-      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000), user: identify(headers).uid });
+      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000), user: identify(headers).uid, since });
       return res;
     };
     if (url.hostname === 'data.alpaca.markets') {

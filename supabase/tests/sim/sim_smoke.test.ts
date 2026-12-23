@@ -26,9 +26,31 @@ const canWrite = () => Deno.permissions.querySync({ name: 'write', path: 'local/
 Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 hold, and the checker fails on broken data' }, async () => {
   const started = realNow();
   const bites: string[] = [];
+  let answered = 0;
   const season = await runSeason(1, '', async ({ w, facts }) => {
     const L = facts.leagueId;
     const uids = MANAGERS.map((m) => m.id);
+    // J5 looks at each handler run once and at each manager's own call once (checked after the season)
+    answered = w.scheduler.runs.filter((x) => x.kind === 'handler').length + w.doorCalls.length;
+    // J5 excuses only a call whose own request an injected fault broke, not every call of that season
+    {
+      const quote = async (symbol: string) => {
+        const n = w.doorCalls.length;
+        await w.as(uids[0]).functions.invoke('quote', { body: { symbol } });
+        assertEquals(w.doorCalls.length, n + 1, 'one call by a manager is recorded once');
+        return w.doorCalls[n];
+      };
+      const always = { from: 0, to: Number.MAX_SAFE_INTEGER };
+      w.prices.faults.push({ kind: 'timeout', match: /nothing-asks-for-this/, ...always });
+      assertEquals((await quote('SBA')).faulted, false, 'a fault elsewhere excuses nothing');
+      w.prices.faults.push({ kind: 'timeout', ...always });
+      assertEquals((await quote('SBB')).faulted, true, 'the call that met the fault is excused');
+      w.prices.faults.length = 0;
+      assertEquals((await quote('SBC')).faulted, false, 'nor does a fault that is over');
+      const n = w.doorCalls.length;
+      await w.invoke('quote');
+      assertEquals(w.doorCalls.length, n, "a call with the scheduler's key is not a manager's");
+    }
     const run = async (rule: string, tamper: () => Promise<unknown>, check: (r: Rubric) => Promise<void>, about?: string) => {
       await tamper();
       const r = new Rubric();
@@ -215,6 +237,7 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
   for (const rule of ['W1', 'W4', 'J1', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  assertEquals(season.counts.J5, answered, 'J5: every handler run and every manager call, each once');
   // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
   assertEquals(season.counts.S2 ?? 0, 0);
 });

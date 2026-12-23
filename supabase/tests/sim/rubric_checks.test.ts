@@ -8,7 +8,7 @@
  * must pass, and each broken one must fail for its own reason.
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { checkGateway, checkHoldings, checkSqlJobs, Rubric } from './rubric_checks.ts';
+import { checkGateway, checkHoldings, checkSeasonEnded, checkSqlJobs, Rubric } from './rubric_checks.ts';
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
 
@@ -106,4 +106,49 @@ Deno.test('a scheduled SQL job whose command fails is reported once per job, wit
   const ok = new Rubric();
   checkSqlJobs(ok, [run('fine')]);
   assertEquals(ok.violations, []);
+});
+
+Deno.test("O7: a deleted manager's history is still checked, read as another member sees it", async () => {
+  const GONE = 'u2', readers: string[] = [];
+  const check = async (kept: number) => {
+    const pick = (user_id: string, symbol: string, quantity: number) => ({ t: '2027-01-03T15:00:00Z', user_id, symbol, quantity, entry_price: 10 });
+    const w = {
+      prices: { faults: [] },
+      sqlOwner: {
+        query: (sql: string, p: unknown[]) => {
+          const rows = /from drafts/.test(sql) ? [pick(U, 'SBO', 40), pick(GONE, 'SCA', 10)]
+            : /from trades/.test(sql) ? []
+            : /from week_snapshots/.test(sql) ? [p[1] === GONE ? start('SCA', kept) : start('SBO', 40)]
+            : /select week_start, week_end from matchups/.test(sql) ? [{ week_start: OPEN, week_end: CLOSE }]
+            : /from matchups, lateral/.test(sql) ? [{ u: U }, { u: GONE }] : null;
+          if (rows === null) throw new Error(`unexpected query: ${sql}`);
+          return Promise.resolve({ rows });
+        },
+      },
+      as: (uid: string) => ({ rpc: () => {
+        readers.push(uid);
+        return Promise.resolve({ data: { activity: [[U, 'SBO', 40], [GONE, 'SCA', 10]].map(([user_id, symbol, quantity]) => ({ user_id, symbol, action: null, kind: 'pick', quantity })) } });
+      } }),
+    } as unknown as World;
+    const r = new Rubric();
+    await checkHoldings(w, r, L, 2, [U, GONE], [GONE]);
+    return r.violations.map((v) => `${v.rule} ${v.user}: expected ${v.expected}, found ${v.found}`);
+  };
+  assertEquals(await check(10), []);
+  assertEquals(readers, [U, U], 'a deleted account cannot sign in');
+  assertEquals(await check(9), ['O7 u2: expected SCA x10.0000, found SCA x9.0000']);
+});
+
+Deno.test("S2: the final's winner must be one of its two managers, and the record must match it", async () => {
+  const check = async (winner: string | null, champion: string, runnerUp: string) => {
+    const w = { sqlOwner: { query: (sql: string) => Promise.resolve({ rows: /from matchups/.test(sql)
+      ? [{ team1_user_id: 'a', team2_user_id: 'b', winner_user_id: winner }] : [{ champion_user_id: champion, runner_up_user_id: runnerUp }] }) } } as unknown as World;
+    const r = new Rubric();
+    await checkSeasonEnded(w, r, L);
+    return r.violations.map((v) => v.what);
+  };
+  assertEquals(await check('a', 'a', 'b'), []);
+  assertEquals(await check('b', 'b', 'a'), []);
+  assertEquals(await check('c', 'c', 'a'), ["The final's winner did not play in it."]);
+  assertEquals(await check('a', 'b', 'a'), ["The recorded champion and runner-up are not the final's winner and loser."]);
 });

@@ -2,8 +2,9 @@
 import { assertEquals } from 'jsr:@std/assert';
 import { indexLine, RUBRIC_IDS, type RunInfo, type SeasonResult } from './report.ts';
 
+// S2 is there with nothing examined: a rule counts as checked only once something was
 const season = (scenario: string, broke = false) => ({
-  seed: 1, scenario, counts: { W1: 1, W4: 2, ACT: 9, GATE: 3 }, violations: broke ? [{ rule: 'W1', what: 'x', expected: 'x', found: 'x' }] : [],
+  seed: 1, scenario, counts: { W1: 1, W4: 2, S2: 0, ACT: 9, GATE: 3 }, violations: broke ? [{ rule: 'W1', what: 'x', expected: 'x', found: 'x' }] : [],
 } as unknown as SeasonResult);
 const run = (kind: string, seasons: SeasonResult[]): RunInfo => ({ kind, code: 'main @ abc1234', startedAtReal: Date.parse('2026-12-23T03:57:12Z'), seconds: 1, seasons, root: '', replayPrefix: '' });
 const WEEK = 'one league, one scored week', WHOLE = 'a whole season to a champion';

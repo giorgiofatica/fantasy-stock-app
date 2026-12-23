@@ -155,7 +155,7 @@ export function indexLine(run: RunInfo, folder: string, githubRun?: string): str
   const time = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(t).replace(/\s/g, ' ');
   const name = testName(run, githubRun !== undefined);
   const n = run.seasons.length, failed = run.seasons.filter((s) => s.violations.length).length;
-  const rules = RUBRIC_IDS.filter((id) => run.seasons.some((s) => id in s.counts)).length;
+  const rules = RUBRIC_IDS.filter((id) => run.seasons.some((s) => (s.counts[id] ?? 0) > 0)).length;
   const where = githubRun !== undefined ? `on GitHub, ${run.code}, run ${githubRun}`
     : `on this Mac${name === 'Simulator: one week' ? '' : ', on request'} (${run.code})`;
   return `- ${day} ${time} PT · ${name} · ${failed ? `FAILED (${failed} of ${n} seasons broke a rule)` : 'passed'} · ${n} season${n === 1 ? '' : 's'}, ${rules} of ${RUBRIC_IDS.length} rules · ${where} · ${folder}/report.md`;

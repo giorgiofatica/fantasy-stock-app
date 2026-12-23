@@ -48,7 +48,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   w.afterJob.push(async (r) => {
     if (r.kind !== 'handler') return;
     await checkJobEnded(w, rubric, r.job, r.fn, r.at);
-    checkNoServerError(rubric, r.job, r.fn ?? '?', r.status ?? 0, r.at, w.prices.supplierDown(r.at));
+    checkNoServerError(rubric, r.job, r.fn ?? '?', r.status ?? 0, r.at, r.faulted === true);
   });
   let facts: Played | undefined;
   try {
@@ -56,14 +56,16 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     for (const s of facts.surprises) rubric.fail({ rule: 'ACT', what: s.what, expected: s.expected, found: s.found, at: s.at, week: s.week });
     for (const [, v] of facts.actions) rubric.examined('ACT', v.ok + v.refused);
     // J5 also for the calls the managers' own clients made
-    for (const c of w.doorCalls) checkNoServerError(rubric, 'app call', c.fn, c.status, c.at, w.prices.supplierDown(c.at));
+    for (const c of w.doorCalls) checkNoServerError(rubric, 'app call', c.fn, c.status, c.at, c.faulted);
     await checkJobEnded(w, rubric, '(end of season)', undefined, clock.now());
     for (const L of facts.leagueIds ?? [facts.leagueId]) {
-      const uids = (await w.sqlOwner.query<{ user_id: string }>(
-        `select m.user_id::text user_id from league_members m join auth.users u on u.id::text = m.user_id::text where m.league_id = $1 order by 1`, [L])).rows.map((r) => r.user_id);
+      // every seat, a deleted account's too: the seat and its history stay, so its weeks are still checked
+      const seats = (await w.sqlOwner.query<{ user_id: string; gone: boolean }>(
+        `select m.user_id::text user_id, u.id is null gone from league_members m left join auth.users u on u.id::text = m.user_id::text where m.league_id = $1 order by 1`, [L])).rows;
+      const uids = seats.map((s) => s.user_id), gone = seats.filter((s) => s.gone).map((s) => s.user_id);
       await checkScoredOnce(w, rubric, L, clock.now());
       for (const wk of facts.weeks) await checkWeekGains(w, rubric, L, wk);
-      for (const wk of facts.weeks) await checkHoldings(w, rubric, L, wk, uids);
+      for (const wk of facts.weeks) await checkHoldings(w, rubric, L, wk, uids, gone);
       await checkOneOwner(w, rubric, L);
       const ledger = await readLedger(w, L);
       checkTrading(rubric, ledger, tradeCalls(w, L), w.prices);
