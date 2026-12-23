@@ -1,6 +1,8 @@
 # The Test Lead
 
-**Status:** DRAFT for Giorgio, 2026-12-22. Not in force until he approves it.
+**Status:** APPROVED by Giorgio, 2026-12-22, typed in the Planner's chat after the brief,
+the named tests, the dashboard's layout and its limits were shown to him: "yes, approved,
+hand it to the Orchestrator".
 
 Giorgio, 2026-12-22, typed in the Planner's chat: "can we make a new subagent chat that is
 specifcally there for the automated stuff we made? i dont want it to get lost in this chat
