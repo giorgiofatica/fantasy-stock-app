@@ -557,7 +557,8 @@ Deno.test('(f) fallback: a sold-out stock, and the rounding dust of a full sale,
   const p = calculatePortfolio(CASH, [buy('AAA', 2), buy('OUT', 3), buy('DUST', 0.1), buy('DUST', 0.1), buy('DUST', 0.1)],
     [sell('OUT', 3), sell('DUST', 0.3)], new Map([['AAA', 11]]));
   assertEquals(p.unpriced, []);
-  assertAlmostEquals(p.gain, 2, 1e-9);
+  assertEquals(p.holdings.map((h) => h.symbol), ['AAA'], 'dust is not a position');
+  assertEquals([p.totalCost, p.totalValue, p.gain], [20, 22, 2]);
 });
 
 /** The formula before the refusal, kept as the oracle: a fully priced portfolio must score to the same bits. */

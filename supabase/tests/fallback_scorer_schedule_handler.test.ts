@@ -151,13 +151,14 @@ const db: {
   /** Fields of the pending matchup to override (a bye, an older week_end). */
   matchup: Json;
   drafts: Json[];
+  trades: Json[];
   /** This league's week_snapshots rows (none, for every fallback test but the mixed one). */
   snapshots: Json[];
   /** The latest trade per symbol; a symbol absent here has no trade at all. */
   latest: Record<string, number>;
   /** Every price request answers 500. */
   alpacaDown: boolean;
-} = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, snapshots: [], latest: LATEST, alpacaDown: false };
+} = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
 const LEAGUE2 = '33333333-3333-3333-3333-333333333333';
@@ -214,6 +215,7 @@ async function run(schedule: Schedule): Promise<Run> {
     const inLeague2 = url.searchParams.get('league_id') === `eq.${LEAGUE2}`;
     if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : db.snapshots);
     if (p === '/rest/v1/drafts') return ok(inLeague2 ? [] : db.drafts);
+    if (p === '/rest/v1/trades') return pagedSnapshots(url, inLeague2 ? [] : db.trades);
     if (p === '/rest/v1/league_standings' && method !== 'GET') {
       standings.push(body);
       return new Response(null, { status: 201 });
@@ -410,7 +412,7 @@ Deno.test('SCOPE: with the schedule unread, ONLY the snapshot-less fallback is r
 // zero"). The price request can fail, be skipped (no keys), or answer 0; the matchup is refused.
 // ---------------------------------------------------------------------------
 const REASON = 'unscoreable_participant_no_current_price';
-const resetDb = () => Object.assign(db, { result: null, matchup: {}, drafts: DRAFTS, snapshots: [], latest: LATEST, alpacaDown: false });
+const resetDb = () => Object.assign(db, { result: null, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false });
 /** Refused: no result, no standings, the matchup pending, and the entry names every unpriced stock. */
 function assertRefused(r: Run, symbols: string[]) {
   assertEquals([resultPatches(r), r.standings], [[], []], 'a result or standings row was written from a missing price');
@@ -493,6 +495,24 @@ Deno.test('UNCHANGED: an empty portfolio still auto-loses and is never "unpriced
     resetDb();
   }
 });
+
+// A full sale can leave floating-point dust (0.1 bought three times, 0.3 sold: 5.6e-17 shares). That is an
+// empty portfolio, whether or not the sold stock still has a price.
+for (const [name, latest] of [['still priced', { ...LATEST, DUST: 11 }], ['with no price', LATEST]] as const) {
+  Deno.test(`a manager who SOLD EVERYTHING, leaving rounding dust of a stock ${name}, auto-loses as an empty portfolio`, async () => {
+    resetDb();
+    try {
+      db.latest = latest;
+      db.drafts = [DRAFTS[0], ...[1, 2, 3].map(() => ({ user_id: B, symbol: 'DUST', entry_price: 10, quantity: 0.1 }))];
+      db.trades = [{ user_id: B, symbol: 'DUST', action: 'sell', quantity: 0.3, price: 12, created_at: new Date(Date.now() - 2 * HOUR).toISOString() }];
+      const r = await run('regular');
+      assertEquals(resultPatches(r).map((x) => [x.body.winner_user_id, x.body.team1_gain, x.body.team2_gain, x.body.outcome_reason]),
+        [[A, 200, 0, 'team2_empty_auto_loss']], JSON.stringify(r.body));
+    } finally {
+      resetDb();
+    }
+  });
+}
 
 Deno.test('restore env', () => {
   for (const [k, v] of SAVED_ENV) {

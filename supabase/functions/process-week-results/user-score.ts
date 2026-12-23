@@ -321,15 +321,17 @@ export function calculatePortfolio(
   const unpriced: string[] = [];
 
   for (const h of holdings.values()) {
-    if (h.quantity <= 0) continue;
+    // The same threshold as userNetHoldings: rounding dust left by a full sale (0.1 bought three
+    // times, 0.3 sold) is not a holding. It needs no price, adds nothing to the totals, and does
+    // not count as a position, so a manager who sold everything still has an empty portfolio.
+    if (!(h.quantity > HELD_QTY_EPSILON)) continue;
 
     // Counted PER STOCK HELD. A missing price was once replaced by the average cost, which
     // scored the stock at exactly $0.00: one failed price request wrote a final result and a
-    // standings row from numbers nobody measured. Rounding dust left by a full sale is not a
-    // holding (it is worth nothing at any price), so it never blocks a score.
+    // standings row from numbers nobody measured.
     const price = prices.get(h.symbol);
     const priced = price !== undefined && Number.isFinite(price) && price > 0;
-    if (!priced && h.quantity > HELD_QTY_EPSILON) unpriced.push(h.symbol);
+    if (!priced) unpriced.push(h.symbol);
     const value = priced ? price * h.quantity : h.totalCost;
 
     totalCost += h.totalCost;
