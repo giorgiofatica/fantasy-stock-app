@@ -37,7 +37,7 @@ export const RULES: Record<string, string> = {
   W7: "Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result.",
   W8: 'The standings order equals the ranking rule worked out separately.',
   W9: "Season gain is the regular season's total and does not change in the playoffs.",
-  W10: "Each manager's weekly percent gain is their dollar gain divided by the money put into that week's stocks, times 100. The stored figure and the simulator's own separate calculation differ by no more than half of one hundredth of a point.",
+  W10: "Each manager's weekly percent gain is their dollar gain divided by the money put into that week's stocks, times 100. The stored figure and the simulator's own separate calculation differ by no more than half of one hundredth of a point. A manager who never had a stock in the league has no stored percent.",
   S1: 'The playoffs are seeded from the final standings, with the number of teams the commissioner set.',
   S3: "The finished season's order puts the champion first, the final's loser second, and the better-seeded semifinal loser third.",
   S4: "A manager cannot leave between the hour before the draft and the season's end; a commissioner cannot leave at all without handing over.",
