@@ -41,7 +41,7 @@ async function baseDb(): Promise<File | Blob> {
     -- OBSERVATION ONLY (this throwaway database, never a migration): every change to a matchup's score.
     create table public.sim_audit_matchup (id bigserial primary key, matchup_id uuid, at timestamptz default now(),
       old_gain1 numeric, new_gain1 numeric, old_winner text, new_winner text);
-    create function public.sim_audit_matchup_fn() returns trigger language plpgsql security definer as $f$ begin
+    create function public.sim_audit_matchup_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
       insert into public.sim_audit_matchup (matchup_id, old_gain1, new_gain1, old_winner, new_winner)
       values (new.id, old.team1_gain, new.team1_gain, old.winner_user_id, new.winner_user_id); return new; end $f$;
     create trigger sim_audit_matchup after update on public.matchups for each row
@@ -50,16 +50,17 @@ async function baseDb(): Promise<File | Blob> {
       execute function public.sim_audit_matchup_fn();
     -- and every change to a claim, and every state of the claim order (the app overwrites both in place)
     create table public.sim_audit_claims (id bigserial primary key, at timestamptz default now(), kind text, league_id uuid, now jsonb, was jsonb, line text[]);
-    create function public.sim_audit_claim_fn() returns trigger language plpgsql security definer as $f$ begin
+    create function public.sim_audit_claim_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
       insert into public.sim_audit_claims (kind, league_id, now, was) values ('claim', coalesce(new.league_id, old.league_id), to_jsonb(new), to_jsonb(old)); return null; end $f$;
     create trigger sim_audit_claim after insert or update or delete on public.claims for each row execute function public.sim_audit_claim_fn();
-    create function public.sim_audit_line_fn() returns trigger language plpgsql security definer as $f$ begin
+    create function public.sim_audit_line_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
       insert into public.sim_audit_claims (kind, league_id, line)
         select 'line', l, (select array_agg(w.user_id order by w.position) from public.waiver_order w where w.league_id = l)
           from (select distinct league_id l from touched) x order by l; return null; end $f$;
     create trigger sim_audit_line_new after insert on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
     create trigger sim_audit_line_set after update on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
     revoke all on public.sim_audit_matchup, public.sim_audit_claims from public, anon, authenticated, service_role;
+    revoke all on function public.sim_audit_matchup_fn(), public.sim_audit_claim_fn(), public.sim_audit_line_fn() from public, anon, authenticated, service_role;
   `);
   BASE = await db0.dumpDataDir();
   await db0.close();

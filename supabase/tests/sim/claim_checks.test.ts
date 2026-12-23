@@ -199,6 +199,19 @@ Deno.test('C3 fails on a reading that changed, and on an answer that carries som
   assertEquals(blind('[1]', ''), ['C3: [] | [1]']);
   assertEquals(blind('[]', `{"id":"${id}"}`), ['C3: no trace of it | a claim of u1']);
 });
+Deno.test('C3: a claim that wins is public from its fill, not before', () => {
+  const id = '11111111-2222-4333-8444-555555555555', mine = { ...c1, id }, g = good();
+  g.book.events[1] = { at: SUN, claim: mine, was: null };
+  g.book.events.push({ at: RUN, claim: ends(mine, 'won'), was: mine });
+  const told = (at: number) => {
+    const r = new Rubric();
+    checkBlind(r, [g.book], [], [{ at, user: 'u2', what: 'claims', body: `{"id":"${id}"}` }]);
+    return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
+  };
+  assertEquals(told(SUN), ['C3: no trace of it | a claim of u1']);
+  assertEquals(told(RUN - 1), ['C3: no trace of it | a claim of u1']);
+  assertEquals(told(RUN), []);
+});
 Deno.test('the standings: win percentage, then the games among the tied, then dollar gain, then who joined first', () => {
   const m = ['a', 'b', 'c', 'd'].map((user, joined) => ({ user, joined }));
   const g = (week: number, t1: string, t2: string | null, g1: number, g2: number | null): Game => ({ week, playoff: false, t1, t2, g1, g2, at: 0 });

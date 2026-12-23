@@ -420,15 +420,15 @@ export function checkBlind(r: Rubric, books: ClaimBook[], looks: Blind[], replie
       if (now !== was) r.fail({ rule: 'C3', league: l.league, user: l.reader, at: l.at, what: `What a manager can read in ${what} changed when ${l.did}.`, expected: was.slice(0, 160), found: String(now).slice(0, 160) });
     }
   }
-  // no reply may carry another manager's claim, unless it was filled (what filled is public)
-  const owner = new Map<string, string>(), filled = new Set<string>();
-  for (const b of books) for (const e of b.events) if (!('line' in e) && e.claim) { owner.set(e.claim.id, e.claim.user); if (e.claim.status === 'won') filled.add(e.claim.id); }
+  // no reply may carry another manager's claim, unless it had been filled by then (what filled is public)
+  const owner = new Map<string, string>(), filled = new Map<string, number>();
+  for (const b of books) for (const e of b.events) if (!('line' in e) && e.claim) { owner.set(e.claim.id, e.claim.user); if (e.claim.status === 'won' && !filled.has(e.claim.id)) filled.set(e.claim.id, e.at); }
   for (const p of replies) {
     if (!p.user) continue;
     r.examined('C3');
     for (const id of p.body.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g) ?? []) {
       const by = owner.get(id);
-      if (!by || by === p.user || filled.has(id)) continue;
+      if (!by || by === p.user || p.at >= (filled.get(id) ?? Infinity)) continue;
       r.fail({ rule: 'C3', user: p.user, at: p.at, what: `The answer to ${p.what} carried another manager's claim.`, expected: 'no trace of it', found: `a claim of ${by.slice(-2)}` });
       break;
     }
