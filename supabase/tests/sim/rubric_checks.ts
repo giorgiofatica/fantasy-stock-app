@@ -155,7 +155,8 @@ export async function checkOneOwner(w: World, r: Rubric, leagueId: string) {
  * reads it, and the week's snapshot rows) equal the picks plus buys minus sells added up separately
  * from the raw draft and trade rows.
  */
-export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekNumber: number, uids: string[]) {
+/** `gone`: the seats whose account was deleted. They cannot sign in, so their ledger is read as another member sees it. */
+export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekNumber: number, uids: string[], gone: string[] = []) {
   const ev = await events(w, leagueId);
   const net = (uid: string, until = Infinity) => {
     const m = new Map<string, number>();
@@ -179,7 +180,8 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
 
   for (const uid of uids) {
     // (1) the ledger the manager's own client reads (rules in force)
-    const led = await w.as(uid).rpc('get_portfolio_ledger', { p_league_id: leagueId });
+    const reader = gone.includes(uid) ? uids.find((u) => !gone.includes(u)) ?? uid : uid;
+    const led = await w.as(reader).rpc('get_portfolio_ledger', { p_league_id: leagueId });
     const act = ((led.data as { activity?: Array<{ user_id: string; symbol: string; action: string | null; kind: string; quantity: string }> } | null)?.activity ?? [])
       .filter((a) => a.user_id === uid);
     const fromLedger = new Map<string, number>();
@@ -360,6 +362,9 @@ export async function checkSeasonEnded(w: World, r: Rubric, leagueId: string) {
     `select champion_user_id::text, runner_up_user_id::text from league_seasons where league_id = $1`, [leagueId])).rows[0];
   if (!rec?.champion_user_id || !rec.runner_up_user_id) return fail('No champion and runner-up are recorded for the finished season.', 'both recorded', JSON.stringify(rec ?? null));
   if (!final.winner_user_id) return fail('The final has no winner.', 'a winner', 'none');
+  if (![final.team1_user_id, final.team2_user_id].includes(final.winner_user_id)) {
+    return fail("The final's winner did not play in it.", `${final.team1_user_id} or ${final.team2_user_id}`, final.winner_user_id);
+  }
   const loser = final.winner_user_id === final.team1_user_id ? final.team2_user_id : final.team1_user_id;
   if (rec.champion_user_id !== final.winner_user_id || rec.runner_up_user_id !== loser) {
     fail("The recorded champion and runner-up are not the final's winner and loser.", `${final.winner_user_id} then ${loser}`, `${rec.champion_user_id} then ${rec.runner_up_user_id}`);

@@ -48,6 +48,8 @@ export interface Fault { kind: FaultKind; from: number; to: number; symbols?: st
 export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
+  /** How many requests an injected fault has broken so far (a caller compares it before and after its own call). */
+  faultHits = 0;
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number) {}
 
@@ -103,6 +105,7 @@ export class PriceWorld {
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);
+    if (fault) this.faultHits++;
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
     if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: JSON_H });
