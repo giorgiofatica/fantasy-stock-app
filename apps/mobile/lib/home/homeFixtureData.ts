@@ -170,3 +170,17 @@ export const XL_MILLION_ROBERTO_WEEKS: { week: number; gain: number; result: 'W'
   gain: Math.round(w.gain * MILLION_SCALE * 100) / 100,
 }));
 
+
+/**
+ * The two rosters a Home fixture plays (useHomeLeague's fixtureHomeLeagueRaw, and the Matchup tab's capture seam, which must
+ * name the same opponent stocks): XL capture (2026-10-05) its own $100k roster; XL million (2026-10-07) the same ×10; 'stress'
+ * the million rosters swapped (you trail this week by a million-scale margin); every other fixture the board sample.
+ */
+export function fixtureRosters(fixture: string | null): { rob: HoldingRow[]; gia: HoldingRow[] } {
+  const isStress = fixture === 'stress';
+  const isXLMillion = fixture === 'xl_million' || isStress;
+  const isXLLarge = fixture === 'xl_large_numbers';
+  const rob = isStress ? XL_MILLION_GIANLUIGI_HOLDINGS : isXLMillion ? XL_MILLION_ROBERTO_HOLDINGS : isXLLarge ? XL_ROBERTO_HOLDINGS : ROBERTO_HOLDINGS;
+  const gia = isStress ? XL_MILLION_ROBERTO_HOLDINGS : isXLMillion ? XL_MILLION_GIANLUIGI_HOLDINGS : isXLLarge ? XL_GIANLUIGI_HOLDINGS : GIANLUIGI_HOLDINGS;
+  return { rob, gia };
+}

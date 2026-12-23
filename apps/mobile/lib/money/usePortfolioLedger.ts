@@ -18,6 +18,7 @@ import { CAPTURE_DELAY_MS, CAPTURE_DRAFT_TODAY, CAPTURE_FAIL, CAPTURE_TEAMS, MAT
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { SEAM_DRAFT_TODAY_AT, seamPortfolioLedger } from './portfolioSeam';
 import { HOME_FIXTURE } from '../home/devFixture';
+import { firstAskForOpen, ledgerSeesOpen } from '../game/weekStartWaiting';
 
 const ledgerCache = createLedgerCache<PortfolioLedger>(async (leagueId) => {
   const { data, error } = await supabase.rpc('get_portfolio_ledger', { p_league_id: leagueId });
@@ -68,18 +69,21 @@ export interface PortfolioLedgerState {
   ledger: PortfolioLedger | null;
   /** True when this hook's load was a network read, not a cache hit. */
   fetchedNow: boolean;
+  /** When this ledger was read (device clock, ms; a cache hit keeps its first read's time); null while
+   * there is none. A fixture or capture ledger, which no clock can age, reads as read now. */
+  readAt: number | null;
   /** Re-runs the load. Use it after an error (failures are never cached); a trade reloads by itself. */
   refresh: () => void;
 }
 
 export function usePortfolioLedger(leagueId: string | null): PortfolioLedgerState {
-  const [state, setState] = useState<Omit<PortfolioLedgerState, 'refresh'> & { forLeague: string | null }>({ status: 'loading', ledger: null, fetchedNow: false, forLeague: leagueId });
+  const [state, setState] = useState<Omit<PortfolioLedgerState, 'refresh'> & { forLeague: string | null }>({ status: 'loading', ledger: null, fetchedNow: false, readAt: null, forLeague: leagueId });
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
     if (!leagueId) {
-      setState({ status: 'error', ledger: null, fetchedNow: false, forLeague: leagueId });
+      setState({ status: 'error', ledger: null, fetchedNow: false, readAt: null, forLeague: leagueId });
       return;
     }
     let cancelled = false;
@@ -90,7 +94,7 @@ export function usePortfolioLedger(leagueId: string | null): PortfolioLedgerStat
       const keep = prev.forLeague === leagueId && prev.ledger !== null && prev.status === 'ready';
       return keep
         ? { ...prev, ledger: ledgerCache.peek(leagueId) ?? prev.ledger }
-        : { status: 'loading', ledger: ledgerCache.peek(leagueId) ?? null, fetchedNow: false, forLeague: leagueId };
+        : { status: 'loading', ledger: ledgerCache.peek(leagueId) ?? null, fetchedNow: false, readAt: null, forLeague: leagueId };
     });
     loadPortfolioLedger(leagueId).then((ledger) => {
       if (cancelled) return;
@@ -98,6 +102,8 @@ export function usePortfolioLedger(leagueId: string | null): PortfolioLedgerStat
         status: ledger ? 'ready' : 'error',
         ledger,
         fetchedNow: !wasCached,
+        // A real read not cached (a trade invalidated it mid-flight, and it reloads) has no known time: null.
+        readAt: ledger ? ledgerCache.readAt(leagueId) ?? (SEAM_ON || MONEY_FIXTURE_CONFIG ? Date.now() : null) : null,
         forLeague: leagueId,
       });
     });
@@ -117,6 +123,24 @@ export function usePortfolioLedger(leagueId: string | null): PortfolioLedgerStat
   // The state belongs to the league it was loaded for: for the one render after the league id
   // changes (before the effect resets it), report loading, never the previous league's result
   // (a "didn't load" flashed at launch while the id arrived — W4 Portfolio capture).
-  if (state.forLeague !== leagueId) return { status: 'loading', ledger: null, fetchedNow: false, refresh };
-  return { status: state.status, ledger: state.ledger, fetchedNow: state.fetchedNow, refresh };
+  if (state.forLeague !== leagueId) return { status: 'loading', ledger: null, fetchedNow: false, readAt: null, refresh };
+  return { status: state.status, ledger: state.ledger, fetchedNow: state.fetchedNow, readAt: state.readAt, refresh };
+}
+
+/** The (league, week open) pairs whose ledger has been re-read for the open this session. */
+const askedForOpen = new Set<string>();
+
+/**
+ * Whether the league ledger read at `readAt` can say what each manager held at the week's open
+ * (weekStartWaiting.ledgerSeesOpen). When it cannot (read before the open, e.g. cached since last
+ * week), the ledger is re-read ONCE for that open; every mounted ledger hook reloads with it.
+ * Until the fresh one lands, false: nothing is marked as waiting on an old ledger.
+ */
+export function useLedgerSeesOpen(leagueId: string | null, readAt: number | null, weekStart: string | null): boolean {
+  const sees = ledgerSeesOpen(readAt, weekStart);
+  useEffect(() => {
+    if (!leagueId || !weekStart || readAt == null || sees) return;
+    if (firstAskForOpen(askedForOpen, leagueId, weekStart)) invalidatePortfolioLedger(leagueId);
+  }, [leagueId, readAt, weekStart, sees]);
+  return sees;
 }

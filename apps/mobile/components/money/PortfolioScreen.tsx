@@ -62,6 +62,7 @@ import { toLiveSnapshots, toLiveTrades } from '@/lib/home/buildHomeViewModel';
 import { useRosterData } from '@/lib/game/useRosterData';
 import { cardSlotPill, etDateOf } from '@/lib/game/matchupRoster';
 import { cardWeekGain, openingOf, playerCardData, stockWeek } from '@/lib/game/playerCardModel';
+import { heldAtOpen, openRowsOfMyLedger, startWaiting, weekOpenOf } from '@/lib/game/weekStartWaiting';
 import { leagueHasWeeks } from '@/lib/game/leagueWeeks';
 import { SEAM_ON } from '@/lib/game/devSeam';
 import { decideTradeGate } from '@/lib/money/tradeGate';
@@ -194,6 +195,11 @@ export function PortfolioScreen() {
     if (price == null) return null;
     const snapshots = toLiveSnapshots(raw.data.current_week.my_snapshots);
     const trades = toLiveTrades(raw.data.current_week.my_trades);
+    // A stock held at the week's open with no week-start row yet: its week is "–" (weekStartWaiting.ts), from the
+    // same fetch as the rows (get_home_league's own ledger and the week's matchup row). The open is the week's cut
+    // (weekOpenOf), never the stored nominal Tuesday the row holds until the week-start run.
+    const weekRow = raw.data.matchups.find((mu) => mu.week_number === raw.data.current_week.week_number) ?? null;
+    const waiting = startWaiting(heldAtOpen(openRowsOfMyLedger(raw.data.my_ledger), weekOpenOf(weekRow, raw.marketCalendar)), snapshots);
     const cardData = playerCardData({
       symbol: shown,
       company: ledgerState.ledger.symbol_names[shown] ?? '',
@@ -203,7 +209,7 @@ export function PortfolioScreen() {
       trades,
       // An unknown week is null (the card's "–"), never a stand-in $0.00; a league without weeks
       // (Duration) has no week figure at all. A season that is over has no week: null, not 0 (the card hides it).
-      weekGain: cardWeekGain(chartEnd != null, () => stockWeek(shown, snapshots, trades, price).gain),
+      weekGain: cardWeekGain(chartEnd != null, () => stockWeek(shown, snapshots, trades, price, waiting).gain),
       hasWeeks: leagueHasWeeks(activeLeague?.league_type),
       price,
       // The capture seam: the fixture's own daily path through Wednesday, then Home's bars

@@ -2,22 +2,43 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "8799c93ff46dd50730dc4ab6ce3778f7bb7ab023",
-    "commitShort": "8799c93f",
+    "commit": "ed8b8b4a4a06477ae7695af70b9fb6731d339692",
+    "commitShort": "ed8b8b4a",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/fallback-unpriced",
-    "dirty": false,
-    "dirtyPaths": [],
-    "timestamp": "2026-12-23T03:11:28Z",
-    "sourceHash": "sha256:4cb92d379250c0491aa0e2d0a4ca0c1876d1830206fcc905d5ecc72b20f56965",
+    "branch": "orch/week-start-app",
+    "dirty": true,
+    "dirtyPaths": [
+      {
+        "code": "M",
+        "path": "scripts/gen-architecture.mjs"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/scoring-eligibility.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/user-score.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/process-week-results/user-score.ts"
+      }
+    ],
+    "timestamp": "2026-12-23T04:36:33Z",
+    "sourceHash": "sha256:475c230956a5d00089046711ee1b91c1ae4aa9349617c23e4da51ef0e628dae2",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 32.1,
-    "ageDays": 1.3,
+    "ageHours": 33.5,
+    "ageDays": 1.4,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -32278,7 +32299,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useRosterData.ts:79"
+        "apps/mobile/lib/game/useRosterData.ts:81"
       ]
     },
     {
@@ -32293,7 +32314,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useRosterData.ts:55"
+        "apps/mobile/lib/game/useRosterData.ts:57"
       ]
     },
     {
@@ -32308,7 +32329,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/lib/game/useRosterData.ts:87"
+        "apps/mobile/lib/game/useRosterData.ts:89"
       ]
     },
     {
@@ -32476,7 +32497,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('historical-bars')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:737"
+        "apps/mobile/lib/home/useHomeLeague.ts:724"
       ]
     },
     {
@@ -32488,7 +32509,7 @@
       "protocol": "https-invoke",
       "payload": "functions.invoke('quote')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:716"
+        "apps/mobile/lib/home/useHomeLeague.ts:703"
       ]
     },
     {
@@ -32500,7 +32521,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_home_league')",
       "callSites": [
-        "apps/mobile/lib/home/useHomeLeague.ts:684"
+        "apps/mobile/lib/home/useHomeLeague.ts:681"
       ]
     },
     {
@@ -32754,7 +32775,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:117"
+        "apps/mobile/app/(tabs)/matchup.tsx:124"
       ],
       "via": [
         "useRosterData"
@@ -32772,7 +32793,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:117"
+        "apps/mobile/app/(tabs)/matchup.tsx:124"
       ],
       "via": [
         "useRosterData"
@@ -32790,7 +32811,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:117"
+        "apps/mobile/app/(tabs)/matchup.tsx:124"
       ],
       "via": [
         "useRosterData"
@@ -32808,7 +32829,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:117"
+        "apps/mobile/app/(tabs)/matchup.tsx:124"
       ],
       "via": [
         "useRosterData"
@@ -32914,7 +32935,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132"
       ],
       "via": [
         "useRosterData"
@@ -32932,7 +32953,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132"
       ],
       "via": [
         "useRosterData"
@@ -32950,7 +32971,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132"
       ],
       "via": [
         "useRosterData"
@@ -32968,7 +32989,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130"
+        "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132"
       ],
       "via": [
         "useRosterData"
@@ -32986,7 +33007,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:119"
+        "apps/mobile/components/money/PortfolioScreen.tsx:120"
       ],
       "via": [
         "useRosterData"
@@ -33004,7 +33025,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:119"
+        "apps/mobile/components/money/PortfolioScreen.tsx:120"
       ],
       "via": [
         "useRosterData"
@@ -33022,7 +33043,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:119"
+        "apps/mobile/components/money/PortfolioScreen.tsx:120"
       ],
       "via": [
         "useRosterData"
@@ -33040,7 +33061,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/components/money/PortfolioScreen.tsx:119"
+        "apps/mobile/components/money/PortfolioScreen.tsx:120"
       ],
       "via": [
         "useRosterData"
@@ -33107,7 +33128,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_portfolio_ledger')",
       "callSites": [
-        "apps/mobile/lib/money/usePortfolioLedger.ts:23"
+        "apps/mobile/lib/money/usePortfolioLedger.ts:24"
       ]
     },
     {
@@ -34987,7 +35008,7 @@
           "detail": "quote — single-symbol live price. The most-invoked function in the app.",
           "files": [
             "apps/mobile/lib/game/useAllMatchups.ts:93",
-            "apps/mobile/lib/home/useHomeLeague.ts:716",
+            "apps/mobile/lib/home/useHomeLeague.ts:703",
             "apps/mobile/lib/money/priceReads.ts:45",
             "apps/mobile/lib/stocks/useRowPrices.ts:26",
             "apps/web/src/components/TradeModal.jsx:159",
@@ -35051,7 +35072,7 @@
           ],
           "detail": "historical-bars — chart series for portfolio P/L.",
           "files": [
-            "apps/mobile/lib/home/useHomeLeague.ts:737",
+            "apps/mobile/lib/home/useHomeLeague.ts:724",
             "apps/mobile/lib/money/priceReads.ts:60",
             "apps/mobile/lib/money/useStockChartData.ts:62"
           ]
@@ -36667,7 +36688,7 @@
         "surface": "client",
         "name": "loadSlots",
         "file": "apps/mobile/lib/game/useRosterData.ts",
-        "line": 45,
+        "line": 47,
         "kind": "seam-stub",
         "detail": "league_draft_slots.select, drafts.select, trades.select, categories.select"
       },
@@ -36755,7 +36776,7 @@
         "surface": "client",
         "name": "useRosterData",
         "file": "apps/mobile/lib/game/useRosterData.ts",
-        "line": 104,
+        "line": 106,
         "kind": "seam-stub",
         "detail": "league_draft_slots.select, drafts.select, trades.select, categories.select"
       }
@@ -36901,8 +36922,8 @@
       "apps/mobile/lib/game/useDraftStatus.ts:49 -> draft-control (via seamInvoke)",
       "apps/mobile/lib/game/useLeaveLeague.ts:49 -> leave-league (via seamInvoke)",
       "apps/mobile/lib/game/useQueueQuotes.ts:33 -> symbols-search (via seamInvoke)",
-      "apps/mobile/lib/home/useHomeLeague.ts:716 -> quote",
-      "apps/mobile/lib/home/useHomeLeague.ts:737 -> historical-bars",
+      "apps/mobile/lib/home/useHomeLeague.ts:703 -> quote",
+      "apps/mobile/lib/home/useHomeLeague.ts:724 -> historical-bars",
       "apps/mobile/lib/invite/invitePreviewApi.ts:14 -> invite-preview",
       "apps/mobile/lib/money/priceReads.ts:45 -> quote",
       "apps/mobile/lib/money/priceReads.ts:60 -> historical-bars",
@@ -36976,12 +36997,12 @@
       "apps/mobile/lib/game/useSymbolCategories.ts:28 -> get_league_pick_industries",
       "apps/mobile/lib/home/useDraftingData.ts:84 -> get_draft_clock",
       "apps/mobile/lib/home/useDraftingData.ts:85 -> get_draft_order",
-      "apps/mobile/lib/home/useHomeLeague.ts:684 -> get_home_league",
+      "apps/mobile/lib/home/useHomeLeague.ts:681 -> get_home_league",
       "apps/mobile/lib/home/usePreDraftData.ts:112 -> get_draft_order (via seamRpc)",
       "apps/mobile/lib/home/usePreDraftData.ts:113 -> get_league_display_names (via seamRpc)",
       "apps/mobile/lib/home/useSeasonResult.ts:8 -> get_season_result",
       "apps/mobile/lib/home/useSeasonResult.ts:96 -> get_season_result",
-      "apps/mobile/lib/money/usePortfolioLedger.ts:23 -> get_portfolio_ledger",
+      "apps/mobile/lib/money/usePortfolioLedger.ts:24 -> get_portfolio_ledger",
       "apps/mobile/lib/shell/usernameApi.ts:30 -> check_usernames",
       "apps/mobile/lib/shell/usernameApi.ts:49 -> set_username",
       "apps/mobile/lib/stocks/useStocksList.ts:62 -> get_league_available_stocks (via seamRpc)",
@@ -37073,10 +37094,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:117 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:117 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:117 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:117 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:124 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:124 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:124 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:124 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
@@ -37088,14 +37109,14 @@
       "apps/mobile/app/matchup-week.tsx:75 -> drafts.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:75 -> league_draft_slots.select (via useRosterData)",
       "apps/mobile/app/matchup-week.tsx:75 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:130 -> trades.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:119 -> categories.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:119 -> drafts.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:119 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/components/money/PortfolioScreen.tsx:119 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PlayerPortfolioScreen.tsx:132 -> trades.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:120 -> categories.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:120 -> drafts.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:120 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/components/money/PortfolioScreen.tsx:120 -> trades.select (via useRosterData)",
       "apps/mobile/lib/LeagueContext.tsx:207 -> league_members.select",
       "apps/mobile/lib/LeagueContext.tsx:209 -> league_seasons.select",
       "apps/mobile/lib/LeagueContext.tsx:407 -> league_members.select",
@@ -37132,9 +37153,9 @@
       "apps/mobile/lib/game/useLeaveLeague.ts:62 -> league_members.select",
       "apps/mobile/lib/game/useMemberSnapshots.ts:38 -> week_snapshots.select",
       "apps/mobile/lib/game/useQueueQuotes.ts:78 -> symbols.select",
-      "apps/mobile/lib/game/useRosterData.ts:55 -> league_draft_slots.select",
-      "apps/mobile/lib/game/useRosterData.ts:79 -> drafts.select",
-      "apps/mobile/lib/game/useRosterData.ts:87 -> trades.select",
+      "apps/mobile/lib/game/useRosterData.ts:57 -> league_draft_slots.select",
+      "apps/mobile/lib/game/useRosterData.ts:81 -> drafts.select",
+      "apps/mobile/lib/game/useRosterData.ts:89 -> trades.select",
       "apps/mobile/lib/game/useSeasonRecap.ts:45 -> matchups.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:27 -> symbol_category_overrides.select",
       "apps/mobile/lib/game/useSymbolCategories.ts:38 -> category_rules.select",

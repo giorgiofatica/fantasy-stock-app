@@ -35,6 +35,9 @@ export interface PlayerPortfolioData {
   leagueId: string | null;
   /** The shared league ledger the team was built from (the player card's opening events and names). */
   ledger: PortfolioLedger | null;
+  /** When that ledger was read (usePortfolioLedger.readAt): the card's week reads it only if it was
+   * read after the week's open (weekStartWaiting.ledgerSeesOpen). */
+  ledgerReadAt: number | null;
   /** Live prices and previous closes by symbol (the player card's figures). */
   prices: Record<string, number>;
   /** Daily bars per symbol they ever held, from their first activity on (the card's lines). */
@@ -117,5 +120,5 @@ export function usePlayerPortfolioData(userId: string | null, season: PortfolioS
     // The ledger object and the league settings are the inputs; the price reads follow them.
   }, [userId, ledgerState.status, ledgerState.ledger, stakeMode, notional, numRounds, leagueName, finished, endEt]);
 
-  return { ...state, leagueId, ledger: ledgerState.ledger, refresh: ledgerRefresh };
+  return { ...state, leagueId, ledger: ledgerState.ledger, ledgerReadAt: ledgerState.readAt, refresh: ledgerRefresh };
 }

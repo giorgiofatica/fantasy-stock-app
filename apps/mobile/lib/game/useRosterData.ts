@@ -39,6 +39,8 @@ export interface RosterSlotsState {
 export interface RosterData {
   ledger: PortfolioLedger | null;
   ledgerStatus: 'loading' | 'ready' | 'error';
+  /** When the ledger was read (usePortfolioLedger.readAt); the capture fixture's reads as now. */
+  ledgerReadAt: number | null;
   slots: RosterSlotsState;
   retry: () => void;
 }
@@ -137,10 +139,11 @@ export function useRosterData(leagueId: string | null, me: string | null, opp: s
     return {
       ledger: me && !seamLedgerFails ? fixtureLedger(VARIANT, me, opp ?? SEAM_LEAGUE.gianluigi, CAPTURE_OPPONENT_NAME) : null,
       ledgerStatus: me ? (seamLedgerFails ? 'error' : 'ready') : 'loading',
+      ledgerReadAt: me && !seamLedgerFails ? Date.now() : null,
       slots,
       retry,
     };
   }
-  return { ledger: ledgerState.ledger, ledgerStatus: ledgerState.status, slots, retry };
+  return { ledger: ledgerState.ledger, ledgerStatus: ledgerState.status, ledgerReadAt: ledgerState.readAt, slots, retry };
 }
 
