@@ -2,8 +2,8 @@
  * The simulator's command line (not a test).
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seed 1               one season, replay
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --kind nightly
- *       (--scenario week is the default, trading the third; several seeds run in parallel processes, --jobs N)
- *       --with trading:5,6  adds seeds of another scenario to the same run (a seed is used once per run)
+ *       (--scenario week is the default, trading and claims the others; several seeds run in parallel processes, --jobs N)
+ *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
  * Writes the report folder under local/test-reports/ (or --out DIR). Exit code 1 if any rule broke.
  */
 import './boot.ts';
@@ -22,8 +22,8 @@ const seasons: SeasonResult[] = [];
 const scenario = (arg('scenario') ?? 'week') as Scenario;
 // what to play, in order: the main scenario's seeds, then --with's
 const plays: Array<{ seed: number; scenario: Scenario }> = seeds.map((seed) => ({ seed, scenario }));
-if (withArg) {
-  const [other, list] = withArg.split(':');
+for (const part of withArg?.split('+') ?? []) {
+  const [other, list] = part.split(':');
   for (const seed of list.split(',').map(Number)) plays.push({ seed, scenario: other as Scenario });
 }
 // a report names its files and its replays by seed, so two plays of one seed would overwrite each other

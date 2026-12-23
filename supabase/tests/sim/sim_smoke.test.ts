@@ -246,6 +246,9 @@ Deno.test({ ...OPTS, ignore: !Deno.env.get('SIM_RUN') || !Deno.env.get('SIM_DETE
   const a = await runSeason(7);
   const b = await runSeason(7);
   assertEquals(b.text, a.text, 'the plain-words log differs between two runs of one seed');
+  const first = a.jsonl.findIndex((l, i) => l !== b.jsonl[i]);
+  assertEquals(b.jsonl[first], a.jsonl[first], `the full log differs between two runs of one seed, first at line ${first + 1}`);
+  assertEquals(b.jsonl.length, a.jsonl.length);
   assertEquals(b.counts, a.counts);
   assertEquals(a.violations, b.violations);
 });

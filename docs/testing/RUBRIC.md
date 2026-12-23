@@ -36,7 +36,7 @@ League lifecycle, "League size").
 | O2 | A manager can sell only a stock they hold, and a sell is the whole position. | Rules, Trading, "You can only sell what you own"; "Trades are whole positions" |
 | O3 | A buy follows the league's stake rule: Equal stakes spends exactly the sold slot's proceeds; a budget league buys one share and never goes over budget; a price-tier buy fits a free slot by its price. | Rules, Trading, "Per-slot (fixed_notional) leagues", "Budget-cap and price-tier leagues", "Price-tier trades" |
 | O4 | No buy or sell goes through without a current price, and the refusal says the stock has no live price. | Rules, Scoring, "There is always a price for a stock"; Trading, "a stock without a price says it can't be traded right now" |
-| O5 | A buy or sell fills at the price world's price for that stock at the moment of the write. | Price spec, section 5 |
+| O5 | A buy or sell a manager makes fills at the price world's price for that stock at the moment of the write. A claim's trades are C8's. | Price spec, section 5 |
 | O6 | A buy or sell goes through only inside the trading hours in force; outside them it is refused. | Rules, Trading, "The app follows the market's hours"; "Trading window" |
 | O7 | Each manager's holdings equal their draft picks plus buys minus sells. | *consistency* |
 | O8 | A roster never holds more stocks than the league's slots. | *consistency* with the league's settings |
@@ -52,6 +52,7 @@ League lifecycle, "League size").
 | C5 | When a claim loses, the stock that would have paid for it is not sold. | Rules, Trading, "The waiver wire: daily claims" |
 | C6 | No claim is lost. Each one is won, lost, cancelled, or still waiting for a reason the rules name. | Rules, Trading, the claim rulings of 2026-12-18 |
 | C7 | A manager has at most five claims waiting. | Rules, Trading: "Several claims are built (five at most)" |
+| C8 | A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them. | Rules, Trading, "Claims are processed when the market opens, at the live price"; "A claim whose stock has no real price at the opening waits, and fills the minute one appears" |
 
 ## Weeks and scores
 
@@ -119,6 +120,15 @@ League lifecycle, "League size").
   no handler. That time the cause was the simulator's own job table missing a column, not
   the app. The rule covers every job the schedule runs: a job that is only SQL, and the
   SQL that sends a request to a handler. What the handler then answers is J5's.
+- **O5 and C8, a claim's fill price** (2026-12-22). Raised by the Test Lead. O5 was
+  written for a trade a manager makes, where the price is the one at the moment of the
+  write. A claim differs on purpose: the run can write a claim's trades a minute or more
+  after the opening, and they still fill at the opening's price (the header of
+  `supabase/functions/claims-run/open-price.ts`). Read literally, O5 would fail a correct
+  claim. So O5 now names a manager's own trade and C8 holds a claim. Both sides of a claim
+  are priced from the same reading. Ruled and not built yet: a claimed stock with no price
+  at the opening keeps waiting and fills when one appears (2026-12-09, 2026-12-18). The
+  app today ends that claim as `no_price` after three minutes, which C8 does not excuse.
 
 ## Stage 1's five
 

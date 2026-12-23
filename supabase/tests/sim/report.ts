@@ -40,7 +40,7 @@ export interface RunInfo { kind: string; code: string; startedAtReal: number; se
 
 const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
 /** Every rule id of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
-export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 7), ...ids('W', 9), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
+export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 8), ...ids('W', 9), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
 const pad = (n: number, w = 4) => String(n).padStart(w, '0');
 const row = (...c: (string | number)[]) => `| ${c.join(' | ')} |`;
 
@@ -107,7 +107,6 @@ export function reportMd(run: RunInfo): string {
     row('W4 largest gap, app minus separate calculation', all.map((s) => 'seed ' + s.seed + ': $' + s.w4Gaps.reduce((m, g) => (Math.abs(g) > Math.abs(m) ? g : m), 0).toFixed(4)).join('; ') || 'none', 'half a cent (+1e-9)'),
     row('W4 largest gap with the calculation rounded to cents first', Math.max(0, ...all.flatMap((s) => s.w4CentGaps.map(Math.abs))).toFixed(6), 'the column is numeric(12,2)'),
     row('Job runs in the season', Math.max(0, ...all.map((s) => s.load.jobRuns)), 'none set yet'));
-  const notFired = [...new Set(all.flatMap((s) => s.notFired))].sort();
   const skipped = [...new Set(all.flatMap((s) => Object.keys(s.skipped)))].sort();
   const fired = new Map<string, number>(), acts = new Map<string, { ok: number; refused: number }>();
   for (const s of all) {
@@ -125,6 +124,9 @@ export function reportMd(run: RunInfo): string {
     out.push('', '## Jobs fired', '', row('Job', 'Times'), row('---', '---'));
     for (const [k, n] of [...fired].sort()) out.push(row(k, n.toLocaleString('en-US')));
   }
+  // a job that fired in some of the seasons is not one the run did not fire: each is named for what it is
+  const left = [...new Set(all.flatMap((s) => s.notFired))].sort();
+  const never = left.filter((j) => !fired.get(j)), partly = left.filter((j) => fired.get(j));
   // every rule of RUBRIC.md that was looked at zero times is named: never shown as passed
   const checked = new Set(all.flatMap((s) => Object.entries(s.counts).filter(([, n]) => n > 0).map(([k]) => k)));
   const notes = all.flatMap((s) => s.notes.map((n) => `- Season ${pad(s.seed)}: ${n}`));
@@ -132,7 +134,8 @@ export function reportMd(run: RunInfo): string {
   out.push('', '## Not covered by this run', '',
     `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
     ...notes,
-    notFired.length ? `- Scheduled jobs this run did not fire (or stopped firing once the draft was over): ${notFired.join(', ')}.` : '',
+    never.length ? `- Scheduled jobs this run never fired: ${never.join(', ')}.` : '',
+    partly.length ? `- Scheduled jobs fired in part of this run only (some seasons leave them out, or stop them once the draft is over): ${partly.join(', ')}.` : '',
     skipped.length ? `- Jobs that posted to a function this run does not simulate: ${skipped.join(', ')}.` : '');
   return out.filter((l) => l !== undefined).join('\n') + '\n';
 }

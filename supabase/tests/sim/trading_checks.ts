@@ -111,8 +111,7 @@ export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tap
       if (!tape.hasPrice(e.symbol, e.t)) {
         fail('O4', `A ${e.kind} of ${e.symbol} went through while the stock had no price.`, 'the trade is refused', `filled at ${usd(e.price)}`);
       } else if (!e.claim) {
-        // A claim fills at the session's opening price by design and its run writes a minute later, so
-        // "the price at the moment of the write" is not asked of it here (run_season.ts notes it).
+        // a claim's price is C8's (claim_checks.ts)
         r.examined('O5');
         const p = tape.priceAt(e.symbol, e.t);
         if (cents(p) !== cents(e.price)) fail('O5', `A ${e.kind} of ${e.symbol} did not fill at the stock's price at that moment.`, usd(p), usd(e.price));

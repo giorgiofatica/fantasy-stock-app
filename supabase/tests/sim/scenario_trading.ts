@@ -33,18 +33,17 @@ export interface TradingFacts {
   actions: Map<string, { ok: number; refused: number }>;
 }
 
-export async function playTrading(w: World): Promise<TradingFacts> {
-  const facts: TradingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map() };
-  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
-  const act = makeAct(facts, say, () => 1);
-  const [m1, m2, m3, m4] = TRADERS;
+export interface OpenLeague { id: string; mode: string; name: string; draftAt: string }
 
+/** Sign the four managers up and play the three leagues' drafts (Sunday 10 AM, noon and 2 PM ET). */
+export async function openLeagues(w: World, say: (t: string) => void, act: ReturnType<typeof makeAct>): Promise<OpenLeague[]> {
+  const m1 = TRADERS[0];
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the first draft room opens
   await w.seedMarket('2026-12-01', '2027-03-31');
   for (const m of TRADERS) await w.signUp(m.id, m.name);
 
   // ── three leagues, each created as the app creates it ───────────────────────────────────────
-  const leagues: Array<{ id: string; mode: string; name: string; draftAt: string }> = [];
+  const leagues: OpenLeague[] = [];
   for (const k of KINDS) {
     const boss = w.as(m1.id);
     const made = await boss.from('leagues').insert({
@@ -64,9 +63,7 @@ export async function playTrading(w: World): Promise<TradingFacts> {
       await act('join', `${m.name} joins the ${k.name} league`, 'ok', () => w.as(m.id).functions.invoke('join-league', { body: { code: league.invite_code } }) as PromiseLike<Reply>);
     }
     leagues.push({ id: league.id, ...k });
-    facts.leagueIds.push(league.id);
   }
-  facts.leagueId = facts.leagueIds[0];
 
   for (const l of leagues) {
     await w.scheduler.runUntil(Date.parse(l.draftAt) + 30_000);
@@ -77,19 +74,32 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     say(`${l.name} draft over`);
   }
   w.phase = 'season';
+  return leagues;
+}
 
-  // ── what the managers know: the raw rows and the price world ────────────────────────────────
-  type Mine = { stocks: string[]; spent: number };
-  const book = async (leagueId: string) => {
-    const by = new Map<string, Mine>(TRADERS.map((m) => [m.id, { stocks: [], spent: 0 }]));
-    for (const e of (await readLedger(w, leagueId)).rows) {
-      const x = by.get(e.user)!;
-      x.spent += (e.kind === 'sell' ? -1 : 1) * e.qty * e.price;
-      x.stocks = e.kind === 'sell' ? x.stocks.filter((s) => s !== e.symbol) : [...x.stocks, e.symbol];
-    }
-    const taken = new Set([...by.values()].flatMap((x) => x.stocks));
-    return { of: (uid: string) => by.get(uid)!, free: SYMBOLS.filter((s) => !taken.has(s)) };
-  };
+/** What the managers know of a league: the raw rows. */
+export async function bookOf(w: World, leagueId: string) {
+  const by = new Map(TRADERS.map((m) => [m.id, { stocks: [] as string[], spent: 0, slotOf: new Map<string, string | null>() }]));
+  for (const e of (await readLedger(w, leagueId)).rows) {
+    const x = by.get(e.user)!;
+    x.spent += (e.kind === 'sell' ? -1 : 1) * e.qty * e.price;
+    x.stocks = e.kind === 'sell' ? x.stocks.filter((s) => s !== e.symbol) : [...x.stocks, e.symbol];
+    if (e.kind !== 'sell') x.slotOf.set(e.symbol, e.slot);
+  }
+  const taken = new Set([...by.values()].flatMap((x) => x.stocks));
+  return { of: (uid: string) => by.get(uid)!, free: SYMBOLS.filter((s) => !taken.has(s)) };
+}
+
+export async function playTrading(w: World): Promise<TradingFacts> {
+  const facts: TradingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map() };
+  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
+  const act = makeAct(facts, say, () => 1);
+  const [m1, m2, m3, m4] = TRADERS;
+
+  const leagues = await openLeagues(w, say, act);
+  facts.leagueIds = leagues.map((l) => l.id);
+  facts.leagueId = facts.leagueIds[0];
+  const book = (leagueId: string) => bookOf(w, leagueId);
   const price = (s: string) => w.prices.priceAt(s, clock.now());
   const byPrice = (xs: string[]) => [...xs].sort((a, b) => price(a) - price(b) || (a < b ? -1 : 1));
   const trade = (m: { id: string }, leagueId: string, body: Record<string, unknown>) =>

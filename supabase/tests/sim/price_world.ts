@@ -86,7 +86,14 @@ export class PriceWorld {
   /** The price a stock has at `ms`: its latest trade. */
   priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
-  dailyOpen(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).open); }
+  /** The stock's first price of that day's session, or null if it has none all day (or the day has no session). */
+  firstPrice(sym: string, date: string): { at: number; price: number } | null {
+    if (!isSession(date)) return null;
+    const b = sessionBounds(date), s = sym.toUpperCase();
+    for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at)) return { at, price: this.tape(s, at) };
+    return null;
+  }
+  dailyOpen(sym: string, date: string): number { return this.firstPrice(sym, date)?.price ?? this.tape(sym.toUpperCase(), sessionBounds(date).open); }
   dailyClose(sym: string, date: string): number { return this.tape(sym.toUpperCase(), sessionBounds(date).lastMinute); }
   private rangeCache = new Map<string, { h: number; l: number; c: number }>();
   private dailyRange(sym: string, date: string, upTo: number): { h: number; l: number; c: number } {
@@ -108,6 +115,15 @@ export class PriceWorld {
   marketOpen(ms: number): boolean {
     const d = etDate(ms), b = sessionBounds(d);
     return isSession(d) && ms >= b.open && ms < b.close;
+  }
+  /** The session on at `ms`, or null. */
+  sessionAt(ms: number): { date: string; open: number } | null {
+    return this.marketOpen(ms) ? { date: etDate(ms), open: sessionBounds(etDate(ms)).open } : null;
+  }
+  /** The first session that opens after `ms`. */
+  nextSession(ms: number): { date: string; open: number } {
+    for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
+    throw new Error('price world: no session within 10 days');
   }
   /** Does the stock have a price at `ms`? */
   hasPrice(sym: string, ms: number): boolean {
@@ -221,6 +237,7 @@ export class PriceWorld {
       if (!isSession(d)) continue;
       const b = sessionBounds(d);
       for (let m = Math.max(b.open, Math.ceil(startMs / MIN) * MIN); m <= Math.min(b.lastMinute, endMs); m += MIN) {
+        if (!this.hasPrice(sym, m)) continue; // it did not trade in that minute, and never will have
         const c = this.tape(sym, m);
         out.push({ t: new Date(m).toISOString(), o: c, h: c, l: c, c, v: 100 });
         if (out.length >= 3000) return out;
