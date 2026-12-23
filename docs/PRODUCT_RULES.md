@@ -2010,6 +2010,18 @@ building anything, and don't reopen a rule without him.
   "safety cushion? when did i ever say there should be a safety cushion?"
   - A pick must leave enough budget to fill the manager's remaining slots at current
     prices, exactly. No extra 10% on top.
+    - **Which prices** (the Planner's reading, 2026-12-23; not a ruling of his). The
+      remaining slots are costed at the cheapest stocks the manager is sure to still
+      find. The app assumes every other manager fills their open slots with the cheapest
+      stocks first, and charges what is left after that, at the price itself with nothing
+      added. That is more than the cheapest stocks on the board at that moment.
+      - Why: costing today's cheapest would let the others take them and leave a manager
+        who cannot afford a last slot, and a draft pick can never be unused.
+      - Expected, not measured: with the full list of stocks to draw on the two figures
+        are close, and they part when few stocks are left to choose from.
+      - Raised by the Test Lead from the simulator (rules D5 and D7), where a small list
+        of stocks made the app refuse a first pick of $211.30 from a $433 budget
+        (`_shared/draft-feasibility.ts`).
   - Never stuck: if prices moved so a manager's remaining slots no longer fit the budget
     left, a pick that doesn't make that gap worse is still allowed, so the draft keeps
     going.

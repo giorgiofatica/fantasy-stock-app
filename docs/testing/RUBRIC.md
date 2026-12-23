@@ -28,7 +28,7 @@ League lifecycle, "League size").
 | D5 | In a budget league no pick costs more than the budget left, and a draft is never stuck. | Rules, Draft, "Draft budget: no cushion, never stuck" |
 | D6 | Picks are made in the order the league's draft-order mode sets, reversing each round. | Rules, Draft, "Draft order", "The order reverses each round" |
 | D7 | An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap. | Rules, Draft, "Auto-pick picks a good stock" |
-| D8 | When a turn's clock runs out, the auto-pick is made by the second firing of the sweep after it. The only longer waits are a price outage and a turn with no stock that fits. | Rules, Draft, "The auto-pick is instant" |
+| D8 | When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits. | Rules, Draft, "The auto-pick is instant" |
 
 ## Owning and trading
 
@@ -161,7 +161,18 @@ League lifecycle, "League size").
   the order running back each round. D7 and D8 are new, because D4 asked only that an
   auto-pick is legal and the rules also say which stock it takes and how fast. D8's
   figure is the Planner's reading of "instant" as built: the sweep fires every 2 seconds
-  and a pick takes a moment, so two firings. A room that is open asks at zero.
+  and a pick takes a moment, so two firings, written as 4 seconds so that a slower sweep
+  fails. After an outage the app retries every 10 seconds, so two retries, 20 seconds. A
+  room that is open asks at zero.
+- **D5 and D7, what a budget pick must leave** (2026-12-23). Raised by the Test Lead. The
+  app keeps back more than the cheapest stocks on the board would cost: it assumes the
+  other managers take the cheapest first. That is the rule (Rules, Draft, "Which prices"),
+  because the other reading can leave a pick unused. "Legal" in D4, D5 and D7 uses it.
+- **D7, how far it looks** (2026-12-23). "The largest that fits" is judged among stocks
+  whose saved price is within 10% of fitting, which the app prices live. A stock further
+  out is looked for only when nothing nearer fits, so that a turn never stalls. A larger
+  company missed that way is not a D7 failure. Skipping the largest companies for
+  minutes after a price outage is one: the rule has no exception for our own throttle.
 - **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
   its reading, `process-week-results` ends as `success` when a closed week had matchups
   to score and every one was refused by the eligibility guards. J2 fails that: the job
