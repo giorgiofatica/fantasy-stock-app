@@ -23,6 +23,9 @@ export const SYMBOLS = Array.from({ length: SYMBOL_COUNT }, (_, i) => `S${String
 /** What every run starts from: the chain, plus the stand-ins' extra rows (once per process). */
 async function baseDb(): Promise<File | Blob> {
   if (BASE) return BASE;
+  // a fixed stream, the same in every process: some migrations fill tables with random row ids (the stock
+  // categories), and a manager can read those, so they are part of the log. World.create seeds again after.
+  seedRandom(0);
   const db0 = new PGlite();
   await loadChain(db0);
   await db0.exec(`set timezone = 'UTC'`);
