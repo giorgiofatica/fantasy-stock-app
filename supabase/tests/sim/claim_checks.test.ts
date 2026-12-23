@@ -116,7 +116,7 @@ Deno.test('C4 fails on a wrong starting order, a winner left in place, and an or
   assertEquals(broken((c) => { c.book.events.pop(); }), ['C4: u3, u1, u2 | u3, u2, u1']);
   assertEquals(broken((c) => { c.book.events.push({ at: RUN + MIN, line: ['u2', 'u3', 'u1'] }); }), ['C4: u3, u1, u2 | u2, u3, u1']);
 });
-const played = (g1: number, g2: number, at: number | null): Game[] => [{ week: 1, playoff: false, t1: 'u1', t2: 'u2', g1, g2, at }, { week: 1, playoff: false, t1: 'u3', t2: null, g1: 5, g2: null, at }];
+const played = (g1: number, g2: number, at: number | null): Game[] => [{ week: 1, playoff: false, t1: 'u1', t2: 'u2', g1, g2, winner: g1 === g2 ? null : g1 > g2 ? 'u1' : 'u2', at }, { week: 1, playoff: false, t1: 'u3', t2: null, g1: 5, g2: null, winner: null, at }];
 Deno.test('C4: after a scored week the order is the standings upside down', () => {
   const sat = MON + 5 * DAY;
   // u1 beat u2, u3 had a bye: u1 leads, then u3 and u2 without a win, u3 on dollar gain
@@ -224,7 +224,7 @@ Deno.test('C3: a claim that wins is public from its fill, not before', () => {
 });
 Deno.test('the standings: win percentage, then the games among the tied, then dollar gain, then who joined first', () => {
   const m = ['a', 'b', 'c', 'd'].map((user, joined) => ({ user, joined }));
-  const g = (week: number, t1: string, t2: string | null, g1: number, g2: number | null): Game => ({ week, playoff: false, t1, t2, g1, g2, at: 0 });
+  const g = (week: number, t1: string, t2: string | null, g1: number, g2: number | null): Game => ({ week, playoff: false, t1, t2, g1, g2, winner: g2 === null || g1 === g2 ? null : g1 > g2 ? t1 : t2, at: 0 });
   // b beat a, and both are one and one: b is ahead although a gained more
   assertEquals(standings([g(1, 'a', 'b', 5, 6), g(1, 'c', 'd', 1, 2), g(2, 'a', 'c', 90, 0), g(2, 'b', 'd', 0, 1)], m, 2), ['d', 'b', 'a', 'c']);
   // nobody has met: dollar gain, then the seat taken first

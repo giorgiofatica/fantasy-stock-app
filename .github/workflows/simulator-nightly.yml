@@ -37,9 +37,10 @@ jobs:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
       # Four whole seasons (six managers, five weeks and playoffs, every bot action), four trading weeks and
-      # four claims weeks (an equal-stakes, a budget and a price-tier league each), side by side.
+      # four claims weeks (an equal-stakes, a budget and a price-tier league each), and two plays of the
+      # scoring scenario (two seasons with byes and level weeks each), side by side.
       - name: Play the seasons and write the report
-        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12 --kind nightly
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14 --kind nightly
       - name: Report on this run's page
         if: always()
         run: |
@@ -52,7 +53,21 @@ jobs:
           path: local/test-reports/
           retention-days: 14
           if-no-files-found: error
-      # The same seed must give the same season twice (plan, section 10).
+
+  # The same seed must give the same season twice (plan, section 10). Its own job, so that the plays above
+  # and this proof do not share one time limit.
+  same-seed:
+    name: Same seed, same season
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
       - name: Same seed, same season
         env:
           SIM_RUN: "1"

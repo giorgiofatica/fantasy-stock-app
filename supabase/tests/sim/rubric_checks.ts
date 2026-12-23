@@ -30,6 +30,17 @@ export const RULES: Record<string, string> = {
   C6: 'No claim goes missing. Each one is won, lost, failed, void, cancelled, or still waiting, and it ends that way only when the rules give that ending for what was true when the run reached it.',
   C7: 'A manager has at most five claims waiting.',
   C8: "A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them.",
+  W2: 'Every manager is scored on their whole portfolio, never on part of it.',
+  W3: 'A week is scored at the first scoring run after it ends, never a week late.',
+  W5: "A stock bought mid-week counts once in that week's score.",
+  W6: "The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed.",
+  W7: "Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result.",
+  W8: 'The standings order equals the ranking rule worked out separately.',
+  W9: "Season gain is the regular season's total and does not change in the playoffs.",
+  S1: 'The playoffs are seeded from the final standings, with the number of teams the commissioner set.',
+  S3: "The finished season's order puts the champion first, the final's loser second, and the better-seeded semifinal loser third.",
+  S4: "A manager cannot leave between the hour before the draft and the season's end; a commissioner cannot leave at all without handing over.",
+  S5: "Only the commissioner can renew a finished league, and the finished season's results do not change when they do.",
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
@@ -123,9 +134,9 @@ export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string
 }
 
 // ── O1 and O7 ─────────────────────────────────────────────────────────────────────────────────
-interface Event { t: number; user: string; symbol: string; kind: 'pick' | 'buy' | 'sell'; qty: number; price: number; tie: number }
+export interface Event { t: number; user: string; symbol: string; kind: 'pick' | 'buy' | 'sell'; qty: number; price: number; tie: number }
 
-async function events(w: World, leagueId: string): Promise<Event[]> {
+export async function events(w: World, leagueId: string): Promise<Event[]> {
   const d = (await w.sqlOwner.query<{ t: string; user_id: string; symbol: string; quantity: string; entry_price: string }>(
     `select coalesce(recorded_at, created_at) t, user_id, symbol, quantity, entry_price from drafts where league_id = $1`, [leagueId])).rows;
   const t = (await w.sqlOwner.query<{ t: string; user_id: string; symbol: string; action: string; quantity: string; price: string }>(
@@ -254,15 +265,21 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
  * regular hours' edges, as scoring reads them under `regular`).
  */
 export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: number, weekEnd: number): number {
+  return weekLots(w.prices, ev, uid, weekStart, weekEnd).reduce((sum, l) => sum + l.qty * (l.out - l.cost), 0);
+}
+
+/** Shares one manager held in a week: what they went in at, and what they came out at (a sale, or the close). */
+export interface Lot { symbol: string; qty: number; cost: number; out: number; sold: boolean; /** Which of the week's buys these are; none for shares held at the open. */ buy?: number }
+export function weekLots(prices: World['prices'], ev: Event[], uid: string, weekStart: number, weekEnd: number): Lot[] {
   const startDate = etDate(weekStart), endDate = etDate(weekEnd - 60_000);
-  type Lot = { symbol: string; qty: number; cost: number; sold?: number };
-  const lots: Lot[] = [];
+  const lots: Array<{ symbol: string; qty: number; cost: number; sold?: number; buy?: number }> = [];
+  let buys = 0;
   const held = new Map<string, number>();
   for (const e of ev) {
     if (e.user !== uid || e.t >= weekStart) continue;
     held.set(e.symbol, (held.get(e.symbol) ?? 0) + (e.kind === 'sell' ? -e.qty : e.qty));
   }
-  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: w.prices.dailyOpen(symbol, startDate) });
+  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: prices.dailyOpen(symbol, startDate) });
   for (const e of ev) {
     if (e.user !== uid || e.t < weekStart || e.t > weekEnd) continue;
     if (e.kind === 'sell') {
@@ -274,17 +291,17 @@ export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: 
         const l = lots[i];
         if (l.symbol !== e.symbol || l.sold !== undefined) continue;
         if (l.qty > left + 1e-9) {
-          lots.splice(i + 1, 0, { symbol: l.symbol, qty: l.qty - left, cost: l.cost });
+          lots.splice(i + 1, 0, { ...l, qty: l.qty - left });
           l.qty = left;
         }
         l.sold = e.price;
         left -= l.qty;
       }
     } else {
-      lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price });
+      lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price, buy: buys++ });
     }
   }
-  return lots.reduce((sum, l) => sum + l.qty * ((l.sold ?? w.prices.dailyClose(l.symbol, endDate)) - l.cost), 0);
+  return lots.map((l) => ({ ...l, out: l.sold ?? prices.dailyClose(l.symbol, endDate), sold: l.sold !== undefined }));
 }
 
 export async function checkWeekGains(w: World, r: Rubric, leagueId: string, weekNumber: number) {

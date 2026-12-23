@@ -12,6 +12,7 @@
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { type Ledger, type LedgerRow, slotTakes } from './trading_checks.ts';
+import { rank, shown } from './score_checks.ts';
 
 export interface Claim {
   id: string; user: string; symbol: string; sell: string | null; runDate: string; status: string; reason: string | null;
@@ -23,7 +24,7 @@ export type ClaimEvent =
   | { at: number; claim: Claim | null; was: Claim | null }
   /** The whole claim order, front first. */
   | { at: number; line: string[] };
-export interface Game { week: number; playoff: boolean; t1: string; t2: string | null; g1: number | null; g2: number | null; /** When it was scored. */ at: number | null }
+export interface Game { week: number; playoff: boolean; t1: string; t2: string | null; /** Gains in cents. */ g1: number | null; g2: number | null; winner: string | null; /** When it was scored. */ at: number | null }
 export interface ClaimBook {
   leagueId: string;
   events: ClaimEvent[];
@@ -87,15 +88,15 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
   const ev = await q<{ at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null }>(
     `select at, kind, now, was, line from sim_audit_claims where league_id = $1 order by id`);
   const games = await q<Record<string, unknown>>(
-    `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2,
+    `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2, m.winner_user_id::text winner,
             (select max(a.at) from sim_audit_matchup a where a.matchup_id = m.id) at from matchups m where m.league_id = $1`);
-  const n = (v: unknown) => (v == null ? null : Number(v));
+  const c = (v: unknown) => (v == null ? null : shown(Number(v)));
   return {
     leagueId: L, ledger, gone, end,
     events: ev.map((e) => e.kind === 'line' ? { at: Date.parse(e.at), line: e.line ?? [] } : { at: Date.parse(e.at), claim: claim(e.now), was: claim(e.was) }),
     draftOrder: (await q<{ u: string }>(`select user_id::text u from league_draft_order where league_id = $1 order by position`)).map((x) => x.u),
     members: (await q<{ u: string; j: string }>(`select user_id::text u, joined_at j from league_members where league_id = $1`)).map((x) => ({ user: x.u, joined: Date.parse(x.j) })),
-    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: n(g.g1), g2: n(g.g2), at: g.at == null ? null : Date.parse(String(g.at instanceof Date ? g.at.toISOString() : g.at)) })),
+    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: c(g.g1), g2: c(g.g2), winner: g.winner as string | null, at: g.at == null ? null : Date.parse(String(g.at instanceof Date ? g.at.toISOString() : g.at)) })),
     weeks: Number((await q<{ n: number }>(`select num_weeks n from leagues where id = $1`))[0].n),
   };
 }
@@ -109,36 +110,10 @@ export function claimCalls(w: World, leagueId: string): ClaimCall[] {
   });
 }
 
-// ── the standings, from the written rule (supabase/migrations/20261011000000_league_standings_ranked.sql, THE RULE) ──
-/**
- * Best first: win percentage (a tie is half a win, a bye is no result); then the games among the tied
- * managers, if every pair of them met equally often, starting over inside each group that splits; then the
- * season's dollar gain; then who joined first.
- */
+// ── the standings ─────────────────────────────────────────────────────────────────────────────
+/** Best first, after a week: the ranking rule of score_checks.ts (W8), the only copy of it. */
 export function standings(games: Game[], members: ClaimBook['members'], throughWeek: number): string[] {
-  const reg = games.filter((g) => !g.playoff && g.week <= throughWeek && g.g1 !== null);
-  const met = reg.filter((g) => g.t2 !== null);
-  const points = (g: Game, u: string) => (cents(g.g1!) === cents(g.g2!) ? 0.5 : (g.g1! > g.g2!) === (g.t1 === u) ? 1 : 0);
-  const playedBy = (u: string) => met.filter((g) => g.t1 === u || g.t2 === u);
-  const pct = (u: string) => { const gs = playedBy(u); return gs.length ? gs.reduce((s, g) => s + points(g, u), 0) / gs.length : 0; };
-  const gain = (u: string) => reg.reduce((s, g) => s + (g.t1 === u ? cents(g.g1!) : g.t2 === u ? cents(g.g2!) : 0), 0);
-  const joined = new Map(members.map((m) => [m.user, m.joined]));
-  const groups = (us: string[], score: (u: string) => number): string[][] => {
-    const by = new Map<number, string[]>();
-    for (const u of us) { const k = Math.round(score(u) * 1e9); by.set(k, [...(by.get(k) ?? []), u]); }
-    return [...by].sort((a, b) => b[0] - a[0]).map(([, v]) => v);
-  };
-  const untie = (us: string[]): string[] => {
-    if (us.length < 2) return us;
-    const among = met.filter((g) => us.includes(g.t1) && us.includes(g.t2!));
-    const pairs = us.flatMap((a, i) => us.slice(i + 1).map((b) => among.filter((g) => [g.t1, g.t2].includes(a) && [g.t1, g.t2].includes(b)).length));
-    if (pairs[0] > 0 && pairs.every((n) => n === pairs[0])) {
-      const split = groups(us, (u) => among.filter((g) => g.t1 === u || g.t2 === u).reduce((s, g) => s + points(g, u), 0));
-      if (split.length > 1) return split.flatMap(untie);
-    }
-    return [...us].sort((a, b) => gain(b) - gain(a) || joined.get(a)! - joined.get(b)! || (a < b ? -1 : 1));
-  };
-  return groups(members.map((m) => m.user), pct).flatMap(untie);
+  return rank(games.filter((g) => g.week <= throughWeek), members);
 }
 
 // ── one run, worked out from the rules ─────────────────────────────────────────────────────
