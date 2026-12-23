@@ -13,13 +13,13 @@ const NOW = AT + 2 * H;
 const SEATS = ['u1', 'u2', 'u3', 'u4'];
 const STOCKS = Array.from({ length: 12 }, (_, i) => `S${i + 1}`); // S1 costs $10, S2 $20, up to S12 at $120
 const price = (s: string) => Number(s.slice(1)) * 10;
-const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12', downBetween: () => false };
+const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12', downUntil: () => null };
 
 /** Four managers, two rounds, ten seconds between picks, the stocks in `take` order. */
 function draft(take = STOCKS.slice(0, 8), over: Partial<DraftBook> = {}, each: (p: DraftPick, i: number) => Partial<DraftPick> = () => ({})): DraftBook {
   const b: DraftBook = {
     leagueId: 'L', name: 'league', stake: 'fixed_notional', rounds: 2, budget: null, notional: 1000, pickSeconds: 30, orderMode: 'random', status: 'completed',
-    startedAt: AT, dates: [{ at: AT - 5 * H, date: AT }], postponed: null, seats: SEATS, orders: [{ at: AT - H, order: SEATS }], saved: [], slots: [], picks: [], calls: [], queues: [], sweeps: [],
+    startedAt: AT, dates: [{ at: AT - 5 * H, date: AT }], postponed: null, seats: SEATS, orders: [{ at: AT - H, order: SEATS }], saved: [], slots: [], picks: [], calls: [], queues: [],
     stocks: new Map(STOCKS.map((s, i) => [s, { draftable: s !== 'S11', categories: i % 2 ? ['tech'] : [] }])), anyStock: false, ...over,
   };
   b.picks = take.map((symbol, i) => {
@@ -90,7 +90,7 @@ Deno.test('D3: the grace is two seconds, and the auto-pick waits for the clock',
 });
 Deno.test('D3: a late pick is refused as late, and one in time is not', () => {
   const end = AT + 100 * S;
-  const asked = (at: number, reason: string, user = 'u1') => found({ ...pick(8, { at: end + 20 * S, source: 'auto_best' }), calls: [{ at, user, symbol: 'S9', ok: false, reason }] });
+  const asked = (at: number, reason: string, user = 'u1') => found({ ...pick(8, { at: end + 4 * S, source: 'auto_best' }), calls: [{ at, user, symbol: 'S9', ok: false, reason }] });
   assertEquals(asked(end + 3 * S, 'pick_clock_expired'), []);
   assertEquals(asked(end + 3 * S, 'not_your_turn', 'u2'), []);
   assertEquals(asked(end + 3 * S, 'no_price'), ['D3: a pick made after the clock ran out was not refused for that (S9, pick 8).']);
@@ -125,12 +125,14 @@ Deno.test('D4: an auto-pick fits its slot: the prices, the category, and the roo
 // ── D5 ─────────────────────────────────────────────────────────────────────────────────────────
 Deno.test('D5: a pick over the budget left, or one that leaves too little, fails', () => {
   const money = (budget: number, take = ['S5', 'S6', 'S7', 'S8', 'S1', 'S2', 'S3', 'S4']) => found(draft(take, { stake: 'budget_cap', notional: null, budget }));
-  assertEquals(money(90), []);
-  // everyone spends $90: a dollar less and u4's first pick leaves too little, and each second pick is over
-  assertEquals(money(89), ["D5: pick 4 (S8) left too little for the manager's other slots.", ...[[5, 'S1'], [6, 'S2'], [7, 'S3'], [8, 'S4']].map(([n, s]) => `D5: pick ${n} (${s}) costs more than the budget left.`)]);
-  // u4 takes S10 and has $10 left; S1 is the cheapest stock still free and costs just that
-  assertEquals(money(110, ['S5', 'S6', 'S7', 'S10', 'S1', 'S2', 'S3', 'S4']), []);
-  assertEquals(money(105, ['S5', 'S6', 'S7', 'S10', 'S1', 'S2', 'S3', 'S4']), ["D5: pick 4 (S10) left too little for the manager's other slots.", 'D5: pick 5 (S1) costs more than the budget left.']);
+  // at pick 3 the others still have four to buy and take S1 to S4: u3's last stock is then S8, so S7 needs $70 + $80
+  assertEquals(money(150), []);
+  // S9 instead leaves $60, and S7 would be the cheapest left ($70)
+  assertEquals(money(150, ['S5', 'S6', 'S9', 'S8', 'S1', 'S2', 'S3', 'S4']), ["D5: pick 3 (S9) left too little for the manager's other slots."]);
+  // on today's cheapest prices alone ($10 for S1) that pick would have passed: the others may take S1 first
+  assertEquals(money(160, ['S5', 'S6', 'S9', 'S8', 'S1', 'S2', 'S3', 'S4']), []);
+  // u4 takes S8 and S9 on $160: the second costs more than the $80 left
+  assertEquals(money(160, ['S5', 'S6', 'S7', 'S8', 'S9', 'S2', 'S3', 'S4']), ['D5: pick 5 (S9) costs more than the budget left.']);
 });
 Deno.test('D5: when what is left is already too little, the cheapest stock is still allowed', () => {
   // S1 to S3 go to others, u4 has $35 left: the cheapest free stock costs $40, whatever u4 did
@@ -187,12 +189,12 @@ Deno.test('D7: the queue comes first, in its order, and a stock that may not be 
   assertEquals(eighth('S9', [queue(['S8'], AT, 'u2'), queue(['S8'], AT + 200 * S)]), []); // not another manager's, not a later one
 });
 Deno.test('D7: a budget rules out what is too dear and what leaves too little', () => {
-  // u4 picks fourth and fifth on $110: S10 leaves $10 for S1, S9 would leave more
+  // u4 picks fourth and fifth, the others have three more to buy and take S1 to S3: u4 must keep $40 for S4
   const fourth = (symbol: string, budget: number, big: string[]) => found(draft(['S5', 'S6', 'S7', symbol, 'S1', 'S2', 'S3', 'S4'], { stake: 'budget_cap', notional: null, budget, stocks: sized(big) },
-    (p, i) => ({ qty: 1, at: AT + (i < 3 ? (i + 1) * 10 : 61 + (i - 3) * 10) * S, ...(i === 3 ? { source: 'auto_best' } : { price: p.price }) })));
-  assertEquals(fourth('S10', 110, ['S10', 'S9']), []);
-  assertEquals(fourth('S9', 110, ['S10', 'S9']), ['D7: the auto-pick (pick 4) did not take the largest company it may take.']);
-  assertEquals(fourth('S9', 105, ['S10', 'S9']), []); // S10 would leave $5, and the cheapest stock costs $10
+    (_, i) => ({ at: AT + (i < 3 ? (i + 1) * 10 : 61 + (i - 3) * 10) * S, ...(i === 3 ? { source: 'auto_best' } : {}) }))).filter((x) => x.startsWith('D7'));
+  assertEquals(fourth('S10', 140, ['S10', 'S9']), []);
+  assertEquals(fourth('S9', 140, ['S10', 'S9']), ['D7: the auto-pick (pick 4) did not take the largest company it may take.']);
+  assertEquals(fourth('S9', 139, ['S10', 'S9']), []); // S10 would leave $39
 });
 Deno.test('D7: a stock that would leave a slot nobody can fill is not a legal choice', () => {
   const slots = [{ id: 'any', count: 1, min: null, max: null, category: null }, { id: 'tech', count: 1, min: null, max: null, category: 'tech' }];
@@ -212,15 +214,15 @@ Deno.test('D7: a stock that would leave a slot nobody can fill is not a legal ch
 });
 
 // ── D8 ─────────────────────────────────────────────────────────────────────────────────────────
-Deno.test('D8: the auto-pick is made by the second firing of the sweep', () => {
+Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it waited for', () => {
   const end = AT + 100 * S;
-  const run = (at: number, down = false) => {
+  const run = (after: number, back: number | null = null, over: Partial<DraftBook> = {}) => {
     const r = new Rubric();
-    checkDraft(r, { ...pick(8, { source: 'auto_best', at }), sweeps: [end - 1 * S, end, end + 1 * S, end + 3 * S, end + 5 * S] }, { ...tape, downBetween: () => down }, { now: NOW });
+    checkDraft(r, { ...pick(8, { source: 'auto_best', at: end + after }), ...over }, { ...tape, downUntil: () => (back == null ? null : end + back) }, { now: NOW });
     return [r.violations.map((v) => `${v.rule}: ${v.found}`), r.counts.get('D8') ?? 0, r.notes.length];
   };
-  assertEquals(run(end + 1 * S + 50), [[], 1, 0]);
-  assertEquals(run(end + 3 * S + 50), [[], 1, 0]);
-  assertEquals(run(end + 5 * S + 40), [['D8: 3 firings, 5.0 s'], 1, 0]);
-  assertEquals(run(end + 5 * S + 50, true), [[], 0, 1]); // prices were out: said, and not counted as a pass
+  assertEquals(run(4 * S), [[], 1, 0]);
+  assertEquals(run(4 * S + 100), [['D8: 4.1 s'], 1, 0]);
+  assertEquals(run(80 * S, 60 * S), [[], 1, 0]);
+  assertEquals(run(80 * S + 100, 60 * S), [['D8: 20.1 s'], 1, 0]);
 });

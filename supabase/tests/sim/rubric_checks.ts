@@ -49,7 +49,7 @@ export const RULES: Record<string, string> = {
   D5: 'In a budget league no pick costs more than the budget left, and a draft is never stuck.',
   D6: "Picks are made in the order the league's draft-order mode sets, reversing each round.",
   D7: "An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap.",
-  D8: "When a turn's clock runs out, the auto-pick is made by the second firing of the sweep after it. The only longer waits are a price outage and a turn with no stock that fits.",
+  D8: "When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits.",
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",

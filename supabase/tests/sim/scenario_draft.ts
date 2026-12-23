@@ -14,6 +14,7 @@
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
 import { marketCap } from './price_world.ts';
+import { SWEEP } from './scheduler.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
 import { choiceAt, deadlineOf, type DraftBook, GRACE_MS, pickerAt, readDraft } from './draft_checks.ts';
 
@@ -156,7 +157,9 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     if (taken.size !== n - 1) throw new Error(`"${saved.name}": pick ${n} was made before the late pick could be tried`);
     await act('pick too late', `${m.name} picks two and a half seconds late`, 'refused', () => pick(saved, m, free.find((s) => !taken.has(s))!));
     met.add('a pick after the grace');
-    // the next sweep takes the turn
+    // the scenario held the sweep back to get here (it fires every 2 seconds): let it run now
+    await until(end + GRACE_MS + 1_000);
+    await w.scheduler.runJob((await sql<{ jobname: string; command: string }>(`select jobname, command from cron.job where jobname = $1`, [SWEEP]))[0]);
     const had = (await readDraft(w, saved.id)).picks.length;
     for (let i = 0; i < 30 && (await readDraft(w, saved.id)).picks.length === had; i++) await until(clock.now() + 2_000);
     return true;
@@ -201,7 +204,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   });
   {
     const b = await readDraft(w, unsaved.id), p = b.picks.find((x) => x.source.startsWith('auto_'));
-    if (p && w.prices.downBetween(deadlineOf(b, p.n), p.at) && choiceAt(b, w.prices, b.seats, p.n, p.at).take[0] === wish) met.add('a queued stock whose price was out when the turn was missed');
+    if (p && w.prices.downUntil(deadlineOf(b, p.n), p.at) != null && choiceAt(b, w.prices, b.seats, p.n, p.at).take[0] === wish) met.add('a queued stock whose price was out when the turn was missed');
   }
 
   // ── 5 and 6. the two that cannot start ──────────────────────────────────────────────────────

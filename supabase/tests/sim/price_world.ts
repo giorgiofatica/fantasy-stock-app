@@ -159,8 +159,11 @@ export class PriceWorld {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
     throw new Error('price world: no session within 10 days');
   }
-  /** Whether the supplier itself failed (not one stock without a price) at any moment from `from` to `to`. */
-  downBetween(from: number, to: number): boolean { return this.faults.some((f) => f.kind !== 'unpriced' && f.from <= to && f.to > from); }
+  /** When the supplier's own last failure (not one stock without a price) from `from` to `to` ended; null if it had none. */
+  downUntil(from: number, to: number): number | null {
+    const ends = this.faults.filter((f) => f.kind !== 'unpriced' && f.from <= to && f.to > from).map((f) => Math.min(f.to, to));
+    return ends.length ? Math.max(...ends) : null;
+  }
   /** Does the stock have a price at `ms`? */
   hasPrice(sym: string, ms: number): boolean {
     return !this.faults.some((f) => f.kind === 'unpriced' && ms >= f.from && ms < f.to && f.symbols?.includes(sym.toUpperCase()));

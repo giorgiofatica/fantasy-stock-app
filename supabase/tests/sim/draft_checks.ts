@@ -10,7 +10,6 @@
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { instant } from './price_world.ts';
-import { SWEEP } from './scheduler.ts';
 
 export interface DraftSlot { id: string; count: number; min: number | null; max: number | null; category: string | null }
 export interface DraftPick { n: number; round: number; user: string; symbol: string; price: number; qty: number; slot: string | null; source: string; at: number }
@@ -44,14 +43,12 @@ export interface DraftBook {
   anyStock: boolean;
   /** Queues the managers' own clients saved and the app accepted, whole lists in the order they were saved. */
   queues: Array<{ at: number; user: string; symbols: string[] }>;
-  /** When the auto-pick sweep fired. */
-  sweeps: number[];
 }
 export interface DraftTape {
   priceAt(symbol: string, ms: number): number;
   hasPrice(symbol: string, ms: number): boolean;
-  /** Whether the supplier failed at any moment in between. */
-  downBetween(from: number, to: number): boolean;
+  /** When the supplier's last failure in between ended (null: it had none). */
+  downUntil(from: number, to: number): number | null;
 }
 export interface DraftOpts {
   now: number;
@@ -60,6 +57,8 @@ export interface DraftOpts {
 }
 
 export const GRACE_MS = 2_000;
+/** D8: how long after the clock an auto-pick may take, and after a price outage it had to wait for. */
+export const AUTO_PICK_MS = 4_000, AFTER_OUTAGE_MS = 20_000;
 const HOUR = 3_600_000;
 export const MIN_MANAGERS = 4;
 const SHARE = 1e-6;
@@ -85,6 +84,15 @@ export function dateAt(b: Pick<DraftBook, 'dates'>, ms: number): number | null {
   return b.dates.filter((d) => d.at <= ms).pop()?.date ?? null;
 }
 
+/**
+ * What a budget must keep back for `k` more stocks (cents, `prices` cheapest first), while the other managers
+ * still have `others` to buy: they take the cheapest first (Rules, "Draft budget: no cushion, never stuck",
+ * "Which prices"). When the list is shorter than that, its dearest stock counts.
+ */
+const keepBack = (prices: number[], k: number, others: number) => Array.from({ length: k }, (_, i) => prices[Math.min(others + i, prices.length - 1)] ?? Infinity).reduce((t, x) => t + x, 0);
+/** How much too little `money` is for that. A pick may not make it worse. */
+const shortBy = (prices: number[], k: number, others: number, money: number) => Math.max(0, keepBack(prices, k, others) - money);
+
 /** Stock by slot, as many as can be filled at once (each open place takes one stock, each stock one place). */
 function filled(places: DraftSlot[], stocks: string[], fits: (s: DraftSlot, symbol: string) => boolean): number {
   const by = new Map<string, number>(); // stock -> the place it fills
@@ -104,7 +112,7 @@ function filled(places: DraftSlot[], stocks: string[], fits: (s: DraftSlot, symb
  * the manager's queue that is legal, or the legal stock with the largest market cap. Legal: nobody has it, the
  * league may draft it, it has a price, an open slot of the manager takes it without leaving some slot of the
  * league that no stock can fill any more, and in a budget league it costs no more than the budget left and
- * leaves enough for the manager's other slots (or does not widen a gap already there).
+ * keeps back enough for the manager's other slots (or does not widen a gap already there).
  */
 export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: number, at: number) {
   const user = pickerAt(order, n), before = b.picks.filter((p) => p.n < n && !isSkip(p));
@@ -119,8 +127,8 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const slotted = (s: string) => !b.slots.length || places.some((slot, i) => places.indexOf(slot) === i && fits(slot, s) &&
     (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could);
   const left = cents(b.budget ?? 0) - own.reduce((t, p) => t + cents(p.qty * p.price), 0), cheap = [...free].sort((x, y) => cost.get(x)! - cost.get(y)!);
-  const gap = (from: string[], k: number, money: number) => Math.max(0, from.slice(0, k).reduce((t, x) => t + cost.get(x)!, 0) - money);
-  const affordable = (s: string) => b.stake !== 'budget_cap' || (cost.get(s)! <= left && gap(cheap.filter((x) => x !== s), b.rounds - own.length - 1, left - cost.get(s)!) <= gap(cheap, b.rounds - own.length, left));
+  const toBuy = b.rounds - own.length, theirs = order.length * b.rounds - before.length - toBuy, prices = (without?: string) => cheap.filter((x) => x !== without).map((x) => cost.get(x)!);
+  const affordable = (s: string) => b.stake !== 'budget_cap' || (cost.get(s)! <= left && shortBy(prices(s), toBuy - 1, theirs, left - cost.get(s)!) <= shortBy(prices(), toBuy, theirs, left));
   const cap = (s: string) => b.stocks.get(s)!.cap ?? -1;
   const legal = free.filter((s) => affordable(s) && slotted(s)), top = Math.max(...legal.map(cap));
   const queue = b.queues.filter((q) => q.user === user && q.at < at).pop()?.symbols ?? [];
@@ -247,12 +255,14 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
       }
 
       // ── D8: how soon ────────────────────────────────────────────────────────────────────────
-      const fired = b.sweeps.filter((t) => t > end && t <= p.at).length;
-      if (fired > 2 && tape.downBetween(end, p.at)) r.notes.push(`D8 was not judged for pick ${p.n} of ${b.name}: prices were out while the turn waited (${fired} firings of the sweep).`);
-      else if (fired > 2 && !choiceAt({ ...b, picks }, tape, order, p.n, end).legal.length) r.notes.push(`D8 was not judged for pick ${p.n} of ${b.name}: no stock fitted when the clock ran out (${fired} firings of the sweep).`);
+      const wait = p.at - end, back = wait > AUTO_PICK_MS ? tape.downUntil(end, p.at) : null;
+      if (wait > AUTO_PICK_MS && !choiceAt({ ...b, picks }, tape, order, p.n, end).legal.length) r.notes.push(`D8 was not judged for pick ${p.n} of ${b.name}: no stock fitted when the clock ran out.`);
       else {
         r.examined('D8');
-        if (fired > 2) fail('D8', `the auto-pick (pick ${p.n}) was not made by the second firing of the sweep after the clock ran out.`, 'within 2 firings', `${fired} firings, ${((p.at - end) / 1000).toFixed(1)} s`, p.at, p.user);
+        const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+        if (back != null) {
+          if (p.at - back > AFTER_OUTAGE_MS) fail('D8', `the auto-pick (pick ${p.n}) took too long once prices were back.`, `within ${secs(AFTER_OUTAGE_MS)}`, secs(p.at - back), p.at, p.user);
+        } else if (wait > AUTO_PICK_MS) fail('D8', `the auto-pick (pick ${p.n}) took too long once the clock ran out.`, `within ${secs(AUTO_PICK_MS)}`, secs(wait), p.at, p.user);
       }
     }
 
@@ -262,12 +272,12 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
       const left = (b.budget ?? 0) - spent;
       if (cents(cost) > cents(left)) fail('D5', `pick ${p.n} (${p.symbol}) costs more than the budget left.`, `at most ${usd(left)}`, usd(cost), p.at, p.user);
       else if (!b.slots.length) {
-        // it leaves enough for the slots still open at the cheapest prices there are, or does not widen a gap already there
-        const open = b.rounds - own.length;
+        // it keeps back enough for the slots still open, or does not widen a gap already there
+        const open = b.rounds - own.length, theirs = order.length * b.rounds - picks.slice(0, i).filter((x) => !isSkip(x)).length - open;
         const free = [...b.stocks.keys()].filter((s) => allowed(s) && !taken.has(s) && tape.hasPrice(s, p.at)).map((s) => ({ s, c: cents(tape.priceAt(s, p.at)) })).sort((x, y) => x.c - y.c);
-        const cheapest = (n: number, without?: string) => free.filter((x) => x.s !== without).slice(0, n).reduce((t, x) => t + x.c, 0);
-        const before = Math.max(0, cheapest(open) - cents(left)), after = Math.max(0, cheapest(open - 1, p.symbol) - cents(left - cost));
-        if (after > before) fail('D5', `pick ${p.n} (${p.symbol}) left too little for the manager's other slots.`, `${usd(cheapest(open - 1, p.symbol) / 100)} for ${open - 1} more`, usd(left - cost), p.at, p.user);
+        const prices = (without?: string) => free.filter((x) => x.s !== without).map((x) => x.c);
+        const before = shortBy(prices(), open, theirs, cents(left)), after = shortBy(prices(p.symbol), open - 1, theirs, cents(left - cost));
+        if (after > before) fail('D5', `pick ${p.n} (${p.symbol}) left too little for the manager's other slots.`, `${usd(keepBack(prices(p.symbol), open - 1, theirs) / 100)} for ${open - 1} more`, usd(left - cost), p.at, p.user);
       }
     }
     taken.add(p.symbol);
@@ -342,6 +352,5 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
     stocks: new Map(stocks.map((s) => [s.symbol, { draftable: s.is_draftable, categories: s.cats ?? [], cap: orNull(s.cap) }])),
     anyStock: l.allow_undraftable as unknown as boolean,
     queues: w.rpcCalls.filter((c) => c.fn === 'set_draft_queue' && c.req.p_league_id === leagueId && (c.res as { ok?: boolean } | undefined)?.ok === true).map((c) => ({ at: c.at, user: c.user, symbols: c.req.p_symbols as string[] })),
-    sweeps: [...new Set(w.scheduler.runs.filter((x) => x.job === SWEEP).map((x) => x.at))],
   };
 }
