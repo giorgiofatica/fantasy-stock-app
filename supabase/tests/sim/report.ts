@@ -13,6 +13,8 @@ import { RULES, type Violation } from './rubric_checks.ts';
 export interface SeasonResult {
   seed: number;
   scenario: string;
+  /** Added to the replay command (which scenario). */
+  flags?: string;
   hours: string;
   violations: Violation[];
   counts: Record<string, number>;
@@ -25,6 +27,10 @@ export interface SeasonResult {
   skipped: Record<string, number>;
   seconds: number;
   notes: string[];
+  /** Job name -> times fired. */
+  fired?: Record<string, number>;
+  /** Bot action kind -> how many went through and how many were refused. */
+  actions?: Record<string, { ok: number; refused: number }>;
   /** W4: signed gaps (app minus the separate calculation), one per manager-week. */
   w4Gaps: number[];
   w4CentGaps: number[];
@@ -32,6 +38,9 @@ export interface SeasonResult {
 
 export interface RunInfo { kind: string; code: string; startedAtReal: number; seconds: number; seasons: SeasonResult[]; root: string; replayPrefix: string }
 
+const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
+/** Every rule id of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
+export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 7), ...ids('W', 9), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
 const pad = (n: number, w = 4) => String(n).padStart(w, '0');
 const row = (...c: (string | number)[]) => `| ${c.join(' | ')} |`;
 
@@ -44,7 +53,7 @@ export function failurePage(run: RunInfo, s: SeasonResult, v: Violation): string
     `**The rule expected:** ${v.expected}`, `**What was found:** ${v.found}`, '',
     '## The steps just before it', '',
     ...(v.before ?? s.steps.slice(-12)).map((l) => `- ${l}`), '',
-    '## Replay', '', '```', `${run.replayPrefix} --seed ${s.seed}`, '```', '',
+    '## Replay', '', '```', `${run.replayPrefix} --seed ${s.seed}${s.flags ?? ''}`, '```', '',
     `Logs: logs/season-${pad(s.seed)}.txt and logs/season-${pad(s.seed)}.jsonl`,
   ].join('\n');
 }
@@ -69,7 +78,7 @@ export function reportMd(run: RunInfo): string {
         out.push(`${i++}. ${v.what} (rule ${v.rule})`,
           `   Season ${pad(s.seed)} (${s.scenario}), ${s.hours} hours.${v.week ? ` Week ${v.week}.` : ''}`,
           `   Expected: ${v.expected}. Found: ${v.found}.`,
-          `   Replay: ${run.replayPrefix} --seed ${s.seed}`,
+          `   Replay: ${run.replayPrefix} --seed ${s.seed}${s.flags ?? ''}`,
           `   More: failures/${pad(s.seed)}-${v.rule}.md`, '');
       }
     }
@@ -100,16 +109,63 @@ export function reportMd(run: RunInfo): string {
     row('Job runs in the season', Math.max(0, ...all.map((s) => s.load.jobRuns)), 'none set yet'));
   const notFired = [...new Set(all.flatMap((s) => s.notFired))].sort();
   const skipped = [...new Set(all.flatMap((s) => Object.keys(s.skipped)))].sort();
+  const fired = new Map<string, number>(), acts = new Map<string, { ok: number; refused: number }>();
+  for (const s of all) {
+    for (const [k, n] of Object.entries(s.fired ?? {})) fired.set(k, (fired.get(k) ?? 0) + n);
+    for (const [k, n] of Object.entries(s.actions ?? {})) {
+      const e = acts.get(k) ?? { ok: 0, refused: 0 };
+      acts.set(k, { ok: e.ok + n.ok, refused: e.refused + n.refused });
+    }
+  }
+  if (acts.size) {
+    out.push('', '## What the managers did', '', row('Action', 'Went through', 'Refused'), row('---', '---', '---'));
+    for (const [k, e] of [...acts].sort()) out.push(row(k, e.ok, e.refused));
+  }
+  if (fired.size) {
+    out.push('', '## Jobs fired', '', row('Job', 'Times'), row('---', '---'));
+    for (const [k, n] of [...fired].sort()) out.push(row(k, n.toLocaleString('en-US')));
+  }
+  // every rule of RUBRIC.md that was looked at zero times is named: never shown as passed
+  const checked = new Set(all.flatMap((s) => Object.entries(s.counts).filter(([, n]) => n > 0).map(([k]) => k)));
+  const missing = RUBRIC_IDS.filter((id) => !checked.has(id));
   out.push('', '## Not covered by this run', '',
-    `- Rules of RUBRIC.md not checked yet: all except ${[...new Set(rules)].join(', ')} (stage 1).`,
+    `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
     notFired.length ? `- Scheduled jobs this run did not fire (or stopped firing once the draft was over): ${notFired.join(', ')}.` : '',
     skipped.length ? `- Jobs that posted to a function this run does not simulate: ${skipped.join(', ')}.` : '');
   return out.filter((l) => l !== undefined).join('\n') + '\n';
 }
 
+/** index.md's name for a run, from what it played and where (the dashboard's names). */
+function testName(run: RunInfo, onGitHub: boolean): string {
+  if (onGitHub && run.kind === 'nightly') return 'Simulator: nightly';
+  if (run.seasons.some((s) => s.scenario.includes('whole season'))) return 'Simulator: full season';
+  return run.kind === 'nightly' ? 'Simulator: nightly' : 'Simulator: one week';
+}
+
+/**
+ * One run's line in index.md. THE ONE FORMAT: the Test Lead's tool rebuilds the same list from the run
+ * folders (local/test-reports/.tools/rebuild_index.py), so a change here is a change there too;
+ * report.test.ts pins the exact line. `githubRun` is the workflow run's id, or undefined on a Mac.
+ */
+export function indexLine(run: RunInfo, folder: string, githubRun?: string): string {
+  const t = new Date(run.startedAtReal);
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+  const time = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' }).format(t).replace(/\s/g, ' ');
+  const name = testName(run, githubRun !== undefined);
+  const n = run.seasons.length, failed = run.seasons.filter((s) => s.violations.length).length;
+  const rules = RUBRIC_IDS.filter((id) => run.seasons.some((s) => (s.counts[id] ?? 0) > 0)).length;
+  const where = githubRun !== undefined ? `on GitHub, ${run.code}, run ${githubRun}`
+    : `on this Mac${name === 'Simulator: one week' ? '' : ', on request'} (${run.code})`;
+  return `- ${day} ${time} PT · ${name} · ${failed ? `FAILED (${failed} of ${n} seasons broke a rule)` : 'passed'} · ${n} season${n === 1 ? '' : 's'}, ${rules} of ${RUBRIC_IDS.length} rules · ${where} · ${folder}/report.md`;
+}
+
 export async function writeRun(run: RunInfo): Promise<string> {
-  const stamp = new Date(run.startedAtReal).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
-  const dir = `${run.root}/${stamp}-${run.kind}`;
+  const minute = new Date(run.startedAtReal).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+  const root = run.root.replace(/\/+$/, '');
+  // a folder that is already there is another run's report: take the next free name
+  let stamp = minute;
+  for (let n = 2; await Deno.stat(`${root}/${stamp}-${run.kind}`).then(() => true, () => false); n++) stamp = `${minute}-${n}`;
+  const dir = `${root}/${stamp}-${run.kind}`;
   await Deno.mkdir(`${dir}/failures`, { recursive: true });
   await Deno.mkdir(`${dir}/logs`, { recursive: true });
   const md = reportMd(run);
@@ -131,10 +187,10 @@ export async function writeRun(run: RunInfo): Promise<string> {
       seed: s.seed, scenario: s.scenario, hours: s.hours, counts: s.counts, violations: s.violations, load: s.load, notes: s.notes, seconds: s.seconds,
     })),
   }, null, 2));
-  await Deno.writeTextFile(`${run.root}/LATEST.md`, md);
-  const line = `- ${stamp} ${run.kind}: ${run.seasons.some((s) => s.violations.length) ? 'FAILED' : 'passed'} (${run.seasons.length} season${run.seasons.length === 1 ? '' : 's'}) ${stamp}-${run.kind}/report.md`;
+  await Deno.writeTextFile(`${root}/LATEST.md`, md);
+  const line = indexLine(run, `${stamp}-${run.kind}`, Deno.env.get('GITHUB_RUN_ID'));
   let prev = '';
-  try { prev = await Deno.readTextFile(`${run.root}/index.md`); } catch { /* first run */ }
-  await Deno.writeTextFile(`${run.root}/index.md`, `# Simulator runs, newest first\n\n${line}\n${prev.replace(/^# .*\n\n/, '')}`);
+  try { prev = await Deno.readTextFile(`${root}/index.md`); } catch { /* first run */ }
+  await Deno.writeTextFile(`${root}/index.md`, `# Simulator runs, newest first\n\n${line}\n${prev.replace(/^# .*\n\n/, '')}`);
   return dir;
 }

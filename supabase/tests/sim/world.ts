@@ -32,6 +32,8 @@ async function baseDb(): Promise<File | Blob> {
       headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint
       language plpgsql as $$ declare v bigint; begin
         insert into net.sim_outbox (url, headers, body) values (url, headers, body) returning id into v; return v; end $$;
+    -- pg_cron's own column (the owner of the job), which the shared stand-in table lacks; purge_cron_run_details reads it
+    alter table cron.job add column username text not null default current_user;
     insert into vault.secrets (name, secret) values ('cron_apikey', '${CRON_KEY}');
     -- OBSERVATION ONLY (this throwaway database, never a migration): every change to a matchup's score.
     create table public.sim_audit_matchup (id bigserial primary key, matchup_id uuid, at timestamptz default now(),
@@ -57,6 +59,11 @@ export class World {
   rest!: Rest;
   prices: PriceWorld;
   log: SimLog;
+  /**
+   * Every edge function call the app made (a manager's own client, `as`), with the status it answered and
+   * whether an injected fault broke a request it made. The scheduler's calls are not here: they are its runs.
+   */
+  doorCalls: Array<{ fn: string; status: number; at: number; user: string; faulted: boolean }> = [];
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
@@ -88,7 +95,12 @@ export class World {
     w.restore = install(w.rest, {
       alpaca: w.prices.alpaca,
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
-      log: (e) => w.log.request(e),
+      mark: () => w.prices.faultHits,
+      log: (e) => {
+        w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
+        const fn = /\/functions\/v1\/([\w-]+)/.exec(e.url)?.[1];
+        if (fn && e.user) w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.prices.faultHits > (e.since ?? 0) });
+      },
     });
     w.scheduler = new Scheduler(w.sqlOwner, clock, {
       include: opts.include ? (j: string) => opts.include!(j, w) : undefined,
@@ -107,13 +119,23 @@ export class World {
           where t > now()`)).rows[0];
         return r?.t ? Number(r.t) : null;
       },
+      // Claims: "busy" while any claim is still pending and the market is open (or opens within two
+      // minutes); the next such window is two minutes before the next open.
+      claimsBusy: async () => (await w.sqlOwner.query(`select 1 from claims c, lateral public.trading_window_status(now()) t
+          where c.status = 'pending' and (t.status = 'open' or t.next_open_at - now() <= interval '2 minutes') limit 1`)).rows.length > 0,
+      claimsOpensAt: async () => {
+        const r = (await w.sqlOwner.query<{ t: string | null }>(`select (extract(epoch from t.next_open_at - interval '2 minutes') * 1000)::bigint::text t
+            from public.trading_window_status(now()) t where t.status = 'closed' and exists (select 1 from claims where status = 'pending')`)).rows[0];
+        return r?.t ? Number(r.t) : null;
+      },
       deliver: async (url, headers, body) => {
+        const hits = w.prices.faultHits;
         const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
-        return { status: res.status, body: b };
+        return { status: res.status, body: b, faulted: w.prices.faultHits > hits };
       },
       onRun: (r) => w.log.job(r),
       after: async (r) => { for (const f of w.afterJob) await f(r); },
