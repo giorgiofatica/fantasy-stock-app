@@ -579,8 +579,13 @@ building anything, and don't reopen a rule without him.
   - **A week's percent gain is the dollar gain over the money put into that week's
     stocks** (the Planner's reading, 2026-12-23; not a ruling of his). The money put in is
     each stock at its entry that week: the week's opening price for a stock held at the
-    open, the price paid for one bought during the week. With no money in, the percent is
-    0.00%.
+    open, the price paid for one bought during the week. With no money in, as for a
+    manager in cash all week, the percent is 0.00%.
+    - A manager who never had a stock in the league has no percent at all. None is stored
+      for them, because a 0 there would be a zero standing in for nothing
+      (`process-week-results/outcome-record.ts`, from
+      `docs/plans/2026-11-19-matchup-outcome-reason.md`). Added the same day, raised by
+      the Orchestrator from a review of the simulator's check.
     - Money from a sale that is spent again in the same week counts once for each stock
       it was in. So a manager who moved money during the week shows a lower percent than
       one who made the same dollars and held.
