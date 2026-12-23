@@ -39,8 +39,8 @@ export interface SeasonResult {
 export interface RunInfo { kind: string; code: string; startedAtReal: number; seconds: number; seasons: SeasonResult[]; root: string; replayPrefix: string }
 
 const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
-/** The 44 rule ids of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
-export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 7), ...ids('W', 9), ...ids('S', 5), ...ids('J', 5), ...ids('P', 4)];
+/** Every rule id of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
+export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 7), ...ids('W', 9), ...ids('S', 5), ...ids('J', 6), ...ids('P', 4)];
 const pad = (n: number, w = 4) => String(n).padStart(w, '0');
 const row = (...c: (string | number)[]) => `| ${c.join(' | ')} |`;
 

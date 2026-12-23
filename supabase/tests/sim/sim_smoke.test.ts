@@ -61,8 +61,8 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
       await run('CLOSE', () => w.sqlOwner.exec(`update week_snapshots set week_end_price = null where ${its}`), (r) => checkHoldings(w, r, L, facts.week, uids));
       await w.sqlOwner.exec(`update week_snapshots s set week_end_price = k.p from sim_kept k where k.id = s.id; drop table sim_kept`);
     }
-    // JOB: a scheduled job whose SQL raises, run by the real scheduler
-    await run('JOB', () => w.scheduler.runJob({ jobname: 'sim_broken', command: 'select 1/0' }), (r) => Promise.resolve(checkSqlJobs(r, w.scheduler.runs)), 'sim_broken');
+    // J6: a scheduled job whose SQL raises, run by the real scheduler
+    await run('J6', () => w.scheduler.runJob({ jobname: 'sim_broken', command: 'select 1/0' }), (r) => Promise.resolve(checkSqlJobs(r, w.scheduler.runs)), 'sim_broken');
     // GATE: each kind of request the stand-in cannot answer, sent through the app's own client or fetch
     {
       const app = w.as(uids[0]);
@@ -183,7 +183,7 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   }
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
-  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5', 'JOB', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
   // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
   assertEquals(season.counts.S2 ?? 0, 0);
 });

@@ -81,6 +81,6 @@ Deno.test({ ...OPTS, name: 'a retry job created at run time is read from cron.jo
   // and the checker reports it: a job that fails on every firing never passes unseen
   const r = new Rubric();
   checkSqlJobs(r, s.runs);
-  assertEquals(r.violations.map((v) => [v.rule, v.what]), [['JOB', 'The scheduled job broken failed with a database error.']]);
+  assertEquals(r.violations.map((v) => [v.rule, v.what]), [['J6', 'The scheduled job broken failed with a database error.']]);
   await db.close();
 });

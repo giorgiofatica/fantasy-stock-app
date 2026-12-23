@@ -17,9 +17,9 @@ export const RULES: Record<string, string> = {
   O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
   O1: 'A stock has at most one owner in a league, at every moment.',
   J5: 'No handler answers with a server error unless a fault was injected for it.',
+  J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
   ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
-  JOB: "Every scheduled job's SQL runs without a database error (a simulator expectation, not a RUBRIC.md rule).",
   GATE: 'The simulator could answer every request as production would (a simulator expectation, not a RUBRIC.md rule).',
   CLOSE: "A stock held at the week's close has a closing price on its snapshot row (a simulator expectation, not a RUBRIC.md rule).",
 };
@@ -377,25 +377,28 @@ export function checkGateway(r: Rubric, rest: { calls: string[]; gaps: string[] 
   }
 }
 
-// ── JOB ───────────────────────────────────────────────────────────────────────────────────────
+// ── J6 ────────────────────────────────────────────────────────────────────────────────────────
 /**
- * JOB (a simulator expectation, not a RUBRIC.md rule): a scheduled job's SQL ran without an error. The
- * scheduler records a failed command and goes on, as pg_cron does, so without this a job broken on every
- * firing passes unseen. One violation per job, with how often it failed.
+ * J6: no scheduled job's own SQL fails, whether the job is only SQL or its SQL posts to a handler (what
+ * the handler then answers is J5's). The scheduler records a failed command and goes on, as pg_cron
+ * does, so it has to be looked for here. One violation per job, with how often it failed.
+ *
+ * NOT COVERED: the rule's "unless a fault was injected for it". Nothing in the simulator injects a fault
+ * into a job's SQL today (price_world.ts faults are the supplier's only), so every failure is reported.
+ * An injector added later must be exempted here for the jobs and times it touched, no more.
  */
 export function checkSqlJobs(r: Rubric, runs: JobRun[]) {
   const byJob = new Map<string, { n: number; bad: JobRun[] }>();
   for (const x of runs) {
-    if (x.kind !== 'sql') continue;
-    r.examined('JOB');
+    r.examined('J6');
     const e = byJob.get(x.job) ?? { n: 0, bad: [] };
     e.n++;
-    if (x.note?.startsWith('FAILED')) e.bad.push(x);
+    if (x.kind === 'sql' && x.note?.startsWith('FAILED')) e.bad.push(x);
     byJob.set(x.job, e);
   }
   for (const [job, { n, bad }] of byJob) {
     if (!bad.length) continue;
-    r.fail({ rule: 'JOB', at: bad[0].at, what: `The scheduled job ${job} failed with a database error.`, expected: 'its SQL runs without an error',
+    r.fail({ rule: 'J6', at: bad[0].at, what: `The scheduled job ${job} failed with a database error.`, expected: 'its SQL runs without an error',
       found: `${bad.length} of ${n} runs failed: ${bad[0].note!.replace(/^FAILED: /, '')}` });
   }
 }

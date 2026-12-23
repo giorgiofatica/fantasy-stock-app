@@ -14,14 +14,13 @@ table on the simulated clock. Then it checks W1, W4, J1, O7 and O1 and writes a 
 `season` (the nightly): six managers, five weeks and a four-team playoff to a champion, then "run it
 back"; every week they swap, sell, buy, claim (two on one stock), cancel, reorder and try what they
 may not; one leaves and rejoins before the draft and one deletes their account mid-season. It also
-checks J5 and S2. The report names every rule of the rubric that was not checked.
+checks J5, J6 and S2. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
-of the scenario, not a rule of the rubric. `JOB` is the same kind of thing: a scheduled job whose SQL
-fails with a database error fails the run, once per job. So are `GATE` (a request the stand-in could not
-answer as production would: an unknown shape or address, a column, table or function that is not there;
-`Rest.gaps` in `harness.ts`, with one named exception) and `CLOSE` (a stock held at the week's close has
-a closing price on its snapshot row).
+of the scenario, not a rule of the rubric. `GATE` and `CLOSE` are the same
+kind of thing. `GATE`: a request the stand-in could not answer as production would (an unknown shape or
+address, or a column, table or function that is not there; `Rest.gaps` in `harness.ts`, with one named
+exception). `CLOSE`: a stock held at the week's close has a closing price on its snapshot row.
 
 | File | What |
 |---|---|

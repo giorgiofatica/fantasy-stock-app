@@ -101,8 +101,8 @@ Deno.test('a scheduled SQL job whose command fails is reported once per job, wit
   const run = (job: string, note?: string): JobRun => ({ at: Date.parse(OPEN), job, kind: 'sql', note });
   const r = new Rubric();
   checkSqlJobs(r, [run('purge', 'FAILED: column j.username does not exist'), run('purge', 'FAILED: column j.username does not exist'), run('fine'), { at: 0, job: 'post', kind: 'handler', fn: 'x', status: 200 }]);
-  assertEquals(r.counts.get('JOB'), 3, 'SQL runs only');
-  assertEquals(r.violations.map((v) => [v.rule, v.found]), [['JOB', '2 of 2 runs failed: column j.username does not exist']]);
+  assertEquals(r.counts.get('J6'), 4, 'every run of a scheduled job, one that posts to a handler too');
+  assertEquals(r.violations.map((v) => [v.rule, v.found]), [['J6', '2 of 2 runs failed: column j.username does not exist']]);
   const ok = new Rubric();
   checkSqlJobs(ok, [run('fine')]);
   assertEquals(ok.violations, []);
