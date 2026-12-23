@@ -1023,9 +1023,9 @@ Deno.serve(async (req) => {
       // Process each matchup
       for (const matchup of leagueMatchups) {
         // ---- GUARD 3b: matchup-level semantics for the per-user gate above -------
-        // If EITHER participant is unscoreable (snapshot-less past week 1), refuse
+        // If EITHER participant is unscoreable (every MATCHUP_REFUSAL_REASON), refuse
         // the whole matchup: leave team1_gain NULL so it stays visible as pending
-        // work and becomes scoreable after a snapshot backfill + re-run. The re-run
+        // work and becomes scoreable once that reason has healed. The re-run
         // is idempotent — the top-level `.is('team1_gain', null)` re-selects only
         // still-NULL matchups; already-scored ones drop out, so no double count.
         // Writing a one-sided/fabricated result here would increment standings
@@ -1040,8 +1040,8 @@ Deno.serve(async (req) => {
         if (matchupDecision.action === 'refuse') {
           console.error(
             `SKIP matchup ${matchup.id} (league ${leagueId} week ${matchup.week_number}): ` +
-            `unscoreable participant (no week_snapshot, week > 1) — leaving team1_gain ` +
-            `NULL pending snapshot backfill.`
+            `${matchupDecision.reason} — leaving team1_gain NULL (pending). The UNSCOREABLE ` +
+            `line above for the participant says why and what heals it.`
           );
           // Guard 3c's refusal says which schedule refused it, so the body tells it apart
           // from a genuine missing snapshot: `schedule` when the schedule was read (not
