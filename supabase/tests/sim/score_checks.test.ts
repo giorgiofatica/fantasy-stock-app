@@ -115,6 +115,19 @@ const traded = (b: SeasonBook, gain: number, percent: number) => {
   for (const s of b.shots.slice(1)) s.table[0].gain = (10 + gain) * 100;
 };
 // A +20 on 100, D2 +10 on 40, D3 +30 on 100
+Deno.test('W10: a manager who never had a stock has no percent, not even zero', () => {
+  const never = (p: number | null) => {
+    const r = new Rubric(), b = season();
+    b.events = b.events.filter((e) => e.user !== 'd');
+    for (const s of b.shots) for (const g of s.games) { if (g.t1 === 'd') g.p1 = p; if (g.t2 === 'd') g.p2 = p; }
+    checkScores(r, b, prices);
+    return { broke: r.violations.filter((v) => v.rule === 'W10').map((v) => `${v.expected} | ${v.found}`), looked: r.counts.get('W10') };
+  };
+  const whole = new Rubric();
+  checkScores(whole, season(), prices);
+  assertEquals(never(null), { broke: [], looked: whole.counts.get('W10') });
+  assertEquals(never(0).broke, Array(3).fill('no percent | 0.0000%'));
+});
 Deno.test('W5, W2 and W10: a week with two stocks bought in it', () => {
   assertEquals(broken((b) => traded(b, 60, 25)), []);
   assertEquals(broken((b) => traded(b, 90, 90 / 340 * 100)), ['W10: 25.0000% | 26.4706%', 'W5: +$60.00 and 25.0000%, counting it once | +$90.00 and 26.4706%']);

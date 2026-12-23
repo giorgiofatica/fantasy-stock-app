@@ -207,6 +207,11 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
       const hand: Hand = lots.length ? 'stocks' : b.events.some((e) => e.user === user && e.t < g.end) ? 'cash' : 'none';
       sides.push({ user, cents, hundredths: shown(percent ?? 0), hand, seed, exact: gain(lots), percent: percentOf(lots) });
       if (hand !== 'none') portfolio(g, user, cents, percent, lots);
+      else {
+        // never a stock in the league: no percent is stored, since 0 would stand in for nothing (process-week-results/outcome-record.ts)
+        r.examined('W10');
+        if (percent !== null) fail('W10', `A manager who never had a stock has a percent for week ${g.week}.`, 'no percent', `${percent.toFixed(4)}%`, { week: g.week, user, at: g.end });
+      }
       if (hand === 'cash') met.add('cash');
     }
     if (g.t2 === null) {
