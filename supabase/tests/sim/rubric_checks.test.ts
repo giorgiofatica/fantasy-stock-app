@@ -9,6 +9,7 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { checkGateway, checkHoldings, checkSeasonEnded, checkSqlJobs, Rubric } from './rubric_checks.ts';
+import { PriceWorld } from './price_world.ts';
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
 
@@ -21,9 +22,9 @@ const start = (symbol: string, quantity: number): Snap => ({ symbol, quantity, e
 const mid = (symbol: string, quantity: number): Snap => ({ symbol, quantity, entered_mid_week: true, week_end_price: 12 });
 
 /** A world that answers only what checkHoldings asks; an unknown question is an error, never an empty answer. */
-async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[], down = false): Promise<string[]> {
+async function broken(picks: Array<[string, number]>, trades: Trade[], snaps: Snap[], brokenReads: string[] = []): Promise<string[]> {
   const w = {
-    prices: { supplierDown: () => down },
+    prices: { readBroken: (s: string, from: number, to: number) => brokenReads.includes(s) && from === Date.parse(CLOSE) && to === from + 86_400_000 },
     sqlOwner: {
       query: (sql: string) => {
         const rows = /from drafts/.test(sql) ? picks.map(([symbol, q]) => ({ t: '2027-01-03T15:00:00Z', user_id: U, symbol, quantity: q, entry_price: 10 }))
@@ -86,9 +87,10 @@ Deno.test('O7: a new stock bought and sold again inside the week has no row', as
 Deno.test('CLOSE: the kept week-start row of a stock bought back must carry the closing price', async () => {
   const unpriced = { ...start('SBO', 40), week_end_price: null };
   assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)]), ['CLOSE: SBO: expected a closing price above zero, found null']);
-  // sold and not bought back: nothing is valued at the close; and a week whose supplier was down after the close is not asked
+  // sold and not bought back: nothing is valued at the close
   assertEquals(await broken([['SBO', 40]], BACK.slice(0, 2), [unpriced, mid('SBK', 46)]), []);
-  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], true), []);
+  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], ['SBO']), [], "its own price request was broken after this close");
+  assertEquals(await broken([['SBO', 40]], BACK, [unpriced, mid('SBK', 46)], ['SBK']), ['CLOSE: SBO: expected a closing price above zero, found null'], "another stock's broken request excuses nothing");
 });
 
 Deno.test('GATE: a request the stand-in could not answer is reported once, with how often', () => {
@@ -113,7 +115,7 @@ Deno.test("O7: a deleted manager's history is still checked, read as another mem
   const check = async (kept: number) => {
     const pick = (user_id: string, symbol: string, quantity: number) => ({ t: '2027-01-03T15:00:00Z', user_id, symbol, quantity, entry_price: 10 });
     const w = {
-      prices: { supplierDown: () => false },
+      prices: { readBroken: () => false },
       sqlOwner: {
         query: (sql: string, p: unknown[]) => {
           const rows = /from drafts/.test(sql) ? [pick(U, 'SBO', 40), pick(GONE, 'SCA', 10)]
@@ -151,4 +153,24 @@ Deno.test("S2: the final's winner must be one of its two managers, and the recor
   assertEquals(await check('b', 'b', 'a'), []);
   assertEquals(await check('c', 'c', 'a'), ["The final's winner did not play in it."]);
   assertEquals(await check('a', 'b', 'a'), ["The recorded champion and runner-up are not the final's winner and loser."]);
+});
+
+Deno.test('a broken price request is remembered for the stocks it asked for, at the time it was sent', () => {
+  let now = Date.parse(CLOSE);
+  const p = new PriceWorld(1, () => now);
+  const ask = (path: string) => { try { p.alpaca(new URL(`https://data.alpaca.markets/v2${path}`)); } catch { /* the injected timeout */ } };
+  p.faults.push({ kind: 'timeout', from: now, to: now + 60_000, match: /bars|clock/ });
+  ask('/stocks/quotes/latest?symbols=SAA'); // the fault is not about this one
+  assertEquals(p.faultHits, 0);
+  ask('/stocks/bars?symbols=SBO,SCA&timeframe=1Day');
+  ask('/stocks/SDD/bars?timeframe=1Day');
+  const day = 86_400_000, close = now;
+  assertEquals(['SBO', 'sca', 'SDD', 'SAA', 'SB'].map((s) => p.readBroken(s, close, close + day)), [true, true, true, false, false]);
+  assertEquals(p.readBroken('SBO', close - 7 * day, close - 6 * day), false, 'another week');
+  now += 120_000; // the fault is over
+  ask('/stocks/bars?symbols=SEE&timeframe=1Day');
+  assertEquals([p.faultHits, p.readBroken('SEE', close, close + day)], [2, false]);
+  now = close;
+  ask('/clock'); // about no stock: it could have stopped any of them
+  assertEquals(p.readBroken('SEE', close, close + day), true);
 });
