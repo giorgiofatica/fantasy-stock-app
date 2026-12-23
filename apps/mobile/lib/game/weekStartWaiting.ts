@@ -156,6 +156,29 @@ export function ledgerSeesOpen(readAtMs: number | null | undefined, weekStart: s
 }
 
 /**
+ * What the league ledger can say about the week's open, for the opponent's side of the roster:
+ *  - 'sees': read at or after the open (ledgerSeesOpen), or requested after this open's one re-read was asked (`askedAtMs`, the
+ *    device clock). That re-read is asked only once the open has passed on the SERVER's clock, so a ledger requested after it was
+ *    requested after the open even when the phone's clock runs behind; without this a slow clock would wait for good.
+ *  - 'stale': read before the open (cached since last week, say), and the open has passed (`openPassed`, the server's clock). It
+ *    cannot say what anyone held at the open, so the opponent's waiting stocks are not known yet: the roster keeps its loading
+ *    placeholder until the re-read lands, never an "Empty" slot or a missing row in their place.
+ *  - 'none': nothing to wait for. No read time or no readable open (a ledger still loading or failed has the roster's own states:
+ *    its skeleton; "Couldn't load this matchup" with Try again), or the open has not come yet (nothing can wait for it).
+ */
+export type OpenLedgerState = 'none' | 'sees' | 'stale';
+export function openLedgerState(
+  readAtMs: number | null | undefined,
+  weekStart: string | null,
+  opts: { openPassed: boolean; askedAtMs?: number },
+): OpenLedgerState {
+  if (readAtMs == null || !Number.isFinite(readAtMs) || !weekStart || !Number.isFinite(Date.parse(weekStart))) return 'none';
+  if (ledgerSeesOpen(readAtMs, weekStart)) return 'sees';
+  if (opts.askedAtMs !== undefined && readAtMs >= opts.askedAtMs) return 'sees';
+  return opts.openPassed ? 'stale' : 'none';
+}
+
+/**
  * Whether to re-read a league's ledger because the cached one predates this week's open: once per
  * (league, open) per session, so a device clock that disagrees with the server's can never loop the
  * read. Records the ask in `asked`.
@@ -165,6 +188,36 @@ export function firstAskForOpen(asked: Set<string>, leagueId: string, weekStart:
   if (asked.has(key)) return false;
   asked.add(key);
   return true;
+}
+
+/**
+ * The Matchup roster's ask (openLedgerState): as firstAskForOpen, and records WHEN it was asked (the device clock, ms). It is asked
+ * only once the open has passed on the server's clock, so a ledger read requested at or after it sees the open (`askedAtMs`).
+ */
+export function askForOpen(asked: Map<string, number>, leagueId: string, weekStart: string, nowMs: number): boolean {
+  const key = `${leagueId}|${weekStart}`;
+  if (asked.has(key)) return false;
+  asked.set(key, nowMs);
+  return true;
+}
+export function askedAtForOpen(asked: ReadonlyMap<string, number>, leagueId: string, weekStart: string): number | undefined {
+  return asked.get(`${leagueId}|${weekStart}`);
+}
+
+/**
+ * The waiting stocks the roster has no price for because Home never asked about them: the opponent's, which are in none of Home's
+ * reads (homeQuoteSymbols reads your ledger and this week's rows, and a waiting stock has no row yet). Without a price their card
+ * cannot be built, so the row was a dead tap while your own waiting row opened its card. These are read once on the Matchup tab
+ * (useWaitingPrices). A stock Home DID ask about and got no price for is left alone: it has no live price, and is named as such.
+ */
+export function waitingToPrice(waiting: readonly string[], asked: ReadonlySet<string>, quote: (symbol: string) => number | null): string[] {
+  const out: string[] = [];
+  for (const raw of waiting) {
+    const sym = raw.toUpperCase();
+    if (out.includes(sym) || asked.has(sym) || quote(sym) != null) continue;
+    out.push(sym);
+  }
+  return out.sort();
 }
 
 /**

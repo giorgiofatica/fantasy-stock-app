@@ -8,7 +8,7 @@ import { PressableScale } from '@/components/sp/PressableScale';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
 import { formatMoney, formatPercent } from '@/components/sp/logic/money';
-import { rosterHalfLabel, rosterHalfParts, rosterHalfShow, toneOf, type RosterColumn, type RosterColumns } from '@/components/sp/logic/gameNight';
+import { rosterHalfLabel, rosterHalfParts, rosterHalfShow, rosterHalfSlots, toneOf, type RosterColumn, type RosterColumns } from '@/components/sp/logic/gameNight';
 import { useLargeText } from '@/components/sp/useLargeText';
 import { fitAmounts, fitGroup, ownSize } from '@/components/sp/logic/numberFit';
 
@@ -135,6 +135,8 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
   // all for a withheld final (the half is the stock alone).
   const show = rosterHalfShow(half);
   const figs = show.kind === 'figures' ? show : null;
+  // Stacked, an unknown week's "–" takes the dollar line at the column's size, and the percent's line stays (rosterHalfSlots).
+  const slots = rosterHalfSlots(show, stacked);
   const gainText = show.kind === 'figures' ? formatMoney(show.gain, { sign: 'always' }) : show.kind === 'unknown' ? show.text : '';
   // The week's amount and its percent are FITTED by the number rule (numberFit.ts): own size, then 80% (never under 11pt), then the
   // cents drop (a percent only shrinks). Stacked, the number slot is the half's full width (measured); side by side it is at most
@@ -145,15 +147,16 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
   const gainOwn = ownSize(SCORE_MD_PT, fontScale, SCORE_MD_MAX);
   const pctOwn = ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE);
   const pctText = figs ? formatPercent(figs.pct, { sign: 'always' }) : '';
-  const gainFit = column && figs
+  const gainFit = column && slots.groupSized
     ? (() => { const g = fitGroup({ texts: column.gains, room: numRoom, ownPt: gainOwn, face: 'ExtraBold' }); return { fontPt: g.fontPt, texts: [g.texts[column.at] ?? gainText] }; })()
     : fitAmounts({ texts: [gainText], room: numRoom, ownPt: gainOwn, face: 'ExtraBold', dropCents: figs !== null });
-  const pctFit = column && figs
+  const pctFit = column && slots.groupSized
     ? (() => { const g = fitGroup({ texts: column.pcts, room: numRoom, ownPt: pctOwn, face: 'Bold', dropCents: false }); return { fontPt: g.fontPt, texts: [g.texts[column.at] ?? pctText] }; })()
     : fitAmounts({ texts: [pctText], room: numRoom, ownPt: pctOwn, face: 'Bold', dropCents: false });
   const toneColor = figs ? colors[toneOf(figs.gain)] : colors.text2;
+  const pctLine = Math.round(ownSize(CAPTION_LINE, fontScale, PCT_MAX_SCALE) * (pctFit.fontPt / ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE)));
   const name = (
-    <View style={[styles.name, mirror ? styles.alignEnd : null]}>
+    <View style={[styles.name, slots.nameGrows ? null : styles.nameStacked, mirror ? styles.alignEnd : null]}>
       <Text variant="ticker" numberOfLines={1} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{half.ticker}</Text>
       <Text variant="caption" tone="secondary" numberOfLines={1} maxFontSizeMultiplier={ROW_TEXT_MAX_SCALE}>{half.company}</Text>
     </View>
@@ -178,7 +181,10 @@ function Half({ half, mirror, shaded, gutter, whose, single = false, markEmpty =
       {/* The percent caps at 1.3× — the gain (score.md, 1.3×) is never the smaller of the two. An
           unknown week has no percent line. */}
       {figs ? (
-        <Text variant="caption" color={toneColor} style={[styles.pct, { fontSize: pctFit.fontPt, lineHeight: Math.round(ownSize(CAPTION_LINE, fontScale, PCT_MAX_SCALE) * (pctFit.fontPt / ownSize(CAPTION_PT, fontScale, PCT_MAX_SCALE))) }]} numberOfLines={1} allowFontScaling={false}>{pctFit.texts[0]}</Text>
+        <Text variant="caption" color={toneColor} style={[styles.pct, { fontSize: pctFit.fontPt, lineHeight: pctLine }]} numberOfLines={1} allowFontScaling={false}>{pctFit.texts[0]}</Text>
+      ) : slots.holdPctLine ? (
+        // Stacked, the percent's line held empty: the half keeps the height it has once the price arrives. Space only.
+        <View testID="roster-pct-held" style={{ height: pctLine }} />
       ) : null}
     </View>
   );
@@ -279,6 +285,10 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     minWidth: 0,
     gap: space[1],
+  },
+  // Stacked (a column): the name keeps its own height, so the week sits right under it (rosterHalfSlots).
+  nameStacked: {
+    flexGrow: 0,
   },
   alignEnd: {
     alignItems: 'flex-end',

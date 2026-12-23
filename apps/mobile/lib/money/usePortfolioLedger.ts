@@ -18,7 +18,7 @@ import { CAPTURE_DELAY_MS, CAPTURE_DRAFT_TODAY, CAPTURE_FAIL, CAPTURE_TEAMS, MAT
 import { SEAM_LEAGUE, SEAM_ME } from '../game/seamTables';
 import { SEAM_DRAFT_TODAY_AT, seamPortfolioLedger } from './portfolioSeam';
 import { HOME_FIXTURE } from '../home/devFixture';
-import { firstAskForOpen, ledgerSeesOpen } from '../game/weekStartWaiting';
+import { askForOpen, askedAtForOpen, firstAskForOpen, ledgerSeesOpen, openLedgerState } from '../game/weekStartWaiting';
 
 const ledgerCache = createLedgerCache<PortfolioLedger>(async (leagueId) => {
   const { data, error } = await supabase.rpc('get_portfolio_ledger', { p_league_id: leagueId });
@@ -129,6 +129,8 @@ export function usePortfolioLedger(leagueId: string | null): PortfolioLedgerStat
 
 /** The (league, week open) pairs whose ledger has been re-read for the open this session. */
 const askedForOpen = new Set<string>();
+/** The same for the Matchup roster (useLedgerOpen), with when each was asked: its asks are made only after the open. */
+const askedForRoster = new Map<string, number>();
 
 /**
  * Whether the league ledger read at `readAt` can say what each manager held at the week's open
@@ -143,4 +145,20 @@ export function useLedgerSeesOpen(leagueId: string | null, readAt: number | null
     if (firstAskForOpen(askedForOpen, leagueId, weekStart)) invalidatePortfolioLedger(leagueId);
   }, [leagueId, readAt, weekStart, sees]);
   return sees;
+}
+
+/**
+ * The Matchup roster's read of the same (weekStartWaiting.openLedgerState): `sees` as above, and `pending` while a ledger read
+ * before the open is being re-read for it (`openPassed`: the open has passed on the server's clock). Pending, the roster keeps its
+ * loading placeholder: the opponent's waiting stocks are not known yet, and drawing without them shows a false "Empty" slot or a
+ * missing row. A failed re-read is the ledger's own failed state ("Couldn't load this matchup", Try again), never an endless wait;
+ * a phone clock behind the server's ends the wait once the re-read lands (askedAtMs).
+ */
+export function useLedgerOpen(leagueId: string | null, readAt: number | null, weekStart: string | null, openPassed: boolean): { sees: boolean; pending: boolean } {
+  const state = openLedgerState(readAt, weekStart, { openPassed, askedAtMs: leagueId && weekStart ? askedAtForOpen(askedForRoster, leagueId, weekStart) : undefined });
+  useEffect(() => {
+    if (!leagueId || !weekStart || state !== 'stale') return;
+    if (askForOpen(askedForRoster, leagueId, weekStart, Date.now())) invalidatePortfolioLedger(leagueId);
+  }, [leagueId, weekStart, state]);
+  return { sees: state === 'sees', pending: !!leagueId && state === 'stale' };
 }
