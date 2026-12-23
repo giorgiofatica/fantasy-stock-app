@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-22
+
+- Merged (read on GitHub; none reported to me by the Orchestrator): #769 (the virtual clock frozen at exact boundaries; fixes the flaky 5-minute claims check) at 17:46:31Z, `f251f7dd`; #770 (the architecture map's weekly-scoring flow repointed at the current code) at 12-23 03:10:58Z (7:10 PM PT), `8f693786`. Open: #771 (a first-week stock with no price must not be scored at $0; STATUS item 80).
+- Approved, not on `main` (the Planner's note): the Test Lead, a new role chat (Opus) for the automated testing: the league simulator's test code, every run, every report and a private dashboard of every run. Giorgio's words, typed in the Planner's chat: "yes, approved, hand it to the Orchestrator". The standing brief is `docs/testing/TEST_LEAD.md` on a local branch of the Planner's (unpushed); the Orchestrator opens the PR; the chat is not started yet. Nothing in prod changes.
+- Not reported to me: whether the one-block function deploy (planned Tue 12-22 or Wed 12-23 after the 1 PM PT close) has happened. Everything in STATUS item 79 stays "merged, not live".
+- Correction recorded: the 12-21 comparison of the live functions with `main` was at about 19:09Z (11:09 AM PT), not "about 19:30Z" (the Orchestrator's account).
+
 ## 2026-12-21
 
 - Merged: #761 (the 12-18 price rulings and the spec as built, docs) at 18:08:25Z, `c8308baf`; #762 (price work stage 3: the window jobs fire after the edge wait, the latest-price fallback is `regular`-only) at 18:56:03Z, `030db5fe` (10:56 AM PT).
@@ -30,6 +37,7 @@ Entries begin with the Recorder's first pass.
 - **[CORRECTED, the Orchestrator's account: the push was between 18:58:46Z (dry run reported, 10:58 AM PT) and 18:59:18Z ("pushed, it applied", 10:59 AM PT), not "~11:15"; the pre-checks were before both; `process-week-results` shows UPDATED_AT 19:01:11Z.]**
 - Not live (the Orchestrator downloaded the live functions and compared them with `main` @ `030db5fe`): #755, #759 and #760, and #752/#753 in several functions. They go as one planned block on Tue 12-22 or Wed 12-23 after the 1 PM PT close; the Orchestrator will send a VERIFIED note after. Only `process-week-results` is identical to `main` among the price-work functions. STATUS item 79; `heal-account-deletions` was not checked.
 - db-snapshot re-captured at 19:04:33Z (the Orchestrator's account; its branch was not on GitHub when I looked): the drift panel's 3 HIGH rows are gone.
+- Merged (read on GitHub): #763 (the league simulator plan and rubric, docs) at 21:02:45Z (1:02 PM PT); #764 (my record to #762 and the database snapshot refresh, captured 19:04:33Z) at 21:43:21Z, `53a5f90d`; #765 (a week is decided on the figures managers see: dollars in cents, percent at two decimals; `process-week-results` only) at 12-22 00:34:42Z (4:34 PM PT), `178395b7`; #766 (price D: the week-edge reads in one batch with a per-run budget) at 01:49:47Z (5:49 PM PT), `ec414021`; #767 (league simulator stage 1, five rubric rules checked on every PR and nightly) at 06:01:43Z (10:01 PM PT), `7f308bea`; #768 (week-start prices written stock by stock; completeness counted per stock) at 07:08:28Z (11:08 PM PT), `13927ece`. None reported live; the deploy block is planned for Tue 12-22 or Wed 12-23 after the close.
 
 ## 2026-12-20
 
