@@ -130,15 +130,17 @@ League lifecycle, "League size").
   at the opening keeps waiting and fills when one appears (2026-12-09, 2026-12-18). The
   app today ends that claim as `no_price` after three minutes, which C8 does not excuse.
 - **C6, the endings** (2026-12-22). Raised by the Test Lead. The first text named four
-  endings and the app has six. `failed` is a claim that could not be completed when its
-  turn came: over budget, no slot takes the stock, the stock to sell is no longer held,
-  the stock has left the league's list, or the league is not in a season. `void` is a
-  claim whose sale had already paid for an earlier claim of the same manager that filled
-  (ruled 2026-11-23). Both are allowed only when the facts of that run call for them: the
-  check works the run out on its own and compares. `failed` for no price is not allowed,
-  because that claim keeps waiting (see the C8 note). `failed` because the run did not
-  happen that day is not ruled. A report says it was not judged and never counts it as
-  passed.
+  endings and the app has six. `failed` is a claim the buy itself would refuse when its
+  turn came, since the run decides each claim with the buy's own code. That covers: over
+  budget; no slot takes the stock; the roster is full, as when an earlier claim of the
+  same manager took the last free place; the stock to sell is no longer held; no sale is
+  left to pay for the buy; the stock has an owner or has left the league's list; the
+  league is not in a season. `void` is a claim whose sale had already paid for an earlier
+  claim of the same manager that filled (ruled 2026-11-23). Both are allowed only when the
+  facts of that run call for them: the check works the run out on its own and compares.
+  `failed` for no price, or for a price of zero or less, is never allowed, because that
+  claim keeps waiting (see the C8 note). `failed` because the run did not happen that day
+  is not ruled. A report says it was not judged and never counts it as passed.
 
 ## Stage 1's five
 
