@@ -64,6 +64,15 @@ export class PriceWorld {
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number) {}
 
+  /** Planned prices: a stock has this one price for the whole of [from, to). Everything reads it as it reads the tape. */
+  private readonly pins = new Map<string, Array<{ from: number; to: number; price: number }>>();
+  /** Plan a price. Only for a time still to come: a price somebody may have read never changes. */
+  pin(sym: string, from: number, to: number, price: number) {
+    if (from <= this.now()) throw new Error(`price world: ${sym} cannot be given a price for a time already past`);
+    const s = sym.toUpperCase();
+    this.pins.set(s, [{ from, to, price }, ...(this.pins.get(s) ?? [])]);
+  }
+
   private spread = new Map<string, number>();
   /**
    * Give these stocks evenly spread prices, $20 to $200, in an order the seed decides. Left to chance, one seed
@@ -78,6 +87,8 @@ export class PriceWorld {
   // ── the tape ────────────────────────────────────────────────────────────
   /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
   tape(sym: string, minuteMs: number): number {
+    const pin = this.pins.get(sym)?.find((p) => minuteMs >= p.from && minuteMs < p.to);
+    if (pin) return pin.price;
     const base = this.spread.get(sym) ?? 20 + (hash(this.seed, sym, 'base') % 180);
     const phase = (hash(this.seed, sym, 'phase') % 628) / 100;
     const drift = Math.sin(minuteMs / (21 * DAY) * 2 * Math.PI + phase) * 0.10;

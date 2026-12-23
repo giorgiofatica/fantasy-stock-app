@@ -59,8 +59,13 @@ async function baseDb(): Promise<File | Blob> {
           from (select distinct league_id l from touched) x order by l; return null; end $f$;
     create trigger sim_audit_line_new after insert on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
     create trigger sim_audit_line_set after update on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
-    revoke all on public.sim_audit_matchup, public.sim_audit_claims from public, anon, authenticated, service_role;
-    revoke all on function public.sim_audit_matchup_fn(), public.sim_audit_claim_fn(), public.sim_audit_line_fn() from public, anon, authenticated, service_role;
+    -- and every draft date a league has had (the app clears it when a manager leaves)
+    create table public.sim_audit_draft_date (id bigserial primary key, at timestamptz default now(), league_id uuid, draft_date timestamptz);
+    create function public.sim_audit_draft_date_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
+      insert into public.sim_audit_draft_date (league_id, draft_date) values (new.id, new.draft_date); return null; end $f$;
+    create trigger sim_audit_draft_date after insert or update of draft_date on public.leagues for each row execute function public.sim_audit_draft_date_fn();
+    revoke all on public.sim_audit_matchup, public.sim_audit_claims, public.sim_audit_draft_date from public, anon, authenticated, service_role;
+    revoke all on function public.sim_audit_matchup_fn(), public.sim_audit_claim_fn(), public.sim_audit_line_fn(), public.sim_audit_draft_date_fn() from public, anon, authenticated, service_role;
   `);
   BASE = await db0.dumpDataDir();
   await db0.close();

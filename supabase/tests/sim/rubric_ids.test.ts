@@ -4,6 +4,6 @@ import { RUBRIC_IDS } from './report.ts';
 
 Deno.test("the reporter knows every rule id in docs/testing/RUBRIC.md", async () => {
   const md = await Deno.readTextFile(new URL('../../../docs/testing/RUBRIC.md', import.meta.url));
-  const found = [...md.matchAll(/^\|\s*([DOCWSJP]\d)\s*\|/gm)].map((m) => m[1]);
+  const found = [...md.matchAll(/^\|\s*([DOCWSJP]\d+)\s*\|/gm)].map((m) => m[1]);
   assertEquals([...RUBRIC_IDS].sort(), found.sort());
 });
