@@ -219,10 +219,9 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
       r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's mid-week purchases are not what their week's snapshot rows show.", expected: show(boughtMid), found: show(gotMid) });
     }
     // CLOSE: a stock bought back is valued at the close from its week-start row, so that row must carry the
-    // price. Not asked of a season with an injected fault: a price may then be missing for good reason.
-    if (w.prices.faults.length > 0) continue;
+    // price. Not asked of a stock whose own price request an injected fault broke in the day after that close.
     for (const s of snaps) {
-      if (!atEnd.has(s.symbol)) continue;
+      if (!atEnd.has(s.symbol) || w.prices.readBroken(s.symbol, weekEnd, weekEnd + 86_400_000)) continue;
       r.examined('CLOSE');
       if (!(num(s.week_end_price ?? 0) > 0)) {
         r.fail({ rule: 'CLOSE', league: leagueId, week: weekNumber, user: uid, what: `${s.symbol} was held at the week's close and its snapshot row has no closing price.`, expected: 'a closing price above zero', found: String(s.week_end_price) });
