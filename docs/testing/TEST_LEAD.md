@@ -26,7 +26,7 @@ the rules it checks ([`RUBRIC.md`](RUBRIC.md)), and the simulator's own notes
   (`.github/workflows/simulator-nightly.yml`), any run Giorgio or another role asks for,
   and the replay of any failure from its seed number.
 - **The reports, in one place.** See "One home for reports" below.
-- **The dashboard.** See "The dashboard" below.
+- **The dashboard, updated after every run of every test.** See "The dashboard" below.
 - **Each failure, sorted.** A failed check is one of three things: the app is wrong, the
   rule is unclear or wrong, or the simulator is wrong. It says which, with the evidence.
 - **The coverage list.** At any time it can say which rules of `RUBRIC.md` are checked
@@ -62,11 +62,34 @@ status."
 
 - **What it is.** One private page, Giorgio's alone, that opens on his Mac and his
   phone. The Test Lead builds it and keeps it current.
-- **What it shows.** At the top, the state now: last night's simulator run, and the
-  checks on `main` (server, app, website). Below, over time: one mark per night (passed,
-  failed, did not run), how long each run took, how many of the rubric's rules are
-  checked, and which rules have failed and when. Then the open failures, each with who
-  has it. Every run leads to its report.
+- **Every test has one fixed name**, the same on the page, in a report's folder name
+  and in the Test Lead's answers. He asked on 2026-12-22: "how can i differentiate the
+  different tests? each test or simulation should be named and the top left should have
+  a drop down or something so i can switch through?"
+
+  | Name | Runs |
+  |---|---|
+  | Server tests | Every pull request |
+  | App tests | Every pull request |
+  | Website tests | Every pull request |
+  | Simulator: one week | Every pull request |
+  | Simulator: nightly | Every night |
+  | Simulator: full season | Not built yet (stage 2) |
+  | Simulator: stress | Not built yet (stage 3) |
+
+  A test that is not built yet stays on the page as "Not built". A new test gets its
+  name here before its first run. A run made on request is listed under the test it
+  belongs to, marked as on request.
+- **The layout is the one he picked** from three working mocks in the Planner's chat,
+  2026-12-22: "A looks the best." The page opens on "All tests": one row per test with
+  its state now, when it runs, its last ten runs and what it covers. A dropdown at the
+  top left, "All tests" first and then each name, opens one test alone. Not picked: B
+  (the dropdown only, one test at a time) and C (a list down the left side).
+- **One test's own page shows** its state now, when it runs, its last run, what it
+  covers (for the simulator, how many of the rubric's rules are checked out of how many
+  exist), its runs over time (passed, failed, did not run), how long each took, which
+  rules failed and when, and its open failures, each with who has it. Every run leads to
+  its report.
 - **What it never shows as fine.** A night with no run is its own mark, never a pass.
   The page says when it was last updated, in words, and says so loudly when that is more
   than a day old. It reads without colour: every state is also a word or a shape.
@@ -74,9 +97,21 @@ status."
   the commit, the link to the run. Every name, league and price in a report is invented.
   No production data, no key, and no connection to the database, ever. His ruling of
   2026-11-10 stands untouched: "ok then lets keep it away from prod data and skip it."
-- **How it stays current.** The Test Lead adds each run when it reads it: every morning
-  for the nightly run, and after any run it makes itself. The nightly job on GitHub
-  writes nothing to the page, so it keeps its rule of holding no secret.
+- **It is updated after every run of every test.** His words, 2026-12-22: "please make
+  sure it is clear this gets updated after every time a test is ran. include that int he
+  scope". So:
+  - Every run of every named test is added, in order. None is left out, whether it
+    passed, failed, was cancelled or never started.
+  - A run on this Mac is added as that run's last step.
+  - A run on GitHub (the pull-request tests and the nightly run) is added within
+    minutes of finishing: the Test Lead keeps a watch on GitHub's list of runs, and the
+    watch wakes it when one finishes. Only a Claude chat can write to the page; the page
+    cannot read GitHub by itself, and the jobs on GitHub write nothing to it, so they
+    keep their rule of holding no secret.
+  - The watch needs this Mac awake and the Test Lead's chat open. After either was off,
+    the first thing the Test Lead does is add every run it missed, oldest first.
+  - The page says which run is the newest it holds and when that was. So a page that
+    is behind reads as behind, never as "nothing has run".
 
 ## What it does not do
 
@@ -111,10 +146,9 @@ his time zone.
 
 **Who looks at the nightly run.** Nobody, while it passes. When it fails, the Test Lead
 tells Giorgio in one line in its own chat, and sends the finding to whoever has to act.
-It checks by itself every morning (a scheduled check in its own chat, approved with this
-brief): it reads the night's run, copies the report into the one folder and updates the
-dashboard. The check needs this Mac awake; a morning it missed shows on the dashboard as
-not updated.
+It needs nobody to ask: its watch on GitHub's runs (approved with this brief; see "The
+dashboard") wakes it when a run finishes. It then adds the run to the dashboard and, for
+a simulator run, copies the report into the one folder.
 
 ## How it reports to the other roles
 
