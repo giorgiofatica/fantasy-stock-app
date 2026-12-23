@@ -73,12 +73,23 @@ export class PriceWorld {
     this.pins.set(s, [{ from, to, price }, ...(this.pins.get(s) ?? [])]);
   }
 
+  private spread = new Map<string, number>();
+  /**
+   * Give these stocks evenly spread prices, $20 to $200, in an order the seed decides. Left to chance, one seed
+   * in many has too few stocks in a price range for a draft to start (the app counts only those 10% inside it).
+   * Call it before any price is read.
+   */
+  spreadPrices(symbols: string[]) {
+    const order = [...symbols].sort((a, b) => hash(this.seed, a, 'spread') - hash(this.seed, b, 'spread') || (a < b ? -1 : 1));
+    this.spread = new Map(order.map((s, i) => [s.toUpperCase(), 20 + (i + 0.5) * 180 / order.length]));
+  }
+
   // ── the tape ────────────────────────────────────────────────────────────
   /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
   tape(sym: string, minuteMs: number): number {
     const pin = this.pins.get(sym)?.find((p) => minuteMs >= p.from && minuteMs < p.to);
     if (pin) return pin.price;
-    const base = 20 + (hash(this.seed, sym, 'base') % 180);
+    const base = this.spread.get(sym) ?? 20 + (hash(this.seed, sym, 'base') % 180);
     const phase = (hash(this.seed, sym, 'phase') % 628) / 100;
     const drift = Math.sin(minuteMs / (21 * DAY) * 2 * Math.PI + phase) * 0.10;
     const noise = ((hash(this.seed, sym, minuteMs / MIN) % 2001) - 1000) / 1000 * 0.004;
@@ -97,11 +108,11 @@ export class PriceWorld {
   /** The price a stock has at `ms`: its latest trade. */
   priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
-  /** The stock's first price of that day's session, or null if it has none all day (or the day has no session). */
+  /** The stock's first real price of that day's session, or null if it has none all day (or the day has no session). */
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
     const b = sessionBounds(date), s = sym.toUpperCase();
-    for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at)) return { at, price: this.tape(s, at) };
+    for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at) && Math.round(this.tape(s, at) * 100) > 0) return { at, price: this.tape(s, at) };
     return null;
   }
   dailyOpen(sym: string, date: string): number { return this.firstPrice(sym, date)?.price ?? this.tape(sym.toUpperCase(), sessionBounds(date).open); }

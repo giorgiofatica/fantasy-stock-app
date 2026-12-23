@@ -4,7 +4,10 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
-import type { World } from './world.ts';
+import { SYMBOLS, type World } from './world.ts';
+import { PriceWorld } from './price_world.ts';
+import { TIERS, TRADERS } from './scenario_trading.ts';
+import { robustFits } from '../../functions/_shared/draft-feasibility.ts';
 import { checkTrading, type Ledger, type LedgerRow, readLedger, slotTakes, type Tape, type TradeCall } from './trading_checks.ts';
 
 const H = 3_600_000;
@@ -126,4 +129,16 @@ Deno.test('O4: a stock with no price is refused for that reason, on either side 
   assertEquals(found(league(PICKS), [call({ action: 'swap', sellSymbol: 'NEVER', ok: true })]), [`${want}it went through`]);
   assertEquals(found(league(PICKS), [call({ symbol: 'NEVER', status: 500 })]), [`${want}refused: HTTP 500`]);
   assertEquals(found(league(PICKS), [call({ reason: 'over_budget' })]), []);
+});
+
+Deno.test('every seed has stocks enough for a draft in each price range, by the app\'s own count', () => {
+  // the app wants a tenth more stocks than places, each at least 10% inside its range
+  const need = Math.ceil(TRADERS.length * 1.1);
+  const short = (spread: boolean) => Array.from({ length: 50 }, (_, i) => i + 1).filter((seed) => {
+    const p = new PriceWorld(seed, () => 0);
+    if (spread) p.spreadPrices(SYMBOLS);
+    return TIERS.some((t) => SYMBOLS.filter((s) => robustFits({ id: '', slotIndex: 0, slotCount: 1, priceMin: t.price_min, priceMax: t.price_max, categoryId: null }, p.priceAt(s, Date.parse('2027-01-03T13:30:00Z')), new Set())).length < need);
+  });
+  assertEquals(short(false), [48]); // left to chance
+  assertEquals(short(true), []);
 });

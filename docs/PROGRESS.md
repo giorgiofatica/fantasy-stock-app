@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-23
+
+- Merged (read on GitHub; the Orchestrator told me of #778): #778, the league simulator's claims rules C1 to C8, a claims week in each kind of league and four claims weeks in the nightly, at 18:17:26Z (10:17 AM PT), `2a7b48ad`. The simulator now checks 22 of the rubric's 46 rules (C8 is new). Test code, the nightly workflow and `docs/testing/RUBRIC.md` only; no app code. On its final head `9e6eda2b`: simulator tests 63 passed, 0 failed; season 21 and claims weeks 9 to 12 and 40 broke no rule; the server suite (2,537 passed, 0 failed, 6 ignored) ran on `0d59def4`, and only simulator files changed after (the Orchestrator's account; I ran none of it). Copilot's reviews: two gaps in the simulator's own code, fixed; one false alarm; no app bug. Main's CI on `2a7b48ad` was still in progress when I looked.
+- The first scheduled "Simulator nightly" with whole seasons succeeded (I read the run): on `edcfb7c1`, 17:09:20Z to 17:40:27Z (9:09 to 9:40 AM PT), 31 min 7 s against the 45-minute limit. It started about seven hours after the 10:00 UTC cron time again; cause not known to me. Not known yet: the time with #778's four claims weeks in it (the Test Lead's estimate is 33 to 35 minutes, not measured). A second nightly run created 18:02:13Z was still in progress; I did not read what started it.
+- A known app gap, ruled and scheduled after the 23-hour switch (the Orchestrator's note): a claim whose stock has no price at the opening should keep waiting, but `claims-run` ends it as `no_price` after three minutes (STATUS item 75).
+- Nothing is waiting for a deploy (the Orchestrator).
+
 ## 2026-12-22
 
 - Merged (read on GitHub; none reported to me by the Orchestrator): #769 (the virtual clock frozen at exact boundaries; fixes the flaky 5-minute claims check) at 17:46:31Z, `f251f7dd`; #770 (the architecture map's weekly-scoring flow repointed at the current code) at 12-23 03:10:58Z (7:10 PM PT), `8f693786`. Open: #771 (a first-week stock with no price must not be scored at $0; STATUS item 80).
@@ -34,6 +41,9 @@ Entries begin with the Recorder's first pass.
 - Open: #772 (the Test Lead role brief, docs). This record is held until it merges. **[SINCE: #772 merged at 04:00:07Z, `51e14da2`; this record is no longer held for it.]**
 - Item 80's prod question answered in part (Giorgio's read-only query, 12-22 PT; the Orchestrator's account): of the 18 scored week-1 matchups in the database, 10 have snapshot rows on both sides (so they never used the fallback; every running league's week 1 is among them), and 8, in four finished test leagues (weeks ending 2026-01-09 to 2026-10-02), have a side with none. Whether any of those 8 was scored from a missing price is not established; no repair planned. The query covers only leagues still in the database.
 - The Test Lead chat was started by Giorgio on 12-22 (Pacific), per the Planner. Its brief is still not on `main` (#772 open). **[SINCE: its brief is on `main` as of #772 (`51e14da2`, 04:00:07Z on 12-23).]**
+- Merged in the evening, Pacific time (read on GitHub; the app and simulator details are the Orchestrator's account, I ran no tests): #773, my 12-22 record, at 05:09:28Z on 12-23 (9:09 PM PT), `2a1f878b`; #774 (app) 05:35:33Z (9:35 PM PT), `2ee9b4a3`; #775 (simulator) 06:24:52Z (10:24 PM PT), `2e51c1fe`; #776 (app) 06:35:02Z (10:35 PM PT), `16b7ba23`; #777 (simulator) 07:47:14Z (11:47 PM PT), `edcfb7c1`.
+- App, in NO build: #774 keeps a stock with no week-start price yet in its slot, shows "–" and leaves it out of the total; #776 puts the "–" on the dollar line at the largest text, stops the opponent's waiting stock reading "Empty" while trades are re-read after Monday's open, and makes tapping it open its card. Verified by the Orchestrator on the final heads: app tests 4,916, server tests 2,493, 0 failed, design gate PASS. The opponent's side of #774 and the last two parts of #776 have automated tests only, no device check. Both need the next TestFlight build (the newest is still 1.3.0 (18)).
+- Simulator (test code only): #775 plays whole seasons (8 of 45 rules, a new rule J6, a failed job now fails the run; Copilot found six gaps in the simulator's own checks, fixed, none an app bug); #777 checks six trading rules (O2 to O6, O8) and plays a trading week in each kind of league (14 of 45; three gaps fixed, one false alarm; season 19 and trading weeks 5 to 8, 30 and 31 broke no rule; 46 simulator tests passed).
 
 ## 2026-12-21
 
