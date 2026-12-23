@@ -45,6 +45,18 @@ async function baseDb(): Promise<File | Blob> {
       when (old.team1_gain is distinct from new.team1_gain or old.team2_gain is distinct from new.team2_gain
             or old.winner_user_id is distinct from new.winner_user_id)
       execute function public.sim_audit_matchup_fn();
+    -- and every change to a claim, and every state of the claim order (the app overwrites both in place)
+    create table public.sim_audit_claims (id bigserial primary key, at timestamptz default now(), kind text, league_id uuid, now jsonb, was jsonb, line text[]);
+    create function public.sim_audit_claim_fn() returns trigger language plpgsql security definer as $f$ begin
+      insert into public.sim_audit_claims (kind, league_id, now, was) values ('claim', coalesce(new.league_id, old.league_id), to_jsonb(new), to_jsonb(old)); return null; end $f$;
+    create trigger sim_audit_claim after insert or update or delete on public.claims for each row execute function public.sim_audit_claim_fn();
+    create function public.sim_audit_line_fn() returns trigger language plpgsql security definer as $f$ begin
+      insert into public.sim_audit_claims (kind, league_id, line)
+        select 'line', l, (select array_agg(w.user_id order by w.position) from public.waiver_order w where w.league_id = l)
+          from (select distinct league_id l from touched) x order by l; return null; end $f$;
+    create trigger sim_audit_line_new after insert on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
+    create trigger sim_audit_line_set after update on public.waiver_order referencing new table as touched for each statement execute function public.sim_audit_line_fn();
+    revoke all on public.sim_audit_matchup, public.sim_audit_claims from public, anon, authenticated, service_role;
   `);
   BASE = await db0.dumpDataDir();
   await db0.close();
@@ -64,6 +76,10 @@ export class World {
    * and whether an injected fault broke a request it made. The scheduler's calls are not here: they are its runs.
    */
   doorCalls: Array<{ fn: string; status: number; at: number; user: string; faulted: boolean; req?: unknown; res?: unknown }> = [];
+  /** Every database function a manager's own client called. */
+  rpcCalls: Array<{ fn: string; at: number; user: string; req: Record<string, unknown>; res?: unknown }> = [];
+  /** Every answer a manager's own client was given (its first 4,000 characters). */
+  replies: Array<{ at: number; user: string; what: string; body: string }> = [];
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
@@ -98,10 +114,16 @@ export class World {
       mark: () => w.prices.faultHits,
       log: (e) => {
         w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
-        const fn = /\/functions\/v1\/([\w-]+)/.exec(e.url)?.[1];
+        const [, kind, fn] = /\/(functions\/v1|rest\/v1\/rpc|rest\/v1)\/([\w-]+)/.exec(e.url) ?? [];
         if (!fn || !e.user) return;
+        w.replies.push({ at: clock.now(), user: e.user, what: fn, body: e.resBody ?? '' });
+        if (kind === 'rest/v1') return;
         let res: unknown;
         try { res = JSON.parse(e.resBody ?? ''); } catch { /* not JSON, or cut short */ }
+        if (kind !== 'functions/v1') {
+          w.rpcCalls.push({ fn, at: clock.now(), user: e.user, req: (e.reqBody ?? {}) as Record<string, unknown>, res });
+          return;
+        }
         w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.prices.faultHits > (e.since ?? 0), req: e.reqBody, res });
       },
     });

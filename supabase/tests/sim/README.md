@@ -10,13 +10,16 @@ mid-week swap and sale, a stock sold and bought back, Friday's close, scoring. E
 signed-in manager's own client, row rules in force); every scheduled job fires from the `cron.job`
 table on the simulated clock. Then it checks W1, W4, J1, O7 and O1 and writes a report.
 
-**Three scenarios.** `week` (the default, the pull-request smoke test): one league, one scored week.
+**Four scenarios.** `week` (the default, the pull-request smoke test): one league, one scored week.
 `season` (the nightly): six managers, five weeks and a four-team playoff to a champion, then "run it
 back"; every week they swap, sell, buy, claim (two on one stock), cancel, reorder and try what they
 may not; one leaves and rejoins before the draft and one deletes their account mid-season. It also
 checks J5, J6 and S2. `trading` (also nightly): one week in an equal-stakes, a budget and a price-tier
 league, with what each must refuse (over budget, outside the slot's prices, no slot free, no price,
-market closed). Every scenario checks the trading rules O2 to O6 and O8. The report names every rule of the rubric that was not checked.
+market closed). `claims` (also nightly): the same three leagues claiming on four nights, so that a claim
+is won, lost, failed, void and cancelled at least once each, a stock opens late, and the order is reset
+after week 1. Every scenario checks the trading rules O2 to O6 and O8, and the claim rules C1 to C8 on
+whatever claims it makes. The report names every rule of the rubric that was not checked.
 
 A bot action that does not end as the scenario expects is reported as `ACT`. That is an expectation
 of the scenario, not a rule of the rubric. `GATE` and `CLOSE` are the same
@@ -32,10 +35,10 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 | `harness.ts` | The gateway: PostgREST over PGlite (as `anon` / `authenticated` with the caller's claims / `service_role`), GoTrue's user lookup, password proof and admin delete, `/functions/v1/<name>` served in-process by the real handler. |
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
-| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts` | The one week; the whole season; the trading week. |
-| `rubric_checks.ts`, `trading_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second. |
+| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts` | The one week; the whole season; the trading week; the claims week. |
+| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
-| `rubric_checks.test.ts`, `trading_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks and ledgers, the list line. |
+| `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers and claims, the list line. |
 | `sim_smoke.test.ts` | The PR smoke set and the checker's own proof (each check fails on broken data). |
 
 **Run.**
@@ -44,7 +47,7 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git \
   supabase/tests/sim/run.ts --seed 1 --scenario season        # about 4 minutes on a laptop
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno \
-  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8 --kind nightly   # one process per seed
+  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12 --kind nightly   # one process per seed
 SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts
 ```
 
@@ -52,7 +55,7 @@ SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-r
 already there is never written over: the new run takes the next free name.
 
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
-(plus `--scenario season` or `--scenario trading`).
+(plus `--scenario season`, `trading` or `claims`).
 The same seed and the same code give the same season, line for line (`SIM_DETERMINISM=1` checks it).
 
 **Traps (each cost time once).**
@@ -61,11 +64,17 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - Each world loads its own copy of every handler's `index.ts` (`?sim=<tag>`): the quote handler's
   cache is stamped with `Date.now()` and a world that starts earlier would be served another world's price
   (`world_isolation.test.ts` shows the leak and the fix).
-- The database carries two extra things a migration does not: `sim_audit_matchup` (a trigger that records
+- The database carries three extra things a migration does not: `sim_audit_claims` (triggers that record
+  every change to a claim and every state of the claim order, which the app's own tables overwrite), for C1 to C8; `sim_audit_matchup` (a trigger that records
   every write of a matchup's score), for W1, and `cron.job.username` (pg_cron's own column, which the
   shared stand-in table lacks and `purge_cron_run_details` reads).
-- O5 is not asked of a claim's trades: a claim fills at the opening price and its run writes a minute later.
-  The report's "Not covered" part says so.
+- O5 is a manager's own trade; a claim's trades are C8's (its run writes a minute after the opening price).
+- C3 compares everything a manager can read just before and just after someone else's claim. Some answers
+  carry the time, so the clock may move before the first look, never between the two.
+- Claims asked for at one instant have no "first": `scenario_claims.ts` lets three seconds go by between
+  two claims, or an app that serves whoever asked first would pass C4.
+- Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
+  claim keeps waiting; today's code ends it as `no_price` after three. C6 reports that when it is met.
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,
   the scenario has to make it the ONLY thing in the way (`scenario_trading.ts`, "buy a stock too many").
 - `week_snapshots` has one row per manager, week and stock. A stock sold and bought back in one week

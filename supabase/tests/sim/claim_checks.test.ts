@@ -1,0 +1,181 @@
+/**
+ * The claim checks on one small, hand-made league (no database, so the default `deno test supabase/` runs
+ * it). The league as written holds every rule; each break must fail for its own rule and no other.
+ *
+ * Three managers hold one stock each: u1 A, u2 B, u3 C. They drafted in that order, so the line is u3, u2,
+ * u1. On Sunday u1 claims X for A, then u2 claims X for B, and Y for B as well. At Monday's opening u2 is
+ * nearer the front, so X is theirs and they go to the back; u1 loses and keeps A; u2's second claim is
+ * void, because B already paid for the first.
+ */
+import { assertEquals } from 'jsr:@std/assert';
+import { Rubric } from './rubric_checks.ts';
+import { checkBlind, checkClaims, type Claim, type ClaimBook, type ClaimCall, type ClaimTape, type Game, standings } from './claim_checks.ts';
+
+const MIN = 60_000, DAY = 86_400_000;
+const SUN = Date.parse('2027-01-03T23:00:00Z'), MON = Date.parse('2027-01-04T14:30:00Z'), RUN = MON + MIN;
+const PRICE: Record<string, number> = { A: 50, B: 80, C: 150, X: 60, Y: 125 };
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const openOn = (date: string) => Date.parse(`${date}T14:30:00Z`);
+const tapeWith = (over: Partial<ClaimTape> = {}): ClaimTape => {
+  const marketOpen = (t: number) => { const wd = new Date(t).getUTCDay(), o = openOn(day(t)); return wd > 0 && wd < 6 && t >= o && t < o + 390 * MIN; };
+  return {
+    marketOpen,
+    sessionAt: (t) => (marketOpen(t) ? { date: day(t), open: openOn(day(t)) } : null),
+    nextSession: (t) => { for (let d = t; ; d += DAY) { const o = openOn(day(d)); if (o > t && marketOpen(o)) return { date: day(o), open: o }; } },
+    firstPrice: (s, date) => ({ at: openOn(date), price: PRICE[s] }),
+    readBroken: () => false,
+    ...over,
+  };
+};
+
+const claim = (id: string, user: string, symbol: string, sell: string, order: number): Claim =>
+  ({ id, user, symbol, sell, runDate: '2027-01-04', status: 'pending', reason: null, order, buy: null, sale: null });
+const c1 = claim('c1', 'u1', 'X', 'A', 1), c2 = claim('c2', 'u2', 'X', 'B', 1), c3 = claim('c3', 'u2', 'Y', 'B', 2);
+const ends = (c: Claim, status: string, reason: string | null = null, over: Partial<Claim> = {}): Claim => ({ ...c, status, reason, order: null, ...over });
+interface Case { book: ClaimBook; calls: ClaimCall[]; tape: ClaimTape }
+
+/** The league above, at a run at `t`. Fresh objects each time, for a test to break. */
+function good(t = RUN): Case {
+  const asked = (at: number, user: string, symbol: string, pending: number): ClaimCall => ({ at, user, fn: 'place_claim', symbol, ok: true, pending, shape: 'same' });
+  return {
+    book: {
+      leagueId: 'L', draftOrder: ['u1', 'u2', 'u3'], members: ['u1', 'u2', 'u3'].map((user, i) => ({ user, joined: i })), gone: [], games: [], weeks: 4, end: t + DAY,
+      events: [
+        { at: SUN - DAY, line: ['u3', 'u2', 'u1'] },
+        { at: SUN, claim: c1, was: null },
+        { at: SUN + 10_000, claim: c2, was: null },
+        { at: SUN + 20_000, claim: c3, was: null },
+        { at: t, claim: ends(c2, 'won', null, { buy: 'buyX', sale: 'sellB' }), was: c2 },
+        { at: t, claim: ends(c1, 'lost', 'waiver_order'), was: c1 },
+        { at: t, claim: ends(c3, 'void', 'sale_used'), was: c3 },
+        { at: t, line: ['u3', 'u1', 'u2'] },
+      ],
+      ledger: {
+        leagueId: 'L', mode: 'budget_cap', rounds: 1, budget: 400, slots: [],
+        rows: [
+          ...[['u1', 'A'], ['u2', 'B'], ['u3', 'C']].map(([user, symbol]) => ({ id: `p${symbol}`, t: SUN - DAY, user, symbol, kind: 'pick' as const, qty: 1, price: PRICE[symbol], slot: null })),
+          { id: 'sellB', t, user: 'u2', symbol: 'B', kind: 'sell', qty: 1, price: 80, total: 80, slot: null, claim: true },
+          { id: 'buyX', t, user: 'u2', symbol: 'X', kind: 'buy', qty: 1, price: 60, total: 60, slot: null, claim: true },
+        ],
+      },
+    },
+    calls: [asked(SUN, 'u1', 'X', 1), asked(SUN + 10_000, 'u2', 'X', 1), asked(SUN + 20_000, 'u2', 'Y', 2)],
+    tape: tapeWith(),
+  };
+}
+const found = ({ book, calls, tape }: Case) => {
+  const r = new Rubric();
+  checkClaims(r, book, calls, tape);
+  return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
+};
+const broken = (change: (c: Case) => void, t?: number) => { const c = good(t); change(c); return found(c); };
+/** Replace the last event about this claim. */
+const endAs = (c: Case, id: string, now: Claim | null) => {
+  for (const e of c.book.events) if (!('line' in e) && e.was?.id === id) e.claim = now;
+};
+
+Deno.test('the league as written holds every claim rule', () => {
+  assertEquals(found(good()), []);
+  const r = new Rubric(), g = good();
+  checkClaims(r, g.book, g.calls, g.tape);
+  assertEquals(['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'].filter((id) => !r.counts.get(id)), [], 'and every one of them was looked at');
+});
+Deno.test('C1 fails on a claim taken while the market is open, and on a refusal for another reason', () => {
+  const at = MON - 3 * DAY + 60 * MIN; // the Friday before, 10:30 AM ET
+  assertEquals(broken((c) => { c.book.events.splice(1, 0, { at, claim: { ...claim('c0', 'u3', 'Y', 'C', 1) }, was: null }, { at, claim: ends(claim('c0', 'u3', 'Y', 'C', 1), 'cancelled'), was: claim('c0', 'u3', 'Y', 'C', 1) }); })[0],
+    `C1: claims only while the market is closed | placed at ${new Date(at).toISOString()}`);
+  const call: ClaimCall = { at, user: 'u3', fn: 'place_claim', symbol: 'Y', ok: false, reason: 'symbol_owned' };
+  assertEquals(broken((c) => { c.calls.push(call); }), ['C1: refused: claim_market_open | refused: symbol_owned']);
+  assertEquals(broken((c) => { c.calls.push({ ...call, reason: 'claim_market_open' }); }), []);
+});
+Deno.test('C2 fails on a run twenty minutes late, and allows one that waited for a late price', () => {
+  const at = MON + 20 * MIN;
+  assertEquals(found(good(at)), [`C2: by ${new Date(MON + 2 * MIN).toISOString()} | ${new Date(at).toISOString()}`]);
+  const late = (t: number) => { const c = good(t); c.tape = tapeWith({ firstPrice: (s, d) => ({ at: openOn(d) + (s === 'X' ? 5 * MIN : 0), price: PRICE[s] }) }); return found(c); };
+  assertEquals(late(MON + 6 * MIN), []);
+  assertEquals(late(MON + 9 * MIN).map((x) => x.slice(0, 2)), ['C2']);
+});
+Deno.test('C2 fails on a claim set for the wrong day', () => {
+  assertEquals(broken((c) => {
+    for (const e of c.book.events) if (!('line' in e)) for (const x of ['claim', 'was'] as const) if (e[x]?.id === 'c1') e[x] = { ...e[x]!, runDate: '2027-01-05' };
+  }), ['C2: the next opening, 2027-01-04 | 2027-01-05', 'C2: 2027-01-05 | 2027-01-04']);
+});
+Deno.test('C3 fails on an answer that counts, or hints at, other claims', () => {
+  assertEquals(broken((c) => { c.calls[1].pending = 2; }), ['C3: 1 waiting | 2']);
+  assertEquals(broken((c) => { c.calls[1].shape = 'someone else wants it'; }), ['C3: same | someone else wants it']);
+});
+Deno.test('C4 fails when the first to ask wins, though further back', () => {
+  assertEquals(broken((c) => {
+    endAs(c, 'c1', ends(c1, 'won', null, { buy: 'buyX', sale: 'sellA' }));
+    endAs(c, 'c2', ends(c2, 'lost', 'waiver_order'));
+    c.book.ledger.rows.splice(3, 2, { id: 'sellA', t: RUN, user: 'u1', symbol: 'A', kind: 'sell', qty: 1, price: 50, slot: null, claim: true }, { id: 'buyX', t: RUN, user: 'u1', symbol: 'X', kind: 'buy', qty: 1, price: 60, slot: null, claim: true });
+  }), ['C4: won: first in line who could have it | lost: waiver_order']);
+});
+Deno.test('C4 fails on a wrong starting order, a winner left in place, and an order that moves by itself', () => {
+  assertEquals(broken((c) => { c.book.draftOrder = ['u2', 'u1', 'u3']; }), ['C4: u3, u1, u2 | u3, u2, u1']);
+  assertEquals(broken((c) => { c.book.events.pop(); }), ['C4: u3, u1, u2 | u3, u2, u1']);
+  assertEquals(broken((c) => { c.book.events.push({ at: RUN + MIN, line: ['u2', 'u3', 'u1'] }); }), ['C4: u3, u1, u2 | u2, u3, u1']);
+});
+const played = (g1: number, g2: number, at: number | null): Game[] => [{ week: 1, playoff: false, t1: 'u1', t2: 'u2', g1, g2, at }, { week: 1, playoff: false, t1: 'u3', t2: null, g1: 5, g2: null, at }];
+Deno.test('C4: after a scored week the order is the standings upside down', () => {
+  const sat = MON + 5 * DAY;
+  // u1 beat u2, u3 had a bye: u1 leads, then u3 and u2 without a win, u3 on dollar gain
+  const after = (line: string[]) => broken((c) => { c.book.games = played(10, -2, sat); c.book.events.push({ at: sat, line }); });
+  assertEquals(after(['u2', 'u3', 'u1']), []);
+  assertEquals(after(['u1', 'u3', 'u2']), ['C4: u2, u3, u1 | u1, u3, u2']);
+  // a run that comes before the reset is itself the fault
+  assertEquals(broken((c) => { c.book.games = played(10, -2, SUN - 60 * MIN); c.book.events[0].at = SUN - DAY; })[0], 'C4: u2, u3, u1 | u3, u2, u1');
+});
+Deno.test('C5 fails when a losing claim sells its stock', () => {
+  assertEquals(broken((c) => { c.book.ledger.rows.push({ id: 'sellA', t: RUN, user: 'u1', symbol: 'A', kind: 'sell', qty: 1, price: 50, slot: null, claim: true }); }), ['C5: A kept | sold']);
+});
+Deno.test('C6 fails on a claim deleted, left out, wrongly ended, or never kept', () => {
+  assertEquals(broken((c) => { endAs(c, 'c1', null); }), ['C6: every claim kept, with how it ended | a pending claim is gone', 'C6: ended with the others | still waiting', 'C6: ended at the opening on 2027-01-04 | still waiting']);
+  assertEquals(broken((c) => { c.book.events = c.book.events.filter((e) => 'line' in e || e.was?.id !== 'c1'); }), ['C6: ended with the others | still waiting', 'C6: ended at the opening on 2027-01-04 | still waiting']);
+  assertEquals(broken((c) => { endAs(c, 'c3', ends(c3, 'failed', 'no_price')); }), ['C6: void: the sale of B already paid for an earlier claim | failed: no_price']);
+  assertEquals(broken((c) => { c.calls.push({ at: SUN + 30_000, user: 'u3', fn: 'place_claim', symbol: 'Y', ok: true, pending: 1, shape: 'same' }); }), ['C6: a waiting claim | none']);
+  // a deleted account's claims go with it
+  assertEquals(broken((c) => { c.book.gone = ['u3']; const x = claim('c9', 'u3', 'Y', 'C', 1); c.book.events.splice(4, 0, { at: SUN + 40_000, claim: x, was: null }, { at: SUN + 50_000, claim: null, was: x }); }), []);
+});
+Deno.test('C6: a claim given up as "no price" while its stock did trade that day is a fault', () => {
+  const c = good(MON + 4 * MIN);
+  c.tape = tapeWith({ firstPrice: (s, d) => ({ at: openOn(d) + (s === 'Y' ? 30 * MIN : 0), price: PRICE[s] }) });
+  c.book.events.splice(3, 1); c.calls.pop();
+  const y = claim('c9', 'u3', 'Y', 'C', 1);
+  c.book.events = c.book.events.filter((e) => 'line' in e || e.was?.id !== 'c3');
+  c.book.events.splice(3, 0, { at: SUN + 40_000, claim: y, was: null });
+  c.book.events.splice(4, 0, { at: MON + 4 * MIN, claim: ends(y, 'failed', 'no_price'), was: y });
+  assertEquals(found(c), ['C6: waiting: Y has no price yet | failed: no_price']);
+});
+Deno.test('C7 fails on a sixth waiting claim', () => {
+  assertEquals(broken((c) => {
+    for (let i = 0; i < 6; i++) { const x = claim(`d${i}`, 'u3', `Z${i}`, 'C', i + 1); c.book.events.splice(4 + i, 0, { at: SUN + 30_000 + i, claim: x, was: null }); }
+    for (let i = 0; i < 6; i++) { const x = claim(`d${i}`, 'u3', `Z${i}`, 'C', i + 1); c.book.events.splice(10 + i, 0, { at: SUN + 40_000, claim: ends(x, 'cancelled'), was: x }); }
+  }), ['C7: at most 5 | 6']);
+});
+Deno.test('C8 fails on a buy or a sale a cent off the first price', () => {
+  assertEquals(broken((c) => { c.book.ledger.rows[4].price = 60.01; }), [`C8: $60.00, its price at ${new Date(MON).toISOString()} | $60.01`]);
+  assertEquals(broken((c) => { c.book.ledger.rows[3].price = 79.99; }), [`C8: $80.00, its price at ${new Date(MON).toISOString()} | $79.99`]);
+});
+Deno.test('C3 fails on a reading that changed, and on an answer that carries someone else\'s claim', () => {
+  const id = '11111111-2222-4333-8444-555555555555', g = good();
+  g.book.events[1] = { at: SUN, claim: { ...c1, id }, was: null };
+  const blind = (after: string, body: string, user = 'u2') => {
+    const r = new Rubric();
+    checkBlind(r, [g.book], [{ at: SUN, league: 'L', reader: 'u3', did: 'u1 claimed X', before: new Map([['claims', '[]']]), after: new Map([['claims', after]]) }], [{ at: SUN, user, what: 'claims', body }]);
+    return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
+  };
+  assertEquals(blind('[]', `{"id":"${id}"}`, 'u1'), []); // their own
+  assertEquals(blind('[1]', ''), ['C3: [] | [1]']);
+  assertEquals(blind('[]', `{"id":"${id}"}`), ['C3: no trace of it | a claim of u1']);
+});
+Deno.test('the standings: win percentage, then the games among the tied, then dollar gain, then who joined first', () => {
+  const m = ['a', 'b', 'c', 'd'].map((user, joined) => ({ user, joined }));
+  const g = (week: number, t1: string, t2: string | null, g1: number, g2: number | null): Game => ({ week, playoff: false, t1, t2, g1, g2, at: 0 });
+  // b beat a, and both are one and one: b is ahead although a gained more
+  assertEquals(standings([g(1, 'a', 'b', 5, 6), g(1, 'c', 'd', 1, 2), g(2, 'a', 'c', 90, 0), g(2, 'b', 'd', 0, 1)], m, 2), ['d', 'b', 'a', 'c']);
+  // nobody has met: dollar gain, then the seat taken first
+  assertEquals(standings([g(1, 'a', null, 1, null), g(1, 'b', null, 3, null)], m, 1), ['b', 'a', 'c', 'd']);
+  // a tie counts half, and a later week is not looked at
+  assertEquals(standings([g(1, 'a', 'b', 5, 5), g(1, 'c', 'd', 2, 1), g(2, 'd', 'c', 9, 0)], m, 1), ['c', 'a', 'b', 'd']);
+});
