@@ -27,6 +27,7 @@ import { useLeagueContext, type HomeSummaryRow } from '../LeagueContext';
 import { playoffRoundLabelForWeek } from '../playoffs';
 import {
   buildHomeViewModel,
+  homeQuoteSymbols,
   type BarsBySymbol,
   type GetHomeLeagueResult,
   type HomeLeagueMeta,
@@ -36,7 +37,7 @@ import type { MarketInfo } from './homePhase';
 import { serverNow } from '../market/marketWatch';
 import { standardWeekSessions, type MarketCalendarSession } from '../time/marketWeek';
 import { HOURS_KNOB } from '../market/hoursKnob';
-import { matchupWeekExtras, parseMatchupFixture } from '../game/matchupFixture';
+import { fixtureWaits, matchupWeekExtras, parseMatchupFixture, type WaitingSet } from '../game/matchupFixture';
 import type { HoldingRow } from './homeFixtureData';
 import { CAPTURE_OPPONENT_NAME } from '../shell/captureOpponent';
 import { seatify } from '../game/seamAccountDeletion';
@@ -45,16 +46,10 @@ import { crestifyFixture } from '../crests/devCrestFixture';
 import { applySeasonVariant, parseSeasonFixture, scheduleAhead, withServerResults } from './seasonFixture';
 import {
   HOME_FIXTURE,
-  ROBERTO_HOLDINGS,
-  GIANLUIGI_HOLDINGS,
   ROBERTO_WEEKS,
   XL_LEAGUE,
-  XL_ROBERTO_HOLDINGS,
-  XL_GIANLUIGI_HOLDINGS,
   XL_ROBERTO_WEEKS,
   XL_MILLION_LEAGUE,
-  XL_MILLION_ROBERTO_HOLDINGS,
-  XL_MILLION_GIANLUIGI_HOLDINGS,
   XL_MILLION_ROBERTO_WEEKS,
   FIXTURE_LEAGUE,
   FIXTURE_WEEK6_START,
@@ -63,6 +58,7 @@ import {
   isDraftingFixture,
   SCORED_OUTCOME,
 } from './devFixture';
+import { fixtureRosters } from './homeFixtureData';
 
 export type HomeLeagueStatus = 'loading' | 'ready' | 'error' | 'no-league';
 
@@ -172,16 +168,17 @@ function fixtureHomeLeagueRaw(fixture: import('./devFixture').HomeFixture | null
   const isXLMillion = fixture === 'xl_million' || isStress;
   const isXL = isXLLarge || isXLMillion;
   // stress: the million rosters swapped, so you trail this week by a million-scale margin.
-  const robRows = isStress ? XL_MILLION_GIANLUIGI_HOLDINGS : isXLMillion ? XL_MILLION_ROBERTO_HOLDINGS : isXLLarge ? XL_ROBERTO_HOLDINGS : ROBERTO_HOLDINGS;
-  const giaRows = isStress ? XL_MILLION_ROBERTO_HOLDINGS : isXLMillion ? XL_MILLION_GIANLUIGI_HOLDINGS : isXLLarge ? XL_GIANLUIGI_HOLDINGS : GIANLUIGI_HOLDINGS;
+  const { rob: robRows, gia: giaRows } = fixtureRosters(fixture);
   const robWeeks = isXLMillion ? XL_MILLION_ROBERTO_WEEKS : isXLLarge ? XL_ROBERTO_WEEKS : ROBERTO_WEEKS;
   // W4 capture only (EXPO_PUBLIC_MATCHUP_FIXTURE, matchupFixture.ts): 'bought' adds the
   // week's trades; 'stress' scales the XL million league's share counts to seven figures.
   const matchupExtras = matchupWeekExtras(parseMatchupFixture(MATCHUP_FIXTURE_KNOB));
   const qty = (h: HoldingRow) => fixtureQty(h) * matchupExtras.qtyScale;
   const myDrafts = robRows.map((h) => ({ symbol: h.symbol, entry_price: h.draft, quantity: qty(h), created_at: '2026-08-01T00:00:00Z' }));
-  const mySnapshots = robRows.map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
-  const oppSnapshots = giaRows.map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
+  // 'waiting' (matchupFixture.ts): a stock held at the open whose week-start row is not written yet has no row here.
+  const started = (waiting: WaitingSet) => (h: HoldingRow) => !fixtureWaits(waiting, h.symbol);
+  const mySnapshots = robRows.filter(started(matchupExtras.startWaiting.me)).map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
+  const oppSnapshots = giaRows.filter(started(matchupExtras.startWaiting.opp)).map((h) => ({ symbol: h.symbol, quantity: qty(h), week_start_price: h.mon, entered_mid_week: false, created_at: FIXTURE_WEEK6_START }));
 
   const isPreSeason = fixture === 'pre_season';
   // EXPO_PUBLIC_SEASON_FIXTURE (capture only, seasonFixture.ts): 'week11' makes the live week week 11.
@@ -693,18 +690,8 @@ export function useHomeLeague(leagueId: string | null): UseHomeLeagueResult {
     }
     const data = homeLeagueData as GetHomeLeagueResult;
 
-    // Every symbol either side could hold or have traded THIS WEEK — a
-    // mid-week buy of a symbol with no Monday snapshot row was missing
-    // from this list (code review, 2026-09-29), so `quote` never priced
-    // it and liveWeekScore silently dropped that position's gain.
-    const symbols = Array.from(new Set([
-      ...data.my_ledger.drafts.map((d) => d.symbol),
-      ...data.my_ledger.trades.map((t) => t.symbol),
-      ...data.current_week.my_snapshots.map((s) => s.symbol),
-      ...data.current_week.my_trades.map((t) => t.symbol),
-      ...data.current_week.opponent_snapshots.map((s) => s.symbol),
-      ...data.current_week.opponent_trades.map((t) => t.symbol),
-    ].filter((s) => s?.toUpperCase() !== 'SKIP')));
+    // Every symbol either side could hold or have traded THIS WEEK (homeQuoteSymbols has why).
+    const symbols = homeQuoteSymbols(data);
 
     let quotePrices: Record<string, number> = {};
     // The batch's `states` (price spec section 3), when the server sends them: Home's "since the close" leaves a waiting stock out.

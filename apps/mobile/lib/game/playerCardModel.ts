@@ -71,8 +71,18 @@ export function weekPctOf(gain: number, basis: number): number | null {
  * liveWeekScore has no number for it. That is UNKNOWN, never $0.00 (Giorgio, 2026-11-18: a missing
  * number never shows as zero); the percent is null with it, or when the lots cost nothing.
  */
-export function stockWeek(symbol: string, snapshots: readonly LiveSnapshot[], trades: readonly LiveTrade[], price: number | null): { gain: number | null; pct: number | null } {
+export function stockWeek(
+  symbol: string,
+  snapshots: readonly LiveSnapshot[],
+  trades: readonly LiveTrade[],
+  price: number | null,
+  /** The stocks held at the week's open with no week-start row yet (weekStartWaiting.ts). Such a
+   * stock's week is unknown ("–") until its starting price is written, whatever else it did this
+   * week: a buy after selling it would otherwise read as the whole week. */
+  startWaiting: readonly string[] = [],
+): { gain: number | null; pct: number | null } {
   const sym = symbol.toUpperCase();
+  if (startWaiting.some((s) => s.toUpperCase() === sym)) return { gain: null, pct: null };
   const r = liveWeekScore(
     snapshots.filter((s) => s.symbol.toUpperCase() === sym),
     trades.filter((t) => t.symbol.toUpperCase() === sym),

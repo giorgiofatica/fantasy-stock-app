@@ -138,7 +138,7 @@ Deno.test('Matchup tab: live and bye totals are SideView.total (numbers); a bye 
   const finished = final.slice(final.indexOf('<FinishedWeek'));
   assert(final.includes('<FinishedWeek') && finished.includes('verdict={final.verdict}'), 'FinishedWeek keeps the server\'s verdict');
   assert(bye.includes('<Scoreboard you={{ name: youName, crestId: live.me.crestId, gain: live.me.total }} opponent={null}'), 'the bye half too');
-  assert(src.includes('{raw && ledgers && (live.me.lineup.length || live.me.unpriced.length) ? ('));
+  assert(src.includes('{raw && ledgers && (live.me.lineup.length || dashedSymbols(live.me).length) ? ('));
   assert(!src.includes('unpricedNote'), 'the "counted at cost" caption stays gone: the notice replaces it');
 });
 
