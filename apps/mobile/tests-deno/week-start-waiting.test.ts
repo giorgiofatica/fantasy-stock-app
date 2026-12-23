@@ -419,7 +419,7 @@ Deno.test('Matchup tab: the waiting stocks are folded into the LIVE views only, 
   const block = src.slice(src.indexOf('const weekOpen'), src.indexOf('// The order may change'));
   assertEquals(block.match(/fv\.weekStart/g)?.length, 1, 'the stored instant is read once, only through weekOpenOf');
   assert(!block.includes(', weekStart)'), 'heldAtOpen / useLedgerSeesOpen never read the stored instant');
-  assert(src.includes('<MatchupBody key={activeLeagueId ?? \'none\'} status={m.status} derived={derived} '), 'the body draws the folded view');
+  assert(src.includes('<MatchupBody key={activeLeagueId ?? \'none\'} status={m.status} derived={shown.derived} '), 'the body draws the folded view (or the one held through the re-read)');
   assert(!src.includes('derived={m.derived}'));
   // W1: the notice reads ONLY the stocks with no live price; W2: the roster reads the dashed list (waiting included).
   assert(src.includes('const missing = missingPriceSymbols(live.me.unpriced, live.opp?.unpriced);'));

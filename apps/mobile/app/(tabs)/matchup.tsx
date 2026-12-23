@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-use-before-define -- RN styles-at-bottom idiom: `styles` is declared below and only referenced inside the render, which runs after module init, so there is no TDZ. See CLAUDE.md ("ESLint (mobile)"). */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { matchupSegmentFromParam } from '@/lib/game/draftComplete';
 import { View, StyleSheet } from 'react-native';
@@ -42,6 +42,7 @@ import { useMatchup, type MatchupDerived } from '@/lib/game/useMatchup';
 import { dashedSymbols, withStartWaiting } from '@/lib/game/buildMatchupViewModel';
 import { heldAtOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, waitingToPrice, weekOpenOf } from '@/lib/game/weekStartWaiting';
 import { useWaitingPrices, type WaitingPrices } from '@/lib/game/useWaitingPrices';
+import { rosterHold, rosterHoldKey, type RosterHold } from '@/lib/game/rosterHold';
 import { useLedgerOpen } from '@/lib/money/usePortfolioLedger';
 import { homeQuoteSymbols } from '@/lib/home/buildHomeViewModel';
 import { fixtureRosters } from '@/lib/home/homeFixtureData';
@@ -167,11 +168,28 @@ function MatchupScreen() {
     const noLivePrice = (s: string) => asked.has(s) && quote(s) == null;
     return { ...fv, live: withStartWaiting(fv.live, { me, opp }, noLivePrice) };
   }, [fv, ledgers, homeData, quote, liveKind, weekOpen, oppId, roster.ledger, ledgerSeesOpen]);
+  // While the ledger is re-read for the open (pending), a live roster already on screen for this league and week stays, with the
+  // whole view it was drawn from (totals, lineups, prices, ledgers: rows and scoreboard still agree); with none, the placeholder
+  // (rosterHold). The key drops it on another league or week; a final week is not live, so never held.
+  const holdRef = useRef<RosterHold<{ derived: MatchupDerived | null; raw: HomeRawInputs | null; ledgers: typeof ledgers }> | null>(null);
+  // Drawn = what MatchupBody + MatchupRoster need to put the live rows on screen (not its placeholder or its failed read).
+  const rosterDrawn = roster.ledgerStatus === 'ready' && roster.slots.status === 'ready' && !!roster.ledger && derived?.view.kind === 'scoreboard' && !!derived.live.opp && !!m.raw && !!ledgers?.opp;
+  const hold = rosterHold(holdRef.current, {
+    key: rosterHoldKey(activeLeagueId, fv?.week, fv?.weekEnd),
+    live: liveKind,
+    pending: oppOpenPending,
+    drawn: rosterDrawn,
+    value: { derived, raw: m.raw, ledgers },
+  });
+  holdRef.current = hold.held;
+  const shown = hold.value;
+  const shownData = shown.raw?.data ?? null;
+  const shownQuote = shown.raw?.quote ?? null;
   // The opponent's waiting stocks are in none of Home's reads, so they have no price and their card could not open (a dead tap,
   // while your own waiting row opens its card): read once here (waitingToPrice, useWaitingPrices). Never for the "–" or the total.
   const toPrice = useMemo(
-    () => (derived?.live.opp && homeData && quote ? waitingToPrice(derived.live.opp.waiting, new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase())), quote) : []),
-    [derived, homeData, quote],
+    () => (shown.derived?.live.opp && shownData && shownQuote ? waitingToPrice(shown.derived.live.opp.waiting, new Set(homeQuoteSymbols(shownData).map((s) => s.toUpperCase())), shownQuote) : []),
+    [shown.derived, shownData, shownQuote],
   );
   const waitingPrices = useWaitingPrices(toPrice);
   // The order may change only when you arrive or pull to refresh, never under a poll while
@@ -227,7 +245,7 @@ function MatchupScreen() {
         ) : (
           // S-4: keyed by league, so a league switch mounts a fresh scoreboard and roster
           // instead of rolling league A's into league B's (Home's H5, HomeLeagueTransition).
-          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} oppOpenPending={liveKind && oppOpenPending} waitingPrices={waitingPrices} />
+          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={shown.derived} phase={m.phase} onRefresh={m.refresh} raw={shown.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={shown.ledgers} outcome={outcome} onCardBusy={onCardBusy} oppOpenPending={hold.placeholder} waitingPrices={waitingPrices} />
         )}
       </BarsRefresh>
       {walkthrough.popup}

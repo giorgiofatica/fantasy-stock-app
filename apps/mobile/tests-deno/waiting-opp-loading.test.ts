@@ -83,7 +83,7 @@ Deno.test('wiring: the roster keeps its placeholder while pending; a failed re-r
   const tab = strip(SOURCES['app/(tabs)/matchup.tsx']);
   assert(tab.includes('const openPassed = !!(weekOpen && m.raw && m.raw.now.getTime() >= Date.parse(weekOpen));'), 'the server\'s clock (Home\'s fetch)');
   assert(tab.includes('const { sees: ledgerSeesOpen, pending: oppOpenPending } = useLedgerOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen, openPassed);'));
-  assert(tab.includes('oppOpenPending={liveKind && oppOpenPending}'), 'live views only');
+  assert(tab.includes('live: liveKind,') && tab.includes('oppOpenPending={hold.placeholder}'), 'live views only, and only when nothing is held (rosterHold)');
   assert(tab.includes('oppPending={oppOpenPending}'));
   const roster = strip(SOURCES['components/game/MatchupRoster.tsx']);
   const fail = roster.indexOf("if (roster.ledgerStatus === 'error' || roster.slots.status === 'error') {\n    return <LoadFailure title=\"Couldn't load this matchup\" message={MONEY_COPY.loadRetryMessage} onRetry={roster.retry} />;");

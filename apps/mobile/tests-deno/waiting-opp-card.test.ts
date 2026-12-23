@@ -37,7 +37,7 @@ Deno.test('with that price, the opponent\'s waiting stock builds the same card a
 
 Deno.test('wiring: the tab reads the prices once, the roster prices the row (and its card) from them; no price → not pressable', () => {
   const tab = strip(SOURCES['app/(tabs)/matchup.tsx']);
-  assert(tab.includes('waitingToPrice(derived.live.opp.waiting, new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase())), quote)'));
+  assert(tab.includes('waitingToPrice(shown.derived.live.opp.waiting, new Set(homeQuoteSymbols(shownData).map((s) => s.toUpperCase())), shownQuote)'));
   assert(tab.includes('const waitingPrices = useWaitingPrices(toPrice);'));
   assertEquals(tab.match(/waitingPrices=\{waitingPrices\}/g)?.length, 2, 'into the body, and from the body into the live roster');
   const hook = strip(SOURCES['lib/game/useWaitingPrices.ts']);

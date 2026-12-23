@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "879a38bfa66bacb16481fd257d8531293347489e",
-    "commitShort": "879a38bf",
+    "commit": "517b2c8027f2601ca0875c3636a505c139e372dc",
+    "commitShort": "517b2c80",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/waiting-stock-followups",
     "dirty": true,
@@ -13,71 +13,39 @@
         "path": "apps/mobile/app/(tabs)/matchup.tsx"
       },
       {
-        "code": "M",
-        "path": "apps/mobile/components/game/MatchupRoster.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/gn/RosterRow.tsx"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/components/sp/logic/gameNight.ts"
-      },
-      {
         "code": "??",
-        "path": "apps/mobile/lib/game/useWaitingPrices.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/game/weekStartWaiting.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/lib/money/usePortfolioLedger.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/matchup-roster.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/number-fit-surfaces.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "apps/mobile/tests-deno/player-card-model.test.ts"
+        "path": "apps/mobile/lib/game/rosterHold.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
       },
       {
-        "code": "??",
+        "code": "M",
         "path": "apps/mobile/tests-deno/waiting-opp-card.test.ts"
       },
       {
-        "code": "??",
+        "code": "M",
         "path": "apps/mobile/tests-deno/waiting-opp-loading.test.ts"
       },
       {
         "code": "??",
-        "path": "apps/mobile/tests-deno/waiting-stacked-dash.test.ts"
+        "path": "apps/mobile/tests-deno/waiting-roster-hold.test.ts"
       },
       {
         "code": "M",
         "path": "apps/mobile/tests-deno/week-start-waiting.test.ts"
       }
     ],
-    "timestamp": "2026-12-23T04:58:26Z",
-    "sourceHash": "sha256:c626ef8cb68bdb212b535672561baf2545801cead2fa68de27f8c50f3cd52ed3",
+    "timestamp": "2026-12-23T05:36:02Z",
+    "sourceHash": "sha256:ebf7c3b958b23dd047ed5277ed79674dec7b6bf0f56d20b4199ee5cf0949cc81",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 33.9,
+    "ageHours": 34.5,
     "ageDays": 1.4,
     "staleAfterDays": 14,
     "stale": false,
@@ -32815,7 +32783,7 @@
         "id, slug, name, is_misc"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:125"
+        "apps/mobile/app/(tabs)/matchup.tsx:126"
       ],
       "via": [
         "useRosterData"
@@ -32833,7 +32801,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:125"
+        "apps/mobile/app/(tabs)/matchup.tsx:126"
       ],
       "via": [
         "useRosterData"
@@ -32851,7 +32819,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:125"
+        "apps/mobile/app/(tabs)/matchup.tsx:126"
       ],
       "via": [
         "useRosterData"
@@ -32869,7 +32837,7 @@
         "user_id, symbol, slot_id, created_at"
       ],
       "callSites": [
-        "apps/mobile/app/(tabs)/matchup.tsx:125"
+        "apps/mobile/app/(tabs)/matchup.tsx:126"
       ],
       "via": [
         "useRosterData"
@@ -37134,10 +37102,10 @@
       "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
-      "apps/mobile/app/(tabs)/matchup.tsx:125 -> categories.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:125 -> drafts.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:125 -> league_draft_slots.select (via useRosterData)",
-      "apps/mobile/app/(tabs)/matchup.tsx:125 -> trades.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:126 -> categories.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:126 -> drafts.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:126 -> league_draft_slots.select (via useRosterData)",
+      "apps/mobile/app/(tabs)/matchup.tsx:126 -> trades.select (via useRosterData)",
       "apps/mobile/app/create-league.tsx:265 -> leagues.insert (via seamInsertLeague)",
       "apps/mobile/app/create-league.tsx:292 -> league_members.insert (via seamInsertMember)",
       "apps/mobile/app/create-league.tsx:302 -> league_draft_slots.delete (via seamSaveLeagueSlots)",
