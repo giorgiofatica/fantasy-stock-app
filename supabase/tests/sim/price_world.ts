@@ -64,10 +64,21 @@ export class PriceWorld {
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number) {}
 
+  private spread = new Map<string, number>();
+  /**
+   * Give these stocks evenly spread prices, $20 to $200, in an order the seed decides. Left to chance, one seed
+   * in many has too few stocks in a price range for a draft to start (the app counts only those 10% inside it).
+   * Call it before any price is read.
+   */
+  spreadPrices(symbols: string[]) {
+    const order = [...symbols].sort((a, b) => hash(this.seed, a, 'spread') - hash(this.seed, b, 'spread') || (a < b ? -1 : 1));
+    this.spread = new Map(order.map((s, i) => [s.toUpperCase(), 20 + (i + 0.5) * 180 / order.length]));
+  }
+
   // ── the tape ────────────────────────────────────────────────────────────
   /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
   tape(sym: string, minuteMs: number): number {
-    const base = 20 + (hash(this.seed, sym, 'base') % 180);
+    const base = this.spread.get(sym) ?? 20 + (hash(this.seed, sym, 'base') % 180);
     const phase = (hash(this.seed, sym, 'phase') % 628) / 100;
     const drift = Math.sin(minuteMs / (21 * DAY) * 2 * Math.PI + phase) * 0.10;
     const noise = ((hash(this.seed, sym, minuteMs / MIN) % 2001) - 1000) / 1000 * 0.004;
