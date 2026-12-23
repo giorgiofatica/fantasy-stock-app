@@ -23,7 +23,7 @@ export type ClaimEvent =
   | { at: number; claim: Claim | null; was: Claim | null }
   /** The whole claim order, front first. */
   | { at: number; line: string[] };
-export interface Game { week: number; playoff: boolean; t1: string; t2: string | null; g1: number | null; g2: number | null; /** When it was scored. */ at: number | null }
+export interface Game { week: number; playoff: boolean; t1: string; t2: string | null; g1: number | null; g2: number | null; winner: string | null; /** When it was scored. */ at: number | null }
 export interface ClaimBook {
   leagueId: string;
   events: ClaimEvent[];
@@ -87,7 +87,7 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
   const ev = await q<{ at: string; kind: string; now: Record<string, unknown> | null; was: Record<string, unknown> | null; line: string[] | null }>(
     `select at, kind, now, was, line from sim_audit_claims where league_id = $1 order by id`);
   const games = await q<Record<string, unknown>>(
-    `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2,
+    `select m.week_number week, coalesce(m.is_playoff, false) playoff, m.team1_user_id::text t1, m.team2_user_id::text t2, m.team1_gain g1, m.team2_gain g2, m.winner_user_id::text winner,
             (select max(a.at) from sim_audit_matchup a where a.matchup_id = m.id) at from matchups m where m.league_id = $1`);
   const n = (v: unknown) => (v == null ? null : Number(v));
   return {
@@ -95,7 +95,7 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
     events: ev.map((e) => e.kind === 'line' ? { at: Date.parse(e.at), line: e.line ?? [] } : { at: Date.parse(e.at), claim: claim(e.now), was: claim(e.was) }),
     draftOrder: (await q<{ u: string }>(`select user_id::text u from league_draft_order where league_id = $1 order by position`)).map((x) => x.u),
     members: (await q<{ u: string; j: string }>(`select user_id::text u, joined_at j from league_members where league_id = $1`)).map((x) => ({ user: x.u, joined: Date.parse(x.j) })),
-    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: n(g.g1), g2: n(g.g2), at: g.at == null ? null : Date.parse(String(g.at instanceof Date ? g.at.toISOString() : g.at)) })),
+    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: n(g.g1), g2: n(g.g2), winner: g.winner as string | null, at: g.at == null ? null : Date.parse(String(g.at instanceof Date ? g.at.toISOString() : g.at)) })),
     weeks: Number((await q<{ n: number }>(`select num_weeks n from leagues where id = $1`))[0].n),
   };
 }
@@ -113,12 +113,13 @@ export function claimCalls(w: World, leagueId: string): ClaimCall[] {
 /**
  * Best first: win percentage (a tie is half a win, a bye is no result); then the games among the tied
  * managers, if every pair of them met equally often, starting over inside each group that splits; then the
- * season's dollar gain; then who joined first.
+ * season's dollar gain; then who joined first. The larger dollar gain wins a
+ * game; one level on dollars can still be won on percent, so there the stored winner is read.
  */
 export function standings(games: Game[], members: ClaimBook['members'], throughWeek: number): string[] {
   const reg = games.filter((g) => !g.playoff && g.week <= throughWeek && g.g1 !== null);
   const met = reg.filter((g) => g.t2 !== null);
-  const points = (g: Game, u: string) => (cents(g.g1!) === cents(g.g2!) ? 0.5 : (g.g1! > g.g2!) === (g.t1 === u) ? 1 : 0);
+  const points = (g: Game, u: string) => (cents(g.g1!) !== cents(g.g2!) ? Number((g.g1! > g.g2!) === (g.t1 === u)) : g.winner === null ? 0.5 : Number(g.winner === u));
   const playedBy = (u: string) => met.filter((g) => g.t1 === u || g.t2 === u);
   const pct = (u: string) => { const gs = playedBy(u); return gs.length ? gs.reduce((s, g) => s + points(g, u), 0) / gs.length : 0; };
   const gain = (u: string) => reg.reduce((s, g) => s + (g.t1 === u ? cents(g.g1!) : g.t2 === u ? cents(g.g2!) : 0), 0);

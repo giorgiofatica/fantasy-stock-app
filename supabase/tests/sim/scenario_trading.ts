@@ -159,52 +159,71 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     await act('buy with no free slot', `${m1.name} tries to buy ${byPrice(b.free)[0]} with every slot taken (${l.name})`, 'refused', trade(m1, l.id, { action: 'buy', symbol: byPrice(b.free)[0] }));
     await act('sell unheld', `${m1.name} tries to sell ${b.of(m2.id).stocks[0]}, which ${m2.name} holds (${l.name})`, 'refused', trade(m1, l.id, { action: 'sell', symbol: b.of(m2.id).stocks[0] }));
 
-    // mgr2 sells one, then buys: first what the league's rule refuses, then what it allows
-    // (their cheapest; in the price-tier league, the cheapest whose slot some free stock fits right now)
-    let gone = byPrice(b.of(m2.id).stocks)[0];
-    if (l.mode === 'price_tiers') {
-      for (const s of byPrice(b.of(m2.id).stocks)) {
-        const slot = await slotOf(l.id, m2.id, s);
-        if (b.free.some((x) => slotTakes(slot, price(x))) && b.free.some((x) => !slotTakes(slot, price(x)))) { gone = s; break; }
+    // one manager sells a stock, then buys: first what the league's rule refuses, then what it allows. It is the first
+    // manager and the first of their stocks, cheapest first, whose sale leaves both to try: mgr2 if they can.
+    const seller = async () => {
+      if (l.mode === 'fixed_notional') return { m: m2, gone: byPrice(b.of(m2.id).stocks)[0] };
+      // in the price-tier league mgr3 has a second slot free already, so nothing would be refused for the one just freed
+      for (const m of l.mode === 'budget_cap' ? [m2, m1, m4, m3] : [m2, m1, m4]) {
+        for (const x of byPrice(b.of(m.id).stocks)) {
+          if (l.mode === 'budget_cap') {
+            // a little over is not enough: a price can move before the request is sent. What the sale brought always buys the stock back.
+            if (b.free.some((f) => price(f) > (BUDGET - b.of(m.id).spent + price(x)) * 1.02)) return { m, gone: x };
+          } else {
+            const slot = await slotOf(l.id, m.id, x);
+            if (b.free.some((f) => slotTakes(slot, price(f))) && b.free.some((f) => !slotTakes(slot, price(f)))) return { m, gone: x };
+          }
+        }
       }
-    }
-    await act('sell', `${m2.name} sells ${gone} (${l.name})`, 'ok', trade(m2, l.id, { action: 'sell', symbol: gone }));
+      return { m: m2, gone: byPrice(b.of(m2.id).stocks)[0] };
+    };
+    const { m, gone } = await seller();
+    await act('sell', `${m.name} sells ${gone} (${l.name})`, 'ok', trade(m, l.id, { action: 'sell', symbol: gone }));
     b = await book(l.id);
-    const left = Math.round((BUDGET - b.of(m2.id).spent) * 100) / 100;
+    const left = Math.round((BUDGET - b.of(m.id).spent) * 100) / 100;
     const cheap = byPrice(b.free);
     let target: string | undefined = cheap[Math.floor(cheap.length / 2)];
     if (l.mode === 'budget_cap') {
       const over = cheap.find((s) => price(s) > left);
       if (!over) skip(NEEDED[0], l);
       else played.add(NEEDED[0]);
-      if (over) await act('buy over budget', `${m2.name} tries to buy ${over} at $${price(over)} with $${left} left`, 'refused', trade(m2, l.id, { action: 'buy', symbol: over }));
+      if (over) await act('buy over budget', `${m.name} tries to buy ${over} at $${price(over)} with $${left} left`, 'refused', trade(m, l.id, { action: 'buy', symbol: over }));
       target = cheap.filter((s) => price(s) <= left).pop(); // the dearest one the budget covers
     }
     if (l.mode === 'price_tiers') {
-      // the slot a held stock sits in was set when it came in; the low tier is the one this sale freed
-      const freed = await slotOf(l.id, m2.id, gone);
+      // the slot a held stock sits in was set when it came in
+      const freed = await slotOf(l.id, m.id, gone);
       const wrong = b.free.find((s) => !slotTakes(freed, price(s)));
       if (!wrong) skip(NEEDED[1], l);
       else played.add(NEEDED[1]);
-      if (wrong) await act('buy outside the slot', `${m2.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m2, l.id, { action: 'buy', symbol: wrong }));
+      if (wrong) await act('buy outside the slot', `${m.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m, l.id, { action: 'buy', symbol: wrong }));
       target = b.free.find((s) => slotTakes(freed, price(s)));
     }
     if (!target) skip('a buy into the slot just freed', l);
-    else await act('buy', `${m2.name} buys ${target} (${l.name})`, 'ok', trade(m2, l.id, { action: 'buy', symbol: target }));
+    else await act('buy', `${m.name} buys ${target} (${l.name})`, 'ok', trade(m, l.id, { action: 'buy', symbol: target }));
   }
 
-  // The number of slots, on its own: in the budget league mgr4 trades their dearest stock for the cheapest
-  // free one, so their roster is full and there is money left. Only the slot limit can refuse one more.
+  // The number of slots, on its own: in the budget league a manager with every slot taken trades a stock, dearest
+  // first, for the cheapest free one, so there is money left. Only the slot limit can refuse one more.
   {
     const l = leagues.find((x) => x.mode === 'budget_cap')!;
     let b = await book(l.id);
-    const dear = byPrice(b.of(m4.id).stocks).pop()!;
-    await act('swap', `${m4.name} swaps ${dear} for ${byPrice(b.free)[0]} (${l.name})`, 'ok', trade(m4, l.id, { action: 'swap', symbol: byPrice(b.free)[0], sell_symbol: dear }));
-    b = await book(l.id);
-    const more = byPrice(b.free)[0], left = Math.round((BUDGET - b.of(m4.id).spent) * 100) / 100;
-    if (price(more) > left) skip(NEEDED[2], l);
-    else played.add(NEEDED[2]);
-    if (price(more) <= left) await act('buy a stock too many', `${m4.name} tries to buy ${more} at $${price(more)} with every slot taken and $${left} left`, 'refused', trade(m4, l.id, { action: 'buy', symbol: more }));
+    const [c0, c1] = byPrice(b.free);
+    const fits = (m: { id: string }, x: string) => BUDGET - b.of(m.id).spent + price(x) - price(c0) > price(c1) * 1.02;
+    const move = [m4, m1, m2, m3].filter((m) => b.of(m.id).stocks.length === 3)
+      .flatMap((m) => byPrice(b.of(m.id).stocks).reverse().map((dear) => ({ m, dear }))).find((x) => fits(x.m, x.dear));
+    if (!move) skip(NEEDED[2], l);
+    else {
+      const { m, dear } = move;
+      await act('swap', `${m.name} swaps ${dear} for ${c0} (${l.name})`, 'ok', trade(m, l.id, { action: 'swap', symbol: c0, sell_symbol: dear }));
+      b = await book(l.id);
+      const more = byPrice(b.free)[0], left = Math.round((BUDGET - b.of(m.id).spent) * 100) / 100;
+      if (price(more) > left) skip(NEEDED[2], l);
+      else {
+        played.add(NEEDED[2]);
+        await act('buy a stock too many', `${m.name} tries to buy ${more} at $${price(more)} with every slot taken and $${left} left`, 'refused', trade(m, l.id, { action: 'buy', symbol: more }));
+      }
+    }
   }
 
   // ── Wednesday 8:00 PM ET: closed ────────────────────────────────────────────────────────────
