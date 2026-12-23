@@ -15,6 +15,9 @@ export const RULES: Record<string, string> = {
   J1: 'Every job run ends with an ending status. None is left at `running`.',
   O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
   O1: 'A stock has at most one owner in a league, at every moment.',
+  J5: 'No handler answers with a server error unless a fault was injected for it.',
+  S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
+  ACT: 'Every bot action ends as the scenario expects (a scenario expectation, not a RUBRIC.md rule).',
 };
 export const STAGE1_RULES = ['W1', 'W4', 'J1', 'O7', 'O1'];
 
@@ -162,9 +165,13 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
   const show = (m: Map<string, number>) => [...m].sort().map(([s, q]) => `${s} x${q.toFixed(4)}`).join(', ') || '(nothing)';
   const same = (a: Map<string, number>, b: Map<string, number>) => a.size === b.size && [...a].every(([s, q]) => near(b.get(s) ?? NaN, q, 1e-4));
 
-  const wk = (await w.sqlOwner.query<{ week_start: string }>(
-    `select week_start from matchups where league_id = $1 and week_number = $2 limit 1`, [leagueId, weekNumber])).rows[0];
-  const weekStart = Date.parse(wk.week_start);
+  const wk = (await w.sqlOwner.query<{ week_start: string; week_end: string }>(
+    `select week_start, week_end from matchups where league_id = $1 and week_number = $2 limit 1`, [leagueId, weekNumber])).rows[0];
+  const weekStart = Date.parse(wk.week_start), weekEnd = Date.parse(wk.week_end);
+  // Snapshot rows exist to score a week, so they are compared only for managers with a matchup in it
+  // (in a playoff week the others have none). The ledger is compared for everyone.
+  const playing = new Set((await w.sqlOwner.query<{ u: string }>(
+    `select u::text u from matchups, lateral (values (team1_user_id), (team2_user_id)) t(u) where league_id = $1 and week_number = $2 and u is not null`, [leagueId, weekNumber])).rows.map((x) => x.u));
 
   for (const uid of uids) {
     // (1) the ledger the manager's own client reads (rules in force)
@@ -183,6 +190,7 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
       r.fail({ rule: 'O7', league: leagueId, user: uid, what: "A manager's portfolio ledger does not equal their picks plus buys minus sells.", expected: show(raw), found: show(fromLedger) });
     }
 
+    if (!playing.has(uid)) continue;
     // (2) the week's snapshot rows: what was held entering the week, plus what was bought in it
     const snaps = (await w.sqlOwner.query<{ symbol: string; quantity: string; entered_mid_week: boolean }>(
       `select symbol, quantity, entered_mid_week from week_snapshots where league_id = $1 and user_id = $2 and week_number = $3`, [leagueId, uid, weekNumber])).rows;
@@ -194,7 +202,10 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
       r.fail({ rule: 'O7', league: leagueId, week: weekNumber, user: uid, what: "A manager's week-start snapshot does not equal what they held entering the week.", expected: show(expectStart), found: show(gotStart) });
     }
     const boughtMid = new Map<string, number>();
-    for (const e of ev) if (e.user === uid && e.kind === 'buy' && e.t >= weekStart) boughtMid.set(e.symbol, (boughtMid.get(e.symbol) ?? 0) + e.qty);
+    for (const e of ev) if (e.user === uid && e.kind === 'buy' && e.t >= weekStart && e.t <= weekEnd) boughtMid.set(e.symbol, (boughtMid.get(e.symbol) ?? 0) + e.qty);
+    // a stock bought and sold again inside the week has no row: it is scored from the trade list
+    const atEnd = net(uid, weekEnd + 1);
+    for (const symbol of boughtMid.keys()) if (!atEnd.has(symbol)) boughtMid.delete(symbol);
     const gotMid = new Map(snaps.filter((s) => s.entered_mid_week).map((s) => [s.symbol, num(s.quantity)] as const));
     r.examined('O7');
     if (!same(boughtMid, gotMid)) {
@@ -277,8 +288,8 @@ export async function checkWeekGains(w: World, r: Rubric, leagueId: string, week
  * too high): the wins, losses and ties of the league must add to two per scored matchup.
  */
 export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now: number) {
-  const ms = (await w.sqlOwner.query<{ id: string; week_number: number; team1_gain: string | null; team2_gain: string | null; week_end: string; team2_user_id: string | null }>(
-    `select id, week_number, team1_gain, team2_gain, week_end, team2_user_id from matchups where league_id = $1`, [leagueId])).rows;
+  const ms = (await w.sqlOwner.query<{ id: string; week_number: number; team1_gain: string | null; team2_gain: string | null; week_end: string; team2_user_id: string | null; is_playoff: boolean | null }>(
+    `select id, week_number, team1_gain, team2_gain, week_end, team2_user_id, is_playoff from matchups where league_id = $1`, [leagueId])).rows;
   const audit = (await w.sqlOwner.query<{ matchup_id: string; n: number; rewrites: number }>(
     `select matchup_id, count(*)::int n, count(*) filter (where old_gain1 is not null)::int rewrites from sim_audit_matchup group by matchup_id`)).rows;
   const byId = new Map(audit.map((a) => [a.matchup_id, a]));
@@ -295,7 +306,8 @@ export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now
       r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was scored for one side only.`, expected: 'both sides scored', found: 'team 1 scored, team 2 not' });
       continue;
     }
-    if (m.team2_user_id !== null) scored++;
+    // standings count regular-season results only
+    if (m.team2_user_id !== null && m.is_playoff !== true) scored++;
     if (a && (a.n > 1 || a.rewrites > 0)) {
       r.fail({ rule: 'W1', league: leagueId, week: m.week_number, what: `Week ${m.week_number}'s matchup was written more than once.`, expected: 'one scoring write', found: `${a.n} writes, ${a.rewrites} of them over an earlier score` });
     }
@@ -305,5 +317,36 @@ export async function checkScoredOnce(w: World, r: Rubric, leagueId: string, now
   r.examined('W1');
   if (!near(num(st.games), scored * 2, 1e-9)) {
     r.fail({ rule: 'W1', league: leagueId, what: 'The standings count a different number of results than there are scored matchups.', expected: `${scored * 2} results (two per scored matchup)`, found: `${st.games} results in the standings` });
+  }
+}
+
+// ── J5 ────────────────────────────────────────────────────────────────────────────────────────
+/** J5: a handler run answered with a server error although no fault was injected. */
+export function checkNoServerError(r: Rubric, job: string, fn: string, status: number, at: number, faulted: boolean) {
+  r.examined('J5');
+  if (status >= 500 && !faulted) {
+    r.fail({ rule: 'J5', at, what: `${job === 'app call' ? `A manager's call to ${fn}` : `Job ${job} (${fn})`} answered with a server error and no fault was injected.`, expected: 'a status under 500', found: `HTTP ${status}` });
+  }
+}
+
+// ── S2 ────────────────────────────────────────────────────────────────────────────────────────
+/**
+ * S2: the season's record (league_seasons) has a champion and a runner-up, and they are the winner and
+ * the loser of the final. The final is the matchup of the last playoff round in bracket position 1.
+ */
+export async function checkSeasonEnded(w: World, r: Rubric, leagueId: string) {
+  r.examined('S2');
+  const fail = (what: string, expected: string, found: string) => r.fail({ rule: 'S2', league: leagueId, what, expected, found });
+  const final = (await w.sqlOwner.query<{ team1_user_id: string; team2_user_id: string; winner_user_id: string | null }>(
+    `select team1_user_id, team2_user_id, winner_user_id from matchups where league_id = $1 and is_playoff
+      order by playoff_round_number desc, bracket_position asc limit 1`, [leagueId])).rows[0];
+  if (!final) return fail('The season has no final.', 'a final matchup', 'no playoff matchup');
+  const rec = (await w.sqlOwner.query<{ champion_user_id: string | null; runner_up_user_id: string | null }>(
+    `select champion_user_id::text, runner_up_user_id::text from league_seasons where league_id = $1`, [leagueId])).rows[0];
+  if (!rec?.champion_user_id || !rec.runner_up_user_id) return fail('No champion and runner-up are recorded for the finished season.', 'both recorded', JSON.stringify(rec ?? null));
+  if (!final.winner_user_id) return fail('The final has no winner.', 'a winner', 'none');
+  const loser = final.winner_user_id === final.team1_user_id ? final.team2_user_id : final.team1_user_id;
+  if (rec.champion_user_id !== final.winner_user_id || rec.runner_up_user_id !== loser) {
+    fail("The recorded champion and runner-up are not the final's winner and loser.", `${final.winner_user_id} then ${loser}`, `${rec.champion_user_id} then ${rec.runner_up_user_id}`);
   }
 }

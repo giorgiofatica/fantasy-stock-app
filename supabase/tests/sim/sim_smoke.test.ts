@@ -14,7 +14,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { runSeason } from './run_season.ts';
 import { writeRun } from './report.ts';
-import { checkHoldings, checkJobEnded, checkOneOwner, checkScoredOnce, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
+import { checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkSeasonEnded, checkScoredOnce, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
 import { MANAGERS } from './scenario_one_league.ts';
 import { clock } from './boot.ts';
 
@@ -100,6 +100,22 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
     // O7: a snapshot row for a manager's holding goes missing
     await run('O7', () => w.sqlOwner.exec(`delete from week_snapshots where ctid in (select ctid from week_snapshots where league_id = '${L}' and user_id = '${uids[1]}' limit 1)`),
       (r) => checkHoldings(w, r, L, facts.week, uids));
+    // J5: a handler run that answered 500 with no fault injected (and not one with a fault injected)
+    await run('J5', () => Promise.resolve(), (r) => Promise.resolve(checkNoServerError(r, 'sim', 'probe', 500, clock.now(), false)));
+    {
+      const r = new Rubric();
+      checkNoServerError(r, 'sim', 'probe', 500, clock.now(), true);
+      checkNoServerError(r, 'sim', 'probe', 404, clock.now(), false);
+      assertEquals(r.violations.length, 0, 'J5: an injected fault or a 4xx is not a server error to report');
+    }
+    // S2: a finished season with no record, then with champion and runner-up the wrong way round
+    await run('S2', () => w.sqlOwner.exec(`set session_replication_role = replica;
+      insert into matchups (league_id, week_number, week_start, week_end, team1_user_id, team2_user_id, team1_gain, team2_gain, winner_user_id, is_playoff, playoff_round_number, bracket_position)
+        values ('${L}', 9, '2027-03-01T14:30:00Z', '2027-03-05T21:00:00Z', '${uids[0]}', '${uids[1]}', 2, 1, '${uids[0]}', true, 1, 1);
+      set session_replication_role = origin;`), (r) => checkSeasonEnded(w, r, L), 'No champion');
+    await run('S2', () => w.sqlOwner.exec(`set session_replication_role = replica;
+      insert into league_seasons (league_id, season_number, champion_user_id, runner_up_user_id) values ('${L}', 1, '${uids[1]}', '${uids[0]}') on conflict (league_id, season_number) do update set champion_user_id = excluded.champion_user_id, runner_up_user_id = excluded.runner_up_user_id;
+      set session_replication_role = origin;`), (r) => checkSeasonEnded(w, r, L), 'winner and loser');
   });
 
   // 1. the rules held for the played season (the tampering above ran after the season's own checks)
@@ -114,7 +130,9 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   }
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
-  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
+  assertEquals(season.counts.S2 ?? 0, 0);
 });
 
 Deno.test({ ...OPTS, ignore: !Deno.env.get('SIM_RUN') || !Deno.env.get('SIM_DETERMINISM'), name: 'the same seed gives the same season twice' }, async () => {

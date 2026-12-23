@@ -13,6 +13,8 @@ import { RULES, type Violation } from './rubric_checks.ts';
 export interface SeasonResult {
   seed: number;
   scenario: string;
+  /** Added to the replay command (which scenario). */
+  flags?: string;
   hours: string;
   violations: Violation[];
   counts: Record<string, number>;
@@ -25,6 +27,10 @@ export interface SeasonResult {
   skipped: Record<string, number>;
   seconds: number;
   notes: string[];
+  /** Job name -> times fired. */
+  fired?: Record<string, number>;
+  /** Bot action kind -> how many went through and how many were refused. */
+  actions?: Record<string, { ok: number; refused: number }>;
   /** W4: signed gaps (app minus the separate calculation), one per manager-week. */
   w4Gaps: number[];
   w4CentGaps: number[];
@@ -32,6 +38,9 @@ export interface SeasonResult {
 
 export interface RunInfo { kind: string; code: string; startedAtReal: number; seconds: number; seasons: SeasonResult[]; root: string; replayPrefix: string }
 
+const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
+/** The 44 rule ids of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
+export const RUBRIC_IDS = [...ids('D', 6), ...ids('O', 8), ...ids('C', 7), ...ids('W', 9), ...ids('S', 5), ...ids('J', 5), ...ids('P', 4)];
 const pad = (n: number, w = 4) => String(n).padStart(w, '0');
 const row = (...c: (string | number)[]) => `| ${c.join(' | ')} |`;
 
@@ -44,7 +53,7 @@ export function failurePage(run: RunInfo, s: SeasonResult, v: Violation): string
     `**The rule expected:** ${v.expected}`, `**What was found:** ${v.found}`, '',
     '## The steps just before it', '',
     ...(v.before ?? s.steps.slice(-12)).map((l) => `- ${l}`), '',
-    '## Replay', '', '```', `${run.replayPrefix} --seed ${s.seed}`, '```', '',
+    '## Replay', '', '```', `${run.replayPrefix} --seed ${s.seed}${s.flags ?? ''}`, '```', '',
     `Logs: logs/season-${pad(s.seed)}.txt and logs/season-${pad(s.seed)}.jsonl`,
   ].join('\n');
 }
@@ -69,7 +78,7 @@ export function reportMd(run: RunInfo): string {
         out.push(`${i++}. ${v.what} (rule ${v.rule})`,
           `   Season ${pad(s.seed)} (${s.scenario}), ${s.hours} hours.${v.week ? ` Week ${v.week}.` : ''}`,
           `   Expected: ${v.expected}. Found: ${v.found}.`,
-          `   Replay: ${run.replayPrefix} --seed ${s.seed}`,
+          `   Replay: ${run.replayPrefix} --seed ${s.seed}${s.flags ?? ''}`,
           `   More: failures/${pad(s.seed)}-${v.rule}.md`, '');
       }
     }
@@ -100,8 +109,27 @@ export function reportMd(run: RunInfo): string {
     row('Job runs in the season', Math.max(0, ...all.map((s) => s.load.jobRuns)), 'none set yet'));
   const notFired = [...new Set(all.flatMap((s) => s.notFired))].sort();
   const skipped = [...new Set(all.flatMap((s) => Object.keys(s.skipped)))].sort();
+  const fired = new Map<string, number>(), acts = new Map<string, { ok: number; refused: number }>();
+  for (const s of all) {
+    for (const [k, n] of Object.entries(s.fired ?? {})) fired.set(k, (fired.get(k) ?? 0) + n);
+    for (const [k, n] of Object.entries(s.actions ?? {})) {
+      const e = acts.get(k) ?? { ok: 0, refused: 0 };
+      acts.set(k, { ok: e.ok + n.ok, refused: e.refused + n.refused });
+    }
+  }
+  if (acts.size) {
+    out.push('', '## What the managers did', '', row('Action', 'Went through', 'Refused'), row('---', '---', '---'));
+    for (const [k, e] of [...acts].sort()) out.push(row(k, e.ok, e.refused));
+  }
+  if (fired.size) {
+    out.push('', '## Jobs fired', '', row('Job', 'Times'), row('---', '---'));
+    for (const [k, n] of [...fired].sort()) out.push(row(k, n.toLocaleString('en-US')));
+  }
+  // every rule of RUBRIC.md that was looked at zero times is named: never shown as passed
+  const checked = new Set(all.flatMap((s) => Object.entries(s.counts).filter(([, n]) => n > 0).map(([k]) => k)));
+  const missing = RUBRIC_IDS.filter((id) => !checked.has(id));
   out.push('', '## Not covered by this run', '',
-    `- Rules of RUBRIC.md not checked yet: all except ${[...new Set(rules)].join(', ')} (stage 1).`,
+    `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
     notFired.length ? `- Scheduled jobs this run did not fire (or stopped firing once the draft was over): ${notFired.join(', ')}.` : '',
     skipped.length ? `- Jobs that posted to a function this run does not simulate: ${skipped.join(', ')}.` : '');
   return out.filter((l) => l !== undefined).join('\n') + '\n';
