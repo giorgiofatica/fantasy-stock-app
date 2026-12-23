@@ -40,8 +40,9 @@ import { useLeagueContext } from '@/lib/LeagueContext';
 import { matchupWeekLine } from '@/lib/game/weekLine';
 import { useMatchup, type MatchupDerived } from '@/lib/game/useMatchup';
 import { dashedSymbols, withStartWaiting } from '@/lib/game/buildMatchupViewModel';
-import { heldAtOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, weekOpenOf } from '@/lib/game/weekStartWaiting';
-import { useLedgerSeesOpen } from '@/lib/money/usePortfolioLedger';
+import { heldAtOpen, openRowsOfActivity, openRowsOfMyLedger, startWaiting, waitingToPrice, weekOpenOf } from '@/lib/game/weekStartWaiting';
+import { useWaitingPrices, type WaitingPrices } from '@/lib/game/useWaitingPrices';
+import { useLedgerOpen } from '@/lib/money/usePortfolioLedger';
 import { homeQuoteSymbols } from '@/lib/home/buildHomeViewModel';
 import { fixtureRosters } from '@/lib/home/homeFixtureData';
 import { HOME_FIXTURE } from '@/lib/home/devFixture';
@@ -143,7 +144,12 @@ function MatchupScreen() {
     [fv, m.raw],
   );
   const oppId = fv?.live.opp?.userId ?? null;
-  const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen);
+  // Whether the open has passed, on the server's clock (Home's fetch): before it nothing can be waiting for it.
+  const openPassed = !!(weekOpen && m.raw && m.raw.now.getTime() >= Date.parse(weekOpen));
+  // `pending`: the cached ledger predates the open and is being re-read for it. Until it lands the opponent's waiting stocks are
+  // not known, so the roster keeps its loading placeholder (never a false "Empty" slot or a missing row); a failed re-read is the
+  // roster's failed read ("Couldn't load this matchup", Try again).
+  const { sees: ledgerSeesOpen, pending: oppOpenPending } = useLedgerOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen, openPassed);
   const homeData = m.raw?.data ?? null;
   const quote = m.raw?.quote ?? null;
   const liveKind = fv?.view.kind === 'scoreboard' || fv?.view.kind === 'bye';
@@ -161,6 +167,13 @@ function MatchupScreen() {
     const noLivePrice = (s: string) => asked.has(s) && quote(s) == null;
     return { ...fv, live: withStartWaiting(fv.live, { me, opp }, noLivePrice) };
   }, [fv, ledgers, homeData, quote, liveKind, weekOpen, oppId, roster.ledger, ledgerSeesOpen]);
+  // The opponent's waiting stocks are in none of Home's reads, so they have no price and their card could not open (a dead tap,
+  // while your own waiting row opens its card): read once here (waitingToPrice, useWaitingPrices). Never for the "–" or the total.
+  const toPrice = useMemo(
+    () => (derived?.live.opp && homeData && quote ? waitingToPrice(derived.live.opp.waiting, new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase())), quote) : []),
+    [derived, homeData, quote],
+  );
+  const waitingPrices = useWaitingPrices(toPrice);
   // The order may change only when you arrive or pull to refresh, never under a poll while
   // you're looking (Design Lead, 2026-10-12, on Giorgio's "AFTER TRADING ENDS"): a newly
   // settled close is admitted only if it settled before this moment (orderAsOf).
@@ -214,7 +227,7 @@ function MatchupScreen() {
         ) : (
           // S-4: keyed by league, so a league switch mounts a fresh scoreboard and roster
           // instead of rolling league A's into league B's (Home's H5, HomeLeagueTransition).
-          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} />
+          <MatchupBody key={activeLeagueId ?? 'none'} status={m.status} derived={derived} phase={m.phase} onRefresh={m.refresh} raw={m.raw} reveal={reveal} finalLines={finalLines} roster={roster} orderAsOf={orderAsOf} ledgers={ledgers} outcome={outcome} onCardBusy={onCardBusy} oppOpenPending={liveKind && oppOpenPending} waitingPrices={waitingPrices} />
         )}
       </BarsRefresh>
       {walkthrough.popup}
@@ -280,9 +293,13 @@ interface BodyProps {
   outcome?: RecordedOutcome;
   /** The roster's player card is up (the walkthrough waits for it). */
   onCardBusy: (busy: boolean) => void;
+  /** The league ledger predates the week's open and is being re-read for it (useLedgerOpen): the roster keeps its placeholder. */
+  oppOpenPending: boolean;
+  /** The opponent's waiting stocks' prices (useWaitingPrices): their cards open like yours. */
+  waitingPrices: WaitingPrices;
 }
 
-function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLines, roster, orderAsOf, ledgers, outcome, onCardBusy }: BodyProps) {
+function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLines, roster, orderAsOf, ledgers, outcome, onCardBusy, oppOpenPending, waitingPrices }: BodyProps) {
   const { user } = useAuth();
   const router = useRouter();
   // The scoreboard's avatar + name open that manager's team (the opponent's, read-only) or,
@@ -467,6 +484,8 @@ function MatchupBody({ status, derived, phase, onRefresh, raw, reveal, finalLine
           seamResumesAt={phase?.kind === 'live_closed' ? phase.resumesAt : null}
           seamMarketOpen={view.kind === 'scoreboard' && !view.closed}
           onCardBusy={onCardBusy}
+          oppPending={oppOpenPending}
+          waitingPrices={waitingPrices}
         />
       ) : null}
     </View>

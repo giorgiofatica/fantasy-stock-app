@@ -415,7 +415,7 @@ Deno.test('Matchup tab: the waiting stocks are folded into the LIVE views only, 
   assert(src.includes('const asked = new Set(homeQuoteSymbols(homeData).map((s) => s.toUpperCase()));'));
   assert(src.includes('const noLivePrice = (s: string) => asked.has(s) && quote(s) == null;'));
   assert(src.includes('return { ...fv, live: withStartWaiting(fv.live, { me, opp }, noLivePrice) };'));
-  assert(src.includes('const ledgerSeesOpen = useLedgerSeesOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen);'));
+  assert(src.includes('const { sees: ledgerSeesOpen, pending: oppOpenPending } = useLedgerOpen(SEAM_ON ? null : activeLeagueId, roster.ledgerReadAt, weekOpen, openPassed);'));
   const block = src.slice(src.indexOf('const weekOpen'), src.indexOf('// The order may change'));
   assertEquals(block.match(/fv\.weekStart/g)?.length, 1, 'the stored instant is read once, only through weekOpenOf');
   assert(!block.includes(', weekStart)'), 'heldAtOpen / useLedgerSeesOpen never read the stored instant');
