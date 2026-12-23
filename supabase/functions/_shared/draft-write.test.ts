@@ -494,7 +494,19 @@ Deno.test('livePrice port: a network error or timeout is price null (an outage),
   const real = globalThis.fetch;
   globalThis.fetch = (() => Promise.reject(new DOMException('timed out', 'TimeoutError'))) as typeof fetch;
   try {
-    assertEquals(await screenPorts().livePrice('A'), { price: null, source: null });
+    assertEquals(await screenPorts().livePrice('A'), { price: null, source: null, down: true });
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
+Deno.test('livePrice port: a refused request is the feed being down; a refused symbol, or one with no data, is not', async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const [status, down] of [[503, true], [429, true], [401, true], [400, false], [404, false], [200, false]] as const) {
+      globalThis.fetch = (() => Promise.resolve(new Response('{}', { status }))) as typeof fetch;
+      assertEquals(await screenPorts().livePrice('A'), { price: null, source: null, down }, String(status));
+    }
   } finally {
     globalThis.fetch = real;
   }

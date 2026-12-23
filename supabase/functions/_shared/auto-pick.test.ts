@@ -49,6 +49,7 @@ import {
   planQueueCandidates,
   QUEUE_MAX_ATTEMPTS,
   type SlotSpec,
+  vendorFailed,
 } from './auto-pick.ts';
 import { type GatedPick, gatePick, type PickFeasibility } from './pick-gate.ts';
 import {
@@ -146,15 +147,20 @@ class FakeMarket implements AutoPickPorts {
   screenPrices = (symbols: string[], _maxRequests: number) => {
     this.screenCalls.push(symbols);
     const prices = new Map<string, number>();
-    if (!this.screenDown) {
+    if (!this.screenDown && !this.vendorDown) {
       for (const x of symbols) {
         const live = this.stocks.find((s) => s.symbol === x)?.live;
         if (live != null) prices.set(x, live);
       }
     }
     this.onScreen?.();
-    return Promise.resolve({ prices, requests: 1, unavailable: this.screenDown || undefined });
+    return Promise.resolve({ prices, requests: 1, unavailable: this.screenDown || this.vendorDown || undefined });
   };
+  /** The whole price feed is down: every request of any kind fails. */
+  vendorDown = false;
+  /** Stocks whose NEXT fill request fails (one blip), and stocks whose every fill request fails. */
+  blips = new Set<string>();
+  refused = new Set<string>();
   /** Test hooks: run on every screen / fill call (e.g. to move a fake clock). */
   onScreen?: () => void;
   onFill?: () => void;
@@ -162,6 +168,7 @@ class FakeMarket implements AutoPickPorts {
     this.priceCalls.push(symbol);
     this.onFill?.();
     const s = this.stocks.find((x) => x.symbol === symbol);
+    if (this.vendorDown || this.blips.delete(symbol) || this.refused.has(symbol)) return Promise.resolve({ price: null, source: null, down: true });
     // A trade price: the write-back accepts only trade/bar sources (review M2).
     return Promise.resolve({ price: s?.live ?? null, source: 'trade.p' });
   };
@@ -948,6 +955,62 @@ Deno.test('OUTAGE: recovery — after the cooldown a dead symbol that prices aga
   assert(r.kind === 'pick', JSON.stringify(r));
   assertEquals(r.gated.symbol, 'BACK');
   assertEquals(m.failures.has('BACK'), false);
+});
+
+// The whole feed down is not 20 dead stocks (simulator rule D7, 2026-12-23): it cools nothing, so the
+// largest stock that fits, or the manager's own queue, is still what they get once prices are back.
+const bigMarket = (queue: string[] = []) =>
+  new FakeMarket(Array.from({ length: 30 }, (_, i) => stock(`S${String(i).padStart(2, '0')}`, 50, { marketCap: 1000 - i })), [slot('s1', 10, 100)], queue);
+
+Deno.test('OUTAGE: the whole feed down -> outage after one stock, nothing cooled; the largest is taken once it is back', async () => {
+  const m = bigMarket();
+  const st = stateWith({}, fillerPicks([]));
+  m.vendorDown = true;
+  const down = await chooseAutoPick(st, m, 7);
+  assertEquals(down.kind === 'retry_later' && down.outage, true, JSON.stringify(down)); // an outage, not a search bound
+  assertEquals([m.priceCalls.length, m.failures.size], [1, 0]);
+  m.vendorDown = false;
+  const r = await chooseAutoPick(st, m, 7);
+  assert(r.kind === 'pick', JSON.stringify(r));
+  assertEquals(r.gated.symbol, 'S00');
+});
+
+Deno.test('OUTAGE: the whole feed down with a queue -> the queued stock is still taken once it is back', async () => {
+  const m = bigMarket(['S25']);
+  const st = stateWith({}, fillerPicks([]));
+  m.vendorDown = true;
+  const down = await chooseAutoPick(st, m, 7);
+  assertEquals(down.kind === 'retry_later' && down.outage, true, JSON.stringify(down));
+  assertEquals(m.failures.size, 0);
+  m.vendorDown = false;
+  const r = await chooseAutoPick(st, m, 7);
+  assert(r.kind === 'pick', JSON.stringify(r));
+  assertEquals([r.gated.symbol, r.source], ['S25', 'auto_queue']);
+});
+
+Deno.test('OUTAGE: one failed request while the feed is up -> asked once more, and that stock is taken', async () => {
+  const m = bigMarket();
+  m.blips.add('S00');
+  const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
+  assert(r.kind === 'pick', JSON.stringify(r));
+  assertEquals([r.gated.symbol, m.failures.size], ['S00', 0]);
+});
+
+Deno.test('OUTAGE: stocks that keep failing while the feed is up are cooled, and the walk gets past them', async () => {
+  const m = bigMarket();
+  for (let i = 0; i < 25; i++) m.refused.add(`S${String(i).padStart(2, '0')}`); // more than one call can try
+  const st = stateWith({}, fillerPicks([]));
+  assertEquals((await chooseAutoPick(st, m, 7)).kind, 'retry_later');
+  assertEquals(m.failures.size, LIVE_MAX_ATTEMPTS);
+  const r = await chooseAutoPick(st, m, 7);
+  assert(r.kind === 'pick', JSON.stringify(r));
+  assertEquals(r.gated.symbol, 'S25');
+});
+
+Deno.test('vendorFailed: a refused symbol is not an outage; everything else that fails is', () => {
+  for (const status of [0, 401, 403, 429, 500, 503]) assertEquals(vendorFailed({ status }), true, String(status));
+  for (const status of [400, 404, 422]) assertEquals(vendorFailed({ status }), false, String(status));
+  assertEquals([vendorFailed(null), vendorFailed(undefined)], [false, false]);
 });
 
 Deno.test('OUTAGE escalation: waits under the threshold, escalates once, then done', () => {

@@ -71,6 +71,7 @@ import {
   PRICE_COOLDOWN_MS,
   type PickSource,
   stallCooldownVerdict,
+  vendorFailed,
 } from './auto-pick.ts';
 import {
   checkStoredOrder,
@@ -950,13 +951,13 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
         fill = await fetchFillPrice(symbol, deps.alpacaKey, deps.alpacaSecret);
       } catch (e) {
         console.error('auto-pick: no_price (request failed)', leagueId, symbol, String(e));
-        return { price: null, source: null };
+        return { price: null, source: null, down: true };
       }
       if (fill.price == null) {
         // Vendor detail is logged, never returned (it would leak app-key state).
         console.error('auto-pick: no_price', leagueId, symbol, JSON.stringify(fill.error));
       }
-      return { price: fill.price, source: fill.source || null };
+      return { price: fill.price, source: fill.source || null, down: fill.price == null && vendorFailed(fill.error) };
     },
   };
 }
