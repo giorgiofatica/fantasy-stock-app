@@ -11,7 +11,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
-import type { Ledger, LedgerRow } from './trading_checks.ts';
+import { type Ledger, type LedgerRow, rosterCap, slotTakes } from './trading_checks.ts';
 
 export interface Claim {
   id: string; user: string; symbol: string; sell: string | null; runDate: string; status: string; reason: string | null;
@@ -182,7 +182,7 @@ export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, p
     const brings = drop ? cents(drop.qty * sp) / 100 : 0;
     const freed = st.sales.get(u) ?? [];
     let qty = 1, slot: string | null = null;
-    if (left.size >= L.rounds) { end('failed', 'no slot is free'); continue; }
+    if (left.size >= rosterCap(L)) { end('failed', 'no slot is free'); continue; }
     if (L.mode === 'fixed_notional') {
       const cash = c.sell ? brings : freed[0]?.total;
       if (cash === undefined) { end('failed', 'no sale pays for it'); continue; }
@@ -191,7 +191,7 @@ export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, p
       end('failed', `it costs ${usd(p)}, over their budget`); continue;
     }
     if (L.slots.length) {
-      const free = L.slots.find((s) => (s.min == null || p >= s.min) && (s.max == null || p <= s.max) && [...left.values()].filter((h) => h.slot === s.id).length < s.count);
+      const free = L.slots.find((s) => slotTakes(s, p) && [...left.values()].filter((h) => h.slot === s.id).length < s.count);
       if (!free) { end('failed', `no free slot takes a stock at ${usd(p)}`); continue; }
       slot = free.id;
     }

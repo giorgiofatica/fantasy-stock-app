@@ -8,6 +8,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
+import { SKIP_SYMBOL } from '../../functions/_shared/draft-validation.ts';
 
 export interface Slot { id: string; count: number; min: number | null; max: number | null }
 export interface LedgerRow {
@@ -34,6 +35,11 @@ export interface TradeCall { at: number; user?: string; action: string; symbol: 
 /** What the checks ask of the price world. */
 export interface Tape { priceAt(symbol: string, ms: number): number; hasPrice(symbol: string, ms: number): boolean; marketOpen(ms: number): boolean }
 
+/** Does a slot take a stock at this price? Both ends of its range are in it (the server's slotAccepts). */
+export const slotTakes = (s: Pick<Slot, 'min' | 'max'>, price: number) => (s.min == null || price >= s.min) && (s.max == null || price <= s.max);
+/** The most stocks a roster may hold: the league's rounds, and in a league with slots no more than its slots add up to. */
+export const rosterCap = (L: Pick<Ledger, 'rounds' | 'slots'>) => (L.slots.length ? Math.min(L.rounds, L.slots.reduce((n, s) => n + s.count, 0)) : L.rounds);
+
 const num = (v: unknown) => Number(v);
 const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
@@ -58,7 +64,8 @@ export async function readLedger(w: World, leagueId: string): Promise<Ledger> {
     leagueId, mode: lg.stake_mode, rounds: num(lg.num_rounds), budget: lg.budget_amount == null ? null : num(lg.budget_amount),
     slots: slots.map((s) => ({ id: s.id, count: num(s.slot_count), min: s.price_min == null ? null : num(s.price_min), max: s.price_max == null ? null : num(s.price_max) })),
     rows: [
-      ...d.map((x): LedgerRow => ({ id: x.id, t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), slot: x.slot_id })),
+      // a forfeited draft turn is stored as a pick of SKIP, quantity 0: nobody holds it
+      ...d.filter((x) => x.symbol.toUpperCase() !== SKIP_SYMBOL).map((x): LedgerRow => ({ id: x.id, t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: 'pick', qty: num(x.quantity), price: num(x.entry_price), slot: x.slot_id })),
       ...t.map((x): LedgerRow => ({
         id: x.id, t: Date.parse(x.t), user: x.user_id, symbol: x.symbol, kind: x.action === 'sell' ? 'sell' : 'buy', qty: num(x.quantity), price: num(x.price),
         total: num(x.total_value), slot: x.slot_id, fundedBy: x.funded_by_trade_id, claim: x.claim as unknown as boolean,
@@ -88,6 +95,7 @@ export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tap
   const sales = new Map<string, LedgerRow>();
   const used = new Set<string>();
   const slots = new Map(L.slots.map((s) => [s.id, s]));
+  const cap = rosterCap(L);
 
   for (const e of L.rows) {
     const mine = held.get(e.user) ?? new Map<string, { qty: number; slot: string | null }>();
@@ -146,7 +154,7 @@ export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tap
         const s = e.slot ? slots.get(e.slot) : undefined;
         if (!s) fail('O3', `The buy of ${e.symbol} names no slot of the league.`, "one of the league's slots", String(e.slot ?? 'none'));
         else {
-          if ((s.min != null && e.price < s.min) || (s.max != null && e.price > s.max)) {
+          if (!slotTakes(s, e.price)) {
             fail('O3', `The buy of ${e.symbol} does not fit its slot's prices.`, `${s.min == null ? 'any price' : usd(s.min)} to ${s.max == null ? 'any price' : usd(s.max)}`, usd(e.price));
           }
           const inIt = [...mine].filter(([, h]) => h.slot === s.id).map(([sym]) => sym);
@@ -157,7 +165,7 @@ export function checkTrading(r: Rubric, L: Ledger, calls: TradeCall[], tape: Tap
     mine.set(e.symbol, { qty: (mine.get(e.symbol)?.qty ?? 0) + e.qty, slot: e.slot });
     // O8: counted after every stock that comes in
     r.examined('O8');
-    if (mine.size > L.rounds) fail('O8', "A manager held more stocks than the league's slots.", `at most ${L.rounds}`, `${mine.size}: ${[...mine.keys()].join(', ')}`);
+    if (mine.size > cap) fail('O8', "A manager held more stocks than the league's slots.", `at most ${cap}`, `${mine.size}: ${[...mine.keys()].join(', ')}`);
   }
 
   // What the managers asked for and were refused (or should have been)

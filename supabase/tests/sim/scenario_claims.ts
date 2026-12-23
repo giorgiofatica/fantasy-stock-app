@@ -12,7 +12,8 @@
 import { clock } from './boot.ts';
 import type { World } from './world.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
-import { bookOf, BUDGET, openLeagues, tierOf, TRADERS, type OpenLeague } from './scenario_trading.ts';
+import { bookOf, BUDGET, openLeagues, TRADERS, type OpenLeague } from './scenario_trading.ts';
+import { readLedger, slotTakes } from './trading_checks.ts';
 import type { Blind } from './claim_checks.ts';
 
 export interface ClaimFacts {
@@ -91,11 +92,11 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   /** Would the league let `uid` have `s` by dropping `drop`, on what they hold tonight? */
   const allows = async (l: OpenLeague, P: (s: string) => number) => {
     const b = await bookOf(w, l.id);
-    const slots = (await w.sqlOwner.query<{ id: string }>(`select id from league_draft_slots where league_id = $1 order by slot_index`, [l.id])).rows.map((x) => x.id);
+    const { slots } = await readLedger(w, l.id);
     const ok = (uid: string, drop: string, s: string) => {
       const x = b.of(uid);
       if (l.mode === 'budget_cap') return cents(x.spent - P(drop) + P(s)) <= BUDGET;
-      if (l.mode === 'price_tiers') return tierOf(P(s)) === slots.indexOf(x.slotOf.get(drop)!) && ![80, 140].includes(P(s));
+      if (l.mode === 'price_tiers') return slotTakes(slots.find((y) => y.id === x.slotOf.get(drop))!, P(s));
       return true;
     };
     return { ok, free: b.free, of: b.of };
@@ -208,8 +209,8 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   for (const l of leagues) {
     const { uid, symbol } = sold.get(l.id)!;
     const P = at('2027-01-07'), b = await bookOf(w, l.id);
-    const tier = (await w.sqlOwner.query<{ id: string }>(`select id from league_draft_slots where league_id = $1 order by slot_index`, [l.id])).rows.findIndex((x) => x.id === b.of(uid).slotOf.get(symbol));
-    const buy = b.free.find((s) => (l.mode === 'budget_cap' ? cents(b.of(uid).spent + P(s)) <= BUDGET - 5 : l.mode === 'price_tiers' ? tierOf(P(s)) === tier && Math.abs(P(s) - 80) > 3 && Math.abs(P(s) - 140) > 3 : true));
+    const freed = (await readLedger(w, l.id)).slots.find((x) => x.id === b.of(uid).slotOf.get(symbol));
+    const buy = b.free.find((s) => (l.mode === 'budget_cap' ? cents(b.of(uid).spent + P(s)) <= BUDGET - 5 : l.mode === 'price_tiers' ? slotTakes(freed!, P(s)) : true));
     if (!buy) throw new Error(`scenario: nothing for ${name(uid)} to claim with a free slot (${l.name})`);
     await claim(l, uid, buy, null);
     if (l.mode === 'price_tiers') continue; // this league's prices are all there at the open
