@@ -1,0 +1,21 @@
+/** index.md's one line format, exactly as local/test-reports/.tools/rebuild_index.py writes it. */
+import { assertEquals } from 'jsr:@std/assert';
+import { indexLine, RUBRIC_IDS, type RunInfo, type SeasonResult } from './report.ts';
+
+// S2 is there with nothing examined: a rule counts as checked only once something was
+const season = (scenario: string, broke = false) => ({
+  seed: 1, scenario, counts: { W1: 1, W4: 2, S2: 0, ACT: 9, GATE: 3 }, violations: broke ? [{ rule: 'W1', what: 'x', expected: 'x', found: 'x' }] : [],
+} as unknown as SeasonResult);
+const run = (kind: string, seasons: SeasonResult[]): RunInfo => ({ kind, code: 'main @ abc1234', startedAtReal: Date.parse('2026-12-23T03:57:12Z'), seconds: 1, seasons, root: '', replayPrefix: '' });
+const WEEK = 'one league, one scored week', WHOLE = 'a whole season to a champion';
+
+const N = RUBRIC_IDS.length;
+
+Deno.test('index.md: one line per run, in one format', () => {
+  assertEquals(indexLine(run('verify', [season(WHOLE), season(WHOLE, true)]), '2026-12-23-0357-verify'),
+    `- 2026-12-22 7:57 PM PT · Simulator: full season · FAILED (1 of 2 seasons broke a rule) · 2 seasons, 2 of ${N} rules · on this Mac, on request (main @ abc1234) · 2026-12-23-0357-verify/report.md`);
+  assertEquals(indexLine(run('smoke', [season(WEEK)]), 'f'),
+    `- 2026-12-22 7:57 PM PT · Simulator: one week · passed · 1 season, 2 of ${N} rules · on this Mac (main @ abc1234) · f/report.md`);
+  assertEquals(indexLine(run('nightly', [season(WHOLE)]), 'f', '51123218774'),
+    `- 2026-12-22 7:57 PM PT · Simulator: nightly · passed · 1 season, 2 of ${N} rules · on GitHub, main @ abc1234, run 51123218774 · f/report.md`);
+});

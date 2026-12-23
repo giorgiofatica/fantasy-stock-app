@@ -12,6 +12,7 @@ import { assertEquals } from 'jsr:@std/assert';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { clock } from './boot.ts';
 import { Scheduler } from './scheduler.ts';
+import { checkSqlJobs, Rubric } from './rubric_checks.ts';
 
 const OPTS = { sanitizeResources: false, sanitizeOps: false };
 
@@ -77,5 +78,9 @@ Deno.test({ ...OPTS, name: 'a retry job created at run time is read from cron.jo
   assertEquals(delivered[0].headers['X-Retry-Attempt'], '2', 'with the headers its command built');
   const bad = s.runs.filter((r) => r.job === 'broken');
   assertEquals(bad.length > 0 && bad.every((r) => r.note?.startsWith('FAILED')), true, 'the broken job is recorded as failed');
+  // and the checker reports it: a job that fails on every firing never passes unseen
+  const r = new Rubric();
+  checkSqlJobs(r, s.runs);
+  assertEquals(r.violations.map((v) => [v.rule, v.what]), [['J6', 'The scheduled job broken failed with a database error.']]);
   await db.close();
 });

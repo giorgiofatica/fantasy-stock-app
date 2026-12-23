@@ -60,17 +60,28 @@ export const intervalMs = (schedule: string): number | null => {
 
 export const SIMULATED = new Set([
   'snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'draft-autopick-sweep', 'draft-order-notify',
+  'claims-run', 'heal-account-deletions',
 ]);
 export const SWEEP = 'draft_autopick_sweep';
+/**
+ * The three every-minute claim jobs. Same rule as the 2-second sweep, for the same reason (a week of
+ * them is 30,000 runs): on their real minute while a claim is waiting and the market is open or about
+ * to open (hooks.claimsBusy), and once at each other step of the simulator otherwise, so a claims job
+ * that does something with nothing to do still shows. The jump to the next such window is
+ * hooks.claimsOpensAt.
+ */
+export const CLAIM_JOBS = new Set(['claims_run', 'claims_run_check', 'claims_move_unrun']);
 
-export interface JobRun { at: number; job: string; kind: 'sql' | 'handler' | 'skipped'; fn?: string; status?: number; note?: string }
+export interface JobRun { at: number; job: string; kind: 'sql' | 'handler' | 'skipped'; fn?: string; status?: number; note?: string; /** An injected fault broke a request this run made. */ faulted?: boolean }
 export interface SchedulerHooks {
   /** Deliver one outbox post (url, headers, body) to the gateway. */
-  deliver: (url: string, headers: Record<string, string>, body: unknown) => Promise<{ status: number; body: unknown }>;
+  deliver: (url: string, headers: Record<string, string>, body: unknown) => Promise<{ status: number; body: unknown; faulted?: boolean }>;
   /** True while any draft is open (in_progress), so the 2-second sweep runs on its real cadence. */
   draftOpen: () => Promise<boolean>;
   /** The instant the next draft window opens (ms), or null when none is pending. */
   draftOpensAt: () => Promise<number | null>;
+  claimsBusy?: () => Promise<boolean>;
+  claimsOpensAt?: () => Promise<number | null>;
   onRun?: (r: JobRun) => void;
   /** Awaited after each job run (its handler answered, its background work finished). */
   after?: (r: JobRun) => Promise<void>;
@@ -117,7 +128,7 @@ export class Scheduler {
         continue;
       }
       const res = await this.hooks.deliver(p.url, p.headers ?? {}, p.body);
-      this.record({ at, job: job.jobname, kind: 'handler', fn, status: res.status });
+      this.record({ at, job: job.jobname, kind: 'handler', fn, status: res.status, faulted: res.faulted });
     }
     for (const r of this.pending.splice(0)) await this.hooks.after?.(r);
   }
@@ -131,21 +142,24 @@ export class Scheduler {
       const now = this.clock.now();
       const jobs = await this.jobs();
       const open = await this.hooks.draftOpen();
+      const busy = (await this.hooks.claimsBusy?.()) ?? false;
       // The next instant any job fires.
       let next = Infinity;
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
         if (iv !== null) { if (open) next = Math.min(next, now + iv); continue; }
+        if (CLAIM_JOBS.has(j.jobname) && !busy) continue;
         next = Math.min(next, nextFiring(j.schedule, now));
       }
       if (!open) { const t = await this.hooks.draftOpensAt(); if (t !== null && t > now) next = Math.min(next, t); }
+      if (!busy && this.hooks.claimsOpensAt) { const t = await this.hooks.claimsOpensAt(); if (t !== null && t > now) next = Math.min(next, t); }
       if (next > endMs) { this.clock.set(endMs); return fired; }
       this.clock.set(next);
       for (const j of jobs) {
         const iv = intervalMs(j.schedule);
         // The interval job: every step it takes part in (a step is 2 s while a draft is open, else the
         // next other job's firing), so outside drafts it fires once per other step.
-        const due = iv !== null ? true : nextFiring(j.schedule, next - 1) === next;
+        const due = iv !== null || (CLAIM_JOBS.has(j.jobname) && !busy) ? true : nextFiring(j.schedule, next - 1) === next;
         if (!due) continue;
         await this.runJob(j);
         fired++;

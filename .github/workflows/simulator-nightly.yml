@@ -36,9 +36,9 @@ jobs:
         with:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
-      # Five seeds today (one league, one scored week each); later stages add scenarios and seeds.
+      # Four whole seasons (six managers, five weeks and playoffs, every bot action), side by side.
       - name: Play the seasons and write the report
-        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git supabase/tests/sim/run.ts --seeds 1,2,3,4,5 --kind nightly
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --kind nightly
       - name: Report on this run's page
         if: always()
         run: |

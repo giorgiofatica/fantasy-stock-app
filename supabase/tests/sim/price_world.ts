@@ -48,6 +48,14 @@ export interface Fault { kind: FaultKind; from: number; to: number; symbols?: st
 export class PriceWorld {
   readonly requests: Array<{ at: number; url: string }> = [];
   readonly faults: Fault[] = [];
+  /** Every request an injected fault broke, and the stocks it asked for (none: it was about no stock, such as the clock). */
+  readonly broken: Array<{ at: number; symbols: string[] }> = [];
+  /** How many requests a fault has broken so far (a caller compares it before and after its own call). */
+  get faultHits(): number { return this.broken.length; }
+  /** Did a fault break a request in [from, to] that this stock's price could have come from? */
+  readBroken(sym: string, from: number, to: number): boolean {
+    return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
+  }
   /** The clock the supplier answers by (the sim clock). */
   constructor(readonly seed: number, private now: () => number) {}
 
@@ -103,6 +111,11 @@ export class PriceWorld {
     const now = this.now();
     this.requests.push({ at: now, url: url.href });
     const fault = this.faultFor(url);
+    if (fault) {
+      const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
+      const asked = url.searchParams.get('symbols')?.split(',') ?? (one ? [decodeURIComponent(one)] : []);
+      this.broken.push({ at: now, symbols: asked.map((s) => s.trim().toUpperCase()).filter(Boolean) });
+    }
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
     if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });
     const ok = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: JSON_H });

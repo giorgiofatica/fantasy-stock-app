@@ -116,12 +116,26 @@ function orderOf(url: URL): string {
   }).join(', ');
 }
 
+/**
+ * The one request that asks for something the database no longer has ON PURPOSE: push.ts looks for a
+ * token in the column 20261017000000 dropped, and treats "no such column" as "no token" (its own
+ * comment says so). One exact request, never a kind of error: anything else is a gap.
+ */
+const KNOWN_MISSING = (method: string, url: URL, code: string) =>
+  method === 'GET' && url.pathname === '/rest/v1/user_profiles' && url.searchParams.get('select') === 'expo_push_token' && code === '42703';
+
 export class Rest {
   calls: string[] = [];
+  /**
+   * Requests this stand-in could not answer as production would: a shape it does not know, an address
+   * it does not serve, or a column, table or function the database does not have. The caller only sees a
+   * refusal and may carry on, so each is kept here and fails the run (rubric_checks.ts, checkGateway).
+   */
+  gaps: string[] = [];
   /** A table whose PATCH fails (a resolved PostgREST error, as a real write failure would be). */
   failPatchOn: string | null = null;
   private chain: Promise<unknown> = Promise.resolve();
-  constructor(private db: PGlite) {}
+  constructor(readonly db: PGlite) {}
 
   /** Run `fn` after every queued request and before any later one (direct SQL as the table owner). */
   exclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -144,7 +158,12 @@ export class Rest {
       try {
         return await this.dispatch(method, url, headers, body);
       } catch (e) {
-        const code = String((e as { code?: string }).code ?? 'XX000');
+        const own = (e as { code?: string }).code; // none: this file threw it, the database did not
+        const code = String(own ?? 'XX000');
+        // class 42 is "syntax error or no such thing"; 42501 is a permission refusal, which is an answer
+        if (own === undefined || (code.startsWith('42') && code !== '42501' && !KNOWN_MISSING(method, url, code))) {
+          this.gaps.push(`${method} ${url.pathname}: ${String((e as Error).message ?? e)}`);
+        }
         const status = code === '42501' ? (who.role === 'anon' ? 401 : 403) : code.startsWith('23') ? 409 : 400;
         return new Response(JSON.stringify({ message: String((e as Error).message ?? e), code }), { status, headers: JSON_H });
       } finally {
@@ -186,6 +205,7 @@ export class Rest {
       const meta = (await this.db.query<Row>(
         `select p.proretset, p.prorettype::regtype::text as rt from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           where n.nspname = 'public' and p.proname = $1`, [fn])).rows[0];
+      if (!meta) this.gaps.push(`${method} ${url.pathname}: no such database function`);
       if (!meta) return new Response(JSON.stringify({ message: `function ${fn} not found`, code: 'PGRST202' }), { status: 404, headers: JSON_H });
       if (meta.proretset) {
         const rows = await this.rows(`select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from public.${ident(fn)}(${named}) x`, params);
@@ -221,6 +241,14 @@ export class Rest {
       const sets = Object.entries(body as Row).map(([k, v]) => { params.push(v); return `${ident(k)} = $${params.length}`; }).join(', ');
       const where = whereOf(url, params);
       const rows = await this.rows(`with x as (update ${table} set ${sets}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
+      return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
+    }
+    if (method === 'DELETE') {
+      const params: unknown[] = [];
+      const where = whereOf(url, params);
+      // as production (pg-safeupdate): a delete with no filter is refused
+      if (!where) return new Response(JSON.stringify({ message: 'DELETE requires a WHERE clause', code: '21000' }), { status: 400, headers: JSON_H });
+      const rows = await this.rows(`with x as (delete from ${table}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
       return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
     }
     if (method === 'POST') {
@@ -284,12 +312,20 @@ export interface Gateway {
   /** Handler instance tag (see load). */
   tag?: string;
   /** Called for every request and reply (the full log). */
-  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string }) => void;
+  log?: (e: { method: string; url: string; status: number; reqBody?: unknown; resBody?: string; /** The signed-in manager who sent it, if one did. */ user?: string; /** What `mark` said when the request came in. */ since?: number }) => void;
+  /** Read as each request comes in and handed to `log` with its reply (the simulator counts injected faults here). */
+  mark?: () => number;
 }
 
 /** A signed-in manager's token in this world: `sim.<uuid>`; the gateway turns it into claims. */
 export const userToken = (uid: string) => `sim.${uid}`;
 export const PUBLISHABLE = 'sim-publishable-key-not-a-secret';
+export const SIM_PASSWORD = 'sim-password-not-a-secret';
+const authUser = (uid: string) => ({
+  id: uid, aud: 'authenticated', role: 'authenticated', email: `${uid}@sim.test`,
+  app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {},
+  identities: [{ id: uid, identity_id: uid, user_id: uid, provider: 'email' }],
+});
 /**
  * Who a request is, from its Authorization (else apikey) header, as the real gateway does:
  * a user token -> role authenticated with that user's claims (row rules in force); a secret key ->
@@ -310,6 +346,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     gw.onRequest?.();
+    const since = gw.mark?.();
     const req = input instanceof Request ? input : null;
     const url = new URL(req ? req.url : String(input));
     const method = (req?.method ?? init?.method ?? 'GET').toUpperCase();
@@ -318,15 +355,38 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
     const body = raw ? JSON.parse(raw) : undefined;
     const done = async (r: Response | Promise<Response>) => {
       const res = await r;
-      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000) });
+      if (gw.log) gw.log({ method, url: url.href, status: res.status, reqBody: body, resBody: (await res.clone().text()).slice(0, 4000), user: identify(headers).uid, since });
       return res;
     };
-    if (url.hostname === 'data.alpaca.markets') return done((gw.alpaca ?? alpaca)(url));
+    if (url.hostname === 'data.alpaca.markets') {
+      const res = await (gw.alpaca ?? alpaca)(url);
+      if (res.status === 404 && (await res.clone().text()).includes('no such endpoint')) rest.gaps.push(`${method} ${url.pathname}: the price world does not serve it`);
+      return done(res);
+    }
     if (url.pathname.startsWith('/rest/v1/')) return done(rest.handle(method, url, headers, body));
     if (url.pathname === '/auth/v1/user') {
       const who = identify(headers);
       if (who.role !== 'authenticated') return done(new Response(JSON.stringify({ message: 'invalid JWT', code: 401 }), { status: 401, headers: JSON_H }));
-      return done(new Response(JSON.stringify({ id: who.uid, aud: 'authenticated', role: 'authenticated', email: `${who.uid}@sim.test`, app_metadata: {}, user_metadata: {} }), { status: 200, headers: JSON_H }));
+      return done(new Response(JSON.stringify(authUser(who.uid!)), { status: 200, headers: JSON_H }));
+    }
+    // a password sign-in (the account-deletion proof): every simulated account's password is SIM_PASSWORD
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+      const email = String((body as { email?: string } | undefined)?.email ?? '');
+      const uid = email.replace(/@sim\.test$/, '');
+      const good = email.endsWith('@sim.test') && (body as { password?: string }).password === SIM_PASSWORD;
+      return done(new Response(JSON.stringify(good
+        ? { access_token: userToken(uid), token_type: 'bearer', expires_in: 3600, refresh_token: 'sim-refresh', user: authUser(uid) }
+        : { error: 'invalid_grant', error_description: 'Invalid login credentials' }), { status: good ? 200 : 400, headers: JSON_H }));
+    }
+    if (url.pathname === '/auth/v1/logout') return done(new Response(null, { status: 204 }));
+    const adminUser = /^\/auth\/v1\/admin\/users\/([0-9a-f-]+)$/.exec(url.pathname);
+    if (adminUser) {
+      if (identify(headers).role !== 'service_role') return done(new Response(JSON.stringify({ message: 'not admin' }), { status: 401, headers: JSON_H }));
+      if (method === 'DELETE') {
+        await rest.exclusive(() => rest.db.query(`delete from auth.users where id = $1`, [adminUser[1]]));
+        return done(new Response('{}', { status: 200, headers: JSON_H }));
+      }
+      return done(new Response(JSON.stringify(authUser(adminUser[1])), { status: 200, headers: JSON_H }));
     }
     if (url.pathname.startsWith('/functions/v1/')) {
       // The door the app uses (supabase.functions.invoke): the real handler, in-process, with the
@@ -336,6 +396,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
       return done(handler(new Request(url, { method, headers, body: raw })));
     }
     if (url.hostname === 'exp.host') return done(new Response(JSON.stringify({ data: [{ status: 'ok', id: 'sim-ticket' }] }), { status: 200, headers: JSON_H }));
+    rest.gaps.push(`${method} ${url.origin}${url.pathname}: nothing answers this address`);
     throw new Error(`unexpected fetch ${url}`);
   }) as typeof fetch;
   return () => { globalThis.fetch = original; };
