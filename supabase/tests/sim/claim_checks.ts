@@ -11,7 +11,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
-import { type Ledger, type LedgerRow, rosterCap, slotTakes } from './trading_checks.ts';
+import { type Ledger, type LedgerRow, slotTakes } from './trading_checks.ts';
 
 export interface Claim {
   id: string; user: string; symbol: string; sell: string | null; runDate: string; status: string; reason: string | null;
@@ -64,8 +64,12 @@ const MIN = 60_000;
 const RUN_BY = 2 * MIN;
 /** The longest a league's claims may wait for a price: the ten minutes trading is held (PRODUCT_RULES, 2026-11-23). */
 const HOLD = 10 * MIN;
-/** The reasons for `failed` that the rubric's C6 note allows, when the run's facts call for them (2026-12-22). */
-const RULED = ['over_budget', 'no_eligible_slot', 'not_owned', 'not_draftable', 'draft_not_completed', 'season_completed'];
+/** `failed` reasons this file works out for itself: allowed only when true at that claim's turn (RUBRIC.md, the C6 note). */
+const WORKED_OUT = ['symbol_owned', 'not_owned', 'roster_full', 'no_proceeds', 'proceeds_unavailable', 'over_budget', 'no_eligible_slot'];
+/** Never a reason to end a claim: without a real price it keeps waiting. */
+const NEVER = ['no_price', 'invalid_price'];
+/** Allowed when true, but not worked out here. */
+const UNCHECKED = ['not_draftable', 'draft_not_completed', 'season_completed'];
 const cents = (n: number) => Math.round(n * 100);
 const usd = (n: number) => `$${n.toFixed(2)}`;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -139,7 +143,7 @@ export function standings(games: Game[], members: ClaimBook['members'], throughW
 
 // ── one run, worked out from the rules ─────────────────────────────────────────────────────
 interface Holding { qty: number; slot: string | null }
-interface Verdict { claim: Claim; status: 'won' | 'lost' | 'failed' | 'void' | 'waiting'; why: string }
+interface Verdict { claim: Claim; status: 'won' | 'lost' | 'failed' | 'void' | 'waiting'; why: string; /** For `failed`: every reason that was true. */ reasons: string[] }
 
 /** What a manager holds, has spent and has sold but not spent, from the rows before `t`. */
 function replay(L: Ledger, t: number) {
@@ -169,33 +173,36 @@ export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, p
   const verdicts: Verdict[] = [];
   for (let u = queue.find((x) => lists.get(x)!.length); u; u = queue.find((x) => lists.get(x)!.length)) {
     const c = lists.get(u)!.shift()!;
-    const end = (status: Verdict['status'], why: string) => { verdicts.push({ claim: c, status, why }); };
+    const end = (status: Verdict['status'], why: string, reasons: string[] = []) => { verdicts.push({ claim: c, status, why, reasons }); };
     const mine = st.of(u);
     if (c.sell && usedSale.has(`${u}|${c.sell}`)) { end('void', `the sale of ${c.sell} already paid for an earlier claim`); continue; }
     if (wonBy.has(c.symbol)) { end('lost', `${wonBy.get(c.symbol)!.slice(-2)} was served first`); continue; }
     const p = price(c.symbol), sp = c.sell ? price(c.sell) : 0;
     if (p === null || sp === null) { end('waiting', `${p === null ? c.symbol : c.sell} has no price yet`); continue; }
-    if (st.ownerOf(c.symbol)) { end('failed', `${c.symbol} already has an owner`); continue; }
+    // every refusal that is true of this buy, not only the first: the app may name any of them
+    const no = new Map<string, string>();
+    if (st.ownerOf(c.symbol)) no.set('symbol_owned', `${c.symbol} already has an owner`);
     const drop = c.sell ? mine.get(c.sell) : undefined;
-    if (c.sell && !drop) { end('failed', `they no longer hold ${c.sell}`); continue; }
+    if (c.sell && !drop) no.set('not_owned', `they no longer hold ${c.sell}`);
     const left = new Map(mine);
     if (c.sell) left.delete(c.sell);
     const brings = drop ? cents(drop.qty * sp) / 100 : 0;
     const freed = st.sales.get(u) ?? [];
     let qty = 1, slot: string | null = null;
-    if (left.size >= rosterCap(L)) { end('failed', 'no slot is free'); continue; }
+    if (left.size >= L.rounds) no.set('roster_full', 'the roster is full');
     if (L.mode === 'fixed_notional') {
       const cash = c.sell ? brings : freed[0]?.total;
-      if (cash === undefined) { end('failed', 'no sale pays for it'); continue; }
-      qty = cash / p;
+      if (cash === undefined) { no.set('no_proceeds', 'no sale pays for it'); no.set('proceeds_unavailable', 'no sale pays for it'); }
+      else qty = cash / p;
     } else if (L.mode === 'budget_cap' && cents((st.spent.get(u) ?? 0) - brings + p) > cents(L.budget ?? 0)) {
-      end('failed', `it costs ${usd(p)}, over their budget`); continue;
+      no.set('over_budget', `it costs ${usd(p)}, over their budget`);
     }
     if (L.slots.length) {
       const free = L.slots.find((s) => slotTakes(s, p) && [...left.values()].filter((h) => h.slot === s.id).length < s.count);
-      if (!free) { end('failed', `no free slot takes a stock at ${usd(p)}`); continue; }
-      slot = free.id;
+      if (free) slot = free.id;
+      else no.set('no_eligible_slot', `no free slot takes a stock at ${usd(p)}`);
     }
+    if (no.size) { end('failed', [...new Set(no.values())].join(', and '), [...no.keys()]); continue; }
     end('won', 'first in line who could have it');
     if (c.sell) { mine.delete(c.sell); usedSale.add(`${u}|${c.sell}`); } else if (L.mode === 'fixed_notional') st.sales.set(u, freed.slice(1));
     mine.set(c.symbol, { qty, slot });
@@ -342,7 +349,7 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     if (!broken([c], s.open, s.open + HOLD)) fail('C2', at, `The claim on ${c.symbol} did not run on its day.`, `run at the opening on ${c.runDate}`, 'no run that day', c.user);
   }
   function notJudged(at: number, c: Claim) {
-    r.notes.push(`C6 was not judged for the claim on ${c.symbol} that ended ${c.status} (${c.reason}) at ${iso(at)}: the rules do not say whether a claim may end that way.`);
+    r.notes.push(`C6 was not judged for the claim on ${c.symbol} that ended ${c.status} (${c.reason}) at ${iso(at)}: ${UNCHECKED.includes(c.reason ?? '') ? 'this check cannot tell whether that was so' : 'the rules do not say whether a claim may end that way'}.`);
   }
   function run(at: number, ended: Map<string, Claim>, now: string[]) {
     const claims = [...ended.keys()].map((id) => waiting.get(id)!).filter(Boolean);
@@ -371,9 +378,11 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     // C4 and C6: who got what
     const mine = workOut(B.ledger, claims, line ?? [], at, (x) => { const p = prices.get(x); return p && p.at <= at ? p.price : null; });
     r.examined('C4', mine.verdicts.length);
-    // a claim with no price waits: giving it up for that is never right, whatever else was true of it
-    const off = mine.verdicts.filter((v) => { const got = ended.get(v.claim.id)!; return got.status !== v.status || got.reason === 'no_price'; });
-    const unruled = mine.verdicts.filter((v) => !off.includes(v) && v.status === 'failed' && !RULED.includes(ended.get(v.claim.id)!.reason ?? ''));
+    const off = mine.verdicts.filter((v) => {
+      const got = ended.get(v.claim.id)!, why = got.reason ?? '';
+      return got.status !== v.status || (v.status === 'failed' && (NEVER.includes(why) || (WORKED_OUT.includes(why) && !v.reasons.includes(why))));
+    });
+    const unruled = mine.verdicts.filter((v) => !off.includes(v) && v.status === 'failed' && !WORKED_OUT.includes(ended.get(v.claim.id)!.reason ?? ''));
     for (const v of unruled) notJudged(at, ended.get(v.claim.id)!);
     r.examined('C6', mine.verdicts.length - unruled.length);
     if (off.length) {

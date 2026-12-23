@@ -74,8 +74,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   carry the time, so the clock may move before the first look, never between the two.
 - Claims asked for at one instant have no "first": `scenario_claims.ts` lets three seconds go by between
   two claims, or an app that serves whoever asked first would pass C4.
-- C6 judges only the endings its note in RUBRIC.md rules on. A claim that ended `missed_run`, or `failed` for a
-  reason the note does not list, is reported as "not judged" and not counted.
+- C6 asks whether a failed claim's reason was TRUE when its turn came, not only whether the claim had to fail. A
+  claim that ended `missed_run`, or for a reason claim_checks.ts does not work out, is reported as "not judged" and
+  not counted.
 - Not played: a claimed stock with no price for more than ten minutes after the open. The rules say the
   claim keeps waiting; today's code ends it as `no_price` after three. C6 reports that when it is met.
 - A refusal can hide a missing rule: a full roster with no cash is refused for the cash. To test one limit,

@@ -157,14 +157,18 @@ const extra = (reason: string, at = RUN) => {
   return { broke: r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`), notes: r.notes, c6: r.counts.get('C6') };
 };
 Deno.test('C6: an ending nobody has ruled is reported as not judged, and is not counted', () => {
-  const ruled = extra('no_eligible_slot'), not = extra('roster_full');
+  const ruled = extra('roster_full'), not = extra('a_new_reason');
   assertEquals([ruled.broke, ruled.notes], [[], []]);
   assertEquals(not.broke, []);
   assertEquals(not.notes.length, 1);
   assertEquals(not.c6, ruled.c6! - 1);
 });
-Deno.test('C6: "no price" is a fault even for a claim that could not have been filled', () => {
-  assertEquals(extra('no_price').broke, ['C6: failed: no slot is free | failed: no_price']);
+Deno.test('C6: a reason that was not true is a fault, though the claim had to fail', () => {
+  assertEquals(extra('over_budget').broke, ['C6: failed: the roster is full | failed: over_budget']);
+  assertEquals(extra('symbol_owned').broke, ['C6: failed: the roster is full | failed: symbol_owned']);
+});
+Deno.test('C6: no price, or a price of zero, is a fault even for a claim that could not have been filled', () => {
+  for (const why of ['no_price', 'invalid_price']) assertEquals(extra(why).broke, [`C6: failed: the roster is full | failed: ${why}`]);
 });
 Deno.test('a claim whose day passed with no run: C2 fails, C6 is not judged', () => {
   const c = good(), x = claim('c9', 'u3', 'Y', 'C', 1);
