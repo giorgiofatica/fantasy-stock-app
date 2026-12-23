@@ -33,11 +33,35 @@ function prefs(seed: number, uid: string): string[] {
 }
 
 /** A reply in plain words, without the random ids a database invents (so one seed reads the same twice). */
-function brief(d: unknown): string {
+export function brief(d: unknown): string {
   const x = (d ?? {}) as { ok?: boolean; reason?: string; trade?: { price?: number; action?: string; symbol?: string }; sale?: { price?: number } };
   if (x.ok === false) return `refused (${x.reason ?? 'no reason given'})`;
   const parts = [x.trade && `${x.trade.action} ${x.trade.symbol} at ${x.trade.price}`, x.sale && `sold at ${x.sale.price}`].filter(Boolean);
   return x.ok ? `ok${parts.length ? ` (${parts.join(', ')})` : ''}` : 'no answer';
+}
+
+/** The draft: every manager but `afk` picks on their turn; `afk` never shows up (the sweep auto-picks). */
+export async function playDraft(w: World, leagueId: string, managers: Array<{ id: string; name: string }>, afk: string, say: (t: string) => void) {
+  const status = async () => (await w.sqlOwner.query<{ draft_status: string }>(`select draft_status from leagues where id = $1`, [leagueId])).rows[0].draft_status;
+  const wants = new Map(managers.map((m) => [m.id, prefs(w.opts.seed, m.id)]));
+  for (let guard = 0; (await status()) === 'in_progress' && guard < 4000; guard++) {
+    let picked = false;
+    for (const m of managers) {
+      if (m.id === afk) continue;
+      const owned = new Set(((await w.as(m.id).from('drafts').select('symbol').eq('league_id', leagueId)).data ?? []).map((r: { symbol: string }) => r.symbol));
+      const list = (await w.sqlOwner.query<{ symbol: string }>(`select symbol from drafts where league_id = $1`, [leagueId])).rows.map((r) => r.symbol);
+      for (const s of list) owned.add(s);
+      for (const s of wants.get(m.id)!) {
+        if (owned.has(s)) continue;
+        const r = await w.as(m.id).functions.invoke('validate-and-record-pick', { body: { league_id: leagueId, action: 'pick', symbol: s } });
+        const reason = (r.data as { reason?: string } | null)?.reason;
+        if (r.data && (r.data as { ok?: boolean }).ok) { say(`${m.name} picks ${s}`); picked = true; }
+        else if (reason === 'symbol_owned') continue;
+        break; // not their turn (or another refusal): stop trying symbols for this manager
+      }
+    }
+    if (!picked) await w.scheduler.runUntil(clock.now() + 2_000);
+  }
 }
 
 export interface PlayOpts {
@@ -79,26 +103,7 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
   const status = async () => (await w.sqlOwner.query<{ draft_status: string }>(`select draft_status from leagues where id = $1`, [league.id])).rows[0].draft_status;
   say(`draft status at 10:00:30 ET: ${await status()}`);
 
-  // ── the draft: three managers pick on their turn, the fourth never shows up ────────────────
-  const wants = new Map(MANAGERS.map((m) => [m.id, prefs(w.opts.seed, m.id)]));
-  for (let guard = 0; (await status()) === 'in_progress' && guard < 4000; guard++) {
-    let picked = false;
-    for (const m of MANAGERS) {
-      if (m.id === AFK.id) continue;
-      const owned = new Set(((await w.as(m.id).from('drafts').select('symbol').eq('league_id', league.id)).data ?? []).map((r: { symbol: string }) => r.symbol));
-      const list = (await w.sqlOwner.query<{ symbol: string }>(`select symbol from drafts where league_id = $1`, [league.id])).rows.map((r) => r.symbol);
-      for (const s of list) owned.add(s);
-      for (const s of wants.get(m.id)!) {
-        if (owned.has(s)) continue;
-        const r = await w.as(m.id).functions.invoke('validate-and-record-pick', { body: { league_id: league.id, action: 'pick', symbol: s } });
-        const reason = (r.data as { reason?: string } | null)?.reason;
-        if (r.data && (r.data as { ok?: boolean }).ok) { say(`${m.name} picks ${s}`); picked = true; }
-        else if (reason === 'symbol_owned') continue;
-        break; // not their turn (or another refusal): stop trying symbols for this manager
-      }
-    }
-    if (!picked) await w.scheduler.runUntil(clock.now() + 2_000);
-  }
+  await playDraft(w, league.id, MANAGERS, AFK.id, say);
   const picks = (await w.sqlOwner.query<{ n: number }>(`select count(*)::int n from drafts where league_id = $1`, [league.id])).rows[0].n;
   w.phase = 'season';
   say(`draft over: ${picks} picks, status ${await status()}`);

@@ -121,7 +121,7 @@ export class Rest {
   /** A table whose PATCH fails (a resolved PostgREST error, as a real write failure would be). */
   failPatchOn: string | null = null;
   private chain: Promise<unknown> = Promise.resolve();
-  constructor(private db: PGlite) {}
+  constructor(readonly db: PGlite) {}
 
   /** Run `fn` after every queued request and before any later one (direct SQL as the table owner). */
   exclusive<T>(fn: () => Promise<T>): Promise<T> {
@@ -223,6 +223,14 @@ export class Rest {
       const rows = await this.rows(`with x as (update ${table} set ${sets}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
       return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
     }
+    if (method === 'DELETE') {
+      const params: unknown[] = [];
+      const where = whereOf(url, params);
+      // as production (pg-safeupdate): a delete with no filter is refused
+      if (!where) return new Response(JSON.stringify({ message: 'DELETE requires a WHERE clause', code: '21000' }), { status: 400, headers: JSON_H });
+      const rows = await this.rows(`with x as (delete from ${table}${where} returning *) select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) as j from x`, params);
+      return wantRows ? this.reply(rows, headers, 200, wantCount ? rows.length : null) : new Response(null, { status: 204 });
+    }
     if (method === 'POST') {
       const list = (Array.isArray(body) ? body : [body]) as Row[];
       const cols = url.searchParams.get('columns')?.split(',').map((c) => c.replaceAll('"', '').trim())
@@ -290,6 +298,12 @@ export interface Gateway {
 /** A signed-in manager's token in this world: `sim.<uuid>`; the gateway turns it into claims. */
 export const userToken = (uid: string) => `sim.${uid}`;
 export const PUBLISHABLE = 'sim-publishable-key-not-a-secret';
+export const SIM_PASSWORD = 'sim-password-not-a-secret';
+const authUser = (uid: string) => ({
+  id: uid, aud: 'authenticated', role: 'authenticated', email: `${uid}@sim.test`,
+  app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: {},
+  identities: [{ id: uid, identity_id: uid, user_id: uid, provider: 'email' }],
+});
 /**
  * Who a request is, from its Authorization (else apikey) header, as the real gateway does:
  * a user token -> role authenticated with that user's claims (row rules in force); a secret key ->
@@ -326,7 +340,26 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
     if (url.pathname === '/auth/v1/user') {
       const who = identify(headers);
       if (who.role !== 'authenticated') return done(new Response(JSON.stringify({ message: 'invalid JWT', code: 401 }), { status: 401, headers: JSON_H }));
-      return done(new Response(JSON.stringify({ id: who.uid, aud: 'authenticated', role: 'authenticated', email: `${who.uid}@sim.test`, app_metadata: {}, user_metadata: {} }), { status: 200, headers: JSON_H }));
+      return done(new Response(JSON.stringify(authUser(who.uid!)), { status: 200, headers: JSON_H }));
+    }
+    // a password sign-in (the account-deletion proof): every simulated account's password is SIM_PASSWORD
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'password') {
+      const email = String((body as { email?: string } | undefined)?.email ?? '');
+      const uid = email.replace(/@sim\.test$/, '');
+      const good = email.endsWith('@sim.test') && (body as { password?: string }).password === SIM_PASSWORD;
+      return done(new Response(JSON.stringify(good
+        ? { access_token: userToken(uid), token_type: 'bearer', expires_in: 3600, refresh_token: 'sim-refresh', user: authUser(uid) }
+        : { error: 'invalid_grant', error_description: 'Invalid login credentials' }), { status: good ? 200 : 400, headers: JSON_H }));
+    }
+    if (url.pathname === '/auth/v1/logout') return done(new Response(null, { status: 204 }));
+    const adminUser = /^\/auth\/v1\/admin\/users\/([0-9a-f-]+)$/.exec(url.pathname);
+    if (adminUser) {
+      if (identify(headers).role !== 'service_role') return done(new Response(JSON.stringify({ message: 'not admin' }), { status: 401, headers: JSON_H }));
+      if (method === 'DELETE') {
+        await rest.exclusive(() => rest.db.query(`delete from auth.users where id = $1`, [adminUser[1]]));
+        return done(new Response('{}', { status: 200, headers: JSON_H }));
+      }
+      return done(new Response(JSON.stringify(authUser(adminUser[1])), { status: 200, headers: JSON_H }));
     }
     if (url.pathname.startsWith('/functions/v1/')) {
       // The door the app uses (supabase.functions.invoke): the real handler, in-process, with the
