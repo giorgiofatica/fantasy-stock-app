@@ -1988,8 +1988,13 @@ building anything, and don't reopen a rule without him.
       added. That is more than the cheapest stocks on the board at that moment.
       - Why: costing today's cheapest would let the others take them and leave a manager
         who cannot afford a last slot, and a draft pick can never be unused.
-      - Expected, not measured: with the full list of stocks to draw on the two figures
-        are close, and they part when few stocks are left to choose from.
+      - How far apart the two figures are, at a manager's first pick. Not measured on
+        real prices. The Test Lead worked it out on made-up prices from $5 to $500 (the
+        same day): with 4,000 stocks, $0 to $10 more for 5 managers with 5 slots, $5 to
+        $100 for 10 with 10, and $15 to $286 for 12 with 15. The low end has most stocks
+        cheap, the high end has prices spread evenly. So it is small in a small league
+        and grows with the league's size and roster. The real figure needs the real
+        price list.
       - Raised by the Test Lead from the simulator (rules D5 and D7), where a small list
         of stocks made the app refuse a first pick of $211.30 from a $433 budget
         (`_shared/draft-feasibility.ts`).
