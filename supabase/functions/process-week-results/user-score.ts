@@ -11,6 +11,8 @@
  * calculatePortfolio (the week-1 snapshot-less fallback) and its types were moved
  * here the same way, with ONE behaviour fix: SKIP draft rows are excluded and draft
  * quantity is `Number(q) || 0`, not `|| 1` (see the comment in its draft loop).
+ * It also no longer values an unpriced holding at its cost: it names it in `unpriced`
+ * and the handler refuses the matchup.
  *
  * scoreCashOnlyUser is the one addition: the scorer for a user whose ledger proves
  * they held NOTHING at week_start AND NOTHING at week_end (scorer kind 'cash_only'
@@ -31,7 +33,16 @@ export interface UserPortfolio {
   totalCost: number;
   totalValue: number;
   gain: number;
+  /**
+   * Held symbols with no usable price (missing, 0, negative, not a number), sorted.
+   * NON-EMPTY MEANS `gain` AND `totalValue` MUST NOT BE USED: they leave these
+   * holdings' real value out. The caller refuses the manager instead.
+   */
+  unpriced: string[];
 }
+
+/** A position is held above this net quantity (userNetHoldings, ../_shared/draft-validation.ts). */
+const HELD_QTY_EPSILON = 1e-9;
 export interface WeekSnapshot {
   symbol: string;
   quantity: number;
@@ -307,12 +318,21 @@ export function calculatePortfolio(
   let totalCost = 0;
   let totalValue = 0;
   const holdingsArray: PortfolioHolding[] = [];
+  const unpriced: string[] = [];
 
   for (const h of holdings.values()) {
-    if (h.quantity <= 0) continue;
+    // The same threshold as userNetHoldings: rounding dust left by a full sale (0.1 bought three
+    // times, 0.3 sold) is not a holding. It needs no price, adds nothing to the totals, and does
+    // not count as a position, so a manager who sold everything still has an empty portfolio.
+    if (!(h.quantity > HELD_QTY_EPSILON)) continue;
 
-    const currentPrice = prices.get(h.symbol) || (h.totalCost / h.quantity);
-    const value = currentPrice * h.quantity;
+    // Counted PER STOCK HELD. A missing price was once replaced by the average cost, which
+    // scored the stock at exactly $0.00: one failed price request wrote a final result and a
+    // standings row from numbers nobody measured.
+    const price = prices.get(h.symbol);
+    const priced = price !== undefined && Number.isFinite(price) && price > 0;
+    if (!priced) unpriced.push(h.symbol);
+    const value = priced ? price * h.quantity : h.totalCost;
 
     totalCost += h.totalCost;
     totalValue += value;
@@ -325,5 +345,6 @@ export function calculatePortfolio(
     totalCost,
     totalValue,
     gain: totalValue - totalCost,
+    unpriced: unpriced.sort(),
   };
 }

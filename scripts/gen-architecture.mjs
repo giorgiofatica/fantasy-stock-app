@@ -522,13 +522,13 @@ const FLOWS = [
       { edge: 'e.fn.process-week-results->mod.process-week-results/scoring-eligibility', detail: 'GUARDS 1 & 2 — decideBatchScoring. A snapshot-less batch is skipped whole: stale_no_snapshots (>72h) or no_snapshots_week_gt_1. Freshness is checked first, and that order is load-bearing for ops labelling.', anchors: [['supabase/functions/process-week-results/index.ts', 'decideBatchScoring({'], ['supabase/functions/process-week-results/scoring-eligibility.ts', 'export function decideBatchScoring']] },
       { edge: 'e.fn.process-week-results->tbl.trades', detail: 'Both reads PAGED by id with an exact count (readLeagueTrades; a short read skips the batch). Mid-week trades inside [weekStart, weekEnd], then a second read bounded to week_end so a post-week sale cannot empty holdings and flip a win to an auto-loss.', anchors: [['supabase/functions/process-week-results/index.ts', 'readLeagueTrades(supabase, leagueId, { from: weekStart'], ['supabase/functions/process-week-results/trades-read.ts', 'export function readLeagueTrades']] },
       { edge: 'e.fn.process-week-results->tbl.drafts', detail: 'Fallback scorer input — only reachable at week 1.', anchors: [['supabase/functions/process-week-results/index.ts', "from('drafts')"]] },
-      { edge: 'e.fn.process-week-results->ext.alpaca-data', detail: 'Latest quotes, IEX feed. Failures are swallowed into an empty price map rather than throwing.', anchors: [['supabase/functions/process-week-results/index.ts', 'stocks/quotes/latest']] },
-      { edge: 'e.fn.process-week-results->mod.process-week-results/scoring-eligibility#user', detail: 'GUARD 3a — decideUserScorer picks full | legacy | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta.', anchors: [['supabase/functions/process-week-results/index.ts', 'decideUserScorer({'], ['supabase/functions/process-week-results/scoring-eligibility.ts', 'export function decideUserScorer']] },
+      { edge: 'e.fn.process-week-results->ext.alpaca-data', detail: 'Current prices for the fallback scorer only, and only under the `regular` schedule (Guard 3c). One fetchWeekPrices call (_shared/week-price.ts, the price rule shared with both snapshot jobs) with no session bar: the last trade from this week onward, else a sane two-sided IEX midpoint, else the most recent real close from this week\'s sessions. Never throws: a failed request leaves its symbols unpriced (logged), and a manager holding any unpriced stock is refused (unscoreable_participant_no_current_price; the matchup stays pending), never scored at cost.', anchors: [['supabase/functions/process-week-results/index.ts', 'await fetchWeekPrices(scoringPriceRequest('], ['supabase/functions/_shared/week-price.ts', 'export function scoringPriceRequest('], ['supabase/functions/_shared/week-price.ts', 'export async function fetchWeekPrices(']] },
+      { edge: 'e.fn.process-week-results->mod.process-week-results/scoring-eligibility#user', detail: 'GUARD 3a — decideUserScorer picks full | close_incomplete | cash_only | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta. index.ts reaches it only through decideUserScorerUnderSchedule (Guard 3c), which turns fallback into unscoreable under any schedule but `regular`.', anchors: [['supabase/functions/process-week-results/index.ts', 'const scorerKind = decideUserScorerUnderSchedule({'], ['supabase/functions/process-week-results/scoring-eligibility.ts', 'export function decideUserScorer('], ['supabase/functions/process-week-results/scoring-eligibility.ts', 'export function decideUserScorerUnderSchedule(']] },
       { edge: 'e.fn.process-week-results->mod.process-week-results/scoring-eligibility#matchup', detail: 'GUARD 3b — decideMatchupScoring refuses any matchup containing an unscoreable participant. Byes gate on team1 only. Refused matchups keep team1_gain NULL and stay pending.', anchors: [['supabase/functions/process-week-results/index.ts', 'decideMatchupScoring('], ['supabase/functions/process-week-results/scoring-eligibility.ts', 'export function decideMatchupScoring']] },
       { edge: 'e.fn.process-week-results->tbl.matchups#update', detail: 'Winner written: regular-season bye = no result, empty portfolio = auto-loss, else dollar gain, tiebreak percent then playoff seed. A playoff winner then fills its next-round slot BY ADDRESS (playoff_round_number, bracket_position), conditional on the slot being empty.', anchors: [['supabase/functions/process-week-results/index.ts', 'winner_user_id: winnerId']] },
       { edge: 'e.fn.process-week-results->tbl.league_standings#update', detail: 'Read-then-increment, not transactional and NOT reversible. This irreversibility is the entire reason guards 1-3 refuse rather than fabricate.', anchors: [['supabase/functions/process-week-results/index.ts', 'wins: Number(existing.wins) + winsIncrement']] },
-      { edge: 'e.fn.process-week-results->tbl.leagues#update', detail: 'current_week re-read per batch and advanced only when the batch IS the current week — so a guard-skipped week blocks advancement instead of being stepped over.', anchors: [['supabase/functions/process-week-results/index.ts', 'weekNumber === currentWeek']] },
-      { edge: 'e.fn.process-week-results->pg.complete_league_season', detail: 'Season end: champion and runner-up from the scored playoff final (round W of W). Every matchup league has playoffs (playoff_teams 2..managers, required since 20261012000000), so there is no standings-only completion path.', anchors: [['supabase/functions/process-week-results/index.ts', "rpc('complete_league_season'"]] },
+      { edge: 'e.fn.process-week-results->tbl.leagues#update', detail: 'current_week re-read per batch and advanced only when the batch IS the current week and every game of it is scored on both halves — so a guard-skipped week blocks advancement instead of being stepped over. The write is compare-and-set on the week read; a failed read or write refuses (skipped[]) and healMissedWeekAdvances retries it on the next run.', anchors: [['supabase/functions/process-week-results/index.ts', 'const advanceRefusals = await advanceAfterBatch(supabase, {'], ['supabase/functions/process-week-results/week-advance.ts', "weekNumber !== currentWeek"], ['supabase/functions/process-week-results/week-advance.ts', ".eq('current_week', from)"]] },
+      { edge: 'e.fn.process-week-results->pg.complete_league_season', detail: 'Season end: champion and runner-up from the scored playoff final (round W of W). Every matchup league has playoffs (playoff_teams 2..managers, required since 20261012000000), so there is no standings-only completion path. The rpc\'s { error } is checked; a failed completion is refused and healUncompletedSeasons retries it on every run.', anchors: [['supabase/functions/process-week-results/week-advance.ts', 'await deps.completeLeagueSeason(supabase, leagueId, winner'], ['supabase/functions/process-week-results/season-completion.ts', "rpc('complete_league_season'"], ['supabase/functions/process-week-results/season-completion.ts', 'export async function healUncompletedSeasons(']] },
     ],
   },
   {
@@ -736,22 +736,24 @@ function build() {
   }
 
   // --- client + function call sites ---
+  // originFor returns one origin id, null, or (for a SHARED_ATTRIBUTED module) an
+  // array of every importing function: each loop below fans a site out to all of them.
   const addCallSiteEdges = (sites, originFor) => {
     for (const s of sites.invokes) {
-      const from = originFor(s.file);
-      if (!from) continue;
+      for (const from of [].concat(originFor(s.file) || [])) {
       addEdge({ id: `e.${from}->fn.${s.target}`, from, to: `fn.${s.target}`, protocol: 'https-invoke',
         payload: `functions.invoke('${s.target}')`, callSites: [`${s.file}:${s.line}`], ...(s.via ? { via: [s.via] } : {}) });
       if (!nodes.has(`fn.${s.target}`)) {
         unverified.push({ scope: `e.${from}->fn.${s.target}`, claim: `edge function '${s.target}' exists`, reason: 'Invoked from code but no supabase/functions/' + s.target + '/ directory.', resolve: 'Check for a renamed or deleted function.' });
         addNode({ id: `fn.${s.target}`, label: s.target, sublabel: 'MISSING', kind: 'edge-function', source: null, verified: false });
       }
+      }
     }
     for (const s of sites.rpcs) {
-      const from = originFor(s.file);
-      if (!from) continue;
+      for (const from of [].concat(originFor(s.file) || [])) {
       addEdge({ id: `e.${from}->pg.${s.target}`, from, to: `pg.${s.target}`, protocol: 'postgrest-rpc',
         payload: `rpc('${s.target}')`, callSites: [`${s.file}:${s.line}`], ...(s.via ? { via: [s.via] } : {}) });
+      }
     }
     for (const s of sites.tableOps) {
       const froms = [].concat(originFor(s.file) || []);
@@ -768,12 +770,12 @@ function build() {
       }
     }
     for (const s of sites.vendorCalls) {
-      const from = originFor(s.file);
-      if (!from) continue;
+      for (const from of [].concat(originFor(s.file) || [])) {
       const vendor = VENDOR_HOSTS[s.host];
       addNode({ id: vendor.id, label: vendor.label, sublabel: vendor.sublabel, kind: 'external', source: null });
       addEdge({ id: `e.${from}->${vendor.id}`, from, to: vendor.id, protocol: 'vendor-https',
         payload: s.url.replace(/\?.*$/, ''), callSites: [`${s.file}:${s.line}`] });
+      }
     }
   };
 
@@ -792,7 +794,10 @@ function build() {
   // out of a function's directory silently deleted that function's edge (and broke the
   // weekly-scoring flow's cron_job_status step). Other _shared modules stay unattributed,
   // as before: widening this is a deliberate act, not a side effect.
-  const SHARED_ATTRIBUTED = ['supabase/functions/_shared/job-status-io.ts'];
+  // _shared/week-price.ts holds the one Alpaca price fetch (fetchWeekPrices) for
+  // process-week-results and both snapshot jobs; without it here the map showed none
+  // of them reaching Alpaca (weekly-scoring flow step 9).
+  const SHARED_ATTRIBUTED = ['supabase/functions/_shared/job-status-io.ts', 'supabase/functions/_shared/week-price.ts'];
   const importersOf = (sharedFile) => {
     const base = sharedFile.split('/').pop();
     const out = new Set();

@@ -14,6 +14,14 @@ The **Orchestrator** then builds it from the plan. This folder holds those plans
 | **Researcher** | "Researcher" (Sonnet; Opus for legal, policy, App Store review, security or money-rules reading) | Takes research tasks from Giorgio (and from the Planner or Orchestrator when a plan needs facts); writes one findings file per task in [`../research/`](../research/); reports `RESEARCH READY` to the Planner and the Orchestrator | Decide product or write to `PRODUCT_RULES.md`; write app code, migrations or functions; start workers; push, open PRs, merge; touch prod; paste repo code, keys, user data or Giorgio's details into outside services |
 | **Recorder** | "Recorder" (Sonnet) | Keeps the written record current: the single writer of [`../STATUS.md`](../STATUS.md), [`../PROGRESS.md`](../PROGRESS.md), the docs index and folder READMEs, plan Status lines, and the phone-pass checklist mirror | Decide anything; record "live" without evidence; change a ruling in `PRODUCT_RULES.md`; edit `CLAUDE.md`, `.claude/`, generated files, applied migrations or `history/`; write app code; push, open PRs, merge; touch prod |
 
+| **Test Lead** | "Test Lead" (Opus) | Owns the automated testing: builds the league simulator's test code itself, reads every run, keeps every report in one folder and a private dashboard current after every run, says for each failure whether the app, the rule or the simulator is wrong, and answers Giorgio's questions about it directly. Standing brief: [`../testing/TEST_LEAD.md`](../testing/TEST_LEAD.md) | Fix the app or change a function, a migration or app code; add, loosen or switch off a rule of `RUBRIC.md`; start workers; push, open PRs, merge; touch prod, real keys or the real price supplier |
+
+The Test Lead was added on 2026-12-22 at Giorgio's request: "can we make a new subagent
+chat that is specifcally there for the automated stuff we made? i dont want it to get lost
+in this chat bc we handle a lot. and i want to be able to ping it on updates and questions
+when we are working on other things. i dont want the orchestrator bogged down with
+handling it".
+
 Researcher and Recorder were added on 2026-11-10 at Giorgio's request: "I will give it tasks
 to research on certain ideas … and then I want it to kind of organize its findings and then
 like report back to you and the orchestrator", and "a documentarian or some sort of recorder
