@@ -15,6 +15,7 @@ import { assert, assertEquals } from 'jsr:@std/assert';
 import { runSeason } from './run_season.ts';
 import { writeRun } from './report.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkSeasonEnded, checkScoredOnce, checkSqlJobs, checkWeekGains, expectedWeekGain, Rubric } from './rubric_checks.ts';
+import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { MANAGERS } from './scenario_one_league.ts';
 import { clock } from './boot.ts';
 
@@ -82,6 +83,36 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
       await w.sqlOwner.exec(`create table sim_kept as select id, week_end_price p from week_snapshots where ${its}`);
       await run('CLOSE', () => w.sqlOwner.exec(`update week_snapshots set week_end_price = null where ${its}`), (r) => checkHoldings(w, r, L, facts.week, uids));
       await w.sqlOwner.exec(`update week_snapshots s set week_end_price = k.p from sim_kept k where k.id = s.id; drop table sim_kept`);
+    }
+    // O2 to O6 and O8: the week's own trade rows, broken one at a time and put back (trading_checks.test.ts
+    // has the finer cases; this proves the checks read the real tables and the real price world)
+    {
+      const trading = async (r: Rubric) => checkTrading(r, await readLedger(w, L), tradeCalls(w, L), w.prices);
+      const clean = new Rubric();
+      await trading(clean);
+      assertEquals(clean.violations, [], 'the trading rules hold before the breaks');
+      const sold = `(select id from trades where league_id = '${L}' and action = 'sell' order by created_at, symbol limit 1)`;
+      const bought = `(select id from trades where league_id = '${L}' and action = 'buy' order by created_at, symbol limit 1)`;
+      const breaks: Array<[string, string]> = [
+        ['O2', `update trades set quantity = quantity / 2 where id = ${sold}`],
+        ['O3', `update trades set total_value = total_value + 0.01 where id = ${bought}`],
+        ['O5', `update trades set price = price + 0.01 where id = ${bought}`],
+        ['O6', `update trades set created_at = created_at + interval '8 hours' where id = ${bought}`],
+        ['O8', `update leagues set num_rounds = 2 where id = '${L}'`],
+      ];
+      for (const [rule, sql] of breaks) {
+        await w.sqlOwner.exec(`create table sim_kept as select * from trades where league_id = '${L}'; create table sim_rounds as select num_rounds n from leagues where id = '${L}'`);
+        await run(rule, () => w.sqlOwner.exec(`set session_replication_role = replica; ${sql}; set session_replication_role = origin;`), trading);
+        await w.sqlOwner.exec(`set session_replication_role = replica; delete from trades where league_id = '${L}'; insert into trades select * from sim_kept;
+          update leagues set num_rounds = (select n from sim_rounds) where id = '${L}'; drop table sim_kept; drop table sim_rounds; set session_replication_role = origin;`);
+      }
+      // O4: say afterwards that a traded stock had no price that day
+      const s = (await w.sqlOwner.query<{ symbol: string }>(`select symbol from trades where id = ${bought}`)).rows[0].symbol;
+      await run('O4', () => Promise.resolve(w.prices.faults.push({ kind: 'unpriced', from: 0, to: Number.MAX_SAFE_INTEGER, symbols: [s] })), trading);
+      w.prices.faults.length = 0;
+      const after = new Rubric();
+      await trading(after);
+      assertEquals(after.violations, [], 'every break was put back');
     }
     // J6: a scheduled job whose SQL raises, run by the real scheduler
     await run('J6', () => w.scheduler.runJob({ jobname: 'sim_broken', command: 'select 1/0' }), (r) => Promise.resolve(checkSqlJobs(r, w.scheduler.runs)), 'sim_broken');
@@ -205,7 +236,7 @@ Deno.test({ ...OPTS, name: 'one league, one scored week: W1, W4, J1, O7 and O1 h
   }
   console.log(bites.join('\n'));
   assertEquals(season.violations.map((v) => `${v.rule}: ${v.what}`), [], 'a rule broke in the played season');
-  for (const rule of ['W1', 'W4', 'J1', 'O7', 'O1', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
+  for (const rule of ['W1', 'W4', 'J1', 'O1', 'O2', 'O3', 'O4', 'O5', 'O6', 'O7', 'O8', 'J5', 'J6', 'GATE', 'CLOSE']) assert((season.counts[rule] ?? 0) > 0, `${rule} was never checked`);
   assertEquals(season.counts.J5, answered, 'J5: every handler run and every manager call, each once');
   // the week scenario has no finished season: S2 must not count as checked (it is named as not covered)
   assertEquals(season.counts.S2 ?? 0, 0);

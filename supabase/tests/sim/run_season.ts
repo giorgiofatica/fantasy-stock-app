@@ -3,22 +3,26 @@
  * and hand back everything the reporter needs. Used by run.ts (CLI) and sim_smoke.test.ts.
  *
  * Scenarios: 'week' (stage 1: one league, one scored week) and 'season' (stage 2: a whole season to a
- * champion, with every bot action).
+ * champion, with every bot action) and 'trading' (stage 2: one week in a league of each stake rule).
  */
 import './boot.ts';
 import { clock } from './boot.ts';
 import { World } from './world.ts';
 import { playOneLeague, WEEK_JOBS } from './scenario_one_league.ts';
 import { playSeason, SEASON_JOBS } from './scenario_season.ts';
+import { playTrading } from './scenario_trading.ts';
+import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
-export type Scenario = 'week' | 'season';
-export interface Played { leagueId: string; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }> }
+export type Scenario = 'week' | 'season' | 'trading';
+const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league' };
+export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }> }
 export interface Kept { w: World; facts: { leagueId: string; week: number; weeks: number[]; steps: string[] } }
 
 async function play(w: World, scenario: Scenario): Promise<Played> {
   if (scenario === 'season') return await playSeason(w);
+  if (scenario === 'trading') return await playTrading(w);
   const f = await playOneLeague(w);
   return { leagueId: f.leagueId, weeks: [f.week], steps: f.steps, surprises: [], actions: new Map() };
 }
@@ -53,15 +57,21 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     for (const [, v] of facts.actions) rubric.examined('ACT', v.ok + v.refused);
     // J5 also for the calls the managers' own clients made
     for (const c of w.doorCalls) checkNoServerError(rubric, 'app call', c.fn, c.status, c.at, c.faulted);
-    // every seat, a deleted account's too: the seat and its history stay, so its weeks are still checked
-    const seats = (await w.sqlOwner.query<{ user_id: string; gone: boolean }>(
-      `select m.user_id::text user_id, u.id is null gone from league_members m left join auth.users u on u.id::text = m.user_id::text where m.league_id = $1 order by 1`, [facts.leagueId])).rows;
-    const uids = seats.map((s) => s.user_id), gone = seats.filter((s) => s.gone).map((s) => s.user_id);
     await checkJobEnded(w, rubric, '(end of season)', undefined, clock.now());
-    await checkScoredOnce(w, rubric, facts.leagueId, clock.now());
-    for (const wk of facts.weeks) await checkWeekGains(w, rubric, facts.leagueId, wk);
-    for (const wk of facts.weeks) await checkHoldings(w, rubric, facts.leagueId, wk, uids, gone);
-    await checkOneOwner(w, rubric, facts.leagueId);
+    for (const L of facts.leagueIds ?? [facts.leagueId]) {
+      // every seat, a deleted account's too: the seat and its history stay, so its weeks are still checked
+      const seats = (await w.sqlOwner.query<{ user_id: string; gone: boolean }>(
+        `select m.user_id::text user_id, u.id is null gone from league_members m left join auth.users u on u.id::text = m.user_id::text where m.league_id = $1 order by 1`, [L])).rows;
+      const uids = seats.map((s) => s.user_id), gone = seats.filter((s) => s.gone).map((s) => s.user_id);
+      await checkScoredOnce(w, rubric, L, clock.now());
+      for (const wk of facts.weeks) await checkWeekGains(w, rubric, L, wk);
+      for (const wk of facts.weeks) await checkHoldings(w, rubric, L, wk, uids, gone);
+      await checkOneOwner(w, rubric, L);
+      const ledger = await readLedger(w, L);
+      checkTrading(rubric, ledger, tradeCalls(w, L), w.prices);
+      const claimed = ledger.rows.filter((x) => x.claim).length;
+      if (claimed) rubric.notes.push(`O5 was not checked for the ${claimed} trades that claims made: a claim fills at the opening price, and its run writes a minute later.`);
+    }
     if (scenario === 'season') await checkSeasonEnded(w, rubric, facts.leagueId);
   } catch (e) {
     rubric.fail({ rule: 'RUN', what: `The season could not be played to its end: ${(e as Error).message}`, expected: 'a played season', found: String((e as Error).stack ?? e).slice(0, 400) });
@@ -73,7 +83,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);
   const res: SeasonResult = {
-    seed, scenario: scenario === 'season' ? 'a whole season to a champion' : 'one league, one scored week', hours: "today's", flags: scenario === 'season' ? ' --scenario season' : '',
+    seed, scenario: PLAYS[scenario], hours: "today's", flags: scenario === 'week' ? '' : ` --scenario ${scenario}`,
     violations: rubric.violations, counts: Object.fromEntries(rubric.counts), steps: facts?.steps ?? [], text: w.log.lines, jsonl: w.log.jsonl,
     load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
     fired: countBy(w.scheduler.runs.map((r) => r.job)), actions: Object.fromEntries(facts?.actions ?? []),

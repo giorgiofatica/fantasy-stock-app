@@ -40,7 +40,7 @@ export interface SeasonFacts {
   renewedLeagueId: string | null;
 }
 
-type Reply = { data: unknown; error: unknown };
+export type Reply = { data: unknown; error: unknown };
 const okOf = (r: Reply) => !r.error && (r.data as { ok?: boolean; status?: string } | null)?.ok !== false
   && (r.data as { status?: string } | null)?.status !== 'refused' && r.data !== null;
 const why = (r: Reply) => {
@@ -48,14 +48,9 @@ const why = (r: Reply) => {
   return r.error ? String((r.error as { message?: string }).message ?? r.error) : d?.reason ?? d?.status ?? 'ok';
 };
 
-export async function playSeason(w: World): Promise<SeasonFacts> {
-  const facts: SeasonFacts = { leagueId: '', weeks: [], steps: [], surprises: [], actions: new Map(), deleted: [], renewedLeagueId: null };
-  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
-  let week = 0;
-  const rows = async <T>(sql: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(sql, p)).rows;
-
-  /** Record one bot action. `want`: it must go through, or it must be refused. */
-  const act = async (kind: string, label: string, want: 'ok' | 'refused', call: () => PromiseLike<Reply>) => {
+/** Record one bot action. `want`: it must go through, or it must be refused. */
+export const makeAct = (facts: Pick<SeasonFacts, 'actions' | 'surprises'>, say: (t: string) => void, week: () => number) =>
+  async (kind: string, label: string, want: 'ok' | 'refused', call: () => PromiseLike<Reply>) => {
     const r = await call();
     const ok = okOf(r);
     const c = facts.actions.get(kind) ?? { ok: 0, refused: 0 };
@@ -63,10 +58,18 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     facts.actions.set(kind, c);
     say(`${label}: ${ok ? (brief(r.data) === 'no answer' ? 'ok' : brief(r.data)) : `refused (${why(r)})`}`);
     if (ok !== (want === 'ok')) {
-      facts.surprises.push({ what: label, expected: want === 'ok' ? 'it goes through' : 'it is refused', found: ok ? 'it went through' : `refused: ${why(r)}`, at: clock.now(), week: week || undefined });
+      facts.surprises.push({ what: label, expected: want === 'ok' ? 'it goes through' : 'it is refused', found: ok ? 'it went through' : `refused: ${why(r)}`, at: clock.now(), week: week() || undefined });
     }
     return ok;
   };
+
+export async function playSeason(w: World): Promise<SeasonFacts> {
+  const facts: SeasonFacts = { leagueId: '', weeks: [], steps: [], surprises: [], actions: new Map(), deleted: [], renewedLeagueId: null };
+  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
+  let week = 0;
+  const rows = async <T>(sql: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(sql, p)).rows;
+
+  const act = makeAct(facts, say, () => week);
   const invoke = (uid: string, fn: string, body: unknown) => () => w.as(uid).functions.invoke(fn, { body: body as Record<string, unknown> }) as PromiseLike<Reply>;
   const rpc = (uid: string, name: string, args: Record<string, unknown>) => () => w.as(uid).rpc(name, args) as unknown as PromiseLike<Reply>;
 

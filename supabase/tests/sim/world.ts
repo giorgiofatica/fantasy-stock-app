@@ -60,10 +60,10 @@ export class World {
   prices: PriceWorld;
   log: SimLog;
   /**
-   * Every edge function call the app made (a manager's own client, `as`), with the status it answered and
-   * whether an injected fault broke a request it made. The scheduler's calls are not here: they are its runs.
+   * Every edge function call the app made (a manager's own client, `as`), with what it sent, what it was answered,
+   * and whether an injected fault broke a request it made. The scheduler's calls are not here: they are its runs.
    */
-  doorCalls: Array<{ fn: string; status: number; at: number; user: string; faulted: boolean }> = [];
+  doorCalls: Array<{ fn: string; status: number; at: number; user: string; faulted: boolean; req?: unknown; res?: unknown }> = [];
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
@@ -99,7 +99,10 @@ export class World {
       log: (e) => {
         w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
         const fn = /\/functions\/v1\/([\w-]+)/.exec(e.url)?.[1];
-        if (fn && e.user) w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.prices.faultHits > (e.since ?? 0) });
+        if (!fn || !e.user) return;
+        let res: unknown;
+        try { res = JSON.parse(e.resBody ?? ''); } catch { /* not JSON, or cut short */ }
+        w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.prices.faultHits > (e.since ?? 0), req: e.reqBody, res });
       },
     });
     w.scheduler = new Scheduler(w.sqlOwner, clock, {

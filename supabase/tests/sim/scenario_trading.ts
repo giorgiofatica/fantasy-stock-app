@@ -1,0 +1,210 @@
+/**
+ * ONE WEEK OF TRADING IN EACH KIND OF LEAGUE (not a test), stage 2 part 2: the same four managers play an
+ * equal-stakes league, a budget league and a price-tier league side by side. Each drafts, trades through
+ * one scored week, and is refused what its rules refuse: a stock over the budget, a stock outside the free
+ * slot's prices, a buy with no slot free, a stock that has no price, and any trade while the market is
+ * closed (before Monday's open, in the evening, and seconds after Friday's close).
+ *
+ * What a request should get is worked out here from the price world and the raw rows, before it is sent.
+ */
+import { clock } from './boot.ts';
+import { SYMBOLS, type World } from './world.ts';
+import { playDraft } from './scenario_one_league.ts';
+import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
+import { readLedger, type Slot, slotTakes } from './trading_checks.ts';
+
+export const TRADERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000002${i}`, name: `mgr${i}` }));
+export const BUDGET = 300;
+/** Three places, one each: up to $80, $80 to $140, and $140 up. */
+export const TIERS = [{ price_min: null, price_max: 80 }, { price_min: 80, price_max: 140 }, { price_min: 140, price_max: null }];
+
+const KINDS = [
+  { mode: 'fixed_notional', name: 'equal stakes', draftAt: '2027-01-03T15:00:00Z', stake: { notional_per_slot: 10000 } },
+  { mode: 'budget_cap', name: 'budget', draftAt: '2027-01-03T17:00:00Z', stake: { budget_amount: BUDGET } },
+  { mode: 'price_tiers', name: 'price tiers', draftAt: '2027-01-03T19:00:00Z', stake: {} },
+];
+
+export interface TradingFacts {
+  leagueId: string;
+  leagueIds: string[];
+  weeks: number[];
+  steps: string[];
+  surprises: Surprise[];
+  actions: Map<string, { ok: number; refused: number }>;
+}
+
+export async function playTrading(w: World): Promise<TradingFacts> {
+  const facts: TradingFacts = { leagueId: '', leagueIds: [], weeks: [1], steps: [], surprises: [], actions: new Map() };
+  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
+  const act = makeAct(facts, say, () => 1);
+  const [m1, m2, m3, m4] = TRADERS;
+
+  clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the first draft room opens
+  await w.seedMarket('2026-12-01', '2027-03-31');
+  for (const m of TRADERS) await w.signUp(m.id, m.name);
+
+  // ── three leagues, each created as the app creates it ───────────────────────────────────────
+  const leagues: Array<{ id: string; mode: string; name: string; draftAt: string }> = [];
+  for (const k of KINDS) {
+    const boss = w.as(m1.id);
+    const made = await boss.from('leagues').insert({
+      name: `Sim ${k.name} ${w.opts.seed}`, commissioner_id: m1.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3,
+      stake_mode: k.mode, ...k.stake, allow_undraftable: false, league_type: 'matchup',
+      duration_days: 30, num_weeks: 4, playoff_teams: 2, draft_status: 'not_started', draft_date: k.draftAt,
+    }).select().single();
+    if (made.error || !made.data) throw new Error(`create ${k.name} league refused: ${made.error?.message}`);
+    const league = made.data as { id: string; invite_code: string };
+    const seat = await boss.from('league_members').insert({ league_id: league.id, user_id: m1.id, role: 'commissioner' });
+    if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
+    if (k.mode === 'price_tiers') {
+      const slots = await boss.from('league_draft_slots').insert(TIERS.map((t, i) => ({ league_id: league.id, slot_index: i, slot_count: 1, ...t, category_id: null })));
+      if (slots.error) throw new Error(`price tiers refused: ${slots.error.message}`);
+    }
+    for (const m of TRADERS.slice(1)) {
+      await act('join', `${m.name} joins the ${k.name} league`, 'ok', () => w.as(m.id).functions.invoke('join-league', { body: { code: league.invite_code } }) as PromiseLike<Reply>);
+    }
+    leagues.push({ id: league.id, ...k });
+    facts.leagueIds.push(league.id);
+  }
+  facts.leagueId = facts.leagueIds[0];
+
+  for (const l of leagues) {
+    await w.scheduler.runUntil(Date.parse(l.draftAt) + 30_000);
+    await playDraft(w, l.id, TRADERS, '', say);
+    const st = (await w.sqlOwner.query<{ s: string; n: number }>(
+      `select draft_status s, (select count(*)::int from drafts where league_id = $1) n from leagues where id = $1`, [l.id])).rows[0];
+    if (st.s !== 'completed' || st.n !== 12) throw new Error(`the ${l.name} draft did not finish (status ${st.s}, ${st.n} picks)`);
+    say(`${l.name} draft over`);
+  }
+  w.phase = 'season';
+
+  // ── what the managers know: the raw rows and the price world ────────────────────────────────
+  type Mine = { stocks: string[]; spent: number };
+  const book = async (leagueId: string) => {
+    const by = new Map<string, Mine>(TRADERS.map((m) => [m.id, { stocks: [], spent: 0 }]));
+    for (const e of (await readLedger(w, leagueId)).rows) {
+      const x = by.get(e.user)!;
+      x.spent += (e.kind === 'sell' ? -1 : 1) * e.qty * e.price;
+      x.stocks = e.kind === 'sell' ? x.stocks.filter((s) => s !== e.symbol) : [...x.stocks, e.symbol];
+    }
+    const taken = new Set([...by.values()].flatMap((x) => x.stocks));
+    return { of: (uid: string) => by.get(uid)!, free: SYMBOLS.filter((s) => !taken.has(s)) };
+  };
+  const price = (s: string) => w.prices.priceAt(s, clock.now());
+  const byPrice = (xs: string[]) => [...xs].sort((a, b) => price(a) - price(b) || (a < b ? -1 : 1));
+  const trade = (m: { id: string }, leagueId: string, body: Record<string, unknown>) =>
+    () => w.as(m.id).functions.invoke('record-trade', { body: { league_id: leagueId, ...body } }) as PromiseLike<Reply>;
+  const until = (iso: string) => w.scheduler.runUntil(Date.parse(iso));
+  /** The slot a manager's stock sat in, as its row says (a price on a tier's edge fits two of them). */
+  const slotOf = async (leagueId: string, uid: string, symbol: string): Promise<Slot> => {
+    const L = await readLedger(w, leagueId);
+    const row = L.rows.filter((e) => e.user === uid && e.symbol === symbol && e.kind !== 'sell').pop();
+    const slot = L.slots.find((s) => s.id === row?.slot);
+    if (!slot) throw new Error(`scenario: ${symbol} sits in no slot of the league`);
+    return slot;
+  };
+  const range = (s: Slot) => (s.min == null ? `up to $${s.max}` : s.max == null ? `$${s.min} up` : `$${s.min} to $${s.max}`);
+  /** The first of `xs` that will do; a seed that has none stops with a sentence, not an undefined stock. */
+  const oneOf = (xs: string[], will: (s: string) => boolean, what: string) => {
+    const s = xs.find(will);
+    if (!s) throw new Error(`scenario: no free stock ${what}`);
+    return s;
+  };
+
+  // ── Monday, half a minute before the open: closed ───────────────────────────────────────────
+  await until('2027-01-04T14:29:30Z');
+  for (const l of leagues) {
+    const b = await book(l.id);
+    await act('sell while closed', `${m4.name} tries to sell ${b.of(m4.id).stocks[0]} before the open (${l.name})`, 'refused', trade(m4, l.id, { action: 'sell', symbol: b.of(m4.id).stocks[0] }));
+  }
+
+  // ── Wednesday 11:00 ET ──────────────────────────────────────────────────────────────────────
+  await until('2027-01-06T16:00:00Z');
+  // For ten minutes one free stock and one held stock per league have no price at all.
+  const dark = new Map<string, { free: string; held: string }>();
+  for (const l of leagues) {
+    const b = await book(l.id);
+    dark.set(l.id, { free: b.free[(w.opts.seed * 5) % b.free.length], held: b.of(m3.id).stocks[0] });
+  }
+  w.prices.faults.push({ kind: 'unpriced', from: clock.now(), to: clock.now() + 600_000, symbols: [...dark.values()].flatMap((d) => [d.free, d.held]) });
+  const priced = (s: string) => w.prices.hasPrice(s, clock.now());
+  for (const l of leagues) {
+    const d = dark.get(l.id)!, b = await book(l.id);
+    const other = b.free.find(priced)!, mine = b.of(m3.id).stocks.find(priced);
+    await act('buy with no price', `${m3.name} tries to buy ${d.free}, which has no price (${l.name})`, 'refused', trade(m3, l.id, { action: 'buy', symbol: d.free }));
+    await act('sell with no price', `${m3.name} tries to sell ${d.held}, which has no price (${l.name})`, 'refused', trade(m3, l.id, { action: 'sell', symbol: d.held }));
+    await act('swap with no price', `${m3.name} tries to swap ${d.held}, which has no price, for ${other} (${l.name})`, 'refused', trade(m3, l.id, { action: 'swap', symbol: other, sell_symbol: d.held }));
+    if (mine) await act('swap with no price', `${m3.name} tries to swap ${mine} for ${d.free}, which has no price (${l.name})`, 'refused', trade(m3, l.id, { action: 'swap', symbol: d.free, sell_symbol: mine }));
+  }
+
+  // ── Wednesday 11:20 ET: every stock has a price again ───────────────────────────────────────
+  await until('2027-01-06T16:20:00Z');
+  for (const l of leagues) {
+    // the stock that had no price sells now
+    await act('sell', `${m3.name} sells ${dark.get(l.id)!.held} (${l.name})`, 'ok', trade(m3, l.id, { action: 'sell', symbol: dark.get(l.id)!.held }));
+    // a full roster: a plain buy has no slot to go into; a stock someone else holds, or one not held, is refused
+    let b = await book(l.id);
+    await act('buy with no free slot', `${m1.name} tries to buy ${byPrice(b.free)[0]} with every slot taken (${l.name})`, 'refused', trade(m1, l.id, { action: 'buy', symbol: byPrice(b.free)[0] }));
+    await act('sell unheld', `${m1.name} tries to sell ${b.of(m2.id).stocks[0]}, which ${m2.name} holds (${l.name})`, 'refused', trade(m1, l.id, { action: 'sell', symbol: b.of(m2.id).stocks[0] }));
+
+    // mgr2 sells one, then buys: first what the league's rule refuses, then what it allows
+    const gone = byPrice(b.of(m2.id).stocks)[0];
+    await act('sell', `${m2.name} sells ${gone} (${l.name})`, 'ok', trade(m2, l.id, { action: 'sell', symbol: gone }));
+    b = await book(l.id);
+    const left = Math.round((BUDGET - b.of(m2.id).spent) * 100) / 100;
+    const cheap = byPrice(b.free);
+    let target = cheap[Math.floor(cheap.length / 2)];
+    if (l.mode === 'budget_cap') {
+      const over = cheap.find((s) => price(s) > left);
+      if (over) await act('buy over budget', `${m2.name} tries to buy ${over} at $${price(over)} with $${left} left`, 'refused', trade(m2, l.id, { action: 'buy', symbol: over }));
+      target = cheap.filter((s) => price(s) <= left).pop()!; // the dearest one the budget covers
+    }
+    if (l.mode === 'price_tiers') {
+      // the slot a held stock sits in was set when it came in; the low tier is the one this sale freed
+      const freed = await slotOf(l.id, m2.id, gone);
+      const wrong = oneOf(b.free, (s) => !slotTakes(freed, price(s)), `outside the slot for ${range(freed)}`);
+      await act('buy outside the slot', `${m2.name} tries to buy ${wrong} at $${price(wrong)} into the slot for ${range(freed)}`, 'refused', trade(m2, l.id, { action: 'buy', symbol: wrong }));
+      target = oneOf(b.free, (s) => slotTakes(freed, price(s)), `for the slot for ${range(freed)}`);
+    }
+    await act('buy', `${m2.name} buys ${target} (${l.name})`, 'ok', trade(m2, l.id, { action: 'buy', symbol: target }));
+  }
+
+  // The number of slots, on its own: in the budget league mgr4 trades their dearest stock for the cheapest
+  // free one, so their roster is full and there is money left. Only the slot limit can refuse one more.
+  {
+    const l = leagues.find((x) => x.mode === 'budget_cap')!;
+    let b = await book(l.id);
+    const dear = byPrice(b.of(m4.id).stocks).pop()!;
+    await act('swap', `${m4.name} swaps ${dear} for ${byPrice(b.free)[0]} (${l.name})`, 'ok', trade(m4, l.id, { action: 'swap', symbol: byPrice(b.free)[0], sell_symbol: dear }));
+    b = await book(l.id);
+    const more = byPrice(b.free)[0], left = Math.round((BUDGET - b.of(m4.id).spent) * 100) / 100;
+    if (price(more) > left) throw new Error(`scenario: ${m4.name} has $${left} left, too little for ${more} at $${price(more)}`);
+    await act('buy a stock too many', `${m4.name} tries to buy ${more} at $${price(more)} with every slot taken and $${left} left`, 'refused', trade(m4, l.id, { action: 'buy', symbol: more }));
+  }
+
+  // ── Wednesday 8:00 PM ET: closed ────────────────────────────────────────────────────────────
+  await until('2027-01-07T01:00:00Z');
+  for (const l of leagues) {
+    const b = await book(l.id);
+    await act('buy while closed', `${m3.name} tries to buy ${b.free[0]} in the evening (${l.name})`, 'refused', trade(m3, l.id, { action: 'buy', symbol: b.free[0] }));
+  }
+
+  // ── Friday, half a minute before the close and half a minute after it ───────────────────────
+  await until('2027-01-08T20:59:30Z');
+  for (const l of leagues) {
+    const b = await book(l.id), mine = byPrice(b.of(m1.id).stocks)[0];
+    const left = BUDGET - b.of(m1.id).spent + price(mine);
+    const sits = l.mode === 'price_tiers' ? await slotOf(l.id, m1.id, mine) : null;
+    const target = oneOf(byPrice(b.free), (s) => l.mode === 'budget_cap' ? price(s) <= left : sits ? slotTakes(sits, price(s)) : true, `for ${m1.name} to swap ${mine} for (${l.name})`);
+    await act('swap', `${m1.name} swaps ${mine} for ${target} seconds before the close (${l.name})`, 'ok', trade(m1, l.id, { action: 'swap', symbol: target, sell_symbol: mine }));
+  }
+  await until('2027-01-08T21:00:30Z');
+  for (const l of leagues) {
+    const mine = (await book(l.id)).of(m4.id).stocks[0];
+    await act('sell while closed', `${m4.name} tries to sell ${mine} seconds after the close (${l.name})`, 'refused', trade(m4, l.id, { action: 'sell', symbol: mine }));
+  }
+
+  await until('2027-01-09T17:00:00Z'); // past scoring and the Saturday heal
+  say('week 1 closed and scored in all three leagues');
+  return facts;
+}

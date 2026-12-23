@@ -42,7 +42,12 @@ function hash(...parts: (string | number)[]): number {
   return h >>> 0;
 }
 
-export type FaultKind = 'timeout' | 'refuse' | 'no_trade';
+/**
+ * `timeout`, `refuse` and `no_trade` break a REQUEST. `unpriced` breaks nothing: the named stocks have no
+ * trade, quote or bar at all in that window, as a stock that has never traded, and every endpoint leaves
+ * them out. The supplier itself is well, so it excuses nothing (`broken` lists only broken requests).
+ */
+export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'unpriced';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
 export class PriceWorld {
@@ -99,10 +104,20 @@ export class PriceWorld {
     return out;
   }
 
+  /** Is there a session on at `ms`? (the regular hours) */
+  marketOpen(ms: number): boolean {
+    const d = etDate(ms), b = sessionBounds(d);
+    return isSession(d) && ms >= b.open && ms < b.close;
+  }
+  /** Does the stock have a price at `ms`? */
+  hasPrice(sym: string, ms: number): boolean {
+    return !this.faults.some((f) => f.kind === 'unpriced' && ms >= f.from && ms < f.to && f.symbols?.includes(sym.toUpperCase()));
+  }
+
   // ── faults ──────────────────────────────────────────────────────────────
   private faultFor(url: URL): Fault | undefined {
     const t = this.now();
-    return this.faults.find((f) => t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
+    return this.faults.find((f) => f.kind !== 'unpriced' && t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
       (!f.symbols || f.symbols.some((s) => url.href.toUpperCase().includes(s))));
   }
 
@@ -122,7 +137,8 @@ export class PriceWorld {
     const none = () => new Response(JSON.stringify({ message: 'no trade found' }), { status: 404, headers: JSON_H });
     const p = url.pathname.replace(/^\/v2/, '');
     const q = url.searchParams;
-    const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+    const has = (s: string) => this.hasPrice(s, now);
+    const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).filter(has);
     const t0 = this.lastSessionMinute(now);
     const trade = (s: string) => ({ t: new Date(t0).toISOString(), p: this.tape(s, t0), s: 100, x: 'V' });
     const quote = (s: string) => {
@@ -144,11 +160,13 @@ export class PriceWorld {
     if (m) {
       if (fault?.kind === 'no_trade') return none();
       const s = decodeURIComponent(m[1]).toUpperCase();
+      if (!has(s)) return none();
       return m[2] === 'trades' ? ok({ symbol: s, trade: trade(s) }) : m[2] === 'quotes' ? ok({ symbol: s, quote: quote(s) }) : ok({ symbol: s, bar: bar(s) });
     }
     m = /^\/stocks\/([^/]+)\/snapshot$/.exec(p);
     if (m) {
       const s = decodeURIComponent(m[1]).toUpperCase();
+      if (!has(s)) return none();
       return ok({ symbol: s, latestTrade: trade(s), latestQuote: quote(s), minuteBar: bar(s), dailyBar: this.dailyBars(s, etDate(now), etDate(now), now)[0] ?? null });
     }
     if (p === '/stocks/snapshots') {
@@ -158,6 +176,7 @@ export class PriceWorld {
     m = /^\/stocks\/([^/]+)\/trades$/.exec(p);
     if (m) {
       const s = decodeURIComponent(m[1]).toUpperCase();
+      if (!has(s)) return ok({ symbol: s, trades: [], next_page_token: null });
       const end = q.get('end') ? Math.min(parseTime(q.get('end'), now, 'end'), now) : now;
       const at = this.lastSessionMinute(end);
       return ok({ symbol: s, trades: [{ t: new Date(at).toISOString(), p: this.tape(s, at), s: 100, x: 'V' }], next_page_token: null });
@@ -172,6 +191,7 @@ export class PriceWorld {
       const desc = q.get('sort') === 'desc';
       const limit = Number(q.get('limit') ?? 10000);
       const per = (s: string) => {
+        if (!has(s)) return [];
         let rows = tf === '1Day' ? this.dailyBars(s, etDate(startMs), etDate(endMs), now, startMs) : this.minuteBars(s, startMs, endMs);
         if (desc) rows = rows.reverse();
         return rows.slice(0, limit);
