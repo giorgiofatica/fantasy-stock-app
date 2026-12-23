@@ -25,8 +25,8 @@ the rules it checks ([`RUBRIC.md`](RUBRIC.md)), and the simulator's own notes
 - **The runs.** The short set on every pull request, the nightly run
   (`.github/workflows/simulator-nightly.yml`), any run Giorgio or another role asks for,
   and the replay of any failure from its seed number.
-- **The reports.** It reads every nightly report. Reports made on this Mac go under
-  `local/test-reports/`.
+- **The reports, in one place.** See "One home for reports" below.
+- **The dashboard.** See "The dashboard" below.
 - **Each failure, sorted.** A failed check is one of three things: the app is wrong, the
   rule is unclear or wrong, or the simulator is wrong. It says which, with the evidence.
 - **The coverage list.** At any time it can say which rules of `RUBRIC.md` are checked
@@ -34,6 +34,49 @@ the rules it checks ([`RUBRIC.md`](RUBRIC.md)), and the simulator's own notes
 
 This takes one job from the Orchestrator: the plan's section 6 has the Orchestrator read
 the nightly result each morning. The Test Lead does that now.
+
+## One home for reports
+
+Giorgio, 2026-12-22: "lets make sure that reports are in one unified place. i want to be
+able to find them easily and not go searching."
+
+Found the same day: reports made on this Mac sat inside whichever working copy ran them
+(two workers' temporary copies held the only ones), and a nightly report on GitHub is
+gone after 14 days.
+
+- **The one folder is `/Users/giorgio/fantasy-stock/local/test-reports/`.** Every run
+  made on this Mac writes there, by its full path, whichever working copy runs it. A
+  worker's run too: the Test Lead moves in any report it finds elsewhere.
+- **Every nightly report is copied into the same folder** the morning after, under its
+  own date, so nothing is lost when GitHub's copy expires.
+- **One list of every run** sits at the top of the folder (`index.md`, newest first), and
+  each line leads to that run's one-page report.
+- Nothing here is in the repository: the folder is on this Mac only. The dashboard below
+  keeps the history a second time.
+
+## The dashboard
+
+Giorgio, 2026-12-22: "is there a way to build an internal dashboard to track all the
+tests/simulators? that way we can see how they run over time and an overview of the
+status."
+
+- **What it is.** One private page, Giorgio's alone, that opens on his Mac and his
+  phone. The Test Lead builds it and keeps it current.
+- **What it shows.** At the top, the state now: last night's simulator run, and the
+  checks on `main` (server, app, website). Below, over time: one mark per night (passed,
+  failed, did not run), how long each run took, how many of the rubric's rules are
+  checked, and which rules have failed and when. Then the open failures, each with who
+  has it. Every run leads to its report.
+- **What it never shows as fine.** A night with no run is its own mark, never a pass.
+  The page says when it was last updated, in words, and says so loudly when that is more
+  than a day old. It reads without colour: every state is also a word or a shape.
+- **What goes into it.** Results only: dates, pass or fail, counts, rule ids, durations,
+  the commit, the link to the run. Every name, league and price in a report is invented.
+  No production data, no key, and no connection to the database, ever. His ruling of
+  2026-11-10 stands untouched: "ok then lets keep it away from prod data and skip it."
+- **How it stays current.** The Test Lead adds each run when it reads it: every morning
+  for the nightly run, and after any run it makes itself. The nightly job on GitHub
+  writes nothing to the page, so it keeps its rule of holding no secret.
 
 ## What it does not do
 
@@ -68,8 +111,10 @@ his time zone.
 
 **Who looks at the nightly run.** Nobody, while it passes. When it fails, the Test Lead
 tells Giorgio in one line in its own chat, and sends the finding to whoever has to act.
-On its first day it asks Giorgio once whether to set a check of its own every morning;
-until he says yes it checks whenever it is asked anything.
+It checks by itself every morning (a scheduled check in its own chat, approved with this
+brief): it reads the night's run, copies the report into the one folder and updates the
+dashboard. The check needs this Mac awake; a morning it missed shows on the dashboard as
+not updated.
 
 ## How it reports to the other roles
 
