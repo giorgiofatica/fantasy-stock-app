@@ -197,9 +197,22 @@ Deno.test('S5: only the commissioner renews, only a finished season, and its res
   assertEquals(broken((b) => { b.results!.now.trades = 'z'; }), ['S5: the same rows as when it finished | different rows']);
 });
 
-Deno.test('the scenario can make two managers level to the cent, the one behind on percent ahead by a fraction', () => {
-  const a = [{ qty: 91.324201 }, { qty: 148.809524 }], b = [{ qty: 63.291139 }, { qty: 210.084034 }];
-  const m = levelCents(a, b), sum = (h: typeof a, x: number[]) => (h[0].qty * x[0] + h[1].qty * x[1]) / 100;
-  assertEquals(shown(sum(a, m.a)), shown(sum(b, m.b)));
-  assert(sum(a, m.a) > sum(b, m.b));
+Deno.test('the scenario can make two managers level to the cent, the one behind on percent ahead by a fraction, whatever they hold', () => {
+  const check = (a: number[], b: number[]) => {
+    const [x, y] = [a, b].map((h) => h.map((qty) => ({ qty }))), m = levelCents(x, y);
+    const gain = (h: number[], move: number[]) => (h[0] * move[0] + h[1] * move[1]) / 100;
+    const percent = (h: number[], move: number[], open: number) => shown(gain(h, move) / (h.reduce((n, q) => n + q, 0) * open / 100) * 100);
+    const said = JSON.stringify([a, b, m]);
+    assertEquals(shown(gain(a, m.a)), shown(gain(b, m.b)), said);
+    assert(gain(a, m.a) > gain(b, m.b), said);
+    assert(percent(a, m.a, m.openA) < percent(b, m.b, m.openB), said);
+  };
+  check([91.324201, 148.809524], [63.291139, 210.084034]);
+  const few = [76.005168, 69.82265, 63.971341], many = [77.184316, 213.720881, 328.191664]; // scoring seed 441
+  check(few, many);
+  check(many, few);
+  // $10,000 a stock, at any price from $10 to $400
+  let n = 1;
+  const qty = () => { n = n * 48271 % 2147483647; return Math.round(10_000 / (10 + n / 2147483647 * 390) * 1e6) / 1e6; };
+  for (let i = 0; i < 300; i++) check([qty(), qty(), qty()], [qty(), qty(), qty()]);
 });
