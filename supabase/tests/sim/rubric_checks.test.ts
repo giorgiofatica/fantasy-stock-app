@@ -113,7 +113,7 @@ Deno.test("O7: a deleted manager's history is still checked, read as another mem
   const check = async (kept: number) => {
     const pick = (user_id: string, symbol: string, quantity: number) => ({ t: '2027-01-03T15:00:00Z', user_id, symbol, quantity, entry_price: 10 });
     const w = {
-      prices: { faults: [] },
+      prices: { supplierDown: () => false },
       sqlOwner: {
         query: (sql: string, p: unknown[]) => {
           const rows = /from drafts/.test(sql) ? [pick(U, 'SBO', 40), pick(GONE, 'SCA', 10)]
