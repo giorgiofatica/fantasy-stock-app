@@ -542,3 +542,53 @@ Deno.test('(f) fallback: a malformed SKIP row WITH a quantity is still not a hol
   const p = calculatePortfolio(CASH, [{ ...SKIP_ROW, quantity: 3, entry_price: 5 }], [], new Map());
   assertEquals(p.holdings, []);
 });
+
+Deno.test('(f) fallback: every held stock without a usable price is named, per stock; a priced portfolio names none', () => {
+  const picks = ['AAA', 'BBB', 'CCC', 'DDD', 'EEE'].map((symbol) => ({ user_id: CASH, symbol, entry_price: 10, quantity: 2 }));
+  const p = calculatePortfolio(CASH, picks, [], new Map([['AAA', 11], ['BBB', 0], ['CCC', NaN], ['DDD', -1]]));
+  assertEquals(p.unpriced, ['BBB', 'CCC', 'DDD', 'EEE']);
+  assertEquals(calculatePortfolio(CASH, picks, [], new Map(picks.map((x) => [x.symbol, 11]))).unpriced, []);
+});
+
+Deno.test('(f) fallback: a sold-out stock, and the rounding dust of a full sale, need no price', () => {
+  const buy = (symbol: string, quantity: number) => ({ user_id: CASH, symbol, entry_price: 10, quantity });
+  const sell = (symbol: string, quantity: number) => ({ user_id: CASH, symbol, action: 'sell', quantity, price: 12 });
+  // 0.1 + 0.1 + 0.1 - 0.3 leaves 5.5e-17 in floating point: above zero, below a holding.
+  const p = calculatePortfolio(CASH, [buy('AAA', 2), buy('OUT', 3), buy('DUST', 0.1), buy('DUST', 0.1), buy('DUST', 0.1)],
+    [sell('OUT', 3), sell('DUST', 0.3)], new Map([['AAA', 11]]));
+  assertEquals(p.unpriced, []);
+  assertEquals(p.holdings.map((h) => h.symbol), ['AAA'], 'dust is not a position');
+  assertEquals([p.totalCost, p.totalValue, p.gain], [20, 22, 2]);
+});
+
+/** The formula before the refusal, kept as the oracle: a fully priced portfolio must score to the same bits. */
+function oldGain(drafts: Row[], trades: Row[], prices: Map<string, number>): [number, number, number] {
+  const h = new Map<string, { q: number; c: number }>();
+  const of = (s: string) => h.get(s) ?? h.set(s, { q: 0, c: 0 }).get(s)!;
+  for (const d of drafts) { const x = of(d.symbol); x.q += d.quantity; x.c += d.entry_price! * d.quantity; }
+  for (const t of trades) {
+    const x = of(t.symbol);
+    if (t.action === 'buy') { x.q += t.quantity; x.c += t.price! * t.quantity; }
+    else { const avg = x.q > 0 ? x.c / x.q : t.price!; x.q -= t.quantity; x.c -= avg * t.quantity; }
+  }
+  let cost = 0, value = 0;
+  for (const [s, x] of h) { if (x.q <= 0) continue; cost += x.c; value += (prices.get(s) || (x.c / x.q)) * x.q; }
+  return [cost, value, value - cost];
+}
+type Row = { user_id: string; symbol: string; quantity: number; entry_price?: number; price?: number; action?: string };
+
+Deno.test('(f) fallback PARITY: 500 fully priced portfolios score exactly as before the refusal', () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  for (let n = 0; n < 500; n++) {
+    const syms = Array.from({ length: 1 + Math.floor(rnd() * 6) }, (_, i) => `S${i}`);
+    const drafts: Row[] = syms.map((symbol) => ({ user_id: CASH, symbol, entry_price: 1 + rnd() * 300, quantity: rnd() * 20 }));
+    const trades: Row[] = Array.from({ length: Math.floor(rnd() * 6) }, () => ({
+      user_id: CASH, symbol: syms[Math.floor(rnd() * syms.length)], action: rnd() < 0.5 ? 'buy' : 'sell',
+      quantity: rnd() * 8, price: 1 + rnd() * 300,
+    }));
+    const prices = new Map(syms.map((s) => [s, 1 + rnd() * 300]));
+    const p = calculatePortfolio(CASH, drafts, trades, prices);
+    assertEquals([p.unpriced, p.totalCost, p.totalValue, p.gain], [[], ...oldGain(drafts, trades, prices)]);
+  }
+});

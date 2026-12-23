@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ea134ec5145d171382360091cc5f605a689397a4",
-    "commitShort": "ea134ec5",
+    "commit": "8799c93ff46dd50730dc4ab6ce3778f7bb7ab023",
+    "commitShort": "8799c93f",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "orch/arch-anchors",
+    "branch": "orch/fallback-unpriced",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-22T17:59:36Z",
-    "sourceHash": "sha256:8067543ec022aa10acaab324a170a86873825f6c8fd962ab689e4ceef3c2230b",
+    "timestamp": "2026-12-23T03:11:28Z",
+    "sourceHash": "sha256:4cb92d379250c0491aa0e2d0a4ca0c1876d1830206fcc905d5ecc72b20f56965",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 22.9,
-    "ageDays": 1,
+    "ageHours": 32.1,
+    "ageDays": 1.3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -1335,7 +1335,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1428
+        "lines": 1444
       },
       "db": null,
       "declared": null,
@@ -20610,7 +20610,7 @@
         "*"
       ],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1204"
+        "supabase/functions/process-week-results/index.ts:1220"
       ]
     },
     {
@@ -20623,7 +20623,7 @@
       "payload": ".from('league_standings').insert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1228"
+        "supabase/functions/process-week-results/index.ts:1244"
       ]
     },
     {
@@ -20636,7 +20636,7 @@
       "payload": ".from('league_standings').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1213"
+        "supabase/functions/process-week-results/index.ts:1229"
       ]
     },
     {
@@ -20710,7 +20710,7 @@
       "payload": ".from('matchups').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/process-week-results/index.ts:1148",
+        "supabase/functions/process-week-results/index.ts:1164",
         "supabase/functions/process-week-results/index.ts:230"
       ]
     },
@@ -34587,7 +34587,7 @@
           "detail": "GUARDS 1 & 2 — decideBatchScoring. A snapshot-less batch is skipped whole: stale_no_snapshots (>72h) or no_snapshots_week_gt_1. Freshness is checked first, and that order is load-bearing for ops labelling.",
           "files": [
             "supabase/functions/process-week-results/index.ts:804",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:238"
+            "supabase/functions/process-week-results/scoring-eligibility.ts:249"
           ]
         },
         {
@@ -34610,7 +34610,7 @@
         {
           "n": 9,
           "edge": "e.fn.process-week-results->ext.alpaca-data",
-          "detail": "Current prices for the fallback scorer only, and only under the `regular` schedule (Guard 3c). One fetchWeekPrices call (_shared/week-price.ts, the price rule shared with both snapshot jobs) with no session bar: the last trade from this week onward, else a sane two-sided IEX midpoint, else the most recent real close from this week's sessions. Never throws: a failed request leaves its symbols unpriced (logged), and the fallback scorer then values an unpriced holding at its cost.",
+          "detail": "Current prices for the fallback scorer only, and only under the `regular` schedule (Guard 3c). One fetchWeekPrices call (_shared/week-price.ts, the price rule shared with both snapshot jobs) with no session bar: the last trade from this week onward, else a sane two-sided IEX midpoint, else the most recent real close from this week's sessions. Never throws: a failed request leaves its symbols unpriced (logged), and a manager holding any unpriced stock is refused (unscoreable_participant_no_current_price; the matchup stays pending), never scored at cost.",
           "files": [
             "supabase/functions/process-week-results/index.ts:879",
             "supabase/functions/_shared/week-price.ts:201",
@@ -34622,9 +34622,9 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARD 3a — decideUserScorer picks full | close_incomplete | cash_only | fallback | unscoreable per user. A snapshot-less user past week 1 is unscoreable: cumulative-from-entry is all-time P/L, not a weekly delta. index.ts reaches it only through decideUserScorerUnderSchedule (Guard 3c), which turns fallback into unscoreable under any schedule but `regular`.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:936",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:344",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:402"
+            "supabase/functions/process-week-results/index.ts:938",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:355",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:413"
           ]
         },
         {
@@ -34632,8 +34632,8 @@
           "edge": "e.fn.process-week-results->mod.process-week-results/scoring-eligibility",
           "detail": "GUARD 3b — decideMatchupScoring refuses any matchup containing an unscoreable participant. Byes gate on team1 only. Refused matchups keep team1_gain NULL and stay pending.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1022",
-            "supabase/functions/process-week-results/scoring-eligibility.ts:466"
+            "supabase/functions/process-week-results/index.ts:1035",
+            "supabase/functions/process-week-results/scoring-eligibility.ts:477"
           ]
         },
         {
@@ -34641,7 +34641,7 @@
           "edge": "e.fn.process-week-results->tbl.matchups#update",
           "detail": "Winner written: regular-season bye = no result, empty portfolio = auto-loss, else dollar gain, tiebreak percent then playoff seed. A playoff winner then fills its next-round slot BY ADDRESS (playoff_round_number, bracket_position), conditional on the slot being empty.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1152"
+            "supabase/functions/process-week-results/index.ts:1168"
           ]
         },
         {
@@ -34649,7 +34649,7 @@
           "edge": "e.fn.process-week-results->tbl.league_standings#update",
           "detail": "Read-then-increment, not transactional and NOT reversible. This irreversibility is the entire reason guards 1-3 refuse rather than fabricate.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1215"
+            "supabase/functions/process-week-results/index.ts:1231"
           ]
         },
         {
@@ -34657,7 +34657,7 @@
           "edge": "e.fn.process-week-results->tbl.leagues#update",
           "detail": "current_week re-read per batch and advanced only when the batch IS the current week and every game of it is scored on both halves — so a guard-skipped week blocks advancement instead of being stepped over. The write is compare-and-set on the week read; a failed read or write refuses (skipped[]) and healMissedWeekAdvances retries it on the next run.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1301",
+            "supabase/functions/process-week-results/index.ts:1317",
             "supabase/functions/process-week-results/week-advance.ts:265",
             "supabase/functions/process-week-results/week-advance.ts:182"
           ]
@@ -37292,10 +37292,10 @@
       "supabase/functions/preview-league/index.ts:92 -> league_invites.select",
       "supabase/functions/preview-league/index.ts:96 -> leagues.select",
       "supabase/functions/preview-league/inviter.ts:38 -> user_profiles.select",
-      "supabase/functions/process-week-results/index.ts:1148 -> matchups.update",
-      "supabase/functions/process-week-results/index.ts:1204 -> league_standings.select",
-      "supabase/functions/process-week-results/index.ts:1213 -> league_standings.update",
-      "supabase/functions/process-week-results/index.ts:1228 -> league_standings.insert",
+      "supabase/functions/process-week-results/index.ts:1164 -> matchups.update",
+      "supabase/functions/process-week-results/index.ts:1220 -> league_standings.select",
+      "supabase/functions/process-week-results/index.ts:1229 -> league_standings.update",
+      "supabase/functions/process-week-results/index.ts:1244 -> league_standings.insert",
       "supabase/functions/process-week-results/index.ts:159 -> matchups.select",
       "supabase/functions/process-week-results/index.ts:230 -> matchups.update",
       "supabase/functions/process-week-results/index.ts:248 -> matchups.select",
