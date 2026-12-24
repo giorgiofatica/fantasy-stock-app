@@ -836,19 +836,22 @@ export async function chooseAutoPick(
 
   // One candidate, priced LIVE and judged by the one gate. A null = refused or unpriced.
   // THE WHOLE FEED DOWN IS NOT N DEAD STOCKS (simulator rule D7, 2026-12-23). A request the vendor
-  // failed says nothing about the stock, so one snapshot request asks whether the vendor answers at
-  // all. It does not: stop this call, cool nothing, and the turn is searched again from the top (the
-  // queue, then the largest) once prices are back. It does: ask for this stock once more, and only a
-  // second failure cools it, so a stock that always fails can never hold the turn.
+  // failed says nothing about the stock, so ask for it once through the snapshot endpoint. That fails
+  // too: stop this call, cool nothing, and the turn is searched again from the top (the queue, then
+  // the largest) once prices are back. It has a price: that is the latest trade or minute bar, the
+  // fill's own first two sources, so it is this stock's live price. It answers without one: ask once
+  // more, and only then cool the stock, so one that always fails can never hold the turn.
   let vendorDown = false;
   const askLive = async (symbol: string) => {
     const first = await ports.livePrice(symbol);
     if (first.price != null || !first.down) return first;
-    if ((await ports.screenPrices([symbol], 1)).unavailable) {
+    const snap = await ports.screenPrices([symbol], 1);
+    if (snap.unavailable) {
       vendorDown = true;
       return first;
     }
-    return ports.livePrice(symbol);
+    const price = snap.prices.get(symbol);
+    return price != null && Number.isFinite(price) && price > 0 ? { price, source: 'snapshot' } : ports.livePrice(symbol);
   };
   const liveTry = async (c: BotSymbolCandidate): Promise<{ gated: GatedPick; source: string | null } | null> => {
     const symbol = c.symbol.toUpperCase();

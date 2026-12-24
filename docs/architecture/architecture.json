@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "becc353c402cdd84b3689bf5050e25cd7d536ab6",
-    "commitShort": "becc353c",
+    "commit": "29b6a33db2330179e0b062762cda3547eae01c40",
+    "commitShort": "29b6a33d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/auto-pick-after-outage",
     "dirty": true,
@@ -15,17 +15,9 @@
       {
         "code": "M",
         "path": "supabase/functions/_shared/auto-pick.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.ts"
       }
     ],
-    "timestamp": "2026-12-23T23:38:25Z",
+    "timestamp": "2026-12-24T00:04:27Z",
     "sourceHash": "sha256:fb10a32fe80bee6bcd81a76be29758c16b3531dc208cacc742f27aa5faf6955c",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -33,7 +25,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 52.6,
+    "ageHours": 53,
     "ageDays": 2.2,
     "staleAfterDays": 14,
     "stale": false,

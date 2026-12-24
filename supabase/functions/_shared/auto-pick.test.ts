@@ -988,9 +988,21 @@ Deno.test('OUTAGE: the whole feed down with a queue -> the queued stock is still
   assertEquals([r.gated.symbol, r.source], ['S25', 'auto_queue']);
 });
 
-Deno.test('OUTAGE: one failed request while the feed is up -> asked once more, and that stock is taken', async () => {
+Deno.test('OUTAGE: only the snapshot endpoint answers -> each stock is judged at its snapshot price, and nothing is cooled', async () => {
+  for (const queue of [[], ['S25']]) {
+    const m = bigMarket(queue);
+    for (const s of m.stocks) m.refused.add(s.symbol);
+    m.stocks[0].live = 500; // no longer fits: the price in force decides, not the cached one
+    const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
+    assert(r.kind === 'pick', JSON.stringify(r));
+    assertEquals([r.gated.symbol, r.priceSource, m.failures.size], [queue[0] ?? 'S01', 'snapshot', 0]);
+  }
+});
+
+Deno.test('OUTAGE: one failed request, and no snapshot price -> asked once more, and that stock is taken', async () => {
   const m = bigMarket();
   m.blips.add('S00');
+  m.screenPrices = () => Promise.resolve({ prices: new Map<string, number>(), requests: 1, unavailable: undefined });
   const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
   assert(r.kind === 'pick', JSON.stringify(r));
   assertEquals([r.gated.symbol, m.failures.size], ['S00', 0]);
@@ -998,7 +1010,10 @@ Deno.test('OUTAGE: one failed request while the feed is up -> asked once more, a
 
 Deno.test('OUTAGE: stocks that keep failing while the feed is up are cooled, and the walk gets past them', async () => {
   const m = bigMarket();
-  for (let i = 0; i < 25; i++) m.refused.add(`S${String(i).padStart(2, '0')}`); // more than one call can try
+  for (const s of m.stocks.slice(0, 25)) { // more than one call can try, and no endpoint has a price for them
+    m.refused.add(s.symbol);
+    s.live = null;
+  }
   const st = stateWith({}, fillerPicks([]));
   assertEquals((await chooseAutoPick(st, m, 7)).kind, 'retry_later');
   assertEquals(m.failures.size, LIVE_MAX_ATTEMPTS);
