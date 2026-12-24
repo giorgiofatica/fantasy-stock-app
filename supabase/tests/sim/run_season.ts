@@ -15,15 +15,17 @@ import { playSeason, SEASON_JOBS } from './scenario_season.ts';
 import { playTrading } from './scenario_trading.ts';
 import { playClaims } from './scenario_claims.ts';
 import { playScoring } from './scenario_scoring.ts';
+import { playDrafts } from './scenario_draft.ts';
+import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { type Blind, checkBlind, checkClaims, claimCalls, type ClaimBook, readClaims } from './claim_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
-export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring';
-const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes' };
-export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[] }
+export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring' | 'draft';
+const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start' };
+export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[]; /** drafts as they stood at a moment that later passes (a postponement that is put right) */ drafts?: Array<{ book: DraftBook; now: number }> }
 export interface Kept { w: World; facts: { leagueId: string; week: number; weeks: number[]; steps: string[] } }
 
 async function play(w: World, scenario: Scenario): Promise<Played> {
@@ -31,16 +33,24 @@ async function play(w: World, scenario: Scenario): Promise<Played> {
   if (scenario === 'trading') return await playTrading(w);
   if (scenario === 'claims') return await playClaims(w);
   if (scenario === 'scoring') return await playScoring(w);
+  if (scenario === 'draft') return await playDrafts(w);
   const f = await playOneLeague(w);
   return { leagueId: f.leagueId, weeks: [f.week], steps: f.steps, surprises: [], actions: new Map() };
 }
 
 /** Play one season. With `keep`, the world stays open (the caller closes it) so checks can be re-run on tampered data. */
 export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => void | Promise<void>, scenario: Scenario = 'week'): Promise<SeasonResult> {
+  if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
   const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' ? SEASON_JOBS : WEEK_JOBS });
   const rubric = new Rubric(), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
+  // every league there is, one that never started included
+  const judgeDrafts = async () => {
+    for (const { id } of (await w.sqlOwner.query<{ id: string }>('select id from leagues order by created_at, id')).rows) {
+      checkDraft(rubric, await readDraft(w, id), w.prices, { now: clock.now(), blocked: w.cannotStart.get(id) });
+    }
+  };
   const load: SeasonResult['load'] = { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 };
   let sup0 = 0, db0 = 0;
   const origDeliver = w.scheduler['hooks'].deliver;
@@ -86,6 +96,8 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
       books.push(claims);
     }
     if (books.some((b) => b.events.some((e) => !('line' in e)))) checkBlind(rubric, books, facts.looks ?? [], w.replies);
+    await judgeDrafts();
+    for (const d of facts.drafts ?? []) checkDraft(rubric, d.book, w.prices, { now: d.now, blocked: w.cannotStart.get(d.book.leagueId) });
     if (scenario === 'season') await checkSeasonEnded(w, rubric, facts.leagueId);
     if (scenario === 'scoring') for (const L of facts.leagueIds!) await checkSeasonEnded(w, rubric, L);
     const never = (facts.mustMeet ?? []).filter((m) => !met.has(m));
@@ -96,6 +108,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   } catch (e) {
     rubric.fail({ rule: 'RUN', what: `The season could not be played to its end: ${(e as Error).message}`, expected: 'a played season', found: String((e as Error).stack ?? e).slice(0, 400) });
     // what was played is still judged: the rule that broke may be why it stopped
+    if (!rubric.counts.has('D1')) await judgeDrafts().catch((x) => rubric.notes.push(`The draft rules were not judged after the season stopped: ${(x as Error).message}`));
     for (const { id } of (await w.sqlOwner.query<{ id: string }>('select id from leagues order by created_at')).rows) {
       if (!judged.has(id)) await judge(id).catch((x) => rubric.notes.push(`The scoring rules were not judged after the season stopped: ${(x as Error).message}`));
     }

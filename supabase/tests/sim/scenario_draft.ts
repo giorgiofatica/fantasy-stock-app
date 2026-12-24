@@ -1,0 +1,205 @@
+/**
+ * SIX DRAFTS (not a test), stage 2 part 4: what the other scenarios' drafts never reach.
+ *   1. a saved order: the commissioner arranges it, tries again after the lock, and a manager picks one
+ *      second after their clock ran out (inside the grace) and later half a second past the grace;
+ *   2. a budget with no room to spare: everyone reaches for the dearest stock they may still take;
+ *   3. price ranges and a category, with two managers who never show up;
+ *   4. Manual order never saved, and no prices at all while a missed turn waits;
+ *   5. three managers, an hour before: postponed, then a fourth joins, a new time is set and it starts;
+ *   6. a price range no stock is in: postponed, and it stays unstarted.
+ * One after the other on a Sunday, each started by the sweep at its own time.
+ */
+import { clock } from './boot.ts';
+import { SYMBOLS, type World } from './world.ts';
+import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
+import { deadlineOf, type DraftBook, GRACE_MS, pickerAt, readDraft } from './draft_checks.ts';
+
+export const DRAFTERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: `mgr${i}` }));
+const PICK_SECONDS = 30;
+const day = (hhmm: string) => `2027-01-03T${hhmm}:00Z`; // a Sunday
+
+export interface DraftFacts {
+  leagueId: string; leagueIds: string[]; weeks: number[]; steps: string[]; surprises: Surprise[];
+  actions: Map<string, { ok: number; refused: number }>; missing: string[]; notPlayed: string[];
+  drafts: Array<{ book: DraftBook; now: number }>;
+}
+type Who = { id: string; name: string };
+
+export async function playDrafts(w: World): Promise<DraftFacts> {
+  const facts: DraftFacts = { leagueId: '', leagueIds: [], weeks: [], steps: [], surprises: [], actions: new Map(), missing: [], notPlayed: [], drafts: [] };
+  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
+  const act = makeAct(facts, say, () => 0);
+  const met = new Set<string>();
+  const seed = w.opts.seed;
+  const until = (ms: number) => w.scheduler.runUntil(ms);
+  const invoke = (m: Who, fn: string, body: Record<string, unknown>) => w.as(m.id).functions.invoke(fn, { body }) as PromiseLike<Reply>;
+  const rpc = (m: Who, fn: string, args: Record<string, unknown>) => w.as(m.id).rpc(fn, args) as unknown as PromiseLike<Reply>;
+  const sql = async <T>(text: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(text, p)).rows;
+
+  clock.set(day('12:30')); // Sunday 7:30 AM ET
+  w.prices.spreadPrices(SYMBOLS);
+  await w.seedMarket('2026-12-01', '2027-03-31');
+  for (const m of DRAFTERS) await w.signUp(m.id, m.name);
+  // a third of the stocks are in one category; three may not be drafted at all
+  const category = (await sql<{ id: string }>(`select id::text from categories order by slug limit 1`))[0].id;
+  const inCategory = SYMBOLS.filter((_, i) => (i + seed) % 3 === 0);
+  for (const s of inCategory) await sql(`insert into symbol_category_overrides (symbol, category_id, justification) values ($1, $2, 'simulator')`, [s, category]);
+  const barred = [0, 1, 2].map((i) => SYMBOLS[(seed * 7 + i * 17) % SYMBOLS.length]);
+  await sql(`update symbols set is_draftable = false where symbol = any($1)`, [barred]);
+
+  const boss = DRAFTERS[0];
+  const priceNow = (s: string) => w.prices.priceAt(s, clock.now());
+  const cheapFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).map(priceNow).sort((a, b) => a - b);
+
+  async function open(name: string, at: string, seats: Who[], rounds: number, rules: Record<string, unknown>, slots: Array<Record<string, unknown>> = []) {
+    const made = await w.as(boss.id).from('leagues').insert({
+      name: `Sim draft: ${name}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: Math.max(4, seats.length), num_rounds: rounds,
+      allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 2, pick_seconds: PICK_SECONDS,
+      draft_status: 'not_started', draft_date: at, ...rules,
+    }).select().single();
+    if (made.error || !made.data) throw new Error(`create "${name}" refused: ${made.error?.message}`);
+    const l = made.data as { id: string; invite_code: string };
+    const seat = await w.as(boss.id).from('league_members').insert({ league_id: l.id, user_id: boss.id, role: 'commissioner' });
+    if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
+    if (slots.length) {
+      const r = await w.as(boss.id).from('league_draft_slots').insert(slots.map((s, i) => ({ league_id: l.id, slot_index: i, slot_count: 1, price_min: null, price_max: null, category_id: null, ...s })));
+      if (r.error) throw new Error(`slots of "${name}" refused: ${r.error.message}`);
+    }
+    for (const m of seats.slice(1)) await act('join', `${m.name} joins "${name}"`, 'ok', () => invoke(m, 'join-league', { code: l.invite_code }));
+    return { ...l, name, at: Date.parse(at), seats };
+  }
+  type League = Awaited<ReturnType<typeof open>>;
+  const status = async (l: League) => (await sql<{ s: string }>(`select draft_status s from leagues where id = $1`, [l.id]))[0].s;
+  const pick = (l: League, m: Who, symbol: string) => invoke(m, 'validate-and-record-pick', { league_id: l.id, action: 'pick', symbol });
+
+  /** Play a started draft: whoever is up picks from `list` until one is taken; managers in `away` never do. */
+  async function play(l: League, away: Who[], list: (m: Who, free: string[]) => string[], before?: (n: number, m: Who, end: number) => Promise<boolean>, pause = 3_000) {
+    if (await status(l) !== 'in_progress') throw new Error(`"${l.name}" did not start (status ${await status(l)})`);
+    for (let guard = 0; guard < 600; guard++) {
+      const b = await readDraft(w, l.id);
+      if (b.status !== 'in_progress') { say(`"${l.name}" draft over: ${b.picks.length} picks`); return; }
+      const n = b.picks.length + 1, m = l.seats.find((x) => x.id === pickerAt(b.seats, n))!;
+      if (n > l.seats.length * b.rounds) { await until(clock.now() + 2_000); continue; }
+      if (await before?.(n, m, deadlineOf(b, n))) continue;
+      if (away.includes(m)) { await until(clock.now() + 2_000); continue; }
+      const taken = new Set(b.picks.map((p) => p.symbol));
+      let done = false;
+      for (const s of list(m, SYMBOLS.filter((x) => !taken.has(x) && !barred.includes(x)))) {
+        const answer = await pick(l, m, s), d = (answer.data ?? {}) as { ok?: boolean; reason?: string };
+        // an answer that is an error carries its reason in the reply itself: 429 is the app's 60 tries a minute
+        if (answer.error) d.reason = `status ${(answer.error as unknown as { context?: { status?: number } }).context?.status ?? 'unknown'}`;
+        if (d.ok) { say(`${m.name} picks ${s} ("${l.name}", pick ${n})`); done = true; break; }
+        if (d.reason === 'over_budget') met.add('a pick over the budget');
+        if (d.reason === 'budget_reserve') met.add('a pick that leaves too little for the other slots');
+        // the app says it is somebody else's turn: they pick, as they would in the room (D6 judges it)
+        if (d.reason === 'not_your_turn') {
+          for (const x of l.seats) if (x !== m && ((await pick(l, x, s)).data as { ok?: boolean } | null)?.ok) { say(`${x.name} picks ${s} ("${l.name}", pick ${n}) on ${m.name}'s turn`); done = true; break; }
+          if (done) break;
+        }
+        if (!['over_budget', 'budget_reserve', 'no_eligible_slot', 'would_strand_slot', 'symbol_owned'].includes(d.reason ?? '')) throw new Error(`"${l.name}": ${m.name}'s pick of ${s} was refused (${d.reason})`);
+      }
+      if (!done) throw new Error(`"${l.name}": ${m.name} could take no stock at all at pick ${n}`);
+      await until(clock.now() + pause); // a few seconds go by before the next manager picks
+    }
+    throw new Error(`"${l.name}" never finished`);
+  }
+  /** A manager's own order of preference, from the seed. */
+  const liking = (m: Who, free: string[]) => { const k = seed * 31 + Number(m.id.slice(-2)) * 17; return [...free].sort((a, b) => ((SYMBOLS.indexOf(a) * 37 + k) % 61) - ((SYMBOLS.indexOf(b) * 37 + k) % 61) || (a < b ? -1 : 1)); };
+  const stakes = { stake_mode: 'fixed_notional', notional_per_slot: 10000 };
+
+  // ── the six leagues ─────────────────────────────────────────────────────────────────────────
+  const four = DRAFTERS.slice(0, 4);
+  const saved = await open('saved order', day('15:00'), four, 4, { ...stakes, draft_order_mode: 'manual' });
+  // as little as 5 managers with 5 slots each can be given: what the app itself keeps back for a full roster
+  const c = cheapFirst(), budget = Math.ceil(c.slice(20, 25).reduce((a, b) => a + b, 0)) + 1;
+  const tight = await open('tight budget', day('16:30'), DRAFTERS, 5, { stake_mode: 'budget_cap', budget_amount: budget });
+  const ranges = await open('price ranges', day('18:00'), four, 4, { stake_mode: 'price_tiers' }, [{ price_max: 80 }, { price_min: 80, price_max: 140 }, { category_id: category }, {}]);
+  const unsaved = await open('order never saved', day('19:30'), four, 3, { ...stakes, draft_order_mode: 'manual' });
+  const short = await open('three managers', day('21:00'), four.slice(0, 3), 3, stakes);
+  const empty = await open('a range no stock is in', day('21:00'), four, 3, { stake_mode: 'price_tiers' }, [{ price_min: 5000 }, {}, {}]);
+  w.cannotStart.set(empty.id, 'no stock is in one of its price ranges');
+
+  // ── 1. the saved order ──────────────────────────────────────────────────────────────────────
+  const mine = [four[2], four[0], four[3], four[1]].map((m) => m.id); // never the commissioner first
+  const turned = [...mine.slice(seed % 4), ...mine.slice(0, seed % 4)];
+  await act('set the draft order', `${boss.name} arranges the order`, 'ok', () => rpc(boss, 'set_draft_order', { p_league_id: saved.id, p_user_ids: turned }));
+  await until(saved.at - 40 * 60_000);
+  await act('set the draft order', `${boss.name} tries to change it once the room is open`, 'refused', () => rpc(boss, 'set_draft_order', { p_league_id: saved.id, p_user_ids: [...turned].reverse() }));
+  await until(saved.at + 10_000);
+  await play(saved, [], liking, async (n, m, end) => {
+    if (n === 2) {
+      const other = four.find((x) => x !== m)!;
+      await act('pick out of turn', `${other.name} tries to pick on ${m.name}'s turn`, 'refused', () => pick(saved, other, liking(other, SYMBOLS)[0]));
+      return false;
+    }
+    if (n !== 5 && n !== 7) return false;
+    // no sweep falls between here and the pick: the manager is late, and nobody has taken the turn yet
+    for (const at of [end - 500, end + GRACE_MS / 2, ...(n === 5 ? [] : [end + GRACE_MS + 500])]) await until(at);
+    if (n === 5) { met.add('a pick inside the two seconds of grace'); return false; }
+    const free = liking(m, SYMBOLS.filter((s) => !barred.includes(s)));
+    const taken = new Set((await readDraft(w, saved.id)).picks.map((p) => p.symbol));
+    if (taken.size !== n - 1) throw new Error(`"${saved.name}": pick ${n} was made before the late pick could be tried`);
+    await act('pick too late', `${m.name} picks two and a half seconds late`, 'refused', () => pick(saved, m, free.find((s) => !taken.has(s))!));
+    met.add('a pick after the grace');
+    // the next sweep takes the turn
+    const had = (await readDraft(w, saved.id)).picks.length;
+    for (let i = 0; i < 30 && (await readDraft(w, saved.id)).picks.length === had; i++) await until(clock.now() + 2_000);
+    return true;
+  });
+
+  // ── 2. the budget with no room to spare ─────────────────────────────────────────────────────
+  await until(tight.at + 10_000);
+  say(`the budget is $${budget} for five stocks`);
+  // every fourth stock from the dearest down, then whatever is cheapest: a person does not try sixty stocks in a
+  // turn, and the app turns a manager away after sixty tries in a minute
+  await play(tight, [DRAFTERS[4]], (_m, free) => {
+    const dear = [...free].sort((a, b) => priceNow(b) - priceNow(a) || (a < b ? -1 : 1));
+    return [...dear.filter((_, i) => i % 4 === 0), ...dear.reverse()];
+  }, undefined, 10_000);
+
+  // ── 3. price ranges and a category ──────────────────────────────────────────────────────────
+  await until(ranges.at + 10_000);
+  await play(ranges, [four[1], four[3]], liking);
+  if ((await readDraft(w, ranges.id)).picks.some((p) => p.source.startsWith('auto_') && p.slot && inCategory.includes(p.symbol))) met.add('an auto-pick of a stock in the category');
+
+  // ── 4. the order never saved, and no prices while a missed turn waits ───────────────────────
+  await until(unsaved.at + 10_000);
+  await play(unsaved, [four[2]], liking, async (n, m, end) => {
+    if (m !== four[2] || met.has('a missed turn with no prices')) return false;
+    // the supplier is down from just before the clock runs out until a minute after
+    w.prices.faults.push({ kind: 'refuse', from: end - 1_000, to: end + 60_000 });
+    await until(end + 50_000);
+    const b = await readDraft(w, unsaved.id);
+    if (b.picks.length !== n - 1) facts.surprises.push({ what: `a turn with no prices was filled (pick ${n})`, expected: 'it waits', found: b.picks[n - 1]?.symbol ?? 'a pick', at: clock.now() });
+    await act('pick too late', `${m.name} picks while the missed turn waits for prices`, 'refused', () => pick(unsaved, m, liking(m, SYMBOLS)[0]));
+    met.add('a missed turn with no prices');
+    say(`prices come back (pick ${n})`);
+    return true;
+  });
+
+  // ── 5 and 6. the two that cannot start ──────────────────────────────────────────────────────
+  await until(short.at + 10_000);
+  for (const l of [short, empty]) {
+    const b = await readDraft(w, l.id);
+    facts.drafts.push({ book: b, now: clock.now() });
+    if (b.postponed) met.add(l === short ? 'a draft postponed for too few managers' : 'a draft postponed for its rules');
+    say(`"${l.name}": ${b.postponed ? 'postponed' : b.status}`);
+  }
+  const late = four[3], next = Date.parse('2027-01-04T01:00:00Z'); // 8:00 PM ET
+  short.seats = four;
+  await act('join', `${late.name} joins "${short.name}"`, 'ok', () => invoke(late, 'join-league', { code: short.invite_code }));
+  const moved = await w.as(boss.id).from('leagues').update({ draft_date: new Date(next).toISOString() }).eq('id', short.id).select().single();
+  if (moved.error) throw new Error(`a new draft time was refused: ${moved.error.message}`);
+  say(`${boss.name} sets a new time`);
+  await until(next + 10_000);
+  await play(short, [], liking);
+  met.add('a postponed draft that then starts');
+
+  const NEEDED = ['a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
+    'a missed turn with no prices', 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
+  facts.missing.push(...NEEDED.filter((x) => !met.has(x)).map((x) => `the situation "${x}"`));
+  facts.leagueIds = [saved, tight, ranges, unsaved, short].map((l) => l.id);
+  facts.leagueId = facts.leagueIds[0];
+  w.phase = 'season';
+  return facts;
+}

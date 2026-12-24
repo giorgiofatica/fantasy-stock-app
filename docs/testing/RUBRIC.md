@@ -67,7 +67,7 @@ League lifecycle, "League size").
 | W7 | Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result. | Rules, Scoring, "Regular-season byes = no result" |
 | W8 | The standings order equals the ranking rule worked out separately. | Rules, Scoring, "Ranking" |
 | W9 | Season gain is the regular season's total and does not change in the playoffs. | Rules, Scoring, "Season gain" |
-| W10 | Each manager's weekly percent gain is their dollar gain divided by the money put into that week's stocks, times 100. The stored figure and the simulator's own separate calculation differ by no more than half of one hundredth of a point. | Rules, Scoring, "A week's percent gain is the dollar gain over the money put into that week's stocks" |
+| W10 | Each manager's weekly percent gain is their dollar gain divided by the money put into that week's stocks, times 100. The stored figure and the simulator's own separate calculation differ by no more than half of one hundredth of a point. A manager who never had a stock in the league has no stored percent. | Rules, Scoring, "A week's percent gain is the dollar gain over the money put into that week's stocks" |
 
 ## Season
 

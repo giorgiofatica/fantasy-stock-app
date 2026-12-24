@@ -37,10 +37,11 @@ jobs:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
       # Four whole seasons (six managers, five weeks and playoffs, every bot action), four trading weeks and
-      # four claims weeks (an equal-stakes, a budget and a price-tier league each), and two plays of the
-      # scoring scenario (two seasons with byes and level weeks each), side by side.
+      # four claims weeks (an equal-stakes, a budget and a price-tier league each), two plays of the scoring
+      # scenario (two seasons with byes and level weeks each) and two of the draft scenario (six drafts
+      # each), side by side.
       - name: Play the seasons and write the report
-        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14 --kind nightly
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14+draft:15,16 --kind nightly
       - name: Report on this run's page
         if: always()
         run: |
