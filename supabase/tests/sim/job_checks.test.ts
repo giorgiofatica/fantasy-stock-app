@@ -72,7 +72,7 @@ Deno.test('J2: undone work under success fails, and so does a booked retry that 
   const play = async (...times: string[]) => {
     const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => true } as unknown as World, r);
     for (const t of times.slice(0, -1)) await tape.after({ at: at(t), job: 'score', kind: 'handler', fn: 'process-week-results' });
-    tape.finish(at(times.at(-1)!));
+    await tape.finish(at(times.at(-1)!));
     return [r.violations.map((v) => v.rule).join(), r.notes.length];
   };
   assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-08T21:16:00Z'), ['J2', 0]);
