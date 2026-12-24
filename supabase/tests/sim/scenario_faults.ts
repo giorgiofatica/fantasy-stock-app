@@ -2,22 +2,26 @@
  * A SEASON WHERE SOMETHING BREAKS EVERY WEEK (not a test), stage 2 part 4: J2 (a job that left work undone does not
  * say success), J3 (nothing is refused forever) and J4 (after the fault, the same season as without it).
  *
- * One league of four, four weeks and playoffs for all four, so two games a week:
+ * A league of four, four weeks and playoffs for all four, so two games a week, and beside it a quiet league of the same
+ * four, who only draft there: a job that saves one league and not the other has done part of its work.
  *
  *   week 1  the supplier leaves one stock out on Monday, from before the open to 6 PM ET, so no week-start prices can be saved;
  *           on Friday the standings cannot be worked out at the first run, nor read at the second
  *   week 2  on Wednesday an account deletion cannot be finished, nor repaired, for two hours; the whole supplier is down
  *           on Friday from the close for an hour and a half; and early on Saturday, when the games are scored, one
  *           manager's standings cannot be saved, and at the next run who has played cannot be read
- *   week 3  a claim due at Thursday's open cannot be saved for 20 minutes; on Friday the database refuses to save ONE
- *           of the two games: one scored, one not
+ *   week 3  on Monday one league's week-start prices cannot be saved for an hour, and the other's can; a claim due at Thursday's open cannot be saved for 20
+ *           minutes; on Friday the database refuses to save ONE of the two games: one scored, one not
  *   week 4  on Friday nobody's standings can be saved, then the leagues to repair cannot be read, then the playoffs
  *           cannot be started
- *   week 5  a semifinal's winner cannot be moved into the final on Friday
+ *   week 5  on Friday ONE stock's closing price cannot be saved for half an hour, and all the others can; in the same half
+ *           hour a semifinal's winner cannot be moved into the final
  *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
  *
  * Every break ends while the job still has firings left that week. The same season is played first with nothing broken
- * (J4). A break that hit nothing, or left no work undone, is reported: the rules would not have been played.
+ * (J4). A break that hit nothing, or left no work undone, is reported: the rules would not have been played. So is a
+ * "part of it" break that left all of the work or none of it. Such a run cannot come from a price that is missing for
+ * one stock: under today's hours that holds the whole league back (snapshot-week-start and snapshot-week-end, step 7).
  */
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
@@ -38,11 +42,11 @@ const DRAFT_AT = '2027-01-03T15:00:00Z';
 /** A planned break: `fn` is the job it must leave with work undone. */
 export interface Break { what: string; fn: string; from: number; to: number; hits: () => number }
 export interface FaultFacts {
-  leagueId: string; weeks: number[]; steps: string[]; surprises: Surprise[]; actions: Map<string, { ok: number; refused: number }>; breaks: Break[];
+  leagueId: string; leagueIds: string[]; weeks: number[]; missing: string[]; steps: string[]; surprises: Surprise[]; actions: Map<string, { ok: number; refused: number }>; breaks: Break[];
 }
 
 export async function playFaults(w: World, broken: boolean): Promise<FaultFacts> {
-  const facts: FaultFacts = { leagueId: '', weeks: [], steps: [], surprises: [], actions: new Map(), breaks: [] };
+  const facts: FaultFacts = { leagueId: '', leagueIds: [], weeks: [], missing: [], steps: [], surprises: [], actions: new Map(), breaks: [] };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   let week = 0;
   const act = makeAct(facts, say, () => week);
@@ -53,23 +57,30 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the draft room opens
   await w.seedMarket('2026-12-01', '2027-06-30');
   for (const m of [...FAULT_MANAGERS, LEAVER]) await w.signUp(m.id, m.name);
-  const c = await w.as(boss.id).from('leagues').insert({
-    name: `Sim Faults ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
-    allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: DRAFT_AT,
-  }).select().single();
-  if (c.error || !c.data) throw new Error(`create league refused: ${c.error?.message}`);
-  const league = c.data as { id: string; invite_code: string };
+  const create = async (name: string) => {
+    const c = await w.as(boss.id).from('leagues').insert({
+      name: `${name} ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
+      allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: DRAFT_AT,
+    }).select().single();
+    if (c.error || !c.data) throw new Error(`create league refused: ${c.error?.message}`);
+    const l = c.data as { id: string; invite_code: string };
+    facts.leagueIds.push(l.id);
+    const seat = await w.as(boss.id).from('league_members').insert({ league_id: l.id, user_id: boss.id, role: 'commissioner' });
+    if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
+    for (const m of FAULT_MANAGERS.slice(1)) {
+      clock.set(clock.now() + 1_000); // who joined first is part of the ranking rule
+      await act('join', `${m.name} joins ${name}`, 'ok', call(m.id, 'join-league', { code: l.invite_code }));
+    }
+    return l;
+  };
+  const league = await create('Sim Faults'), quiet = await create('Sim Quiet');
   facts.leagueId = league.id;
-  const seat = await w.as(boss.id).from('league_members').insert({ league_id: league.id, user_id: boss.id, role: 'commissioner' });
-  if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
-  for (const m of FAULT_MANAGERS.slice(1)) {
-    clock.set(clock.now() + 1_000); // who joined first is part of the ranking rule
-    await act('join', `${m.name} joins`, 'ok', call(m.id, 'join-league', { code: league.invite_code }));
-  }
   await w.scheduler.runUntil(Date.parse(DRAFT_AT) + 30_000);
-  await playDraft(w, league.id, FAULT_MANAGERS, '', say);
-  const st = (await rows<{ s: string }>(`select draft_status s from leagues where id = $1`, [league.id]))[0].s;
-  if (st !== 'completed') throw new Error(`the draft did not finish (status ${st})`);
+  for (const l of [league, quiet]) {
+    await playDraft(w, l.id, FAULT_MANAGERS, '', say);
+    const st = (await rows<{ s: string }>(`select draft_status s from leagues where id = $1`, [l.id]))[0].s;
+    if (st !== 'completed') throw new Error(`the draft did not finish (status ${st})`);
+  }
   w.phase = 'season';
   say('draft over');
 
@@ -92,6 +103,15 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     facts.breaks.push({ what, fn, from, to, hits: () => fs.reduce((n, f) => n + f.hits, 0) });
   };
 
+  /** The break must leave PART of the work done at `t`: with all or none of it, "a partly done job is no success" is not played. */
+  const partly = async (what: string, t: number, sql: string, p: unknown[]) => {
+    if (!broken) return;
+    await w.scheduler.runUntil(t);
+    const { done, not } = (await rows<{ done: number; not: number }>(sql, p))[0];
+    say(`${what}: ${done} saved, ${not} not`);
+    if (!done || !not) facts.missing.push(`a job that did part of its work (${what}: ${done} saved, ${not} not)`);
+  };
+
   for (week = 1; week <= WEEKS; week++) {
     const monday = WEEK1_MONDAY + (week - 1) * 7 * D, friday = monday + 4 * D + 21 * H, saturday = monday + 5 * D;
     facts.weeks.push(week);
@@ -109,6 +129,11 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
       const one = (await rows<{ u: string }>(`select team1_user_id::text u from matchups where league_id = $1 and week_number = 2 order by team1_user_id`, [league.id]))[w.opts.seed % 2].u;
       database("saving a manager's standings", 'process-week-results', saturday, saturday + H, [WRITE, new RegExp(`/v1/league_standings[? ].*${one}`)]);
       database('reading who has played, for the standings', 'process-week-results', saturday + H, saturday + 2 * H, ['GET', /\/matchups\?select=id,is_playoff,team1_user_id,team2_user_id,team2_gain&/]);
+    }
+    if (week === 3) { // Monday 9:35 AM ET is the first run after the open
+      database("saving one league's week-start prices", 'snapshot-week-start', monday + 14 * H, monday + 15 * H, ['POST', new RegExp(`/v1/week_snapshots.*${league.id}`)]);
+      await partly("the leagues' week-start prices on Monday", monday + 14 * H + 36 * 60_000,
+        `select count(*) filter (where got)::int done, count(*) filter (where not got)::int not from (select exists (select 1 from week_snapshots s where s.league_id = l.id and s.week_number = 3) got from leagues l) x`, []);
     }
     if (week === 3) {
       const games = await rows<{ id: string }>(`select id::text id from matchups where league_id = $1 and week_number = 3 order by team1_user_id`, [league.id]);
@@ -143,12 +168,18 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
         await act('claim', `${wants.name} claims ${sell}, dropping ${drop}`, 'ok', () => w.as(wants.id).rpc('place_claim', { p_league_id: league.id, p_symbol: sell, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
       }
     }
+    if (week === 5) { // Friday 4:05 PM ET is the first run after the close; the other semifinal is scored on time
+      const [row] = await rows<{ id: string }>(`select id::text id from week_snapshots where league_id = $1 and week_number = 5 and user_id::text = $2 order by symbol limit 1`, [league.id, who.id]);
+      database("saving one stock's closing price", 'snapshot-week-end', friday, friday + H / 2, ['PATCH', new RegExp(`/week_snapshots\\?.*id=eq\\.${row.id}`)]);
+      await partly('closing prices on Friday', friday + 6 * 60_000,
+        `select count(week_end_price)::int done, (count(*) - count(week_end_price))::int not from week_snapshots where league_id = $1 and week_number = 5`, [league.id]);
+    }
     await w.scheduler.runUntil(saturday + 17 * H); // Saturday noon ET: every firing of the week has been
     say(`week ${week} closed`);
   }
   week = 0;
   await w.scheduler.runUntil(WEEK1_MONDAY + WEEKS * 7 * D + 2 * D); // the week after: Monday's and Tuesday's repair runs
-  say(`season ${(await rows<{ s: string }>(`select season_status s from leagues where id = $1`, [league.id]))[0].s}`);
+  for (const l of [league, quiet]) say(`season ${(await rows<{ s: string }>(`select season_status s from leagues where id = $1`, [l.id]))[0].s}`);
   return facts;
 }
 

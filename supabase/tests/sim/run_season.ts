@@ -49,10 +49,10 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
   // J4: the same season with nothing broken, played to its end first (two worlds cannot share the clock)
-  let clean: Awaited<ReturnType<typeof outcome>> | undefined;
+  let clean: Awaited<ReturnType<typeof outcome>>[] | undefined; // league by league, in the order they were made
   if (scenario === 'faults') {
     const twin = await World.create({ seed, outDir: '', include: FAULT_JOBS });
-    try { clean = await outcome(twin, (await playFaults(twin, false)).leagueId); } finally { await twin.close(); }
+    try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
   const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
@@ -113,13 +113,13 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     for (const d of facts.drafts ?? []) checkDraft(rubric, d.book, w.prices, { now: d.now, blocked: w.cannotStart.get(d.book.leagueId) });
     if (clean) {
       const f = facts as Awaited<ReturnType<typeof playFaults>>;
-      checkSameSeason(rubric, f.leagueId, await outcome(w, f.leagueId), clean);
+      for (const [i, l] of f.leagueIds.entries()) checkSameSeason(rubric, l, await outcome(w, l), clean[i]);
       const idle = f.breaks.filter((b) => !b.hits() || !jobs.seen.some((s) => s.fn === b.fn && s.at >= b.from && s.at < b.to));
       f.steps.push(...f.breaks.map((b) => `broke ${b.what}: ${b.hits()} requests failed`));
-      facts.missing = idle.map((b) => `a break that left work undone (${b.what}: ${b.hits()} requests failed)`);
+      f.missing.push(...idle.map((b) => `a break that left work undone (${b.what}: ${b.hits()} requests failed)`));
     }
-    if (scenario === 'season' || scenario === 'faults') await checkSeasonEnded(w, rubric, facts.leagueId);
-    if (scenario === 'scoring') for (const L of facts.leagueIds!) await checkSeasonEnded(w, rubric, L);
+    if (scenario === 'season') await checkSeasonEnded(w, rubric, facts.leagueId);
+    if (scenario === 'scoring' || scenario === 'faults') for (const L of facts.leagueIds!) await checkSeasonEnded(w, rubric, L);
     const never = (facts.mustMeet ?? []).filter((m) => !met.has(m));
     if (never.length) facts.missing = [...(facts.missing ?? []), ...never.map((m) => `the situation "${m}"`)];
     // last, so that a rule broken on the way there is named too: a situation nobody met is not a pass
