@@ -170,10 +170,19 @@ export class PriceWorld {
   }
 
   // ── faults ──────────────────────────────────────────────────────────────
-  private faultFor(url: URL): Fault | undefined {
-    const t = this.now();
+  private faultFor(url: URL, t = this.now()): Fault | undefined {
     return this.faults.find((f) => f.kind !== 'unpriced' && t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
       (!f.symbols || f.symbols.some((s) => url.href.toUpperCase().includes(s))));
+  }
+
+  /**
+   * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? A stock whose own
+   * requests are answered with "no trade" has no price, as one that never traded.
+   */
+  canPrice(sym: string, ms: number): boolean {
+    if (!this.hasPrice(sym, ms)) return false;
+    const faults = [`${sym}/trades/latest`, `${sym}/quotes/latest`, `${sym}/bars/latest`, `snapshots?symbols=${sym}`].map((r) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms));
+    return !faults.some((f) => f?.kind === 'no_trade') && faults.some((f) => !f);
   }
 
   // ── the supplier ────────────────────────────────────────────────────────

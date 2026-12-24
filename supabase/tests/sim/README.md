@@ -26,7 +26,7 @@ spare, price ranges and a category with two managers away (one left a queue), an
 turn of a manager with a queue waits, three managers (postponed, then put right and started at a new time), and a price range no stock
 is in (postponed, never started). `access` (also nightly): one league from before its draft to its next season, and
 at seven moments someone signed out, two outsiders, a manager and the commissioner try every table, database
-function and edge function there is (about 11,000 tries), for P1 to P4. Every scenario checks the draft rules D1 to D8 on every league it has, the
+function and edge function there is (about 11,000 tries), for P1 to P4. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -99,6 +99,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
   request can take a failing supplier for twenty dead stocks.
+- `price ranges` has a category of only five stocks for its four managers. The commissioner takes two; an absent
+  manager has queued two more, and an app that lets them have both leaves somebody with a slot nothing can fill. D7
+  also looks at which slot a stock went in: the right stock in the wrong slot does the same harm.
 - The scenario holds the sweep back to try a late pick, then runs it itself. Left to its next tick, the auto-pick
   would look slower than the app is.
 - A budget pick must keep back what the manager's other slots cost AFTER the others have taken the cheapest

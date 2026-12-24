@@ -1,5 +1,5 @@
 /**
- * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D8.
+ * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D9.
  *
  * One league's draft is read as plain rows (`DraftBook`), next to the price world and the calls the
  * managers' own clients made. `checkDraft` is pure, so draft_checks.test.ts can hand it broken rows;
@@ -47,6 +47,8 @@ export interface DraftBook {
 export interface DraftTape {
   priceAt(symbol: string, ms: number): number;
   hasPrice(symbol: string, ms: number): boolean;
+  /** Could the app get the stock's price at `ms`, one way or another? (The supplier may fail one kind of request only.) */
+  canPrice(symbol: string, ms: number): boolean;
   /** When the supplier's last failure in between ended (null: it had none). */
   downUntil(from: number, to: number): number | null;
 }
@@ -69,7 +71,6 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, 
 const isAuto = (p: DraftPick) => p.source.startsWith('auto_');
 const isSkip = (p: DraftPick) => p.symbol.toUpperCase() === 'SKIP';
 
-/** Who picks at pick `n` (from 1): down the order in odd rounds, back up it in even ones. */
 /** The order a started draft was played in: the last one written by the time it started. */
 export const orderOf = (b: DraftBook): string[] => b.orders.filter((x) => x.at <= (b.startedAt ?? -Infinity) && x.order.length).pop()?.order ?? [];
 
@@ -83,6 +84,7 @@ export function seatsAt(startedAt: number | null, order: string[], members: Arra
   return [...new Set([...order, ...members.filter((m) => m.joinedAt <= startedAt).map((m) => m.user)])];
 }
 
+/** Who picks at pick `n` (from 1): down the order in odd rounds, back up it in even ones. */
 export function pickerAt(order: string[], n: number): string {
   const round = Math.floor((n - 1) / order.length), i = (n - 1) % order.length;
   return order[round % 2 ? order.length - 1 - i : i];
@@ -137,8 +139,9 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const open = (u: string) => b.slots.flatMap((slot) => Array<DraftSlot>(Math.max(0, slot.count - before.filter((p) => p.user === u && p.slot === slot.id).length)).fill(slot));
   const others = order.filter((u) => u !== user).flatMap(open), places = open(user);
   const could = b.slots.length ? filled([...others, ...places], free, fits) : 0, wanted = others.length + places.length;
-  const slotted = (s: string) => !b.slots.length || places.some((slot, i) => places.indexOf(slot) === i && fits(slot, s) &&
-    (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could);
+  const goesIn = (s: string, slot: DraftSlot, i: number) => places.indexOf(slot) === i && fits(slot, s) &&
+    (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could;
+  const slotted = (s: string) => !b.slots.length || places.some((slot, i) => goesIn(s, slot, i));
   const left = cents(b.budget ?? 0) - own.reduce((t, p) => t + cents(p.qty * p.price), 0), cheap = [...free].sort((x, y) => cost.get(x)! - cost.get(y)!);
   const toBuy = b.rounds - own.length, theirs = order.length * b.rounds - before.length - toBuy, prices = (without?: string) => cheap.filter((x) => x !== without).map((x) => cost.get(x)!);
   const affordable = (s: string) => b.stake !== 'budget_cap' || (cost.get(s)! <= left && shortBy(prices(s), toBuy - 1, theirs, left - cost.get(s)!) <= shortBy(prices(), toBuy, theirs, left));
@@ -146,11 +149,16 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const legal = free.filter((s) => affordable(s) && slotted(s)), top = Math.max(...legal.map(cap));
   const queue = b.queues.filter((q) => q.user === user && q.at < at).pop()?.symbols ?? [];
   const first = queue.findIndex((s) => legal.includes(s));
+  const passed = first >= 0 ? queue.slice(0, first) : [...queue, ...free.filter((s) => cap(s) > top)];
   return {
     legal, queue, from: first >= 0 ? 'queue' as const : 'largest' as const,
     take: first >= 0 ? [queue[first]] : legal.filter((s) => cap(s) === top),
+    /** whether a stock may go in this slot: it fits, and every other slot of the league can still be filled */
+    mayGoIn: (s: string, id: DraftPick['slot']) => !b.slots.length || places.some((slot, i) => slot.id === id && goesIn(s, slot, i)),
     /** what stood before it: queued stocks, or larger ones, that may not be taken */
-    passed: first >= 0 ? queue.slice(0, first) : free.filter((s) => cap(s) > top),
+    passed: first >= 0 ? passed : free.filter((s) => cap(s) > top),
+    /** those of them with only this against them: they fit an open slot, and taking one leaves some slot nothing can fill */
+    strands: passed.filter((s) => cost.has(s) && affordable(s) && !slotted(s) && places.some((slot) => fits(slot, s))),
   };
 }
 
@@ -265,6 +273,8 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
         if (!choice.take.includes(p.symbol)) {
           fail('D7', choice.from === 'queue' ? `the auto-pick (pick ${p.n}) did not take the first stock it may take from the manager's queue.` : `the auto-pick (pick ${p.n}) did not take the largest company it may take.`,
             choice.from === 'queue' ? `${choice.take[0]}, number ${choice.queue.indexOf(choice.take[0]) + 1} in the queue` : choice.take.map((s) => `${s} (${size(s)})`).join(' or ') || 'no pick: no stock fits', `${p.symbol} (${size(p.symbol)}, ${p.source})`, p.at, p.user);
+        } else if (!choice.mayGoIn(p.symbol, p.slot)) {
+          fail('D7', `the auto-pick of ${p.symbol} (pick ${p.n}) went into a slot that leaves some slot of the league no stock can fill.`, 'a slot that leaves every other slot a stock', `slot ${p.slot}`, p.at, p.user);
         }
       }
 
@@ -310,6 +320,16 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
     if (over && c.reason !== 'pick_clock_expired') fail('D3', `a pick made after the clock ran out was not refused for that (${c.symbol}, pick ${n}).`, 'pick_clock_expired', c.reason ?? 'no reason', c.at, c.user);
     // the very instant the grace ends may go either way
     if (c.at < end + GRACE_MS && c.reason === 'pick_clock_expired') fail('D3', `a pick made in time was refused as late (${c.symbol}, pick ${n}).`, `accepted until ${when(end + GRACE_MS)}`, when(c.at), c.at, c.user);
+  }
+
+  // ── D9: one price for both kinds of pick ────────────────────────────────────────────────────
+  for (const c of b.calls) {
+    if (c.at < b.startedAt || !(c.ok || c.reason === 'no_price')) continue;
+    const n = picks.filter((p) => p.at < c.at).length + 1;
+    // not their turn, or too late: a refusal for that is D3's and D6's
+    if (n > order.length * b.rounds || pickerAt(order, n) !== c.user || c.at >= deadlineOf({ ...b, picks }, n) + GRACE_MS) continue;
+    r.examined('D9');
+    if (!c.ok && tape.canPrice(c.symbol, c.at)) fail('D9', `a manager's own pick of ${c.symbol} (pick ${n}) was refused for having no price, when the app could price it for an auto-pick.`, 'the pick is made', 'refused: no_price', c.at, c.user);
   }
 
   // ── D2: every slot of every manager ─────────────────────────────────────────────────────────
