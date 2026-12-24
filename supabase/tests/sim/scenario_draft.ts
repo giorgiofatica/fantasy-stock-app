@@ -55,11 +55,11 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   const boss = DRAFTERS[0];
   const priceNow = (s: string) => w.prices.priceAt(s, clock.now());
   // the largest companies are the ones over $140 outside the category: in "price ranges" they fit one slot only, so
-  // on every seed an auto-pick meets a larger company it may not take
+  // on every seed an auto-pick meets a larger company it may not take. Larger still are the three nobody may draft
   const cap = new Map(SYMBOLS.map((s) => [s, marketCap(seed, s)]));
   for (const s of SYMBOLS) {
-    if (priceNow(s) <= 140 || inCategory.includes(s)) continue;
-    cap.set(s, 1e12 + (cap.get(s) ?? 0));
+    if (!barred.includes(s) && (priceNow(s) <= 140 || inCategory.includes(s))) continue;
+    cap.set(s, (barred.includes(s) ? 3e12 : 1e12) + (cap.get(s) ?? 0));
     await sql(`update symbols set market_cap = $2 where symbol = $1`, [s, cap.get(s)]);
   }
   const cheapFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).map(priceNow).sort((a, b) => a - b);
@@ -128,6 +128,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
       if (c.from === 'queue' && c.passed.some((s) => !b.picks.some((x) => x.n < p.n && x.symbol === s))) met.add('a queued stock that may not be taken');
       if (c.from === 'largest') met.add(queued.has(p.user) ? 'an auto-pick after the queue ran out' : 'an auto-pick with no queue');
       if (c.from === 'largest' && c.passed.length) met.add('a larger company that may not be taken');
+      if (c.from === 'largest' && !b.slots.length && b.stake === 'fixed_notional') met.add('the largest company of all is one nobody may draft'); // any price fits here, so only the bar is in the way
     }
   }
   /** Stocks by the size of the company, smallest first: a queue of these is never what "the largest" would take. */
@@ -230,6 +231,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     return true;
   });
   {
+    await meetChoices(unsaved);
     const b = await readDraft(w, unsaved.id), p = b.picks.find((x) => x.source.startsWith('auto_'));
     if (p && w.prices.downUntil(deadlineOf(b, p.n), p.at) != null && choiceAt(b, w.prices, b.seats, p.n, p.at).take[0] === wish) met.add('a queued stock whose price was out when the turn was missed');
     if (partial && b.picks.some((x) => x.user === four[2].id && x.source.startsWith('auto_') && deadlineOf(b, x.n) === partial!.from + 1_000)) met.add('a missed turn while only the prices of one stock at a time fail');
@@ -254,7 +256,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   met.add('a postponed draft that then starts');
 
   const NEEDED = ['a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
-    "an auto-pick from a manager's queue", 'a queued stock that may not be taken', 'an auto-pick after the queue ran out', 'an auto-pick with no queue', 'a larger company that may not be taken',
+    "an auto-pick from a manager's queue", 'a queued stock that may not be taken', 'an auto-pick after the queue ran out', 'an auto-pick with no queue', 'a larger company that may not be taken', 'the largest company of all is one nobody may draft',
     'a missed turn with no prices', 'a queued stock whose price was out when the turn was missed', 'a missed turn while only the prices of one stock at a time fail', 'a manager who tries again once prices are back', 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
   facts.missing.push(...NEEDED.filter((x) => !met.has(x)).map((x) => `the situation "${x}"`));
   facts.leagueIds = [saved, tight, ranges, unsaved, short].map((l) => l.id);
