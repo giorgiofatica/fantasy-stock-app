@@ -1419,14 +1419,20 @@ Deno.serve(async (req) => {
       };
     }
 
-    // Terminal success. Always with a summary — never NULL — so the message
+    // Terminal status. Always with a summary — never NULL — so the message
     // column is never a scored-vs-nothing-to-do discriminator. work is the number
-    // of matchups scored: a run that scored some always overwrites the same-day
-    // row, one that scored none (all refused) only a trivial one.
+    // of matchups scored.
+    // A CLOSED week with anything refused is a 'failed' run, even when others were scored
+    // (simulator rule J2; CLAUDE.md "Success signals" #4): the refused ones are work that was due and was
+    // not done, and an alert reads the status, not the message. 'failed' is always written, so a refusal
+    // is never hidden behind an earlier success of the same day, and a later run that scores the rest
+    // writes 'success' over it. A week that has not closed is waiting, not refused, and is not counted.
+    // The HTTP answer stays 200: the run itself worked and nothing retries on its code.
+    const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown;
     return {
       outcome: {
-        status: 'success', attempt: 1,
-        message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
+        status: refused > 0 ? 'failed' : 'success', attempt: 1,
+        message: `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
         work: processedCount,
       },
       response: json({

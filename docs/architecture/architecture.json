@@ -2,22 +2,22 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "212898c6f8afea9be7ef3dc9cca52ffc680475b3",
-    "commitShort": "212898c6",
+    "commit": "38a158b4072f12b4fb29bb4cf03c1a7ea9943591",
+    "commitShort": "38a158b4",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/own-pick-price-same-source",
+    "branch": "fix/refused-scoring-run-fails",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/validate-and-record-pick/index.ts"
+        "path": "supabase/functions/process-week-results/index.ts"
       },
       {
-        "code": "??",
-        "path": "supabase/functions/validate-and-record-pick/second-price.ts"
+        "code": "M",
+        "path": "supabase/functions/process-week-results/job-status.ts"
       }
     ],
-    "timestamp": "2026-12-24T04:38:49Z",
+    "timestamp": "2026-12-24T08:11:13Z",
     "sourceHash": "sha256:1e48510efc171b4c634d6da2e6295807656fc628a78cfad5fa1d6e17c8adc494",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -25,8 +25,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 57.6,
-    "ageDays": 2.4,
+    "ageHours": 61.1,
+    "ageDays": 2.5,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -1344,7 +1344,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1444
+        "lines": 1450
       },
       "db": null,
       "declared": null,

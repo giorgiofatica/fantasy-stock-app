@@ -233,8 +233,10 @@ async function run(schedule: Schedule): Promise<Run> {
         status: 200, headers: { ...JSON_HEADERS, 'content-range': `0-${cal.rows.length - 1}/${cal.rows.length}` },
       });
     }
-    if (p === '/rest/v1/market_calendar_coverage' && cal && accept.includes('vnd.pgrst.object')) {
-      return ok({ covered_from: cal.from, covered_through: cal.through });
+    if (p === '/rest/v1/market_calendar_coverage' && cal) {
+      // maybeSingle() asks for a plain list and unwraps it itself; single() asks for the object.
+      const row = { covered_from: cal.from, covered_through: cal.through };
+      return ok(accept.includes('vnd.pgrst.object') ? row : [row]);
     }
     if (p === '/rest/v1/rpc/reset_due_waiver_orders') {
       return db.waiverFails
@@ -317,6 +319,35 @@ Deno.test('OFF regular (extended, schedule READ): the fallback is unreachable; n
   }]);
   assertEquals(r.body.schedule_read, undefined);
   assert(String(lastStatus(r)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(r)?.error_message));
+  // J2: a run that had a closed week to score and scored nothing is never a success.
+  assertEquals(lastStatus(r)?.status, 'failed', JSON.stringify(r.statusWrites));
+});
+
+Deno.test('J2: a week that has not closed is waiting, not refused: the run stays a success', async () => {
+  resetDb();
+  db.matchup = { week_start: new Date(Date.now() + 7 * DAY).toISOString() }; // next week, whatever day this runs
+  try {
+    const r = await run('regular');
+    assertEquals(r.body.skipped.map((x: Json) => x.reason), ['week_not_closed'], JSON.stringify(r.body));
+    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 0, 'success']);
+    assert(String(lastStatus(r)?.error_message).includes('0 refused by eligibility guards'), String(lastStatus(r)?.error_message));
+  } finally {
+    resetDb();
+  }
+});
+
+Deno.test('J2: one matchup scored and one refused in the same run is FAILED too, with both counts; the scored one stands', async () => {
+  db.result = null;
+  db.withSnapshottedLeague = true;
+  try {
+    const r = await run('extended');
+    assertEquals(r.patches.filter((x) => x.id === `eq.${MATCHUP2}`).length, 1, JSON.stringify(r.body));
+    assertEquals([r.status, r.body.processed, r.body.skipped.length, lastStatus(r)?.status], [200, 1, 1, 'failed']);
+    const said = String(lastStatus(r)?.error_message);
+    assert(said.startsWith('processed 1 matchups; 1 refused by eligibility guards'), said);
+  } finally {
+    db.withSnapshottedLeague = false;
+  }
 });
 
 for (const [schedule, why] of [['unreadable', 'the read failed'], ['none', 'no schedule in force']] as const) {
@@ -419,6 +450,7 @@ function assertRefused(r: Run, symbols: string[]) {
   assertEquals(db.result, null);
   assertEquals(r.body.processed, 0);
   assertEquals(r.body.skipped, [{ league_id: LEAGUE, week_number: 1, matchup_id: MATCHUP, reason: REASON, unpriced_symbols: symbols }]);
+  assertEquals([r.status, lastStatus(r)?.status], [200, 'failed'], JSON.stringify(r.statusWrites));
   assert(String(lastStatus(r)?.error_message).includes('1 refused by eligibility guards'), String(lastStatus(r)?.error_message));
 }
 

@@ -65,9 +65,9 @@ export function noPendingMessage(transitionsRefused = 0): string {
 /**
  * Summary for a run that reached scoring. `refusedCount` is the number of
  * eligibility refusals in the handler's skipped[] — whole league-weeks (batch guards) and single matchups
- * (per-matchup guard) refused by the eligibility guards, left pending. A
- * success row with a nonzero refused count is NOT a clean week (CLAUDE.md
- * "Success signals" #4).
+ * (per-matchup guard) refused by the eligibility guards, left pending. A run
+ * with a nonzero refused count ends 'failed' (index.ts), with both counts here
+ * (CLAUDE.md "Success signals" #4).
  */
 export function scoredMessage(
   processedCount: number, refusedCount: number, transitionsRefused = 0,
