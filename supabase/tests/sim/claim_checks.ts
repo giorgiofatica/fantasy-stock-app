@@ -11,6 +11,7 @@
  */
 import type { World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
+import { instant } from './price_world.ts';
 import { type Ledger, type LedgerRow, slotTakes } from './trading_checks.ts';
 import { rank, shown } from './score_checks.ts';
 
@@ -93,10 +94,10 @@ export async function readClaims(w: World, ledger: Ledger, gone: string[], end: 
   const c = (v: unknown) => (v == null ? null : shown(Number(v)));
   return {
     leagueId: L, ledger, gone, end,
-    events: ev.map((e) => e.kind === 'line' ? { at: Date.parse(e.at), line: e.line ?? [] } : { at: Date.parse(e.at), claim: claim(e.now), was: claim(e.was) }),
+    events: ev.map((e) => e.kind === 'line' ? { at: instant(e.at), line: e.line ?? [] } : { at: instant(e.at), claim: claim(e.now), was: claim(e.was) }),
     draftOrder: (await q<{ u: string }>(`select user_id::text u from league_draft_order where league_id = $1 order by position`)).map((x) => x.u),
-    members: (await q<{ u: string; j: string }>(`select user_id::text u, joined_at j from league_members where league_id = $1`)).map((x) => ({ user: x.u, joined: Date.parse(x.j) })),
-    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: c(g.g1), g2: c(g.g2), winner: g.winner as string | null, at: g.at == null ? null : Date.parse(String(g.at instanceof Date ? g.at.toISOString() : g.at)) })),
+    members: (await q<{ u: string; j: string }>(`select user_id::text u, joined_at j from league_members where league_id = $1`)).map((x) => ({ user: x.u, joined: instant(x.j) })),
+    games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === true, t1: String(g.t1), t2: g.t2 as string | null, g1: c(g.g1), g2: c(g.g2), winner: g.winner as string | null, at: g.at == null ? null : instant(g.at) })),
     weeks: Number((await q<{ n: number }>(`select num_weeks n from leagues where id = $1`))[0].n),
   };
 }

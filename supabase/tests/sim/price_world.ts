@@ -22,6 +22,12 @@ const DAY = 86_400_000;
 const JSON_H = { 'content-type': 'application/json' };
 const ET = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
 
+/**
+ * A time out of the database, in ms. A query hands a timestamp back as a Date, and Date.parse(date) reads the
+ * date's TEXT, which has no milliseconds: every check reads its times here.
+ */
+export const instant = (v: unknown): number => (v instanceof Date ? v.getTime() : Date.parse(String(v)));
+
 /** The ET calendar date (YYYY-MM-DD) of an instant. */
 export const etDate = (ms: number): string => ET.format(new Date(ms));
 const isoWeekday = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 Mon .. 7 Sun

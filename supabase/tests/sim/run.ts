@@ -2,7 +2,7 @@
  * The simulator's command line (not a test).
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seed 1               one season, replay
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --kind nightly
- *       (--scenario week is the default, trading, claims and scoring the others; several seeds run in parallel processes, --jobs N)
+ *       (--scenario week is the default, trading, claims, scoring and draft the others; several seeds run in parallel processes, --jobs N)
  *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
  * Writes the report folder under local/test-reports/ (or --out DIR). Exit code 1 if any rule broke.
  */

@@ -8,6 +8,7 @@
  */
 import { clock } from './boot.ts';
 import { SYMBOLS, World } from './world.ts';
+import { instant } from './price_world.ts';
 
 export const MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000000${i}`, name: `mgr${i}` }));
 /** The manager who never opens the app: their picks come from the auto-pick. */
@@ -113,7 +114,7 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
   const wk = (await w.sqlOwner.query<{ week_start: string; week_end: string }>(
     `select week_start, week_end from matchups where league_id = $1 and week_number = 1 limit 1`, [league.id])).rows[0];
   if (!wk) throw new Error('no week 1 matchups after the draft');
-  const wkStart = Date.parse(wk.week_start), wkEnd = Date.parse(wk.week_end);
+  const wkStart = instant(wk.week_start), wkEnd = instant(wk.week_end);
   say(`week 1 runs ${new Date(wkStart).toISOString()} to ${new Date(wkEnd).toISOString()}`);
 
   await po.beforeWeekStart?.(w, league.id, wkStart);

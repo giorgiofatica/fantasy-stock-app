@@ -64,8 +64,17 @@ async function baseDb(): Promise<File | Blob> {
     create function public.sim_audit_draft_date_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
       insert into public.sim_audit_draft_date (league_id, draft_date) values (new.id, new.draft_date); return null; end $f$;
     create trigger sim_audit_draft_date after insert or update of draft_date on public.leagues for each row execute function public.sim_audit_draft_date_fn();
-    revoke all on public.sim_audit_matchup, public.sim_audit_claims, public.sim_audit_draft_date from public, anon, authenticated, service_role;
-    revoke all on function public.sim_audit_matchup_fn(), public.sim_audit_claim_fn(), public.sim_audit_line_fn(), public.sim_audit_draft_date_fn() from public, anon, authenticated, service_role;
+    -- and every draft order a league has had (the app rewrites it in place until it locks)
+    create table public.sim_audit_draft_order (id bigserial primary key, at timestamptz default now(), league_id uuid, line text[]);
+    create function public.sim_audit_draft_order_fn() returns trigger language plpgsql security definer set search_path = public, pg_temp as $f$ begin
+      insert into public.sim_audit_draft_order (league_id, line)
+        select l, (select array_agg(o.user_id order by o.position) from public.league_draft_order o where o.league_id = l)
+          from (select distinct league_id l from touched) x order by l; return null; end $f$;
+    create trigger sim_audit_draft_order_new after insert on public.league_draft_order referencing new table as touched for each statement execute function public.sim_audit_draft_order_fn();
+    create trigger sim_audit_draft_order_set after update on public.league_draft_order referencing new table as touched for each statement execute function public.sim_audit_draft_order_fn();
+    create trigger sim_audit_draft_order_gone after delete on public.league_draft_order referencing old table as touched for each statement execute function public.sim_audit_draft_order_fn();
+    revoke all on public.sim_audit_matchup, public.sim_audit_claims, public.sim_audit_draft_date, public.sim_audit_draft_order from public, anon, authenticated, service_role;
+    revoke all on function public.sim_audit_matchup_fn(), public.sim_audit_claim_fn(), public.sim_audit_line_fn(), public.sim_audit_draft_date_fn(), public.sim_audit_draft_order_fn() from public, anon, authenticated, service_role;
   `);
   BASE = await db0.dumpDataDir();
   await db0.close();
@@ -89,6 +98,8 @@ export class World {
   rpcCalls: Array<{ fn: string; at: number; user: string; req: Record<string, unknown>; res?: unknown }> = [];
   /** Every answer a manager's own client was given (its first 4,000 characters). */
   replies: Array<{ at: number; user: string; what: string; body: string }> = [];
+  /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
+  cannotStart = new Map<string, string>();
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
