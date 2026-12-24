@@ -270,7 +270,7 @@ async function advancePlayoffWinner(
  * Runs before the pending-matchup query, so a healed slot is scoreable in the
  * same run. Never throws: whatever it cannot do is reported and retried.
  */
-async function healMissedAdvances(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
+async function healMissedAdvances(supabase: any, leagueIdFilter: string | null, onHealed: () => void): Promise<any[]> {
   const refusals: any[] = [];
   try {
     let lq = supabase
@@ -319,7 +319,8 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
         const from = state.find((r) => r.id === a.fromId)!;
         console.log(`Advance heal: league ${league.id} re-advancing ${a.plan.userId} from row ${a.fromId}`);
         const res = await advancePlayoffWinner(supabase, league.id, { ...from, team1UserId: from.team1UserId! }, a.plan.userId, weeks);
-        if (!res.ok) refusals.push({ league_id: league.id, matchup_id: a.fromId, reason: res.reason });
+        if (res.ok) onHealed();
+        else refusals.push({ league_id: league.id, matchup_id: a.fromId, reason: res.reason });
       }
     }
   } catch (e) {
@@ -343,16 +344,16 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
  * logged and skipped here: the heal pass must never block this run's scoring,
  * and whatever it could not do is retried next run.
  */
-async function healRefusedTransitions(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
+async function healRefusedTransitions(supabase: any, leagueIdFilter: string | null, onHealed: () => void): Promise<any[]> {
   try {
-    return await healRefusedTransitionsInner(supabase, leagueIdFilter);
+    return await healRefusedTransitionsInner(supabase, leagueIdFilter, onHealed);
   } catch (e) {
     console.error('Heal pass threw (skipping heal this run):', e);
     return [];
   }
 }
 
-async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
+async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string | null, onHealed: () => void): Promise<any[]> {
   const refusals: any[] = [];
   let lq = supabase
     .from('leagues')
@@ -392,7 +393,9 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
     const outcome = await transitionAfterRegularSeason(
       supabase, league.id, league.num_weeks, league.playoff_teams, league.current_week,
     );
-    if (!outcome.ok) {
+    if (outcome.ok) {
+      onHealed();
+    } else {
       console.error(`REFUSED season transition for league ${league.id} (heal pass): ${outcome.reason}`);
       refusals.push({ league_id: league.id, week_number: league.num_weeks, reason: outcome.reason });
     }
@@ -482,12 +485,17 @@ Deno.serve(async (req) => {
     //    failed read, and a scored week is never re-selected, so without this
     //    heal the refusal would be permanent. Running it first lets a league
     //    that catches up to its last regular week transition in this same run.
+    // A step that goes through here counts as WORK for the status row. The run that finishes one usually
+    // has nothing to score, and a success with no work may not replace the 'failed' the refused step left
+    // earlier the same day (../_shared/job-status.ts), which would then stand after the step was done.
+    let stepsHealed = 0;
+    const onHealed = () => { stepsHealed++; };
     const transitionRefusals = [
       ...(await healMissedWeekAdvances(supabase, leagueIdFilter,
-        (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null))),
-      ...(await healRefusedTransitions(supabase, leagueIdFilter)),
-      ...(await healMissedAdvances(supabase, leagueIdFilter)),
-      ...(await healUncompletedSeasons(supabase, leagueIdFilter)),
+        (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null), onHealed)),
+      ...(await healRefusedTransitions(supabase, leagueIdFilter, onHealed)),
+      ...(await healMissedAdvances(supabase, leagueIdFilter, onHealed)),
+      ...(await healUncompletedSeasons(supabase, leagueIdFilter, onHealed)),
     ];
     let transitionsRefused = transitionRefusals.length;
 
@@ -548,7 +556,7 @@ Deno.serve(async (req) => {
       if (waiver.failed) {
         console.error(`process-week-results${waiver.note}`);
         return {
-          outcome: { status: 'failed', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+          outcome: { status: 'failed', attempt: 1, message: `${noPendingMessage(transitionsRefused, stepsHealed)}${waiver.note}`, work: stepsHealed + waiver.reset },
           response: json({
             message: 'No pending matchups',
             processed: 0,
@@ -559,10 +567,12 @@ Deno.serve(async (req) => {
         };
       }
       // Terminal success: the common weekly path. The schema has no distinct
-      // "nothing to do" status, so the message carries it, and work: 0 lets the
-      // same-day rule keep an earlier run's evidence (a no-op heal never replaces it).
+      // "nothing to do" status, so the message carries it, and work: 0 (no season step
+      // finished and no waiver order reset either) lets the same-day rule keep an earlier run's evidence (a no-op
+      // heal never replaces it).
+      // A season step that was due and refused again is work left undone: 'failed' (rule J2, below).
       return {
-        outcome: { status: 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+        outcome: { status: transitionsRefused > 0 ? 'failed' : 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused, stepsHealed)}${waiver.note}`, work: stepsHealed + waiver.reset },
         response: json({
           message: 'No pending matchups',
           processed: 0,
@@ -1198,6 +1208,7 @@ Deno.serve(async (req) => {
             // retried by healMissedAdvances on the next run.
             console.error(`Playoff advance failed for matchup ${matchup.id}: ${advanced.reason}`);
             skipped.push({ league_id: leagueId, week_number: weekNumber, matchup_id: matchup.id, reason: advanced.reason });
+            transitionsRefused++; // a season step, not a matchup the guards refused
           }
         }
 
@@ -1346,13 +1357,18 @@ Deno.serve(async (req) => {
     const scheduleBody = scheduleReadFailed
       ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
       : {};
+    // What every exit below says it did. work is the matchups scored, the season steps finished by the heals
+    // above and the waiver orders reset: each can be the one thing an earlier run of the day failed to do.
+    const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown;
+    const said = `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null, stepsHealed)}${scheduleNote}${waiver.note}`;
+    const work = processedCount + stepsHealed + waiver.reset;
     if (waiver.failed) {
       console.error(`process-week-results${waiver.note}`);
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1378,8 +1394,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1404,8 +1420,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1419,15 +1435,22 @@ Deno.serve(async (req) => {
       };
     }
 
-    // Terminal success. Always with a summary — never NULL — so the message
-    // column is never a scored-vs-nothing-to-do discriminator. work is the number
-    // of matchups scored: a run that scored some always overwrites the same-day
-    // row, one that scored none (all refused) only a trivial one.
+    // Terminal status. Always with a summary — never NULL — so the message
+    // column is never a scored-vs-nothing-to-do discriminator.
+    // Anything refused in a CLOSED week, or a season step that was due and refused, makes the run 'failed',
+    // even when others were scored (simulator rule J2; CLAUDE.md "Success signals" #4): it is work that was
+    // due and was not done, and an alert reads the status, not the message. 'failed' is always written, so
+    // a refusal is never hidden behind an earlier success of the same day, and a later run that scores the
+    // rest writes 'success' over it.
+    // Waiting is not refusing: a week that has not closed is not counted. The other wait the rules name, a
+    // stock still inside its week-start price deadline (the first session's open plus 10 minutes), is always
+    // over once the week has closed, so no refusal here can be one.
+    // The HTTP answer stays 200: the run itself worked and nothing retries on its code.
     return {
       outcome: {
-        status: 'success', attempt: 1,
-        message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
-        work: processedCount,
+        status: refused + transitionsRefused > 0 ? 'failed' : 'success', attempt: 1,
+        message: said,
+        work,
       },
       response: json({
         message: 'Processing complete',

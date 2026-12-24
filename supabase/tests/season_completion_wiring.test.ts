@@ -36,8 +36,8 @@ Deno.test('index.ts: the season-completion heal runs before the pending-matchup 
   const src = await Deno.readTextFile(INDEX);
   const adv = await Deno.readTextFile(ADVANCE);
 
-  const healCall = src.indexOf('healUncompletedSeasons(supabase, leagueIdFilter)');
-  assert(healCall >= 0, 'healUncompletedSeasons is not called in index.ts');
+  const healCall = src.indexOf('healUncompletedSeasons(supabase, leagueIdFilter, onHealed)');
+  assert(healCall >= 0, 'healUncompletedSeasons is not called with onHealed in index.ts');
 
   const pendingQuery = src.indexOf(".from('matchups')\n      .select(`\n        id,");
   assert(pendingQuery >= 0, 'could not locate the pending-matchup query (index.ts restructured?)');
@@ -50,6 +50,10 @@ Deno.test('index.ts: the season-completion heal runs before the pending-matchup 
 
   const weekHeal = src.indexOf('healMissedWeekAdvances(supabase, leagueIdFilter');
   assert(weekHeal >= 0, 'healMissedWeekAdvances is not called in index.ts');
+  assert(
+    /healMissedWeekAdvances\(supabase, leagueIdFilter,\s*\(p\) => \(isValidPlayoffTeams\(p\) \? playoffShape\(p\)\.weeks : null\), onHealed\)/.test(src),
+    'healMissedWeekAdvances is not called with the playoff weeks and onHealed',
+  );
   assert(
     weekHeal < pendingQuery,
     'healMissedWeekAdvances must run BEFORE the pending-matchup query: a scored week is never ' +

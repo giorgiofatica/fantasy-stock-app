@@ -44,9 +44,12 @@ export async function resetDueWaiverOrders(
   }
 }
 
-/** The suffix the job's terminal message carries, and whether the reset turns the run 'failed'. */
-export function waiverResetNote(r: WaiverResetResult): { note: string; failed: boolean } {
-  if (r.ok) return { note: r.reset > 0 ? `; waiver orders reset ${r.reset}` : '', failed: false };
+/**
+ * The suffix the job's terminal message carries, whether the reset turns the run 'failed', and how many
+ * orders were reset (work: a run that finishes a reset an earlier one failed clears that run's 'failed').
+ */
+export function waiverResetNote(r: WaiverResetResult): { note: string; failed: boolean; reset: number } {
+  if (r.ok) return { note: r.reset > 0 ? `; waiver orders reset ${r.reset}` : '', failed: false, reset: r.reset };
   const detail = r.error ?? `${r.failed.length} league(s): ${r.failed.map((f) => f.league_id).join(',')}`;
-  return { note: `; waiver order reset FAILED (${detail})`, failed: true };
+  return { note: `; waiver order reset FAILED (${detail})`, failed: true, reset: r.reset };
 }

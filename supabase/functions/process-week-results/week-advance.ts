@@ -403,6 +403,8 @@ export async function healMissedWeekAdvances(
   supabase: any,
   leagueIdFilter: string | null,
   playoffWeeksFor: (playoffTeams: unknown) => number | null,
+  /** Called once per week actually advanced: real work, for the run's status row. */
+  onHealed: () => void = () => {},
 ): Promise<Array<{ league_id?: string; week_number?: number; reason: string }>> {
   const refusals: Array<{ league_id?: string; week_number?: number; reason: string }> = [];
   try {
@@ -451,6 +453,7 @@ export async function healMissedWeekAdvances(
           break;
         }
         if (!write.advanced) break; // moved under us; the next run re-checks
+        onHealed();
         console.log(`Week-advance heal: advanced league ${league.id} from week ${week} to ${week + 1}`);
         week += 1;
       }
