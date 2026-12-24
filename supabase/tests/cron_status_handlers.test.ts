@@ -340,6 +340,7 @@ Deno.test('process-week-results: a failed week-advance read is reported in the s
     ['week_advance_matchups_read_failed: statement timeout']);
   const msg = fake.row(PWR)!.error_message!;
   assert(msg.includes('1 season transitions refused'), msg);
+  assertEquals(fake.row(PWR)!.status, 'failed', 'a season step that was due and refused is never a success (J2)');
 });
 
 for (const [label, failLeague, expected] of [

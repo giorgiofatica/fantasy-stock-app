@@ -33,7 +33,8 @@ export type { JobStatus, JobStatusClient } from '../_shared/job-status-io.ts';
 /**
  * Suffix for season transitions (playoff start / non-playoff completion) that
  * were refused. Every refusal writes nothing, so the heal pass retries it next
- * run. Empty when there were none, so a clean run's message is unchanged.
+ * run. Empty when there were none, so a clean run's message is unchanged. The run
+ * ends 'failed' when there were any (index.ts, rule J2).
  */
 function transitionsSuffix(transitionsRefused: number): string {
   return transitionsRefused > 0

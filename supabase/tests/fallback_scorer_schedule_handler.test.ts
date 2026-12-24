@@ -158,6 +158,8 @@ const db: {
   latest: Record<string, number>;
   /** Every price request answers 500. */
   alpacaDown: boolean;
+  /** Another league is due to move to its next week, and the read that decides it fails. */
+  stuckLeague?: boolean;
 } = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
@@ -211,6 +213,12 @@ async function run(schedule: Schedule): Promise<Run> {
     }
     if (p === '/rest/v1/matchups' && method === 'GET' && (url.searchParams.get('select') ?? '').includes('leagues!inner')) {
       return ok([...(db.result ? [] : [{ ...matchupRow(), ...db.matchup }]), ...(db.withSnapshottedLeague ? [snapshottedRow()] : [])]);
+    }
+    if (db.stuckLeague && method === 'GET' && p === '/rest/v1/leagues' && url.searchParams.get('season_status') === 'in.(active,playoffs)') {
+      return ok([{ id: 'stuck', season_status: 'active', current_week: 3, num_weeks: 10, playoff_teams: 4 }]);
+    }
+    if (db.stuckLeague && method === 'GET' && p === '/rest/v1/matchups' && url.searchParams.get('week_number') === 'eq.3') {
+      return ok({ message: 'statement timeout', code: '57014' }, 500);
     }
     const inLeague2 = url.searchParams.get('league_id') === `eq.${LEAGUE2}`;
     if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : db.snapshots);
@@ -332,6 +340,21 @@ Deno.test('J2: a week that has not closed is waiting, not refused: the run stays
     assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 0, 'success']);
     assert(String(lastStatus(r)?.error_message).includes('0 refused by eligibility guards'), String(lastStatus(r)?.error_message));
   } finally {
+    resetDb();
+  }
+});
+
+Deno.test('J2: a season step that was due and refused makes the run FAILED, though its one matchup was scored', async () => {
+  resetDb();
+  db.stuckLeague = true;
+  try {
+    const r = await run('regular');
+    assertEquals(resultPatches(r).length, 1, JSON.stringify(r.body));
+    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 1, 'failed'], JSON.stringify(r.body));
+    const said = String(lastStatus(r)?.error_message);
+    assert(said.startsWith('processed 1 matchups; 0 refused') && said.includes('1 season transitions refused'), said);
+  } finally {
+    db.stuckLeague = false;
     resetDb();
   }
 });

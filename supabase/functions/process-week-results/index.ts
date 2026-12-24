@@ -561,8 +561,9 @@ Deno.serve(async (req) => {
       // Terminal success: the common weekly path. The schema has no distinct
       // "nothing to do" status, so the message carries it, and work: 0 lets the
       // same-day rule keep an earlier run's evidence (a no-op heal never replaces it).
+      // A season step that was due and refused again is work left undone: 'failed' (rule J2, below).
       return {
-        outcome: { status: 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+        outcome: { status: transitionsRefused > 0 ? 'failed' : 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
         response: json({
           message: 'No pending matchups',
           processed: 0,
@@ -1422,16 +1423,19 @@ Deno.serve(async (req) => {
     // Terminal status. Always with a summary — never NULL — so the message
     // column is never a scored-vs-nothing-to-do discriminator. work is the number
     // of matchups scored.
-    // A CLOSED week with anything refused is a 'failed' run, even when others were scored
-    // (simulator rule J2; CLAUDE.md "Success signals" #4): the refused ones are work that was due and was
-    // not done, and an alert reads the status, not the message. 'failed' is always written, so a refusal
-    // is never hidden behind an earlier success of the same day, and a later run that scores the rest
-    // writes 'success' over it. A week that has not closed is waiting, not refused, and is not counted.
+    // Anything refused in a CLOSED week, or a season step that was due and refused, makes the run 'failed',
+    // even when others were scored (simulator rule J2; CLAUDE.md "Success signals" #4): it is work that was
+    // due and was not done, and an alert reads the status, not the message. 'failed' is always written, so
+    // a refusal is never hidden behind an earlier success of the same day, and a later run that scores the
+    // rest writes 'success' over it.
+    // Waiting is not refusing: a week that has not closed is not counted. The other wait the rules name, a
+    // stock still inside its week-start price deadline (the first session's open plus 10 minutes), is always
+    // over once the week has closed, so no refusal here can be one.
     // The HTTP answer stays 200: the run itself worked and nothing retries on its code.
     const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown;
     return {
       outcome: {
-        status: refused > 0 ? 'failed' : 'success', attempt: 1,
+        status: refused + transitionsRefused > 0 ? 'failed' : 'success', attempt: 1,
         message: `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
         work: processedCount,
       },
