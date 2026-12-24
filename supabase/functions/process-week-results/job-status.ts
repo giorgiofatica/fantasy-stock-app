@@ -33,12 +33,18 @@ export type { JobStatus, JobStatusClient } from '../_shared/job-status-io.ts';
 /**
  * Suffix for season transitions (playoff start / non-playoff completion) that
  * were refused. Every refusal writes nothing, so the heal pass retries it next
- * run. Empty when there were none, so a clean run's message is unchanged.
+ * run. Empty when there were none, so a clean run's message is unchanged. The run
+ * ends 'failed' when there were any (index.ts, rule J2).
  */
 function transitionsSuffix(transitionsRefused: number): string {
   return transitionsRefused > 0
     ? `; ${transitionsRefused} season transitions refused (see skipped[]; retried next run)`
     : '';
+}
+
+/** Suffix for season steps an earlier run was refused and this run finished. Empty when there were none. */
+function healedSuffix(stepsHealed: number): string {
+  return stepsHealed > 0 ? `; ${stepsHealed} season steps finished that an earlier run could not` : '';
 }
 
 /**
@@ -57,24 +63,41 @@ function notClosedSuffix(weeksNotClosed: number, weeksCloseUnknown: number, cale
     : '');
 }
 
+/**
+ * Suffix for leagues whose league_standings could not be brought up to their scored games
+ * (./standings-sync.ts). The run ends 'failed' when there were any, and the next run repairs them.
+ */
+export function standingsSuffix(standingsBehind: number): string {
+  return standingsBehind > 0
+    ? `; standings NOT up to date, ${standingsBehind} failed (see skipped[]; repaired next run)`
+    : '';
+}
+
+/** Suffix for matchups decided whose result could not be written. They stay pending; the run ends 'failed'. */
+export function unsavedSuffix(resultsUnsaved: number): string {
+  return resultsUnsaved > 0
+    ? `; ${resultsUnsaved} matchup results could not be saved (left pending, retried next run)`
+    : '';
+}
+
 /** Summary for the common weekly path: the run completed with nothing to score. */
-export function noPendingMessage(transitionsRefused = 0): string {
-  return 'processed 0 matchups: no pending matchups' + transitionsSuffix(transitionsRefused);
+export function noPendingMessage(transitionsRefused = 0, stepsHealed = 0): string {
+  return 'processed 0 matchups: no pending matchups' + healedSuffix(stepsHealed) + transitionsSuffix(transitionsRefused);
 }
 
 /**
  * Summary for a run that reached scoring. `refusedCount` is the number of
  * eligibility refusals in the handler's skipped[] — whole league-weeks (batch guards) and single matchups
- * (per-matchup guard) refused by the eligibility guards, left pending. A
- * success row with a nonzero refused count is NOT a clean week (CLAUDE.md
- * "Success signals" #4).
+ * (per-matchup guard) refused by the eligibility guards, left pending. A run
+ * with a nonzero refused count ends 'failed' (index.ts), with both counts here
+ * (CLAUDE.md "Success signals" #4).
  */
 export function scoredMessage(
   processedCount: number, refusedCount: number, transitionsRefused = 0,
-  weeksNotClosed = 0, weeksCloseUnknown = 0, calendarReadFailed = false,
+  weeksNotClosed = 0, weeksCloseUnknown = 0, calendarReadFailed = false, stepsHealed = 0,
 ): string {
   return `processed ${processedCount} matchups; ${refusedCount} refused by eligibility guards (batches or matchups, left pending)` +
-    transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
+    healedSuffix(stepsHealed) + transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
 }
 
 /**

@@ -179,8 +179,8 @@ export function decideMatchupOutcome(
     // had apart from the winner, so the row's discriminator is NOT the NULL
     // winner: it is `team2_user_id IS NULL AND NOT is_playoff` (CLAUDE.md
     // "overloaded NULLs are type tags"). Consumers must key on that, never read
-    // a NULL winner on a scored row as a tie. The standings writer keys on this
-    // reason via standingsIncrements (no W/L/T, no games played).
+    // a NULL winner on a scored row as a tie. league_standings_ranked counts a bye's
+    // gain but no W/L/T and no game played.
     return { winnerId: null, isTie: false, team1Won: false, team2Won: false, reason: 'bye_no_result' };
   }
 
@@ -416,36 +416,4 @@ export function findMissedAdvances(
     }
   }
   return { advances, conflicts };
-}
-
-// ---------------------------------------------------------------------------
-// Standings increments — what updateUserStandings adds per participant
-// ---------------------------------------------------------------------------
-
-export interface RecordIncrement {
-  wins: number;
-  losses: number;
-  ties: number;
-}
-
-/**
- * The W/L/T each side of a scored regular-season matchup adds to
- * league_standings. A bye adds NOTHING to either record, so it is not a game
- * played. W + L + T stays exactly the non-bye games played, which is the
- * denominator of the win% ranking key (league_standings_ranked). team2 is null
- * on a bye: there is no second participant to update.
- *
- * points_for is deliberately NOT here: a bye week still adds the manager's real
- * weekly dollar gain to season gain, so everyone's season gain covers the same
- * weeks.
- */
-export function standingsIncrements(outcome: Outcome): { team1: RecordIncrement; team2: RecordIncrement | null } {
-  if (outcome.reason === 'bye_no_result') {
-    return { team1: { wins: 0, losses: 0, ties: 0 }, team2: null };
-  }
-  const t = outcome.isTie ? 1 : 0;
-  return {
-    team1: { wins: outcome.team1Won ? 1 : 0, losses: outcome.team2Won ? 1 : 0, ties: t },
-    team2: { wins: outcome.team2Won ? 1 : 0, losses: outcome.team1Won ? 1 : 0, ties: t },
-  };
 }

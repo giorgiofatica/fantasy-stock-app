@@ -21,6 +21,7 @@
  * the dynamically imported handlers, so it works without the flag too.
  */
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
+import { FakeStandings } from './fake_standings.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
 // Env is process-global: remember what was there (a developer shell may hold real
@@ -98,6 +99,12 @@ function install(fake: Fake): () => void {
     const method = (req?.method ?? init?.method ?? 'GET').toUpperCase();
     const raw = req ? await req.text() : (init?.body as string | undefined);
     const body = raw ? JSON.parse(raw) : undefined;
+
+    // One league in season whose (empty) standings are already right: the season steps ask before they run.
+    const fromTable = method === 'GET' && url.pathname === '/rest/v1/leagues' && url.searchParams.get('select') === 'id'
+      ? [{ id: 'L1' }]
+      : new FakeStandings().answer(method, url, body);
+    if (fromTable !== undefined) return new Response(JSON.stringify(fromTable), { status: 200, headers: JSON_HEADERS });
 
     const custom = fake.route({ method, url, body });
     if (custom) return custom;
@@ -340,6 +347,7 @@ Deno.test('process-week-results: a failed week-advance read is reported in the s
     ['week_advance_matchups_read_failed: statement timeout']);
   const msg = fake.row(PWR)!.error_message!;
   assert(msg.includes('1 season transitions refused'), msg);
+  assertEquals(fake.row(PWR)!.status, 'failed', 'a season step that was due and refused is never a success (J2)');
 });
 
 for (const [label, failLeague, expected] of [
@@ -406,6 +414,123 @@ for (const [label, failLeague, expected] of [
     assert(msg.includes('1 season transitions refused'), msg);
   });
 }
+
+// ---- A season step that was refused earlier the same day and now goes through (rule J2): the run scores
+// nothing, but it did finish the work, so its success replaces the 'failed'. One case per step.
+const okJson = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: JSON_HEADERS });
+const playoffGame = (id: string, round: number, position: number, t1: string | null, t2: string | null, winner: string | null) => ({
+  id, week_number: 10 + round, is_playoff: true, playoff_round_number: round, bracket_position: position,
+  team1_user_id: t1, team2_user_id: t2, team1_seed: t1 ? 1 : null, team2_seed: t2 ? 2 : null,
+  team1_gain: winner ? 1 : null, team2_gain: winner ? -1 : null, winner_user_id: winner,
+});
+const isLeagues = (r: Req, key: string, value: string) =>
+  r.method === 'GET' && r.url.pathname === '/rest/v1/leagues' && r.url.searchParams.get(key) === value;
+const isMatchups = (r: Req) => r.method === 'GET' && r.url.pathname === '/rest/v1/matchups' && !isPendingQuery(r);
+const STEPS: Record<string, { wrote: (r: Req) => boolean; route: Route }> = {
+  'the next week': {
+    wrote: (r) => r.method === 'PATCH' && r.url.pathname === '/rest/v1/leagues',
+    route: (r) => {
+      if (isLeagues(r, 'season_status', 'in.(active,playoffs)')) {
+        return okJson([{ id: 'L1', season_status: 'active', current_week: 3, num_weeks: 10, playoff_teams: 4 }]);
+      }
+      if (isMatchups(r) && r.url.searchParams.get('week_number') === 'eq.3') {
+        return okJson([{ id: 'm1', is_playoff: false, team1_user_id: 'a', team2_user_id: 'b', team1_gain: 1, team2_gain: -1 }]);
+      }
+      if (isMatchups(r) && r.url.searchParams.get('week_number') === 'eq.4') {
+        return okJson([{ id: 'm2', is_playoff: false, team1_user_id: 'a', team2_user_id: 'b', team1_gain: null, team2_gain: null }]);
+      }
+      if (r.method === 'PATCH' && r.url.pathname === '/rest/v1/leagues') return okJson([{ id: 'L1' }]);
+      return undefined;
+    },
+  },
+  'the playoffs starting': {
+    wrote: (r) => r.url.pathname === '/rest/v1/rpc/start_league_playoffs',
+    route: (r) => {
+      if (isLeagues(r, 'draft_status', 'eq.completed')) {
+        return okJson([{
+          id: 'L1', league_type: 'matchup', season_status: 'active', draft_status: 'completed',
+          current_week: 10, num_weeks: 10, playoff_teams: 2,
+        }]);
+      }
+      if (isMatchups(r) && r.url.searchParams.get('select') === 'week_end') return okJson([{ week_end: '2026-12-18T21:00:00.000Z' }]);
+      if (isMatchups(r)) return okJson([{ id: 'm1', is_playoff: false, team1_gain: 1, team2_user_id: 'b', team2_gain: -1 }]);
+      if (r.url.pathname === '/rest/v1/rpc/league_standings_ranked') return okJson([{ user_id: 'a', rank: 1 }, { user_id: 'b', rank: 2 }]);
+      if (r.url.pathname === '/rest/v1/rpc/start_league_playoffs') return okJson({ status: 'started' });
+      return undefined;
+    },
+  },
+  'a winner moving on': {
+    wrote: (r) => r.method === 'PATCH' && r.url.pathname === '/rest/v1/matchups',
+    route: (r) => {
+      if (isLeagues(r, 'season_status', 'eq.playoffs')) return okJson([{ id: 'L1', playoff_teams: 4 }]);
+      if (isMatchups(r)) {
+        return okJson([playoffGame('s0', 1, 0, 'a', 'd', 'a'), playoffGame('s1', 1, 1, 'b', 'c', null), playoffGame('f', 2, 0, null, null, null)]);
+      }
+      if (r.method === 'PATCH' && r.url.pathname === '/rest/v1/matchups') return okJson([{ id: 'f' }]);
+      return undefined;
+    },
+  },
+  'a season finishing': {
+    wrote: (r) => r.url.pathname === '/rest/v1/rpc/complete_league_season',
+    route: (r) => {
+      if (isLeagues(r, 'season_status', 'eq.playoffs')) return okJson([{ id: 'L1', playoff_teams: 2 }]);
+      if (isMatchups(r)) return okJson([playoffGame('f', 1, 0, 'a', 'b', 'a')]);
+      return undefined;
+    },
+  },
+};
+for (const [label, step] of Object.entries(STEPS)) {
+  Deno.test(`process-week-results: ${label}, refused earlier today, goes through with nothing to score: the 'failed' is replaced (J2)`, async () => {
+    const h = await load(PWR);
+    const fake = new Fake();
+    fake.seed(PWR, 'failed', 'work=0 processed 0 matchups: no pending matchups; 1 season transitions refused');
+    let wrote = 0;
+    fake.route = (r) => { if (step.wrote(r)) wrote++; return step.route(r); };
+    const res = await run(fake, () => call(h));
+    const body = await res.json();
+    assertEquals([res.status, body.processed, body.skipped], [200, 0, []], JSON.stringify(body));
+    assertEquals(wrote, 1, 'the step was written once');
+    const row = fake.row(PWR)!;
+    assertEquals(row.status, 'success', row.error_message ?? 'null');
+    assert(row.error_message!.startsWith('work=1 ') && row.error_message!.includes('1 season steps finished'), row.error_message!);
+  });
+}
+
+const resetReply = (reset: number, failed: unknown[] = []): Route => (r) =>
+  r.url.pathname === '/rest/v1/rpc/reset_due_waiver_orders' ? okJson({ reset, failed }) : undefined;
+
+Deno.test("process-week-results: a waiver order reset that failed earlier today goes through on a quiet run: the 'failed' is replaced (J2)", async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  fake.seed(PWR, 'failed', 'processed 0 matchups: no pending matchups; waiver order reset FAILED (57014)');
+  fake.route = resetReply(2);
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  const row = fake.row(PWR)!;
+  assertEquals(row.status, 'success', row.error_message ?? 'null');
+  assert(row.error_message!.startsWith('work=2 ') && row.error_message!.endsWith('; waiver orders reset 2'), row.error_message!);
+});
+
+Deno.test('process-week-results: a quiet run that finishes a season step but fails the waiver reset says both', async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  const step = STEPS['the next week'];
+  fake.route = (r) => resetReply(0, [{ league_id: 'L2', error: 'x' }])(r) ?? step.route(r);
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  const row = fake.row(PWR)!;
+  assertEquals(row.status, 'failed');
+  assert(row.error_message!.includes('1 season steps finished') && row.error_message!.includes('waiver order reset FAILED'), row.error_message!);
+});
+
+Deno.test("process-week-results: a run that did nothing at all does not clear an earlier 'failed'", async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  fake.seed(PWR, 'failed', 'work=0 processed 0 matchups: no pending matchups; 1 season transitions refused');
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  assertEquals(fake.row(PWR)!.status, 'failed');
+});
 
 for (const [label, team2Gain, attempts] of [
   ['a half-written non-bye game keeps it open: no transition attempted', null, false],

@@ -214,6 +214,12 @@ export interface AdvanceAfterBatchArgs {
   winnerOf: (matchupId: string) => string | null | undefined;
   /** playoffShape(p).weeks for a valid P, else null. */
   playoffWeeksFor: (playoffTeams: number | null) => number | null;
+  /**
+   * Why this league's standings may not be used, or null when they match its scored games
+   * (standings-sync.ts StandingsState). The playoffs are seeded from them and a finished season keeps
+   * them, so neither step runs while this is set; a mid-season advance does not read them.
+   */
+  standingsProblem: string | null;
 }
 
 export interface AdvanceDeps {
@@ -289,6 +295,10 @@ export async function advanceAfterBatch(
         refuse(`finals_no_winner: matchup ${finals.id}`);
         return refusals;
       }
+      if (args.standingsProblem !== null) {
+        refuse(`season_not_completed_standings_behind: ${args.standingsProblem}`);
+        return refusals;
+      }
       const loser = finals.team1_user_id === winner ? finals.team2_user_id : finals.team1_user_id;
       // The game IS scored; only the completion write can still fail (a bad rpc
       // `{ error }`, checked inside — CLAUDE.md "Success signals" #5). Retried by
@@ -307,6 +317,10 @@ export async function advanceAfterBatch(
   }
 
   if (currentWeek >= args.numWeeks) {
+    if (args.standingsProblem !== null) {
+      refuse(`playoffs_not_started_standings_behind: ${args.standingsProblem}`);
+      return refusals;
+    }
     // Last regular-season week just completed. A refusal writes nothing, so the
     // heal pass at the top of the next run retries it.
     const transition = await deps.transitionAfterRegularSeason(
@@ -403,6 +417,8 @@ export async function healMissedWeekAdvances(
   supabase: any,
   leagueIdFilter: string | null,
   playoffWeeksFor: (playoffTeams: unknown) => number | null,
+  /** Called once per week actually advanced: real work, for the run's status row. */
+  onHealed: () => void = () => {},
 ): Promise<Array<{ league_id?: string; week_number?: number; reason: string }>> {
   const refusals: Array<{ league_id?: string; week_number?: number; reason: string }> = [];
   try {
@@ -451,6 +467,7 @@ export async function healMissedWeekAdvances(
           break;
         }
         if (!write.advanced) break; // moved under us; the next run re-checks
+        onHealed();
         console.log(`Week-advance heal: advanced league ${league.id} from week ${week} to ${week + 1}`);
         week += 1;
       }

@@ -151,24 +151,36 @@ export async function healUncompletedSeasons(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   leagueIdFilter: string | null,
+  /** Called once per season actually completed: real work, for the run's status row. */
+  onHealed: () => void = () => {},
+  /**
+   * Why a league's standings may not be used, or null when they match its scored games
+   * (standings-sync.ts StandingsState). Completing a season freezes them as its final standings and
+   * nothing touches them afterwards, so a league with a problem is refused and retried next run.
+   */
+  standingsProblem: (leagueId: string) => string | null = () => null,
   // deno-lint-ignore no-explicit-any
 ): Promise<any[]> {
+  // deno-lint-ignore no-explicit-any
+  const refusals: any[] = [];
   try {
-    return await healUncompletedSeasonsInner(supabase, leagueIdFilter);
+    await healUncompletedSeasonsInner(supabase, leagueIdFilter, onHealed, standingsProblem, refusals);
   } catch (e) {
     console.error('Season-completion heal threw (skipping this run):', e);
-    return [];
+    refusals.push({ reason: `season_completion_heal_threw: ${String(e)}` });
   }
+  return refusals;
 }
 
 async function healUncompletedSeasonsInner(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   leagueIdFilter: string | null,
+  onHealed: () => void,
+  standingsProblem: (leagueId: string) => string | null,
   // deno-lint-ignore no-explicit-any
-): Promise<any[]> {
-  // deno-lint-ignore no-explicit-any
-  const refusals: any[] = [];
+  refusals: any[],
+): Promise<void> {
   let lq = supabase
     .from('leagues')
     .select('id, playoff_teams')
@@ -178,7 +190,8 @@ async function healUncompletedSeasonsInner(
   const { data: leagues, error: leaguesErr } = await lq;
   if (leaguesErr) {
     console.error('Season-completion heal: failed to read leagues (skipping this run):', leaguesErr);
-    return refusals;
+    refusals.push({ reason: `season_completion_heal_leagues_read_failed: ${leaguesErr.message ?? JSON.stringify(leaguesErr)}` });
+    return;
   }
 
   for (const league of leagues ?? []) {
@@ -195,6 +208,9 @@ async function healUncompletedSeasonsInner(
       .eq('is_playoff', true);
     if (rowsErr) {
       console.error(`Season-completion heal: failed to read playoff rows for league ${league.id} (skipping):`, rowsErr);
+      refusals.push({
+        league_id: league.id, reason: `season_completion_heal_matchups_read_failed: ${rowsErr.message ?? JSON.stringify(rowsErr)}`,
+      });
       continue;
     }
 
@@ -217,14 +233,21 @@ async function healUncompletedSeasonsInner(
       continue;
     }
 
+    const behind = standingsProblem(league.id);
+    if (behind !== null) {
+      console.error(`Season-completion heal: league ${league.id}: standings behind: ${behind}`);
+      refusals.push({ league_id: league.id, reason: `season_not_completed_standings_behind: ${behind}` });
+      continue;
+    }
+
     console.log(`Season-completion heal: league ${league.id} completing (champion ${decision.championUserId})`);
     const res = await completeLeagueSeason(supabase, league.id, decision.championUserId, decision.runnerUpUserId);
     if (!res.ok) {
       console.error(`Season-completion heal: league ${league.id}: ${res.reason}`);
       refusals.push({ league_id: league.id, reason: res.reason });
     } else {
+      onHealed();
       console.log(`Season-completion heal: league ${league.id} completed (champion ${decision.championUserId})`);
     }
   }
-  return refusals;
 }

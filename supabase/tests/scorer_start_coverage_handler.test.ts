@@ -18,6 +18,7 @@
  *   deno test --allow-read --allow-env supabase/tests/scorer_start_coverage_handler.test.ts
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { FakeStandings } from './fake_standings.ts';
 import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
@@ -141,6 +142,7 @@ async function run(schedule: Schedule): Promise<Run> {
   const patches: Json[] = [];
   const alpaca: URL[] = [];
   const cal = calendar(schedule);
+  const table = new FakeStandings(() => [A, B], () => db.result ? [{ ...matchupRow(), ...db.result }] : []);
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const req = input instanceof Request ? input : null;
@@ -154,6 +156,8 @@ async function run(schedule: Schedule): Promise<Run> {
       return ok({});
     }
     const p = url.pathname;
+    const fromTable = table.answer(method, url, body);
+    if (fromTable !== undefined) return ok(fromTable);
     if (p === '/rest/v1/matchups' && method === 'PATCH') {
       patches.push({ id: url.searchParams.get('id'), body });
       if (url.searchParams.get('id') === `eq.${MATCHUP}` && body?.team1_gain != null) db.result = body;

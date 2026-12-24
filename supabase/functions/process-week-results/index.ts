@@ -10,8 +10,6 @@ import {
   isScoreableNow,
   findMissedAdvances,
   roundToCents,
-  standingsIncrements,
-  type RecordIncrement,
   type PlayoffRound,
   type PlayoffRowState,
 } from './playoff-progression.ts';
@@ -40,10 +38,11 @@ import {
   type UserScore,
 } from './user-score.ts';
 import { SKIP_SYMBOL } from '../_shared/draft-validation.ts';
-import { noPendingMessage, scheduleMissingSuffix, scheduleReadSuffix, scoredMessage } from './job-status.ts';
+import { noPendingMessage, scheduleMissingSuffix, scheduleReadSuffix, scoredMessage, standingsSuffix, unsavedSuffix } from './job-status.ts';
 import { writeJobStatus, type JobStatusRwClient } from '../_shared/job-status-io.ts';
 import { runJob, type JobRun } from '../_shared/run-job.ts';
 import { completeLeagueSeason, healUncompletedSeasons } from './season-completion.ts';
+import { healStandings, syncLeagueStandings, type StandingsState } from './standings-sync.ts';
 import { advanceAfterBatch, healMissedWeekAdvances, isMatchupScored } from './week-advance.ts';
 import { describeWeekPrices, fetchWeekPrices, scoringPriceRequest } from '../_shared/week-price.ts';
 import {
@@ -68,7 +67,7 @@ import { decideWeekClosed } from './week-closed.ts';
  * 2. Calculate each player's portfolio gain for the week
  * 3. Determine winner (higher gain wins)
  * 4. Update matchups table with results
- * 5. Update league_standings with W/L/T
+ * 5. Bring league_standings up to the scored games (derived totals, ./standings-sync.ts)
  * 6. Advance current_week if all matchups for that week are done
  */
 
@@ -270,7 +269,7 @@ async function advancePlayoffWinner(
  * Runs before the pending-matchup query, so a healed slot is scoreable in the
  * same run. Never throws: whatever it cannot do is reported and retried.
  */
-async function healMissedAdvances(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
+async function healMissedAdvances(supabase: any, leagueIdFilter: string | null, onHealed: () => void): Promise<any[]> {
   const refusals: any[] = [];
   try {
     let lq = supabase
@@ -282,6 +281,7 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
     const { data: leagues, error: leaguesErr } = await lq;
     if (leaguesErr) {
       console.error('Advance heal: failed to read leagues (skipping this run):', leaguesErr);
+      refusals.push({ reason: `playoff_advance_heal_leagues_read_failed: ${leaguesErr.message ?? JSON.stringify(leaguesErr)}` });
       return refusals;
     }
     for (const league of leagues ?? []) {
@@ -297,6 +297,7 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
         .eq('is_playoff', true);
       if (rowsErr) {
         console.error(`Advance heal: failed to read playoff rows for league ${league.id} (skipping):`, rowsErr);
+        refusals.push({ league_id: league.id, reason: `playoff_advance_heal_matchups_read_failed: ${rowsErr.message ?? JSON.stringify(rowsErr)}` });
         continue;
       }
       const state: PlayoffRowState[] = (rows ?? []).map((r: any) => ({
@@ -319,11 +320,13 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
         const from = state.find((r) => r.id === a.fromId)!;
         console.log(`Advance heal: league ${league.id} re-advancing ${a.plan.userId} from row ${a.fromId}`);
         const res = await advancePlayoffWinner(supabase, league.id, { ...from, team1UserId: from.team1UserId! }, a.plan.userId, weeks);
-        if (!res.ok) refusals.push({ league_id: league.id, matchup_id: a.fromId, reason: res.reason });
+        if (res.ok) onHealed();
+        else refusals.push({ league_id: league.id, matchup_id: a.fromId, reason: res.reason });
       }
     }
   } catch (e) {
     console.error('Advance heal threw (skipping this run):', e);
+    refusals.push({ reason: `playoff_advance_heal_threw: ${String(e)}` });
   }
   return refusals;
 }
@@ -339,21 +342,28 @@ async function healMissedAdvances(supabase: any, leagueIdFilter: string | null):
  * regular matchup scored, no playoff rows. Runs before the pending-matchup query
  * so it also runs on weeks with nothing to score.
  *
- * Returns the refusals (skipped[] entries). A failed read, or even a throw, is
- * logged and skipped here: the heal pass must never block this run's scoring,
- * and whatever it could not do is retried next run.
+ * Refuses while the league's standings could not be brought up to its scored
+ * games (`standings`): the seeds come from them.
+ *
+ * Returns the refusals (skipped[] entries). A failed read, or even a throw, is a
+ * refusal too, so a run that could not check is never reported clean. It never
+ * throws: the heal pass must not block this run's scoring, and whatever it could
+ * not do is retried next run.
  */
-async function healRefusedTransitions(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
+async function healRefusedTransitions(supabase: any, leagueIdFilter: string | null, standings: StandingsState, onHealed: () => void): Promise<any[]> {
+  const refusals: any[] = [];
   try {
-    return await healRefusedTransitionsInner(supabase, leagueIdFilter);
+    await healRefusedTransitionsInner(supabase, leagueIdFilter, standings, onHealed, refusals);
   } catch (e) {
     console.error('Heal pass threw (skipping heal this run):', e);
-    return [];
+    refusals.push({ reason: `season_transition_heal_threw: ${String(e)}` });
   }
+  return refusals;
 }
 
-async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string | null): Promise<any[]> {
-  const refusals: any[] = [];
+async function healRefusedTransitionsInner(
+  supabase: any, leagueIdFilter: string | null, standings: StandingsState, onHealed: () => void, refusals: any[],
+): Promise<void> {
   let lq = supabase
     .from('leagues')
     .select('id, league_type, season_status, draft_status, current_week, num_weeks, playoff_teams')
@@ -364,7 +374,8 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
   const { data: leagues, error: leaguesErr } = await lq;
   if (leaguesErr) {
     console.error('Heal pass: failed to read leagues (skipping heal this run):', leaguesErr);
-    return refusals;
+    refusals.push({ reason: `season_transition_heal_leagues_read_failed: ${leaguesErr.message ?? JSON.stringify(leaguesErr)}` });
+    return;
   }
 
   for (const league of (leagues ?? []) as Array<TransitionLeague & { id: string; playoff_teams: number | null }>) {
@@ -376,6 +387,7 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
       .eq('league_id', league.id);
     if (rowsErr) {
       console.error(`Heal pass: failed to read matchups for league ${league.id} (skipping):`, rowsErr);
+      refusals.push({ league_id: league.id, reason: `season_transition_heal_matchups_read_failed: ${rowsErr.message ?? JSON.stringify(rowsErr)}` });
       continue;
     }
     const regular = (rows ?? []).filter((m: any) => m.is_playoff !== true);
@@ -389,15 +401,19 @@ async function healRefusedTransitionsInner(supabase: any, leagueIdFilter: string
 
     console.log(`Heal pass: league ${league.id} finished its regular season without transitioning; retrying`);
     // playoff_teams as stored: no default (see transitionAfterRegularSeason).
-    const outcome = await transitionAfterRegularSeason(
-      supabase, league.id, league.num_weeks, league.playoff_teams, league.current_week,
-    );
-    if (!outcome.ok) {
+    const behind = standings.problem(league.id);
+    const outcome: TransitionOutcome = behind !== null
+      ? { ok: false, reason: `playoffs_not_started_standings_behind: ${behind}` }
+      : await transitionAfterRegularSeason(
+        supabase, league.id, league.num_weeks, league.playoff_teams, league.current_week,
+      );
+    if (outcome.ok) {
+      onHealed();
+    } else {
       console.error(`REFUSED season transition for league ${league.id} (heal pass): ${outcome.reason}`);
       refusals.push({ league_id: league.id, week_number: league.num_weeks, reason: outcome.reason });
     }
   }
-  return refusals;
 }
 
 Deno.serve(async (req) => {
@@ -445,8 +461,7 @@ Deno.serve(async (req) => {
   // the same-day overwrite rule: this job runs three times a week against ONE row
   // (the 21:15Z run plus the 22:00Z / Saturday heals), and a no-op heal must not
   // overwrite the earlier run's "processed N" or its 'failed'. Status writes never
-  // throw, so they cannot change the HTTP response. (The `return error` statements
-  // further down belong to the nested updateUserStandings helper, not the handler.)
+  // throw, so they cannot change the HTTP response.
   //
   // The body keeps its original indentation so this diff stays confined to the
   // exits; only the return statements and the catch block changed.
@@ -482,14 +497,25 @@ Deno.serve(async (req) => {
     //    failed read, and a scored week is never re-selected, so without this
     //    heal the refusal would be permanent. Running it first lets a league
     //    that catches up to its last regular week transition in this same run.
+    // A step that goes through here counts as WORK for the status row. The run that finishes one usually
+    // has nothing to score, and a success with no work may not replace the 'failed' the refused step left
+    // earlier the same day (../_shared/job-status.ts), which would then stand after the step was done.
+    let stepsHealed = 0;
+    const onHealed = () => { stepsHealed++; };
+    // Before every one of them, bring league_standings up to the scored games (./standings-sync.ts):
+    // the playoffs are seeded from it and a finished season keeps it, so neither step may run on a
+    // table an earlier run failed to write.
+    const { refusals: standingsRefusals, state: standings } = await healStandings(supabase, leagueIdFilter, onHealed);
+    let standingsBehind = standingsRefusals.length;
     const transitionRefusals = [
       ...(await healMissedWeekAdvances(supabase, leagueIdFilter,
-        (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null))),
-      ...(await healRefusedTransitions(supabase, leagueIdFilter)),
-      ...(await healMissedAdvances(supabase, leagueIdFilter)),
-      ...(await healUncompletedSeasons(supabase, leagueIdFilter)),
+        (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null), onHealed)),
+      ...(await healRefusedTransitions(supabase, leagueIdFilter, standings, onHealed)),
+      ...(await healMissedAdvances(supabase, leagueIdFilter, onHealed)),
+      ...(await healUncompletedSeasons(supabase, leagueIdFilter, onHealed, (id) => standings.problem(id))),
     ];
     let transitionsRefused = transitionRefusals.length;
+    const healRefusals = [...standingsRefusals, ...transitionRefusals];
 
     // 1. Find matchups that need processing (week_end has passed, no results yet)
     let query = supabase
@@ -509,7 +535,7 @@ Deno.serve(async (req) => {
         playoff_round,
         playoff_round_number,
         bracket_position,
-        leagues!inner(id, league_type, current_week, num_weeks, playoff_teams)
+        leagues!inner(id, league_type, season_status, current_week, num_weeks, playoff_teams)
       `)
       .eq('leagues.league_type', 'matchup')
       .is('team1_gain', null)  // Results not yet calculated
@@ -545,29 +571,32 @@ Deno.serve(async (req) => {
       // The waiver order's weekly reset (waiver-reset.ts): retried on every run, quiet
       // ones included, so a reset an earlier run failed to write is healed here.
       const waiver = waiverResetNote(await resetDueWaiverOrders(supabase));
+      const said = `${noPendingMessage(transitionsRefused, stepsHealed)}${standingsSuffix(standingsBehind)}${waiver.note}`;
       if (waiver.failed) {
         console.error(`process-week-results${waiver.note}`);
         return {
-          outcome: { status: 'failed', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+          outcome: { status: 'failed', attempt: 1, message: said, work: stepsHealed + waiver.reset },
           response: json({
             message: 'No pending matchups',
             processed: 0,
-            skipped: transitionRefusals,
-            skipped_count: transitionRefusals.length,
+            skipped: healRefusals,
+            skipped_count: healRefusals.length,
             waiver_reset: 'failed',
           }),
         };
       }
       // Terminal success: the common weekly path. The schema has no distinct
-      // "nothing to do" status, so the message carries it, and work: 0 lets the
-      // same-day rule keep an earlier run's evidence (a no-op heal never replaces it).
+      // "nothing to do" status, so the message carries it, and work: 0 (no season step
+      // finished and no waiver order reset either) lets the same-day rule keep an earlier run's evidence (a no-op
+      // heal never replaces it).
+      // Standings still behind, or a season step that was due and refused again, is work left undone: 'failed' (rule J2, below).
       return {
-        outcome: { status: 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+        outcome: { status: healRefusals.length > 0 ? 'failed' : 'success', attempt: 1, message: said, work: stepsHealed + waiver.reset },
         response: json({
           message: 'No pending matchups',
           processed: 0,
-          skipped: transitionRefusals,
-          skipped_count: transitionRefusals.length,
+          skipped: healRefusals,
+          skipped_count: healRefusals.length,
         }),
       };
     }
@@ -582,7 +611,8 @@ Deno.serve(async (req) => {
 
     let processedCount = 0;
     const results: any[] = [];
-    const skipped: any[] = [...transitionRefusals];
+    const skipped: any[] = [...healRefusals];
+    let resultsUnsaved = 0; // matchups decided whose result could not be written
 
     // The trading calendar, once per run, for the "week not closed" guard below
     // (./week-closed.ts; trading-hours switch, pull request 3). A failed read is
@@ -783,8 +813,8 @@ Deno.serve(async (req) => {
       // ---- GUARDS 1 & 2: never fabricate results from the snapshot-less path ---
       // The snapshot-less fallback (calculatePortfolio) values holdings at TODAY's
       // market and returns CUMULATIVE gain from draft entry — not this week's
-      // delta. Scoring off it fabricates results, and because league_standings
-      // increments are irreversible, a re-run cannot undo it. Two batch-level
+      // delta. Scoring off it fabricates results, and because a scored matchup is
+      // never selected again, a re-run cannot undo it. Two batch-level
       // refusals (decision extracted + unit-tested in ./scoring-eligibility.ts —
       // see scoring-eligibility.test.ts):
       //   'stale_no_snapshots'     — snapshot-less week ended > FALLBACK_MAX_AGE_HOURS
@@ -852,7 +882,7 @@ Deno.serve(async (req) => {
             reason: batchDecision.reason,
           });
         }
-        continue; // no matchup write, no standings increment
+        continue; // no matchup write, so nothing for the standings
       }
       // -------------------------------------------------------------------------
 
@@ -1028,8 +1058,8 @@ Deno.serve(async (req) => {
         // work and becomes scoreable once that reason has healed. The re-run
         // is idempotent — the top-level `.is('team1_gain', null)` re-selects only
         // still-NULL matchups; already-scored ones drop out, so no double count.
-        // Writing a one-sided/fabricated result here would increment standings
-        // irreversibly. Bye weeks have team2_user_id NULL, so only team1 gates.
+        // A one-sided/fabricated result written here would never be looked at
+        // again, and the standings follow the results. Bye weeks have team2_user_id NULL, so only team1 gates.
         // Decision extracted + unit-tested in ./scoring-eligibility.ts (this is the
         // composition point pinned by the partially-snapshotted-week regression).
         const matchupDecision = decideMatchupScoring(
@@ -1059,7 +1089,7 @@ Deno.serve(async (req) => {
             ...(unpricedSymbols.length > 0 ? { unpriced_symbols: unpricedSymbols } : {}),
             ...(byScheduleGuard ? (scheduleInForce === null ? { schedule_read: 'failed' } : { schedule: scheduleInForce }) : {}),
           });
-          continue; // no matchup write, no standings increment
+          continue; // no matchup write, so nothing for the standings
         }
         // -------------------------------------------------------------------------
 
@@ -1172,7 +1202,13 @@ Deno.serve(async (req) => {
           .eq('id', matchup.id);
 
         if (updateErr) {
+          // Still pending, so the next run scores it: work that was due and was not done.
           console.error(`Failed to update matchup ${matchup.id}:`, updateErr);
+          skipped.push({
+            league_id: leagueId, week_number: weekNumber, matchup_id: matchup.id,
+            reason: `matchup_result_write_failed: ${updateErr.message ?? JSON.stringify(updateErr)}`,
+          });
+          resultsUnsaved++;
           continue;
         }
 
@@ -1198,91 +1234,7 @@ Deno.serve(async (req) => {
             // retried by healMissedAdvances on the next run.
             console.error(`Playoff advance failed for matchup ${matchup.id}: ${advanced.reason}`);
             skipped.push({ league_id: leagueId, week_number: weekNumber, matchup_id: matchup.id, reason: advanced.reason });
-          }
-        }
-
-        // Helper to update standings with proper increment
-        async function updateUserStandings(
-          lgId: string,
-          oderId: string,
-          inc: RecordIncrement,
-          pointsFor: number,
-          pointsAgainst: number
-        ) {
-          // Increments come from standingsIncrements: a bye adds no W/L/T (it is
-          // not a game played); a tie adds only to ties.
-          const winsIncrement = inc.wins;
-          const lossesIncrement = inc.losses;
-          const tiesIncrement = inc.ties;
-
-          // First try to get existing record
-          const { data: existing } = await supabase
-            .from('league_standings')
-            .select('*')
-            .eq('league_id', lgId)
-            .eq('user_id', oderId)
-            .single();
-
-          if (existing) {
-            // Update existing - increment values
-            const { error } = await supabase
-              .from('league_standings')
-              .update({
-                wins: Number(existing.wins) + winsIncrement,
-                losses: Number(existing.losses) + lossesIncrement,
-                ties: Number(existing.ties) + tiesIncrement,
-                points_for: Number(existing.points_for) + pointsFor,
-                points_against: Number(existing.points_against) + pointsAgainst,
-                updated_at: new Date().toISOString(),
-              })
-              .eq('league_id', lgId)
-              .eq('user_id', oderId);
-            return error;
-          } else {
-            // Insert new
-            const { error } = await supabase
-              .from('league_standings')
-              .insert({
-                league_id: lgId,
-                user_id: oderId,
-                wins: winsIncrement,
-                losses: lossesIncrement,
-                ties: tiesIncrement,
-                points_for: pointsFor,
-                points_against: pointsAgainst,
-              });
-            return error;
-          }
-        }
-
-        // Only update standings for regular season matchups (not playoffs)
-        if (!isPlayoff) {
-          const increments = standingsIncrements(outcome);
-          // Team 1 standings update. On a bye: no W/L/T, but the week's real
-          // gain still counts toward season gain; points_against is 0.
-          const stand1Err = await updateUserStandings(
-            leagueId,
-            matchup.team1_user_id,
-            increments.team1,
-            team1Gain,
-            isByeWeek ? 0 : team2Gain
-          );
-          if (stand1Err) {
-            console.error(`Failed to update standings for ${matchup.team1_user_id}:`, stand1Err);
-          }
-
-          // Team 2 standings update (none on a bye: increments.team2 is null)
-          if (increments.team2) {
-            const stand2Err = await updateUserStandings(
-              leagueId,
-              matchup.team2_user_id,
-              increments.team2,
-              team2Gain,
-              team1Gain
-            );
-            if (stand2Err) {
-              console.error(`Failed to update standings for ${matchup.team2_user_id}:`, stand2Err);
-            }
+            transitionsRefused++; // a season step, not a matchup the guards refused
           }
         }
 
@@ -1301,13 +1253,29 @@ Deno.serve(async (req) => {
         });
       }
 
+      // The standings, from the games now scored (./standings-sync.ts), before the
+      // advance below can seed the playoffs or finish the season from them. A
+      // failure is reported here and repaired by healStandings on the next run.
+      // A completed season keeps its table: no heal, and no step reads it again.
+      // deno-lint-ignore no-explicit-any
+      const batchLeague = (leagueMatchups[0] as any)?.leagues; // batch rows are untyped supabase rows
+      if (batchLeague?.season_status !== 'completed') {
+        const synced = await syncLeagueStandings(supabase, leagueId);
+        standings.set(leagueId, synced);
+        if (!synced.ok) {
+          console.error(`Standings behind for league ${leagueId} after week ${weekNumber}: ${synced.reason}`);
+          skipped.push({ league_id: leagueId, week_number: weekNumber, reason: synced.reason });
+          standingsBehind++;
+        }
+      }
+
       // Check if all matchups for this batch's week are done, and advance if so.
       // One batch == one (league, week), so this runs at most once per week —
       // the same cardinality as the previous per-league loop over unique weeks.
       // Multi-week catch-up still works because batches are sorted week-ascending
       // and current_week is re-read from the DB here on every batch.
-      const numWeeks = leagueMatchups[0]?.leagues?.num_weeks || 0;
-      const playoffTeams: number | null = leagueMatchups[0]?.leagues?.playoff_teams ?? null;
+      const numWeeks = batchLeague?.num_weeks || 0;
+      const playoffTeams: number | null = batchLeague?.playoff_teams ?? null;
 
       // Advance / transition / complete (week-advance.ts). Every read and write
       // there checks its { error } (CLAUDE.md "Success signals" #5) and "scored"
@@ -1322,6 +1290,7 @@ Deno.serve(async (req) => {
         batch: leagueMatchups,
         winnerOf: (id) => results.find(r => r.matchupId === id)?.winner,
         playoffWeeksFor: (p) => (isValidPlayoffTeams(p) ? playoffShape(p).weeks : null),
+        standingsProblem: standings.problem(leagueId),
       }, { transitionAfterRegularSeason, completeLeagueSeason });
       for (const r of advanceRefusals) {
         skipped.push(r);
@@ -1346,13 +1315,18 @@ Deno.serve(async (req) => {
     const scheduleBody = scheduleReadFailed
       ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
       : {};
+    // What every exit below says it did. work is the matchups scored, the season steps finished by the heals
+    // above and the waiver orders reset: each can be the one thing an earlier run of the day failed to do.
+    const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown - standingsBehind - resultsUnsaved;
+    const said = `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null, stepsHealed)}${unsavedSuffix(resultsUnsaved)}${standingsSuffix(standingsBehind)}${scheduleNote}${waiver.note}`;
+    const work = processedCount + stepsHealed + waiver.reset;
     if (waiver.failed) {
       console.error(`process-week-results${waiver.note}`);
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1378,8 +1352,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1404,8 +1378,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1419,15 +1393,22 @@ Deno.serve(async (req) => {
       };
     }
 
-    // Terminal success. Always with a summary — never NULL — so the message
-    // column is never a scored-vs-nothing-to-do discriminator. work is the number
-    // of matchups scored: a run that scored some always overwrites the same-day
-    // row, one that scored none (all refused) only a trivial one.
+    // Terminal status. Always with a summary — never NULL — so the message
+    // column is never a scored-vs-nothing-to-do discriminator.
+    // Anything refused in a CLOSED week, a result or standings that could not be saved, or a season step that was due and refused, makes the run 'failed',
+    // even when others were scored (simulator rule J2; CLAUDE.md "Success signals" #4): it is work that was
+    // due and was not done, and an alert reads the status, not the message. 'failed' is always written, so
+    // a refusal is never hidden behind an earlier success of the same day, and a later run that scores the
+    // rest writes 'success' over it.
+    // Waiting is not refusing: a week that has not closed is not counted. The other wait the rules name, a
+    // stock still inside its week-start price deadline (the first session's open plus 10 minutes), is always
+    // over once the week has closed, so no refusal here can be one.
+    // The HTTP answer stays 200: the run itself worked and nothing retries on its code.
     return {
       outcome: {
-        status: 'success', attempt: 1,
-        message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${waiver.note}`,
-        work: processedCount,
+        status: refused + transitionsRefused + standingsBehind + resultsUnsaved > 0 ? 'failed' : 'success', attempt: 1,
+        message: said,
+        work,
       },
       response: json({
         message: 'Processing complete',
