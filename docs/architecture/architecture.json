@@ -2,42 +2,34 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "517b2c8027f2601ca0875c3636a505c139e372dc",
-    "commitShort": "517b2c80",
+    "commit": "261b2995ca1e5e596a2e1c8f691b666da5ab051a",
+    "commitShort": "261b2995",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/waiting-stock-followups",
+    "branch": "fix/auto-pick-after-outage",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "apps/mobile/app/(tabs)/matchup.tsx"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/lib/game/rosterHold.ts"
+        "path": "supabase/functions/_shared/alpaca-price.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/sourceManifest.generated.ts"
+        "path": "supabase/functions/_shared/auto-pick.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/waiting-opp-card.test.ts"
+        "path": "supabase/functions/_shared/auto-pick.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/waiting-opp-loading.test.ts"
-      },
-      {
-        "code": "??",
-        "path": "apps/mobile/tests-deno/waiting-roster-hold.test.ts"
+        "path": "supabase/functions/_shared/draft-write.test.ts"
       },
       {
         "code": "M",
-        "path": "apps/mobile/tests-deno/week-start-waiting.test.ts"
+        "path": "supabase/functions/_shared/draft-write.ts"
       }
     ],
-    "timestamp": "2026-12-23T05:36:02Z",
+    "timestamp": "2026-12-24T00:36:50Z",
     "sourceHash": "sha256:ebf7c3b958b23dd047ed5277ed79674dec7b6bf0f56d20b4199ee5cf0949cc81",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -45,8 +37,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 34.5,
-    "ageDays": 1.4,
+    "ageHours": 53.5,
+    "ageDays": 2.2,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",

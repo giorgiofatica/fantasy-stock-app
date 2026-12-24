@@ -40,7 +40,7 @@
  * recorded pick that leaves the draft open, it pushes the NEXT picker
  * (notifyNextPicker). A push failure is logged and never fails the pick.
  */
-import { fetchFillPrice, fetchSnapshotPrices } from './alpaca-price.ts';
+import { fetchFillPrice, fetchSnapshotPrices, vendorFailed } from './alpaca-price.ts';
 import { fetchPricesBisecting } from './price-bisect.ts';
 import { fetchEligibleCategoryIdsBatch } from './category-eligibility.ts';
 import { buildFinalizeArgs, planSeason, readFinalizeResult } from './schedule.ts';
@@ -921,8 +921,8 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
     },
     feasibilityPool: (types, exclude, draftableOnly, depth) => poolGroups(admin, types, exclude, draftableOnly, depth),
     async screenPrices(symbols, maxRequests) {
-      // A 400 is one symbol Alpaca does not list: bisect so it costs only itself.
-      // Anything else (401/403/429/5xx, network) is the vendor being unavailable:
+      // A 400 (404, 422) is one symbol Alpaca does not list: bisect so it costs only itself.
+      // Anything else (vendorFailed: 401/403/429/5xx, network) is the vendor being unavailable:
       // stop at once and return nothing, so every candidate falls back to the fill
       // path and an outage is judged exactly as it was before the screen existed.
       let requests = 0;
@@ -930,7 +930,7 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
         requests++;
         const r = await fetchSnapshotPrices(chunk, deps.alpacaKey, deps.alpacaSecret);
         if (r.ok) return { ok: true, prices: r.prices };
-        if (r.status === 400) return { ok: false, status: 400 };
+        if (!vendorFailed(r)) return { ok: false, status: 400 };
         throw new Error(`screen_unavailable_${r.status}`);
       };
       try {
@@ -950,13 +950,13 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
         fill = await fetchFillPrice(symbol, deps.alpacaKey, deps.alpacaSecret);
       } catch (e) {
         console.error('auto-pick: no_price (request failed)', leagueId, symbol, String(e));
-        return { price: null, source: null };
+        return { price: null, source: null, down: true };
       }
       if (fill.price == null) {
         // Vendor detail is logged, never returned (it would leak app-key state).
         console.error('auto-pick: no_price', leagueId, symbol, JSON.stringify(fill.error));
       }
-      return { price: fill.price, source: fill.source || null };
+      return { price: fill.price, source: fill.source || null, down: fill.price == null && vendorFailed(fill.error) };
     },
   };
 }
