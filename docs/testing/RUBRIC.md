@@ -191,12 +191,14 @@ League lifecycle, "League size").
   fixing the case above. The first text failed only a run that did none of its work. So a
   run that scored five matchups and refused one in a closed week was a success, and the
   one was hidden behind the five. That is the all-or-nothing test the repo notes warn
-  about. J2 now fails a run that left any of its work undone. For the scoring job: a
-  refused matchup of a closed week, or a scored game whose playoff winner could not be
-  moved on, ends the run as `failed`, with both counts in its message. A later run that
-  finishes the rest ends as `success`. A week that has not closed, and a stock waiting
-  inside its deadline, are still waits. The rule is the same for every job. Whether any
-  job other than scoring breaks it has not been looked for.
+  about. J2 now fails a run that left any of its work undone. For the scoring job that
+  is a refused matchup of a closed week, and equally a season step that was due and was
+  refused again: moving a league to its next week, starting the playoffs, moving a winner
+  on, completing a season. Either ends the run as `failed`, with the counts in its
+  message, even when there was nothing else to score. A later run that finishes the rest
+  ends as `success`. A week that has not closed, and a stock waiting inside its deadline,
+  are still waits. The rule is the same for every job. Whether any job other than scoring
+  breaks it has not been looked for.
 - **J3, a refusal on purpose** (2026-12-23). A week with no saved prices is refused so
   that no score is invented from today's prices. J3 allows that for as long as the prices
   are missing. It does not allow the refusal to outlive its cause: once the fault ends,
