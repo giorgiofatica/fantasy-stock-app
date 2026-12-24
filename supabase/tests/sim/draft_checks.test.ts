@@ -6,6 +6,8 @@ import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
 import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
 import { type Fault, instant, PriceWorld } from './price_world.ts';
+import { fetchFillPrice } from '../../functions/_shared/alpaca-price.ts';
+import { secondPrice } from '../../functions/validate-and-record-pick/second-price.ts';
 
 const H = 3_600_000, S = 1_000;
 const AT = Date.parse('2027-01-03T15:00:00Z');
@@ -272,7 +274,36 @@ Deno.test('D9: a stock can be priced while any one way to its price still answer
   assertEquals(world({ match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ }), true); // one stock at a time fails
   assertEquals(world({ match: /\/stocks\/snapshots/ }), true); // only the request for many fails
   assertEquals([world({ symbols: ['SAA'] }), world({ symbols: ['SAB'] })], [false, true]);
-  assertEquals([world({ kind: 'unpriced', symbols: ['SAA'] }), world({ kind: 'no_trade' })], [false, false]);
+  assertEquals(world({ kind: 'unpriced', symbols: ['SAA'] }), false);
   now = AT + 10 * S;
   assertEquals(world({}), true); // it is over
+});
+Deno.test("D9: canPrice says what the app's own price code finds, whichever requests fail", async () => {
+  const one = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/, latest = /\/latest$/, daily = /\/bars$/, many = /\/stocks\/snapshots/;
+  const cases: Array<[string, boolean, Array<Partial<Fault>>]> = [
+    ['nothing fails', true, []],
+    ['everything fails', false, [{}]],
+    ['only the latest trade says "no trade"', true, [{ kind: 'no_trade', match: /trades\/latest$/ }]],
+    ['every latest request says "no trade": the daily close is left', true, [{ kind: 'no_trade' }]],
+    ['every latest request fails: the daily close is left', true, [{ match: latest }]],
+    ['one stock at a time fails: the request for many is left', true, [{ match: one }]],
+    ['"no trade", the daily close times out: the request for many is left', true, [{ kind: 'timeout', match: daily }, { kind: 'no_trade', match: latest }]],
+    ['"no trade", and the daily close and the request for many fail', false, [{ match: daily }, { match: many }, { kind: 'no_trade', match: latest }]],
+    ['the stock has no price at all', false, [{ kind: 'unpriced', symbols: ['SAA'] }]],
+  ];
+  const original = globalThis.fetch, said = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, expected, faults] of cases) {
+      const p = new PriceWorld(1, () => AT);
+      p.faults.push(...faults.map((f) => ({ kind: 'refuse' as const, from: AT, to: AT + 10 * S, ...f })));
+      globalThis.fetch = ((u: string | URL) => Promise.resolve().then(() => p.alpaca(new URL(String(u))))) as typeof fetch;
+      const fill = await fetchFillPrice('SAA', 'k', 's', new Date(AT));
+      const app = fill.price ?? await secondPrice('SAA', fill, 'k', 's');
+      assertEquals([name, app != null, p.canPrice('SAA', AT)], [name, expected, expected]);
+    }
+  } finally {
+    globalThis.fetch = original;
+    console.error = said;
+  }
 });

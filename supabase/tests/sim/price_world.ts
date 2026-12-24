@@ -176,13 +176,20 @@ export class PriceWorld {
   }
 
   /**
-   * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? A stock whose own
-   * requests are answered with "no trade" has no price, as one that never traded.
+   * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? It asks for the one
+   * stock four ways (trade, bar, quote, daily close) and any one of them is enough. Only when the supplier FAILED one
+   * of those, rather than answer that there is no trade, does it ask the request for many stocks as well.
+   * draft_checks.test.ts holds this to the app's own price code.
    */
   canPrice(sym: string, ms: number): boolean {
     if (!this.hasPrice(sym, ms)) return false;
-    const faults = [`${sym}/trades/latest`, `${sym}/quotes/latest`, `${sym}/bars/latest`, `snapshots?symbols=${sym}`].map((r) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms));
-    return !faults.some((f) => f?.kind === 'no_trade') && faults.some((f) => !f);
+    const fault = (r: string) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms);
+    // "no trade" is an answer of the `latest` requests only (see `alpaca`): the others still have the price
+    const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
+    const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout';
+    const daily = fault(`${sym}/bars`);
+    if (latest.some((f) => !f) || !failed(daily)) return true;
+    return !failed(fault(`snapshots?symbols=${sym}`));
   }
 
   // ── the supplier ────────────────────────────────────────────────────────
