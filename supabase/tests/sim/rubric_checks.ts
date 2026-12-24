@@ -14,6 +14,7 @@ export const RULES: Record<string, string> = {
   W1: 'Every matchup is scored exactly once.',
   W4: "Each manager's weekly dollar gain equals the simulator's own separate calculation from the price world and the trade list.",
   J1: 'Every job run ends with an ending status. None is left at `running`.',
+  J2: 'a job that left work undone does not say success, and a booked retry runs',
   O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
   O1: 'A stock has at most one owner in a league, at every moment.',
   O2: 'A manager can sell only a stock they hold, and a sell is the whole position.',
@@ -110,15 +111,22 @@ const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
  * written by this run may still say `running`. Called after every handler run, and once at the end
  * for every row (a row left at `running` by an earlier run is the same violation).
  */
-/** The functions that write a cron_job_status row (job_name = the function's name) on every run. */
-export const STATUS_WRITERS = new Set(['snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'refresh-market-calendar', 'heal-account-deletions', 'claims-run']);
+const WRITERS = new Map<string, boolean>();
+/** Does this function write a cron_job_status row on every run? Read from its own source (it runs in runJob), so a new job needs no list. */
+export function keepsStatus(fn: string): boolean {
+  if (!WRITERS.has(fn)) {
+    const dir = new URL(`../../functions/${fn}/`, import.meta.url);
+    WRITERS.set(fn, [...Deno.readDirSync(dir)].some((f) => /(?<!\.test)\.ts$/.test(f.name) && /\brunJob\s*[<(]/.test(Deno.readTextFileSync(new URL(f.name, dir)))));
+  }
+  return WRITERS.get(fn)!;
+}
 
 export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string | undefined, since: number) {
   // A status-writing function's run must leave the job's row for the day (one row per job per UTC
   // day, ../../functions/_shared/job-status-io.ts) at a terminal status. A later no-op run the same
   // day KEEPS the earlier row by design (the same-day overwrite rule), so "this run wrote nothing" is
   // fine; "the day has no row at all" is not: a run whose status writes were lost has no ending status.
-  if (fn !== undefined && STATUS_WRITERS.has(fn)) {
+  if (fn !== undefined && keepsStatus(fn)) {
     const day = new Date(since).toISOString().split('T')[0];
     const today = (await w.sqlOwner.query<{ status: string }>(
       `select status from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows;

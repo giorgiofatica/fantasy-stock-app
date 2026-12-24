@@ -1,5 +1,8 @@
 import { assertEquals } from 'jsr:@std/assert';
-import { type JobGame, type JobLeague, undoneClaims, undoneScoring, undoneWeekEnd, undoneWeekStart } from './job_checks.ts';
+import { type JobGame, type JobLeague, JobTape, notJudged, undoneClaims, undoneScoring, undoneWeekEnd, undoneWeekStart } from './job_checks.ts';
+import { keepsStatus, Rubric } from './rubric_checks.ts';
+import type { JobRun } from './scheduler.ts';
+import type { World } from './world.ts';
 
 const at = (s: string) => Date.parse(s);
 // week 1 is Monday 4 January 2027 to Sunday, week 2 the next; today's hours, so 14:30Z to 21:00Z
@@ -47,4 +50,30 @@ Deno.test('J2 claims: a claim due today is waiting until trading opens again, an
   assertEquals(undoneClaims(l, at('2027-01-05T14:35:00Z')), []);
   assertEquals(undoneClaims(l, at('2027-01-05T14:41:00Z')).length, 1);
   assertEquals(undoneClaims({ ...l, claims: [{ ...l.claims[0], due: '2027-01-06' }] }, at('2027-01-05T14:41:00Z')), []);
+});
+
+Deno.test('J1 and J2: every job played that they do not judge is named, a new one included', () => {
+  const run = (job: string, fn?: string): JobRun => ({ at: 0, job, kind: fn ? 'handler' : 'sql', fn });
+  const named = notJudged([run('sweep', 'draft-autopick-sweep'), run('purge'), run('score', 'process-week-results'), run('claims', 'claims-run'), run('new_job', 'brand-new')], (fn) => fn !== 'brand-new' && keepsStatus(fn));
+  assertEquals(Object.keys(named), ['new_job', 'purge', 'sweep']);
+  assertEquals(named.new_job, 'keeps no status row; NOT JUDGED BY ANY RULE');
+});
+Deno.test('J2: undone work under success fails, and so does a booked retry that never runs', async () => {
+  let status = 'success';
+  const league1 = { id: 'L', status: 'active', week: 1, teams: 2 };
+  const g = { week: '1', playoff: 'false', round: null, t1: 'user-aaaa', t2: 'user-bbbb', g1: null, winner: null, a: '2027-01-04T00:00:00Z', b: '2027-01-08T21:00:00Z' };
+  const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : /schedule_in_force/.test(sql) ? [{ s: 'regular' }] : /from leagues/.test(sql) ? [league1] : /from matchups/.test(sql) ? [g] : [] });
+  const play = async (...times: string[]) => {
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query } } as unknown as World, r);
+    for (const t of times.slice(0, -1)) await tape.after({ at: at(t), job: 'score', kind: 'handler', fn: 'process-week-results' });
+    tape.finish(at(times.at(-1)!));
+    return [r.violations.map((v) => v.rule).join(), r.notes.length];
+  };
+  assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-08T21:16:00Z'), ['J2', 0]);
+  status = 'failed';
+  assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-08T21:16:00Z'), ['', 0]);
+  status = 'retrying';
+  assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-20T00:00:00Z'), ['J2', 0]); // nothing ran after it
+  assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-15T21:15:00Z', '2027-01-15T21:16:00Z'), ['J2', 1]); // only next week's own run
+  assertEquals(await play('2027-01-08T21:15:00Z', '2027-01-08T21:16:00Z'), ['', 1]); // the play stopped: not judged
 });

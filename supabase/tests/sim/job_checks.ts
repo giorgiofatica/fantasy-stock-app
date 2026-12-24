@@ -9,7 +9,7 @@
  * The status is read from the job's row for the day. A run that writes nothing is held to the row that stands, because
  * a run that leaves work undone always writes one (../../functions/_shared/job-status.ts).
  */
-import { events, type Rubric } from './rubric_checks.ts';
+import { events, keepsStatus, type Rubric } from './rubric_checks.ts';
 import { etDate, instant, isSession, sessionBounds } from './price_world.ts';
 import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
@@ -125,20 +125,84 @@ export async function readJobLeagues(w: World): Promise<JobLeague[]> {
   return out;
 }
 
-/** After a job's run: whatever it left undone, its row for the day must not say `success`. */
-export async function checkJobHonest(w: World, r: Rubric, run: JobRun) {
-  const undone = run.fn ? JUDGED[run.fn] : undefined;
-  if (!undone) return;
-  const day = new Date(run.at).toISOString().split('T')[0];
-  const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [run.fn, day])).rows[0];
-  const waits = (await w.sqlOwner.query<{ s: string }>('select schedule s from trading_schedule_in_force')).rows[0]?.s !== 'regular';
-  for (const l of await readJobLeagues(w)) {
-    const left = undone(l, run.at, waits);
-    r.examined('J2');
-    if (!left.length || row?.status !== 'success') continue;
-    r.fail({
-      rule: 'J2', league: l.id, at: run.at, what: `Job ${run.job} (${run.fn}) left work undone and its status row for ${day} says success.`,
-      expected: 'failed (or retrying, with another attempt booked)', found: `success, "${row.error_message ?? ''}", with ${left.length} undone: ${left.slice(0, 3).join('; ')}`,
+/** The account deletions a run left part of the way (never by name: a count). */
+async function undoneDeletions(w: World): Promise<string[]> {
+  const n = Number((await w.sqlOwner.query<{ n: string }>(`select count(*)::text n from account_deletions where stage <> 'done'`)).rows[0].n);
+  return n ? [`${n} account deletions are not finished`] : [];
+}
+
+/** The Monday (UTC) a time's week began: a retry belongs to the week of the run that booked it. */
+const weekOf = (t: number) => Math.floor((t - Date.parse('2027-01-04T00:00:00Z')) / (7 * DAY));
+interface Booked { at: number; job: string; left: string[] }
+
+/** What a job keeps no status row for, and which rules judge it by its effect instead (RUBRIC.md, "which jobs they judge"). */
+const BY_EFFECT: Record<string, string> = {
+  'draft-autopick-sweep': 'its effect is judged by D1, D3 and D8',
+  'draft-order-notify': 'opening rooms is judged by D1 and setting orders by D6; sending the notices to phones is not judged by any rule',
+};
+/** Every job played that J1 and J2 did not judge, and why: worked out from the runs, so a new job cannot pass unseen. */
+export function notJudged(runs: JobRun[], keeps = keepsStatus): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const job of [...new Set(runs.filter((r) => r.kind !== 'skipped').map((r) => r.job))].sort()) {
+    const fn = runs.find((r) => r.job === job && r.fn && r.kind !== 'skipped')?.fn;
+    if (!fn) out[job] = 'SQL only, keeps no status row: J6 says whether it failed';
+    else if (!keeps(fn)) out[job] = `keeps no status row; ${BY_EFFECT[fn] ?? 'NOT JUDGED BY ANY RULE'}`;
+    else if (!JUDGED[fn] && fn !== DELETIONS) out[job] = 'J1 only: what it leaves undone is not worked out yet';
+  }
+  return out;
+}
+const DELETIONS = 'heal-account-deletions';
+
+/** J2 over a whole season: each run against its status row, and each booked retry against the run that should follow it. */
+export class JobTape {
+  private booked = new Map<string, Booked>();
+  constructor(private w: World, private r: Rubric) {}
+
+  /** After a job's run: whatever it left undone, its row for the day must not say `success`. */
+  async after(run: JobRun) {
+    const { w, r } = this, fn = run.kind === 'handler' ? run.fn : undefined;
+    if (!fn || !(JUDGED[fn] || fn === DELETIONS)) return;
+    this.settle(fn, run.at);
+    const day = new Date(run.at).toISOString().split('T')[0];
+    const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows[0];
+    const left: Array<{ league?: string; items: string[] }> = [];
+    if (fn === DELETIONS) left.push({ items: await undoneDeletions(w) });
+    else {
+      const waits = (await w.sqlOwner.query<{ s: string }>('select schedule s from trading_schedule_in_force')).rows[0]?.s !== 'regular';
+      for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, waits) });
+    }
+    for (const { league, items } of left) {
+      r.examined('J2');
+      if (!items.length || row?.status !== 'success') continue;
+      r.fail({
+        rule: 'J2', league, at: run.at, what: `Job ${run.job} (${fn}) left work undone and its status row for ${day} says success.`,
+        expected: 'failed, or a retry that then runs', found: `success, "${row.error_message ?? ''}", with ${items.length} undone: ${items.slice(0, 3).join('; ')}`,
+      });
+    }
+    const items = left.flatMap((x) => x.items);
+    if (items.length && row?.status === 'retrying') this.booked.set(fn, { at: run.at, job: run.job, left: items });
+  }
+
+  /** A run of `fn` at `at`: the retry that was booked has run, if this is still its week. */
+  private settle(fn: string, at: number) {
+    const b = this.booked.get(fn);
+    if (!b) return;
+    this.booked.delete(fn);
+    this.r.examined('J2');
+    if (weekOf(at) !== weekOf(b.at)) this.lost(fn, b);
+  }
+  private lost(fn: string, b: Booked) {
+    this.r.fail({
+      rule: 'J2', at: b.at, what: `Job ${b.job} (${fn}) left work undone and booked a retry that never ran.`,
+      expected: 'another run of the job in the same week', found: `retrying was its last word for the week, with ${b.left.length} undone: ${b.left.slice(0, 3).join('; ')}`,
     });
+  }
+  /** At the end of play: a retry still booked is lost, unless the play stopped before it could run. */
+  finish(now: number) {
+    for (const [fn, b] of this.booked) {
+      if (weekOf(now) !== weekOf(b.at)) { this.r.examined('J2'); this.lost(fn, b); }
+      else this.r.notes.push(`J2 was not judged for the last retry ${b.job} booked: the play stopped in the same week.`);
+    }
+    this.booked.clear();
   }
 }

@@ -27,6 +27,8 @@ export interface SeasonResult {
   skipped: Record<string, number>;
   seconds: number;
   notes: string[];
+  /** Jobs played that J1 and J2 did not judge, and why. */
+  notJudged?: Record<string, string>;
   /** Job name -> times fired. */
   fired?: Record<string, number>;
   /** Bot action kind -> how many went through and how many were refused. */
@@ -130,10 +132,12 @@ export function reportMd(run: RunInfo): string {
   // every rule of RUBRIC.md that was looked at zero times is named: never shown as passed
   const checked = new Set(all.flatMap((s) => Object.entries(s.counts).filter(([, n]) => n > 0).map(([k]) => k)));
   const notes = all.flatMap((s) => s.notes.map((n) => `- Season ${pad(s.seed)}: ${n}`));
+  const unjudged = Object.entries(Object.assign({}, ...all.map((s) => s.notJudged ?? {})) as Record<string, string>).sort();
   const missing = RUBRIC_IDS.filter((id) => !checked.has(id));
   out.push('', '## Not covered by this run', '',
     `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
     ...notes,
+    unjudged.length ? `- Jobs J1 and J2 did not judge: ${unjudged.map(([j, why]) => `${j} (${why})`).join('; ')}.` : '',
     never.length ? `- Scheduled jobs this run never fired: ${never.join(', ')}.` : '',
     partly.length ? `- Scheduled jobs fired in part of this run only (some seasons leave them out, or stop them once the draft is over): ${partly.join(', ')}.` : '',
     skipped.length ? `- Jobs that posted to a function this run does not simulate: ${skipped.join(', ')}.` : '');

@@ -22,7 +22,7 @@ import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { type Blind, checkBlind, checkClaims, claimCalls, type ClaimBook, readClaims } from './claim_checks.ts';
-import { checkJobHonest } from './job_checks.ts';
+import { JobTape, notJudged } from './job_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
@@ -47,7 +47,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
   const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : WEEK_JOBS });
-  const rubric = new Rubric(), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
+  const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
   // every league there is, one that never started included
   const judgeDrafts = async () => {
@@ -72,7 +72,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if (r.kind !== 'handler') return;
     await checkJobEnded(w, rubric, r.job, r.fn, r.at);
     checkNoServerError(rubric, r.job, r.fn ?? '?', r.status ?? 0, r.at, r.faulted === true);
-    await checkJobHonest(w, rubric, r);
+    await jobs.after(r);
   });
   let facts: Played | undefined;
   try {
@@ -120,6 +120,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   }
   // also after a season that stopped early
   checkSqlJobs(rubric, w.scheduler.runs);
+  jobs.finish(clock.now());
   checkGateway(rubric, w.rest);
   load.jobRuns = w.scheduler.runs.length;
   // each violation carries the steps just before it
@@ -127,7 +128,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const res: SeasonResult = {
     seed, scenario: PLAYS[scenario], hours: "today's", flags: scenario === 'week' ? '' : ` --scenario ${scenario}`,
     violations: rubric.violations, counts: Object.fromEntries(rubric.counts), steps: facts?.steps ?? [], text: w.log.lines, jsonl: w.log.jsonl,
-    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
+    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, notJudged: notJudged(w.scheduler.runs), w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
     fired: countBy(w.scheduler.runs.map((r) => r.job)), actions: Object.fromEntries(facts?.actions ?? []),
   };
   if (keep && facts) await keep({ w, facts: { ...facts, week: facts.weeks[0] ?? 1 } });
