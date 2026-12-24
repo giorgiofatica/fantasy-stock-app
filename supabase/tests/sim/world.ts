@@ -9,7 +9,7 @@ import { clock, seedRandom } from './boot.ts';
 import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { loadChain } from '../full_chain.ts';
-import { CRON_KEY, FAKE_ENV, install, PUBLISHABLE, Rest, userToken } from './harness.ts';
+import { CRON_KEY, FAKE_ENV, identify, install, PUBLISHABLE, Rest, userToken } from './harness.ts';
 import { etDate, isSession, marketCap, PriceWorld } from './price_world.ts';
 import { Scheduler, SWEEP } from './scheduler.ts';
 import { SimLog } from './simlog.ts';
@@ -100,6 +100,12 @@ export class World {
   replies: Array<{ at: number; user: string; what: string; body: string }> = [];
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
+  /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */
+  dbFaults: Array<{ from: number; to: number; method: string; match: RegExp; hits: number }> = [];
+  /** Every request an injected fault has broken so far, of prices or of the database. */
+  get faultHits(): number { return this.prices.faultHits + this.dbFaults.reduce((n, f) => n + f.hits, 0); }
+  /** Is a fault on at `t`? (A stock without a price is no fault.) */
+  faultOn(t: number): boolean { return [...this.prices.faults.filter((f) => f.kind !== 'unpriced'), ...this.dbFaults].some((f) => t >= f.from && t < f.to); }
   /** 'draft' until the draft is over, then 'season' (a run's own phase; jobs may be scoped by it). */
   phase: 'draft' | 'season' = 'draft';
   /** Callbacks run after every job run, once its handler has answered and its background work finished. */
@@ -131,7 +137,13 @@ export class World {
     w.restore = install(w.rest, {
       alpaca: w.prices.alpaca,
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
-      mark: () => w.prices.faultHits,
+      mark: () => w.faultHits,
+      breaks: (method, url, headers) => {
+        if (identify(headers).role !== 'service_role') return false; // the server's own requests, never a manager's
+        const t = clock.now(), f = w.dbFaults.find((x) => t >= x.from && t < x.to && x.method === method && x.match.test(decodeURIComponent(url.pathname + url.search)));
+        if (f) f.hits++;
+        return f !== undefined;
+      },
       log: (e) => {
         w.log.request({ method: e.method, url: e.url, status: e.status, reqBody: e.reqBody, resBody: e.resBody });
         const [, kind, fn] = /\/(functions\/v1|rest\/v1\/rpc|rest\/v1)\/([\w-]+)/.exec(e.url) ?? [];
@@ -144,7 +156,7 @@ export class World {
           w.rpcCalls.push({ fn, at: clock.now(), user: e.user, req: (e.reqBody ?? {}) as Record<string, unknown>, res });
           return;
         }
-        w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.prices.faultHits > (e.since ?? 0), req: e.reqBody, res });
+        w.doorCalls.push({ fn, status: e.status, at: clock.now(), user: e.user, faulted: w.faultHits > (e.since ?? 0), req: e.reqBody, res });
       },
     });
     w.scheduler = new Scheduler(w.sqlOwner, clock, {
@@ -174,13 +186,13 @@ export class World {
         return r?.t ? Number(r.t) : null;
       },
       deliver: async (url, headers, body) => {
-        const hits = w.prices.faultHits;
+        const hits = w.faultHits;
         const res = await fetch(url.replace(/^https:\/\/[^/]+/, SUPABASE_URL), {
           method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body ?? {}),
         });
         let b: unknown = null; try { b = await res.json(); } catch { /* none */ }
         await w.rest.idle(); // work a handler left running after it answered finishes before the next step
-        return { status: res.status, body: b, faulted: w.prices.faultHits > hits };
+        return { status: res.status, body: b, faulted: w.faultHits > hits };
       },
       onRun: (r) => w.log.job(r),
       after: async (r) => { for (const f of w.afterJob) await f(r); },

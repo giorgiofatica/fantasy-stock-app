@@ -1,4 +1,6 @@
 /**
+ * J2, J3 and J4: what the jobs leave undone, whether it is repaired, and whether a repaired season is the same season.
+ *
  * J2: a job that had work to do and left any of it undone is recorded as a failure, not a success.
  *
  * What was left undone is worked out from the DATA after the run (the games, the week's price rows, the claims, the
@@ -13,6 +15,7 @@ import { events, keepsStatus, type Rubric } from './rubric_checks.ts';
 import { etDate, instant, isSession, sessionBounds } from './price_world.ts';
 import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
+import type { Outcome } from './scenario_faults.ts';
 
 const MIN = 60_000, DAY = 86_400_000;
 export const DEADLINE = 10 * MIN;
@@ -23,6 +26,7 @@ export interface PriceRow { user: string; symbol: string; week: number; mid: boo
 export interface Trade { t: number; user: string; symbol: string; qty: number }
 export interface JobLeague {
   id: string; status: string; week: number; playoffTeams: number; games: JobGame[]; rows: PriceRow[];
+  /** How many results each manager's standings hold (won, lost and tied). */ results: Record<string, number>;
   /** Picks and buys with their shares, sells with minus their shares, oldest first. */ trades: Trade[];
   /** Pending claims: the session date each is due on. */ claims: Array<{ user: string; symbol: string; due: string }>;
 }
@@ -52,6 +56,12 @@ export function undoneScoring(l: JobLeague, now: number): string[] {
   }
   const all = (xs: JobGame[]) => xs.length > 0 && xs.every((g) => g.scored);
   const regular = l.games.filter((g) => !g.playoff), playoffs = l.games.filter((g) => g.playoff), over = l.status === 'completed';
+  // a bye is no result
+  const played = regular.filter((g) => g.scored && g.t1 && g.t2);
+  for (const u of [...new Set(played.flatMap((g) => [g.t1!, g.t2!]))].sort()) {
+    const want = played.filter((g) => [g.t1, g.t2].includes(u)).length, got = l.results[u] ?? 0;
+    if (got !== want) out.push(`${last4(u)}'s standings hold ${got} of their ${want} results`);
+  }
   const rounds = Math.max(0, ...playoffs.map((g) => g.round ?? 0)), final = playoffs.filter((g) => g.round === rounds);
   if (all(regular) && !over) {
     if (l.playoffTeams >= 2 && !playoffs.length) out.push('the playoffs have not started');
@@ -115,7 +125,9 @@ export async function readJobLeagues(w: World): Promise<JobLeague[]> {
         team1_gain::text g1, winner_user_id::text winner, week_start::text a, week_end::text b from matchups where league_id = $1`, [l.id]);
     const rows = await q<Record<string, string | null>>(`select user_id::text u, symbol, week_number::text week, entered_mid_week::text mid, week_start_price::text a, week_end_price::text b from week_snapshots where league_id = $1`, [l.id]);
     const claims = await q<{ user: string; symbol: string; due: string }>(`select user_id::text "user", symbol, run_date::text due from claims where league_id = $1 and status = 'pending'`, [l.id]);
+    const table = await q<{ u: string; n: string }>(`select user_id::text u, (wins + losses + ties)::text n from league_standings where league_id = $1`, [l.id]);
     out.push({
+      results: Object.fromEntries(table.map((x) => [x.u, Number(x.n)])),
       id: l.id, status: l.status, week: Number(l.week), playoffTeams: Number(l.teams ?? 0), claims,
       games: games.map((g) => ({ week: Number(g.week), playoff: g.playoff === 'true', round: n(g.round), t1: g.t1, t2: g.t2, scored: g.g1 !== null, winner: g.winner, start: instant(g.a), end: instant(g.b) })),
       rows: rows.map((r) => ({ user: r.u!, symbol: r.symbol!, week: Number(r.week), mid: r.mid === 'true', start: n(r.a), close: n(r.b) })),
@@ -153,8 +165,15 @@ export function notJudged(runs: JobRun[], keeps = keepsStatus): Record<string, s
 }
 const DELETIONS = 'heal-account-deletions';
 
-/** J2 over a whole season: each run against its status row, and each booked retry against the run that should follow it. */
+/** Whose work a job has to wait for: its own two firings (J3) are counted once these have left nothing undone. */
+const AFTER: Record<string, string[]> = { 'snapshot-week-end': ['snapshot-week-start'], 'process-week-results': ['snapshot-week-start', 'snapshot-week-end'] };
+
+/** The whole season: each run against its status row and its booked retry (J2), and each piece of work left undone until it is done (J3). */
 export class JobTape {
+  /** Every run that left work undone, so a scenario can tell that its fault did something. */
+  seen: Array<{ fn: string; at: number }> = [];
+  /** Work seen undone, and how often its job has fired since nothing stood in its way. */
+  private undone = new Map<string, { fn: string; league?: string; item: string; since: number; fired: number; told: boolean }>();
   private booked = new Map<string, Booked>();
   constructor(private w: World, private r: Rubric) {}
 
@@ -179,7 +198,9 @@ export class JobTape {
         expected: 'failed, or a retry that then runs', found: `success, "${row.error_message ?? ''}", with ${items.length} undone: ${items.slice(0, 3).join('; ')}`,
       });
     }
+    await this.repair(fn, run.at, left);
     const items = left.flatMap((x) => x.items);
+    if (items.length) this.seen.push({ fn, at: run.at });
     if (items.length && row?.status === 'retrying') this.booked.set(fn, { at: run.at, job: run.job, left: items });
   }
 
@@ -197,12 +218,59 @@ export class JobTape {
       expected: 'another run of the job in the same week', found: `retrying was its last word for the week, with ${b.left.length} undone: ${b.left.slice(0, 3).join('; ')}`,
     });
   }
-  /** At the end of play: a retry still booked is lost, unless the play stopped before it could run. */
-  finish(now: number) {
+  /** J3: work still undone after its job has fired twice with no fault on and nothing before it missing. */
+  private async repair(fn: string, at: number, left: Array<{ league?: string; items: string[] }>) {
+    const { r, w } = this, key = (l: string | undefined, x: string) => `${fn}|${l}|${x}`;
+    const still = new Set(left.flatMap(({ league, items }) => items.map((x) => key(league, x))));
+    for (const [k, u] of this.undone) if (u.fn === fn && !still.has(k)) { this.undone.delete(k); r.examined('J3'); } // done, in time
+    for (const { league, items } of left) {
+      for (const item of items) if (!this.undone.has(key(league, item))) this.undone.set(key(league, item), { fn, league, item, since: at, fired: 0, told: false });
+    }
+    if (!still.size || w.faultOn(at)) return;
+    const leagues = AFTER[fn] ? await readJobLeagues(w) : [];
+    for (const u of this.undone.values()) {
+      if (u.fn !== fn || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, false).length))) continue;
+      if (++u.fired < 2 || u.told) continue;
+      u.told = true;
+      this.stuck(u, at, `${u.fired} runs of the job since nothing stood in its way`);
+    }
+  }
+  private stuck(u: { fn: string; league?: string; item: string; since: number }, at: number, why: string) {
+    this.r.examined('J3');
+    this.r.fail({
+      rule: 'J3', league: u.league, at, what: `Work of ${u.fn} is still undone after its cause is gone: ${u.item}.`,
+      expected: 'done within two firings of the job', found: `undone since ${new Date(u.since).toISOString()}, ${why}`,
+    });
+  }
+
+  /** At the end of play: a retry still booked is lost, unless the play stopped before it could run; and work nobody repaired. */
+  async finish(now: number) {
+    const leagues = this.undone.size ? await readJobLeagues(this.w) : [];
+    for (const u of this.undone.values()) {
+      if (u.told || this.w.faultOn(now)) continue;
+      const l = leagues.find((x) => x.id === u.league);
+      if (l && !JUDGED[u.fn](l, now, false).includes(u.item)) { this.r.examined('J3'); continue; }
+      this.stuck(u, now, 'and the season is over');
+    }
+    this.undone.clear();
     for (const [fn, b] of this.booked) {
       if (weekOf(now) !== weekOf(b.at)) { this.r.examined('J2'); this.lost(fn, b); }
       else this.r.notes.push(`J2 was not judged for the last retry ${b.job} booked: the play stopped in the same week.`);
     }
     this.booked.clear();
+  }
+}
+
+/** J4: a season with faults against the same season without them. Only when the managers' own doings came out the same. */
+export function checkSameSeason(r: Rubric, league: string, faulted: Outcome, clean: Outcome) {
+  const other = faulted.did.findIndex((x, i) => x !== clean.did[i]);
+  if (other >= 0 || faulted.did.length !== clean.did.length) {
+    r.notes.push(`J4 was not judged: the faults changed what the managers did ("${faulted.did[other] ?? 'nothing'}" against "${clean.did[other] ?? 'nothing'}" without them).`);
+    return;
+  }
+  for (const k of new Set([...Object.keys(clean.came), ...Object.keys(faulted.came)])) {
+    r.examined('J4');
+    if (faulted.came[k] === clean.came[k]) continue;
+    r.fail({ rule: 'J4', league, what: `After its faults were over, the season's ${k} is not what it is without them.`, expected: clean.came[k] ?? 'nothing', found: faulted.came[k] ?? 'nothing' });
   }
 }

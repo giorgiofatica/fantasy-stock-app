@@ -1,0 +1,141 @@
+/**
+ * A SEASON WHERE SOMETHING BREAKS EVERY WEEK (not a test), stage 2 part 4: J2 (a job that left work undone does not
+ * say success), J3 (nothing is refused forever) and J4 (after the fault, the same season as without it).
+ *
+ * One league of four, four weeks and playoffs for all four, so two games a week:
+ *
+ *   week 1  one stock's prices fail on Monday, from before the open to 6 PM ET: one manager has no week-start price
+ *   week 2  the whole supplier is down on Friday from the close for an hour and a half
+ *           and early on Saturday, when those games are scored, one manager's standings cannot be saved
+ *   week 3  the database refuses to save ONE of the two games on Friday: one scored, one not
+ *   week 4  the playoffs cannot be started on Friday
+ *   week 5  a semifinal's winner cannot be moved into the final on Friday
+ *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
+ *
+ * Every break ends while the job still has firings left that week. The same season is played first with nothing broken
+ * (J4). A break that hit nothing, or left no work undone, is reported: the rules would not have been played.
+ */
+import { clock } from './boot.ts';
+import { SYMBOLS, type World } from './world.ts';
+import { playDraft } from './scenario_one_league.ts';
+import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
+
+export const FAULT_MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000004${i}`, name: `mgr${i}` }));
+const H = 3_600_000, D = 24 * H, WEEKS = 6;
+const WEEK1_MONDAY = Date.parse('2027-01-04T00:00:00Z');
+const DRAFT_AT = '2027-01-03T15:00:00Z';
+
+/** A planned break: `fn` is the job it must leave with work undone. */
+export interface Break { what: string; fn: string; from: number; to: number; hits: () => number }
+export interface FaultFacts {
+  leagueId: string; weeks: number[]; steps: string[]; surprises: Surprise[]; actions: Map<string, { ok: number; refused: number }>; breaks: Break[];
+}
+
+export async function playFaults(w: World, broken: boolean): Promise<FaultFacts> {
+  const facts: FaultFacts = { leagueId: '', weeks: [], steps: [], surprises: [], actions: new Map(), breaks: [] };
+  const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
+  let week = 0;
+  const act = makeAct(facts, say, () => week);
+  const rows = async <T>(sql: string, p: unknown[] = []) => (await w.sqlOwner.query<T>(sql, p)).rows;
+  const call = (uid: string, fn: string, body: Record<string, unknown>) => () => w.as(uid).functions.invoke(fn, { body }) as PromiseLike<Reply>;
+  const [boss] = FAULT_MANAGERS;
+
+  clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the draft room opens
+  await w.seedMarket('2026-12-01', '2027-06-30');
+  for (const m of FAULT_MANAGERS) await w.signUp(m.id, m.name);
+  const c = await w.as(boss.id).from('leagues').insert({
+    name: `Sim Faults ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
+    allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: DRAFT_AT,
+  }).select().single();
+  if (c.error || !c.data) throw new Error(`create league refused: ${c.error?.message}`);
+  const league = c.data as { id: string; invite_code: string };
+  facts.leagueId = league.id;
+  const seat = await w.as(boss.id).from('league_members').insert({ league_id: league.id, user_id: boss.id, role: 'commissioner' });
+  if (seat.error) throw new Error(`commissioner seat refused: ${seat.error.message}`);
+  for (const m of FAULT_MANAGERS.slice(1)) {
+    clock.set(clock.now() + 1_000); // who joined first is part of the ranking rule
+    await act('join', `${m.name} joins`, 'ok', call(m.id, 'join-league', { code: league.invite_code }));
+  }
+  await w.scheduler.runUntil(Date.parse(DRAFT_AT) + 30_000);
+  await playDraft(w, league.id, FAULT_MANAGERS, '', say);
+  const st = (await rows<{ s: string }>(`select draft_status s from leagues where id = $1`, [league.id]))[0].s;
+  if (st !== 'completed') throw new Error(`the draft did not finish (status ${st})`);
+  w.phase = 'season';
+  say('draft over');
+
+  const held = async (uid: string) => (await rows<{ symbol: string }>(
+    `select symbol from (select symbol, quantity::numeric q from drafts where league_id = $1 and user_id::text = $2
+       union all select symbol, case when action = 'sell' then -quantity::numeric else quantity::numeric end from trades where league_id = $1 and user_id::text = $2) x
+     group by symbol having sum(q) > 0.000001 order by symbol`, [league.id, uid])).map((r) => r.symbol);
+
+  /** Break prices from `from` to `to`: some stocks', or everybody's. */
+  const prices = (what: string, fn: string, from: number, to: number, symbols?: string[]) => {
+    if (!broken) return;
+    w.prices.faults.push({ kind: 'refuse', from, to, symbols });
+    facts.breaks.push({ what, fn, from, to, hits: () => w.prices.broken.filter((b) => b.at >= from && b.at < to && (!symbols || b.symbols.some((s) => symbols.includes(s)))).length });
+  };
+  /** Break one kind of database request the server itself makes. */
+  const database = (what: string, fn: string, from: number, to: number, method: string, match: RegExp) => {
+    if (!broken) return;
+    const f = { from, to, method, match, hits: 0 };
+    w.dbFaults.push(f);
+    facts.breaks.push({ what, fn, from, to, hits: () => f.hits });
+  };
+
+  for (week = 1; week <= WEEKS; week++) {
+    const monday = WEEK1_MONDAY + (week - 1) * 7 * D, friday = monday + 4 * D + 21 * H, saturday = monday + 5 * D;
+    facts.weeks.push(week);
+    await w.scheduler.runUntil(monday - 2 * H); // Sunday evening
+    say(`── week ${week} ──`);
+    const who = FAULT_MANAGERS[(w.opts.seed + week) % 4], mine = await held(who.id);
+    if (week === 1) prices(`${mine[0]}'s prices on Monday`, 'snapshot-week-start', monday + 14 * H, monday + 23 * H, [mine[0]]);
+    if (week === 2) prices('every price on Friday evening', 'snapshot-week-end', friday, friday + 1.5 * H);
+    if (week === 2) { // with no prices on Friday, this week's games are scored early on Saturday
+      const one = (await rows<{ u: string }>(`select team1_user_id::text u from matchups where league_id = $1 and week_number = 2 order by team1_user_id`, [league.id]))[w.opts.seed % 2].u;
+      database("saving a manager's standings", 'process-week-results', saturday, saturday + H, 'PATCH', new RegExp(`/league_standings\\?.*user_id=eq\\.${one}`));
+    }
+    if (week === 3) {
+      const games = await rows<{ id: string }>(`select id::text id from matchups where league_id = $1 and week_number = 3 order by team1_user_id`, [league.id]);
+      database('saving one of the two games', 'process-week-results', friday, friday + H / 2, 'PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`));
+    }
+    if (week === 4) database('starting the playoffs', 'process-week-results', friday, friday + H / 2, 'POST', /\/rpc\/start_league_playoffs/);
+    if (week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, 'PATCH', /\/matchups\?.*playoff_round_number=eq\.2/);
+    if (week === 6) {
+      database('completing the season', 'process-week-results', friday, saturday + 20 * 60_000, 'POST', /\/rpc\/complete_league_season/);
+      database('reading the final to complete the season', 'process-week-results', saturday + 20 * 60_000, saturday + 2 * H, 'GET', /\/matchups\?.*select=id,playoff_round_number/);
+    }
+
+    await w.scheduler.runUntil(monday + 2 * D + 16 * H); // Wednesday 11 AM ET, long after Monday's break
+    if (week <= 3) {
+      const taken = new Set((await Promise.all(FAULT_MANAGERS.map((m) => held(m.id)))).flat());
+      const free = SYMBOLS.filter((s) => !taken.has(s))[(w.opts.seed * 7 + week) % 5];
+      const trader = FAULT_MANAGERS[(w.opts.seed + week + 1) % 4], sell = (await held(trader.id))[0];
+      await act('swap', `${trader.name} swaps ${sell} for ${free}`, 'ok', call(trader.id, 'record-trade', { league_id: league.id, action: 'swap', symbol: free, sell_symbol: sell }));
+    }
+    await w.scheduler.runUntil(saturday + 17 * H); // Saturday noon ET: every firing of the week has been
+    say(`week ${week} closed`);
+  }
+  week = 0;
+  await w.scheduler.runUntil(WEEK1_MONDAY + WEEKS * 7 * D + 2 * D); // the week after: Monday's and Tuesday's repair runs
+  say(`season ${(await rows<{ s: string }>(`select season_status s from leagues where id = $1`, [league.id]))[0].s}`);
+  return facts;
+}
+
+/** What a season came to, and what the managers did in it, by manager and never by the database's own ids.
+ *  Percents to six decimals: the app adds a week's stocks in the order it reads them, which moves the 15th digit. */
+export interface Outcome { did: string[]; came: Record<string, string> }
+export async function outcome(w: World, league: string): Promise<Outcome> {
+  const lines = async (sql: string) => (await w.sqlOwner.query<{ x: string }>(sql, [league])).rows.map((r) => r.x);
+  const did = [
+    ...await lines(`select concat_ws(' ', 'pick', user_id, symbol, quantity) x from drafts where league_id = $1 order by coalesce(recorded_at, created_at), symbol`),
+    ...await lines(`select concat_ws(' ', 'trade', user_id, action, symbol, quantity) x from trades where league_id = $1 order by created_at, action, symbol`),
+    ...await lines(`select concat_ws(' ', 'claim', user_id, symbol, run_date, status) x from claims where league_id = $1 order by run_date, user_id, symbol`),
+  ];
+  const came: Record<string, string> = {};
+  for (const g of (await w.sqlOwner.query<{ k: string; x: string }>(`select concat_ws(' ', 'week', week_number, 'game', coalesce(bracket_position::text, team1_user_id::text)) k,
+      concat_ws(' ', team1_user_id, team1_gain, round(team1_percent_gain::numeric, 6), 'against', team2_user_id, team2_gain, round(team2_percent_gain::numeric, 6), 'winner', winner_user_id, 'tie', is_tie) x
+      from matchups where league_id = $1 order by week_number, bracket_position, team1_user_id`, [league])).rows) came[g.k] = g.x;
+  came.standings = (await lines(`select concat_ws(' ', s.user_id, s.wins, s.losses, s.ties, s.points_for) x from league_standings_ranked($1::uuid) r join league_standings s on s.user_id = r.user_id and s.league_id = $1 order by r.rank`)).join('; ');
+  came.season = (await lines(`select concat_ws(' ', l.season_status, 'champion', s.champion_user_id, 'runner-up', s.runner_up_user_id) x from leagues l left join league_seasons s on s.league_id = l.id where l.id = $1`)).join();
+  return { did, came };
+}

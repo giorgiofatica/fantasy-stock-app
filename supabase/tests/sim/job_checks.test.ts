@@ -10,7 +10,9 @@ const game = (week: number, x: Partial<JobGame> = {}): JobGame => ({
   week, playoff: false, round: null, t1: 'user-aaaa', t2: 'user-bbbb', scored: false, winner: null,
   start: at('2027-01-04T00:00:00Z') + (week - 1) * 7 * 86_400_000, end: at('2027-01-08T21:00:00Z') + (week - 1) * 7 * 86_400_000, ...x,
 });
-const league = (x: Partial<JobLeague> = {}): JobLeague => ({ id: 'L', status: 'active', week: 1, playoffTeams: 2, games: [game(1), game(2)], rows: [], trades: [], claims: [], ...x });
+const league = (x: Partial<JobLeague> = {}): JobLeague => ({ id: 'L', status: 'active', week: 1, playoffTeams: 2, games: [game(1), game(2)], rows: [], trades: [], claims: [],
+  // the standings hold every scored result, unless a test says otherwise
+  results: Object.fromEntries(['aaaa', 'bbbb', 'cccc', 'dddd'].map((u) => [`user-${u}`, (x.games ?? []).filter((g) => g.scored && !g.playoff && [g.t1, g.t2].includes(`user-${u}`)).length])), ...x });
 const FRIDAY = at('2027-01-08T21:15:00Z'), MONDAY = at('2027-01-04T14:35:00Z');
 const bought = [{ t: at('2027-01-03T15:00:00Z'), user: 'user-aaaa', symbol: 'AAA', qty: 1 }, { t: at('2027-01-03T15:01:00Z'), user: 'user-bbbb', symbol: 'BBB', qty: 1 }];
 const row = (user: string, symbol: string, x = {}) => ({ user, symbol, week: 1, mid: false, start: 10, close: null, ...x });
@@ -19,6 +21,10 @@ Deno.test('J2 scoring: a closed week with one game scored and one refused is wor
   const l = league({ week: 1, games: [game(1, { scored: true }), game(1, { t1: 'user-cccc', t2: 'user-dddd' }), game(2)] });
   assertEquals(undoneScoring(l, FRIDAY), ['week 1: cccc against dddd is not scored']);
   assertEquals(undoneScoring(l, at('2027-01-08T20:00:00Z')), []); // the week has not closed: waiting
+});
+Deno.test('J2 scoring: a scored game that one manager\'s standings do not hold', () => {
+  const l = league({ week: 2, games: [game(1, { scored: true }), game(2)], results: { 'user-aaaa': 0, 'user-bbbb': 1 } });
+  assertEquals(undoneScoring(l, FRIDAY), ["aaaa's standings hold 0 of their 1 results"]);
 });
 Deno.test('J2 scoring: every season step that was due and not taken', () => {
   const done = [game(1, { scored: true }), game(2, { scored: true })];
@@ -64,7 +70,7 @@ Deno.test('J2: undone work under success fails, and so does a booked retry that 
   const g = { week: '1', playoff: 'false', round: null, t1: 'user-aaaa', t2: 'user-bbbb', g1: null, winner: null, a: '2027-01-04T00:00:00Z', b: '2027-01-08T21:00:00Z' };
   const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : /schedule_in_force/.test(sql) ? [{ s: 'regular' }] : /from leagues/.test(sql) ? [league1] : /from matchups/.test(sql) ? [g] : [] });
   const play = async (...times: string[]) => {
-    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query } } as unknown as World, r);
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => true } as unknown as World, r);
     for (const t of times.slice(0, -1)) await tape.after({ at: at(t), job: 'score', kind: 'handler', fn: 'process-week-results' });
     tape.finish(at(times.at(-1)!));
     return [r.violations.map((v) => v.rule).join(), r.notes.length];

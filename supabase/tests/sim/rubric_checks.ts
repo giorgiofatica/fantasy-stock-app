@@ -56,6 +56,8 @@ export const RULES: Record<string, string> = {
   P2: "Someone who is not in a league cannot read that league's data.",
   P3: 'Someone signed out can read nothing but what the invite preview shows.',
   P4: 'A commissioner-only action is refused for everyone else.',
+  J3: 'Nothing is refused forever: once its cause is gone, work left undone is done within two firings of its job.',
+  J4: 'After its faults end, a season has the same scores, standings and champion as the same season without them.',
   J5: 'No handler answers with a server error unless a fault was injected for it.',
   J6: "No scheduled job's own SQL fails unless a fault was injected for it.",
   S2: "Every season ends: a champion and a runner-up are recorded, and they are the final's winner and loser.",
