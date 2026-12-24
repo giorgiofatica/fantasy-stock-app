@@ -69,7 +69,6 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, 
 const isAuto = (p: DraftPick) => p.source.startsWith('auto_');
 const isSkip = (p: DraftPick) => p.symbol.toUpperCase() === 'SKIP';
 
-/** Who picks at pick `n` (from 1): down the order in odd rounds, back up it in even ones. */
 /** The order a started draft was played in: the last one written by the time it started. */
 export const orderOf = (b: DraftBook): string[] => b.orders.filter((x) => x.at <= (b.startedAt ?? -Infinity) && x.order.length).pop()?.order ?? [];
 
@@ -83,6 +82,7 @@ export function seatsAt(startedAt: number | null, order: string[], members: Arra
   return [...new Set([...order, ...members.filter((m) => m.joinedAt <= startedAt).map((m) => m.user)])];
 }
 
+/** Who picks at pick `n` (from 1): down the order in odd rounds, back up it in even ones. */
 export function pickerAt(order: string[], n: number): string {
   const round = Math.floor((n - 1) / order.length), i = (n - 1) % order.length;
   return order[round % 2 ? order.length - 1 - i : i];
@@ -137,8 +137,9 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const open = (u: string) => b.slots.flatMap((slot) => Array<DraftSlot>(Math.max(0, slot.count - before.filter((p) => p.user === u && p.slot === slot.id).length)).fill(slot));
   const others = order.filter((u) => u !== user).flatMap(open), places = open(user);
   const could = b.slots.length ? filled([...others, ...places], free, fits) : 0, wanted = others.length + places.length;
-  const slotted = (s: string) => !b.slots.length || places.some((slot, i) => places.indexOf(slot) === i && fits(slot, s) &&
-    (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could);
+  const goesIn = (s: string, slot: DraftSlot, i: number) => places.indexOf(slot) === i && fits(slot, s) &&
+    (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could;
+  const slotted = (s: string) => !b.slots.length || places.some((slot, i) => goesIn(s, slot, i));
   const left = cents(b.budget ?? 0) - own.reduce((t, p) => t + cents(p.qty * p.price), 0), cheap = [...free].sort((x, y) => cost.get(x)! - cost.get(y)!);
   const toBuy = b.rounds - own.length, theirs = order.length * b.rounds - before.length - toBuy, prices = (without?: string) => cheap.filter((x) => x !== without).map((x) => cost.get(x)!);
   const affordable = (s: string) => b.stake !== 'budget_cap' || (cost.get(s)! <= left && shortBy(prices(s), toBuy - 1, theirs, left - cost.get(s)!) <= shortBy(prices(), toBuy, theirs, left));
@@ -146,11 +147,16 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const legal = free.filter((s) => affordable(s) && slotted(s)), top = Math.max(...legal.map(cap));
   const queue = b.queues.filter((q) => q.user === user && q.at < at).pop()?.symbols ?? [];
   const first = queue.findIndex((s) => legal.includes(s));
+  const passed = first >= 0 ? queue.slice(0, first) : [...queue, ...free.filter((s) => cap(s) > top)];
   return {
     legal, queue, from: first >= 0 ? 'queue' as const : 'largest' as const,
     take: first >= 0 ? [queue[first]] : legal.filter((s) => cap(s) === top),
+    /** whether a stock may go in this slot: it fits, and every other slot of the league can still be filled */
+    mayGoIn: (s: string, id: DraftPick['slot']) => !b.slots.length || places.some((slot, i) => slot.id === id && goesIn(s, slot, i)),
     /** what stood before it: queued stocks, or larger ones, that may not be taken */
-    passed: first >= 0 ? queue.slice(0, first) : free.filter((s) => cap(s) > top),
+    passed: first >= 0 ? passed : free.filter((s) => cap(s) > top),
+    /** those of them with only this against them: they fit an open slot, and taking one leaves some slot nothing can fill */
+    strands: passed.filter((s) => cost.has(s) && affordable(s) && !slotted(s) && places.some((slot) => fits(slot, s))),
   };
 }
 
@@ -265,6 +271,8 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
         if (!choice.take.includes(p.symbol)) {
           fail('D7', choice.from === 'queue' ? `the auto-pick (pick ${p.n}) did not take the first stock it may take from the manager's queue.` : `the auto-pick (pick ${p.n}) did not take the largest company it may take.`,
             choice.from === 'queue' ? `${choice.take[0]}, number ${choice.queue.indexOf(choice.take[0]) + 1} in the queue` : choice.take.map((s) => `${s} (${size(s)})`).join(' or ') || 'no pick: no stock fits', `${p.symbol} (${size(p.symbol)}, ${p.source})`, p.at, p.user);
+        } else if (!choice.mayGoIn(p.symbol, p.slot)) {
+          fail('D7', `the auto-pick of ${p.symbol} (pick ${p.n}) went into a slot that leaves some slot of the league no stock can fill.`, 'a slot that leaves every other slot a stock', `slot ${p.slot}`, p.at, p.user);
         }
       }
 

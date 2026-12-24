@@ -90,6 +90,9 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
   request can take a failing supplier for twenty dead stocks.
+- `price ranges` has a category of only five stocks for its four managers. The commissioner takes two; an absent
+  manager has queued two more, and an app that lets them have both leaves somebody with a slot nothing can fill. D7
+  also looks at which slot a stock went in: the right stock in the wrong slot does the same harm.
 - The scenario holds the sweep back to try a late pick, then runs it itself. Left to its next tick, the auto-pick
   would look slower than the app is.
 - A budget pick must keep back what the manager's other slots cost AFTER the others have taken the cheapest

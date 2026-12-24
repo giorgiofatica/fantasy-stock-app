@@ -210,7 +210,16 @@ Deno.test('D7: a stock that would leave a slot nobody can fill is not a legal ch
   assertEquals(choiceAt(last, tape, order, 3, AT + 60 * S).take, ['S4']);
   const mine = draft(['S2', 'S1', 'S3', 'S5'], { stake: 'price_tiers', slots, stocks: sized(['S4', 'S7']) }, (_, i) => ({ slot: i ? 'any' : 'tech' }));
   mine.stocks.get('S10')!.draftable = false; // three tech stocks for the other three, and u1's own open slot is `any`
-  assertEquals(choiceAt(mine, tape, order, 8, AT + 90 * S), { ...choiceAt(mine, tape, order, 8, AT + 90 * S), take: ['S7'], passed: ['S4'] });
+  const eighth = choiceAt(mine, tape, order, 8, AT + 90 * S);
+  assertEquals([eighth.take, eighth.passed, eighth.strands], [['S7'], ['S4'], ['S4']]);
+});
+Deno.test('D7: the right stock in a slot that leaves another one nobody can fill', () => {
+  const slots = [{ id: 'any', count: 1, min: null, max: null, category: null }, { id: 'tech', count: 1, min: null, max: null, category: 'tech' }];
+  // after S2 the category has four left (S4, S6, S8, S10) for the four `tech` slots: u3 may take S4, but not in `any`
+  const third = (slot: string) => found(draft(['S1', 'S2', 'S4'], { stake: 'price_tiers', status: 'in_progress', slots, stocks: sized(['S4']) },
+    (_, i) => (i === 2 ? { slot, source: 'auto_best', at: AT + 51 * S } : { slot: 'any' }))).filter((x) => x.startsWith('D7'));
+  assertEquals(third('tech'), []);
+  assertEquals(third('any'), ['D7: the auto-pick of S4 (pick 3) went into a slot that leaves some slot of the league no stock can fill.']);
 });
 
 // ── D8 ─────────────────────────────────────────────────────────────────────────────────────────
