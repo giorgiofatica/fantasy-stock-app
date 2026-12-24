@@ -237,7 +237,10 @@ Deno.test('process-week-results: every pending week is checked against its close
   assert(src.includes('const scheduleReadFailed = scheduleInForce === null;'), 'the unreadable-schedule predicate is not derived from the schedule in force');
   assert(src.includes('const scheduleInForce: string | null = tradingCalendar.error ? null : tradingCalendar.schedule;'), 'a failed calendar read does not null the schedule in force');
   const unknown = src.indexOf('if (weeksCloseUnknown > 0 || scheduleReadFailed) {');
-  const success = src.indexOf("status: 'success', attempt: 1,", guard);
+  // The one exit that can say 'success' says it only with nothing refused (rule J2; played in
+  // fallback_scorer_schedule_handler.test.ts).
+  const success = src.indexOf("status: refused + transitionsRefused > 0 ? 'failed' : 'success', attempt: 1,", guard);
+  assertFalse(src.includes("status: 'success'"), 'an exit says success without looking at what was refused');
   assert(unknown > guard && success > unknown && src.slice(unknown, success).includes("status: 'failed'"), 'an unreadable close does not fail the run before the success write');
   assertFalse(/\.from\(['"]market_calendar['"]\)/.test(src), 'process-week-results reads market_calendar itself');
 });

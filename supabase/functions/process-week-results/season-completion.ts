@@ -151,10 +151,12 @@ export async function healUncompletedSeasons(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   leagueIdFilter: string | null,
+  /** Called once per season actually completed: real work, for the run's status row. */
+  onHealed: () => void = () => {},
   // deno-lint-ignore no-explicit-any
 ): Promise<any[]> {
   try {
-    return await healUncompletedSeasonsInner(supabase, leagueIdFilter);
+    return await healUncompletedSeasonsInner(supabase, leagueIdFilter, onHealed);
   } catch (e) {
     console.error('Season-completion heal threw (skipping this run):', e);
     return [];
@@ -165,6 +167,7 @@ async function healUncompletedSeasonsInner(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   leagueIdFilter: string | null,
+  onHealed: () => void,
   // deno-lint-ignore no-explicit-any
 ): Promise<any[]> {
   // deno-lint-ignore no-explicit-any
@@ -223,6 +226,7 @@ async function healUncompletedSeasonsInner(
       console.error(`Season-completion heal: league ${league.id}: ${res.reason}`);
       refusals.push({ league_id: league.id, reason: res.reason });
     } else {
+      onHealed();
       console.log(`Season-completion heal: league ${league.id} completed (champion ${decision.championUserId})`);
     }
   }
