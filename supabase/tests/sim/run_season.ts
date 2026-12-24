@@ -22,6 +22,7 @@ import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
 import { type Blind, checkBlind, checkClaims, claimCalls, type ClaimBook, readClaims } from './claim_checks.ts';
+import { checkJobHonest } from './job_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
@@ -66,11 +67,12 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if (dbn > load.dbPerRun) { load.dbPerRun = dbn; load.dbJob = fn; }
     return r;
   };
-  // J1 and J5 after every handler run
+  // J1, J2 and J5 after every handler run
   w.afterJob.push(async (r) => {
     if (r.kind !== 'handler') return;
     await checkJobEnded(w, rubric, r.job, r.fn, r.at);
     checkNoServerError(rubric, r.job, r.fn ?? '?', r.status ?? 0, r.at, r.faulted === true);
+    await checkJobHonest(w, rubric, r);
   });
   let facts: Played | undefined;
   try {

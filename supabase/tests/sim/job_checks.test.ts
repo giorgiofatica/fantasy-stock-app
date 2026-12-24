@@ -1,0 +1,50 @@
+import { assertEquals } from 'jsr:@std/assert';
+import { type JobGame, type JobLeague, undoneClaims, undoneScoring, undoneWeekEnd, undoneWeekStart } from './job_checks.ts';
+
+const at = (s: string) => Date.parse(s);
+// week 1 is Monday 4 January 2027 to Sunday, week 2 the next; today's hours, so 14:30Z to 21:00Z
+const game = (week: number, x: Partial<JobGame> = {}): JobGame => ({
+  week, playoff: false, round: null, t1: 'user-aaaa', t2: 'user-bbbb', scored: false, winner: null,
+  start: at('2027-01-04T00:00:00Z') + (week - 1) * 7 * 86_400_000, end: at('2027-01-08T21:00:00Z') + (week - 1) * 7 * 86_400_000, ...x,
+});
+const league = (x: Partial<JobLeague> = {}): JobLeague => ({ id: 'L', status: 'active', week: 1, playoffTeams: 2, games: [game(1), game(2)], rows: [], trades: [], claims: [], ...x });
+const FRIDAY = at('2027-01-08T21:15:00Z'), MONDAY = at('2027-01-04T14:35:00Z');
+const bought = [{ t: at('2027-01-03T15:00:00Z'), user: 'user-aaaa', symbol: 'AAA', qty: 1 }, { t: at('2027-01-03T15:01:00Z'), user: 'user-bbbb', symbol: 'BBB', qty: 1 }];
+const row = (user: string, symbol: string, x = {}) => ({ user, symbol, week: 1, mid: false, start: 10, close: null, ...x });
+
+Deno.test('J2 scoring: a closed week with one game scored and one refused is work left undone', () => {
+  const l = league({ week: 1, games: [game(1, { scored: true }), game(1, { t1: 'user-cccc', t2: 'user-dddd' }), game(2)] });
+  assertEquals(undoneScoring(l, FRIDAY), ['week 1: cccc against dddd is not scored']);
+  assertEquals(undoneScoring(l, at('2027-01-08T20:00:00Z')), []); // the week has not closed: waiting
+});
+Deno.test('J2 scoring: every season step that was due and not taken', () => {
+  const done = [game(1, { scored: true }), game(2, { scored: true })];
+  assertEquals(undoneScoring(league({ games: [done[0], game(2)] }), FRIDAY), ['the league is still in week 1, which is fully scored']);
+  assertEquals(undoneScoring(league({ week: 2, games: done }), FRIDAY), ['the playoffs have not started']);
+  assertEquals(undoneScoring(league({ week: 2, playoffTeams: 0, games: done }), FRIDAY), ['the season is not completed']);
+  const semi = game(3, { playoff: true, round: 1, scored: true, winner: 'user-aaaa' }), final = game(4, { playoff: true, round: 2, t1: null, t2: null });
+  assertEquals(undoneScoring(league({ week: 4, games: [...done, semi, final] }), FRIDAY), ['playoff round 1: the winner aaaa is not in the next round']);
+  const played = { ...final, t1: 'user-aaaa', t2: 'user-cccc', scored: true, winner: 'user-aaaa' };
+  assertEquals(undoneScoring(league({ week: 4, games: [...done, semi, played] }), FRIDAY), ['the final is scored and the season is not completed']);
+  assertEquals(undoneScoring(league({ week: 4, status: 'completed', games: [...done, semi, played] }), FRIDAY), []);
+});
+Deno.test('J2 week-start: one manager of two without an opening price, and a wait inside the deadline', () => {
+  const l = league({ trades: bought, rows: [row('user-aaaa', 'AAA')] });
+  assertEquals(undoneWeekStart(l, MONDAY), ["week 1: bbbb's BBB has no week-start price"]);
+  assertEquals(undoneWeekStart(l, MONDAY, true), []); // 5 minutes after the open, on hours that let a stock wait 10
+  assertEquals(undoneWeekStart(l, MONDAY + 10 * 60_000, true).length, 1);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T14:00:00Z')), []); // before the open
+  assertEquals(undoneWeekStart({ ...l, games: [game(1, { scored: true })] }, MONDAY), []);
+});
+Deno.test('J2 week-end: a stock held at the close needs its price, one sold before it does not', () => {
+  const l = league({ trades: bought, rows: [row('user-aaaa', 'AAA', { close: 11 }), row('user-bbbb', 'BBB')] });
+  assertEquals(undoneWeekEnd(l, FRIDAY), ["week 1: bbbb's BBB has no closing price"]);
+  assertEquals(undoneWeekEnd(l, at('2027-01-08T20:59:00Z')), []);
+  assertEquals(undoneWeekEnd({ ...l, trades: [...bought, { t: at('2027-01-06T15:00:00Z'), user: 'user-bbbb', symbol: 'BBB', qty: -1 }] }, FRIDAY), []);
+});
+Deno.test('J2 claims: a claim due today is waiting until trading opens again, and undone after that', () => {
+  const l = league({ claims: [{ user: 'user-aaaa', symbol: 'CCC', due: '2027-01-05' }] });
+  assertEquals(undoneClaims(l, at('2027-01-05T14:35:00Z')), []);
+  assertEquals(undoneClaims(l, at('2027-01-05T14:41:00Z')).length, 1);
+  assertEquals(undoneClaims({ ...l, claims: [{ ...l.claims[0], due: '2027-01-06' }] }, at('2027-01-05T14:41:00Z')), []);
+});

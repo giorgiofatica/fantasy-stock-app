@@ -111,7 +111,7 @@ const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
  * for every row (a row left at `running` by an earlier run is the same violation).
  */
 /** The functions that write a cron_job_status row (job_name = the function's name) on every run. */
-export const STATUS_WRITERS = new Set(['snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'refresh-market-calendar', 'heal-account-deletions']);
+export const STATUS_WRITERS = new Set(['snapshot-week-start', 'snapshot-week-end', 'process-week-results', 'refresh-market-calendar', 'heal-account-deletions', 'claims-run']);
 
 export async function checkJobEnded(w: World, r: Rubric, job: string, fn: string | undefined, since: number) {
   // A status-writing function's run must leave the job's row for the day (one row per job per UTC
