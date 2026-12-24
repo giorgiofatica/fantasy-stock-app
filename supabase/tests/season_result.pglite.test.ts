@@ -330,7 +330,7 @@ Deno.test({
         ['weeks_unscored', `update matchups set team1_gain = null, team2_gain = null
            where league_id = $2 and week_number = 2 and team1_user_id = $1`, [A, four.lg]],
         ['weeks_unscored', `delete from matchups where league_id = $2 and week_number = 3 and team1_user_id = $1`, [B, four.lg]],
-        // A scored week the standings write missed (updateUserStandings only logs).
+        // A scored week the standings write missed (only older seasons can have one).
         ['points_for_mismatch', `update matchups set team2_gain = team2_gain + 1
            where league_id = $2 and week_number = 1 and team1_user_id = $1`, [C, four.lg]],
         ['playoffs_unscored', `update matchups set team1_gain = null

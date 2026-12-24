@@ -10,7 +10,7 @@
  * in index.ts) values holdings at TODAY's price and returns CUMULATIVE gain from
  * draft entry — a player's all-time P/L, NOT this week's delta (week_start_price
  * -> week_end_price). Scoring a week off that number fabricates results, and
- * because league_standings increments are irreversible, a re-run cannot undo it.
+ * because a scored matchup is never selected again, a re-run cannot undo it.
  * Several guards refuse rather than fabricate; every one of them is DECIDED here:
  *
  *   1. Stale batch    (decideBatchScoring): a snapshot-less week that ended

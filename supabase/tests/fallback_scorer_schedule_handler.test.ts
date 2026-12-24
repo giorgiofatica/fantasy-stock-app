@@ -30,6 +30,7 @@
  *   deno test --allow-read --allow-env supabase/tests/fallback_scorer_schedule_handler.test.ts
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { FakeStandings } from './fake_standings.ts';
 import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
@@ -160,6 +161,8 @@ const db: {
   alpacaDown: boolean;
   /** Another league is due to move to its next week: the read that decides it 'fails', or the step goes through. */
   stuckLeague?: 'fails' | 'heals';
+  /** How many waiver orders the weekly reset says it reset (none when unset). */
+  waiverResets?: number;
 } = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
@@ -182,10 +185,15 @@ const SNAPSHOTS2 = [
 
 async function run(schedule: Schedule): Promise<Run> {
   const statusWrites: Json[] = [];
-  const standings: Json[] = [];
   const patches: Json[] = [];
   const alpaca: URL[] = [];
   const cal = schedule === 'unreadable' ? null : calendar(schedule);
+  const table = new FakeStandings(
+    (lg) => lg === LEAGUE ? [A, B] : lg === LEAGUE2 ? [C, D] : [],
+    // One result per league at most: the stored one here, the snapshotted league's from its own write.
+    (lg) => patches.filter((x) => x.id === `eq.${lg === LEAGUE ? MATCHUP : MATCHUP2}` && x.body.team1_gain != null)
+      .map((x) => ({ ...(lg === LEAGUE ? { ...matchupRow(), ...db.matchup } : snapshottedRow()), ...x.body })),
+  );
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: Request | URL | string, init?: RequestInit) => {
     const req = input instanceof Request ? input : null;
@@ -206,6 +214,8 @@ async function run(schedule: Schedule): Promise<Run> {
       return ok({});
     }
     const p = url.pathname;
+    const fromTable = table.answer(method, url, body);
+    if (fromTable !== undefined) return ok(fromTable);
     if (p === '/rest/v1/matchups' && method === 'PATCH') {
       patches.push({ id: url.searchParams.get('id'), body });
       if (url.searchParams.get('id') === `eq.${MATCHUP}` && body?.team1_gain != null) db.result = body;
@@ -231,13 +241,6 @@ async function run(schedule: Schedule): Promise<Run> {
     if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : db.snapshots);
     if (p === '/rest/v1/drafts') return ok(inLeague2 ? [] : db.drafts);
     if (p === '/rest/v1/trades') return pagedSnapshots(url, inLeague2 ? [] : db.trades);
-    if (p === '/rest/v1/league_standings' && method !== 'GET') {
-      standings.push(body);
-      return new Response(null, { status: 201 });
-    }
-    if (p === '/rest/v1/league_standings' && accept.includes('vnd.pgrst.object')) {
-      return ok({ code: 'PGRST116', message: 'no rows' }, 406);
-    }
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) return ok({ current_week: 99, season_status: 'active' });
     if (p === '/rest/v1/cron_job_status' && (method === 'POST' || method === 'PATCH')) {
       statusWrites.push(Array.isArray(body) ? body[0] : body);
@@ -256,7 +259,7 @@ async function run(schedule: Schedule): Promise<Run> {
     if (p === '/rest/v1/rpc/reset_due_waiver_orders') {
       return db.waiverFails
         ? ok({ reset: 0, failed: [{ league_id: LEAGUE, error: 'simulated' }] })
-        : ok({ reset: 0, failed: [] });
+        : ok({ reset: db.waiverResets ?? 0, failed: [] });
     }
     if (p.startsWith('/rest/v1/rpc/')) return ok(null);
     if (method === 'POST') return new Response(null, { status: 201 });
@@ -270,7 +273,7 @@ async function run(schedule: Schedule): Promise<Run> {
     const res = await h(new Request('http://localhost/fn', {
       method: 'POST', headers: { apikey: CRON_KEY, 'content-type': 'application/json' }, body: '{}',
     }));
-    return { standings, patches, alpaca, status: res.status, body: await res.json(), statusWrites };
+    return { standings: table.writes, patches, alpaca, status: res.status, body: await res.json(), statusWrites };
   } finally {
     Object.assign(console, o);
     globalThis.fetch = original;
@@ -351,6 +354,20 @@ Deno.test('J2: a week that has not closed is waiting, not refused: the run stays
   }
 });
 
+Deno.test('J2: a week the calendar does not cover has no readable close: FAILED, and never called a refusal by the guards', async () => {
+  resetDb();
+  db.matchup = { week_start: new Date(Date.now() + 60 * DAY).toISOString() }; // past calendar()'s last day; the calendar and schedule read fine
+  try {
+    const r = await run('regular');
+    assertEquals(r.body.skipped.map((x: Json) => x.reason), ['week_window_unknown'], JSON.stringify(r.body));
+    assertEquals([r.status, r.body.processed, r.body.schedule_read, r.body.trading_calendar, lastStatus(r)?.status], [200, 0, undefined, undefined, 'failed']);
+    const said = String(lastStatus(r)?.error_message);
+    assert(said.includes('0 refused by eligibility guards') && said.includes("1 league-weeks not scored: the week's close could not be read"), said);
+  } finally {
+    resetDb();
+  }
+});
+
 Deno.test('J2: a season step that goes through is work, also when the only matchups are still waiting', async () => {
   resetDb();
   db.matchup = { week_start: new Date(Date.now() + 7 * DAY).toISOString() };
@@ -367,6 +384,47 @@ Deno.test('J2: a season step that goes through is work, also when the only match
     resetDb();
   }
 });
+
+Deno.test('J2: a waiver order reset that goes through is work, also when the only matchups are still waiting', async () => {
+  resetDb();
+  db.matchup = { week_start: new Date(Date.now() + 7 * DAY).toISOString() };
+  db.waiverResets = 3;
+  try {
+    const r = await run('regular');
+    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 0, 'success'], JSON.stringify(r.body));
+    const said = String(lastStatus(r)?.error_message);
+    assert(said.startsWith('work=3 processed 0 matchups') && said.endsWith('; waiver orders reset 3'), said);
+  } finally {
+    db.waiverResets = undefined;
+    resetDb();
+  }
+});
+
+for (const [exit, schedule, set, note] of [
+  ['the waiver reset failed', 'regular', () => { db.waiverFails = true; }, 'waiver order reset FAILED'],
+  ['a snapshot-less manager was refused with the schedule unread', 'unreadable', () => {}, '2 snapshot-less manager(s) refused'],
+  ['the schedule was unread and nobody was refused for it', 'unreadable', () => {
+    db.result = { scored: 'already' };
+    db.withSnapshottedLeague = true;
+  }, 'trading calendar read FAILED'],
+] as const) {
+  Deno.test(`J2: a run that fails because ${exit} still says which season steps it finished`, async () => {
+    resetDb();
+    db.stuckLeague = 'heals';
+    set();
+    try {
+      const r = await run(schedule);
+      const said = String(lastStatus(r)?.error_message);
+      assertEquals(lastStatus(r)?.status, 'failed', said);
+      assert(said.includes('1 season steps finished') && said.includes(note), said);
+    } finally {
+      db.stuckLeague = undefined;
+      db.waiverFails = false;
+      db.withSnapshottedLeague = false;
+      resetDb();
+    }
+  });
+}
 
 Deno.test('J2: a season step that was due and refused makes the run FAILED, though its one matchup was scored', async () => {
   resetDb();
