@@ -4,7 +4,7 @@
  *
  * One league of four, four weeks and playoffs for all four, so two games a week:
  *
- *   week 1  one stock's prices fail on Monday, from before the open to 6 PM ET: one manager has no week-start price;
+ *   week 1  the supplier leaves one stock out on Monday, from before the open to 6 PM ET, so no week-start prices can be saved;
  *           on Friday the standings cannot be worked out at the first run, nor read at the second
  *   week 2  on Wednesday an account deletion cannot be finished, nor repaired, for two hours; the whole supplier is down
  *           on Friday from the close for an hour and a half; and early on Saturday, when the games are scored, one
@@ -78,10 +78,10 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
        union all select symbol, case when action = 'sell' then -quantity::numeric else quantity::numeric end from trades where league_id = $1 and user_id::text = $2) x
      group by symbol having sum(q) > 0.000001 order by symbol`, [league.id, uid])).map((r) => r.symbol);
 
-  /** Break prices from `from` to `to`: some stocks', or everybody's. */
+  /** Take prices away from `from` to `to`: every request refused, or (naming stocks) every request answered without those stocks. */
   const prices = (what: string, fn: string, from: number, to: number, symbols?: string[]) => {
     if (!broken) return;
-    w.prices.faults.push({ kind: 'refuse', from, to, symbols });
+    w.prices.faults.push({ kind: symbols ? 'left_out' : 'refuse', from, to, symbols });
     facts.breaks.push({ what, fn, from, to, hits: () => w.prices.broken.filter((b) => b.at >= from && b.at < to && (!symbols || b.symbols.some((s) => symbols.includes(s)))).length });
   };
   /** Break one kind of database request the server itself makes. */
