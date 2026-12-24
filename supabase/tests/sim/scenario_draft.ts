@@ -73,7 +73,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   const pick = (l: League, m: Who, symbol: string) => invoke(m, 'validate-and-record-pick', { league_id: l.id, action: 'pick', symbol });
 
   /** Play a started draft: whoever is up picks from `list` until one is taken; managers in `away` never do. */
-  async function play(l: League, away: Who[], list: (m: Who, free: string[]) => string[], before?: (n: number, m: Who, end: number) => Promise<boolean>) {
+  async function play(l: League, away: Who[], list: (m: Who, free: string[]) => string[], before?: (n: number, m: Who, end: number) => Promise<boolean>, pause = 3_000) {
     if (await status(l) !== 'in_progress') throw new Error(`"${l.name}" did not start (status ${await status(l)})`);
     for (let guard = 0; guard < 600; guard++) {
       const b = await readDraft(w, l.id);
@@ -85,7 +85,9 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
       const taken = new Set(b.picks.map((p) => p.symbol));
       let done = false;
       for (const s of list(m, SYMBOLS.filter((x) => !taken.has(x) && !barred.includes(x)))) {
-        const d = ((await pick(l, m, s)).data ?? {}) as { ok?: boolean; reason?: string };
+        const answer = await pick(l, m, s), d = (answer.data ?? {}) as { ok?: boolean; reason?: string };
+        // an answer that is an error carries its reason in the reply itself: 429 is the app's 60 tries a minute
+        if (answer.error) d.reason = `status ${(answer.error as unknown as { context?: { status?: number } }).context?.status ?? 'unknown'}`;
         if (d.ok) { say(`${m.name} picks ${s} ("${l.name}", pick ${n})`); done = true; break; }
         if (d.reason === 'over_budget') met.add('a pick over the budget');
         if (d.reason === 'budget_reserve') met.add('a pick that leaves too little for the other slots');
@@ -97,7 +99,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
         if (!['over_budget', 'budget_reserve', 'no_eligible_slot', 'would_strand_slot', 'symbol_owned'].includes(d.reason ?? '')) throw new Error(`"${l.name}": ${m.name}'s pick of ${s} was refused (${d.reason})`);
       }
       if (!done) throw new Error(`"${l.name}": ${m.name} could take no stock at all at pick ${n}`);
-      await until(clock.now() + 3_000); // a few seconds go by before the next manager picks
+      await until(clock.now() + pause); // a few seconds go by before the next manager picks
     }
     throw new Error(`"${l.name}" never finished`);
   }
@@ -148,7 +150,12 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   // ── 2. the budget with no room to spare ─────────────────────────────────────────────────────
   await until(tight.at + 10_000);
   say(`the budget is $${budget} for five stocks`);
-  await play(tight, [DRAFTERS[4]], (_m, free) => [...free].sort((a, b) => priceNow(b) - priceNow(a) || (a < b ? -1 : 1)));
+  // every fourth stock from the dearest down, then whatever is cheapest: a person does not try sixty stocks in a
+  // turn, and the app turns a manager away after sixty tries in a minute
+  await play(tight, [DRAFTERS[4]], (_m, free) => {
+    const dear = [...free].sort((a, b) => priceNow(b) - priceNow(a) || (a < b ? -1 : 1));
+    return [...dear.filter((_, i) => i % 4 === 0), ...dear.reverse()];
+  }, undefined, 10_000);
 
   // ── 3. price ranges and a category ──────────────────────────────────────────────────────────
   await until(ranges.at + 10_000);
