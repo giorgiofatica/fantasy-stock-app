@@ -29,6 +29,7 @@ League lifecycle, "League size").
 | D6 | Picks are made in the order the league's draft-order mode sets, reversing each round. | Rules, Draft, "Draft order", "The order reverses each round" |
 | D7 | An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap. | Rules, Draft, "Auto-pick picks a good stock" |
 | D8 | When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits. | Rules, Draft, "The auto-pick is instant" |
+| D9 | A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick. | Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
 
 ## Owning and trading
 
@@ -173,6 +174,12 @@ League lifecycle, "League size").
   out is looked for only when nothing nearer fits, so that a turn never stalls. A larger
   company missed that way is not a D7 failure. Skipping the largest companies for
   minutes after a price outage is one: the rule has no exception for our own throttle.
+- **D9, one price for both kinds of pick** (2026-12-23). Raised by the Orchestrator from
+  the fix for D7 after an outage. When the supplier refuses one-stock price requests and
+  still answers the many-stock one, the auto-pick was priced and a manager's own pick was
+  refused. D9 holds the two together. It does not cover a pick refused as late: in that
+  case the slow price can arrive after the clock, and the refusal is D3's. A stock the
+  supplier gives no price for at all is refused for both kinds of pick, and is no failure.
 - **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
   its reading, `process-week-results` ends as `success` when a closed week had matchups
   to score and every one was refused by the eligibility guards. J2 fails that: the job
