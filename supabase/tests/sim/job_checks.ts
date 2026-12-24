@@ -137,9 +137,9 @@ export async function readJobLeagues(w: World): Promise<JobLeague[]> {
   return out;
 }
 
-/** The account deletions a run left part of the way (never by name: a count). */
-async function undoneDeletions(w: World): Promise<string[]> {
-  const n = Number((await w.sqlOwner.query<{ n: string }>(`select count(*)::text n from account_deletions where stage <> 'done'`)).rows[0].n);
+/** The account deletions a run left part of the way (never by name: a count). One asked for in the last ten minutes may still be under way. */
+async function undoneDeletions(w: World, now: number): Promise<string[]> {
+  const n = Number((await w.sqlOwner.query<{ n: string }>(`select count(*)::text n from account_deletions where stage = 'scrubbed' or (stage = 'requested' and updated_at < to_timestamp($1::double precision / 1000) - interval '10 minutes')`, [now])).rows[0].n);
   return n ? [`${n} account deletions are not finished`] : [];
 }
 
@@ -185,7 +185,7 @@ export class JobTape {
     const day = new Date(run.at).toISOString().split('T')[0];
     const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows[0];
     const left: Array<{ league?: string; items: string[] }> = [];
-    if (fn === DELETIONS) left.push({ items: await undoneDeletions(w) });
+    if (fn === DELETIONS) left.push({ items: await undoneDeletions(w, run.at) });
     else {
       const waits = (await w.sqlOwner.query<{ s: string }>('select schedule s from trading_schedule_in_force')).rows[0]?.s !== 'regular';
       for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, waits) });

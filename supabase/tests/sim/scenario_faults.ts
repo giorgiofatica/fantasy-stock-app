@@ -8,7 +8,9 @@
  *           and on Friday, while its games are scored, the standings cannot be read
  *   week 2  the whole supplier is down on Friday from the close for an hour and a half
  *           and early on Saturday, when those games are scored, one manager's standings cannot be saved
+ *           and on Wednesday an account deletion cannot be finished, nor repaired, for two hours
  *   week 3  the database refuses to save ONE of the two games on Friday: one scored, one not
+ *           and a claim due at Thursday's open cannot be saved for 20 minutes
  *   week 4  nobody's standings can be saved on Friday, and once they can, the playoffs cannot be started
  *   week 5  a semifinal's winner cannot be moved into the final on Friday
  *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
@@ -18,10 +20,15 @@
  */
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
-import { playDraft } from './scenario_one_league.ts';
+import { SIM_PASSWORD } from './harness.ts';
+import { playDraft, WEEK_JOBS } from './scenario_one_league.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
 
 export const FAULT_MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000004${i}`, name: `mgr${i}` }));
+/** The jobs this season plays: a week's, the claims' and the account repair (the crest sweep and the purges fire so often that they would take minutes). */
+export const FAULT_JOBS = (j: string, w: World) => WEEK_JOBS(j, w) || j.startsWith('claims_') || j === 'heal_account_deletions';
+/** Somebody in no league, who deletes their account in week 2. */
+const LEAVER = { id: '00000000-0000-4000-8000-000000000049', name: 'leaver' };
 const H = 3_600_000, D = 24 * H, WEEKS = 6;
 const WEEK1_MONDAY = Date.parse('2027-01-04T00:00:00Z');
 const WRITE = /^(POST|PATCH|PUT|DELETE)$/;
@@ -44,7 +51,7 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
 
   clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, before the draft room opens
   await w.seedMarket('2026-12-01', '2027-06-30');
-  for (const m of FAULT_MANAGERS) await w.signUp(m.id, m.name);
+  for (const m of [...FAULT_MANAGERS, LEAVER]) await w.signUp(m.id, m.name);
   const c = await w.as(boss.id).from('leagues').insert({
     name: `Sim Faults ${w.opts.seed}`, commissioner_id: boss.id, invite_code: 'SIMXXX', num_participants: 4, num_rounds: 3, stake_mode: 'fixed_notional', notional_per_slot: 10000,
     allow_undraftable: false, league_type: 'matchup', duration_days: 30, num_weeks: 4, playoff_teams: 4, draft_status: 'not_started', draft_date: DRAFT_AT,
@@ -110,11 +117,22 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     }
 
     await w.scheduler.runUntil(monday + 2 * D + 16 * H); // Wednesday 11 AM ET, long after Monday's break
+    if (week === 2) {
+      database('finishing an account deletion', 'heal-account-deletions', clock.now(), clock.now() + 2 * H, 'POST', /\/rpc\/(scrub_deleted_manager|heal_account_deletions)( |$)/);
+      await act('delete account', `${LEAVER.name} deletes their account`, broken ? 'refused' : 'ok', call(LEAVER.id, 'delete-account', { proof: { kind: 'password', password: SIM_PASSWORD } }));
+    }
     if (week <= 3) {
       const taken = new Set((await Promise.all(FAULT_MANAGERS.map((m) => held(m.id)))).flat());
       const free = SYMBOLS.filter((s) => !taken.has(s))[(w.opts.seed * 7 + week) % 5];
       const trader = FAULT_MANAGERS[(w.opts.seed + week + 1) % 4], sell = (await held(trader.id))[0];
       await act('swap', `${trader.name} swaps ${sell} for ${free}`, 'ok', call(trader.id, 'record-trade', { league_id: league.id, action: 'swap', symbol: free, sell_symbol: sell }));
+      if (week === 3) { // the stock just sold waits for claims until tomorrow's open
+        const open = monday + 3 * D + 14.5 * H;
+        database('saving a claim', 'claims-run', open, open + H / 3, 'POST', /\/rpc\/commit_claims_run/);
+        const wants = FAULT_MANAGERS[(w.opts.seed + week + 2) % 4], drop = (await held(wants.id))[0];
+        await w.scheduler.runUntil(monday + 2 * D + 22 * H); // the evening: a claim is only taken while the market is closed
+        await act('claim', `${wants.name} claims ${sell}, dropping ${drop}`, 'ok', () => w.as(wants.id).rpc('place_claim', { p_league_id: league.id, p_symbol: sell, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
+      }
     }
     await w.scheduler.runUntil(saturday + 17 * H); // Saturday noon ET: every firing of the week has been
     say(`week ${week} closed`);

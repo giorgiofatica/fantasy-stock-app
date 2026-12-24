@@ -195,7 +195,7 @@ export function workOut(L: Ledger, claims: Claim[], line: string[], t: number, p
 }
 
 // ── C1, C2, C4 to C8 ───────────────────────────────────────────────────────────────────────
-export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: ClaimTape) {
+export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: ClaimTape, /** When an injected fault kept claims from being saved: then a run is due as soon as it ends. */ held: Array<{ from: number; to: number }> = []) {
   const league = B.leagueId;
   const fail = (rule: string, at: number, what: string, expected: string, found: string, user?: string) => r.fail({ rule, league, user, at, what, expected, found });
   const broken = (cs: Claim[], from: number, to: number) => cs.some((c) => [c.symbol, c.sell].some((x) => x && tape.readBroken(x, from, to)));
@@ -345,7 +345,8 @@ export function checkClaims(r: Rubric, B: ClaimBook, calls: ClaimCall[], tape: C
     const prices = new Map(wants.map((x) => [x, firstPrice(x, s.date)]));
     const late = wants.some((x) => (prices.get(x)?.at ?? Infinity) > s.open + HOLD) || broken(claims, s.open, at);
     const by = late ? s.open + HOLD + RUN_BY : Math.max(s.open, ...wants.map((x) => prices.get(x)!.at)) + RUN_BY;
-    if (at > by) fail('C2', at, `${ended.size} claims were processed long after the opening.`, `by ${iso(by)}`, iso(at));
+    const freed = Math.max(0, ...held.filter((h) => h.from <= by && h.to > s.open).map((h) => h.to + RUN_BY));
+    if (at > Math.max(by, freed)) fail('C2', at, `${ended.size} claims were processed long after the opening.`, `by ${iso(by)}`, iso(at));
     for (const c of claims) if (c.runDate !== s.date) fail('C2', at, `The claim on ${c.symbol} ran on the wrong day.`, c.runDate, s.date, c.user);
     // C6: every claim due is in the run
     for (const c of waiting.values()) {

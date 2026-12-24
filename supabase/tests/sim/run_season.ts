@@ -16,7 +16,7 @@ import { playTrading } from './scenario_trading.ts';
 import { playClaims } from './scenario_claims.ts';
 import { playScoring } from './scenario_scoring.ts';
 import { playDrafts } from './scenario_draft.ts';
-import { outcome, playFaults } from './scenario_faults.ts';
+import { FAULT_JOBS, outcome, playFaults } from './scenario_faults.ts';
 import { playAccess } from './scenario_access.ts';
 import { Doors } from './access_checks.ts';
 import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
@@ -51,10 +51,10 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   // J4: the same season with nothing broken, played to its end first (two worlds cannot share the clock)
   let clean: Awaited<ReturnType<typeof outcome>> | undefined;
   if (scenario === 'faults') {
-    const twin = await World.create({ seed, outDir: '', include: WEEK_JOBS });
+    const twin = await World.create({ seed, outDir: '', include: FAULT_JOBS });
     try { clean = await outcome(twin, (await playFaults(twin, false)).leagueId); } finally { await twin.close(); }
   }
-  const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : WEEK_JOBS });
+  const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
   // every league there is, one that never started included
@@ -105,7 +105,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
       const ledger = await readLedger(w, L);
       checkTrading(rubric, ledger, tradeCalls(w, L), w.prices);
       const claims = await readClaims(w, ledger, gone, clock.now());
-      checkClaims(rubric, claims, claimCalls(w, L), w.prices);
+      checkClaims(rubric, claims, claimCalls(w, L), w.prices, w.dbFaults.filter((f) => f.hits && f.match.test('/rest/v1/rpc/commit_claims_run ')));
       books.push(claims);
     }
     if (books.some((b) => b.events.some((e) => !('line' in e)))) checkBlind(rubric, books, facts.looks ?? [], w.replies);
