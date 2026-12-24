@@ -158,8 +158,8 @@ const db: {
   latest: Record<string, number>;
   /** Every price request answers 500. */
   alpacaDown: boolean;
-  /** Another league is due to move to its next week, and the read that decides it fails. */
-  stuckLeague?: boolean;
+  /** Another league is due to move to its next week: the read that decides it 'fails', or the step goes through. */
+  stuckLeague?: 'fails' | 'heals';
 } = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
@@ -218,7 +218,14 @@ async function run(schedule: Schedule): Promise<Run> {
       return ok([{ id: 'stuck', season_status: 'active', current_week: 3, num_weeks: 10, playoff_teams: 4 }]);
     }
     if (db.stuckLeague && method === 'GET' && p === '/rest/v1/matchups' && url.searchParams.get('week_number') === 'eq.3') {
-      return ok({ message: 'statement timeout', code: '57014' }, 500);
+      if (db.stuckLeague === 'fails') return ok({ message: 'statement timeout', code: '57014' }, 500);
+      return ok([{ id: 'x3', is_playoff: false, team1_user_id: 'a', team2_user_id: 'b', team1_gain: 1, team2_gain: -1 }]);
+    }
+    if (db.stuckLeague === 'heals' && method === 'GET' && p === '/rest/v1/matchups' && url.searchParams.get('week_number') === 'eq.4') {
+      return ok([{ id: 'x4', is_playoff: false, team1_user_id: 'a', team2_user_id: 'b', team1_gain: null, team2_gain: null }]);
+    }
+    if (db.stuckLeague === 'heals' && method === 'PATCH' && p === '/rest/v1/leagues' && url.searchParams.get('id') === 'eq.stuck') {
+      return ok([{ id: 'stuck' }]);
     }
     const inLeague2 = url.searchParams.get('league_id') === `eq.${LEAGUE2}`;
     if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, inLeague2 ? SNAPSHOTS2 : db.snapshots);
@@ -344,9 +351,26 @@ Deno.test('J2: a week that has not closed is waiting, not refused: the run stays
   }
 });
 
+Deno.test('J2: a season step that goes through is work, also when the only matchups are still waiting', async () => {
+  resetDb();
+  db.matchup = { week_start: new Date(Date.now() + 7 * DAY).toISOString() };
+  db.stuckLeague = 'heals';
+  try {
+    const r = await run('regular');
+    assertEquals(r.body.skipped.map((x: Json) => x.reason), ['week_not_closed'], JSON.stringify(r.body));
+    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 0, 'success']);
+    const said = String(lastStatus(r)?.error_message);
+    // work=1: a success with work replaces a 'failed' from earlier the same day (../functions/_shared/job-status.ts).
+    assert(said.startsWith('work=1 processed 0 matchups') && said.includes('1 season steps finished'), said);
+  } finally {
+    db.stuckLeague = undefined;
+    resetDb();
+  }
+});
+
 Deno.test('J2: a season step that was due and refused makes the run FAILED, though its one matchup was scored', async () => {
   resetDb();
-  db.stuckLeague = true;
+  db.stuckLeague = 'fails';
   try {
     const r = await run('regular');
     assertEquals(resultPatches(r).length, 1, JSON.stringify(r.body));
@@ -354,7 +378,7 @@ Deno.test('J2: a season step that was due and refused makes the run FAILED, thou
     const said = String(lastStatus(r)?.error_message);
     assert(said.startsWith('processed 1 matchups; 0 refused') && said.includes('1 season transitions refused'), said);
   } finally {
-    db.stuckLeague = false;
+    db.stuckLeague = undefined;
     resetDb();
   }
 });

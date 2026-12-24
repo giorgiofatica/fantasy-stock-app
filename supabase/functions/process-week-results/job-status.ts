@@ -42,6 +42,11 @@ function transitionsSuffix(transitionsRefused: number): string {
     : '';
 }
 
+/** Suffix for season steps an earlier run was refused and this run finished. Empty when there were none. */
+function healedSuffix(stepsHealed: number): string {
+  return stepsHealed > 0 ? `; ${stepsHealed} season steps finished that an earlier run could not` : '';
+}
+
 /**
  * Suffix for league-weeks refused because the week has not closed under the
  * schedule in force (./week-closed.ts). Said apart from the eligibility refusals:
@@ -59,8 +64,8 @@ function notClosedSuffix(weeksNotClosed: number, weeksCloseUnknown: number, cale
 }
 
 /** Summary for the common weekly path: the run completed with nothing to score. */
-export function noPendingMessage(transitionsRefused = 0): string {
-  return 'processed 0 matchups: no pending matchups' + transitionsSuffix(transitionsRefused);
+export function noPendingMessage(transitionsRefused = 0, stepsHealed = 0): string {
+  return 'processed 0 matchups: no pending matchups' + healedSuffix(stepsHealed) + transitionsSuffix(transitionsRefused);
 }
 
 /**
@@ -72,10 +77,10 @@ export function noPendingMessage(transitionsRefused = 0): string {
  */
 export function scoredMessage(
   processedCount: number, refusedCount: number, transitionsRefused = 0,
-  weeksNotClosed = 0, weeksCloseUnknown = 0, calendarReadFailed = false,
+  weeksNotClosed = 0, weeksCloseUnknown = 0, calendarReadFailed = false, stepsHealed = 0,
 ): string {
   return `processed ${processedCount} matchups; ${refusedCount} refused by eligibility guards (batches or matchups, left pending)` +
-    transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
+    healedSuffix(stepsHealed) + transitionsSuffix(transitionsRefused) + notClosedSuffix(weeksNotClosed, weeksCloseUnknown, calendarReadFailed);
 }
 
 /**
