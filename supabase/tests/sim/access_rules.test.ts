@@ -3,7 +3,7 @@
  * runs it): what counts as the league's own words, as a write that got through, and as a change nobody had a right to.
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { type Actor, altered, changesOf, EDGE, endingOf, leaks, ownerOf, type Row, secretsOf, trespass, turnedAway } from './access_rules.ts';
+import { type Actor, altered, changesOf, EDGE, endingOf, leaks, ownerOf, type Row, type Scene, secretsOf, trespass, triers, turnedAway } from './access_rules.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 const [LEAGUE, ELSEWHERE, BOSS, ANN, BOB, RIVAL] = [1, 2, 11, 12, 13, 14].map(id);
@@ -75,6 +75,16 @@ Deno.test('a manager who leaves takes their place in the draft order along, and 
 Deno.test('every edge function has something to be asked', () => {
   const there = [...Deno.readDirSync(new URL('../../functions/', import.meta.url))].filter((e) => e.isDirectory && !/^[_.]/.test(e.name)).map((e) => e.name).sort();
   assertEquals(there, Object.keys(EDGE).sort());
+});
+
+Deno.test("the commissioner tries every ask that names another manager, and never their own action", () => {
+  const s: Scene = { ...scene, moment: '', league: LEAGUE, signedOut: nobody, outsiders: [rival], manager: bob, victim: { kind: 'manager', id: ANN, name: 'ann_2' }, commissioner: boss };
+  const by = (kind: Actor['kind']) => Object.entries(EDGE).flatMap(([fn, asks]) => (typeof asks === 'string' ? [] : asks).filter((a) => triers(a, s, 'SAA').some((w) => w.kind === kind)).map((a) => `${fn}: ${a.label}`));
+  const all = by('signed out');
+  assertEquals(by('outsider'), all);
+  assertEquals(all.filter((a) => !by('manager').includes(a)), ['leave-league: make another manager leave']);
+  assertEquals(by('commissioner'), all.filter((a) => /another manager|join with the league's id/.test(a)));
+  assertEquals(by('commissioner').length, 12);
 });
 
 Deno.test("a commissioner's action is refused for who somebody is, not for when they ask", () => {

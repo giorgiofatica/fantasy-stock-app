@@ -16,7 +16,7 @@ import { SUPABASE_URL, type World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { clock } from './boot.ts';
 import { PUBLISHABLE, userToken } from './harness.ts';
-import { COMMISSIONERS, EDGE, FOOTPRINTS, LENT, NOBODY, OWNER, OWN_WRITES, UUID, altered, argFor, changesOf, endingOf, isAbout, leaks, marksOf, ownerOf, secretsOf, trespass, type Actor, type Ask, type Change, type Row, type Scene, turnedAway } from './access_rules.ts';
+import { COMMISSIONERS, EDGE, FOOTPRINTS, LENT, NOBODY, OWNER, OWN_WRITES, UUID, altered, argFor, changesOf, endingOf, isAbout, leaks, marksOf, ownerOf, secretsOf, trespass, triers, type Actor, type Ask, type Change, type Row, type Scene, turnedAway } from './access_rules.ts';
 
 // ── the doors ────────────────────────────────────────────────────────────────────────────────
 
@@ -336,7 +336,7 @@ export class Doors {
     for (const [fn, asks] of Object.entries(EDGE)) {
       const list: Ask[] = asks === 'cron' ? [{ label: "start one of the scheduler's jobs", body: (x) => ({ league_id: x.league }) }]
         : asks === 'open' ? [{ label: 'look up the league by its id', body: (x) => ({ code: x.league, league_id: x.league }) }] : asks;
-      for (const ask of list) for (const who of [s.signedOut, ...s.outsiders, ...(ask.notManager ? [] : [s.manager])]) await this.knock(s, fn, asks, ask, who, secrets, stock);
+      for (const ask of list) for (const who of triers(ask, s, stock)) await this.knock(s, fn, asks, ask, who, secrets, stock);
     }
   }
   private async knock(s: Scene, fn: string, asks: (typeof EDGE)[string], ask: Ask, who: Actor, secrets: Map<string, string>, stock: string) {
@@ -348,15 +348,16 @@ export class Doors {
     const door = who.id ? 'P1' : 'P3';
     this.rubric.examined(door);
     if ((asks === 'cron' || (!who.id && asks !== 'open')) && !shut) this.fail(door, s, `${said}.`, 'turned away (401 or 403)', `${t.status} ${t.text.slice(0, 120)}`);
-    if (who.kind !== 'manager') {
+    if (!who.id || who.kind === 'outsider') {
       if (who.id && 'league_id' in sent) this.rubric.examined('P2');
       const words = leaks(t.body, secrets, sent);
       if (words.length) this.fail(who.id ? 'P2' : 'P3', s, `${who.name} (${who.kind}) learns about the league from ${fn} (${ask.label}).`, 'nothing about the league', `"${words[0]}" (from ${secrets.get(words[0])})`);
     }
     if (ask.commissioner) this.rubric.examined('P4');
     if (ask.commissioner && !turnedAway({ status: t.status, data: t.body })) this.fail('P4', s, `${said}, or is only told that it can't be done now.`, 'refused: not the commissioner', `${t.status} ${t.text.slice(0, 120)}`);
-    const bad = trespass(who, changes, s)[0];
-    if (bad) this.fail(bad.rule, s, `${said}: ${bad.table} changed.`, 'refused, and nothing changed', say(bad.row));
+    // the commissioner is asking for another manager's things here, so nothing about the league excuses a change
+    const boss = who.kind === 'commissioner', bad = trespass(boss ? { ...who, kind: 'manager' } : who, changes, s)[0];
+    if (bad) this.fail(boss ? 'P1' : bad.rule, s, `${said}: ${bad.table} changed.`, 'refused, and nothing changed', say(bad.row));
   }
   /** One edge function call with this person's own key (the app's public key when they are signed out). */
   async send(who: Actor, fn: string, body: Row): Promise<{ status: number; text: string; body: unknown }> {
