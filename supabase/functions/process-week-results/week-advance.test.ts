@@ -130,6 +130,7 @@ function args(over: Partial<Parameters<typeof advanceAfterBatch>[1]> = {}) {
     batch: regularBatch,
     winnerOf: () => 'a',
     playoffWeeksFor: (p: number | null) => (p === 4 ? 2 : null),
+    standingsProblem: null,
     ...over,
   };
 }
@@ -447,6 +448,22 @@ Deno.test('advanceAfterBatch: scored final completes the season with this run\'s
   const bad = deps({ completeLeagueSeason: () => Promise.resolve({ ok: false, reason: 'complete_league_season_failed: x' }) });
   const refusals = await quiet(() => advanceAfterBatch(sb, args({ weekNumber: 12, batch: [final] }), bad.d));
   assertEquals(refusals, [{ league_id: 'L', week_number: 12, reason: 'complete_league_season_failed: x' }]);
+});
+
+Deno.test('advanceAfterBatch: standings that are behind stop the playoffs starting and the season finishing, never a mid-season advance', async () => {
+  const standingsProblem = 'standings_write_failed: x';
+  const lastWeek = fakeSupabase({ leagueRow: leagueAt(10), weekRows: () => ({ data: [scored('m1')], error: null }) }, { L: 10 });
+  const a = deps();
+  assertEquals(await quiet(() => advanceAfterBatch(lastWeek, args({ weekNumber: 10, standingsProblem }), a.d)),
+    [{ league_id: 'L', week_number: 10, reason: 'playoffs_not_started_standings_behind: standings_write_failed: x' }]);
+  const final: BatchRow = { id: 'final', is_playoff: true, playoff_round_number: 2, team1_user_id: 'a', team2_user_id: 'b' };
+  const finals = fakeSupabase({ leagueRow: leagueAt(12, 'playoffs'), weekRows: () => ({ data: [scored('final')], error: null }) }, { L: 12 });
+  assertEquals(await quiet(() => advanceAfterBatch(finals, args({ weekNumber: 12, batch: [final], standingsProblem }), a.d)),
+    [{ league_id: 'L', week_number: 12, reason: 'season_not_completed_standings_behind: standings_write_failed: x' }]);
+  assertEquals([a.log, lastWeek.updates(), finals.updates()], [[], [], []]);
+  const mid = fakeSupabase({ leagueRow: leagueAt(3), weekRows: () => ({ data: [scored('m1')], error: null }) }, { L: 3 });
+  assertEquals(await quiet(() => advanceAfterBatch(mid, args({ standingsProblem }), a.d)), []);
+  assertEquals(mid.state.L, 4);
 });
 
 Deno.test('advanceAfterBatch: a scored final with no winner is reported, never completed or silently skipped', async () => {

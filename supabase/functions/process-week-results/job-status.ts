@@ -63,6 +63,23 @@ function notClosedSuffix(weeksNotClosed: number, weeksCloseUnknown: number, cale
     : '');
 }
 
+/**
+ * Suffix for leagues whose league_standings could not be brought up to their scored games
+ * (./standings-sync.ts). The run ends 'failed' when there were any, and the next run repairs them.
+ */
+export function standingsSuffix(standingsBehind: number): string {
+  return standingsBehind > 0
+    ? `; standings NOT up to date, ${standingsBehind} failed (see skipped[]; repaired next run)`
+    : '';
+}
+
+/** Suffix for matchups decided whose result could not be written. They stay pending; the run ends 'failed'. */
+export function unsavedSuffix(resultsUnsaved: number): string {
+  return resultsUnsaved > 0
+    ? `; ${resultsUnsaved} matchup results could not be saved (left pending, retried next run)`
+    : '';
+}
+
 /** Summary for the common weekly path: the run completed with nothing to score. */
 export function noPendingMessage(transitionsRefused = 0, stepsHealed = 0): string {
   return 'processed 0 matchups: no pending matchups' + healedSuffix(stepsHealed) + transitionsSuffix(transitionsRefused);
