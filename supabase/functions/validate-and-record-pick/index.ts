@@ -77,6 +77,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { fetchFillPrice } from '../_shared/alpaca-price.ts';
+import { secondPrice } from './second-price.ts';
 import { fetchEligibleCategoryIds } from '../_shared/category-eligibility.ts';
 import { decideAutoPickGate, decideManualPickClock } from '../_shared/auto-pick.ts';
 import {
@@ -340,16 +341,29 @@ Deno.serve(async (req: Request) => {
     // auto-pick takes the turn. Same get_draft_clock as auto_pick, on the DB
     // clock; before any Alpaca call or write. Fails CLOSED on a read failure
     // (auto-pick.ts decideManualPickClock says why).
-    const clockGate = decideManualPickClock(turn.pickNumber, await fetchDraftClock(admin, leagueId));
-    if (clockGate.kind === 'clock_unreadable') return json({ ok: false, reason: 'unhandled' }, 500);
-    if (clockGate.kind === 'turn_moved') return json({ ok: false, reason: 'pick_conflict' }); // 200: client refetches
-    if (clockGate.kind === 'clock_expired') {
-      return json({ ok: false, reason: 'pick_clock_expired', deadline_at: clockGate.deadlineAt, server_now: clockGate.serverNow }); // 200: game-flow refusal
-    }
+    const refusedByClock = async (): Promise<Response | null> => {
+      const clockGate = decideManualPickClock(turn.pickNumber, await fetchDraftClock(admin, leagueId));
+      if (clockGate.kind === 'clock_unreadable') return json({ ok: false, reason: 'unhandled' }, 500);
+      if (clockGate.kind === 'turn_moved') return json({ ok: false, reason: 'pick_conflict' }); // 200: client refetches
+      if (clockGate.kind === 'clock_expired') {
+        return json({ ok: false, reason: 'pick_clock_expired', deadline_at: clockGate.deadlineAt, server_now: clockGate.serverNow }); // 200: game-flow refusal
+      }
+      return null;
+    };
+    const late = await refusedByClock();
+    if (late) return late;
 
     if (!ALPACA_KEY || !ALPACA_SECRET) return json({ ok: false, reason: 'server_config_error' }, 500);
     const fill = await fetchFillPrice(symbol, ALPACA_KEY, ALPACA_SECRET);
-    if (fill.price == null) {
+    // The vendor failed the one-stock requests: ask once the way the auto-pick does (second-price.ts).
+    const second = await secondPrice(symbol, fill, ALPACA_KEY, ALPACA_SECRET);
+    if (second != null) {
+      // Those requests can take 25 seconds to fail, long enough for the turn to run out: read the clock again.
+      const lateNow = await refusedByClock();
+      if (lateNow) return lateNow;
+    }
+    const price = fill.price ?? second;
+    if (price == null) {
       // Vendor error detail (step/HTTP status) is logged, never returned — it
       // would leak app-key auth/quota state to any authenticated caller.
       console.error('no_price', symbol, JSON.stringify(fill.error));
@@ -390,7 +404,7 @@ Deno.serve(async (req: Request) => {
       trades: ctx.trades,
       pickerId: targetId,
       symbol,
-      price: fill.price,
+      price,
       eligibleCategories,
       isDraftable,
     }, { state: feasibility.state, open: feasibility.open, cachedPrice, eligibility: eligibleCategories });
@@ -412,7 +426,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       pick: ins.row,
       pick_source: 'manual',
-      price_source: fill.source,
+      price_source: second != null ? 'snapshot' : fill.source,
       draft_complete: ins.complete,
       status_update_error: ins.statusError,
     });
