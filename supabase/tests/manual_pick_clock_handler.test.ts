@@ -45,6 +45,16 @@ interface Clock {
 class Fake {
   picks: Record<string, unknown>[] = [];
   clock: Clock | 'error' = clockAt(DEADLINE);
+  /** the clock's later reads, in order; the last one repeats */
+  nextClocks: Clock[] = [];
+  /** every price request, by path */
+  asked: string[] = [];
+  /** the reply to a one-stock price request, and to the many-stock snapshot */
+  oneStock: () => Response = () => new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
+  snapshot: () => Response = () => new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
+  /** let the pick be written */
+  recordPicks = false;
+  written: Record<string, unknown>[] = [];
   alpacaCalls = 0;
   rpcs: string[] = [];
   /** every write (POST/PATCH/DELETE) to a table, as "METHOD table" */
@@ -76,7 +86,8 @@ function install(fake: Fake): () => void {
 
     if (url.hostname.endsWith('alpaca.markets')) {
       fake.alpacaCalls++;
-      return new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
+      fake.asked.push(url.pathname);
+      return url.pathname.endsWith('/snapshots') ? fake.snapshot() : fake.oneStock();
     }
     if (url.pathname === '/auth/v1/user') {
       return ok({ id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'u1@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
@@ -86,15 +97,23 @@ function install(fake: Fake): () => void {
       fake.rpcs.push(name);
       if (name === 'check_and_bump_rate_limit') return ok(true);
       if (name === 'get_draft_clock') {
-        return fake.clock === 'error'
+        const now = fake.clock;
+        if (fake.nextClocks.length) fake.clock = fake.nextClocks.shift()!;
+        return now === 'error'
           ? new Response(JSON.stringify({ message: 'boom', code: 'XX000' }), { status: 500, headers: JSON_HEADERS })
-          : ok([{ league_id: LEAGUE, ...fake.clock }]);
+          : ok([{ league_id: LEAGUE, ...now }]);
       }
       return ok(null);
     }
     const table = url.pathname.replace('/rest/v1/', '');
     if (method !== 'GET' && method !== 'HEAD') {
       fake.writes.push(`${method} ${table}`);
+      if (fake.recordPicks && method === 'POST' && table === 'drafts') {
+        const sent = JSON.parse(String(req ? await req.text() : init?.body));
+        const row = Array.isArray(sent) ? sent[0] : sent;
+        fake.written.push(row);
+        return new Response(JSON.stringify(row), { status: 201, headers: JSON_HEADERS });
+      }
       return new Response(JSON.stringify({ message: 'writes are not expected here' }), { status: 400, headers: JSON_HEADERS });
     }
     const rows: Record<string, unknown[]> = {
@@ -107,6 +126,7 @@ function install(fake: Fake): () => void {
       league_members: [{ user_id: 'u1', hidden_at: null, deleted_at: null }, { user_id: 'u2', hidden_at: null, deleted_at: null }],
       league_draft_order: [{ position: 1, user_id: 'u1' }, { position: 2, user_id: 'u2' }],
       drafts: fake.picks,
+      symbols: [{ symbol: 'AAPL', is_draftable: true, last_price: 190, active: true }],
     };
     // Honour PostgREST `col=eq.value` filters (the handler reads the caller's own seat by user_id;
     // supabase-js maybeSingle() refuses a multi-row reply, as PostgREST's filter would never send one).
@@ -232,6 +252,74 @@ Deno.test('not your turn -> not_your_turn, never "your clock expired", and no cl
   assertEquals(r.json, { ok: false, reason: 'not_your_turn' });
   assertEquals(fake.rpcs.includes('get_draft_clock'), false);
   assertEquals(fake.alpacaCalls, 0);
+});
+
+// ---- the one-stock price requests fail: the second price (second-price.ts) ----
+const SNAPSHOTS = '/v2/stocks/snapshots';
+const down = () => new Response('{"message":"stub"}', { status: 503, headers: JSON_HEADERS });
+const inTime = '2026-10-13T12:00:30.000Z';
+function outage(o: Partial<Fake>): Fake {
+  return Object.assign(new Fake(), { clock: clockAt(inTime), oneStock: down, recordPicks: true }, o);
+}
+
+Deno.test('one-stock requests down, the snapshot has a trade -> the pick is made at that price', async () => {
+  const fake = outage({ snapshot: () => ok({ AAPL: { latestTrade: { p: 201.5 }, minuteBar: { c: 200 }, dailyBar: { c: 150 } } }) });
+  const r = await pick(fake);
+  assertEquals([r.status, r.json.ok, r.json.price_source], [200, true, 'snapshot']);
+  assertEquals(fake.written.length, 1);
+  assertEquals([fake.written[0].symbol, Number(fake.written[0].entry_price)], ['AAPL', 201.5]);
+  assertEquals(fake.asked.filter((p) => p === SNAPSHOTS).length, 1);
+});
+
+Deno.test('the snapshot has only a daily or a previous close -> no_price, nothing written', async () => {
+  const fake = outage({ snapshot: () => ok({ AAPL: { dailyBar: { c: 150 }, prevDailyBar: { c: 149 }, latestQuote: { bp: 150, ap: 151 } } }) });
+  assertEquals((await pick(fake)).json, { ok: false, reason: 'no_price', symbol: 'AAPL' });
+  assertEquals(fake.writes, []);
+});
+
+Deno.test('the snapshot is down too (an error, or no answer at all) -> no_price after one request', async () => {
+  for (const snapshot of [down, () => { throw new TypeError('network'); }]) {
+    const fake = outage({ snapshot });
+    assertEquals((await pick(fake)).json, { ok: false, reason: 'no_price', symbol: 'AAPL' });
+    assertEquals(fake.asked.filter((p) => p === SNAPSHOTS).length, 1);
+    assertEquals(fake.writes, []);
+  }
+});
+
+Deno.test('the vendor refuses the stock, or answers with no price -> no_price, and the snapshot is not asked', async () => {
+  for (const oneStock of [() => new Response('{}', { status: 404, headers: JSON_HEADERS }), () => ok({})]) {
+    const fake = outage({ oneStock, snapshot: () => ok({ AAPL: { latestTrade: { p: 201.5 } } }) });
+    assertEquals((await pick(fake)).json, { ok: false, reason: 'no_price', symbol: 'AAPL' });
+    assertEquals(fake.asked.includes(SNAPSHOTS), false);
+    assertEquals(fake.writes, []);
+  }
+});
+
+Deno.test('the one-stock request works -> its price, the snapshot not asked and the clock read once', async () => {
+  const fake = outage({ oneStock: () => ok({ trade: { p: 190.25 } }), snapshot: () => ok({ AAPL: { latestTrade: { p: 201.5 } } }) });
+  const r = await pick(fake);
+  assertEquals([r.json.ok, r.json.price_source, Number(fake.written[0]?.entry_price)], [true, 'trade.p', 190.25]);
+  assertEquals(fake.asked.includes(SNAPSHOTS), false);
+  assertEquals(fake.rpcs.filter((x) => x === 'get_draft_clock').length, 1);
+});
+
+Deno.test('the clock ran out while the requests were failing -> pick_clock_expired, nothing written', async () => {
+  const fake = outage({ snapshot: () => ok({ AAPL: { latestTrade: { p: 201.5 } } }), nextClocks: [clockAt('2026-10-13T12:01:05.000Z')] });
+  assertEquals((await pick(fake)).json.reason, 'pick_clock_expired');
+  assertEquals(fake.writes, []);
+});
+
+Deno.test('the turn was taken while the requests were failing -> pick_conflict, nothing written', async () => {
+  const fake = outage({ snapshot: () => ok({ AAPL: { latestTrade: { p: 201.5 } } }), nextClocks: [clockAt(inTime, { picks_made: 1 })] });
+  assertEquals((await pick(fake)).json, { ok: false, reason: 'pick_conflict' });
+  assertEquals(fake.writes, []);
+});
+
+Deno.test('a price from the snapshot obeys the same league rules (a stock the league may not draft)', async () => {
+  const fake = outage({ snapshot: () => ok({ MSFT: { latestTrade: { p: 400 } } }) });
+  const r = await call(fake, { symbol: 'MSFT' }); // no symbols row: not draftable
+  assertEquals([r.json.ok, fake.writes.length], [false, 0]);
+  assert(r.json.reason !== 'no_price', JSON.stringify(r.json));
 });
 
 Deno.test('restore env', () => {
