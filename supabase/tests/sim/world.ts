@@ -101,7 +101,7 @@ export class World {
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
   /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */
-  dbFaults: Array<{ from: number; to: number; method: string | RegExp; match: RegExp; hits: number }> = [];
+  dbFaults: Array<{ from: number; to: number; method: string | RegExp; match: RegExp; hits: number; /** It keeps the standings from being worked out or saved. */ standings?: boolean }> = [];
   /** Every request an injected fault has broken so far, of prices or of the database. */
   get faultHits(): number { return this.prices.faultHits + this.dbFaults.reduce((n, f) => n + f.hits, 0); }
   /** Is a fault on at `t`? (A stock without a price is no fault.) */

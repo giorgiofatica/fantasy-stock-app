@@ -150,6 +150,14 @@ Deno.test('W7 and W9: a table wrong after one week and right again later is stil
   assertEquals(broken((b) => { b.shots[2].table[1].gain = 2000; }), ['W9: +$0.00 | +$20.00']); // the semifinal added
   assertEquals(rules((b) => { b.shots[3].table.pop(); }), ['W7']);
 });
+Deno.test('W7 to W9: a run a fault kept from saving the standings may leave rows as they were, and nothing else', () => {
+  const stale = (b: SeasonBook, blocked: boolean) => { b.shots[1].table = structuredClone(b.shots[0].table); b.shots[1].blocked = blocked; };
+  assert(rules((b) => stale(b, false)).includes('W7'), 'behind with nothing in the way');
+  assertEquals(rules((b) => stale(b, true)), []);
+  assert(rules((b) => { stale(b, true); b.shots[1].table[0].wins = 5; }).includes('W7'), 'neither right nor as it was');
+  assert(rules((b) => { stale(b, true); b.shots[2].table = structuredClone(b.shots[0].table); }).includes('W7'), 'still behind at the next run');
+  assert(rules((b) => { b.shots[0].table[0].wins = 0; b.shots[0].blocked = true; }).includes('W9') === false, 'its gain is right');
+});
 Deno.test('W7: a bye is no result, and its gain counts', () => {
   const bye = (b: SeasonBook, more: Partial<Game> = {}) => {
     for (const s of b.shots) {
