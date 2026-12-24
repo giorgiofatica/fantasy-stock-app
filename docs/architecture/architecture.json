@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "f7c94a7558b9a8b62d64de1566d4c1b98d5aeed3",
-    "commitShort": "f7c94a75",
+    "commit": "9848cf458dc26ab12ba5b820f28d09765283a256",
+    "commitShort": "9848cf45",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/standings-from-games",
     "dirty": true,
@@ -13,7 +13,7 @@
         "path": "supabase/functions/process-week-results/index.ts"
       }
     ],
-    "timestamp": "2026-12-24T19:30:50Z",
+    "timestamp": "2026-12-24T19:58:06Z",
     "sourceHash": "sha256:c5c585a8cbea57db921c5cb99c449821cacb18464eda385144607bc0b6dc0db9",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -21,7 +21,7 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 72.4,
+    "ageHours": 72.9,
     "ageDays": 3,
     "staleAfterDays": 14,
     "stale": false,
@@ -1342,7 +1342,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1423
+        "lines": 1425
       },
       "db": null,
       "declared": null,
@@ -34724,7 +34724,7 @@
           "edge": "e.fn.process-week-results->tbl.league_standings#update",
           "detail": "Derived, not added: league_standings_ranked(league, week) works the totals out of the scored regular-season games and only the rows that differ are written, as absolute values. Runs first in every run for every league in season (healStandings) and again after each batch, so a failed write is refused, the run is failed and the next one repairs it. The playoffs and the end of the season wait while a league is behind. Completed seasons are never touched.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1261",
+            "supabase/functions/process-week-results/index.ts:1263",
             "supabase/functions/process-week-results/index.ts:508",
             "supabase/functions/process-week-results/standings-sync.ts:129"
           ]
@@ -34734,7 +34734,7 @@
           "edge": "e.fn.process-week-results->tbl.leagues#update",
           "detail": "current_week re-read per batch and advanced only when the batch IS the current week and every game of it is scored on both halves — so a guard-skipped week blocks advancement instead of being stepped over. The write is compare-and-set on the week read; a failed read or write refuses (skipped[]) and healMissedWeekAdvances retries it on the next run.",
           "files": [
-            "supabase/functions/process-week-results/index.ts:1283",
+            "supabase/functions/process-week-results/index.ts:1285",
             "supabase/functions/process-week-results/week-advance.ts:271",
             "supabase/functions/process-week-results/week-advance.ts:182"
           ]
