@@ -632,7 +632,8 @@ export interface AutoPickPorts {
   /** Effective category ids per symbol (every requested symbol present). */
   eligibility(symbols: string[]): Promise<Map<string, Set<string>>>;
   /** Live fill price; price null = could not be priced. */
-  livePrice(symbol: string): Promise<{ price: number | null; source: string | null }>;
+  /** `down`: no price because the vendor failed the request (vendorFailed), not because it has none. */
+  livePrice(symbol: string): Promise<{ price: number | null; source: string | null; down?: boolean }>;
   /** The batched live-price SCREEN: latest trade / minute-bar prices for up to
    * SCREEN_CHUNK symbols, using at most `maxRequests` vendor requests. NEVER
    * throws: a symbol it could not price is simply absent (the caller falls back
@@ -649,7 +650,7 @@ export interface AutoPickPorts {
    * (ms epoch; symbols.last_price_at). Missing = unknown = stale. Never throws: a
    * failed read is "all stale", which only costs screen requests, never a pick. */
   priceAges(symbols: string[]): Promise<Map<string, number>>;
-  /** Of these symbols, the ones whose live price failed within PRICE_COOLDOWN_MS. */
+  /** Of these symbols, the ones whose live price failed within PRICE_COOLDOWN_MS while the vendor was up. */
   coolingSymbols(symbols: string[]): Promise<Set<string>>;
   /** A live price was unavailable for this symbol just now (best effort). */
   recordPriceFailure(symbol: string): Promise<void>;
@@ -829,6 +830,22 @@ export async function chooseAutoPick(
   };
 
   // One candidate, priced LIVE and judged by the one gate. A null = refused or unpriced.
+  // THE WHOLE FEED DOWN IS NOT N DEAD STOCKS (simulator rule D7, 2026-12-23). A request the vendor
+  // failed says nothing about the stock, so it is asked for once through the screen (its bound and
+  // its circuit breaker apply). A price there is the latest trade or minute bar, the fill's own first
+  // two sources, so it is this stock's live price. No answer there either: the stock is NOT cooled,
+  // and from the second such stock the vendor is down and the call stops, so the turn is searched
+  // again from the top (the queue, then the largest) once prices are back. One alone never stops it:
+  // the walk moves on, so a stock that always fails cannot hold the turn while the screen is down.
+  let unanswered = 0;
+  const vendorDown = () => unanswered >= 2;
+  const askLive = async (symbol: string) => {
+    const fill = await ports.livePrice(symbol);
+    if (fill.price != null || !fill.down) return fill;
+    if (!screened.has(symbol)) await screen([symbol]);
+    const price = screened.get(symbol);
+    return price != null ? { price, source: 'snapshot' } : fill;
+  };
   const liveTry = async (c: BotSymbolCandidate): Promise<{ gated: GatedPick; source: string | null } | null> => {
     const symbol = c.symbol.toUpperCase();
     if (attempts >= LIVE_MAX_ATTEMPTS) {
@@ -836,9 +853,13 @@ export async function chooseAutoPick(
       return null;
     }
     attempts++;
-    const live = await ports.livePrice(symbol);
+    const live = await askLive(symbol);
     if (live.price == null) {
       outages++;
+      if (live.down && (screenDown || Date.now() > deadline)) { // the screen did not answer, or there was no time to ask it
+        unanswered++;
+        return null;
+      }
       await ports.recordPriceFailure(symbol);
       return null;
     }
@@ -883,7 +904,7 @@ export async function chooseAutoPick(
       if (fills >= QUEUE_MAX_ATTEMPTS) break;
       if (Date.now() > deadline) {
         console.error('auto-pick: wall-clock budget reached in the queue, turn left open', s.leagueId, { attempts, screenRequests });
-        return { kind: 'retry_later', attempts, outage: false };
+        return { kind: 'retry_later', attempts, outage: unanswered > 0 };
       }
       const symbol = c.symbol.toUpperCase();
       tried.add(symbol);
@@ -903,6 +924,7 @@ export async function chooseAutoPick(
       fills++;
       const hit = await liveTry(c);
       if (hit) return { kind: 'pick', gated: hit.gated, source: 'auto_queue', priceSource: hit.source, attempts };
+      if (vendorDown()) return { kind: 'retry_later', attempts, outage: true };
     }
   }
 
@@ -923,9 +945,7 @@ export async function chooseAutoPick(
   };
 
   let walked = 0;
-  type WalkEnd = { kind: 'pick'; gated: GatedPick; source: string | null } | { kind: 'exhausted' } | { kind: 'bounded' } | {
-    kind: 'deadline';
-  };
+  type WalkEnd = { kind: 'pick'; gated: GatedPick; source: string | null } | { kind: 'exhausted' | 'bounded' | 'deadline' | 'outage' };
   const walk = async (specs: SlotSpec[]): Promise<WalkEnd> => {
     if (specs.length === 0) return { kind: 'exhausted' };
     while (!liveBudgetHit) {
@@ -972,6 +992,7 @@ export async function chooseAutoPick(
         }
         const hit = await liveTry(c);
         if (hit) return { kind: 'pick', gated: hit.gated, source: hit.source };
+        if (vendorDown()) return { kind: 'outage' };
         if (liveBudgetHit) break;
       }
     }
@@ -992,9 +1013,10 @@ export async function chooseAutoPick(
   if (end.kind === 'pick') {
     return { kind: 'pick', gated: end.gated, source: isBot ? 'bot' : 'auto_best', priceSource: end.source, attempts };
   }
+  if (end.kind === 'outage') return { kind: 'retry_later', attempts, outage: true };
   if (end.kind === 'deadline') {
     console.error('auto-pick: wall-clock budget reached, turn left open', s.leagueId, { attempts, walked, screenRequests });
-    return { kind: 'retry_later', attempts, outage: false };
+    return { kind: 'retry_later', attempts, outage: unanswered > 0 };
   }
   if (end.kind === 'bounded') {
     // The live-call bound, or the walk bound, stopped the search before the pool
