@@ -1925,6 +1925,27 @@ building anything, and don't reopen a rule without him.
     Those stocks are live-priced, in batches. "No legal stock" is reported only after
     that. While prices are unavailable (a vendor outage, shown as Paused), the turn
     keeps retrying and fills on its own once prices come back.
+  - **A manager's own pick is priced wherever the auto-pick can price it** (the Planner's
+    reading, 2026-12-23; not a ruling of his). If the app can get a current price for a
+    stock for the auto-pick, it does not tell the manager who is there that the stock has
+    no price. A manager's own pick may use the same price, under the same test of how
+    fresh it is and the same league rules.
+    - Why: "There should always be a price for a stock" (2026-11-17), and a refusal that
+      says there is none, while the app holds one, is untrue. It also lets a manager who
+      is present lose their turn to the clock and be auto-picked.
+    - Raised by the Orchestrator from PR #784: when the supplier refuses one-stock price
+      requests and still answers the many-stock one, the auto-pick is priced and the
+      manager's own pick is refused. Seen in the simulator only.
+    - As built (2026-12-23, `fix/own-pick-price-same-source`; the Orchestrator's account):
+      when the one-stock requests fail, the manager's pick asks once for the many-stock
+      price. It uses a latest trade or a minute bar only, never a daily bar or a previous
+      close. A stock the supplier refuses, or answers for with no price, is still refused
+      as having no price, as for the auto-pick.
+    - **The clock is read again before that price is used** (the Planner's reading, the
+      same day). The failing requests can take up to 25 seconds, and a pick is never
+      written after the manager's clock has run out: after the clock, only the auto-pick
+      fills the turn ("No late picks"). So in this case a manager who tapped in time can
+      still be refused as late. Accepted, as a rare case inside a rare one.
 - **The auto-pick always stays within the league's rules** (2026-10-13). Giorgio: "auto
   draft needs to work. if a user wants to auto draft it has to work and pick a stock
   within the paramters". And: "if a player runs out of time, then it auto picks for them.
@@ -2010,6 +2031,23 @@ building anything, and don't reopen a rule without him.
   "safety cushion? when did i ever say there should be a safety cushion?"
   - A pick must leave enough budget to fill the manager's remaining slots at current
     prices, exactly. No extra 10% on top.
+    - **Which prices** (the Planner's reading, 2026-12-23; not a ruling of his). The
+      remaining slots are costed at the cheapest stocks the manager is sure to still
+      find. The app assumes every other manager fills their open slots with the cheapest
+      stocks first, and charges what is left after that, at the price itself with nothing
+      added. That is more than the cheapest stocks on the board at that moment.
+      - Why: costing today's cheapest would let the others take them and leave a manager
+        who cannot afford a last slot, and a draft pick can never be unused.
+      - How far apart the two figures are, at a manager's first pick. Not measured on
+        real prices. The Test Lead worked it out on made-up prices from $5 to $500 (the
+        same day): with 4,000 stocks, $0 to $10 more for 5 managers with 5 slots, $5 to
+        $100 for 10 with 10, and $15 to $286 for 12 with 15. The low end has most stocks
+        cheap, the high end has prices spread evenly. So it is small in a small league
+        and grows with the league's size and roster. The real figure needs the real
+        price list.
+      - Raised by the Test Lead from the simulator (rules D5 and D7), where a small list
+        of stocks made the app refuse a first pick of $211.30 from a $433 budget
+        (`_shared/draft-feasibility.ts`).
   - Never stuck: if prices moved so a manager's remaining slots no longer fit the budget
     left, a pick that doesn't make that gap worse is still allowed, so the draft keeps
     going.
@@ -2021,6 +2059,10 @@ building anything, and don't reopen a rule without him.
   locks. The order is set at the later of T−1h and the league reaching 4 members. A
   joiner after T−1h picks last. (Since 2026-10-14 nobody can join after T−1h; see "Share hides
   while teams are locked" under League lifecycle.)
+  - **The order reverses each round** (the Planner's reading, 2026-12-23; written down for
+    the simulator's rule D6). Round 2 runs back from the last manager to the first, and
+    round 3 runs forward again. He approved it as copy on Create league ("Either way, it
+    reverses each round.", with its example), and the app does it. No rule here said so.
 - **The draft starts by itself** (2026-10-06): "the draft is not something that is
   started manually. It should be something that starts at the minute that is selected by
   the commissioner. So if the commissioner sets it for noon tomorrow, the draft room will
