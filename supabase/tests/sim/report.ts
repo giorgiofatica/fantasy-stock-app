@@ -141,7 +141,7 @@ export function reportMd(run: RunInfo): string {
   const undone = all.reduce((n, s) => n + (s.leftUndone ?? 0), 0);
   const missing = RUBRIC_IDS.filter((id) => !checked.has(id));
   out.push('', '## Not covered by this run', '',
-    `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.`,
+    missing.length ? `- ${missing.length} of the ${RUBRIC_IDS.length} rules of RUBRIC.md were not checked: ${missing.join(', ')}.` : `- Every one of the ${RUBRIC_IDS.length} rules of RUBRIC.md was checked at least once. What these seasons never tried is not covered by that.`,
     ...notes,
     unjudged.length ? `- Jobs J1 and J2 did not judge: ${unjudged.map(([j, why]) => `${j} (${why})`).join('; ')}.` : '',
     checked.has('J2') ? `- ${undone || 'None'} of the job runs J2 judged left work undone${undone ? '' : ', so it was not put to the test'}.` : '',
