@@ -16,7 +16,7 @@ import { SUPABASE_URL, type World } from './world.ts';
 import type { Rubric } from './rubric_checks.ts';
 import { clock } from './boot.ts';
 import { PUBLISHABLE, userToken } from './harness.ts';
-import { COMMISSIONERS, EDGE, FOOTPRINTS, LENT, NOBODY, OWNER, OWN_WRITES, UUID, altered, argFor, changesOf, endingOf, isAbout, leaks, marksOf, ownerOf, secretsOf, trespass, type Actor, type Ask, type Change, type Row, type Scene } from './access_rules.ts';
+import { COMMISSIONERS, EDGE, FOOTPRINTS, LENT, NOBODY, OWNER, OWN_WRITES, UUID, altered, argFor, changesOf, endingOf, isAbout, leaks, marksOf, ownerOf, secretsOf, trespass, type Actor, type Ask, type Change, type Row, type Scene, turnedAway } from './access_rules.ts';
 
 // ── the doors ────────────────────────────────────────────────────────────────────────────────
 
@@ -322,10 +322,11 @@ export class Doors {
           if (told) this.fail(who.id ? 'P2' : 'P3', s, `${who.name} (${who.kind}) learns about the league by calling ${f.name}.`, 'nothing about the league', told);
         }
         if (!f.writes) continue;
-        if (moved) this.rubric.examined(f.commissioner ? 'P4' : 'P1');
+        if (moved || f.commissioner) this.rubric.examined(f.commissioner ? 'P4' : 'P1');
         const bad = trespass(who, got.changes, s)[0], any = got.changes.find((c) => !FOOTPRINTS.has(c.table));
-        if (bad) this.fail(bad.rule, s, `${who.name} (${who.kind}) changed ${bad.table} by calling ${f.name}.`, 'refused, and nothing changed', say(bad.row));
+        if (bad) this.fail(f.commissioner ? 'P4' : bad.rule, s, `${who.name} (${who.kind}) changed ${bad.table} by calling ${f.name}.`, 'refused, and nothing changed', say(bad.row));
         else if (f.commissioner && any) this.fail('P4', s, `${who.name} (${who.kind}) got ${f.name}, a commissioner's action, to do something.`, 'refused, and nothing changed', say(any.row));
+        else if (f.commissioner && !turnedAway(got)) this.fail('P4', s, `${who.name} (${who.kind}) was not turned away from ${f.name}, a commissioner's action, for who they are.`, 'refused: not the commissioner', JSON.stringify(got.error ?? got.data).slice(0, 160));
       }
     }
   }
@@ -352,6 +353,8 @@ export class Doors {
       const words = leaks(t.body, secrets, sent);
       if (words.length) this.fail(who.id ? 'P2' : 'P3', s, `${who.name} (${who.kind}) learns about the league from ${fn} (${ask.label}).`, 'nothing about the league', `"${words[0]}" (from ${secrets.get(words[0])})`);
     }
+    if (ask.commissioner) this.rubric.examined('P4');
+    if (ask.commissioner && !turnedAway({ status: t.status, data: t.body })) this.fail('P4', s, `${said}, or is only told that it can't be done now.`, 'refused: not the commissioner', `${t.status} ${t.text.slice(0, 120)}`);
     const bad = trespass(who, changes, s)[0];
     if (bad) this.fail(bad.rule, s, `${said}: ${bad.table} changed.`, 'refused, and nothing changed', say(bad.row));
   }

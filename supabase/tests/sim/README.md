@@ -102,6 +102,8 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - `price ranges` has a category of only five stocks for its four managers. The commissioner takes two; an absent
   manager has queued two more, and an app that lets them have both leaves somebody with a slot nothing can fill. D7
   also looks at which slot a stock went in: the right stock in the wrong slot does the same harm.
+- P4 wants a commissioner's action refused for WHO asks. "Not yet" or "already done" fails it: nobody looked at who
+  asked, and the same request may go through an hour later.
 - The scenario holds the sweep back to try a late pick, then runs it itself. Left to its next tick, the auto-pick
   would look slower than the app is.
 - A budget pick must keep back what the manager's other slots cost AFTER the others have taken the cheapest

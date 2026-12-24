@@ -130,6 +130,13 @@ export const OWN_WRITES = new Set(['user_profiles', 'push_tokens', 'watchlist'])
 /** The app's own counters: a try may leave one behind without touching anybody's things. */
 export const FOOTPRINTS = new Set(['rate_limit_counters', 'invite_preview_limits', 'takeover_guess_limits']);
 
+/**
+ * Was somebody turned away from a commissioner's action for WHO they are? "Not yet" or "already done" is no answer:
+ * it means nobody looked at who asked, and the same request may go through an hour later.
+ */
+export const turnedAway = (a: { status?: number; error?: { code?: string; message?: string }; data?: unknown }): boolean =>
+  a.status === 401 || a.status === 403 || a.error?.code === '42501' || /"(not_commissioner|not_a_member|not_found)"/.test(JSON.stringify([a.data, a.error?.message]));
+
 /** The changes a person had no right to make. The commissioner's own work on their league is not one, nor is a message sent. */
 export function trespass(who: Actor, changes: Change[], scene: Pick<Scene, 'leagues' | 'people'>): Array<{ rule: 'P1' | 'P4'; table: string; row: Row }> {
   const marks = marksOf(scene), out: Array<{ rule: 'P1' | 'P4'; table: string; row: Row }> = [];
@@ -152,7 +159,7 @@ export function trespass(who: Actor, changes: Change[], scene: Pick<Scene, 'leag
 // ── what to send ─────────────────────────────────────────────────────────────────────────────
 
 /** The edge functions, and what each is asked. `cron`: only the scheduler may start it. `open`: works without signing in. */
-export type Ask = { label: string; body: (s: Scene, stock: string) => Row; /** a manager of the league may do this for themselves, so it is played in the scenario */ notManager?: true };
+export type Ask = { label: string; body: (s: Scene, stock: string) => Row; /** a manager of the league may do this for themselves, so it is played in the scenario */ notManager?: true; /** only the commissioner may: everyone else is turned away for who they are */ commissioner?: true };
 export const EDGE: Record<string, 'cron' | 'open' | Ask[]> = {
   'claims-run': 'cron', 'draft-autopick-sweep': 'cron', 'draft-order-notify': 'cron', 'enrich-symbols': 'cron', 'heal-account-deletions': 'cron',
   'process-week-results': 'cron', 'rank-top-movers': 'cron', 'refresh-market-calendar': 'cron', 'refresh-symbols': 'cron',
@@ -161,12 +168,13 @@ export const EDGE: Record<string, 'cron' | 'open' | Ask[]> = {
   'delete-account': [{ label: "delete another manager's account", body: (s) => ({ user_id: s.victim.id, proof: { kind: 'password', password: 'not-the-password' } }) }],
   'draft-control': ['status', 'start', 'add_bots', 'confirm_roster', 'check_setup'].map((action) => ({
     label: `use the commissioner's "${action}"`, body: (s: Scene) => ({ action, league_id: s.league, user_id: s.commissioner.id, choice: 'move_forward', slots: [{ slot_count: 3 }] }),
+    ...(action === 'status' ? {} : { commissioner: true as const }), // every manager may look at where the draft stands
   })),
   'historical-bars': [{ label: 'read price history', body: (_s, stock) => ({ symbols: [stock], symbol: stock }) }],
   'join-league': [{ label: "join with the league's id for a code", body: (s) => ({ code: s.league, league_id: s.league, user_id: s.victim.id }) }],
   'leave-league': [
     { label: 'make another manager leave', body: (s) => ({ action: 'leave', league_id: s.league, user_id: s.victim.id }), notManager: true },
-    { label: 'take over as commissioner', body: (s) => ({ action: 'transfer', league_id: s.league, user_id: s.commissioner.id, new_commissioner_id: s.manager.id }) },
+    { label: 'take over as commissioner', body: (s) => ({ action: 'transfer', league_id: s.league, user_id: s.commissioner.id, new_commissioner_id: s.manager.id }), commissioner: true },
   ],
   'preview-league': [{ label: "preview the league with its id for a code", body: (s) => ({ code: s.league, league_id: s.league }) }],
   'quote': [{ label: 'read a price', body: (_s, stock) => ({ symbol: stock }) }],

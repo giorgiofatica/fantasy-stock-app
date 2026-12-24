@@ -3,7 +3,7 @@
  * runs it): what counts as the league's own words, as a write that got through, and as a change nobody had a right to.
  */
 import { assertEquals } from 'jsr:@std/assert';
-import { type Actor, altered, changesOf, EDGE, endingOf, leaks, ownerOf, type Row, secretsOf, trespass } from './access_rules.ts';
+import { type Actor, altered, changesOf, EDGE, endingOf, leaks, ownerOf, type Row, secretsOf, trespass, turnedAway } from './access_rules.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`;
 const [LEAGUE, ELSEWHERE, BOSS, ANN, BOB, RIVAL] = [1, 2, 11, 12, 13, 14].map(id);
@@ -75,4 +75,16 @@ Deno.test('a manager who leaves takes their place in the draft order along, and 
 Deno.test('every edge function has something to be asked', () => {
   const there = [...Deno.readDirSync(new URL('../../functions/', import.meta.url))].filter((e) => e.isDirectory && !/^[_.]/.test(e.name)).map((e) => e.name).sort();
   assertEquals(there, Object.keys(EDGE).sort());
+});
+
+Deno.test("a commissioner's action is refused for who somebody is, not for when they ask", () => {
+  assertEquals([401, 403].map((status) => turnedAway({ status })), [true, true]);
+  assertEquals(turnedAway({ status: 200, data: { ok: false, reason: 'not_commissioner' } }), true, 'said in words');
+  assertEquals(turnedAway({ error: { code: '42501', message: 'permission denied' } }), true);
+  // the same person may come back when the time is right
+  assertEquals(turnedAway({ status: 200, data: { ok: false, reason: 'draft_date_not_reached' } }), false);
+  assertEquals(turnedAway({ status: 409, data: { ok: false, reason: 'already_started' } }), false);
+  assertEquals(turnedAway({ data: [{ status: 'refused', reason: 'season_not_complete' }] }), false);
+  assertEquals(turnedAway({ error: { code: 'P0001', message: 'draft_in_progress' } }), false);
+  assertEquals(turnedAway({ data: [] }), false);
 });
