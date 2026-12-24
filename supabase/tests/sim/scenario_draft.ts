@@ -17,7 +17,7 @@ import { SYMBOLS, type World } from './world.ts';
 import { type Fault, marketCap } from './price_world.ts';
 import { SWEEP } from './scheduler.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
-import { choiceAt, deadlineOf, type DraftBook, GRACE_MS, pickerAt, readDraft } from './draft_checks.ts';
+import { choiceAt, deadlineOf, type DraftBook, GRACE_MS, orderOf, pickerAt, readDraft } from './draft_checks.ts';
 
 export const DRAFTERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: `mgr${i}` }));
 const PICK_SECONDS = 30;
@@ -91,7 +91,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     for (let guard = 0; guard < 600; guard++) {
       const b = await readDraft(w, l.id);
       if (b.status !== 'in_progress') { say(`"${l.name}" draft over: ${b.picks.length} picks`); return; }
-      const n = b.picks.length + 1, m = l.seats.find((x) => x.id === pickerAt(b.seats, n))!;
+      const n = b.picks.length + 1, m = l.seats.find((x) => x.id === pickerAt(orderOf(b), n))!;
       if (n > l.seats.length * b.rounds) { await until(clock.now() + 2_000); continue; }
       if (await before?.(n, m, deadlineOf(b, n))) continue;
       if (away.includes(m)) { await until(clock.now() + 2_000); continue; }
@@ -216,7 +216,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     if (met.has('a missed turn with no prices')) {
       // the second time: a price for one stock can't be had for 20 seconds, prices for many at once still can
       // (when somebody else is next, so that a manager who is there meets it too)
-      if (!partial && end > clock.now() && pickerAt((await readDraft(w, unsaved.id)).seats, n + 1) !== m.id) w.prices.faults.push(partial = { kind: 'refuse', from: end - 1_000, to: end + 20_000, match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ });
+      if (!partial && end > clock.now() && pickerAt(orderOf(await readDraft(w, unsaved.id)), n + 1) !== m.id) w.prices.faults.push(partial = { kind: 'refuse', from: end - 1_000, to: end + 20_000, match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ });
       return false;
     }
     // the supplier is down from just before the clock runs out until a minute after

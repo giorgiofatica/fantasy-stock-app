@@ -70,6 +70,19 @@ const isAuto = (p: DraftPick) => p.source.startsWith('auto_');
 const isSkip = (p: DraftPick) => p.symbol.toUpperCase() === 'SKIP';
 
 /** Who picks at pick `n` (from 1): down the order in odd rounds, back up it in even ones. */
+/** The order a started draft was played in: the last one written by the time it started. */
+export const orderOf = (b: DraftBook): string[] => b.orders.filter((x) => x.at <= (b.startedAt ?? -Infinity) && x.order.length).pop()?.order ?? [];
+
+/**
+ * Everyone who had a seat when the draft started. Nobody may be read from the order alone: a manager the app left out
+ * of it would then be missing from both sides. So: the order (some of them may have left since), and every member of
+ * today who joined before the start.
+ */
+export function seatsAt(startedAt: number | null, order: string[], members: Array<{ user: string; joinedAt: number }>): string[] {
+  if (startedAt == null) return members.map((m) => m.user);
+  return [...new Set([...order, ...members.filter((m) => m.joinedAt <= startedAt).map((m) => m.user)])];
+}
+
 export function pickerAt(order: string[], n: number): string {
   const round = Math.floor((n - 1) / order.length), i = (n - 1) % order.length;
   return order[round % 2 ? order.length - 1 - i : i];
@@ -178,10 +191,11 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
   if (b.startedAt == null) return;
 
   // ── D6: the order, and who picked ───────────────────────────────────────────────────────────
-  const order = b.orders.filter((x) => x.at <= b.startedAt! && x.order.length).pop()?.order ?? [];
+  const order = orderOf(b);
   r.examined('D6');
   if (!same([...order].sort(), [...b.seats].sort())) {
     fail('D6', "the draft's order is not each manager once.", `${b.seats.length} managers, once each`, `${order.length} places, ${new Set(order).size} managers`, b.startedAt);
+    for (const u of b.seats.filter((x) => !order.includes(x))) fail('D2', 'a manager has no place in the draft order, so no turn to fill a roster.', 'a turn in every round', 'none', b.startedAt, u);
     return; // no turn can be worked out without an order
   }
   const lockAt = (dateAt(b, b.startedAt) ?? b.startedAt) - HOUR;
@@ -321,7 +335,7 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
   const q = async <T = Record<string, string>>(sql: string, p: unknown[] = [leagueId]) => (await w.sqlOwner.query<T>(sql, p)).rows;
   const l = (await q(`select name, stake_mode, num_rounds, budget_amount, notional_per_slot, pick_seconds, draft_order_mode, draft_status, draft_started_at, allow_undraftable from leagues where id = $1`))[0];
   const order = (await q(`select user_id from league_draft_order where league_id = $1 order by position`)).map((x) => x.user_id);
-  const members = (await q(`select user_id::text user_id from league_members where league_id = $1`)).map((x) => x.user_id);
+  const members = (await q(`select user_id::text user_id, joined_at from league_members where league_id = $1`)).map((x) => ({ user: x.user_id, joinedAt: instant(x.joined_at) }));
   const startedAt = l.draft_started_at ? instant(l.draft_started_at) : null;
   const post = (await q(`select postponed_from, postponed_at from draft_postponements where league_id = $1`))[0];
   const told = post ? (await q(`select user_id::text user_id from league_notifications where league_id = $1 and kind = 'draft_postponed'`)).map((x) => x.user_id) : [];
@@ -336,7 +350,7 @@ export async function readDraft(w: World, leagueId: string): Promise<DraftBook> 
     pickSeconds: num(l.pick_seconds), orderMode: l.draft_order_mode, status: l.draft_status, startedAt,
     dates: (await q(`select at, draft_date from sim_audit_draft_date where league_id = $1 order by id`)).map((x) => ({ at: instant(x.at), date: x.draft_date ? instant(x.draft_date) : null })),
     postponed: post ? { from: instant(post.postponed_from), at: instant(post.postponed_at), told } : null,
-    seats: startedAt == null ? members : order.length ? order : members,
+    seats: seatsAt(startedAt, order, members),
     // rewritten in one go, an order is deleted and written again at one instant: only what it became counts
     orders: audit.map((x) => ({ at: instant(x.at), order: x.line ?? [] })).filter((x, i, all) => all[i + 1]?.at !== x.at),
     saved: w.rpcCalls.filter((c) => c.fn === 'set_draft_order' && c.req.p_league_id === leagueId && (c.res as { ok?: boolean } | undefined)?.ok === true).map((c) => ({ at: c.at, order: c.req.p_user_ids as string[] })),

@@ -4,7 +4,7 @@
  */
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
-import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt } from './draft_checks.ts';
+import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
 import { instant } from './price_world.ts';
 
 const H = 3_600_000, S = 1_000;
@@ -146,7 +146,7 @@ Deno.test('D6: a pick on somebody else\'s turn, a pick left out, and an order th
   assertEquals(found(draft(undefined, {}, (_, i) => (i === 4 ? { user: 'u1' } : i === 7 ? { user: 'u4' } : {}))),
     ['D6: pick 5 was made for a manager whose turn it was not.', 'D6: pick 8 was made for a manager whose turn it was not.']);
   assertEquals(found(pick(8, { n: 9 }))[0], 'D6: pick 8 is missing or was made twice.');
-  assertEquals(found(draft(undefined, { orders: [{ at: AT - H, order: ['u1', 'u2', 'u3', 'u3'] }] })), ["D6: the draft's order is not each manager once."]);
+  assertEquals(found(draft(undefined, { orders: [{ at: AT - H, order: ['u1', 'u2', 'u3', 'u3'] }] })), ["D6: the draft's order is not each manager once.", 'D2: a manager has no place in the draft order, so no turn to fill a roster.']);
 });
 Deno.test('D6: the order locks an hour before, and a random one does not exist sooner', () => {
   const other = ['u4', 'u1', 'u2', 'u3'];
@@ -225,4 +225,13 @@ Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it 
   assertEquals(run(4 * S + 100), [['D8: 4.1 s'], 1, 0]);
   assertEquals(run(80 * S, 60 * S), [[], 1, 0]);
   assertEquals(run(80 * S + 100, 60 * S), [['D8: 20.1 s'], 1, 0]);
+});
+Deno.test('D6: a manager the app left out of the order is seen, and one who left the league later is not missed', () => {
+  const at = (users: string[], joinedAt = AT - H) => users.map((user) => ({ user, joinedAt }));
+  const three = SEATS.slice(0, 3);
+  assertEquals(seatsAt(AT, three, at(SEATS)), SEATS); // left out: they joined before the start
+  assertEquals(seatsAt(AT, SEATS, at(three)), SEATS); // left later: the order still has them
+  assertEquals(seatsAt(AT, SEATS, [...at(three), ...at(['u9'], AT + H)]), SEATS); // took over a team later: no seat in the draft
+  assertEquals(seatsAt(null, [], at(three)), three);
+  assertEquals(found(draft([], { orders: [{ at: AT - H, order: three }] })), ["D6: the draft's order is not each manager once.", 'D2: a manager has no place in the draft order, so no turn to fill a roster.']);
 });
