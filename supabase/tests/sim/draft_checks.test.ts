@@ -6,6 +6,8 @@ import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
 import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
 import { type Fault, instant, PriceWorld } from './price_world.ts';
+import { fetchFillPrice } from '../../functions/_shared/alpaca-price.ts';
+import { secondPrice } from '../../functions/validate-and-record-pick/second-price.ts';
 
 const H = 3_600_000, S = 1_000;
 const AT = Date.parse('2027-01-03T15:00:00Z');
@@ -221,6 +223,18 @@ Deno.test('D7: the right stock in a slot that leaves another one nobody can fill
   assertEquals(third('tech'), []);
   assertEquals(third('any'), ['D7: the auto-pick of S4 (pick 3) went into a slot that leaves some slot of the league no stock can fill.']);
 });
+Deno.test('D7: one slot with room for two is judged as two slots of the same kind', () => {
+  const slot = (id: string, count: number) => ({ id, count, min: null, max: null, category: 'tech' });
+  const at = (slots: DraftBook['slots'], n: number) => {
+    // u1 has filled one place by pick 8, the other three both of theirs
+    const b = draft(STOCKS.slice(0, n - 1), { stake: 'price_tiers', slots, stocks: sized(['S10', 'S2']) }, (_, i) => ({ slot: slots.length === 1 || i < 4 ? 'tech' : 'tech2' }));
+    const c = choiceAt(b, tape, SEATS, n, AT + 90 * S);
+    return [c.legal, c.take, c.legal.map((s) => slots.some((x) => c.mayGoIn(s, x.id)))];
+  };
+  assertEquals(at([slot('tech', 2)], 1), [['S2', 'S4', 'S6', 'S8', 'S10'], ['S10'], Array(5).fill(true)]);
+  assertEquals(at([slot('tech', 2)], 8), [['S8', 'S10'], ['S10'], [true, true]]);
+  for (const n of [1, 8]) assertEquals(at([slot('tech', 2)], n), at([slot('tech', 1), slot('tech2', 1)], n));
+});
 
 // ── D8 ─────────────────────────────────────────────────────────────────────────────────────────
 Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it waited for', () => {
@@ -234,6 +248,17 @@ Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it 
   assertEquals(run(4 * S + 100), [['D8: 4.1 s'], 1, 0]);
   assertEquals(run(80 * S, 60 * S), [[], 1, 0]);
   assertEquals(run(80 * S + 100, 60 * S), [['D8: 20.1 s'], 1, 0]);
+});
+Deno.test('D8: the answer "no trade" is not an outage, so it excuses no late auto-pick', () => {
+  const end = AT + 100 * S;
+  const late = (kind: Fault['kind'], match?: RegExp) => {
+    const p = new PriceWorld(1, () => end), r = new Rubric();
+    p.faults.push({ kind, match, symbols: kind === 'unpriced' ? ['S9'] : undefined, from: end - S, to: end + 10 * S });
+    checkDraft(r, pick(8, { source: 'auto_best', at: end + 12 * S }), { ...tape, downUntil: (a, b) => p.downUntil(a, b) }, { now: NOW });
+    return r.violations.map((v) => `${v.rule}: ${v.found}`);
+  };
+  assertEquals([late('refuse'), late('timeout')], [[], []]); // 2 seconds after prices came back
+  assertEquals([late('no_trade', /trades\/latest$/), late('no_trade'), late('unpriced')], [['D8: 12.0 s'], ['D8: 12.0 s'], ['D8: 12.0 s']]);
 });
 Deno.test('D6: a manager the app left out of the order is seen, and one who left the league later is not missed', () => {
   const at = (users: string[], joinedAt = AT - H) => users.map((user) => ({ user, joinedAt }));
@@ -272,7 +297,36 @@ Deno.test('D9: a stock can be priced while any one way to its price still answer
   assertEquals(world({ match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ }), true); // one stock at a time fails
   assertEquals(world({ match: /\/stocks\/snapshots/ }), true); // only the request for many fails
   assertEquals([world({ symbols: ['SAA'] }), world({ symbols: ['SAB'] })], [false, true]);
-  assertEquals([world({ kind: 'unpriced', symbols: ['SAA'] }), world({ kind: 'no_trade' })], [false, false]);
+  assertEquals(world({ kind: 'unpriced', symbols: ['SAA'] }), false);
   now = AT + 10 * S;
   assertEquals(world({}), true); // it is over
+});
+Deno.test("D9: canPrice says what the app's own price code finds, whichever requests fail", async () => {
+  const one = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/, latest = /\/latest$/, daily = /\/bars$/, many = /\/stocks\/snapshots/;
+  const cases: Array<[string, boolean, Array<Partial<Fault>>]> = [
+    ['nothing fails', true, []],
+    ['everything fails', false, [{}]],
+    ['only the latest trade says "no trade"', true, [{ kind: 'no_trade', match: /trades\/latest$/ }]],
+    ['every latest request says "no trade": the daily close is left', true, [{ kind: 'no_trade' }]],
+    ['every latest request fails: the daily close is left', true, [{ match: latest }]],
+    ['one stock at a time fails: the request for many is left', true, [{ match: one }]],
+    ['"no trade", the daily close times out: the request for many is left', true, [{ kind: 'timeout', match: daily }, { kind: 'no_trade', match: latest }]],
+    ['"no trade", and the daily close and the request for many fail', false, [{ match: daily }, { match: many }, { kind: 'no_trade', match: latest }]],
+    ['the stock has no price at all', false, [{ kind: 'unpriced', symbols: ['SAA'] }]],
+  ];
+  const original = globalThis.fetch, said = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, expected, faults] of cases) {
+      const p = new PriceWorld(1, () => AT);
+      p.faults.push(...faults.map((f) => ({ kind: 'refuse' as const, from: AT, to: AT + 10 * S, ...f })));
+      globalThis.fetch = ((u: string | URL) => Promise.resolve().then(() => p.alpaca(new URL(String(u))))) as typeof fetch;
+      const fill = await fetchFillPrice('SAA', 'k', 's', new Date(AT));
+      const app = fill.price ?? await secondPrice('SAA', fill, 'k', 's');
+      assertEquals([name, app != null, p.canPrice('SAA', AT)], [name, expected, expected]);
+    }
+  } finally {
+    globalThis.fetch = original;
+    console.error = said;
+  }
 });

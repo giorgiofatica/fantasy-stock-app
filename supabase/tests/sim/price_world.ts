@@ -56,6 +56,9 @@ function hash(...parts: (string | number)[]): number {
 export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'unpriced';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
+/** Did the supplier fail the request, rather than answer it? */
+const failed = (f?: Fault) => f?.kind === 'refuse' || f?.kind === 'timeout';
+
 /** A company's size, from the seed and not from its price: $1 billion to $1 trillion, and a few nobody has a figure for. */
 export function marketCap(seed: number, sym: string): number | null {
   const h = hash(seed, sym, 'cap');
@@ -159,9 +162,12 @@ export class PriceWorld {
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
     throw new Error('price world: no session within 10 days');
   }
-  /** When the supplier's own last failure (not one stock without a price) from `from` to `to` ended; null if it had none. */
+  /**
+   * When the supplier's own last failure from `from` to `to` ended; null if it had none. A stock without a price is no
+   * failure, and neither is the answer "no trade": the app goes on to its next request at once.
+   */
   downUntil(from: number, to: number): number | null {
-    const ends = this.faults.filter((f) => f.kind !== 'unpriced' && f.from <= to && f.to > from).map((f) => Math.min(f.to, to));
+    const ends = this.faults.filter((f) => failed(f) && f.from <= to && f.to > from).map((f) => Math.min(f.to, to));
     return ends.length ? Math.max(...ends) : null;
   }
   /** Does the stock have a price at `ms`? */
@@ -176,13 +182,19 @@ export class PriceWorld {
   }
 
   /**
-   * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? A stock whose own
-   * requests are answered with "no trade" has no price, as one that never traded.
+   * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? It asks for the one
+   * stock four ways (trade, bar, quote, daily close) and any one of them is enough. Only when the supplier FAILED one
+   * of those, rather than answer that there is no trade, does it ask the request for many stocks as well.
+   * draft_checks.test.ts holds this to the app's own price code.
    */
   canPrice(sym: string, ms: number): boolean {
     if (!this.hasPrice(sym, ms)) return false;
-    const faults = [`${sym}/trades/latest`, `${sym}/quotes/latest`, `${sym}/bars/latest`, `snapshots?symbols=${sym}`].map((r) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms));
-    return !faults.some((f) => f?.kind === 'no_trade') && faults.some((f) => !f);
+    const fault = (r: string) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms);
+    // "no trade" is an answer of the `latest` requests only (see `alpaca`): the others still have the price
+    const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
+    const daily = fault(`${sym}/bars`);
+    if (latest.some((f) => !f) || !failed(daily)) return true;
+    return !failed(fault(`snapshots?symbols=${sym}`));
   }
 
   // ── the supplier ────────────────────────────────────────────────────────
