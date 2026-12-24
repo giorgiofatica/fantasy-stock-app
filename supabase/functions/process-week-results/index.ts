@@ -1234,6 +1234,7 @@ Deno.serve(async (req) => {
             // retried by healMissedAdvances on the next run.
             console.error(`Playoff advance failed for matchup ${matchup.id}: ${advanced.reason}`);
             skipped.push({ league_id: leagueId, week_number: weekNumber, matchup_id: matchup.id, reason: advanced.reason });
+            transitionsRefused++; // a season step, not a matchup the guards refused
           }
         }
 

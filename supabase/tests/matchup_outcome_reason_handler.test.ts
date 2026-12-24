@@ -54,6 +54,8 @@ type Holding = { start: number; end: number } | null;
 interface Scenario {
   team2: string | null;
   isPlayoff?: boolean;
+  /** A round 1 game of the 4-team bracket, so its winner has to move on (this fake has no final to move to). */
+  semifinal?: boolean;
   seeds?: [number | null, number | null];
   a: Holding;
   b: Holding;
@@ -105,8 +107,8 @@ function matchupRow(s: Scenario): Json {
     is_playoff: s.isPlayoff === true,
     // A playoff row is the final of a 4-team bracket (round 2 of 2), so the
     // handler's advance is a no-op and only the result write touches matchups.
-    playoff_round: s.isPlayoff ? 'finals' : null,
-    playoff_round_number: s.isPlayoff ? 2 : null,
+    playoff_round: s.isPlayoff ? (s.semifinal ? 'semifinals' : 'finals') : null,
+    playoff_round_number: s.isPlayoff ? (s.semifinal ? 1 : 2) : null,
     bracket_position: s.isPlayoff ? 0 : null,
     leagues: { id: LEAGUE, league_type: 'matchup', current_week: 99, num_weeks: 8, playoff_teams: 4 },
   };
@@ -366,6 +368,17 @@ Deno.test('both_empty_playoff_seed_tiebreak, a MISSING seed: stored as playoff_s
     outcome_reason: 'playoff_seed_unresolved', winner_user_id: A, is_tie: false,
     team1_gain: 0, team2_gain: 0, team1_percent_gain: null, team2_percent_gain: null,
   }));
+
+Deno.test('a playoff game scored whose winner could not move on: a refused season step, not a refused matchup (J2)', async () => {
+  const { patches, status, body, statusWrites } = await score({ team2: B, isPlayoff: true, semifinal: true, seeds: [1, 4], a: UP_10, b: UP_HALF });
+  assertEquals(patches.filter((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`).length, 1, 'the game itself is scored');
+  assertEquals([status, body.processed], [200, 1], JSON.stringify(body));
+  assertEquals(body.skipped.map((x: Json) => x.reason), ['playoff_target_missing: round 2 position 0']);
+  const last = statusWrites[statusWrites.length - 1];
+  assertEquals(last.status, 'failed');
+  const said = String(last.error_message);
+  assert(said.startsWith('processed 1 matchups; 0 refused by eligibility guards') && said.includes('1 season transitions refused'), said);
+});
 
 Deno.test('playoff_no_opponent is not reachable here: a half-filled playoff row is never scored', async () => {
   const { patches, body } = await score({ team2: null, isPlayoff: true, seeds: [1, null], a: UP_10, b: null });
