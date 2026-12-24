@@ -1257,7 +1257,9 @@ Deno.serve(async (req) => {
       // advance below can seed the playoffs or finish the season from them. A
       // failure is reported here and repaired by healStandings on the next run.
       // A completed season keeps its table: no heal, and no step reads it again.
-      if (leagueMatchups[0]?.leagues?.season_status !== 'completed') {
+      // deno-lint-ignore no-explicit-any
+      const batchLeague = (leagueMatchups[0] as any)?.leagues; // batch rows are untyped supabase rows
+      if (batchLeague?.season_status !== 'completed') {
         const synced = await syncLeagueStandings(supabase, leagueId);
         standings.set(leagueId, synced);
         if (!synced.ok) {
@@ -1272,8 +1274,8 @@ Deno.serve(async (req) => {
       // the same cardinality as the previous per-league loop over unique weeks.
       // Multi-week catch-up still works because batches are sorted week-ascending
       // and current_week is re-read from the DB here on every batch.
-      const numWeeks = leagueMatchups[0]?.leagues?.num_weeks || 0;
-      const playoffTeams: number | null = leagueMatchups[0]?.leagues?.playoff_teams ?? null;
+      const numWeeks = batchLeague?.num_weeks || 0;
+      const playoffTeams: number | null = batchLeague?.playoff_teams ?? null;
 
       // Advance / transition / complete (week-advance.ts). Every read and write
       // there checks its { error } (CLAUDE.md "Success signals" #5) and "scored"
