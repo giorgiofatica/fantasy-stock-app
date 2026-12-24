@@ -2,43 +2,31 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "261b2995ca1e5e596a2e1c8f691b666da5ab051a",
-    "commitShort": "261b2995",
+    "commit": "212898c6f8afea9be7ef3dc9cca52ffc680475b3",
+    "commitShort": "212898c6",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/auto-pick-after-outage",
+    "branch": "fix/own-pick-price-same-source",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/_shared/alpaca-price.ts"
+        "path": "supabase/functions/validate-and-record-pick/index.ts"
       },
       {
-        "code": "M",
-        "path": "supabase/functions/_shared/auto-pick.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/auto-pick.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.ts"
+        "code": "??",
+        "path": "supabase/functions/validate-and-record-pick/second-price.ts"
       }
     ],
-    "timestamp": "2026-12-24T00:36:50Z",
-    "sourceHash": "sha256:ebf7c3b958b23dd047ed5277ed79674dec7b6bf0f56d20b4199ee5cf0949cc81",
+    "timestamp": "2026-12-24T04:38:49Z",
+    "sourceHash": "sha256:1e48510efc171b4c634d6da2e6295807656fc628a78cfad5fa1d6e17c8adc494",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 53.5,
-    "ageDays": 2.2,
+    "ageHours": 57.6,
+    "ageDays": 2.4,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -1748,7 +1736,9 @@
         "verifyJwtSource": "supabase/config.toml:235",
         "authGuard": null,
         "userGuard": "in-code getUser (a real signed-in user)",
-        "localModules": [],
+        "localModules": [
+          "second-price.ts"
+        ],
         "tests": [],
         "envVars": [
           "ALPACA_API_KEY",
@@ -1757,7 +1747,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 423
+        "lines": 437
       },
       "db": null,
       "declared": null,
@@ -1770,7 +1760,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/validate-and-record-pick/index.ts",
-        "line": 140
+        "line": 141
       }
     },
     {
@@ -2739,6 +2729,25 @@
       "kind": "edge-module",
       "source": {
         "path": "supabase/functions/symbols-search/prices.ts",
+        "line": 1
+      }
+    },
+    {
+      "layer": "module",
+      "facts": {
+        "hasTests": false
+      },
+      "db": null,
+      "declared": null,
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "mod.validate-and-record-pick/second-price",
+      "label": "second-price.ts",
+      "sublabel": "validate-and-record-pick",
+      "kind": "edge-module",
+      "source": {
+        "path": "supabase/functions/validate-and-record-pick/second-price.ts",
         "line": 1
       }
     },
@@ -21790,14 +21799,26 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.fn.validate-and-record-pick->mod.validate-and-record-pick/second-price",
+      "from": "fn.validate-and-record-pick",
+      "to": "mod.validate-and-record-pick/second-price",
+      "protocol": "esm-import",
+      "payload": "import from './second-price.ts'",
+      "callSites": [
+        "supabase/functions/validate-and-record-pick/index.ts"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.fn.validate-and-record-pick->pg.check_and_bump_rate_limit",
       "from": "fn.validate-and-record-pick",
       "to": "pg.check_and_bump_rate_limit",
       "protocol": "postgrest-rpc",
       "payload": "rpc('check_and_bump_rate_limit')",
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:128",
-        "supabase/functions/validate-and-record-pick/index.ts:131"
+        "supabase/functions/validate-and-record-pick/index.ts:129",
+        "supabase/functions/validate-and-record-pick/index.ts:132"
       ]
     },
     {
@@ -21825,7 +21846,7 @@
         "user_id, hidden_at, deleted_at"
       ],
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:216"
+        "supabase/functions/validate-and-record-pick/index.ts:217"
       ]
     },
     {
@@ -21840,7 +21861,7 @@
         "is_draftable, last_price"
       ],
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:365"
+        "supabase/functions/validate-and-record-pick/index.ts:379"
       ]
     },
     {
@@ -34940,7 +34961,7 @@
           "edge": "e.fn.validate-and-record-pick->tbl.drafts#insert",
           "detail": "Legality (turn, uniqueness, draftable universe, slot category/price bracket, stake budget) decided by the shared pure module; a 23505 on pick_number is a lost race and the client refetches.",
           "files": [
-            "supabase/functions/validate-and-record-pick/index.ts:345"
+            "supabase/functions/validate-and-record-pick/index.ts:347"
           ]
         },
         {
@@ -36869,8 +36890,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 466,
-    "edges": 1086,
+    "nodes": 467,
+    "edges": 1087,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -36902,7 +36923,7 @@
       "symbol-name[]",
       "symbols-search[prices.ts]",
       "ticker-quotes[]",
-      "validate-and-record-pick[]"
+      "validate-and-record-pick[second-price.ts]"
     ],
     "invokes": [
       "apps/mobile/app/join-league.tsx:110 -> join-league",
@@ -37090,8 +37111,8 @@
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:114 -> schedule_snapshot_retry",
       "supabase/functions/snapshot-week-start/index.ts:157 -> schedule_snapshot_retry",
-      "supabase/functions/validate-and-record-pick/index.ts:128 -> check_and_bump_rate_limit",
-      "supabase/functions/validate-and-record-pick/index.ts:131 -> check_and_bump_rate_limit"
+      "supabase/functions/validate-and-record-pick/index.ts:129 -> check_and_bump_rate_limit",
+      "supabase/functions/validate-and-record-pick/index.ts:132 -> check_and_bump_rate_limit"
     ],
     "tableOps": [
       "apps/mobile/app/(tabs)/matchup.tsx:126 -> categories.select (via useRosterData)",
@@ -37374,8 +37395,8 @@
       "supabase/functions/symbols-search/index.ts:180 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:191 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:202 -> symbols.select",
-      "supabase/functions/validate-and-record-pick/index.ts:216 -> league_members.select",
-      "supabase/functions/validate-and-record-pick/index.ts:365 -> symbols.select",
+      "supabase/functions/validate-and-record-pick/index.ts:217 -> league_members.select",
+      "supabase/functions/validate-and-record-pick/index.ts:379 -> symbols.select",
       "supabase/functions/validate-and-record-pick/index.ts:6 -> drafts.insert"
     ],
     "wrappers": [
