@@ -84,11 +84,11 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     facts.breaks.push({ what, fn, from, to, hits: () => w.prices.broken.filter((b) => b.at >= from && b.at < to && (!symbols || b.symbols.some((s) => symbols.includes(s)))).length });
   };
   /** Break one kind of database request the server itself makes. */
-  const database = (what: string, fn: string, from: number, to: number, method: string | RegExp, match: RegExp) => {
+  const database = (what: string, fn: string, from: number, to: number, ...ways: Array<[method: string | RegExp, match: RegExp]>) => {
     if (!broken) return;
-    const f = { from, to, method, match, hits: 0 };
-    w.dbFaults.push(f);
-    facts.breaks.push({ what, fn, from, to, hits: () => f.hits });
+    const fs = ways.map(([method, match]) => ({ from, to, method, match, hits: 0 }));
+    w.dbFaults.push(...fs);
+    facts.breaks.push({ what, fn, from, to, hits: () => fs.reduce((n, f) => n + f.hits, 0) });
   };
 
   for (week = 1; week <= WEEKS; week++) {
@@ -97,28 +97,30 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     await w.scheduler.runUntil(monday - 2 * H); // Sunday evening
     say(`── week ${week} ──`);
     const who = FAULT_MANAGERS[(w.opts.seed + week) % 4], mine = await held(who.id);
-    if (week === 1) database('reading the standings', 'process-week-results', friday, friday + H / 2, 'GET', /\/league_standings\?/);
+    if (week === 1) database('reading the standings', 'process-week-results', friday, friday + H / 2, ['GET', /\/v1\/league_standings\?/],
+      // the table itself, or the totals worked out from the scored games. The same function with the league alone seeds the playoffs: not this break's.
+      ['POST', /\/rpc\/league_standings_ranked .*"p_through_week":/]);
     if (week === 1) prices(`${mine[0]}'s prices on Monday`, 'snapshot-week-start', monday + 14 * H, monday + 23 * H, [mine[0]]);
     if (week === 2) prices('every price on Friday evening', 'snapshot-week-end', friday, friday + 1.5 * H);
     if (week === 2) { // with no prices on Friday, this week's games are scored early on Saturday
       const one = (await rows<{ u: string }>(`select team1_user_id::text u from matchups where league_id = $1 and week_number = 2 order by team1_user_id`, [league.id]))[w.opts.seed % 2].u;
-      database("saving a manager's standings", 'process-week-results', saturday, saturday + H, WRITE, new RegExp(`/v1/league_standings[? ].*${one}`));
+      database("saving a manager's standings", 'process-week-results', saturday, saturday + H, [WRITE, new RegExp(`/v1/league_standings[? ].*${one}`)]);
     }
     if (week === 3) {
       const games = await rows<{ id: string }>(`select id::text id from matchups where league_id = $1 and week_number = 3 order by team1_user_id`, [league.id]);
-      database('saving one of the two games', 'process-week-results', friday, friday + H / 2, 'PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`));
+      database('saving one of the two games', 'process-week-results', friday, friday + H / 2, ['PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`)]);
     }
-    if (week === 4) database('saving everybody\'s standings', 'process-week-results', friday, friday + H / 2, WRITE, /\/v1\/league_standings[? ]/);
-    if (week === 4) database('starting the playoffs', 'process-week-results', friday + H / 2, friday + 2 * H, 'POST', /\/rpc\/start_league_playoffs/);
-    if (week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, 'PATCH', /\/matchups\?.*playoff_round_number=eq\.2/);
+    if (week === 4) database('saving everybody\'s standings', 'process-week-results', friday, friday + H / 2, [WRITE, /\/v1\/league_standings[? ]/]);
+    if (week === 4) database('starting the playoffs', 'process-week-results', friday + H / 2, friday + 2 * H, ['POST', /\/rpc\/start_league_playoffs/]);
+    if (week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, ['PATCH', /\/matchups\?.*playoff_round_number=eq\.2/]);
     if (week === 6) {
-      database('completing the season', 'process-week-results', friday, saturday + 20 * 60_000, 'POST', /\/rpc\/complete_league_season/);
-      database('reading the final to complete the season', 'process-week-results', saturday + 20 * 60_000, saturday + 2 * H, 'GET', /\/matchups\?.*select=id,playoff_round_number/);
+      database('completing the season', 'process-week-results', friday, saturday + 20 * 60_000, ['POST', /\/rpc\/complete_league_season/]);
+      database('reading the final to complete the season', 'process-week-results', saturday + 20 * 60_000, saturday + 2 * H, ['GET', /\/matchups\?.*select=id,playoff_round_number/]);
     }
 
     await w.scheduler.runUntil(monday + 2 * D + 16 * H); // Wednesday 11 AM ET, long after Monday's break
     if (week === 2) {
-      database('finishing an account deletion', 'heal-account-deletions', clock.now(), clock.now() + 2 * H, 'POST', /\/rpc\/(scrub_deleted_manager|heal_account_deletions)( |$)/);
+      database('finishing an account deletion', 'heal-account-deletions', clock.now(), clock.now() + 2 * H, ['POST', /\/rpc\/(scrub_deleted_manager|heal_account_deletions)( |$)/]);
       await act('delete account', `${LEAVER.name} deletes their account`, broken ? 'refused' : 'ok', call(LEAVER.id, 'delete-account', { proof: { kind: 'password', password: SIM_PASSWORD } }));
     }
     if (week <= 3) {
@@ -128,7 +130,7 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
       await act('swap', `${trader.name} swaps ${sell} for ${free}`, 'ok', call(trader.id, 'record-trade', { league_id: league.id, action: 'swap', symbol: free, sell_symbol: sell }));
       if (week === 3) { // the stock just sold waits for claims until tomorrow's open
         const open = monday + 3 * D + 14.5 * H;
-        database('saving a claim', 'claims-run', open, open + H / 3, 'POST', /\/rpc\/commit_claims_run/);
+        database('saving a claim', 'claims-run', open, open + H / 3, ['POST', /\/rpc\/commit_claims_run/]);
         const wants = FAULT_MANAGERS[(w.opts.seed + week + 2) % 4], drop = (await held(wants.id))[0];
         await w.scheduler.runUntil(monday + 2 * D + 22 * H); // the evening: a claim is only taken while the market is closed
         await act('claim', `${wants.name} claims ${sell}, dropping ${drop}`, 'ok', () => w.as(wants.id).rpc('place_claim', { p_league_id: league.id, p_symbol: sell, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
