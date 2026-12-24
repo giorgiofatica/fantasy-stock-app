@@ -16,6 +16,8 @@ import { playTrading } from './scenario_trading.ts';
 import { playClaims } from './scenario_claims.ts';
 import { playScoring } from './scenario_scoring.ts';
 import { playDrafts } from './scenario_draft.ts';
+import { playAccess } from './scenario_access.ts';
+import { Doors } from './access_checks.ts';
 import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
@@ -23,17 +25,18 @@ import { type Blind, checkBlind, checkClaims, claimCalls, type ClaimBook, readCl
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
 
-export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring' | 'draft';
-const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start' };
+export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring' | 'draft' | 'access';
+const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league' };
 export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[]; /** drafts as they stood at a moment that later passes (a postponement that is put right) */ drafts?: Array<{ book: DraftBook; now: number }> }
 export interface Kept { w: World; facts: { leagueId: string; week: number; weeks: number[]; steps: string[] } }
 
-async function play(w: World, scenario: Scenario): Promise<Played> {
+async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Played> {
   if (scenario === 'season') return await playSeason(w);
   if (scenario === 'trading') return await playTrading(w);
   if (scenario === 'claims') return await playClaims(w);
   if (scenario === 'scoring') return await playScoring(w);
   if (scenario === 'draft') return await playDrafts(w);
+  if (scenario === 'access') return await playAccess(w, new Doors(w, rubric));
   const f = await playOneLeague(w);
   return { leagueId: f.leagueId, weeks: [f.week], steps: f.steps, surprises: [], actions: new Map() };
 }
@@ -42,7 +45,7 @@ async function play(w: World, scenario: Scenario): Promise<Played> {
 export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => void | Promise<void>, scenario: Scenario = 'week'): Promise<SeasonResult> {
   if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
-  const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' ? SEASON_JOBS : WEEK_JOBS });
+  const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : WEEK_JOBS });
   const rubric = new Rubric(), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
   // every league there is, one that never started included
@@ -71,7 +74,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   });
   let facts: Played | undefined;
   try {
-    facts = await play(w, scenario);
+    facts = await play(w, scenario, rubric);
     for (const s of facts.surprises) rubric.fail({ rule: 'ACT', what: s.what, expected: s.expected, found: s.found, at: s.at, week: s.week });
     for (const [, v] of facts.actions) rubric.examined('ACT', v.ok + v.refused);
     // J5 also for the calls the managers' own clients made

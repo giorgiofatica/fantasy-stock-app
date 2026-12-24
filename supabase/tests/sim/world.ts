@@ -37,7 +37,7 @@ async function baseDb(): Promise<File | Blob> {
         insert into net.sim_outbox (url, headers, body) values (url, headers, body) returning id into v; return v; end $$;
     -- pg_cron's own column (the owner of the job), which the shared stand-in table lacks; purge_cron_run_details reads it
     alter table cron.job add column username text not null default current_user;
-    insert into vault.secrets (name, secret) values ('cron_apikey', '${CRON_KEY}');
+    insert into vault.secrets (name, secret) values ('cron_apikey', '${CRON_KEY}'), ('invite_preview_ip_salt', 'sim-salt-not-a-secret');
     -- OBSERVATION ONLY (this throwaway database, never a migration): every change to a matchup's score.
     create table public.sim_audit_matchup (id bigserial primary key, matchup_id uuid, at timestamptz default now(),
       old_gain1 numeric, new_gain1 numeric, old_winner text, new_winner text);
