@@ -1906,7 +1906,17 @@ building anything, and don't reopen a rule without him.
       is present lose their turn to the clock and be auto-picked.
     - Raised by the Orchestrator from PR #784: when the supplier refuses one-stock price
       requests and still answers the many-stock one, the auto-pick is priced and the
-      manager's own pick is refused. Seen in the simulator only. Not built.
+      manager's own pick is refused. Seen in the simulator only.
+    - As built (2026-12-23, `fix/own-pick-price-same-source`; the Orchestrator's account):
+      when the one-stock requests fail, the manager's pick asks once for the many-stock
+      price. It uses a latest trade or a minute bar only, never a daily bar or a previous
+      close. A stock the supplier refuses, or answers for with no price, is still refused
+      as having no price, as for the auto-pick.
+    - **The clock is read again before that price is used** (the Planner's reading, the
+      same day). The failing requests can take up to 25 seconds, and a pick is never
+      written after the manager's clock has run out: after the clock, only the auto-pick
+      fills the turn ("No late picks"). So in this case a manager who tapped in time can
+      still be refused as late. Accepted, as a rare case inside a rare one.
 - **The auto-pick always stays within the league's rules** (2026-10-13). Giorgio: "auto
   draft needs to work. if a user wants to auto draft it has to work and pick a stock
   within the paramters". And: "if a player runs out of time, then it auto picks for them.
