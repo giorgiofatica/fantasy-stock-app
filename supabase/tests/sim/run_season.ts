@@ -143,7 +143,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   const res: SeasonResult = {
     seed, scenario: PLAYS[scenario], hours: "today's", flags: scenario === 'week' ? '' : ` --scenario ${scenario}`,
     violations: rubric.violations, counts: Object.fromEntries(rubric.counts), steps: facts?.steps ?? [], text: w.log.lines, jsonl: w.log.jsonl,
-    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, notJudged: notJudged(w.scheduler.runs), w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
+    load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, notJudged: notJudged(w.scheduler.runs), judged: [...jobs.judged].sort(), leftUndone: jobs.seen.length, w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
     fired: countBy(w.scheduler.runs.map((r) => r.job)), actions: Object.fromEntries(facts?.actions ?? []),
   };
   if (keep && facts) await keep({ w, facts: { ...facts, week: facts.weeks[0] ?? 1 } });

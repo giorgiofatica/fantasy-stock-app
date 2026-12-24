@@ -30,3 +30,12 @@ Deno.test('a job one season fires and another leaves out is not listed as never 
     '- Scheduled jobs fired in part of this run only (some seasons leave them out, or stop them once the draft is over): claims_run.',
   ]);
 });
+Deno.test('a job one season judged is not listed as not judged, and a J2 that saw nothing undone says so', () => {
+  const s = (over: Partial<SeasonResult>) => ({
+    ...season(WEEK), counts: { J2: 5 }, notFired: [], fired: {}, skipped: {}, notes: [], w4Gaps: [], w4CentGaps: [], load: { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 }, ...over,
+  } as unknown as SeasonResult);
+  const said = (...all: SeasonResult[]) => reportMd(run('verify', all)).split('\n').filter((l) => l.includes('J2 '));
+  const quiet = s({ notJudged: { heal: 'SQL', sweep: 'by effect' }, judged: ['score'], leftUndone: 0 });
+  assertEquals(said(quiet).slice(-2), ['- Jobs J1 and J2 did not judge: heal (SQL); sweep (by effect).', '- None of the job runs J2 judged left work undone, so it was not put to the test.']);
+  assertEquals(said(quiet, s({ notJudged: { sweep: 'by effect' }, judged: ['heal', 'score'], leftUndone: 3 })).slice(-2), ['- Jobs J1 and J2 did not judge: sweep (by effect).', '- 3 of the job runs J2 judged left work undone.']);
+});

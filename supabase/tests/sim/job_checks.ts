@@ -157,7 +157,7 @@ export function notJudged(runs: JobRun[], keeps = keepsStatus): Record<string, s
   const out: Record<string, string> = {};
   for (const job of [...new Set(runs.filter((r) => r.kind !== 'skipped').map((r) => r.job))].sort()) {
     const fn = runs.find((r) => r.job === job && r.fn && r.kind !== 'skipped')?.fn;
-    if (!fn) out[job] = 'SQL only, keeps no status row: J6 says whether it failed';
+    if (!fn) out[job] = 'its SQL called no function, so there is no status row: J6 says whether it failed';
     else if (!keeps(fn)) out[job] = `keeps no status row; ${BY_EFFECT[fn] ?? 'NOT JUDGED BY ANY RULE'}`;
     else if (!JUDGED[fn] && fn !== DELETIONS) out[job] = 'J1 only: what it leaves undone is not worked out yet';
   }
@@ -172,6 +172,8 @@ const AFTER: Record<string, string[]> = { 'snapshot-week-end': ['snapshot-week-s
 export class JobTape {
   /** Every run that left work undone, so a scenario can tell that its fault did something. */
   seen: Array<{ fn: string; at: number }> = [];
+  /** The jobs judged, by their own names. */
+  judged = new Set<string>();
   /** Work seen undone, and how often its job has fired since nothing stood in its way. */
   private undone = new Map<string, { fn: string; league?: string; item: string; since: number; fired: number; told: boolean }>();
   private booked = new Map<string, Booked>();
@@ -181,6 +183,7 @@ export class JobTape {
   async after(run: JobRun) {
     const { w, r } = this, fn = run.kind === 'handler' ? run.fn : undefined;
     if (!fn || !(JUDGED[fn] || fn === DELETIONS)) return;
+    this.judged.add(run.job);
     this.settle(fn, run.at);
     const day = new Date(run.at).toISOString().split('T')[0];
     const row = (await w.sqlOwner.query<{ status: string; error_message: string | null }>(`select status, error_message from cron_job_status where job_name = $1 and run_date = $2`, [fn, day])).rows[0];

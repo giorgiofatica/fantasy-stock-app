@@ -26,7 +26,9 @@ spare, price ranges and a category with two managers away (one left a queue), an
 turn of a manager with a queue waits, three managers (postponed, then put right and started at a new time), and a price range no stock
 is in (postponed, never started). `access` (also nightly): one league from before its draft to its next season, and
 at seven moments someone signed out, two outsiders, a manager and the commissioner try every table, database
-function and edge function there is (about 11,000 tries), for P1 to P4. Every scenario checks the draft rules D1 to D9 on every league it has, the
+function and edge function there is (about 11,000 tries), for P1 to P4. `faults` (also nightly): one season where
+something breaks every week (prices, or one kind of database request), played beside the same season with nothing broken,
+for J2 to J4; the list of breaks is at the top of `scenario_faults.ts`. Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -44,11 +46,12 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 | `harness.ts` | The gateway: PostgREST over PGlite (as `anon` / `authenticated` with the caller's claims / `service_role`), GoTrue's user lookup, password proof and admin delete, `/functions/v1/<name>` served in-process by the real handler. |
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
-| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts`, `scenario_draft.ts`, `scenario_access.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks; the six drafts; who can do what. |
+| `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts`, `scenario_draft.ts`, `scenario_access.ts`, `scenario_faults.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks; the six drafts; who can do what; the season where something breaks every week. |
 | `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D9) in the fifth. |
 | `access_rules.ts`, `access_checks.ts` | Who can do what (P1 to P4): how a try is judged and what to send; the doors, read from the database, and the trying. |
+| `job_checks.ts` | J2 to J4: what each job had to do and left undone, worked out from the data and never from the job's own reply. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
-| `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `score_checks.test.ts`, `draft_checks.test.ts`, `access_rules.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers, claims, seasons and drafts, the list line. |
+| `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `score_checks.test.ts`, `draft_checks.test.ts`, `access_rules.test.ts`, `job_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers, claims, seasons and drafts, the list line. |
 | `sim_smoke.test.ts` | The PR smoke set and the checker's own proof (each check fails on broken data). |
 
 **Run.**
@@ -57,7 +60,7 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git \
   supabase/tests/sim/run.ts --seed 1 --scenario season        # about 4 minutes on a laptop
 deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno \
-  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14+draft:15,16+access:17 --kind nightly   # one process per seed
+  supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14+draft:15,16+access:17+faults:18 --kind nightly   # one process per seed
 SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-reports supabase/tests/sim/sim_smoke.test.ts
 ```
 
@@ -65,7 +68,7 @@ SIM_RUN=1 deno test --frozen --allow-read --allow-env --allow-write=local/test-r
 already there is never written over: the new run takes the next free name.
 
 **Replay a failure.** Every failure page ends with `deno run --frozen --allow-all supabase/tests/sim/run.ts --seed N`
-(plus `--scenario season`, `trading`, `claims`, `scoring`, `draft` or `access`).
+(plus `--scenario season`, `trading`, `claims`, `scoring`, `draft`, `access` or `faults`).
 The same seed and the same code give the same season, line for line (`SIM_DETERMINISM=1` checks it).
 
 **Traps (each cost time once).**
@@ -96,6 +99,11 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   then the run says so (`RUN`). A new table or database function is tried by itself.
 - Postgres looks at a key or a limit only after the row rules, so a write stopped by a constraint had already got in.
   `endingOf` counts it as let through.
+- In `faults` every break must hit something and leave work undone, or the run says so (`RUN`). If the app changes how it
+  asks the database for something, change the pattern of that break in `scenario_faults.ts`.
+- While a break keeps the standings from being saved, W7 to W9 allow a manager's row to be as it was before that run,
+  and nothing else. The next run that is not broken must have it right.
+- `missed_run` is not played or judged: no claim in `faults` waits past its day.
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
   request can take a failing supplier for twenty dead stocks.
