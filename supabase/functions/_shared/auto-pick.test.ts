@@ -49,8 +49,8 @@ import {
   planQueueCandidates,
   QUEUE_MAX_ATTEMPTS,
   type SlotSpec,
-  vendorFailed,
 } from './auto-pick.ts';
+import { vendorFailed } from './alpaca-price.ts';
 import { type GatedPick, gatePick, type PickFeasibility } from './pick-gate.ts';
 import {
   buildPoolGroups,

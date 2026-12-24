@@ -520,6 +520,12 @@ Deno.test('livePrice port: a refused request is the feed being down; a refused s
       globalThis.fetch = (() => Promise.resolve(new Response('{}', { status }))) as typeof fetch;
       assertEquals(await screenPorts().livePrice('A'), { price: null, source: null, down }, String(status));
     }
+    // one stage the vendor failed is enough, whichever of the four it was
+    for (let bad = 0; bad < 4; bad++) {
+      let n = 0;
+      globalThis.fetch = (() => Promise.resolve(new Response('{}', { status: n++ === bad ? 503 : 404 }))) as typeof fetch;
+      assertEquals([await screenPorts().livePrice('A'), n], [{ price: null, source: null, down: true }, 4], `stage ${bad}`);
+    }
   } finally {
     globalThis.fetch = real;
   }

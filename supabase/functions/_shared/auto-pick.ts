@@ -443,11 +443,6 @@ export const WALL_BUDGET_MS = 25_000;
 /** A symbol whose live price failed is skipped (no network call) for this long, so
  * the walk moves past one dead symbol to the next legal candidate (2026-10-05). */
 export const PRICE_COOLDOWN_MS = 5 * 60_000;
-/** Did the VENDOR fail this price request (network, timeout, key, rate limit, 5xx), rather than
- * refuse the symbol? Status 0 is a network error or a timeout (./alpaca-price.ts stage). PURE. */
-export function vendorFailed(error: { status: number } | null | undefined): boolean {
-  return error != null && ![400, 404, 422].includes(error.status);
-}
 /** A turn that has been stopped only by vendor outages for this long is escalated
  * once: a draft_stalls row (reason 'vendor_outage') and one commissioner push. */
 export const OUTAGE_ESCALATE_MS = 5 * 60_000;

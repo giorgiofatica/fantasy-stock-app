@@ -65,7 +65,20 @@ async function alpacaGet(url: string, key: string, secret: string) {
 export interface FillPrice {
   price: number | null;
   source: string;
+  /** With price null: the last stage the vendor failed, else the last stage that refused the symbol. */
   error?: { step: string; status: number } | null;
+}
+
+/** Did the VENDOR fail this price request (network, timeout, key, rate limit, 5xx), rather than
+ * refuse the symbol? Status 0 is a network error or a timeout (stage, below). PURE. */
+export function vendorFailed(error: { status: number } | null | undefined): boolean {
+  return error != null && ![400, 404, 422].includes(error.status);
+}
+
+/** The error to keep after another failed stage: a stage the vendor failed is never hidden by a later
+ * stage refusing the symbol. PURE. */
+function worse(kept: { step: string; status: number } | null, next: { step: string; status: number }) {
+  return vendorFailed(kept) && !vendorFailed(next) ? kept : next;
 }
 
 /** One fallback stage. A network error or the ALPACA_TIMEOUT_MS abort is that
@@ -129,7 +142,7 @@ export async function fetchFillPrice(
       const p = Number((r.body?.trade as Record<string, unknown>)?.p);
       if (Number.isFinite(p) && p > 0) return { price: p, source: 'trade.p' };
     } else {
-      lastErr = { step: 'trade', status: r.status };
+      lastErr = worse(lastErr, { step: 'trade', status: r.status });
     }
   }
 
@@ -140,7 +153,7 @@ export async function fetchFillPrice(
       const c = Number((r.body?.bar as Record<string, unknown>)?.c);
       if (Number.isFinite(c) && c > 0) return { price: c, source: 'bar.c' };
     } else {
-      lastErr = { step: 'bar', status: r.status };
+      lastErr = worse(lastErr, { step: 'bar', status: r.status });
     }
   }
 
@@ -151,7 +164,7 @@ export async function fetchFillPrice(
       const m = midpointPrice(r.body?.quote, {}, MAX_MID_SPREAD_FRACTION);
       if (m && 'price' in m) return { price: m.price, source: 'quote.mid' };
     } else {
-      lastErr = { step: 'quote', status: r.status };
+      lastErr = worse(lastErr, { step: 'quote', status: r.status });
     }
   }
 
@@ -163,7 +176,7 @@ export async function fetchFillPrice(
       const c = latestDailyClose(r.body?.bars, start);
       if (c !== null) return { price: c, source: 'bar1d.c' };
     } else {
-      lastErr = { step: 'close', status: r.status };
+      lastErr = worse(lastErr, { step: 'close', status: r.status });
     }
   }
 

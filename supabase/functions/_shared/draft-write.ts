@@ -40,7 +40,7 @@
  * recorded pick that leaves the draft open, it pushes the NEXT picker
  * (notifyNextPicker). A push failure is logged and never fails the pick.
  */
-import { fetchFillPrice, fetchSnapshotPrices } from './alpaca-price.ts';
+import { fetchFillPrice, fetchSnapshotPrices, vendorFailed } from './alpaca-price.ts';
 import { fetchPricesBisecting } from './price-bisect.ts';
 import { fetchEligibleCategoryIdsBatch } from './category-eligibility.ts';
 import { buildFinalizeArgs, planSeason, readFinalizeResult } from './schedule.ts';
@@ -71,7 +71,6 @@ import {
   PRICE_COOLDOWN_MS,
   type PickSource,
   stallCooldownVerdict,
-  vendorFailed,
 } from './auto-pick.ts';
 import {
   checkStoredOrder,
