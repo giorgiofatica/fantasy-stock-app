@@ -153,6 +153,16 @@ League lifecycle, "League size").
   dollars had no written definition, and its check sat under W2. It is W10 now, with the
   definition in the rules. Both are the Planner's readings of the app as built, not
   rulings, and the rules say so.
+- **W7 to W9, while a planted outage stops the standings being saved** (2026-12-24).
+  Raised by the Test Lead. A week can be scored while the standings write is refused, and
+  the standings are then behind the scored games until the next run. After a run whose
+  standings requests the simulator broke, each manager's row must be right, or exactly as
+  it was before that run. A row that is neither fails W7 or W9. While any row is behind,
+  W8's order is "not judged", and the report says so with the week. The next run that was
+  not broken must leave every row right. J2 checks the outage was reported and J3 that it
+  was repaired. Two things are still judged while a row is behind, because they read the
+  standings and cannot be undone: no playoffs start, and no season completes. Either one
+  fails W8. None of this applies to a season with no planted standings outage.
 - **D1, D2 and D6 to D8, the draft** (2026-12-23). Raised by the Test Lead before it built
   the draft checks. D1 has two halves: a ready league starts at its time, and one that is
   not ready at the room-open gate is postponed there, with everyone told. A block that
