@@ -87,7 +87,7 @@ League lifecycle, "League size").
 | Id | Rule | From |
 |---|---|---|
 | J1 | Every job run ends with an ending status. None is left at `running`. | Repo notes, success signals, case 6 |
-| J2 | A job that had work to do and did none is recorded as a failure, not a success. | Repo notes, success signals, cases 4 and 7 |
+| J2 | A job that had work to do and left any of it undone is recorded as a failure, not a success. Work that is waiting, for a reason the rules name, is not undone. | Repo notes, success signals, cases 4 and 7; the all-or-nothing family |
 | J3 | Nothing is refused forever: once its cause is gone, a refusal clears within two firings of the job. | Repo notes, the all-or-nothing family |
 | J4 | After a fault ends, the league reaches the same scores, standings and champion as the same season with no fault. | Repo notes, the all-or-nothing family |
 | J5 | No handler answers with a server error unless a fault was injected for it. | *consistency* |
@@ -187,6 +187,16 @@ League lifecycle, "League size").
   success, because an alert reads the status. This is the repo notes' case 4. The same
   exception as the week-start note holds: a week that has not closed, or a stock still
   waiting for its price inside its deadline, is not work the run could do.
+- **J2, part of the work is not all of it** (2026-12-24). Raised by the Orchestrator while
+  fixing the case above. The first text failed only a run that did none of its work. So a
+  run that scored five matchups and refused one in a closed week was a success, and the
+  one was hidden behind the five. That is the all-or-nothing test the repo notes warn
+  about. J2 now fails a run that left any of its work undone. For the scoring job: a
+  refused matchup of a closed week, or a scored game whose playoff winner could not be
+  moved on, ends the run as `failed`, with both counts in its message. A later run that
+  finishes the rest ends as `success`. A week that has not closed, and a stock waiting
+  inside its deadline, are still waits. The rule is the same for every job. Whether any
+  job other than scoring breaks it has not been looked for.
 - **J3, a refusal on purpose** (2026-12-23). A week with no saved prices is refused so
   that no score is invented from today's prices. J3 allows that for as long as the prices
   are missing. It does not allow the refusal to outlive its cause: once the fault ends,
