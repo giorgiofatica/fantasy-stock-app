@@ -1896,6 +1896,17 @@ building anything, and don't reopen a rule without him.
     Those stocks are live-priced, in batches. "No legal stock" is reported only after
     that. While prices are unavailable (a vendor outage, shown as Paused), the turn
     keeps retrying and fills on its own once prices come back.
+  - **A manager's own pick is priced wherever the auto-pick can price it** (the Planner's
+    reading, 2026-12-23; not a ruling of his). If the app can get a current price for a
+    stock for the auto-pick, it does not tell the manager who is there that the stock has
+    no price. A manager's own pick may use the same price, under the same test of how
+    fresh it is and the same league rules.
+    - Why: "There should always be a price for a stock" (2026-11-17), and a refusal that
+      says there is none, while the app holds one, is untrue. It also lets a manager who
+      is present lose their turn to the clock and be auto-picked.
+    - Raised by the Orchestrator from PR #784: when the supplier refuses one-stock price
+      requests and still answers the many-stock one, the auto-pick is priced and the
+      manager's own pick is refused. Seen in the simulator only. Not built.
 - **The auto-pick always stays within the league's rules** (2026-10-13). Giorgio: "auto
   draft needs to work. if a user wants to auto draft it has to work and pick a stock
   within the paramters". And: "if a player runs out of time, then it auto picks for them.
