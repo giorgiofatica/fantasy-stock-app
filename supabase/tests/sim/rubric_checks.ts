@@ -14,7 +14,7 @@ export const RULES: Record<string, string> = {
   W1: 'Every matchup is scored exactly once.',
   W4: "Each manager's weekly dollar gain equals the simulator's own separate calculation from the price world and the trade list.",
   J1: 'Every job run ends with an ending status. None is left at `running`.',
-  J2: 'a job that left work undone does not say success, and a booked retry runs',
+  J2: 'A job that left work undone is never recorded as a success, and a retry it booked then runs.',
   O7: "Each manager's holdings equal their draft picks plus buys minus sells.",
   O1: 'A stock has at most one owner in a league, at every moment.',
   O2: 'A manager can sell only a stock they hold, and a sell is the whole position.',
