@@ -139,6 +139,7 @@ export function choiceAt(b: DraftBook, tape: DraftTape, order: string[], n: numb
   const open = (u: string) => b.slots.flatMap((slot) => Array<DraftSlot>(Math.max(0, slot.count - before.filter((p) => p.user === u && p.slot === slot.id).length)).fill(slot));
   const others = order.filter((u) => u !== user).flatMap(open), places = open(user);
   const could = b.slots.length ? filled([...others, ...places], free, fits) : 0, wanted = others.length + places.length;
+  // `indexOf`: a slot with room for several is in `places` once for each, all alike, so its first copy speaks for them
   const goesIn = (s: string, slot: DraftSlot, i: number) => places.indexOf(slot) === i && fits(slot, s) &&
     (wanted - 1) - filled([...others, ...places.filter((_, j) => j !== i)], free.filter((x) => x !== s), fits) <= wanted - could;
   const slotted = (s: string) => !b.slots.length || places.some((slot, i) => goesIn(s, slot, i));

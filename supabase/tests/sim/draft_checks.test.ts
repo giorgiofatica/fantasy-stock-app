@@ -223,6 +223,18 @@ Deno.test('D7: the right stock in a slot that leaves another one nobody can fill
   assertEquals(third('tech'), []);
   assertEquals(third('any'), ['D7: the auto-pick of S4 (pick 3) went into a slot that leaves some slot of the league no stock can fill.']);
 });
+Deno.test('D7: one slot with room for two is judged as two slots of the same kind', () => {
+  const slot = (id: string, count: number) => ({ id, count, min: null, max: null, category: 'tech' });
+  const at = (slots: DraftBook['slots'], n: number) => {
+    // u1 has filled one place by pick 8, the other three both of theirs
+    const b = draft(STOCKS.slice(0, n - 1), { stake: 'price_tiers', slots, stocks: sized(['S10', 'S2']) }, (_, i) => ({ slot: slots.length === 1 || i < 4 ? 'tech' : 'tech2' }));
+    const c = choiceAt(b, tape, SEATS, n, AT + 90 * S);
+    return [c.legal, c.take, c.legal.map((s) => slots.some((x) => c.mayGoIn(s, x.id)))];
+  };
+  assertEquals(at([slot('tech', 2)], 1), [['S2', 'S4', 'S6', 'S8', 'S10'], ['S10'], Array(5).fill(true)]);
+  assertEquals(at([slot('tech', 2)], 8), [['S8', 'S10'], ['S10'], [true, true]]);
+  for (const n of [1, 8]) assertEquals(at([slot('tech', 2)], n), at([slot('tech', 1), slot('tech2', 1)], n));
+});
 
 // ── D8 ─────────────────────────────────────────────────────────────────────────────────────────
 Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it waited for', () => {
@@ -236,6 +248,17 @@ Deno.test('D8: the auto-pick is made within 4 seconds, or 20 after an outage it 
   assertEquals(run(4 * S + 100), [['D8: 4.1 s'], 1, 0]);
   assertEquals(run(80 * S, 60 * S), [[], 1, 0]);
   assertEquals(run(80 * S + 100, 60 * S), [['D8: 20.1 s'], 1, 0]);
+});
+Deno.test('D8: the answer "no trade" is not an outage, so it excuses no late auto-pick', () => {
+  const end = AT + 100 * S;
+  const late = (kind: Fault['kind'], match?: RegExp) => {
+    const p = new PriceWorld(1, () => end), r = new Rubric();
+    p.faults.push({ kind, match, symbols: kind === 'unpriced' ? ['S9'] : undefined, from: end - S, to: end + 10 * S });
+    checkDraft(r, pick(8, { source: 'auto_best', at: end + 12 * S }), { ...tape, downUntil: (a, b) => p.downUntil(a, b) }, { now: NOW });
+    return r.violations.map((v) => `${v.rule}: ${v.found}`);
+  };
+  assertEquals([late('refuse'), late('timeout')], [[], []]); // 2 seconds after prices came back
+  assertEquals([late('no_trade', /trades\/latest$/), late('no_trade'), late('unpriced')], [['D8: 12.0 s'], ['D8: 12.0 s'], ['D8: 12.0 s']]);
 });
 Deno.test('D6: a manager the app left out of the order is seen, and one who left the league later is not missed', () => {
   const at = (users: string[], joinedAt = AT - H) => users.map((user) => ({ user, joinedAt }));
