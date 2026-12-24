@@ -81,6 +81,8 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   a Date goes through its text and drops the milliseconds, which hid a pick made half a second past the grace.
 - To pick just after a clock runs out, the scenario moves the time in steps shorter than the 2-second sweep.
   One longer step lets the sweep take the turn first, and then nothing late was tried.
+- A manager is turned away after 60 pick requests in a minute (status 429). One who tried every stock from the
+  dearest down met that on some seeds (905): a simulated manager tries a few, as a person would.
 - D1 knows a draft cannot start from its managers (fewer than four), or because the scenario said so
   (`world.cannotStart`). Any other postponement is a finding.
 - Not played: a commissioner's own draft controls, a turn with no stock that fits, and a stock whose saved price is
