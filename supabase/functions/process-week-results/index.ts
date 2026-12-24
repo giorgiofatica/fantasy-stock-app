@@ -556,7 +556,7 @@ Deno.serve(async (req) => {
       if (waiver.failed) {
         console.error(`process-week-results${waiver.note}`);
         return {
-          outcome: { status: 'failed', attempt: 1, message: `${noPendingMessage(transitionsRefused)}${waiver.note}`, work: 0 },
+          outcome: { status: 'failed', attempt: 1, message: `${noPendingMessage(transitionsRefused, stepsHealed)}${waiver.note}`, work: stepsHealed + waiver.reset },
           response: json({
             message: 'No pending matchups',
             processed: 0,
@@ -568,11 +568,11 @@ Deno.serve(async (req) => {
       }
       // Terminal success: the common weekly path. The schema has no distinct
       // "nothing to do" status, so the message carries it, and work: 0 (no season step
-      // finished either) lets the same-day rule keep an earlier run's evidence (a no-op
+      // finished and no waiver order reset either) lets the same-day rule keep an earlier run's evidence (a no-op
       // heal never replaces it).
       // A season step that was due and refused again is work left undone: 'failed' (rule J2, below).
       return {
-        outcome: { status: transitionsRefused > 0 ? 'failed' : 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused, stepsHealed)}${waiver.note}`, work: stepsHealed },
+        outcome: { status: transitionsRefused > 0 ? 'failed' : 'success', attempt: 1, message: `${noPendingMessage(transitionsRefused, stepsHealed)}${waiver.note}`, work: stepsHealed + waiver.reset },
         response: json({
           message: 'No pending matchups',
           processed: 0,
@@ -1356,13 +1356,18 @@ Deno.serve(async (req) => {
     const scheduleBody = scheduleReadFailed
       ? { schedule_read: 'failed', fallback_refused_schedule_unread: fallbacksRefusedScheduleUnread }
       : {};
+    // What every exit below says it did. work is the matchups scored, the season steps finished by the heals
+    // above and the waiver orders reset: each can be the one thing an earlier run of the day failed to do.
+    const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown;
+    const said = `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null, stepsHealed)}${scheduleNote}${waiver.note}`;
+    const work = processedCount + stepsHealed + waiver.reset;
     if (waiver.failed) {
       console.error(`process-week-results${waiver.note}`);
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1388,8 +1393,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1414,8 +1419,8 @@ Deno.serve(async (req) => {
       return {
         outcome: {
           status: 'failed', attempt: 1,
-          message: `${scoredMessage(processedCount, skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null)}${scheduleNote}${waiver.note}`,
-          work: processedCount,
+          message: said,
+          work,
         },
         response: json({
           message: 'Processing complete',
@@ -1430,8 +1435,7 @@ Deno.serve(async (req) => {
     }
 
     // Terminal status. Always with a summary — never NULL — so the message
-    // column is never a scored-vs-nothing-to-do discriminator. work is the number
-    // of matchups scored plus the season steps finished by the heals above.
+    // column is never a scored-vs-nothing-to-do discriminator.
     // Anything refused in a CLOSED week, or a season step that was due and refused, makes the run 'failed',
     // even when others were scored (simulator rule J2; CLAUDE.md "Success signals" #4): it is work that was
     // due and was not done, and an alert reads the status, not the message. 'failed' is always written, so
@@ -1441,12 +1445,11 @@ Deno.serve(async (req) => {
     // stock still inside its week-start price deadline (the first session's open plus 10 minutes), is always
     // over once the week has closed, so no refusal here can be one.
     // The HTTP answer stays 200: the run itself worked and nothing retries on its code.
-    const refused = skipped.length - transitionsRefused - weeksNotClosed - weeksCloseUnknown;
     return {
       outcome: {
         status: refused + transitionsRefused > 0 ? 'failed' : 'success', attempt: 1,
-        message: `${scoredMessage(processedCount, refused, transitionsRefused, weeksNotClosed, weeksCloseUnknown, tradingCalendar.error != null, stepsHealed)}${waiver.note}`,
-        work: processedCount + stepsHealed,
+        message: said,
+        work,
       },
       response: json({
         message: 'Processing complete',

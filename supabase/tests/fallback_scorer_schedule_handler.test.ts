@@ -160,6 +160,8 @@ const db: {
   alpacaDown: boolean;
   /** Another league is due to move to its next week: the read that decides it 'fails', or the step goes through. */
   stuckLeague?: 'fails' | 'heals';
+  /** How many waiver orders the weekly reset says it reset (none when unset). */
+  waiverResets?: number;
 } = { result: null, withSnapshottedLeague: false, waiverFails: false, matchup: {}, drafts: DRAFTS, trades: [], snapshots: [], latest: LATEST, alpacaDown: false };
 
 // SCOPE fixture: a second league whose week-2 matchup is fully snapshotted (C 100 -> 110, D 100 -> 105).
@@ -256,7 +258,7 @@ async function run(schedule: Schedule): Promise<Run> {
     if (p === '/rest/v1/rpc/reset_due_waiver_orders') {
       return db.waiverFails
         ? ok({ reset: 0, failed: [{ league_id: LEAGUE, error: 'simulated' }] })
-        : ok({ reset: 0, failed: [] });
+        : ok({ reset: db.waiverResets ?? 0, failed: [] });
     }
     if (p.startsWith('/rest/v1/rpc/')) return ok(null);
     if (method === 'POST') return new Response(null, { status: 201 });
@@ -367,6 +369,47 @@ Deno.test('J2: a season step that goes through is work, also when the only match
     resetDb();
   }
 });
+
+Deno.test('J2: a waiver order reset that goes through is work, also when the only matchups are still waiting', async () => {
+  resetDb();
+  db.matchup = { week_start: new Date(Date.now() + 7 * DAY).toISOString() };
+  db.waiverResets = 3;
+  try {
+    const r = await run('regular');
+    assertEquals([r.status, r.body.processed, lastStatus(r)?.status], [200, 0, 'success'], JSON.stringify(r.body));
+    const said = String(lastStatus(r)?.error_message);
+    assert(said.startsWith('work=3 processed 0 matchups') && said.endsWith('; waiver orders reset 3'), said);
+  } finally {
+    db.waiverResets = undefined;
+    resetDb();
+  }
+});
+
+for (const [exit, schedule, set, note] of [
+  ['the waiver reset failed', 'regular', () => { db.waiverFails = true; }, 'waiver order reset FAILED'],
+  ['a snapshot-less manager was refused with the schedule unread', 'unreadable', () => {}, '2 snapshot-less manager(s) refused'],
+  ['the schedule was unread and nobody was refused for it', 'unreadable', () => {
+    db.result = { scored: 'already' };
+    db.withSnapshottedLeague = true;
+  }, 'trading calendar read FAILED'],
+] as const) {
+  Deno.test(`J2: a run that fails because ${exit} still says which season steps it finished`, async () => {
+    resetDb();
+    db.stuckLeague = 'heals';
+    set();
+    try {
+      const r = await run(schedule);
+      const said = String(lastStatus(r)?.error_message);
+      assertEquals(lastStatus(r)?.status, 'failed', said);
+      assert(said.includes('1 season steps finished') && said.includes(note), said);
+    } finally {
+      db.stuckLeague = undefined;
+      db.waiverFails = false;
+      db.withSnapshottedLeague = false;
+      resetDb();
+    }
+  });
+}
 
 Deno.test('J2: a season step that was due and refused makes the run FAILED, though its one matchup was scored', async () => {
   resetDb();

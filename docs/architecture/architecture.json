@@ -2,8 +2,8 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4e9d4f4b2932686531e161ec68ebc680e20bfabf",
-    "commitShort": "4e9d4f4b",
+    "commit": "69066283d66f7d6982014571def0d4e105cd1002",
+    "commitShort": "69066283",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/refused-scoring-run-fails",
     "dirty": true,
@@ -14,18 +14,10 @@
       },
       {
         "code": "M",
-        "path": "supabase/functions/process-week-results/job-status.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/season-completion.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/week-advance.ts"
+        "path": "supabase/functions/process-week-results/waiver-reset.ts"
       }
     ],
-    "timestamp": "2026-12-24T08:53:13Z",
+    "timestamp": "2026-12-24T19:03:10Z",
     "sourceHash": "sha256:3b08cdb1927a122a2d5a2b7cea9a5954fd488e1a2da5299b2e3fa7754ec2f180",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -33,8 +25,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 61.8,
-    "ageDays": 2.6,
+    "ageHours": 72,
+    "ageDays": 3,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -1352,7 +1344,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 1463
+        "lines": 1466
       },
       "db": null,
       "declared": null,

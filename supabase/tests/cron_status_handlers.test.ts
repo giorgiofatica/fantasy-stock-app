@@ -489,6 +489,33 @@ for (const [label, step] of Object.entries(STEPS)) {
   });
 }
 
+const resetReply = (reset: number, failed: unknown[] = []): Route => (r) =>
+  r.url.pathname === '/rest/v1/rpc/reset_due_waiver_orders' ? okJson({ reset, failed }) : undefined;
+
+Deno.test("process-week-results: a waiver order reset that failed earlier today goes through on a quiet run: the 'failed' is replaced (J2)", async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  fake.seed(PWR, 'failed', 'processed 0 matchups: no pending matchups; waiver order reset FAILED (57014)');
+  fake.route = resetReply(2);
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  const row = fake.row(PWR)!;
+  assertEquals(row.status, 'success', row.error_message ?? 'null');
+  assert(row.error_message!.startsWith('work=2 ') && row.error_message!.endsWith('; waiver orders reset 2'), row.error_message!);
+});
+
+Deno.test('process-week-results: a quiet run that finishes a season step but fails the waiver reset says both', async () => {
+  const h = await load(PWR);
+  const fake = new Fake();
+  const step = STEPS['the next week'];
+  fake.route = (r) => resetReply(0, [{ league_id: 'L2', error: 'x' }])(r) ?? step.route(r);
+  const res = await run(fake, () => call(h));
+  assertEquals(res.status, 200);
+  const row = fake.row(PWR)!;
+  assertEquals(row.status, 'failed');
+  assert(row.error_message!.includes('1 season steps finished') && row.error_message!.includes('waiver order reset FAILED'), row.error_message!);
+});
+
 Deno.test("process-week-results: a run that did nothing at all does not clear an earlier 'failed'", async () => {
   const h = await load(PWR);
   const fake = new Fake();
