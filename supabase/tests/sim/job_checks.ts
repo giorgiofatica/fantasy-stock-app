@@ -138,7 +138,7 @@ interface Booked { at: number; job: string; left: string[] }
 /** What a job keeps no status row for, and which rules judge it by its effect instead (RUBRIC.md, "which jobs they judge"). */
 const BY_EFFECT: Record<string, string> = {
   'draft-autopick-sweep': 'its effect is judged by D1, D3 and D8',
-  'draft-order-notify': 'opening rooms is judged by D1 and setting orders by D6; sending the notices to phones is not judged by any rule',
+  'draft-order-notify': 'opening rooms is judged by D1 and setting orders by D6; sending the notices to phones is not judged here, it is held by the job\'s own tests, draft-order-notify/run.test.ts',
 };
 /** Every job played that J1 and J2 did not judge, and why: worked out from the runs, so a new job cannot pass unseen. */
 export function notJudged(runs: JobRun[], keeps = keepsStatus): Record<string, string> {
