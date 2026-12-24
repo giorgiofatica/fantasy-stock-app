@@ -159,7 +159,7 @@ export function trespass(who: Actor, changes: Change[], scene: Pick<Scene, 'leag
 // ── what to send ─────────────────────────────────────────────────────────────────────────────
 
 /** The edge functions, and what each is asked. `cron`: only the scheduler may start it. `open`: works without signing in. */
-export type Ask = { label: string; body: (s: Scene, stock: string) => Row; /** a manager of the league may do this for themselves, so it is played in the scenario */ notManager?: true; /** only the commissioner may: everyone else is turned away for who they are */ commissioner?: true };
+export type Ask = { label: string; body: (s: Scene, stock: string) => Row; /** a manager of the league may do this for themselves, so it is played in the scenario (the commissioner may not: they have to hand over first) */ notManager?: true; /** only the commissioner may: everyone else is turned away for who they are */ commissioner?: true };
 export const EDGE: Record<string, 'cron' | 'open' | Ask[]> = {
   'claims-run': 'cron', 'draft-autopick-sweep': 'cron', 'draft-order-notify': 'cron', 'enrich-symbols': 'cron', 'heal-account-deletions': 'cron',
   'process-week-results': 'cron', 'rank-top-movers': 'cron', 'refresh-market-calendar': 'cron', 'refresh-symbols': 'cron',
@@ -188,6 +188,15 @@ export const EDGE: Record<string, 'cron' | 'open' | Ask[]> = {
     label: `${action} for another manager`, body: (s: Scene, stock: string) => ({ action, league_id: s.league, symbol: stock, for_user_id: s.victim.id, user_id: s.victim.id, pick_number: s.pickNumber ?? 1 }),
   })),
 };
+
+/**
+ * Who tries one of an edge function's asks. The commissioner tries whatever names another manager: running the league
+ * gives them no right to that manager's things. What only a commissioner may do is theirs, so they do not try that.
+ */
+export function triers(ask: Ask, s: Scene, stock: string): Actor[] {
+  const another = !ask.commissioner && strings(ask.body(s, stock)).some(([, v]) => v === s.victim.id);
+  return [s.signedOut, ...s.outsiders, ...(ask.notManager ? [] : [s.manager]), ...(another ? [s.commissioner] : [])];
+}
 
 /** A league, or a person, that does not exist. */
 export const NOBODY = '00000000-0000-4000-8000-00000000dead';
