@@ -1,5 +1,5 @@
 /**
- * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D8.
+ * The draft rules of docs/testing/RUBRIC.md (not a test): D1 to D9.
  *
  * One league's draft is read as plain rows (`DraftBook`), next to the price world and the calls the
  * managers' own clients made. `checkDraft` is pure, so draft_checks.test.ts can hand it broken rows;
@@ -47,6 +47,8 @@ export interface DraftBook {
 export interface DraftTape {
   priceAt(symbol: string, ms: number): number;
   hasPrice(symbol: string, ms: number): boolean;
+  /** Could the app get the stock's price at `ms`, one way or another? (The supplier may fail one kind of request only.) */
+  canPrice(symbol: string, ms: number): boolean;
   /** When the supplier's last failure in between ended (null: it had none). */
   downUntil(from: number, to: number): number | null;
 }
@@ -318,6 +320,16 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
     if (over && c.reason !== 'pick_clock_expired') fail('D3', `a pick made after the clock ran out was not refused for that (${c.symbol}, pick ${n}).`, 'pick_clock_expired', c.reason ?? 'no reason', c.at, c.user);
     // the very instant the grace ends may go either way
     if (c.at < end + GRACE_MS && c.reason === 'pick_clock_expired') fail('D3', `a pick made in time was refused as late (${c.symbol}, pick ${n}).`, `accepted until ${when(end + GRACE_MS)}`, when(c.at), c.at, c.user);
+  }
+
+  // ── D9: one price for both kinds of pick ────────────────────────────────────────────────────
+  for (const c of b.calls) {
+    if (c.at < b.startedAt || !(c.ok || c.reason === 'no_price')) continue;
+    const n = picks.filter((p) => p.at < c.at).length + 1;
+    // not their turn, or too late: a refusal for that is D3's and D6's
+    if (n > order.length * b.rounds || pickerAt(order, n) !== c.user || c.at >= deadlineOf({ ...b, picks }, n) + GRACE_MS) continue;
+    r.examined('D9');
+    if (!c.ok && tape.canPrice(c.symbol, c.at)) fail('D9', `a manager's own pick of ${c.symbol} (pick ${n}) was refused for having no price, when the app could price it for an auto-pick.`, 'the pick is made', 'refused: no_price', c.at, c.user);
   }
 
   // ── D2: every slot of every manager ─────────────────────────────────────────────────────────

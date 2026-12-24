@@ -231,9 +231,13 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   await until(unsaved.at + 10_000);
   // nobody else reaches for the queued stocks
   const notWish = (m: Who, free: string[]) => liking(m, free.filter((s) => !wishes.includes(s)));
-  let partial: Fault | undefined;
+  let partial: Fault | undefined, blip: Fault | undefined;
   await play(unsaved, [four[2]], notWish, async (n, m, end) => {
-    if (m !== four[2]) return false;
+    if (m !== four[2]) {
+      // no price for anything, for a few seconds, just as a manager who is there picks: they try again
+      if (!blip) w.prices.faults.push(blip = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000 });
+      return false;
+    }
     if (met.has('a missed turn with no prices')) {
       // the second time: a price for one stock can't be had for 20 seconds, prices for many at once still can
       // (when somebody else is next, so that a manager who is there meets it too)
@@ -254,6 +258,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     await meetChoices(unsaved);
     const b = await readDraft(w, unsaved.id), p = b.picks.find((x) => x.source.startsWith('auto_'));
     if (p && w.prices.downUntil(deadlineOf(b, p.n), p.at) != null && choiceAt(b, w.prices, b.seats, p.n, p.at).take[0] === wish) met.add('a queued stock whose price was out when the turn was missed');
+    if (partial && b.calls.some((c) => c.at >= partial!.from && c.at < partial!.to && (c.ok || c.reason === 'no_price'))) met.add("a manager's own pick while only the prices of one stock at a time fail");
     if (partial && b.picks.some((x) => x.user === four[2].id && x.source.startsWith('auto_') && deadlineOf(b, x.n) === partial!.from + 1_000)) met.add('a missed turn while only the prices of one stock at a time fail');
   }
 
@@ -277,7 +282,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
 
   const NEEDED = ['a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
     "an auto-pick from a manager's queue", 'a queued stock that may not be taken', 'a stock that would leave another manager a slot nothing can fill', 'an auto-pick after the queue ran out', 'an auto-pick with no queue', 'a larger company that may not be taken', 'the largest company of all is one nobody may draft',
-    'a missed turn with no prices', 'a queued stock whose price was out when the turn was missed', 'a missed turn while only the prices of one stock at a time fail', 'a manager who tries again once prices are back', 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
+    'a missed turn with no prices', 'a queued stock whose price was out when the turn was missed', 'a missed turn while only the prices of one stock at a time fail', 'a manager who tries again once prices are back', "a manager's own pick while only the prices of one stock at a time fail", 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
   facts.missing.push(...NEEDED.filter((x) => !met.has(x)).map((x) => `the situation "${x}"`));
   facts.leagueIds = [saved, tight, ranges, unsaved, short].map((l) => l.id);
   facts.leagueId = facts.leagueIds[0];

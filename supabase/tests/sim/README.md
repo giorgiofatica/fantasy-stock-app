@@ -24,7 +24,7 @@ that games end level to the cent, level on percent as shown, or on the seed. `dr
 on one Sunday: a saved order with a pick just inside the grace and one just past it, a budget with no room to
 spare, price ranges and a category with two managers away (one left a queue), an order never saved and no prices while a missed
 turn of a manager with a queue waits, three managers (postponed, then put right and started at a new time), and a price range no stock
-is in (postponed, never started). Every scenario checks the draft rules D1 to D8 on every league it has, the
+is in (postponed, never started). Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 

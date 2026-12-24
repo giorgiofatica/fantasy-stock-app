@@ -5,7 +5,7 @@
 import { assertEquals } from 'jsr:@std/assert';
 import { Rubric } from './rubric_checks.ts';
 import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
-import { instant } from './price_world.ts';
+import { type Fault, instant, PriceWorld } from './price_world.ts';
 
 const H = 3_600_000, S = 1_000;
 const AT = Date.parse('2027-01-03T15:00:00Z');
@@ -13,7 +13,7 @@ const NOW = AT + 2 * H;
 const SEATS = ['u1', 'u2', 'u3', 'u4'];
 const STOCKS = Array.from({ length: 12 }, (_, i) => `S${i + 1}`); // S1 costs $10, S2 $20, up to S12 at $120
 const price = (s: string) => Number(s.slice(1)) * 10;
-const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12', downUntil: () => null };
+const tape: DraftTape = { priceAt: price, hasPrice: (s) => s !== 'S12', canPrice: (s) => s !== 'S12', downUntil: () => null };
 
 /** Four managers, two rounds, ten seconds between picks, the stocks in `take` order. */
 function draft(take = STOCKS.slice(0, 8), over: Partial<DraftBook> = {}, each: (p: DraftPick, i: number) => Partial<DraftPick> = () => ({})): DraftBook {
@@ -243,4 +243,36 @@ Deno.test('D6: a manager the app left out of the order is seen, and one who left
   assertEquals(seatsAt(AT, SEATS, [...at(three), ...at(['u9'], AT + H)]), SEATS); // took over a team later: no seat in the draft
   assertEquals(seatsAt(null, [], at(three)), three);
   assertEquals(found(draft([], { orders: [{ at: AT - H, order: three }] })), ["D6: the draft's order is not each manager once.", 'D2: a manager has no place in the draft order, so no turn to fill a roster.']);
+});
+
+// ── D9 ─────────────────────────────────────────────────────────────────────────────────────────
+Deno.test("D9: a manager's own pick is not refused for a price the app could get", () => {
+  const end = AT + 100 * S; // pick 8 is u1's; the app makes it after their clock ran out
+  const asked = (symbol: string, over: Partial<DraftBook['calls'][number]> = {}, canPrice = tape.canPrice) => {
+    const r = new Rubric();
+    checkDraft(r, { ...pick(8, { at: end + 4 * S, source: 'auto_best' }), calls: [{ at: end - S, user: 'u1', symbol, ok: false, reason: 'no_price', ...over }] }, { ...tape, canPrice }, { now: NOW });
+    return r.violations.filter((v) => v.rule === 'D9').map((v) => v.what);
+  };
+  const broken = ["league: a manager's own pick of S9 (pick 8) was refused for having no price, when the app could price it for an auto-pick."];
+  assertEquals(asked('S9'), broken);
+  assertEquals(asked('S9', {}, () => false), []); // nothing could price it just then
+  assertEquals(asked('S12'), []); // it has no price at all
+  assertEquals(asked('S9', { at: end + 3 * S }), []); // too late: D3 judges that answer
+  assertEquals(asked('S9', { user: 'u2' }), []); // not their turn
+  assertEquals(asked('S9', { reason: 'symbol_owned' }), []);
+});
+Deno.test('D9: a stock can be priced while any one way to its price still answers', () => {
+  let now = AT;
+  const world = (over: Partial<Fault>) => {
+    const p = new PriceWorld(1, () => now);
+    p.faults.push({ kind: 'refuse', from: AT, to: AT + 10 * S, ...over });
+    return p.canPrice('SAA', now);
+  };
+  assertEquals(world({}), false); // everything fails
+  assertEquals(world({ match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ }), true); // one stock at a time fails
+  assertEquals(world({ match: /\/stocks\/snapshots/ }), true); // only the request for many fails
+  assertEquals([world({ symbols: ['SAA'] }), world({ symbols: ['SAB'] })], [false, true]);
+  assertEquals([world({ kind: 'unpriced', symbols: ['SAA'] }), world({ kind: 'no_trade' })], [false, false]);
+  now = AT + 10 * S;
+  assertEquals(world({}), true); // it is over
 });
