@@ -279,13 +279,12 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     // A run whose standings an injected fault blocked may leave a manager's row as it was, and nothing else: whether
     // that was reported is J2's, whether it is repaired J3's. The next run that is not blocked must have it right.
     const before = s.blocked ? b.shots[i - 1]?.table ?? [] : [];
-    let behind = false;
+    const behind: string[] = [];
     for (const u of users) {
       const want = t.get(u)!, got = s.table.find((x) => x.user === u), was = before.find((x) => x.user === u);
       r.examined('W7');
       if (s.blocked && got && show(got) + got.gain !== show(want) + want.gain && show(got) + got.gain === (was ? show(was) + was.gain : show(NOTHING) + 0)) {
-        behind = true;
-        r.notes.push(`W7 to W9 not judged for ${last4(u)} at ${new Date(s.at).toISOString()}: a fault kept the standings from being saved, and theirs are as they were before the run.`);
+        behind.push(u);
         continue;
       }
       if (!got) { fail('W7', "A manager has no row in the league's standings.", show(want), 'no row', { user: u, at: s.at }); continue; }
@@ -297,7 +296,18 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     }
     const steps = new Set<Step>(), want = rank(s.games, b.members, steps);
     if (s.games.some((g) => g.g1 !== null)) for (const x of steps) met.add(x);
-    if (behind) continue; // an order over rows that are behind says nothing
+    if (behind.length) {
+      // an order over rows that are behind says nothing; but what is made of the standings cannot be undone
+      const week = Math.max(...s.games.filter((g) => !g.playoff && g.g1 !== null).map((g) => g.week));
+      r.notes.push(`W8 order not judged for week ${week} at ${new Date(s.at).toISOString()}: a fault kept the standings from being saved, and those of ${line(behind)} are as they were before the run.`);
+      const started = (x?: Shot) => !!x && (x.status === 'playoffs' || x.games.some((g) => g.playoff)), done = (x?: Shot) => x?.status === 'completed', last = b.shots[i - 1];
+      const due = s.games.every((g) => g.playoff || g.g1 !== null); // the regular season is over: a step could be taken
+      if (due && !done(last)) r.examined('W8');
+      const told = `the standings of ${line(behind)} are behind`;
+      if (started(s) && !started(last)) fail('W8', 'The playoffs started while the standings were behind the scored games.', 'no playoffs yet', told, { at: s.at, week });
+      if (done(s) && !done(last)) fail('W8', 'The season finished while the standings were behind the scored games.', 'not finished yet', told, { at: s.at, week });
+      continue;
+    }
     r.examined('W8');
     if (!same(s.order, want)) fail('W8', 'The standings are not in the order the ranking rule gives.', line(want), line(s.order), { at: s.at });
   }

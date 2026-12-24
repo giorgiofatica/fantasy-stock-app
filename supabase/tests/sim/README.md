@@ -102,7 +102,8 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
 - In `faults` every break must hit something and leave work undone, or the run says so (`RUN`). If the app changes how it
   asks the database for something, change the pattern of that break in `scenario_faults.ts`.
 - While a break keeps the standings from being saved, W7 to W9 allow a manager's row to be as it was before that run,
-  and nothing else. The next run that is not broken must have it right.
+  and nothing else. The next run that is not broken must have it right. No playoffs may start and no season may
+  finish meanwhile (W8). The season plays the first; only the hand-made test has a season finishing on old standings.
 - `missed_run` is not played or judged: no claim in `faults` waits past its day.
 - The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
   stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch

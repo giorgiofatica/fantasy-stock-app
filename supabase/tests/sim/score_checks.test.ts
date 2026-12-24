@@ -151,12 +151,31 @@ Deno.test('W7 and W9: a table wrong after one week and right again later is stil
   assertEquals(rules((b) => { b.shots[3].table.pop(); }), ['W7']);
 });
 Deno.test('W7 to W9: a run a fault kept from saving the standings may leave rows as they were, and nothing else', () => {
-  const stale = (b: SeasonBook, blocked: boolean) => { b.shots[1].table = structuredClone(b.shots[0].table); b.shots[1].blocked = blocked; };
+  // the playoffs wait for the standings, as they must
+  const stale = (b: SeasonBook, blocked: boolean) => { b.shots[1].status = 'active'; b.shots[1].games = b.shots[1].games.filter((g) => !g.playoff); b.shots[1].table = structuredClone(b.shots[0].table); b.shots[1].blocked = blocked; };
   assert(rules((b) => stale(b, false)).includes('W7'), 'behind with nothing in the way');
   assertEquals(rules((b) => stale(b, true)), []);
   assert(rules((b) => { stale(b, true); b.shots[1].table[0].wins = 5; }).includes('W7'), 'neither right nor as it was');
   assert(rules((b) => { stale(b, true); b.shots[2].table = structuredClone(b.shots[0].table); }).includes('W7'), 'still behind at the next run');
   assert(rules((b) => { b.shots[0].table[0].wins = 0; b.shots[0].blocked = true; }).includes('W9') === false, 'its gain is right');
+});
+Deno.test('W8: no playoffs start and no season finishes while a fault keeps the standings behind', () => {
+  const w8 = (hurt: (b: SeasonBook) => void) => {
+    const r = new Rubric(), b = season();
+    hurt(b);
+    checkScores(r, b, prices);
+    return { broke: r.violations.filter((v) => v.rule === 'W8').map((v) => v.what), notes: r.notes.filter((x) => x.startsWith('W8')) };
+  };
+  /** Run `i` left every row as it was before it. */
+  const behind = (b: SeasonBook, i: number) => { b.shots[i].table = structuredClone(b.shots[i - 1].table); b.shots[i].blocked = true; };
+  const early = (b: SeasonBook) => { for (const s of b.shots.slice(0, 2)) { s.status = 'active'; s.games = s.games.filter((g) => !g.playoff); } };
+  const waits = w8((b) => { early(b); behind(b, 1); });
+  assertEquals(waits.broke, [], 'they wait');
+  assertEquals([waits.notes.length, waits.notes[0]?.startsWith('W8 order not judged for week 2 ')], [1, true]);
+  const drawn = w8((b) => { const po = b.shots[1].games.filter((g) => g.playoff); early(b); b.shots[1].games.push(...structuredClone(po)); behind(b, 1); });
+  assertEquals(drawn.broke, ['The playoffs started while the standings were behind the scored games.']);
+  assertEquals(w8((b) => { early(b); b.shots[1].status = 'playoffs'; behind(b, 1); }).broke, drawn.broke, 'the status alone says so');
+  assertEquals(w8((b) => { early(b); b.shots[1].status = 'completed'; behind(b, 1); }).broke, ['The season finished while the standings were behind the scored games.']);
 });
 Deno.test('W7: a bye is no result, and its gain counts', () => {
   const bye = (b: SeasonBook, more: Partial<Game> = {}) => {
