@@ -789,6 +789,17 @@ What it does:
 Re-run it against the next `db-snapshot.json` re-capture: a live command that differs
 from the migration's (timeout aside) fails the "same command" test.
 
+## standings_from_games.pglite.test.ts
+
+`league_standings` always follows the scored games: the real process-week-results handler against the
+whole migration chain, with single requests made to fail (the derived totals, each read, each write, the
+insert, `start_league_playoffs`). Each time the run is `failed`, the next one repairs the table, no week
+is counted twice, and neither the playoffs nor the end of the season goes ahead on a table that is behind.
+The expected totals come from the old add-as-you-go rule, frozen in the test. `fake_standings.ts` answers
+the same requests for the handler tests with a hand-written fake.
+
+Run: `deno test --frozen --allow-read --allow-env supabase/tests/standings_from_games.pglite.test.ts`.
+
 ## cron_status_handlers.test.ts
 
 Drives the REAL `index.ts` of process-week-results, snapshot-week-start/-end and

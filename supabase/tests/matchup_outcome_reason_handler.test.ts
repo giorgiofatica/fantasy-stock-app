@@ -28,6 +28,7 @@
  *   deno test --allow-read --allow-env supabase/tests/matchup_outcome_reason_handler.test.ts
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
+import { FakeStandings } from './fake_standings.ts';
 import { etWallClockToUtc } from '../functions/_shared/week-window.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
@@ -145,9 +146,12 @@ function pagedSnapshots(url: URL, all: any[]): Response {
 }
 
 /** Run the handler once against a fake PostgREST; return every matchups PATCH. */
-async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[]; standings: Json[] }> {
+async function score(s: Scenario): Promise<{ patches: Req[]; status: number; body: Json; statusWrites: Json[]; standings: Json[] }> {
   const patches: Req[] = [];
-  const standings: Json[] = [];
+  const table = new FakeStandings(
+    () => s.team2 ? [A, s.team2] : [A],
+    () => s.isPlayoff ? [] : patches.filter((r) => r.body.team1_gain != null).map((r) => ({ ...matchupRow(s), ...r.body })),
+  );
   const statusWrites: Json[] = [];
   const cal = calendarRows ? regularCalendarRows() : null;
   const original = globalThis.fetch;
@@ -162,6 +166,8 @@ async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patche
 
     if (url.hostname !== 'stub.supabase.test') return ok({}); // Alpaca: no prices needed (snapshots carry them)
     const p = url.pathname;
+    const fromTable = table.answer(method, url, body);
+    if (fromTable !== undefined) return ok(fromTable);
     if (p === '/rest/v1/matchups' && method === 'PATCH') {
       patches.push({ method, url, body, accept });
       return ok([]);
@@ -170,15 +176,6 @@ async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patche
       return ok([matchupRow(s)]);
     }
     if (p === '/rest/v1/week_snapshots') return pagedSnapshots(url, snapshots(s));
-    if (p === '/rest/v1/league_standings' && standingsPointsFor !== undefined) {
-      if (method === 'PATCH') {
-        standings.push({ user: url.searchParams.get('user_id'), ...body });
-        return ok([]);
-      }
-      if (accept.includes('vnd.pgrst.object')) {
-        return ok({ wins: 0, losses: 0, ties: 0, points_for: standingsPointsFor, points_against: 0 });
-      }
-    }
     if (p === '/rest/v1/leagues' && accept.includes('vnd.pgrst.object')) {
       return ok({ current_week: 99, season_status: 'active' });
     }
@@ -208,7 +205,7 @@ async function score(s: Scenario, standingsPointsFor?: number): Promise<{ patche
       headers: { apikey: CRON_KEY, 'content-type': 'application/json' },
       body: '{}',
     }));
-    return { patches, status: res.status, body: await res.json(), statusWrites, standings };
+    return { patches, status: res.status, body: await res.json(), statusWrites, standings: table.writes };
   } finally {
     Object.assign(console, o);
     globalThis.fetch = original;
@@ -294,14 +291,14 @@ Deno.test('a fraction of a cent is not a lead: the percent decides, and the gain
   assertEquals([got.outcome_reason, got.winner_user_id, got.team1_gain, got.team2_gain], ['percent_tiebreak', A, 100, 100]);
 });
 
-Deno.test('season gain adds the same cents the week stored, so the season cannot drift from its weeks', async () => {
-  const { patches, standings } = await score({ team2: B, a: UP_10, b: { start: 200, end: 210.0004 } }, 50); // $100.004 -> $100.00
+Deno.test('season gain is the same cents the week stored, so the season cannot drift from its weeks', async () => {
+  const { patches, standings } = await score({ team2: B, a: UP_10, b: { start: 200, end: 210.0004 } }); // $100.004 -> $100.00
   const week = patches.find((r) => r.url.searchParams.get('id') === `eq.${MATCHUP}`)!.body;
   assertEquals(standings.length, 2);
-  const of = (u: string) => standings.find((r) => r.user === `eq.${u}`)!;
-  assertEquals([of(A).points_for, of(A).points_against], [50 + week.team1_gain, week.team2_gain]);
-  assertEquals([of(B).points_for, of(B).points_against], [50 + week.team2_gain, week.team1_gain]);
-  assertEquals(of(B).points_for, 150);
+  const of = (u: string) => standings.find((r) => r.user_id === u)!;
+  assertEquals([of(A).points_for, of(A).points_against], [week.team1_gain, week.team2_gain]);
+  assertEquals([of(B).points_for, of(B).points_against], [week.team2_gain, week.team1_gain]);
+  assertEquals(of(B).points_for, 100);
 });
 
 Deno.test('regular_season_true_tie: equal dollars and percent, no winner', () =>

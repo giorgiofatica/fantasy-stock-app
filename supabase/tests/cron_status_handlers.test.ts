@@ -21,6 +21,7 @@
  * the dynamically imported handlers, so it works without the flag too.
  */
 import { assert, assertEquals, assertFalse } from 'jsr:@std/assert';
+import { FakeStandings } from './fake_standings.ts';
 
 const CRON_KEY = 'test-cron-key-not-a-secret';
 // Env is process-global: remember what was there (a developer shell may hold real
@@ -98,6 +99,12 @@ function install(fake: Fake): () => void {
     const method = (req?.method ?? init?.method ?? 'GET').toUpperCase();
     const raw = req ? await req.text() : (init?.body as string | undefined);
     const body = raw ? JSON.parse(raw) : undefined;
+
+    // One league in season whose (empty) standings are already right: the season steps ask before they run.
+    const fromTable = method === 'GET' && url.pathname === '/rest/v1/leagues' && url.searchParams.get('select') === 'id'
+      ? [{ id: 'L1' }]
+      : new FakeStandings().answer(method, url, body);
+    if (fromTable !== undefined) return new Response(JSON.stringify(fromTable), { status: 200, headers: JSON_HEADERS });
 
     const custom = fake.route({ method, url, body });
     if (custom) return custom;

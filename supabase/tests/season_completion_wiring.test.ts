@@ -36,8 +36,8 @@ Deno.test('index.ts: the season-completion heal runs before the pending-matchup 
   const src = await Deno.readTextFile(INDEX);
   const adv = await Deno.readTextFile(ADVANCE);
 
-  const healCall = src.indexOf('healUncompletedSeasons(supabase, leagueIdFilter, onHealed)');
-  assert(healCall >= 0, 'healUncompletedSeasons is not called with onHealed in index.ts');
+  const healCall = src.indexOf('healUncompletedSeasons(supabase, leagueIdFilter, onHealed, (id) => standings.problem(id))');
+  assert(healCall >= 0, 'healUncompletedSeasons is not called with onHealed and the standings check in index.ts');
 
   const pendingQuery = src.indexOf(".from('matchups')\n      .select(`\n        id,");
   assert(pendingQuery >= 0, 'could not locate the pending-matchup query (index.ts restructured?)');

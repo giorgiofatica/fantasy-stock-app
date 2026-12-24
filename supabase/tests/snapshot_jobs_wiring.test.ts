@@ -239,7 +239,7 @@ Deno.test('process-week-results: every pending week is checked against its close
   const unknown = src.indexOf('if (weeksCloseUnknown > 0 || scheduleReadFailed) {');
   // The one exit that can say 'success' says it only with nothing refused (rule J2; played in
   // fallback_scorer_schedule_handler.test.ts).
-  const success = src.indexOf("status: refused + transitionsRefused > 0 ? 'failed' : 'success', attempt: 1,", guard);
+  const success = src.indexOf("status: refused + transitionsRefused + standingsBehind + resultsUnsaved > 0 ? 'failed' : 'success', attempt: 1,", guard);
   assertFalse(src.includes("status: 'success'"), 'an exit says success without looking at what was refused');
   assert(unknown > guard && success > unknown && src.slice(unknown, success).includes("status: 'failed'"), 'an unreadable close does not fail the run before the success write');
   assertFalse(/\.from\(['"]market_calendar['"]\)/.test(src), 'process-week-results reads market_calendar itself');
