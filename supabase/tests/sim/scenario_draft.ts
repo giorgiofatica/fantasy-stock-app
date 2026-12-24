@@ -54,6 +54,14 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
 
   const boss = DRAFTERS[0];
   const priceNow = (s: string) => w.prices.priceAt(s, clock.now());
+  // the largest companies are the ones over $140 outside the category: in "price ranges" they fit one slot only, so
+  // on every seed an auto-pick meets a larger company it may not take
+  const cap = new Map(SYMBOLS.map((s) => [s, marketCap(seed, s)]));
+  for (const s of SYMBOLS) {
+    if (priceNow(s) <= 140 || inCategory.includes(s)) continue;
+    cap.set(s, 1e12 + (cap.get(s) ?? 0));
+    await sql(`update symbols set market_cap = $2 where symbol = $1`, [s, cap.get(s)]);
+  }
   const cheapFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).map(priceNow).sort((a, b) => a - b);
 
   async function open(name: string, at: string, seats: Who[], rounds: number, rules: Record<string, unknown>, slots: Array<Record<string, unknown>> = []) {
@@ -123,7 +131,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     }
   }
   /** Stocks by the size of the company, smallest first: a queue of these is never what "the largest" would take. */
-  const smallFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).sort((a, b) => (marketCap(seed, a) ?? 0) - (marketCap(seed, b) ?? 0) || (a < b ? -1 : 1));
+  const smallFirst = () => SYMBOLS.filter((s) => !barred.includes(s)).sort((a, b) => (cap.get(a) ?? 0) - (cap.get(b) ?? 0) || (a < b ? -1 : 1));
   const saveQueue = (l: League, m: Who, symbols: string[]) => act('save a draft queue', `${m.name} saves a queue of ${symbols.length} ("${l.name}")`, 'ok', () => rpc(m, 'set_draft_queue', { p_league_id: l.id, p_symbols: symbols }));
   /** A manager's own order of preference, from the seed. */
   const liking = (m: Who, free: string[]) => { const k = seed * 31 + Number(m.id.slice(-2)) * 17; return [...free].sort((a, b) => ((SYMBOLS.indexOf(a) * 37 + k) % 61) - ((SYMBOLS.indexOf(b) * 37 + k) % 61) || (a < b ? -1 : 1)); };
@@ -189,9 +197,10 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   // ── 3. price ranges and a category ──────────────────────────────────────────────────────────
   // a stock nobody may draft, then a small company of the lowest range and one of the next
   const priced = (lo: number, hi: number) => smallFirst().filter((s) => priceNow(s) > lo && priceNow(s) < hi && !inCategory.includes(s));
-  await saveQueue(ranges, four[1], [barred[0], ...priced(0, 75).slice(0, 1), ...priced(85, 135).slice(0, 1)]);
+  const small = [...priced(0, 75).slice(0, 1), ...priced(85, 135).slice(0, 1)];
+  await saveQueue(ranges, four[1], [barred[0], ...small]);
   await until(ranges.at + 10_000);
-  await play(ranges, [four[1], four[3]], liking);
+  await play(ranges, [four[1], four[3]], (m, free) => liking(m, free.filter((s) => !small.includes(s)))); // nobody else reaches for the queued stocks
   await meetChoices(ranges);
   if ((await readDraft(w, ranges.id)).picks.some((p) => p.source.startsWith('auto_') && p.slot && inCategory.includes(p.symbol))) met.add('an auto-pick of a stock in the category');
 
