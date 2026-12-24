@@ -101,7 +101,7 @@ export class World {
   /** Leagues a scenario sets up so that their draft cannot start, and why (D1). */
   cannotStart = new Map<string, string>();
   /** Database requests of the server's own that fail for a while (prices have theirs: `prices.faults`). */
-  dbFaults: Array<{ from: number; to: number; method: string; match: RegExp; hits: number }> = [];
+  dbFaults: Array<{ from: number; to: number; method: string | RegExp; match: RegExp; hits: number }> = [];
   /** Every request an injected fault has broken so far, of prices or of the database. */
   get faultHits(): number { return this.prices.faultHits + this.dbFaults.reduce((n, f) => n + f.hits, 0); }
   /** Is a fault on at `t`? (A stock without a price is no fault.) */
@@ -138,9 +138,10 @@ export class World {
       alpaca: w.prices.alpaca,
       tag: opts.sharedHandlers ? 'shared' : `w${++WORLDS}`,
       mark: () => w.faultHits,
-      breaks: (method, url, headers) => {
+      breaks: (method, url, headers, body) => {
         if (identify(headers).role !== 'service_role') return false; // the server's own requests, never a manager's
-        const t = clock.now(), f = w.dbFaults.find((x) => t >= x.from && t < x.to && x.method === method && x.match.test(decodeURIComponent(url.pathname + url.search)));
+        const t = clock.now(), f = w.dbFaults.find((x) => t >= x.from && t < x.to && (x.method instanceof RegExp ? x.method.test(method) : x.method === method)
+          && x.match.test(`${decodeURIComponent(url.pathname + url.search)} ${body}`)); // an insert names its rows in the body
         if (f) f.hits++;
         return f !== undefined;
       },

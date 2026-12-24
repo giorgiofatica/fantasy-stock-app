@@ -5,10 +5,11 @@
  * One league of four, four weeks and playoffs for all four, so two games a week:
  *
  *   week 1  one stock's prices fail on Monday, from before the open to 6 PM ET: one manager has no week-start price
+ *           and on Friday, while its games are scored, the standings cannot be read
  *   week 2  the whole supplier is down on Friday from the close for an hour and a half
  *           and early on Saturday, when those games are scored, one manager's standings cannot be saved
  *   week 3  the database refuses to save ONE of the two games on Friday: one scored, one not
- *   week 4  the playoffs cannot be started on Friday
+ *   week 4  nobody's standings can be saved on Friday, and once they can, the playoffs cannot be started
  *   week 5  a semifinal's winner cannot be moved into the final on Friday
  *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
  *
@@ -23,6 +24,7 @@ import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
 export const FAULT_MANAGERS = [1, 2, 3, 4].map((i) => ({ id: `00000000-0000-4000-8000-00000000004${i}`, name: `mgr${i}` }));
 const H = 3_600_000, D = 24 * H, WEEKS = 6;
 const WEEK1_MONDAY = Date.parse('2027-01-04T00:00:00Z');
+const WRITE = /^(POST|PATCH|PUT|DELETE)$/;
 const DRAFT_AT = '2027-01-03T15:00:00Z';
 
 /** A planned break: `fn` is the job it must leave with work undone. */
@@ -75,7 +77,7 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     facts.breaks.push({ what, fn, from, to, hits: () => w.prices.broken.filter((b) => b.at >= from && b.at < to && (!symbols || b.symbols.some((s) => symbols.includes(s)))).length });
   };
   /** Break one kind of database request the server itself makes. */
-  const database = (what: string, fn: string, from: number, to: number, method: string, match: RegExp) => {
+  const database = (what: string, fn: string, from: number, to: number, method: string | RegExp, match: RegExp) => {
     if (!broken) return;
     const f = { from, to, method, match, hits: 0 };
     w.dbFaults.push(f);
@@ -88,17 +90,19 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     await w.scheduler.runUntil(monday - 2 * H); // Sunday evening
     say(`── week ${week} ──`);
     const who = FAULT_MANAGERS[(w.opts.seed + week) % 4], mine = await held(who.id);
+    if (week === 1) database('reading the standings', 'process-week-results', friday, friday + H / 2, 'GET', /\/league_standings\?/);
     if (week === 1) prices(`${mine[0]}'s prices on Monday`, 'snapshot-week-start', monday + 14 * H, monday + 23 * H, [mine[0]]);
     if (week === 2) prices('every price on Friday evening', 'snapshot-week-end', friday, friday + 1.5 * H);
     if (week === 2) { // with no prices on Friday, this week's games are scored early on Saturday
       const one = (await rows<{ u: string }>(`select team1_user_id::text u from matchups where league_id = $1 and week_number = 2 order by team1_user_id`, [league.id]))[w.opts.seed % 2].u;
-      database("saving a manager's standings", 'process-week-results', saturday, saturday + H, 'PATCH', new RegExp(`/league_standings\\?.*user_id=eq\\.${one}`));
+      database("saving a manager's standings", 'process-week-results', saturday, saturday + H, WRITE, new RegExp(`/v1/league_standings[? ].*${one}`));
     }
     if (week === 3) {
       const games = await rows<{ id: string }>(`select id::text id from matchups where league_id = $1 and week_number = 3 order by team1_user_id`, [league.id]);
       database('saving one of the two games', 'process-week-results', friday, friday + H / 2, 'PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`));
     }
-    if (week === 4) database('starting the playoffs', 'process-week-results', friday, friday + H / 2, 'POST', /\/rpc\/start_league_playoffs/);
+    if (week === 4) database('saving everybody\'s standings', 'process-week-results', friday, friday + H / 2, WRITE, /\/v1\/league_standings[? ]/);
+    if (week === 4) database('starting the playoffs', 'process-week-results', friday + H / 2, friday + 2 * H, 'POST', /\/rpc\/start_league_playoffs/);
     if (week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, 'PATCH', /\/matchups\?.*playoff_round_number=eq\.2/);
     if (week === 6) {
       database('completing the season', 'process-week-results', friday, saturday + 20 * 60_000, 'POST', /\/rpc\/complete_league_season/);
