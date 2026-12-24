@@ -22,9 +22,9 @@ after week 1. `scoring` (also nightly): two whole seasons side by side, five man
 three-team playoff, and four managers with a four-team one, where some stocks are given a week's prices so
 that games end level to the cent, level on percent as shown, or on the seed. `draft` (also nightly): six drafts
 on one Sunday: a saved order with a pick just inside the grace and one just past it, a budget with no room to
-spare, price ranges and a category with two managers away, an order never saved and no prices while a missed
-turn waits, three managers (postponed, then put right and started at a new time), and a price range no stock
-is in (postponed, never started). Every scenario checks the draft rules D1 to D6 on every league it has, the
+spare, price ranges and a category with two managers away (one left a queue), an order never saved and no prices while a missed
+turn of a manager with a queue waits, three managers (postponed, then put right and started at a new time), and a price range no stock
+is in (postponed, never started). Every scenario checks the draft rules D1 to D9 on every league it has, the
 trading rules O2 to O6 and O8, the claim rules C1 to C8 on whatever claims it makes, and the scoring and
 season rules W2, W3, W5 to W10, S1 and S3 to S5 on whatever it scored. The report names every rule of the rubric that was not checked.
 
@@ -43,7 +43,7 @@ exception). `CLOSE`: a stock held at the week's close has a closing price on its
 | `world.ts` | One world: database, clock, price world, gateway, scheduler. |
 | `scheduler.ts` | Reads `cron.job` (retry jobs created at run time included) and fires it. The 2-second sweep runs on its real cadence while a draft is open, and once at every other step otherwise; the every-minute claim jobs likewise, on their real minute only while a claim is waiting at or near an open. |
 | `scenario_one_league.ts`, `scenario_season.ts`, `scenario_trading.ts`, `scenario_claims.ts`, `scenario_scoring.ts`, `scenario_draft.ts` | The one week; the whole season; the trading week; the claims week; the two seasons with level weeks; the six drafts. |
-| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D6) in the fifth. |
+| `rubric_checks.ts`, `trading_checks.ts`, `claim_checks.ts`, `score_checks.ts`, `draft_checks.ts` | The checks, worded as the rubric words them; the trading rules (O2 to O6, O8) are in the second, the claim rules (C1 to C8) in the third, the scoring and season rules in the fourth, the draft rules (D1 to D9) in the fifth. |
 | `report.ts`, `run.ts`, `run_season.ts` | The report folder and the command line. |
 | `rubric_checks.test.ts`, `trading_checks.test.ts`, `claim_checks.test.ts`, `score_checks.test.ts`, `draft_checks.test.ts`, `report.test.ts` | Fast, no database: the checks on hand-made weeks, ledgers, claims, seasons and drafts, the list line. |
 | `sim_smoke.test.ts` | The PR smoke set and the checker's own proof (each check fails on broken data). |
@@ -85,9 +85,18 @@ The same seed and the same code give the same season, line for line (`SIM_DETERM
   dearest down met that on some seeds (905): a simulated manager tries a few, as a person would.
 - D1 knows a draft cannot start from its managers (fewer than four), or because the scenario said so
   (`world.cannotStart`). Any other postponement is a finding.
-- Not played: a draft queue, a commissioner's own draft controls, a turn with no stock that fits. How fast the
-  auto-pick is, and whether it took the queue's first or the largest company, are not judged: no rule of the
-  rubric says it.
+- Not played: a commissioner's own draft controls, a turn with no stock that fits, and a stock whose saved price is
+  far from its live one (D7 compares live prices, and in these drafts the two are the same).
+- The price supplier fails twice in `order never saved`: once for everything, and once only for the requests for one
+  stock at a time (`/stocks/snapshots` still answers), which is when an app that tests the supplier with a batch
+  request can take a failing supplier for twenty dead stocks.
+- `price ranges` has a category of only five stocks for its four managers. The commissioner takes two; an absent
+  manager has queued two more, and an app that lets them have both leaves somebody with a slot nothing can fill. D7
+  also looks at which slot a stock went in: the right stock in the wrong slot does the same harm.
+- The scenario holds the sweep back to try a late pick, then runs it itself. Left to its next tick, the auto-pick
+  would look slower than the app is.
+- A budget pick must keep back what the manager's other slots cost AFTER the others have taken the cheapest
+  stocks, not the cheapest there are now (Rules, Draft, "Which prices"). D5 and D7 work that out themselves.
 - O5 is a manager's own trade; a claim's trades are C8's (its run writes a minute after the opening price).
 - C3 compares everything a manager can read just before and just after someone else's claim. Some answers
   carry the time, so the clock may move before the first look, never between the two.

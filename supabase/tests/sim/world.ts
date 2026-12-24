@@ -10,7 +10,7 @@ import { PGlite } from 'npm:@electric-sql/pglite@0.2';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { loadChain } from '../full_chain.ts';
 import { CRON_KEY, FAKE_ENV, install, PUBLISHABLE, Rest, userToken } from './harness.ts';
-import { etDate, isSession, PriceWorld } from './price_world.ts';
+import { etDate, isSession, marketCap, PriceWorld } from './price_world.ts';
 import { Scheduler, SWEEP } from './scheduler.ts';
 import { SimLog } from './simlog.ts';
 
@@ -221,9 +221,9 @@ export class World {
               where extract(isodow from g) between 1 and 5`, [fromDate, throughDate]);
     await q(`update trading_schedule_in_force set schedule = 'regular'`);
     for (const s of SYMBOLS) {
-      await q(`insert into symbols (symbol, name, exchange, is_etf, active, is_draftable, last_price, last_price_at, enriched_at)
-               values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now()) on conflict (symbol) do nothing`,
-        [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now())]);
+      await q(`insert into symbols (symbol, name, exchange, is_etf, active, is_draftable, last_price, last_price_at, enriched_at, market_cap)
+               values ($1, $2, 'NASDAQ', false, true, true, $3, now(), now(), $4) on conflict (symbol) do nothing`,
+        [s, `Sim ${s} Inc`, this.prices.priceAt(s, clock.now()), marketCap(this.opts.seed, s)]);
     }
   }
 

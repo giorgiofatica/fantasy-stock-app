@@ -21,12 +21,15 @@ League lifecycle, "League size").
 
 | Id | Rule | From |
 |---|---|---|
-| D1 | A draft whose league has at least 4 managers starts by itself at its set time. | Rules, Draft, "The draft starts by itself"; League lifecycle, "League size" |
+| D1 | A draft whose league has at least 4 managers starts by itself at its set time. A league that is not ready when its room would open, an hour before, is postponed then: everyone is told and it does not start. | Rules, Draft, "The draft starts by itself", "When a draft can't start"; League lifecycle, "League size" |
 | D2 | Every draft that starts finishes with every slot of every manager filled. A missed turn is auto-picked. | Rules, Draft, "A draft pick CAN NEVER be unused." |
 | D3 | Once a manager's clock has run out (2 seconds' grace), their own pick is refused and the auto-pick takes the turn. | Rules, Draft, "No late picks" |
 | D4 | An auto-pick obeys every league rule a manual pick does. | Rules, Draft, "The auto-pick always stays within the league's rules" |
 | D5 | In a budget league no pick costs more than the budget left, and a draft is never stuck. | Rules, Draft, "Draft budget: no cushion, never stuck" |
-| D6 | Picks are made in the order the league's draft-order mode sets. | Rules, Draft, "Draft order" |
+| D6 | Picks are made in the order the league's draft-order mode sets, reversing each round. | Rules, Draft, "Draft order", "The order reverses each round" |
+| D7 | An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap. | Rules, Draft, "Auto-pick picks a good stock" |
+| D8 | When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits. | Rules, Draft, "The auto-pick is instant" |
+| D9 | A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick. | Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
 
 ## Owning and trading
 
@@ -150,6 +153,50 @@ League lifecycle, "League size").
   dollars had no written definition, and its check sat under W2. It is W10 now, with the
   definition in the rules. Both are the Planner's readings of the app as built, not
   rulings, and the rules say so.
+- **D1, D2 and D6 to D8, the draft** (2026-12-23). Raised by the Test Lead before it built
+  the draft checks. D1 has two halves: a ready league starts at its time, and one that is
+  not ready at the room-open gate is postponed there, with everyone told. A block that
+  first appears after the room has opened is not ruled, and a report says it was not
+  judged. D2 fails when a turn stays open while a stock fits and prices can be read. A
+  turn with no stock that fits, or with prices out, is a wait the rules name. D6 checks
+  the order running back each round. D7 and D8 are new, because D4 asked only that an
+  auto-pick is legal and the rules also say which stock it takes and how fast. D8's
+  figure is the Planner's reading of "instant" as built: the sweep fires every 2 seconds
+  and a pick takes a moment, so two firings, written as 4 seconds so that a slower sweep
+  fails. After an outage the app retries every 10 seconds, so two retries, 20 seconds. A
+  room that is open asks at zero.
+- **D5 and D7, what a budget pick must leave** (2026-12-23). Raised by the Test Lead. The
+  app keeps back more than the cheapest stocks on the board would cost: it assumes the
+  other managers take the cheapest first. That is the rule (Rules, Draft, "Which prices"),
+  because the other reading can leave a pick unused. "Legal" in D4, D5 and D7 uses it.
+- **D7, how far it looks** (2026-12-23). "The largest that fits" is judged among stocks
+  whose saved price is within 10% of fitting, which the app prices live. A stock further
+  out is looked for only when nothing nearer fits, so that a turn never stalls. A larger
+  company missed that way is not a D7 failure. Skipping the largest companies for
+  minutes after a price outage is one: the rule has no exception for our own throttle.
+- **D9, one price for both kinds of pick** (2026-12-23). Raised by the Orchestrator from
+  the fix for D7 after an outage. When the supplier refuses one-stock price requests and
+  still answers the many-stock one, the auto-pick was priced and a manager's own pick was
+  refused. D9 holds the two together. It does not cover a pick refused as late: in that
+  case the slow price can arrive after the clock, and the refusal is D3's. A stock the
+  supplier gives no price for at all is refused for both kinds of pick, and is no failure.
+- **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
+  its reading, `process-week-results` ends as `success` when a closed week had matchups
+  to score and every one was refused by the eligibility guards. J2 fails that: the job
+  had work and did none, and a list of refusals in the message does not make it a
+  success, because an alert reads the status. This is the repo notes' case 4. The same
+  exception as the week-start note holds: a week that has not closed, or a stock still
+  waiting for its price inside its deadline, is not work the run could do.
+- **J3, a refusal on purpose** (2026-12-23). A week with no saved prices is refused so
+  that no score is invented from today's prices. J3 allows that for as long as the prices
+  are missing. It does not allow the refusal to outlive its cause: once the fault ends,
+  the missing prices must be written and the week scored, within two firings of each job
+  on the way. If nothing can write them after the fault ends, that is a finding.
+- **J4, which seasons it compares** (2026-12-23). A fault that changes what a manager
+  could do (a refused buy, a later auto-pick, a claims run that did not happen) gives a
+  different season by design. J4 compares a faulted season with its clean twin only when
+  every manager's action, draft turn and claims run came out the same in both. For the
+  others a report says J4 was not judged, with the reason, and never counts it as passed.
 
 ## Stage 1's five
 
