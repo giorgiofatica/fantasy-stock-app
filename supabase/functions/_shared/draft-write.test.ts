@@ -500,6 +500,19 @@ Deno.test('livePrice port: a network error or timeout is price null (an outage),
   }
 });
 
+Deno.test('screenPrices port: a symbol the vendor does not list (400, 404, 422) is not an outage; any other failure is', async () => {
+  const real = globalThis.fetch;
+  try {
+    for (const [status, down] of [[400, false], [404, false], [422, false], [429, true], [503, true]] as const) {
+      globalThis.fetch = (() => Promise.resolve(new Response('{}', { status }))) as typeof fetch;
+      const r = await screenPorts().screenPrices(['A'], 1);
+      assertEquals([r.prices.size, r.unavailable === true], [0, down], String(status));
+    }
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 Deno.test('livePrice port: a refused request is the feed being down; a refused symbol, or one with no data, is not', async () => {
   const real = globalThis.fetch;
   try {

@@ -962,17 +962,34 @@ Deno.test('OUTAGE: recovery — after the cooldown a dead symbol that prices aga
 const bigMarket = (queue: string[] = []) =>
   new FakeMarket(Array.from({ length: 30 }, (_, i) => stock(`S${String(i).padStart(2, '0')}`, 50, { marketCap: 1000 - i })), [slot('s1', 10, 100)], queue);
 
-Deno.test('OUTAGE: the whole feed down -> outage after one stock, nothing cooled; the largest is taken once it is back', async () => {
+Deno.test('OUTAGE: the whole feed down -> outage after two stocks, nothing cooled; the largest is taken once it is back', async () => {
   const m = bigMarket();
   const st = stateWith({}, fillerPicks([]));
   m.vendorDown = true;
   const down = await chooseAutoPick(st, m, 7);
   assertEquals(down.kind === 'retry_later' && down.outage, true, JSON.stringify(down)); // an outage, not a search bound
-  assertEquals([m.priceCalls.length, m.failures.size], [1, 0]);
+  assertEquals([m.priceCalls.length, m.screenCalls.length, m.failures.size], [2, 1, 0]);
   m.vendorDown = false;
   const r = await chooseAutoPick(st, m, 7);
   assert(r.kind === 'pick', JSON.stringify(r));
   assertEquals(r.gated.symbol, 'S00');
+});
+
+Deno.test('OUTAGE: a slow outage that uses up the wall clock is still an outage, not a search bound', async () => {
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    for (const queue of [[], ['S25', 'S26']]) {
+      const m = bigMarket(queue);
+      m.vendorDown = true;
+      m.onFill = () => { now += WALL_BUDGET_MS + 1; }; // every stage of one fill request timed out
+      const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
+      assertEquals([r.kind === 'retry_later' && r.outage, m.failures.size], [true, 0], JSON.stringify(r));
+    }
+  } finally {
+    Date.now = real;
+  }
 });
 
 Deno.test('OUTAGE: the whole feed down with a queue -> the queued stock is still taken once it is back', async () => {
@@ -999,13 +1016,15 @@ Deno.test('OUTAGE: only the snapshot endpoint answers -> each stock is judged at
   }
 });
 
-Deno.test('OUTAGE: one failed request, and no snapshot price -> asked once more, and that stock is taken', async () => {
-  const m = bigMarket();
-  m.blips.add('S00');
-  m.screenPrices = () => Promise.resolve({ prices: new Map<string, number>(), requests: 1, unavailable: undefined });
-  const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
-  assert(r.kind === 'pick', JSON.stringify(r));
-  assertEquals([r.gated.symbol, m.failures.size], ['S00', 0]);
+Deno.test('OUTAGE: the screen is down and one stock fails -> the walk takes the next one, and the failed stock is not cooled', async () => {
+  for (const queue of [[], ['S00']]) {
+    const m = bigMarket(queue);
+    m.screenDown = true;
+    m.refused.add('S00');
+    const r = await chooseAutoPick(stateWith({}, fillerPicks([])), m, 7);
+    assert(r.kind === 'pick', JSON.stringify(r));
+    assertEquals([r.gated.symbol, m.failures.size], ['S01', 0]);
+  }
 });
 
 Deno.test('OUTAGE: stocks that keep failing while the feed is up are cooled, and the walk gets past them', async () => {
@@ -1016,7 +1035,7 @@ Deno.test('OUTAGE: stocks that keep failing while the feed is up are cooled, and
   }
   const st = stateWith({}, fillerPicks([]));
   assertEquals((await chooseAutoPick(st, m, 7)).kind, 'retry_later');
-  assertEquals(m.failures.size, LIVE_MAX_ATTEMPTS);
+  assertEquals([m.failures.size, m.priceCalls.length, m.screenCalls.length], [LIVE_MAX_ATTEMPTS, LIVE_MAX_ATTEMPTS, SCREEN_MAX_REQUESTS]);
   const r = await chooseAutoPick(st, m, 7);
   assert(r.kind === 'pick', JSON.stringify(r));
   assertEquals(r.gated.symbol, 'S25');

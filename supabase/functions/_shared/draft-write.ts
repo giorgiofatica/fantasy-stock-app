@@ -922,8 +922,8 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
     },
     feasibilityPool: (types, exclude, draftableOnly, depth) => poolGroups(admin, types, exclude, draftableOnly, depth),
     async screenPrices(symbols, maxRequests) {
-      // A 400 is one symbol Alpaca does not list: bisect so it costs only itself.
-      // Anything else (401/403/429/5xx, network) is the vendor being unavailable:
+      // A 400 (404, 422) is one symbol Alpaca does not list: bisect so it costs only itself.
+      // Anything else (vendorFailed: 401/403/429/5xx, network) is the vendor being unavailable:
       // stop at once and return nothing, so every candidate falls back to the fill
       // path and an outage is judged exactly as it was before the screen existed.
       let requests = 0;
@@ -931,7 +931,7 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
         requests++;
         const r = await fetchSnapshotPrices(chunk, deps.alpacaKey, deps.alpacaSecret);
         if (r.ok) return { ok: true, prices: r.prices };
-        if (r.status === 400) return { ok: false, status: 400 };
+        if (!vendorFailed(r)) return { ok: false, status: 400 };
         throw new Error(`screen_unavailable_${r.status}`);
       };
       try {
