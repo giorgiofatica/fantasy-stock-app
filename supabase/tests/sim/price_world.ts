@@ -77,7 +77,7 @@ export class PriceWorld {
       let d = addDays(date, -1);
       while (!isSession(d)) d = addDays(d, -1);
       return this.dailyClose(s, d);
-    }, (s, m) => !!this.pinned(s, m));
+    }, (s, m) => !!this.pinned(s, m), (s, t) => this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && (!f.symbols || f.symbols.includes(s))));
   }
   /** The market outside the regular session. Asked only while `extended` is in force. */
   readonly added: AddedHours;

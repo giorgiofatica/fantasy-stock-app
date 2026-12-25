@@ -270,7 +270,7 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     if (b.postponed) met.add(l === short ? 'a draft postponed for too few managers' : 'a draft postponed for its rules');
     say(`"${l.name}": ${b.postponed ? 'postponed' : b.status}`);
   }
-  const late = four[3], next = Date.parse('2027-01-04T01:00:00Z'); // 8:00 PM ET
+  const late = four[3], next = Date.parse(w.prices.hours === 'extended' ? '2027-01-04T03:00:00Z' : '2027-01-04T01:00:00Z'); // 8:00 PM ET, or 10:00 PM with the night market open
   short.seats = four;
   await act('join', `${late.name} joins "${short.name}"`, 'ok', () => invoke(late, 'join-league', { code: short.invite_code }));
   const moved = await w.as(boss.id).from('leagues').update({ draft_date: new Date(next).toISOString() }).eq('id', short.id).select().single();

@@ -47,6 +47,10 @@ Deno.test('J2 on the 23-hour day: a stock may wait for its first trade, and only
   assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), world(null)).length, 1); // 9:40 AM and 20 minutes to read it
   assertEquals(undoneWeekStart(l, four + 25 * 60_000, world(four)).length, 1); // it traded at 4 AM, and that can be read
   assertEquals(undoneWeekStart(l, four + 10 * 60_000, world(four)), []);
+  // the supplier leaves it out: nobody can know that it traded, until the wait is over
+  const behind = Object.assign(world(four), { leftOut: () => true });
+  assertEquals(undoneWeekStart(l, four + 25 * 60_000, behind), []);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), behind).length, 1);
   assertEquals(undoneWeekEnd(l, at('2027-01-09T01:05:00Z'), world(null)), []);
   assertEquals(undoneWeekEnd(l, at('2027-01-09T01:25:00Z'), world(null)).length, 2);
 });
@@ -67,6 +71,11 @@ Deno.test('J2 claims: a claim due today is waiting until trading opens again, an
   assertEquals(undoneClaims(l, at('2027-01-05T14:35:00Z')), []);
   assertEquals(undoneClaims(l, at('2027-01-05T14:41:00Z')).length, 1);
   assertEquals(undoneClaims({ ...l, claims: [{ ...l.claims[0], due: '2027-01-06' }] }, at('2027-01-05T14:41:00Z')), []);
+  // on the 23-hour day Tuesday opens on Monday at 9 PM ET
+  const night = new AddedHours(1, () => 50, () => true, () => 50);
+  assertEquals(undoneClaims(l, at('2027-01-05T02:05:00Z'), night), []);
+  assertEquals(undoneClaims(l, at('2027-01-05T02:11:00Z'), night).length, 1);
+  assertEquals(undoneClaims(l, at('2027-01-06T01:30:00Z'), night), []); // the closed hour
 });
 
 Deno.test('J1 and J2: every job played that they do not judge is named, a new one included', () => {

@@ -18,6 +18,10 @@
  *           hour a semifinal's winner cannot be moved into the final
  *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
  *
+ * On the 23-hour day (winter: the week closes Friday 8:00 PM ET) the closing prices are read at 8:25, 8:30 and 8:35 PM and then
+ * not before Monday, and the week is scored at 8:45 PM and on Saturday at 10 AM. So a week has one break of the scoring, at
+ * 8:45 PM, and some of the breaks above are left out. Week 2's price outage is 20 minutes, from 8:20 PM.
+ *
  * Every break ends while the job still has firings left that week. The same season is played first with nothing broken
  * (J4). A break that hit nothing, or left no work undone, is reported: the rules would not have been played. So is a
  * "part of it" break that left all of the work or none of it. Such a run cannot come from a price that is missing for
@@ -112,40 +116,51 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
     if (!done || !not) facts.missing.push(`a job that did part of its work (${what}: ${done} saved, ${not} not)`);
   };
 
+  const long = w.prices.hours === 'extended', MIN = 60_000;
   for (week = 1; week <= WEEKS; week++) {
     const monday = WEEK1_MONDAY + (week - 1) * 7 * D, friday = monday + 4 * D + 21 * H, saturday = monday + 5 * D;
+    const close = saturday + H; // of the 23-hour week
+    /** On the 23-hour day: the scoring run at 8:45 PM ET, and nothing after it. */
+    const scoring = (what: string, ...ways: Array<[method: string | RegExp, match: RegExp]>) => database(what, 'process-week-results', close + 40 * MIN, close + H, ...ways);
     facts.weeks.push(week);
     await w.scheduler.runUntil(monday - 2 * H); // Sunday evening
     say(`── week ${week} ──`);
     const who = FAULT_MANAGERS[(w.opts.seed + week) % 4], mine = await held(who.id);
-    if (week === 1) {
+    if (long && week === 1) scoring('working out the standings', ['POST', /\/rpc\/league_standings_ranked .*"p_through_week":/]);
+    if (!long && week === 1) {
       // with the league alone the same function seeds the playoffs: not this break's
       database('working out the standings', 'process-week-results', friday, friday + H / 2, ['POST', /\/rpc\/league_standings_ranked .*"p_through_week":/]);
       database('reading the saved standings', 'process-week-results', friday + H / 2, friday + 1.5 * H, ['GET', /\/v1\/league_standings\?/]);
     }
-    if (week === 1) prices(`${mine[0]}'s prices on Monday`, 'snapshot-week-start', monday + 14 * H, monday + 23 * H, [mine[0]]);
-    if (week === 2) prices('every price on Friday evening', 'snapshot-week-end', friday, friday + 1.5 * H);
-    if (week === 2) { // with no prices on Friday, this week's games are scored early on Saturday
+    if (week === 1) prices(`${mine[0]}'s prices on Monday`, 'snapshot-week-start', monday + (long ? 1 : 14) * H, monday + 23 * H, [mine[0]]);
+    if (week === 2) prices('every price on Friday evening', 'snapshot-week-end', long ? close + 20 * MIN : friday, long ? close + 40 * MIN : friday + 1.5 * H);
+    if (!long && week === 2) { // with no prices on Friday, this week's games are scored early on Saturday
       const one = (await rows<{ u: string }>(`select team1_user_id::text u from matchups where league_id = $1 and week_number = 2 order by team1_user_id`, [league.id]))[w.opts.seed % 2].u;
       database("saving a manager's standings", 'process-week-results', saturday, saturday + H, [WRITE, new RegExp(`/v1/league_standings[? ].*${one}`)]);
       database('reading who has played, for the standings', 'process-week-results', saturday + H, saturday + 2 * H, ['GET', /\/matchups\?select=id,is_playoff,team1_user_id,team2_user_id,team2_gain&/]);
     }
-    if (week === 3) { // Monday 9:35 AM ET is the first run after the open
-      database("saving one league's week-start prices", 'snapshot-week-start', monday + 14 * H, monday + 15 * H, ['POST', new RegExp(`/v1/week_snapshots.*${league.id}`)]);
-      await partly("the leagues' week-start prices on Monday", monday + 14 * H + 36 * 60_000,
+    if (week === 3) { // Monday 9:35 AM ET is the first run after the open (on the 23-hour day Sunday, 9:25 PM)
+      const first = long ? monday + 2 * H : monday + 14 * H;
+      database("saving one league's week-start prices", 'snapshot-week-start', first, first + H, ['POST', new RegExp(`/v1/week_snapshots.*${league.id}`)]);
+      await partly("the leagues' week-start prices on Monday", first + (long ? 26 : 36) * MIN,
         `select count(*) filter (where got)::int done, count(*) filter (where not got)::int not from (select exists (select 1 from week_snapshots s where s.league_id = l.id and s.week_number = 3) got from leagues l) x`, []);
     }
     if (week === 3) {
       const games = await rows<{ id: string }>(`select id::text id from matchups where league_id = $1 and week_number = 3 order by team1_user_id`, [league.id]);
-      database('saving one of the two games', 'process-week-results', friday, friday + H / 2, ['PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`)]);
+      const way: [string, RegExp] = ['PATCH', new RegExp(`/matchups\\?.*id=eq\\.${games[w.opts.seed % 2].id}`)];
+      if (long) scoring('saving one of the two games', way);
+      else database('saving one of the two games', 'process-week-results', friday, friday + H / 2, way);
     }
-    if (week === 4) {
+    if (long && week === 4) scoring('starting the playoffs', ['POST', /\/rpc\/start_league_playoffs/]);
+    if (!long && week === 4) {
       database("saving everybody's standings", 'process-week-results', friday, friday + H / 2, [WRITE, /\/v1\/league_standings[? ]/]);
       database('reading which leagues need their standings repaired', 'process-week-results', friday + H / 2, friday + 1.5 * H, ['GET', /\/leagues\?select=id&/]);
       database('starting the playoffs', 'process-week-results', friday + 1.5 * H, saturday + 1.25 * H, ['POST', /\/rpc\/start_league_playoffs/]);
     }
-    if (week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, ['PATCH', /\/matchups\?.*playoff_round_number=eq\.2/]);
-    if (week === 6) {
+    if (long && week === 5) scoring("moving a semifinal's winner on", ['PATCH', /\/matchups\?.*playoff_round_number=eq\.2/]);
+    if (!long && week === 5) database("moving a semifinal's winner on", 'process-week-results', friday, friday + H / 2, ['PATCH', /\/matchups\?.*playoff_round_number=eq\.2/]);
+    if (long && week === 6) scoring('completing the season', ['POST', /\/rpc\/complete_league_season/]);
+    if (!long && week === 6) {
       database('completing the season', 'process-week-results', friday, saturday + 20 * 60_000, ['POST', /\/rpc\/complete_league_season/]);
       database('reading the final to complete the season', 'process-week-results', saturday + 20 * 60_000, saturday + 2 * H, ['GET', /\/matchups\?.*select=id,playoff_round_number/]);
     }
@@ -161,10 +176,10 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
       const trader = FAULT_MANAGERS[(w.opts.seed + week + 1) % 4], sell = (await held(trader.id))[0];
       await act('swap', `${trader.name} swaps ${sell} for ${free}`, 'ok', call(trader.id, 'record-trade', { league_id: league.id, action: 'swap', symbol: free, sell_symbol: sell }));
       if (week === 3) { // the stock just sold waits for claims until tomorrow's open
-        const open = monday + 3 * D + 14.5 * H;
+        const open = monday + 3 * D + (long ? 2 : 14.5) * H;
         database('saving a claim', 'claims-run', open, open + H / 3, ['POST', /\/rpc\/commit_claims_run/]);
         const wants = FAULT_MANAGERS[(w.opts.seed + week + 2) % 4], drop = (await held(wants.id))[0];
-        await w.scheduler.runUntil(monday + 2 * D + 22 * H); // the evening: a claim is only taken while the market is closed
+        await w.scheduler.runUntil(long ? open - H / 2 : monday + 2 * D + 22 * H); // the evening (8:30 PM ET on the 23-hour day): a claim is only taken while the market is closed
         await act('claim', `${wants.name} claims ${sell}, dropping ${drop}`, 'ok', () => w.as(wants.id).rpc('place_claim', { p_league_id: league.id, p_symbol: sell, p_sell_symbol: drop }) as unknown as PromiseLike<Reply>);
       }
     }
@@ -173,8 +188,8 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
       // no row: the season never came to its playoffs. The rules say why, and the break is reported as not played
       if (!row) facts.missing.push("a job that did part of its work (closing prices on Friday: nobody has a week 5 to close)");
       else {
-        database("saving one stock's closing price", 'snapshot-week-end', friday, friday + H / 2, ['PATCH', new RegExp(`/week_snapshots\\?.*id=eq\\.${row.id}`)]);
-        await partly('closing prices on Friday', friday + 6 * 60_000,
+        database("saving one stock's closing price", 'snapshot-week-end', long ? close + 20 * MIN : friday, long ? close + 28 * MIN : friday + H / 2, ['PATCH', new RegExp(`/week_snapshots\\?.*id=eq\\.${row.id}`)]);
+        await partly('closing prices on Friday', long ? close + 26 * MIN : friday + 6 * MIN,
           `select count(week_end_price)::int done, (count(*) - count(week_end_price))::int not from week_snapshots where league_id = $1 and week_number = 5`, [league.id]);
       }
     }

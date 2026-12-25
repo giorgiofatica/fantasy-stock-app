@@ -64,6 +64,7 @@ export class AddedHours {
     /** Does the stock trade at all then? (an injected spell without a price) */ private hasPrice: (sym: string, ms: number) => boolean,
     /** The regular session's last price before a day. */ private closeBefore: (sym: string, date: string) => number,
     /** Is the stock's price planned then? Every trade is at that price. */ private planned: (sym: string, minuteMs: number) => boolean = () => false,
+    /** Is the supplier leaving the stock out of its answers then, though it has traded? */ readonly leftOut: (sym: string, ms: number) => boolean = () => false,
   ) {}
 
   kind(sym: string): Kind {

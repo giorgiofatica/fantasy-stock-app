@@ -16,7 +16,7 @@ const noPrice = (v: Violation) => v.rule === 'C6' && v.found === 'failed: no_pri
 
 export const KNOWN: Known[] = [
   { id: 'claims-9pm', name: 'Every claim fails at the 9 PM opening: the app reads a feed that is silent then (price spec, section 6, not built)',
-    is: (v, t, all) => (noPrice(v) && since(v, t) <= 10)
+    is: (v, t, all) => (noPrice(v) && since(v, t) <= 25) // 20 minutes late in the season where claims cannot be saved at first
       // …and what follows from it: the claims end when the app stops waiting, three minutes after the opening, and none is ever won
       || (v.rule === 'C2' && /processed long after the opening/.test(v.what) && since(v, t) <= 4)
       || (v.rule === 'RUN' && all.some(noPrice) && /never had (a claim that ended (won|lost|void)|a second claim on one free place that found the roster full \(\w+: no_price\)),/.test(v.what)) },
@@ -26,6 +26,8 @@ export const KNOWN: Known[] = [
     is: (v, t) => { const s = /the auto-pick of (\S+) \(pick \d+\) is not at the stock's price/.exec(v.what); return v.rule === 'D4' && !!s && v.at !== undefined && v.found === `$${t.regularPrice(s[1], v.at).toFixed(2)}`; } },
   { id: 'half-day-w3', name: 'A week that closes at 5:00 PM on a half day is scored at 7:45 PM: the scoring run at 5:00 PM comes before its closing prices are known (what W3 should say here is with the Planner)',
     is: (v) => v.rule === 'W3' && v.expected === 'scored at 2027-11-26T22:00:00.000Z' && v.found === 'scored at 2027-11-27T00:45:00.000Z' },
+  { id: 'friday-outage', name: 'A price outage from 8:25 to 8:35 PM on a winter Friday leaves the week unscored until the next Friday: the closing prices are not asked for again before Monday',
+    is: (v) => v.rule === 'W3' && v.expected === 'scored at 2027-01-16T01:45:00.000Z' && v.found === 'scored at 2027-01-22T21:15:00.000Z' },
 ];
 
 /** Mark the failures of a 23-hour season that are known. */

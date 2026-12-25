@@ -98,8 +98,8 @@ export function undoneWeekStart(l: JobLeague, now: number, added?: AddedHours): 
     const s = weekSessions(g, added);
     if (!s || now < s.open) return [];
     const have = new Set(l.rows.filter((r) => r.user === user && r.week === g.week && !r.mid && (r.start ?? 0) > 0).map((r) => r.symbol));
-    // a stock that has traded since the open is not waiting, once that trade can be read
-    const due = (x: string) => now >= s.startDue || (added?.firstTrade(x, s.open, now - EDGE_READ) ?? null) !== null;
+    // a stock that has traded since the open is not waiting, once that trade can be read: not while the supplier leaves it out
+    const due = (x: string) => now >= s.startDue || (!!added && !added.leftOut(x, now) && added.firstTrade(x, s.open, now - EDGE_READ) !== null);
     return holding(l, user, g.start).filter((x) => !have.has(x) && due(x)).map((x) => `week ${g.week}: ${last4(user)}'s ${x} has no week-start price`);
   });
 }
@@ -115,8 +115,8 @@ export function undoneWeekEnd(l: JobLeague, now: number, added?: AddedHours): st
 }
 
 /** What a claims run at `now` had to do and did not: a claim due today or earlier that is still waiting once the hold is over. */
-export function undoneClaims(l: JobLeague, now: number): string[] {
-  const d = etDate(now), b = isSession(d) ? sessionBounds(d) : null;
+export function undoneClaims(l: JobLeague, now: number, added?: AddedHours): string[] {
+  const night = added?.sessionAt(now), d = night?.date ?? etDate(now), b = added ? night : isSession(d) ? sessionBounds(d) : null;
   if (!b || now < b.open + DEADLINE || now >= b.close) return [];
   return l.claims.filter((c) => c.due <= d).map((c) => `${last4(c.user)}'s claim for ${c.symbol}, due ${c.due}, is still waiting`);
 }
