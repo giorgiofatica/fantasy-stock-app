@@ -412,10 +412,10 @@ building anything, and don't reopen a rule without him.
       running under the other two.
   - **It is a look, not a go to build.** Nothing has changed in the app, the icon file
     (`apps/mobile/assets/images/icon.png`) or the site.
-  - **Open, the standard crest.** By his 2026-12-03 ruling it takes the logo's colours, which
-    were then the app icon's green to teal on a white shield. The boards drew the crest only as
-    it is today and with B. He has not seen it in A's colours, so the crest stays as it is until
-    he has.
+  - **The standard crest, settled the same day:** it comes in White and in Navy, and the
+    player picks (Onboarding, "The standard crest comes in White and in Navy"). By his
+    2026-12-03 ruling it took the logo's colours, which were then the app icon's green to teal
+    on a white shield.
   - **Still open:** the name (Stockade is not decided, above), the lettering of the name (1, 2
     or 3 on `#call-stockade-brand`), and the usual trademark search and lawyer's check before
     launch.
@@ -4674,8 +4674,38 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         before it stands.
       - **2026-12-25: the logo's colours are changing, so this is open again.** He picked
         the logo in the app's colours ("i like A, the current design with the new colors",
-        under Direction), which drops the green. He has not yet seen the standard crest in
-        those colours. Until he has, the crest stays the green to teal on a white shield.
+        under Direction), which drops the green. He had not yet seen the standard crest in
+        those colours. Settled the same day, next.
+    - **The standard crest comes in White and in Navy, and the player picks** (2026-12-25,
+      about 1:30 PM PT; typed in the Orchestrator's chat on the Design Lead's board
+      `#call-crest-bars`, on `design/stockade-brand-1224`, added at `f753e37a`; relayed to the
+      Planner and checked against that chat's transcript). Asked "Which one do you want:
+      White, Navy, or keep the green?", he typed: "I think both should be offered. White or
+      navy"
+      - **White, as drawn:** today's white shield, with two grey bars (`#505B72`) and a teal
+        tallest bar (`#00708E`). **Navy, as drawn:** a navy shield (`#060A1F`) with two
+        grey-blue bars (`#98A8C5`), a cyan tallest bar (`#35EEFF`) and a grey-blue edge
+        (`#58698C`). The bars keep their shape and their place in the shield.
+      - The Orchestrator's reading, and the Planner's: a player chooses between the two,
+        neither is earned, and the green crest goes, since he named only these two. This
+        replaces "The logo's colours are the app icon's (A)" above.
+      - Told to him with the options: the Design Lead and the Orchestrator recommended White,
+        because in Dark the Navy shield nearly disappears into the page, leaving its edge and
+        its bars.
+      - **Not ruled. The Orchestrator's default,** told to him in the same chat right after
+        his answer ("Tell me if you'd rather start people on Navy.") and not objected to:
+        everyone starts on White, people wearing the green crest now are on White, and Navy
+        sits beside White under Standard on the Crests screen.
+      - **The Planner's readings, his to overrule:** the two are one crest in two colourings.
+        So both are named Rookie with the same line, the collection still counts 20 (21 with
+        Recruiter), and changing between them plays no reveal.
+      - With the whole screen grey the two differ by light against dark: one shield is white
+        and the other near black (19.6 to 1). Each blends into one theme's page, White in
+        Light as today and Navy in Dark, and is held there by its edge and its bars.
+      - **A look and a rule, not a go to build.** He sees the Crests screen drawn with both
+        before anything is built. Plan, with how the crest is stored and what an older app
+        shows:
+        [`plans/2026-12-25-standard-crest-white-and-navy.md`](plans/2026-12-25-standard-crest-white-and-navy.md).
     - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
       2026-12-03**, by three rulings below: it stays, earned through a personal invite
       ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
