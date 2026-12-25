@@ -690,11 +690,10 @@ Deno.serve(async (req) => {
       //    (league_id, user_id, week_number, symbol) unique constraint, so an
       //    overlapping retry re-converges instead of duplicating or failing.
       //    ORDER MATTERS: the mid-week buys' rows go in FIRST, in one all-or-nothing
-      //    statement, and only then are the existing rows closed. process-week-results
-      //    can only judge the rows that exist, so while a buy has no row, at least one
-      //    other row of the week must still have no week_end_price: that is what makes
-      //    the scorer refuse ('close_incomplete') instead of scoring without the buy.
-      //    Closing first left a week that looked finished if this run stopped here.
+      //    statement, and nothing is closed until every buy has its row. process-week-results
+      //    judges each manager by the rows that exist, so a manager whose buy has no row
+      //    must not have all their other rows closed: they would look finished and be
+      //    scored without the buy. Closing first left exactly that if this run stopped here.
       const newSnapshots = work.inserts;
       if (newSnapshots.length > 0) {
         const { error: upsertErr } = await supabase
