@@ -41,7 +41,7 @@
  * (notifyNextPicker). A push failure is logged and never fails the pick.
  */
 import { fetchSnapshotPrices, vendorFailed } from './alpaca-price.ts';
-import { type DraftPrice, fetchDraftPrice, readDraftPriceContext } from './draft-price.ts';
+import { type DraftPrice, draftUsesDataRule, fetchDraftPrice, readDraftPriceContext } from './draft-price.ts';
 import type { PriceContext } from './price-state.ts';
 import { fetchPricesBisecting } from './price-bisect.ts';
 import { fetchEligibleCategoryIdsBatch } from './category-eligibility.ts';
@@ -824,8 +824,9 @@ function toCandidate(s: any): BotSymbolCandidate {
 /** The real I/O behind chooseAutoPick. Every port THROWS on a read failure:
  * a failed read must never look like "nothing legal" (which would skip). */
 export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: AutoPickDeps): AutoPickPorts {
-  // The trading schedule, read once per attempt (the ports are one attempt's), at its first price.
+  // The trading schedule, read once per attempt (the ports are one attempt's), when first needed.
   let priceContext: Promise<PriceContext> | null = null;
+  const schedule = () => priceContext ??= readDraftPriceContext(admin);
   return {
     async loadSlots() {
       const { slots, error } = await loadSlots(admin, leagueId);
@@ -925,6 +926,10 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
     },
     feasibilityPool: (types, exclude, draftableOnly, depth) => poolGroups(admin, types, exclude, draftableOnly, depth),
     async screenPrices(symbols, maxRequests) {
+      // The snapshot is the regular feed. Under the added hours' rule it would refuse, and cache, a
+      // price the draft does not use, so nothing is screened: each candidate gets its own read.
+      // `unavailable` only stops further screening; it is no outage and cools no stock.
+      if (draftUsesDataRule(new Date(), await schedule())) return { prices: new Map<string, number>(), requests: 0, unavailable: true };
       // A 400 (404, 422) is one symbol Alpaca does not list: bisect so it costs only itself.
       // Anything else (vendorFailed: 401/403/429/5xx, network) is the vendor being unavailable:
       // stop at once and return nothing, so every candidate falls back to the fill
@@ -951,8 +956,7 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
       // (retry_later, cooled, escalated), never an 'unhandled' 500.
       let fill: DraftPrice;
       try {
-        priceContext ??= readDraftPriceContext(admin);
-        fill = await fetchDraftPrice(symbol, await priceContext, deps.alpacaKey, deps.alpacaSecret);
+        fill = await fetchDraftPrice(symbol, await schedule(), deps.alpacaKey, deps.alpacaSecret);
       } catch (e) {
         console.error('auto-pick: no_price (request failed)', leagueId, symbol, String(e));
         return { price: null, source: null, down: true };

@@ -2,42 +2,38 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d5e525ed6e4d22a14e0400c9aba73a144c0b261a",
-    "commitShort": "d5e525ed",
+    "commit": "6de5f5abc69f9acdab38e6dcff4f332490713234",
+    "commitShort": "6de5f5ab",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "fix/draft-price-longer-hours",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/_shared/auto-pick.ts"
-      },
-      {
-        "code": "??",
         "path": "supabase/functions/_shared/draft-price.test.ts"
       },
       {
-        "code": "??",
+        "code": "M",
         "path": "supabase/functions/_shared/draft-price.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/_shared/draft-write.ts"
+        "path": "supabase/functions/_shared/draft-write.test.ts"
       },
       {
         "code": "M",
-        "path": "supabase/functions/validate-and-record-pick/index.ts"
+        "path": "supabase/functions/_shared/draft-write.ts"
       }
     ],
-    "timestamp": "2026-12-25T03:41:29Z",
-    "sourceHash": "sha256:e847830f56f21f93acc82f13bf40eec5a8ff05b6f7d7b9cb89d1cd711abd70f5",
+    "timestamp": "2026-12-25T05:35:36Z",
+    "sourceHash": "sha256:643c9d07068033fe7e250f293f79563055ff91f4ccc518898766e94a52b69732",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 80.6,
+    "ageHours": 82.5,
     "ageDays": 3.4,
     "staleAfterDays": 14,
     "stale": false,
@@ -37111,8 +37107,8 @@
       "supabase/functions/_shared/draft-write.ts:291 -> draft_feasibility_pool",
       "supabase/functions/_shared/draft-write.ts:461 -> claim_outage_escalation",
       "supabase/functions/_shared/draft-write.ts:580 -> note_draft_bounded",
-      "supabase/functions/_shared/draft-write.ts:856 -> auto_pick_search_candidates",
-      "supabase/functions/_shared/draft-write.ts:899 -> record_live_prices",
+      "supabase/functions/_shared/draft-write.ts:857 -> auto_pick_search_candidates",
+      "supabase/functions/_shared/draft-write.ts:900 -> record_live_prices",
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
       "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
       "supabase/functions/_shared/trading-calendar.ts:101 -> trading_calendar_windows",
@@ -37334,12 +37330,12 @@
       "supabase/functions/_shared/draft-write.ts:612 -> drafts.insert",
       "supabase/functions/_shared/draft-write.ts:635 -> draft_stalls.delete",
       "supabase/functions/_shared/draft-write.ts:638 -> draft_turn_outages.delete",
-      "supabase/functions/_shared/draft-write.ts:837 -> draft_queue.select",
-      "supabase/functions/_shared/draft-write.ts:847 -> symbols.select",
-      "supabase/functions/_shared/draft-write.ts:876 -> auto_pick_price_failures.select",
-      "supabase/functions/_shared/draft-write.ts:885 -> auto_pick_price_failures.upsert",
-      "supabase/functions/_shared/draft-write.ts:890 -> auto_pick_price_failures.delete",
-      "supabase/functions/_shared/draft-write.ts:913 -> symbols.select",
+      "supabase/functions/_shared/draft-write.ts:838 -> draft_queue.select",
+      "supabase/functions/_shared/draft-write.ts:848 -> symbols.select",
+      "supabase/functions/_shared/draft-write.ts:877 -> auto_pick_price_failures.select",
+      "supabase/functions/_shared/draft-write.ts:886 -> auto_pick_price_failures.upsert",
+      "supabase/functions/_shared/draft-write.ts:891 -> auto_pick_price_failures.delete",
+      "supabase/functions/_shared/draft-write.ts:914 -> symbols.select",
       "supabase/functions/_shared/job-status-io.ts:149 -> cron_job_status.select",
       "supabase/functions/_shared/job-status-io.ts:198 -> cron_job_status.update",
       "supabase/functions/_shared/job-status-io.ts:99 -> cron_job_status.upsert",
@@ -37728,7 +37724,7 @@
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
       "apps/web/src/pages/Login.jsx:120 on_conflict user_profiles (id)",
       "apps/web/src/pages/Profile.jsx:84 on_conflict user_profiles (id)",
-      "supabase/functions/_shared/draft-write.ts:885 on_conflict auto_pick_price_failures (league_id,symbol)",
+      "supabase/functions/_shared/draft-write.ts:886 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/process-week-results/standings-sync.ts:102 on_conflict league_standings (league_id,user_id)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",

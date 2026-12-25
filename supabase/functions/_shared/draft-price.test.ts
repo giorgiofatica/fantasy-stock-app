@@ -11,7 +11,7 @@ import { fetchDraftPrice } from './draft-price.ts';
 import { buildPoolGroups } from './draft-feasibility.ts';
 import type { Slot } from './draft-validation.ts';
 import { supabaseAutoPickPorts } from './draft-write.ts';
-import { etDate, type PriceContext, type WindowRow } from './price-state.ts';
+import type { PriceContext, WindowRow } from './price-state.ts';
 
 type Reply = { status: number; body?: unknown; text?: string };
 /** A vendor answer by kind of request: 'trades/latest?overnight', 'quotes/latest?iex', 'trades?sip', 'bars?sip', 'snapshots?iex'. */
@@ -52,11 +52,30 @@ const row = (schedule: unknown, extra: Record<string, unknown> = {}): WindowRow 
 const REGULAR: PriceContext = { row: row('regular'), calendar: null };
 const EXTENDED: PriceContext = { row: row('extended'), calendar: [] };
 const UNREADABLE: PriceContext = { row: null, calendar: null };
-/** extended, and now lies inside the trading day's regular session */
-const EXTENDED_IN_SESSION = (): PriceContext => {
-  const today = etDate(Date.now())!;
-  return { row: row('extended', { status: 'open', trading_day: today }), calendar: [{ date: today, openEt: '00:00', closeEt: '23:59' }] };
+/** extended, the window open for Wednesday 2026-12-23 (regular session 14:30 to 21:00 UTC) */
+const EXTENDED_TRADING_DAY: PriceContext = {
+  row: row('extended', { status: 'open', trading_day: '2026-12-23' }),
+  calendar: [{ date: '2026-12-23', openEt: '09:30', closeEt: '16:00' }],
 };
+
+/** Runs `fn` with the clock stopped at `iso`. */
+async function atClock<T>(iso: string, fn: () => Promise<T>): Promise<T> {
+  const Real = Date;
+  const at = Real.parse(iso);
+  globalThis.Date = class extends Real {
+    constructor(...a: unknown[]) {
+      super(...(a.length ? a : [at]) as [number]);
+    }
+    static override now() {
+      return at;
+    }
+  } as DateConstructor;
+  try {
+    return await fn();
+  } finally {
+    globalThis.Date = Real;
+  }
+}
 
 /** Friday night: the regular feed still shows the 3:59 PM trade, the added hours a later one. */
 const fridayNight: Vendor = (kind) => {
@@ -89,11 +108,39 @@ for (const [name, vendor] of REGULAR_CASES) {
 }
 
 Deno.test('the added hours keep the old draft price inside the regular session', async () => {
-  await withVendor(fridayNight, async (asked) => {
-    assertEquals(await price(EXTENDED_IN_SESSION()), { price: 100, source: 'trade.p', dataRule: false });
-    assertEquals(asked, ['trades/latest?iex']);
-  });
+  await atClock('2026-12-23T17:00:00Z', () =>
+    withVendor(fridayNight, async (asked) => {
+      assertEquals(await price(EXTENDED_TRADING_DAY), { price: 100, source: 'trade.p', dataRule: false });
+      assertEquals(asked, ['trades/latest?iex']);
+    }));
 });
+
+const EDGES: Array<[string, string, boolean]> = [
+  ['9:29:59 AM Eastern', '2026-12-23T14:29:59Z', true],
+  ['9:30:01 AM Eastern', '2026-12-23T14:30:01Z', false],
+  ['3:59:59 PM Eastern', '2026-12-23T20:59:59Z', false],
+  ['4:00:01 PM Eastern', '2026-12-23T21:00:01Z', true],
+];
+for (const [name, iso, addedHours] of EDGES) {
+  Deno.test(`a draft at ${name} takes ${addedHours ? "the added hours' price, unscreened" : "the regular session's price, screened"}`, async () => {
+    const today = EXTENDED_TRADING_DAY.row!;
+    const admin = {
+      rpc: () => Promise.resolve({ data: [today], error: null }),
+      from: () => {
+        const q = { select: () => q, gte: () => q, lte: () => q, order: () => Promise.resolve({ data: [{ session_date: '2026-12-23', open_et: '09:30', close_et: '16:00' }], error: null }) };
+        return q;
+      },
+    };
+    await atClock(iso, () =>
+      withVendor(fridayNight, async () => {
+        const p = ports(admin);
+        const screen = await p.screenPrices(['AAA'], 5);
+        assertEquals([screen.prices.size, screen.requests, screen.unavailable === true], addedHours ? [0, 0, true] : [1, 1, false]);
+        const live = await p.livePrice('AAA');
+        assertEquals([live.price, live.source], addedHours ? [104.5, 'overnight.trade.p'] : [100, 'trade.p']);
+      }));
+  });
+}
 
 Deno.test('an unreadable schedule does not stop a draft: the old read, and a log line naming the stock', async () => {
   for (const ctx of [UNREADABLE, { row: row(null), calendar: [] }]) {
@@ -254,4 +301,72 @@ Deno.test('a last real trade from the added hours is written back to the price c
     assert(choice.kind === 'pick' && choice.gated.price === 60 && choice.priceSource === source);
     assertEquals(seen.written, [...written], source);
   }
+});
+
+// ---- A queued near-miss: the screen must not judge it on a price the draft does not use --------
+
+/** Slot floor $102, cached $101, regular feed's last trade $100, overnight's $104.50. */
+async function queuedNearMiss(schedule: string) {
+  const written: Array<[string[], number[]]> = [];
+  const admin = {
+    ...scheduleAdmin(schedule),
+    rpc: (name: string, args: { p_symbols: string[]; p_prices: number[] }) => {
+      if (name === 'record_live_prices') {
+        written.push([args.p_symbols, args.p_prices]);
+        return Promise.resolve({ data: null, error: null });
+      }
+      return Promise.resolve({ data: [row(schedule)], error: null });
+    },
+  };
+  const real = ports(admin);
+  const slot: Slot = { id: 'slot-1', slotIndex: 0, slotCount: 1, priceMin: 102, priceMax: null, categoryId: null };
+  const { p, seen } = searchPorts(real.livePrice);
+  const stock = { symbol: 'AAA', lastPrice: 101, isDraftable: true, marketCap: 10 };
+  const search: AutoPickPorts = {
+    ...p,
+    loadSlots: () => Promise.resolve([slot]),
+    loadQueue: () => Promise.resolve({ queue: ['AAA'], meta: [stock] }),
+    searchCandidates: (_s, exclude) => Promise.resolve(exclude.includes('AAA') ? [] : [stock]),
+    screenPrices: real.screenPrices,
+    recordLivePrices: real.recordLivePrices,
+    feasibilityPool: (types, exclude, draftableOnly, depth) =>
+      Promise.resolve(buildPoolGroups(types, [{ symbol: 'AAA', cachedPrice: 101, eligibility: new Set<string>(), isDraftable: true }], { exclude, draftableOnly, depth })),
+  };
+  const state: AutoPickState = { ...STATE, order: ['u1'], rules: { ...STATE.rules, stakeMode: 'price_tiers' } };
+  return await withVendor(fridayNight, async (asked) => ({
+    choice: await chooseAutoPick(state, search, 1),
+    asked: [...asked],
+    written,
+    cooled: seen.cooled,
+  }));
+}
+
+Deno.test('added hours: a queued near-miss the regular-feed screen would refuse is drafted, and the screen writes no price', async () => {
+  const { choice, asked, written, cooled } = await queuedNearMiss('extended');
+  assert(choice.kind === 'pick', choice.kind);
+  assertEquals([choice.source, choice.gated.symbol, choice.gated.price], ['auto_queue', 'AAA', 104.5]);
+  assert(!asked.includes('snapshots?iex'), asked.join());
+  assertEquals([written, cooled], [[[['AAA'], [104.5]]], []]);
+});
+
+Deno.test('regular: the same queued near-miss is refused by the screen, whose price is written', async () => {
+  const { choice, asked, written, cooled } = await queuedNearMiss('regular');
+  assertEquals(choice, { kind: 'stalled', pickerId: 'u1', why: 'nothing_legal', attempts: 0 });
+  assertEquals(asked, ['snapshots?iex']);
+  assertEquals([written, cooled], [[[['AAA'], [100]]], []]);
+});
+
+Deno.test('added hours: an unscreened search that finds nothing legal is a stall, not an outage', async () => {
+  const stocks = searchPorts(() => Promise.resolve({ price: 1, source: 'overnight.trade.p', down: false, noSnapshot: true }));
+  const real = ports(scheduleAdmin('extended'));
+  const slot: Slot = { id: 'slot-1', slotIndex: 0, slotCount: 1, priceMin: 60, priceMax: null, categoryId: null };
+  await withVendor(fridayNight, async () => {
+    const choice = await chooseAutoPick(
+      { ...STATE, rules: { ...STATE.rules, stakeMode: 'price_tiers' } },
+      { ...stocks.p, loadSlots: () => Promise.resolve([slot]), screenPrices: real.screenPrices },
+      1,
+    );
+    assertEquals(choice, { kind: 'stalled', pickerId: 'bot-1', why: 'nothing_legal', attempts: 2 });
+  });
+  assertEquals(stocks.seen.cooled, []);
 });

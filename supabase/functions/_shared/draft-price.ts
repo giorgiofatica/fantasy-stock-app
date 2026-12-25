@@ -36,6 +36,11 @@ export function readDraftPriceContext(
   return readPriceContext(admin, new Date(), { withCloses: false });
 }
 
+/** Is a draft's price at `now` the data rule's? false when the schedule is unreadable (the old read). PURE. */
+export function draftUsesDataRule(now: Date, ctx: PriceContext): boolean {
+  return typeof ctx.row?.schedule === 'string' && decidePriceRule(now, ctx) === 'data';
+}
+
 export async function fetchDraftPrice(
   symbol: string,
   ctx: PriceContext,
@@ -43,9 +48,8 @@ export async function fetchDraftPrice(
   secret: string,
 ): Promise<DraftPrice> {
   const now = new Date();
-  const unreadable = typeof ctx.row?.schedule !== 'string';
-  if (unreadable) console.error('draft price: trading schedule unreadable, using the regular feed', symbol);
-  if (unreadable || decidePriceRule(now, ctx) === 'regular') {
+  if (typeof ctx.row?.schedule !== 'string') console.error('draft price: trading schedule unreadable, using the regular feed', symbol);
+  if (!draftUsesDataRule(now, ctx)) {
     return { ...await fetchFillPrice(symbol, key, secret, now), dataRule: false };
   }
 

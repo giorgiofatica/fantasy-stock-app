@@ -56,8 +56,8 @@ class Fake {
   recordPicks = false;
   written: Record<string, unknown>[] = [];
   alpacaCalls = 0;
-  /** trading_window_status's schedule; null = the row cannot be read (the draft then prices as under `regular`) */
-  schedule: string | null = null;
+  /** trading_window_status's schedule, as production has it; null = the row cannot be read */
+  schedule: string | null = 'regular';
   rpcs: string[] = [];
   /** every write (POST/PATCH/DELETE) to a table, as "METHOD table" */
   writes: string[] = [];
@@ -361,7 +361,6 @@ Deno.test('added hours: a vendor failure is never filled from the regular-feed s
 
 Deno.test('regular: the second price still comes from the snapshot after a vendor failure', async () => {
   const fake = new Fake();
-  fake.schedule = 'regular';
   fake.recordPicks = true;
   fake.clock = clockAt('2026-10-13T12:00:30.000Z');
   fake.snapshot = () => ok({ AAPL: { latestTrade: { p: 190 } } });
