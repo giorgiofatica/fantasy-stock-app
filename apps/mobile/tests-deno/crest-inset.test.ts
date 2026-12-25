@@ -16,7 +16,7 @@ import { SOURCES } from './sourceManifest.generated.ts';
 
 /** The board measured in headless Chrome at 20 px per grid unit, so a reading is good to about 0.05 unit (one pixel). */
 const MEASURE_TOLERANCE = 0.05;
-const ICONS = CRESTS.map((c) => c.icon);
+const ICONS = [...new Set(CRESTS.map((c) => c.icon))]; // White and Navy share the one 'mark'
 const SIX: CrestIconKey[] = ['summit', 'gavel', 'spoon', 'chevrons', 'flag', 'ladder'];
 
 Deno.test('the six take the board\'s per-icon fit (docs/design/screens/crest-inset-1211.jsx FIT), and only those six', () => {

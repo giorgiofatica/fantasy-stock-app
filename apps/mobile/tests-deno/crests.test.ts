@@ -6,7 +6,7 @@
 import { assert, assertEquals } from 'jsr:@std/assert';
 import type { CrestId } from '../lib/crests/catalog.ts';
 import {
-  CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
+  CREST_IDS, CRESTS, KIND_HEADING, LOCKED_A11Y_VALUE, RECRUITER_ID, crestDef, crestGroups, crestLine, crestSpokenName, crestTotal, drawableCrest, isCrestId, isHiddenCrest, parseAwardable, visibleCrests,
 } from '../lib/crests/catalog.ts';
 import {
   canWear, collectionGroups, collectionTotal, crestCountText, crestCountLabel, crestsToRevealNow, earnedDateText, earnedLine, earnedLineDisplay, heldCount, parseMyCrests, parseUnrevealed, standardRevealPending, stampRevealed, wornTile, NO_CRESTS,
@@ -18,18 +18,18 @@ import { REVEAL_BEZIER, REVEAL_DIM, REVEAL_SEGMENTS, revealHasRing, segmentDelay
 import { beginMark, createMarksHolder, createRevealMarks, marksForUser, endMark, markShown, retryUnmarked, withoutUnmarked } from '../lib/crests/revealMarks.ts';
 import { holdInlineReveal, inlineRevealActive, subscribeInlineReveal } from '../lib/crests/revealGate.ts';
 import { CREST_FIXTURES, createCrestFixtureState, crestFixtureRpc, fixtureCrestOf, parseCrestFixture, withFixtureCrests } from '../lib/crests/crestFixture.ts';
-import { KIND_FIELD, STANDARD_BARS, chevronPath, star7Path, toGrey } from '../lib/crests/crestArt.ts';
+import { KIND_FIELD, STANDARD_ART, standardArt, STANDARD_BARS, chevronPath, star7Path, toGrey } from '../lib/crests/crestArt.ts';
 import { SOURCES } from './sourceManifest.generated.ts';
 
 // ── The catalogue ────────────────────────────────────────────────────────────────
 
-Deno.test('catalogue: the app knows 21 crests, one drawing each, and the collection counts 20', () => {
-  assertEquals(CREST_IDS.length, 21);
-  assertEquals(CRESTS.length, 21);
-  assertEquals(new Set(CRESTS.map((c) => c.icon)).size, 21, 'one icon each, none shared');
+Deno.test('catalogue: the app knows 21 crests (the standard one twice), one drawing each, and the collection counts 20', () => {
+  assertEquals(CREST_IDS.length, 22);
+  assertEquals(CRESTS.length, 22);
+  assertEquals(new Set(CRESTS.map((c) => c.icon)).size, 21, 'one icon each; only White and Navy share one');
   assertEquals(crestTotal(), 20);
   assertEquals(collectionTotal(), 20);
-  assertEquals(visibleCrests().length, 20);
+  assertEquals(visibleCrests().length, 21, 'the standard crest is two rows, counted once');
 });
 
 Deno.test('catalogue: Recruiter is KNOWN (name, icon, both lines) but hidden unless the server says it is awardable', () => {
@@ -49,8 +49,8 @@ Deno.test('catalogue: Recruiter is KNOWN (name, icon, both lines) but hidden unl
 
 Deno.test('Recruiter shown: the collection draws it (Firsts has five) and counts 21', () => {
   assertEquals(crestTotal(true), 21);
-  assertEquals(visibleCrests(true).length, 21);
-  assertEquals(crestGroups(true).map((g) => g.crests.length), [1, 5, 4, 7, 4]);
+  assertEquals(visibleCrests(true).length, 22);
+  assertEquals(crestGroups(true).map((g) => g.crests.length), [2, 5, 4, 7, 4]);
   assert(crestGroups(true)[1].crests.some((c) => c.id === 'friend_joined'));
   assertEquals(collectionTotal(true), 21);
   assertEquals(crestCountLabel(NO_CRESTS, true), '0\u00a0of\u00a021');
@@ -84,7 +84,7 @@ Deno.test('catalogue: the approved names, in the server order', () => {
   assertEquals(
     CRESTS.map((c) => c.name),
     [
-      'Rookie',
+      'Rookie', 'Rookie',
       'Draft Day', 'First Win', 'Off the Wire', 'Founder', 'Recruiter',
       'Bull Run', 'Blowout', 'Underdog', 'Bear Week',
       'Champion', 'Runner-Up', 'Playoff Bound', 'Top Seed', 'Top Scorer', 'Unbeaten', 'Wooden Spoon',
@@ -107,7 +107,7 @@ Deno.test('lines: a held crest says why you have it, a locked one says what earn
 
 Deno.test('collection: all five approved headings, in order ("Standard" is approved, 2026-12-03)', () => {
   assertEquals(crestGroups().map((g) => g.heading), ['Standard', 'Firsts', 'In season', 'End of season', 'Across seasons']);
-  assertEquals(crestGroups().map((g) => g.crests.length), [1, 4, 4, 7, 4]);
+  assertEquals(crestGroups().map((g) => g.crests.length), [2, 4, 4, 7, 4]);
   assertEquals(KIND_HEADING.first, 'Firsts');
   assertEquals(KIND_HEADING.across_seasons, 'Across seasons');
 });
@@ -247,8 +247,8 @@ Deno.test('members row: the first name under the crest, never new words; the cel
 });
 
 Deno.test('art: the standard crest is the white shield with three bars; the kinds colour the rest; grey is by luminance', () => {
-  assertEquals(KIND_FIELD.standard, '#FFFFFF');
-  assertEquals(new Set(Object.values(KIND_FIELD)).size, 5);
+  assertEquals(STANDARD_ART.standard.field, '#FFFFFF');
+  assertEquals(new Set([STANDARD_ART.standard.field, ...Object.values(KIND_FIELD)]).size, 5);
   assertEquals(STANDARD_BARS.length, 3);
   assertEquals(toGrey('#FFFFFF'), '#ffffff');
   assertEquals(toGrey('#000000'), '#000000');
@@ -277,7 +277,7 @@ Deno.test('fixture: the knob parses, and the four reads answer from memory the w
   assertEquals(parseAwardable(crestFixtureRpc(s, 'crests_awardable', {})!.data, crestFixtureRpc(s, 'crests_awardable', {})!.error), false);
   const r = crestFixtureRpc(createCrestFixtureState('recruiter'), 'crests_awardable', {})!;
   assertEquals(parseAwardable(r.data, r.error), true);
-  assertEquals(parseMyCrests(crestFixtureRpc(createCrestFixtureState('all'), 'get_my_crests', {})!.data).held.length, 20);
+  assertEquals(parseMyCrests(crestFixtureRpc(createCrestFixtureState('all'), 'get_my_crests', {})!.data).held.length, 21, 'all 20 crests, the standard one in both colourings');
 });
 
 Deno.test('fixture: every manager id gets a crest beside it, the way the real reads carry crest_id; bots and the unknown wear none', () => {
@@ -383,7 +383,7 @@ Deno.test('line breaks: the sheet\'s line and its earned date push a lone word o
 Deno.test('VoiceOver: a LOCKED tile reads "Locked" after its name; a held tile adds nothing; the worn one is "selected"', () => {
   assertEquals(LOCKED_A11Y_VALUE, 'Locked');
   const screen = code('components/crests/CrestsScreen.tsx');
-  assert(screen.includes('accessibilityLabel={t.def.name}'), 'the name stays the label');
+  assert(screen.includes('accessibilityLabel={crestSpokenName(t.def.id)}'), 'the name stays the label (the standard pair add their colour)');
   assert(screen.includes('accessibilityValue={t.held ? undefined : { text: LOCKED_A11Y_VALUE }}'), 'only a locked tile has a value');
   assert(screen.includes('accessibilityState={{ selected: t.worn }}'), 'worn = the system selected trait');
   assert(code('components/crests/CrestSheet.tsx').includes('accessibilityLabel="Close"'), 'the sheet\'s x says Close (the earned-later reveal is this sheet)');
@@ -845,4 +845,100 @@ Deno.test('fixture crests reach Home and League: both read their fixture data th
   assert(dev.includes('return crestState ? withFixtureCrests(value, crestState) : value;'), 'unchanged when the knob is off');
   // The Home fixture's manager ids are the ones the crest fixture knows, so every name gets a crest.
   for (const id of ['paolo', 'luca', 'marco', 'chiara', 'gianluigi']) assert(fixtureCrestOf(id, createCrestFixtureState('held')) !== null, id);
+});
+
+// ── The standard crest in White and in Navy (plan 2026-12-25) ─────────────────────
+
+const holding = (ids: CrestId[], worn: CrestId | null) => ({ held: ids.map((id) => ({ id, earnedAt: '2026-10-20T12:00:00Z', revealedAt: null })), worn });
+const tileIds = (mine: Parameters<typeof collectionGroups>[0]) => collectionGroups(mine).flatMap((g) => g.tiles).map((t) => t.def.id);
+const fixtureMine = (v: 'white' | 'navy') => parseMyCrests(crestFixtureRpc(createCrestFixtureState(v), 'get_my_crests', {})!.data);
+
+Deno.test('Navy: the catalogue knows it as a second standard crest, and an unknown id still draws nothing', () => {
+  assert(isCrestId('standard_navy'));
+  assertEquals(drawableCrest('standard_navy'), 'standard_navy');
+  assertEquals(drawableCrest('standard_green'), null);
+  const [white, navy] = [crestDef('standard'), crestDef('standard_navy')];
+  assertEquals({ ...navy, id: 'standard' }, { ...white }, 'same kind, icon, name and line; never locked');
+  assertEquals(crestGroups()[0].crests.map((c) => c.id), ['standard', 'standard_navy'], 'White first, both under Standard');
+});
+
+Deno.test('Navy: the pair is one crest in the count, whichever is held or worn (20, or 21 with Recruiter)', () => {
+  for (const worn of ['standard', 'standard_navy'] as const) {
+    const mine = holding(['standard', 'standard_navy', 'first_draft'], worn);
+    assertEquals(crestCountLabel(mine), '2\u00a0of\u00a020', worn);
+    assertEquals(crestCountLabel(mine, true), '2\u00a0of\u00a021', worn);
+  }
+  assertEquals(crestCountLabel(holding(['standard'], 'standard')), '1\u00a0of\u00a020');
+  assertEquals(crestCountLabel(holding(['standard_navy'], 'standard_navy')), '1\u00a0of\u00a020');
+});
+
+Deno.test('Navy: never offered to the reveal, in a league or not', () => {
+  const unrevealed = parseUnrevealed([{ crest_id: 'standard', earned_at: '' }, { crest_id: 'standard_navy', earned_at: '' }]);
+  assertEquals(crestsToRevealNow(unrevealed, true), ['standard']);
+  assertEquals(crestsToRevealNow(unrevealed, false), []);
+  assert(!standardRevealPending(unrevealed.filter((u) => u.id === 'standard_navy')));
+});
+
+Deno.test('Navy: no tile without a holding (a server without the row), and never drawn locked', () => {
+  for (const mine of [NO_CRESTS, holding(['standard'], 'standard')]) {
+    assert(!tileIds(mine).includes('standard_navy'));
+    assertEquals(tileIds(mine).length, 20);
+  }
+  const both = collectionGroups(holding(['standard', 'standard_navy'], 'standard'))[0].tiles;
+  assertEquals(both.map((t) => [t.def.id, t.held]), [['standard', true], ['standard_navy', true]]);
+});
+
+Deno.test('VoiceOver: "Rookie, White" and "Rookie, Navy" on the tile, the large worn crest and the sheet; the screen says "Rookie"', () => {
+  for (const [variant, id, spoken] of [['white', 'standard', 'Rookie, White'], ['navy', 'standard_navy', 'Rookie, Navy']] as const) {
+    const mine = fixtureMine(variant);
+    const tile = collectionGroups(mine).flatMap((g) => g.tiles).find((t) => t.def.id === id)!;
+    assertEquals(crestSpokenName(tile.def.id), spoken, 'tile');
+    assertEquals(crestSpokenName(wornTile(mine)!.def.id), spoken, 'large worn crest');
+    assertEquals(crestSpokenName(crestDef(id).id), spoken, 'sheet name');
+    assertEquals(tile.def.name, 'Rookie', 'the visible name');
+  }
+  // Every other crest is spoken by its name, as before.
+  for (const c of CRESTS) if (c.kind !== 'standard') assertEquals(crestSpokenName(c.id), c.name);
+  // The three places use it, and the sheet's visible text is still the name.
+  const screen = code('components/crests/CrestsScreen.tsx');
+  assert(screen.includes('accessibilityLabel={crestSpokenName(t.def.id)}'), 'tile');
+  assert(screen.includes('accessibilityLabel={crestSpokenName(worn.def.id)}'), 'large worn crest');
+  const sheet = code('components/crests/CrestSheet.tsx');
+  assert(/accessibilityLabel=\{crestSpokenName\(def\.id\)\}[^>]*>\s*\{def\.name\}/.test(sheet), 'sheet name: spoken label, visible name');
+});
+
+Deno.test('art: the two colourings as drawn; only Navy\'s edge follows the theme; the green is gone', () => {
+  assertEquals(standardArt('standard'), { field: '#FFFFFF', bars: ['#505B72', '#505B72', '#00708E'], edge: { light: 'rgba(0,0,0,.28)', dark: 'rgba(0,0,0,.28)' } });
+  assertEquals(standardArt('standard_navy'), { field: '#060A1F', bars: ['#98A8C5', '#98A8C5', '#35EEFF'], edge: { light: '#58698C', dark: '#98A8C5' } });
+  assertEquals(standardArt('champion'), null);
+  for (const [file, src] of Object.entries(SOURCES)) {
+    assert(!/#10b881|#0faf84|#0ea288|STANDARD_BAR_COLOURS|STANDARD_OUTLINE/i.test(src), `${file} still has the green crest`);
+  }
+});
+
+Deno.test('art: CrestMark looks the colours up by crest id and passes its own theme to the edge', () => {
+  const mark = code('components/crests/CrestMark.tsx');
+  assert(mark.includes('const { resolvedTheme } = useTheme();'));
+  assert(mark.includes('const art = standardArt(id);'));
+  assert(mark.includes('stroke={art ? tone(art.edge[resolvedTheme]) : CREST_OUTLINE}'));
+  assert(mark.includes('fill={tone(art.bars[i])}') && mark.includes('art ? art.field : KIND_FIELD'));
+});
+
+Deno.test('grey screen: the White and Navy shields stay at least 7 to 1 apart in lightness', () => {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [luminance(STANDARD_ART.standard.field), luminance(STANDARD_ART.standard_navy.field)].sort((a, b) => b - a);
+  const ratio = (hi + 0.05) / (lo + 0.05);
+  assert(ratio >= 7, ratio.toFixed(2));
+});
+
+Deno.test('fixtures white and navy: wearing each, both held, counted once; Navy can be worn from White', () => {
+  assertEquals(fixtureMine('white').worn, 'standard');
+  assertEquals(fixtureMine('navy').worn, 'standard_navy');
+  assertEquals(crestCountLabel(fixtureMine('navy')), '4\u00a0of\u00a020');
+  assert(canWear(fixtureMine('white'), 'standard_navy'), 'the Navy sheet shows Wear');
+  const st = createCrestFixtureState('navy');
+  assertEquals((withFixtureCrests({ user_id: '00000000-0000-4000-8000-00000000f1c5' }, st) as { crest_id?: string }).crest_id, 'standard_navy', 'Home draws Navy beside the viewer');
 });

@@ -58,7 +58,7 @@ export const LOCKED_A11Y_VALUE = 'Locked';
 
 /** The server's slugs, in the server's own order (`crests.sort`): the order the collection draws them in. */
 export const CREST_IDS = [
-  'standard',
+  'standard', 'standard_navy',
   'first_draft', 'first_week_won', 'first_claim_won', 'started_league', 'friend_joined',
   'best_week', 'biggest_margin', 'beat_first_place', 'worst_week',
   'champion', 'runner_up', 'made_playoffs', 'top_seed', 'top_scorer', 'unbeaten', 'last_place',
@@ -67,9 +67,11 @@ export const CREST_IDS = [
 
 export type CrestId = (typeof CREST_IDS)[number];
 
-/** All 21 the app knows, Recruiter included. Use `visibleCrests()` for anything a person sees. */
+/** The 22 rows the app knows: 21 crests (Recruiter included), the standard one in two colourings. Use `visibleCrests()` for anything a person sees. */
 export const CRESTS: readonly CrestDef[] = [
   { id: 'standard', kind: 'standard', icon: 'mark', name: 'Rookie', held: 'You made your account.', locked: null },
+  // The same crest in Navy (his ruling 2026-12-25): everyone holds it, and it is never drawn locked (holdings.ts).
+  { id: 'standard_navy', kind: 'standard', icon: 'mark', name: 'Rookie', held: 'You made your account.', locked: null },
 
   { id: 'first_draft', kind: 'first', icon: 'gavel', name: 'Draft Day', held: 'You finished your first draft.', locked: 'Finish a draft.' },
   { id: 'first_week_won', kind: 'first', icon: 'flag', name: 'First Win', held: 'You won your first week.', locked: 'Win a week.' },
@@ -118,9 +120,21 @@ export function visibleCrests(showRecruiter = false): readonly CrestDef[] {
   return CRESTS.filter((c) => !isHiddenCrest(c.id, showRecruiter));
 }
 
+/** The crest a row counts as: White and Navy are one crest in the "N of M" count, whichever is held or worn. */
+export function countedAs(id: CrestId): CrestId {
+  return id === 'standard_navy' ? 'standard' : id;
+}
+
 /** How many crests the collection counts: 20, or 21 when the server says Recruiter can be earned. */
 export function crestTotal(showRecruiter = false): number {
-  return visibleCrests(showRecruiter).length;
+  return new Set(visibleCrests(showRecruiter).map((c) => countedAs(c.id))).size;
+}
+
+/** What VoiceOver calls a crest: its name, except the standard pair, which share the name on screen and are told apart here. */
+export function crestSpokenName(id: CrestId): string {
+  if (id === 'standard') return 'Rookie, White';
+  if (id === 'standard_navy') return 'Rookie, Navy';
+  return crestDef(id).name;
 }
 
 /** The kind's word on the Crests screen. All five are approved: the four ("Yes to both", 2026-12-03) and "Standard", the
@@ -157,7 +171,7 @@ export function crestGroups(showRecruiter = false): readonly CrestGroup[] {
 
 /**
  * The line under a crest's name: what it is, in fixed words. HELD says why the manager has it; LOCKED says what earns it.
- * Null where there is no such line (the standard crest is never locked: everyone has it).
+ * Null where there is no such line (the standard crests are never drawn locked).
  */
 export function crestLine(id: CrestId, held: boolean): string | null {
   const def = crestDef(id);

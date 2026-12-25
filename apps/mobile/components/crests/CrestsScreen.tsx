@@ -7,7 +7,7 @@ import { CrestMark } from '@/components/crests/CrestMark';
 import { CrestSheet } from '@/components/crests/CrestSheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { LOCKED_A11Y_VALUE, type CrestId } from '@/lib/crests/catalog';
+import { LOCKED_A11Y_VALUE, crestSpokenName, type CrestId } from '@/lib/crests/catalog';
 import { collectionGroups, wornTile, type CrestTile, type MyCrests } from '@/lib/crests/holdings';
 
 // Crests: the collection, on its own screen (his pick, 2026-12-03: a "Crests" row on Profile that opens it; the worn crest large
@@ -48,7 +48,7 @@ export function CrestsScreen({ mine, showRecruiter = false, onWear }: CrestsScre
     <View style={styles.root}>
       {worn ? (
         <View style={styles.wornBlock}>
-          <CrestMark id={worn.def.id} size={WORN_SIZE} accessibilityLabel={worn.def.name} />
+          <CrestMark id={worn.def.id} size={WORN_SIZE} accessibilityLabel={crestSpokenName(worn.def.id)} />
           <Text variant="tag" color={colors.youText} maxFontSizeMultiplier={HEADING_MAX_SCALE}>
             Wearing
           </Text>
@@ -65,7 +65,7 @@ export function CrestsScreen({ mine, showRecruiter = false, onWear }: CrestsScre
                 key={t.def.id}
                 onPress={() => show(t.def.id)}
                 accessibilityRole="button"
-                accessibilityLabel={t.def.name}
+                accessibilityLabel={crestSpokenName(t.def.id)}
                 accessibilityState={{ selected: t.worn }}
                 accessibilityValue={t.held ? undefined : { text: LOCKED_A11Y_VALUE }}
                 testID={`crest-tile-${t.def.id}`}

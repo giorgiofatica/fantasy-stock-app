@@ -2,18 +2,54 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "ba57bca42386870574bb6218ce2f54c8097b81f4",
-    "commitShort": "ba57bca4",
+    "commit": "efe265249cc81059de1cca4ea48a5a9914aa1908",
+    "commitShort": "efe26524",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "docs/week-end-jobs-live-1225",
+    "branch": "feat/standard-crest-navy-app",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "docs/architecture/db-snapshot.json"
+        "path": "apps/mobile/components/crests/CrestMark.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestReveal.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestSheet.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/components/crests/CrestsScreen.tsx"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/catalog.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/crestArt.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/crestFixture.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/lib/crests/holdings.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/crest-inset.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "apps/mobile/tests-deno/crests.test.ts"
       }
     ],
-    "timestamp": "2026-12-25T20:06:47Z",
+    "timestamp": "2026-12-25T23:14:00Z",
     "sourceHash": "sha256:2217d93fa20e22c96143414ffcac1c05cbcfcbab5558fc7776ec6bc10b0ce621",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
@@ -21,8 +57,8 @@
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-25T20:05:44Z",
-    "ageHours": 0,
-    "ageDays": 0,
+    "ageHours": 3.1,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",

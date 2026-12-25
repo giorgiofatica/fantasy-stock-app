@@ -14,7 +14,7 @@ import { Icon } from '@/components/sp/Icon';
 import { Sheet, SheetBody } from '@/components/sp/Sheet';
 import { Text } from '@/components/sp/Text';
 import { useTheme } from '@/components/sp/ThemeProvider';
-import { KIND_HEADING, crestLine } from '@/lib/crests/catalog';
+import { KIND_HEADING, crestLine, crestSpokenName } from '@/lib/crests/catalog';
 import { earnedLine, earnedLineDisplay, type CrestTile } from '@/lib/crests/holdings';
 import { REVEAL_BEZIER, REVEAL_SEGMENTS } from '@/lib/crests/revealTimeline';
 import { WEAR_LINE_INITIAL, WEAR_REFUSED_LINE, runWear, wearLineReduce, wearRefusedDisplay } from '@/lib/crests/wearRefusal';
@@ -157,7 +157,7 @@ export function CrestSheet({ tile, visible, onClose, onClosed, onWear, timeZone,
             <Text variant="tag" tone="secondary" maxFontSizeMultiplier={BODY_MAX_SCALE} style={styles.centred}>
               {KIND_HEADING[def.kind]}
             </Text>
-            <Text variant="title" accessibilityRole="header" numberOfLines={0} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.centred}>
+            <Text variant="title" accessibilityRole="header" accessibilityLabel={crestSpokenName(def.id)} numberOfLines={0} maxFontSizeMultiplier={NAME_MAX_SCALE} style={styles.centred}>
               {def.name}
             </Text>
             {line ? (

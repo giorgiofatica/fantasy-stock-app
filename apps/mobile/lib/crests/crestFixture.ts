@@ -4,8 +4,10 @@
  * marks beside names with no server. Nothing here ships a fixture to production: the seam is dead unless a development build
  * sets EXPO_PUBLIC_GAME_SEAM=1.
  *
- *   held    the board's roberto_b: Rookie (the standard crest), Draft Day, First Win, Underdog (worn). All shown.
- *   new     a brand-new manager: Rookie only, NOT yet shown (the join and "is ready" screens reveal it).
+ *   held    the board's roberto_b: Rookie (both standard crests), Draft Day, First Win, Underdog (worn). All shown.
+ *   white   as `held`, wearing Rookie in White (tap Navy for its sheet with Wear).
+ *   navy    as `held`, wearing Rookie in Navy (the Crests screen, Home, Profile's count, the marks beside the viewer's name).
+ *   new     a brand-new manager: Rookie only (White NOT yet shown, Navy marked shown, as the server does) (the join and "is ready" screens reveal it).
  *   earned  as `held`, plus Bull Run earned and NOT yet shown (the host reveals it on the tabs).
  *   all     every crest the collection counts, held; Champion worn.
  *   none    nothing held, nothing worn (the empty read).
@@ -20,7 +22,7 @@
  */
 import { visibleCrests, type CrestId } from './catalog';
 
-export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none', 'recruiter', 'earned2', 'wearfail'] as const;
+export const CREST_FIXTURES = ['held', 'new', 'earned', 'all', 'none', 'recruiter', 'earned2', 'wearfail', 'white', 'navy'] as const;
 export type CrestFixture = (typeof CREST_FIXTURES)[number];
 
 export function parseCrestFixture(raw: string | null | undefined): CrestFixture | null {
@@ -45,6 +47,7 @@ export interface CrestFixtureState {
 const SHOWN = '2026-11-30T09:00:00Z';
 const HELD_ROWS: FixtureRow[] = [
   { crest_id: 'standard', earned_at: '2026-10-20T12:00:00Z', revealed_at: SHOWN },
+  { crest_id: 'standard_navy', earned_at: '2026-10-20T12:00:00Z', revealed_at: SHOWN },
   { crest_id: 'first_draft', earned_at: '2026-11-02T20:30:00Z', revealed_at: SHOWN },
   { crest_id: 'first_week_won', earned_at: '2026-11-09T21:15:00Z', revealed_at: SHOWN },
   { crest_id: 'beat_first_place', earned_at: '2026-11-23T21:15:00Z', revealed_at: SHOWN },
@@ -53,7 +56,11 @@ const HELD_ROWS: FixtureRow[] = [
 export function createCrestFixtureState(variant: CrestFixture): CrestFixtureState {
   switch (variant) {
     case 'new':
-      return { held: [{ crest_id: 'standard', earned_at: '2026-12-03T10:00:00Z', revealed_at: null }], worn: 'standard', awardable: false };
+      return {
+        held: [{ crest_id: 'standard', earned_at: '2026-12-03T10:00:00Z', revealed_at: null }, { crest_id: 'standard_navy', earned_at: '2026-12-03T10:00:00Z', revealed_at: SHOWN }],
+        worn: 'standard',
+        awardable: false,
+      };
     case 'earned':
       return { held: [...HELD_ROWS, { crest_id: 'best_week', earned_at: '2026-11-30T21:15:00Z', revealed_at: null }], worn: 'beat_first_place', awardable: false };
     case 'earned2':
@@ -62,6 +69,10 @@ export function createCrestFixtureState(variant: CrestFixture): CrestFixtureStat
         worn: 'beat_first_place',
         awardable: false,
       };
+    case 'white':
+      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'standard', awardable: false };
+    case 'navy':
+      return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'standard_navy', awardable: false };
     case 'wearfail':
       return { held: HELD_ROWS.map((r) => ({ ...r })), worn: 'beat_first_place', awardable: false, wearFails: true };
     case 'all':

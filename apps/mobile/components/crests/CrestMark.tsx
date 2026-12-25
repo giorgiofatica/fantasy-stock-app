@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
+import { useTheme } from '@/components/sp/ThemeProvider';
 import { crestDef, type CrestId } from '@/lib/crests/catalog';
 import {
   CREST_GOLD,
@@ -12,9 +13,8 @@ import {
   RIM_TRANSFORM,
   SHIELD_PATH,
   STANDARD_BARS,
-  STANDARD_BAR_COLOURS,
-  STANDARD_OUTLINE,
   iconTransform,
+  standardArt,
   toGrey,
 } from '@/lib/crests/crestArt';
 import { crestIconShapes, type CrestShape, type Paint } from '@/lib/crests/crestIcons';
@@ -23,7 +23,8 @@ import { crestIconShapes, type CrestShape, type Paint } from '@/lib/crests/crest
 // board's own drawing (docs/design/screens/crest-set-1125.jsx) translated to react-native-svg, path for path, so nothing is
 // redrawn here. One shield for everyone; its colour says the KIND (Firsts teal, In season brick, End of season plum,
 // Across seasons forest); the icon, not the colour, tells two crests apart. An earned crest has the gold inner rim; the
-// standard crest (everybody's) is the app icon's three green-to-teal bars on a white shield, with no rim.
+// standard crest (everybody's) is three bars with no rim, in White or in Navy (crestArt.ts STANDARD_ART). Navy's edge
+// follows the app's theme, which is read here so no caller has to pass it.
 //
 // A LOCKED crest is drawn in grey at low opacity (the board's grayscale at about 0.4), so it reads without colour.
 // The drawing is a fixed size: a crest is a picture, never text, so Dynamic Type cannot grow it past its box.
@@ -40,10 +41,11 @@ export interface CrestMarkProps {
 }
 
 export function CrestMark({ id, size, locked = false, accessibilityLabel }: CrestMarkProps) {
+  const { resolvedTheme } = useTheme();
   const def = crestDef(id);
-  const standard = def.kind === 'standard';
+  const art = standardArt(id);
   const tone = (c: string) => (locked ? toGrey(c) : c);
-  const field = tone(KIND_FIELD[def.kind]);
+  const field = tone(art ? art.field : KIND_FIELD[def.kind as keyof typeof KIND_FIELD]);
   const ink = tone(CREST_INK);
   return (
     <View
@@ -56,14 +58,14 @@ export function CrestMark({ id, size, locked = false, accessibilityLabel }: Cres
       <Svg width={size} height={size} viewBox="0 0 24 24">
         <Path d={SHIELD_PATH} fill={field} />
         <G transform={iconTransform(def.icon)}>
-          {standard
-            ? STANDARD_BARS.map(([x, y, h], i) => <Rect key={x} x={x} y={y} width={4} height={h} rx={1.5} fill={tone(STANDARD_BAR_COLOURS[i])} />)
+          {art
+            ? STANDARD_BARS.map(([x, y, h], i) => <Rect key={x} x={x} y={y} width={4} height={h} rx={1.5} fill={tone(art.bars[i])} />)
             // `drawShape` is a hoisted function declared below the component, so it is initialised long before render runs: no TDZ.
             // eslint-disable-next-line @typescript-eslint/no-use-before-define
             : crestIconShapes(def.icon).map((shape, i) => drawShape(shape, i, ink, field))}
         </G>
-        {standard ? null : <Path d={SHIELD_PATH} fill="none" stroke={tone(CREST_GOLD)} strokeWidth={1.5} transform={RIM_TRANSFORM} />}
-        <Path d={SHIELD_PATH} fill="none" stroke={standard ? STANDARD_OUTLINE : CREST_OUTLINE} strokeWidth={standard ? 0.9 : 0.8} />
+        {art ? null : <Path d={SHIELD_PATH} fill="none" stroke={tone(CREST_GOLD)} strokeWidth={1.5} transform={RIM_TRANSFORM} />}
+        <Path d={SHIELD_PATH} fill="none" stroke={art ? tone(art.edge[resolvedTheme]) : CREST_OUTLINE} strokeWidth={art ? 0.9 : 0.8} />
       </Svg>
     </View>
   );
