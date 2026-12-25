@@ -99,14 +99,22 @@ that draws someone else's crest. Its one gain is in section 5.
 - `lib/crests/crestArt.ts` and `components/crests/CrestMark.tsx`: the standard crest's
   shield, bars and edge are looked up by crest id, with the two rows of section 1. The
   green constants go.
+  - **If he picks the brighter Navy edge** on the Design Lead's board `#call-crest-edge`
+    (not shown to him yet): Navy's edge is `#98A8C5` in Dark and stays `#58698C` in Light.
+    The edge is then looked up by crest id and theme, and `CrestMark` passes the theme in.
+    Nothing else about either crest depends on the theme. If he does not pick it, the
+    lookup is by crest id alone.
 - `components/crests/CrestReveal.tsx:127` reads the first bar colour for the standard
   reveal. It takes White's.
 - `lib/crests/holdings.ts`: `heldCount` and `collectionTotal` count the standard pair once,
   so the count stays "N of 20". `standard_navy` is never offered to the reveal.
 - The Crests screen: two tiles under Standard. Wearing either goes through the existing
   sheet and `set_worn_crest`.
-- VoiceOver must tell the two tiles apart. The Planner's reading: "Rookie, White" and
-  "Rookie, Navy", his own two words. The Design Lead confirms it on the drawing.
+- VoiceOver must tell the two apart: "Rookie, White" and "Rookie, Navy" (the Planner's
+  reading, his own two words; confirmed by the Design Lead, 2026-12-25). It is spoken in
+  three places: the tile, the large worn crest at the top of the Crests screen, and the
+  name in the sheet. The name shown on screen stays "Rookie" in all three. The spoken words
+  are new, so they go to him in the next copy summary.
 - **If the app meets a server without the Navy row** (the migration not applied yet), the
   manager does not hold Navy. The app then hides the Navy tile, the way Recruiter is hidden
   until the server offers it. It never draws Navy as locked: it has no "what earns it" line.
@@ -161,8 +169,10 @@ icon, and this pair by its shield. Measured from the board's colours, as lightne
 - Against the 20 earned crests both stay distinct in grey: three bars, and no gold rim.
 
 For the build: a test holds the two shields at least 7 to 1 apart in lightness, so a later
-recolour cannot bring them together. The Design Lead checks the grey frame at the smallest
-size the app draws (20 pt) and inside the blue ring that marks "you".
+recolour cannot bring them together. The Design Lead checked the grey frame at the smallest
+size the app draws (20 pt) and inside the blue ring that marks "you", and it passed
+(2026-12-25, the Design Lead's account). With the brighter Navy edge of section 4, Navy's
+edge on the Dark page would be 8.2 to 1 in place of 3.6 to 1.
 
 ## 7. Tests
 
@@ -184,6 +194,8 @@ App (`apps/mobile/tests-deno/crests.test.ts`):
 - The count is "N of 20" whether the manager wears White or Navy.
 - `standard_navy` is never in the list of crests to reveal.
 - A manager without a Navy holding gets no Navy tile.
+- VoiceOver says "Rookie, White" or "Rookie, Navy" on the tile, on the large worn crest
+  and in the sheet, and the visible name is "Rookie" in each.
 - The lightness test of section 6.
 
 ## 8. Order, and Giorgio's steps
