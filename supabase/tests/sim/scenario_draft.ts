@@ -15,6 +15,7 @@
  * One after the other on a Sunday, each started by the sweep at its own time.
  */
 import { clock } from './boot.ts';
+import type { QuoteTest } from './added_hours.ts';
 import { SYMBOLS, type World } from './world.ts';
 import { type Fault, marketCap } from './price_world.ts';
 import { SWEEP } from './scheduler.ts';
@@ -24,6 +25,12 @@ import { choiceAt, deadlineOf, type DraftBook, GRACE_MS, orderOf, pickerAt, read
 export const DRAFTERS = [1, 2, 3, 4, 5].map((i) => ({ id: `00000000-0000-4000-8000-00000000003${i}`, name: `mgr${i}` }));
 const PICK_SECONDS = 30;
 const day = (hhmm: string) => `2027-01-03T${hhmm}:00Z`; // a Sunday
+
+const QUOTE_TESTS: Array<{ test: QuoteTest; name: string }> = [
+  { test: 'wide', name: 'a night pick of a stock whose quote is only too wide' },
+  { test: 'old', name: 'a night pick of a stock whose quote is only too old' },
+  { test: 'thin', name: 'a night pick of a stock whose quote is only for too few shares' },
+];
 
 export interface DraftFacts {
   leagueId: string; leagueIds: string[]; weeks: number[]; steps: string[]; surprises: Surprise[];
@@ -290,10 +297,23 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   if (moved.error) throw new Error(`a new draft time was refused: ${moved.error.message}`);
   say(`${boss.name} sets a new time`);
   await until(next + 10_000);
-  await play(short, [], liking);
+  // at night, a stock whose quote fails one test only is wanted before any other, once for each test: its price is its
+  // last trade, and the middle of that quote is another one (D10 tells them apart)
+  const misses = (test: QuoteTest, free: string[], t: number) => free.filter((s) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test && Math.round(x.price * 100) !== Math.round(w.prices.priceAt(s, t) * 100); });
+  const wanted = (free: string[]) => (long ? QUOTE_TESTS : []).filter((q) => !met.has(q.name)).flatMap((q) => misses(q.test, free, clock.now()));
+  const seen = async () => { for (const p of (await readDraft(w, short.id)).picks) for (const q of long ? QUOTE_TESTS : []) if (misses(q.test, [p.symbol], p.at).length) met.add(q.name); };
+  await play(short, [], (m, free) => [...wanted(liking(m, free)), ...liking(m, free)], async (_n, _m, end) => {
+    await seen();
+    if (!long || QUOTE_TESTS.every((q) => met.has(q.name))) return false;
+    const taken = new Set((await readDraft(w, short.id)).picks.map((p) => p.symbol));
+    if (wanted(SYMBOLS.filter((s) => !taken.has(s) && !barred.includes(s))).length || end - clock.now() < 10_000) return false;
+    await until(clock.now() + 3_000); // none this minute: they think a little longer
+    return true;
+  });
+  await seen();
   met.add('a postponed draft that then starts');
 
-  const NEEDED = ['a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
+  const NEEDED = [...(long ? QUOTE_TESTS.map((q) => q.name) : []), 'a pick inside the two seconds of grace', 'a pick after the grace', 'a pick over the budget', 'a pick that leaves too little for the other slots', 'an auto-pick of a stock in the category',
     "an auto-pick from a manager's queue", 'a queued stock that may not be taken', 'a stock that would leave another manager a slot nothing can fill', 'an auto-pick after the queue ran out', 'an auto-pick with no queue', 'a larger company that may not be taken', 'the largest company of all is one nobody may draft',
     'a missed turn with no prices', 'a queued stock whose price was out when the turn was missed', 'a missed turn while only the prices of one stock at a time fail', 'a manager who tries again once prices are back', "a manager's own pick while only the prices of one stock at a time fail", 'a draft postponed for too few managers', 'a draft postponed for its rules', 'a postponed draft that then starts'];
   facts.missing.push(...NEEDED.filter((x) => !met.has(x)).map((x) => `the situation "${x}"`));

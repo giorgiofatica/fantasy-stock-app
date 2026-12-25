@@ -8,6 +8,7 @@
  * What a request should get is worked out here from the price world and the raw rows, before it is sent.
  */
 import { clock } from './boot.ts';
+import type { QuoteTest } from './added_hours.ts';
 import { SYMBOLS, type World } from './world.ts';
 import { playDraft } from './scenario_one_league.ts';
 import { makeAct, type Reply, type Surprise } from './scenario_season.ts';
@@ -22,6 +23,13 @@ const KINDS = [
   { mode: 'fixed_notional', name: 'equal stakes', draftAt: '2027-01-03T15:00:00Z', stake: { notional_per_slot: 10000 } },
   { mode: 'budget_cap', name: 'budget', draftAt: '2027-01-03T17:00:00Z', stake: { budget_amount: BUDGET } },
   { mode: 'price_tiers', name: 'price tiers', draftAt: '2027-01-03T19:00:00Z', stake: {} },
+];
+
+/** The three ways a stock can miss a live price at night by one test alone. */
+const ONE_TEST: Array<{ test: QuoteTest; name: string }> = [
+  { test: 'wide', name: 'a swap for a stock whose quote is only too wide' },
+  { test: 'old', name: 'a swap for a stock whose quote is only too old' },
+  { test: 'thin', name: 'a swap for a stock whose quote is only for too few shares' },
 ];
 
 export interface TradingFacts {
@@ -120,7 +128,7 @@ export async function playTrading(w: World): Promise<TradingFacts> {
     return slot;
   };
   const range = (s: Slot) => (s.min == null ? `up to $${s.max}` : s.max == null ? `$${s.min} up` : `$${s.min} to $${s.max}`);
-  const NEEDED = ['a buy over the budget', "a buy outside the free slot's prices", 'a buy with only the number of slots in the way', 'a swap seconds before the close', ...(w.prices.hours === 'extended' ? ['a swap in the night'] : [])];
+  const NEEDED = ['a buy over the budget', "a buy outside the free slot's prices", 'a buy with only the number of slots in the way', 'a swap seconds before the close', ...(extended ? ['a swap in the night', ...ONE_TEST.map((x) => x.name)] : [])];
   const played = new Set<string>();
   /** A planned move with nobody to make it: named in the report, never left out in silence. */
   const skip = (what: string, l: OpenLeague) => { facts.notPlayed.push(`${what} (${l.name})`); say(`not played: ${what} (${l.name})`); };
@@ -255,6 +263,44 @@ export async function playTrading(w: World): Promise<TradingFacts> {
       if (held) await act('sell with no live price', `${held.m.name} tries to sell ${held.s}, which has no live price, in the night (${l.name})`, 'refused', trade(held.m, l.id, { action: 'sell', symbol: held.s }));
       await act('swap in the night', `${m.name} swaps ${mine} for ${target} in the night (${l.name})`, 'ok', trade(m, l.id, { action: 'swap', symbol: target, sell_symbol: mine }));
       played.add(NEEDED[4]);
+    }
+    // One test at a time. The league's rules allow the swap, the market is open and the other stock is live, so only
+    // that one test of the wanted stock's quote stands in the way: were it not made, the swap would go through.
+    for (const [i, { test, name }] of ONE_TEST.entries()) {
+      const moves: Array<{ l: OpenLeague; m: typeof m1; mine: string; free: string[]; left: number; sits: Slot | null }> = [];
+      const owned: Array<{ l: OpenLeague; m: typeof m1; s: string }> = [];
+      for (const l of [...leagues.slice((w.opts.seed + i) % 3), ...leagues.slice(0, (w.opts.seed + i) % 3)]) {
+        const b = await book(l.id);
+        for (const m of TRADERS) for (const mine of b.of(m.id).stocks) {
+          owned.push({ l, m, s: mine });
+          moves.push({ l, m, mine, free: b.free, left: BUDGET - b.of(m.id).spent, sits: l.mode === 'price_tiers' ? await slotOf(l.id, m.id, mine) : null });
+        }
+      }
+      const only = (s: string, t: number, past = Infinity) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test && x.past <= past ? x : null; };
+      const at = (t: number, past: number) => {
+        for (const x of moves) {
+          const mine = w.prices.added.live(x.mine, t);
+          if (!mine) continue;
+          const target = x.free.find((s) => { const p = only(s, t, past)?.price; return p != null && (x.l.mode === 'budget_cap' ? p * 1.02 <= x.left + mine.price : x.sits ? slotTakes(x.sits, p) : true); });
+          if (target) return { ...x, target };
+        }
+      };
+      // the first minute that has one: for half an hour only a quote within twice the limit will do, so that a limit
+      // loosened a little shows too, then any; the overnight quotes stop at 4 AM
+      const from = Math.floor(clock.now() / 60_000) * 60_000 + 65_000, end = Date.parse('2027-01-07T08:59:00Z'), minutes: Array<[number, number]> = [];
+      for (let t = from; t < Math.min(end, from + 30 * 60_000); t += 60_000) minutes.push([t, 2]);
+      for (let t = from; t < end; t += 60_000) minutes.push([t, Infinity]);
+      for (const [t, past] of minutes) {
+        if (t <= clock.now() || !at(t, past)) continue;
+        await w.scheduler.runUntil(t);
+        const x = at(clock.now(), past);
+        if (!x) continue;
+        await act('swap with no live price', `${x.m.name} tries to swap ${x.mine} for ${x.target}: ${name} (${x.l.name})`, 'refused', trade(x.m, x.l.id, { action: 'swap', symbol: x.target, sell_symbol: x.mine }));
+        const h = owned.find((o) => only(o.s, clock.now()));
+        if (h) await act('sell with no live price', `${h.m.name} tries to sell ${h.s}, whose quote fails the same one test (${h.l.name})`, 'refused', trade(h.m, h.l.id, { action: 'sell', symbol: h.s }));
+        played.add(name);
+        break;
+      }
     }
   }
 
