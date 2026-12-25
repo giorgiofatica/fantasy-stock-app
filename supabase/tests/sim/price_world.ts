@@ -77,7 +77,7 @@ export class PriceWorld {
       let d = addDays(date, -1);
       while (!isSession(d)) d = addDays(d, -1);
       return this.dailyClose(s, d);
-    });
+    }, (s, m) => !!this.pinned(s, m));
   }
   /** The market outside the regular session. Asked only while `extended` is in force. */
   readonly added: AddedHours;
@@ -106,6 +106,8 @@ export class PriceWorld {
     this.pins.set(s, [{ from, to, price }, ...(this.pins.get(s) ?? [])]);
   }
 
+  private pinned(sym: string, ms: number) { return this.pins.get(sym)?.find((p) => ms >= p.from && ms < p.to); }
+
   private spread = new Map<string, number>();
   /**
    * Give these stocks evenly spread prices, $20 to $200, in an order the seed decides. Left to chance, one seed
@@ -120,7 +122,7 @@ export class PriceWorld {
   // ── the tape ────────────────────────────────────────────────────────────
   /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
   tape(sym: string, minuteMs: number): number {
-    const pin = this.pins.get(sym)?.find((p) => minuteMs >= p.from && minuteMs < p.to);
+    const pin = this.pinned(sym, minuteMs);
     if (pin) return pin.price;
     const base = this.spread.get(sym) ?? 20 + (hash(this.seed, sym, 'base') % 180);
     const phase = (hash(this.seed, sym, 'phase') % 628) / 100;

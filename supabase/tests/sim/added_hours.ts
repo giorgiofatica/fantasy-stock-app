@@ -63,6 +63,7 @@ export class AddedHours {
     /** The price of a stock in a minute, whatever the hour. */ private tape: (sym: string, minuteMs: number) => number,
     /** Does the stock trade at all then? (an injected spell without a price) */ private hasPrice: (sym: string, ms: number) => boolean,
     /** The regular session's last price before a day. */ private closeBefore: (sym: string, date: string) => number,
+    /** Is the stock's price planned then? Every trade is at that price. */ private planned: (sym: string, minuteMs: number) => boolean = () => false,
   ) {}
 
   kind(sym: string): Kind {
@@ -126,6 +127,7 @@ export class AddedHours {
     if (hash(this.seed, sym, 'trades', minuteMs / MIN) % 1000 >= per1000) return [];
     const base = this.tape(sym, minuteMs), n = 1 + (hash(this.seed, sym, 'n', minuteMs / MIN) % 3);
     const at = Array.from({ length: n }, (_, i) => hash(this.seed, sym, 'at', minuteMs / MIN, i) % MIN).sort((a, b) => a - b);
+    if (this.planned(sym, minuteMs)) return at.map((o) => ({ t: minuteMs + o, p: base }));
     return at.map((o, i) => ({ t: minuteMs + o, p: Math.max(1, Math.round(base * (1 + ((hash(this.seed, sym, 'by', minuteMs / MIN, i) % 21) - 10) / 10_000) * 100) / 100) }));
   }
   private bar(sym: string, minuteMs: number) {

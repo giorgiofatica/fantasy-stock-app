@@ -1,5 +1,5 @@
 /** The known list of the 23-hour day names those failures and nothing near them; the simulated calendar's odd days. */
-import { assertEquals } from 'jsr:@std/assert@1';
+import { assertEquals } from 'jsr:@std/assert';
 import { markKnown } from './known_failures.ts';
 import type { Violation } from './rubric_checks.ts';
 import { closeEt, isSession, useRealCalendar } from './market_days.ts';
