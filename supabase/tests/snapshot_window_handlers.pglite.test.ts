@@ -1511,6 +1511,51 @@ Deno.test({ ...OPTS, name: 'regular, week 1 refused for missing prices recovers 
   }
 });
 
+// ---------------------------------------------------------------------------
+// A week-end run stopped between its two writes (2026-12-24): the mid-week buys' rows go in FIRST.
+// The scorer can only check the rows that exist, so closing the week's other rows before a buy has
+// its row left a week that looked finished, and the buy was left out of the score for good.
+// ---------------------------------------------------------------------------
+for (const schedule of ['regular', 'extended'] as const) {
+  for (const broken of ['the mid-week rows', 'the closing prices'] as const) {
+    Deno.test({ ...OPTS, name: `${schedule}: week-end fails writing ${broken}: the week is NOT scored without the mid-week buy; the next run closes it and the buy counts` }, async () => {
+      const db = await freshDb();
+      try {
+        await seed(db, { schedule, holderU1: true, holderU2: true });
+        await midWeekBuy(db); // U1 also buys 5 CCC at 50 on Wednesday
+        const ws = await fire(db, 'snapshot-week-start');
+        assertEquals(ws.errors, []);
+
+        const we1 = await fire(db, 'snapshot-week-end', broken === 'the closing prices'
+          ? { failPatchOn: 'week_snapshots' }
+          : { beforePost: { table: 'week_snapshots', run: () => Promise.reject(new Error('injected write failure')) } });
+        assert(we1.errors.some((e) => e.includes('Failed to')), we1.errors.join(' | '));
+        assertEquals(we1.rpcs.length, 1, 'an unfinished close asks for its retry');
+        const half = await snapshots(db);
+        assert(half.some((r) => r.user_id === U1 && r.week_end_price === null), `U1 must look unfinished: ${JSON.stringify(half)}`);
+
+        // The scorer runs in the gap: it must refuse, never score U1 without CCC.
+        const ps1 = await fire(db, 'process-week-results');
+        const scored = async () => (await db.query<Row>(`select team1_gain::float8 as g1, team2_gain::float8 as g2 from matchups where league_id = $1`, [LEAGUE])).rows[0];
+        assertEquals(await scored(), { g1: null, g2: null }, JSON.stringify(ps1.body));
+        assertEquals((ps1.body.skipped as Row[]).map((x) => x.reason), ['unscoreable_participant_no_close_price'], JSON.stringify(ps1.body));
+
+        // Healthy again: the close finishes and the whole portfolio is scored.
+        const we2 = await fire(db, 'snapshot-week-end');
+        assertEquals(we2.errors, []);
+        const rows = await snapshots(db);
+        assertEquals(rows.map((r) => [r.user_id, r.symbol, r.entered_mid_week]), [[U1, 'AAA', false], [U1, 'CCC', true], [U2, 'BBB', false]]);
+        assert(rows.every((r) => r.week_end_price === 110), JSON.stringify(rows));
+        await fire(db, 'process-week-results');
+        const start = schedule === 'regular' ? 100 : 101;
+        assertEquals(await scored(), { g1: 10 * (110 - start) + 5 * (110 - 50), g2: 10 * (110 - start) });
+      } finally {
+        await db.close();
+      }
+    });
+  }
+}
+
 Deno.test('restore env', () => {
   for (const [k, v] of SAVED_ENV) {
     if (v === undefined) Deno.env.delete(k);
