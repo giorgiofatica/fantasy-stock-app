@@ -30,6 +30,7 @@ League lifecycle, "League size").
 | D7 | An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap. | Rules, Draft, "Auto-pick picks a good stock" |
 | D8 | When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits. | Rules, Draft, "The auto-pick is instant" |
 | D9 | A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick. | Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
+| D10 | Every draft pick, a manager's own or an auto-pick, is made at the stock's price at that moment under the hours in force, never at an older price standing in for it. | Price spec, section 5, last bullet; Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
 
 ## Owning and trading
 
@@ -190,6 +191,24 @@ League lifecycle, "League size").
   refused. D9 holds the two together. It does not cover a pick refused as late: in that
   case the slow price can arrive after the clock, and the refusal is D3's. A stock the
   supplier gives no price for at all is refused for both kinds of pick, and is no failure.
+- **D10, the price a pick is made at** (2026-12-25). Raised by the Test Lead. D4 asks
+  that an auto-pick is legal at its price and D9 that an own pick is not refused, and
+  neither says which price. Seen in a throwaway copy with the fix of #793 taken out of
+  the own-pick path: on a Sunday morning under the longer hours, with every request for
+  the stock refused, a manager's own pick was made at the regular session's price, and no
+  draft rule failed. D10 is that rule, for both kinds of pick, judged alike.
+  - The price at that moment. In the regular hours, or while the regular hours are the
+    schedule in force: the price the draft has always used. Outside them with the longer
+    hours in force: the price a trade would be judged on (section 4 of the price spec),
+    and a stock with no live price at its last trade, because a draft does not wait for a
+    live price. There the regular session's price and the saved catalog price never stand
+    in. Prices are compared to the cent.
+  - When the supplier gives no price, no pick is made at an older one. A manager's own
+    pick is refused, which is no D9 failure, and an auto-pick waits, which is D8's.
+  - Not judged: a pick made while the app could not read which hours are in force. It
+    then prices from the regular feed so that the draft does not stop (D2), and a report
+    says the pick was not judged.
+  - The Planner's reading, as the bullet it comes from is. D4 keeps "legal at its price".
 - **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
   its reading, `process-week-results` ends as `success` when a closed week had matchups
   to score and every one was refused by the eligibility guards. J2 fails that: the job
