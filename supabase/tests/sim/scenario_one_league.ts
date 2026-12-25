@@ -24,6 +24,9 @@ export interface OneLeagueFacts {
   week: number;
   /** The scored week's window as stored on its matchups. */
   steps: string[];
+  /** On the 23-hour day: answers that were not the ones the hours call for, and moves nobody could make. */
+  surprises?: Array<{ what: string; expected: string; found: string; at: number; week?: number }>;
+  missing?: string[];
 }
 
 /** A small deterministic shuffle of the symbol list, per manager, from the run's seed. */
@@ -117,9 +120,10 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
   const wkStart = instant(wk.week_start), wkEnd = instant(wk.week_end);
   say(`week 1 runs ${new Date(wkStart).toISOString()} to ${new Date(wkEnd).toISOString()}`);
 
+  const added = w.prices.hours === 'extended' ? w.prices.added : null;
   await po.beforeWeekStart?.(w, league.id, wkStart);
   if (po.stopThere) return { leagueId: league.id, week: 1, steps };
-  await w.scheduler.runUntil(wkStart + 4 * 3_600_000); // through Monday's week-start firings
+  if (!added) await w.scheduler.runUntil(wkStart + 4 * 3_600_000); // through Monday's week-start firings
 
   // A trade the season depends on must really happen: a refused or failed request would leave the
   // ledger unchanged, the rules would still hold, and the run would report a clean season that never
@@ -134,9 +138,60 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
     }
   };
 
+  // ── the added hours: what a busy stock may do in the night, and what nothing may do from 4 AM to 9:30 AM ──
+  const surprises: NonNullable<OneLeagueFacts['surprises']> = [], met = new Set<string>();
+  const NEEDED = ['a sale of a busy stock in the night', 'a swap of two busy stocks in the night', 'a stock with no live price in the night'];
+  /** Ask for a trade, and hold the answer to what the price world says of the hour and of both stocks. */
+  const ask = async (m: { id: string; name: string }, body: { action: string; symbol: string | undefined; sell_symbol?: string }) => {
+    if (!body.symbol) return false; // nothing left to sell: an earlier answer was wrong, and is reported
+    const at = clock.now(), names = [body.sell_symbol, body.symbol].filter((s): s is string => !!s), label = `${m.name} asks to ${body.action} ${names.join(' for ')}`;
+    const want = !w.prices.marketOpen(at) ? 'refused (market_closed)' : names.some((s) => !w.prices.live(s, at)) ? 'refused (no_live_price)' : 'ok';
+    const r = await w.as(m.id).functions.invoke('record-trade', { body: { league_id: league.id, ...body } });
+    const got = r.error ? `error: ${(r.error as Error).message}` : brief(r.data);
+    say(`${label}: ${got}`);
+    if (want === 'ok' ? !got.startsWith('ok') : got !== want) surprises.push({ what: `${label}.`, expected: want, found: got, at, week: 1 });
+    return want === 'ok' && got.startsWith('ok');
+  };
+  const holds = async (uid: string) => [...(await w.sqlOwner.query<{ symbol: string }>(
+    `select symbol from (select symbol, quantity q from drafts where league_id = $1 and user_id = $2
+       union all select symbol, case action when 'sell' then -quantity else quantity end from trades where league_id = $1 and user_id::text = $2) x group by 1 having sum(q) > 0.000001 order by 1`, [league.id, uid])).rows].map((r) => r.symbol);
+  if (added) {
+    const until = (iso: string) => w.scheduler.runUntil(Date.parse(iso));
+    const [m1, m2, m3, m4] = MANAGERS;
+    const free = async () => { const all = new Set((await Promise.all(MANAGERS.map((m) => holds(m.id)))).flat()); return SYMBOLS.filter((s) => !all.has(s)); };
+    await until('2027-01-04T01:59:30Z'); // Sunday 8:59:30 PM ET: half a minute before the week opens
+    await ask(m1, { action: 'sell', symbol: (await holds(m1.id))[0] });
+    await until('2027-01-04T02:00:30Z'); // half a minute after it
+    for (const m of [m4, m3, m2, m1]) {
+      const busy = (await holds(m.id)).find((s) => added.kind(s) === 'busy');
+      if (busy && await ask(m, { action: 'sell', symbol: busy })) { met.add(NEEDED[0]); break; }
+    }
+    for (const m of MANAGERS) {
+      const asleep = (await holds(m.id)).find((s) => !w.prices.live(s, clock.now()));
+      if (asleep) { await ask(m, { action: 'sell', symbol: asleep }); met.add(NEEDED[2]); break; }
+    }
+    await until('2027-01-04T02:40:00Z'); // the draft stores nominal times, and the first week-start run puts the real ones in
+    const real = (await w.sqlOwner.query<{ a: string; b: string }>(`select distinct week_start a, week_end b from matchups where league_id = $1 and week_number = 1`, [league.id])).rows.map((r) => `${new Date(instant(r.a)).toISOString()} to ${new Date(instant(r.b)).toISOString()}`).join(' and ');
+    const want = `${new Date(added.window('2027-01-04')![0]).toISOString()} to ${new Date(added.window('2027-01-08')![1]).toISOString()}`;
+    say(`week 1 now runs ${real}`);
+    if (real !== want) surprises.push({ what: 'The scored week is not the trading week, Sunday 9 PM to Friday 8 PM.', expected: want, found: real, at: clock.now(), week: 1 });
+    await until('2027-01-05T07:00:00Z'); // Tuesday 2 AM
+    for (const m of [m4, m3, m2, m1]) {
+      const mine = (await holds(m.id)).find((s) => added.kind(s) === 'busy'), other = (await free()).find((s) => added.kind(s) === 'busy');
+      if (mine && other && await ask(m, { action: 'swap', symbol: other, sell_symbol: mine })) { met.add(NEEDED[1]); break; }
+    }
+    // 4:00 AM on the dot, 7:39 AM, half a minute before the regular open, half a minute after the regular close, and 7:59:30 PM: nothing has a live price
+    for (const t of ['2027-01-05T09:00:00Z', '2027-01-05T12:39:00Z', '2027-01-05T14:29:30Z', '2027-01-05T21:00:30Z', '2027-01-06T00:59:30Z']) {
+      await until(t);
+      await ask(m2, { action: 'sell', symbol: (await holds(m2.id))[0] });
+    }
+    await until('2027-01-06T01:30:00Z'); // Tuesday 8:30 PM: the hour the market is closed between two days
+    await ask(m2, { action: 'sell', symbol: (await holds(m2.id))[0] });
+  }
+
   // Wednesday 11:00 ET: mgr1 swaps a holding for a stock nobody owns; Thursday: mgr2 sells one.
   await w.scheduler.runUntil(Date.parse('2027-01-06T16:00:00Z'));
-  const held = async (uid: string) => (await w.sqlOwner.query<{ symbol: string }>(
+  const held = async (uid: string) => added ? await holds(uid) : (await w.sqlOwner.query<{ symbol: string }>(
     `select symbol from drafts where league_id = $1 and user_id = $2 and symbol not in
        (select symbol from trades where league_id = $1 and user_id::text = $2 and action = 'sell')`, [league.id, uid])).rows.map((r) => r.symbol);
   const owned = async () => new Set((await w.sqlOwner.query<{ symbol: string }>(
@@ -169,5 +224,5 @@ export async function playOneLeague(w: World, po: PlayOpts = {}): Promise<OneLea
 
   await w.scheduler.runUntil(Date.parse('2027-01-09T17:00:00Z')); // past Friday's close, scoring, and the Saturday heal
   say('week 1 closed and scored');
-  return { leagueId: league.id, week: 1, steps };
+  return { leagueId: league.id, week: 1, steps, surprises, missing: added ? NEEDED.filter((x) => !met.has(x)) : [] };
 }

@@ -46,7 +46,9 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   facts.leagueIds = leagues.map((l) => l.id);
   facts.leagueId = facts.leagueIds[0];
 
-  const until = (iso: string) => w.scheduler.runUntil(Date.parse(iso));
+  /** Run the clock on. On the 23-hour day the market opens at 9 PM ET and is closed from 8 to 9 PM: `added` is the same moment there. */
+  const extended = w.prices.hours === 'extended';
+  const until = (iso: string, added = iso) => w.scheduler.runUntil(Date.parse(extended ? added : iso));
   const rpc = (uid: string, fn: string, args: Record<string, unknown>) => () => w.as(uid).rpc(fn, args) as unknown as PromiseLike<Reply>;
   const trade = (uid: string, l: OpenLeague, body: Record<string, unknown>) =>
     () => w.as(uid).functions.invoke('record-trade', { body: { league_id: l.id, ...body } }) as PromiseLike<Reply>;
@@ -187,7 +189,7 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   }
 
   // ── Monday, half a minute before the open and seconds after it ──────────────────────────────
-  await until('2027-01-04T14:29:30Z');
+  await until('2027-01-04T14:29:30Z', '2027-01-04T01:59:30Z');
   for (const l of leagues) {
     const order = await line(l), a = await allows(l, at('2027-01-04'));
     const waiting = (await w.sqlOwner.query<{ symbol: string }>(`select symbol from claims where league_id = $1 and status = 'pending'`, [l.id])).rows.map((x) => x.symbol);
@@ -195,7 +197,7 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
     if (who) await claim(l, who.u, who.d!.can[0], who.d!.drop);
     else skip('a claim half a minute before the open', l);
   }
-  await until('2027-01-04T14:30:10Z');
+  await until('2027-01-04T14:30:10Z', '2027-01-04T02:00:10Z');
   for (const l of leagues) {
     const [front, , third] = await line(l), a = await allows(l, at('2027-01-04'));
     await claim(l, front, a.free[0], a.of(front).stocks[0], 'refused', 'claim while open');
@@ -206,7 +208,7 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
   for (const l of leagues) await settled(l, 'Monday');
 
   // ── Monday 7:00 PM ET: a claim the rule refuses, with someone behind it ───────────────────────
-  await until('2027-01-05T00:00:00Z');
+  await until('2027-01-05T00:00:00Z', '2027-01-05T01:30:00Z');
   for (const l of leagues) {
     const order = await line(l);
     if (l.mode === 'fixed_notional') { await race(l, order, at('2027-01-05')); continue; } // nothing is too dear here: a plain contest in the new order
@@ -243,7 +245,7 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
     await act('sell', `${name(sale.uid)} sells ${sale.symbol} (${l.name})`, 'ok', trade(sale.uid, l, { action: 'sell', symbol: sale.symbol }));
     sold.set(l.id, sale);
   }
-  await until('2027-01-07T00:00:00Z');
+  await until('2027-01-07T00:00:00Z', '2027-01-07T01:30:00Z');
   const late: string[] = [], secondClaims: Array<[string, string]> = [];
   for (const l of leagues) {
     const P = at('2027-01-07'), b = await bookOf(w, l.id), claimed: string[] = [], sale = sold.get(l.id);
@@ -269,8 +271,9 @@ export async function playClaims(w: World): Promise<ClaimFacts> {
     late.push(l.mode === 'fixed_notional' ? s : drop);
     did(NEEDED[3]);
   }
-  w.prices.faults.push({ kind: 'unpriced', from: Date.parse('2027-01-07T14:20:00Z'), to: Date.parse('2027-01-07T14:32:00Z'), symbols: late });
-  say(`${late.join(' and ')} will not trade until 9:32 on Thursday`);
+  const [from, to] = extended ? ['2027-01-07T01:50:00Z', '2027-01-07T02:02:00Z'] : ['2027-01-07T14:20:00Z', '2027-01-07T14:32:00Z'];
+  w.prices.faults.push({ kind: 'unpriced', from: Date.parse(from), to: Date.parse(to), symbols: late });
+  say(`${late.join(' and ')} will not trade until ${extended ? '9:02 PM on Wednesday' : '9:32 on Thursday'}`);
   await until('2027-01-07T14:46:00Z');
   for (const l of leagues) await settled(l, 'Thursday');
   for (const [id, s] of secondClaims) {

@@ -4,8 +4,8 @@
  * make from that single history. No network, no real supplier, no real key.
  *
  * The tape: stock S at session minute m has price tape(S, m), a pure function of (seed, S, m).
- * Sessions are Monday..Friday, regular hours 09:30 to 16:00 ET (the last minute is 15:59); no
- * holidays (the simulated market_calendar matches: calendar.ts). Outside a session the "latest"
+ * Sessions are Monday..Friday, regular hours 09:30 to 16:00 ET (the last minute is 15:59); holidays and
+ * half days only while a play puts the real calendar in force (market_days.ts; the simulated market_calendar matches). Outside a session the "latest"
  * trade is the last minute of the previous session, so a stock always has a price.
  *
  * The tape is read by: the fake supplier (alpaca()), the simulator's own separate score calculation
@@ -16,6 +16,8 @@
  * never by waiting, because timers run on the real clock.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+import { AddedHours, hash, type Hours } from './added_hours.ts';
+import { closeEt, isSession } from './market_days.ts';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -30,22 +32,14 @@ export const instant = (v: unknown): number => (v instanceof Date ? v.getTime() 
 
 /** The ET calendar date (YYYY-MM-DD) of an instant. */
 export const etDate = (ms: number): string => ET.format(new Date(ms));
-const isoWeekday = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 Mon .. 7 Sun
-export const isSession = (date: string) => isoWeekday(date) <= 5;
+export { isSession };
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
-/** A session's first and last trading minute (UTC ms): 09:30 ET and 15:59 ET. */
+/** A session's first and last trading minute (UTC ms): 09:30 ET and 15:59 ET (12:59 on a half day). */
 export function sessionBounds(date: string): { open: number; lastMinute: number; close: number } {
   const open = etWallClockToUtc(date, '09:30').getTime();
-  const close = etWallClockToUtc(date, '16:00').getTime();
+  const close = etWallClockToUtc(date, closeEt(date)).getTime();
   return { open, close, lastMinute: close - MIN };
-}
-
-function hash(...parts: (string | number)[]): number {
-  let h = 2166136261;
-  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
-  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0; h ^= h >>> 16;
-  return h >>> 0;
 }
 
 /**
@@ -78,7 +72,28 @@ export class PriceWorld {
     return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
   }
   /** The clock the supplier answers by (the sim clock). */
-  constructor(readonly seed: number, private now: () => number) {}
+  constructor(readonly seed: number, private now: () => number, /** The schedule in force: `extended` is the 23-hour day (added_hours.ts). */ readonly hours: Hours = 'regular') {
+    this.added = new AddedHours(this.seed, (s, m) => this.tape(s, m), (s, t) => this.hasPrice(s, t), (s, date) => {
+      let d = addDays(date, -1);
+      while (!isSession(d)) d = addDays(d, -1);
+      return this.dailyClose(s, d);
+    }, (s, m) => !!this.pinned(s, m), (s, t) => this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && (!f.symbols || f.symbols.includes(s))));
+  }
+  /** The market outside the regular session. Asked only while `extended` is in force. */
+  readonly added: AddedHours;
+  /** May the stock be traded at `ms`: has it a live price? Under today's hours any price is one. */
+  live(sym: string, ms: number): boolean {
+    return this.hours === 'regular' ? this.hasPrice(sym, ms) : this.added.live(sym.toUpperCase(), ms) !== null;
+  }
+  /** What the trading rules ask: a stock without a live price is one that cannot be bought or sold. */
+  readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
+  /** A stock's first and last price of a scored week. */
+  weekStartPrice(sym: string, weekStart: number): number {
+    return this.hours === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);
+  }
+  weekEndPrice(sym: string, weekStart: number, weekEnd: number): number {
+    return this.hours === 'regular' ? this.dailyClose(sym, etDate(weekEnd - MIN)) : this.added.weekEnd(sym.toUpperCase(), weekStart, weekEnd);
+  }
 
   /** Planned prices: a stock has this one price for the whole of [from, to). Everything reads it as it reads the tape. */
   private readonly pins = new Map<string, Array<{ from: number; to: number; price: number }>>();
@@ -88,6 +103,8 @@ export class PriceWorld {
     const s = sym.toUpperCase();
     this.pins.set(s, [{ from, to, price }, ...(this.pins.get(s) ?? [])]);
   }
+
+  private pinned(sym: string, ms: number) { return this.pins.get(sym)?.find((p) => ms >= p.from && ms < p.to); }
 
   private spread = new Map<string, number>();
   /**
@@ -103,7 +120,7 @@ export class PriceWorld {
   // ── the tape ────────────────────────────────────────────────────────────
   /** Price of `sym` at the session minute starting at `minuteMs` (must be a session minute). */
   tape(sym: string, minuteMs: number): number {
-    const pin = this.pins.get(sym)?.find((p) => minuteMs >= p.from && minuteMs < p.to);
+    const pin = this.pinned(sym, minuteMs);
     if (pin) return pin.price;
     const base = this.spread.get(sym) ?? 20 + (hash(this.seed, sym, 'base') % 180);
     const phase = (hash(this.seed, sym, 'phase') % 628) / 100;
@@ -122,11 +139,19 @@ export class PriceWorld {
     throw new Error('price world: no session within 10 days');
   }
   /** The price a stock has at `ms`: its latest trade. */
-  priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
+  priceAt(sym: string, ms: number): number {
+    const added = this.hours === 'extended' ? this.added.now(sym.toUpperCase(), ms) : null;
+    return added ? added.price : this.tape(sym.toUpperCase(), this.lastSessionMinute(ms));
+  }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
   /** The stock's first real price of that day's session, or null if it has none all day (or the day has no session). */
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
+    if (this.hours === 'extended') { // the first live one, from 9 PM the evening before
+      const w = this.added.window(date)!, S = sym.toUpperCase();
+      for (let at = w[0]; at < w[1]; at += MIN) { const p = this.added.live(S, at); if (p) return { at, price: p.price }; }
+      return null;
+    }
     const b = sessionBounds(date), s = sym.toUpperCase();
     for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at) && Math.round(this.tape(s, at) * 100) > 0) return { at, price: this.tape(s, at) };
     return null;
@@ -149,17 +174,20 @@ export class PriceWorld {
     return out;
   }
 
-  /** Is there a session on at `ms`? (the regular hours) */
+  /** May stocks be traded at `ms`? (the hours in force) */
   marketOpen(ms: number): boolean {
+    if (this.hours === 'extended') return this.added.sessionAt(ms) !== null;
     const d = etDate(ms), b = sessionBounds(d);
     return isSession(d) && ms >= b.open && ms < b.close;
   }
   /** The session on at `ms`, or null. */
   sessionAt(ms: number): { date: string; open: number } | null {
+    if (this.hours === 'extended') return this.added.sessionAt(ms);
     return this.marketOpen(ms) ? { date: etDate(ms), open: sessionBounds(etDate(ms)).open } : null;
   }
   /** The first session that opens after `ms`. */
   nextSession(ms: number): { date: string; open: number } {
+    if (this.hours === 'extended') return this.added.nextSession(ms);
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
     throw new Error('price world: no session within 10 days');
   }
@@ -189,6 +217,8 @@ export class PriceWorld {
    * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? It asks for the one
    * stock four ways (trade, bar, quote, daily close) and any one of them is enough. Only when the supplier FAILED one
    * of those, rather than answer that there is no trade, does it ask the request for many stocks as well.
+   * On the 23-hour day, outside the regular session, it asks for a live quote, the last trade (the latest one and the
+   * history) and then a close, and the request for many stocks never stands in: that price is the regular session's.
    * draft_checks.test.ts holds this to the app's own price code.
    */
   canPrice(sym: string, ms: number): boolean {
@@ -197,6 +227,13 @@ export class PriceWorld {
     // "no trade" is an answer of the `latest` requests only (see `alpaca`): the others still have the price
     const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
     const daily = fault(`${sym}/bars`);
+    const day = etDate(ms), hours = isSession(day) ? sessionBounds(day) : null;
+    if (this.hours === 'extended' && !(hours && ms >= hours.open && ms < hours.close)) {
+      const [trade, , quote] = latest;
+      if (!trade || !failed(fault(`${sym}/trades`))) return true; // a last trade
+      if (!quote && this.added.live(sym.toUpperCase(), ms)) return true;
+      return (!failed(trade) || !failed(quote)) && !failed(daily); // the close is asked for only when something answered
+    }
     if (latest.some((f) => !f) || !failed(daily)) return true;
     return !failed(fault(`snapshots?symbols=${sym}`));
   }
@@ -219,6 +256,11 @@ export class PriceWorld {
     const q = url.searchParams;
     const has = (s: string) => this.hasPrice(s, now) && !this.leftOut(s, now);
     const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).filter(has);
+    const feed = q.get('feed') ?? 'iex';
+    if (this.hours === 'extended' && feed !== 'iex' && fault?.kind !== 'no_trade') {
+      const added = this.added.reply(p, q, now, feed, has, parseTime);
+      if (added) return added;
+    }
     const t0 = this.lastSessionMinute(now);
     const trade = (s: string) => ({ t: new Date(t0).toISOString(), p: this.tape(s, t0), s: 100, x: 'V' });
     const quote = (s: string) => {

@@ -111,7 +111,8 @@ export async function playScoring(w: World): Promise<ScoringFacts> {
 
   /** This week's prices for some stocks: one price until 3 PM ET on Friday, then another to the close. Cents. */
   const price = (monday: number, plan: Array<[string, number, number]>) => {
-    const open = sessionBounds(etDate(monday + 12 * H)).open, turn = open + 4 * D + 5.5 * H;
+    const regular = sessionBounds(etDate(monday + 12 * H)).open, turn = regular + 4 * D + 5.5 * H;
+    const open = w.prices.hours === 'extended' ? w.prices.nextSession(monday - 2 * H).open : regular; // Sunday, 9 PM ET
     for (const [symbol, from, to] of plan) {
       w.prices.pin(symbol, open, turn, from / 100);
       w.prices.pin(symbol, turn, open + 7 * D, to / 100);

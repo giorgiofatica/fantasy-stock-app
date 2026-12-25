@@ -7,6 +7,7 @@ import { Rubric } from './rubric_checks.ts';
 import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
 import { type Fault, instant, PriceWorld } from './price_world.ts';
 import { fetchFillPrice } from '../../functions/_shared/alpaca-price.ts';
+import { alpacaGetter, fetchDataPrice } from '../../functions/_shared/price-state.ts';
 import { secondPrice } from '../../functions/validate-and-record-pick/second-price.ts';
 
 const H = 3_600_000, S = 1_000;
@@ -107,8 +108,6 @@ Deno.test('D4: an auto-pick no manager could have made fails', () => {
   assertEquals(auto({}), []);
   assertEquals(auto(stock('S3')), ['D4: the auto-pick of S3 (pick 8) is a stock another manager has.']);
   assertEquals(auto(stock('S11')), ['D4: the auto-pick of S11 (pick 8) is a stock this league may not draft.']);
-  assertEquals(auto(stock('S12')), ['D4: the auto-pick of S12 (pick 8) is a stock with no price.']);
-  assertEquals(auto({ price: 80.01, qty: 1000 / 80.01 }), ["D4: the auto-pick of S8 (pick 8) is not at the stock's price at that moment."]);
   assertEquals(auto({ qty: 1 }), ['D4: the auto-pick of S8 (pick 8) is not the number of shares the league gives a pick.']);
 });
 Deno.test('D4: an auto-pick fits its slot: the prices, the category, and the room in it', () => {
@@ -270,6 +269,21 @@ Deno.test('D6: a manager the app left out of the order is seen, and one who left
   assertEquals(found(draft([], { orders: [{ at: AT - H, order: three }] })), ["D6: the draft's order is not each manager once.", 'D2: a manager has no place in the draft order, so no turn to fill a roster.']);
 });
 
+// ── D10 ─────────────────────────────────────────────────────────────────────────────────
+Deno.test("D10: a pick at any price but the stock's own just then fails, whoever made it", () => {
+  const wrong = { price: 80.01, qty: 1000 / 80.01 };
+  assertEquals(auto(wrong), ["D10: the auto-pick of S8 (pick 8) is not at the stock's price at that moment."]);
+  assertEquals(found(pick(8, wrong)), ["D10: a manager's own pick of S8 (pick 8) is not at the stock's price at that moment."]);
+  assertEquals(found(pick(8, { price: 80.004, qty: 1000 / 80.004 })), []); // the same to the cent
+  assertEquals(auto(stock('S12')), ["D10: the auto-pick of S12 (pick 8) was made while nothing could give the stock's price."]);
+  assertEquals(found(pick(8, stock('S12'))), ["D10: a manager's own pick of S12 (pick 8) was made while nothing could give the stock's price."]);
+});
+Deno.test('D10: a pick made while the hours could not be read is not judged, and the report says so', () => {
+  const r = new Rubric(), b = pick(8, { price: 80.01, qty: 1000 / 80.01 }), at = b.picks[7].at;
+  checkDraft(r, b, tape, { now: NOW, hoursUnread: (t) => t === at });
+  assertEquals([r.violations.length, r.counts.get('D10'), r.notes], [0, 7, ['D10 not judged for pick 8 of league: the app could not read which hours are in force.']]);
+});
+
 // ── D9 ─────────────────────────────────────────────────────────────────────────────────────────
 Deno.test("D9: a manager's own pick is not refused for a price the app could get", () => {
   const end = AT + 100 * S; // pick 8 is u1's; the app makes it after their clock ran out
@@ -326,6 +340,42 @@ Deno.test("D9: canPrice says what the app's own price code finds, whichever requ
       const fill = await fetchFillPrice('SAA', 'k', 's', new Date(AT));
       const app = fill.price ?? await secondPrice('SAA', fill, 'k', 's');
       assertEquals([name, app != null, p.canPrice('SAA', AT)], [name, expected, expected]);
+    }
+  } finally {
+    globalThis.fetch = original;
+    console.error = said;
+  }
+});
+Deno.test("D9: on the 23-hour day canPrice says what the app's own price code finds outside the regular session", async () => {
+  const one = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/, trade = /\/trades\/latest$/, history = /\/trades$/, quote = /\/quotes\/latest$/, daily = /\/bars$/, many = /\/stocks\/snapshots/;
+  const night = Date.parse('2027-01-04T03:00:00Z'); // Sunday 10 PM ET, with the night market open
+  const stocks = Array.from({ length: 26 }, (_, i) => `SA${String.fromCharCode(65 + i)}`);
+  const lively = new PriceWorld(1, () => night, 'extended'), live = stocks.find((s) => lively.live(s, night))!, still = stocks.find((s) => !lively.live(s, night))!;
+  const cases: Array<[string, string, number, boolean, Array<Partial<Fault>>]> = [
+    ['nothing fails', still, AT, true, []],
+    ['everything fails', still, AT, false, [{}]],
+    ['one stock at a time fails: the request for many does not stand in', still, AT, false, [{ match: one }]],
+    ['only the request for many fails', still, AT, true, [{ match: many }]],
+    ['the latest trades fail: the history has one', still, AT, true, [{ match: trade }]],
+    ['the history fails: the latest trade is there', still, AT, true, [{ match: history }]],
+    ['every trade request fails: a close is left', still, AT, true, [{ match: trade }, { match: history }]],
+    ['every trade request and the close fail', still, AT, false, [{ match: trade }, { match: history }, { match: daily }]],
+    ['the same at night, for a stock with no live quote', still, night, false, [{ match: trade }, { match: history }, { match: daily }]],
+    ['the same at night, for a stock with a live quote', live, night, true, [{ match: trade }, { match: history }, { match: daily }]],
+    ['every quote and trade request fails: the close is not asked for', live, night, false, [{ match: trade }, { match: history }, { match: quote }]],
+    ['"no trade", and the history fails: a close is left', still, AT, true, [{ kind: 'no_trade', match: trade }, { match: history }, { match: quote }]],
+    ['the stock has no price at all', still, AT, false, [{ kind: 'unpriced', symbols: [still] }]],
+    ['the supplier answers and leaves the stock out', still, AT, false, [{ kind: 'left_out', symbols: [still] }]],
+  ];
+  const original = globalThis.fetch, said = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, symbol, at, expected, faults] of cases) {
+      const p = new PriceWorld(1, () => at, 'extended');
+      p.faults.push(...faults.map((f) => ({ kind: 'refuse' as const, from: at, to: at + 10 * S, ...f })));
+      globalThis.fetch = ((u: string | URL) => Promise.resolve().then(() => p.alpaca(new URL(String(u))))) as typeof fetch;
+      const read = await fetchDataPrice(symbol, new Date(at), alpacaGetter('k', 's'), () => 0);
+      assertEquals([name, read.ok, p.canPrice(symbol, at)], [name, expected, expected]);
     }
   } finally {
     globalThis.fetch = original;
