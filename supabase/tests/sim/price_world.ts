@@ -49,11 +49,12 @@ function hash(...parts: (string | number)[]): number {
 }
 
 /**
- * `timeout`, `refuse` and `no_trade` break a REQUEST. `unpriced` breaks nothing: the named stocks have no
+ * `timeout`, `refuse` and `no_trade` break a REQUEST; so does `left_out`: the supplier answers, but without the named
+ * stocks, although they have traded (its data is behind), and has them again once it is over. `unpriced` breaks nothing: the named stocks have no
  * trade, quote or bar at all in that window, as a stock that has never traded, and every endpoint leaves
  * them out. The supplier itself is well, so it excuses nothing (`broken` lists only broken requests).
  */
-export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'unpriced';
+export type FaultKind = 'timeout' | 'refuse' | 'no_trade' | 'left_out' | 'unpriced';
 export interface Fault { kind: FaultKind; from: number; to: number; symbols?: string[]; match?: RegExp }
 
 /** Did the supplier fail the request, rather than answer it? */
@@ -176,6 +177,9 @@ export class PriceWorld {
   }
 
   // ── faults ──────────────────────────────────────────────────────────────
+  private leftOut(sym: string, t: number): boolean {
+    return this.faults.some((f) => f.kind === 'left_out' && t >= f.from && t < f.to && f.symbols?.includes(sym.toUpperCase()));
+  }
   private faultFor(url: URL, t = this.now()): Fault | undefined {
     return this.faults.find((f) => f.kind !== 'unpriced' && t >= f.from && t < f.to && (!f.match || f.match.test(url.pathname)) &&
       (!f.symbols || f.symbols.some((s) => url.href.toUpperCase().includes(s))));
@@ -188,7 +192,7 @@ export class PriceWorld {
    * draft_checks.test.ts holds this to the app's own price code.
    */
   canPrice(sym: string, ms: number): boolean {
-    if (!this.hasPrice(sym, ms)) return false;
+    if (!this.hasPrice(sym, ms) || this.leftOut(sym, ms)) return false;
     const fault = (r: string) => this.faultFor(new URL(`https://prices.test/v2/stocks/${r}`), ms);
     // "no trade" is an answer of the `latest` requests only (see `alpaca`): the others still have the price
     const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
@@ -205,7 +209,7 @@ export class PriceWorld {
     if (fault) {
       const one = /\/stocks\/([^/]+)\/(?:trades|quotes|bars|snapshot)/.exec(url.pathname)?.[1];
       const asked = url.searchParams.get('symbols')?.split(',') ?? (one ? [decodeURIComponent(one)] : []);
-      this.broken.push({ at: now, symbols: asked.map((s) => s.trim().toUpperCase()).filter(Boolean) });
+      this.broken.push({ at: now, symbols: asked.map((s) => s.trim().toUpperCase()).filter((s) => s && (fault.kind !== 'left_out' || this.leftOut(s, now))) });
     }
     if (fault?.kind === 'timeout') throw new DOMException('The operation timed out.', 'TimeoutError');
     if (fault?.kind === 'refuse') return new Response(JSON.stringify({ message: 'forbidden' }), { status: 403, headers: JSON_H });
@@ -213,7 +217,7 @@ export class PriceWorld {
     const none = () => new Response(JSON.stringify({ message: 'no trade found' }), { status: 404, headers: JSON_H });
     const p = url.pathname.replace(/^\/v2/, '');
     const q = url.searchParams;
-    const has = (s: string) => this.hasPrice(s, now);
+    const has = (s: string) => this.hasPrice(s, now) && !this.leftOut(s, now);
     const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).filter(has);
     const t0 = this.lastSessionMinute(now);
     const trade = (s: string) => ({ t: new Date(t0).toISOString(), p: this.tape(s, t0), s: 100, x: 'V' });

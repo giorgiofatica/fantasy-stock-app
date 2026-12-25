@@ -87,7 +87,7 @@ League lifecycle, "League size").
 | Id | Rule | From |
 |---|---|---|
 | J1 | Every job run ends with an ending status. None is left at `running`. | Repo notes, success signals, case 6 |
-| J2 | A job that had work to do and did none is recorded as a failure, not a success. | Repo notes, success signals, cases 4 and 7 |
+| J2 | A job that had work to do and left any of it undone is never recorded as a success. It ends as a failure, or as a retry that then runs. Work that is waiting, for a reason the rules name, is not undone. | Repo notes, success signals, cases 4 and 7; the all-or-nothing family |
 | J3 | Nothing is refused forever: once its cause is gone, a refusal clears within two firings of the job. | Repo notes, the all-or-nothing family |
 | J4 | After a fault ends, the league reaches the same scores, standings and champion as the same season with no fault. | Repo notes, the all-or-nothing family |
 | J5 | No handler answers with a server error unless a fault was injected for it. | *consistency* |
@@ -153,6 +153,16 @@ League lifecycle, "League size").
   dollars had no written definition, and its check sat under W2. It is W10 now, with the
   definition in the rules. Both are the Planner's readings of the app as built, not
   rulings, and the rules say so.
+- **W7 to W9, while a planted outage stops the standings being saved** (2026-12-24).
+  Raised by the Test Lead. A week can be scored while the standings write is refused, and
+  the standings are then behind the scored games until the next run. After a run whose
+  standings requests the simulator broke, each manager's row must be right, or exactly as
+  it was before that run. A row that is neither fails W7 or W9. While any row is behind,
+  W8's order is "not judged", and the report says so with the week. The next run that was
+  not broken must leave every row right. J2 checks the outage was reported and J3 that it
+  was repaired. Two things are still judged while a row is behind, because they read the
+  standings and cannot be undone: no playoffs start, and no season completes. Either one
+  fails W8. None of this applies to a season with no planted standings outage.
 - **D1, D2 and D6 to D8, the draft** (2026-12-23). Raised by the Test Lead before it built
   the draft checks. D1 has two halves: a ready league starts at its time, and one that is
   not ready at the room-open gate is postponed there, with everyone told. A block that
@@ -187,6 +197,34 @@ League lifecycle, "League size").
   success, because an alert reads the status. This is the repo notes' case 4. The same
   exception as the week-start note holds: a week that has not closed, or a stock still
   waiting for its price inside its deadline, is not work the run could do.
+- **J2, part of the work is not all of it** (2026-12-24). Raised by the Orchestrator while
+  fixing the case above. The first text failed only a run that did none of its work. So a
+  run that scored five matchups and refused one in a closed week was a success, and the
+  one was hidden behind the five. That is the all-or-nothing test the repo notes warn
+  about. J2 now fails a run that left any of its work undone. For the scoring job that
+  is a refused matchup of a closed week, and equally a season step that was due and was
+  refused again: moving a league to its next week, starting the playoffs, moving a winner
+  on, completing a season. Either ends the run as `failed`, with the counts in its
+  message, even when there was nothing else to score. A later run that finishes the rest
+  ends as `success`. A week that has not closed, and a stock waiting inside its deadline,
+  are still waits. The rule is the same for every job. Whether any job other than scoring
+  breaks it has not been looked for.
+- **J1 and J2, which jobs they judge, and `retrying`** (2026-12-24). Raised by the Test
+  Lead. Both rules are about what a job records, so they judge the jobs that keep a
+  status row. Of the jobs the simulator plays those are week-start, week-end, scoring,
+  claims and account deletions. The 2-second draft sweep and the draft order notice keep
+  none. Their `ok: true` says only that the run finished, and the code says so in both
+  places, so it is not a success to hold against them. What they leave undone is judged
+  by its effect: D1, D3 and D8 for the sweep, and for the notice job whichever rule
+  covers each thing it does. A part no rule covers is "not judged". The report names the
+  jobs J1 and J2 did not judge, every time, worked out from the full list of jobs played.
+  A new job with no status row then shows up in that line instead of passing unseen.
+  Neither job is asked to keep a record.
+  `retrying` meets both rules: it hides nothing, and another attempt is booked. It meets
+  J2 only while that attempt is real. A `retrying` that is the last word for its week,
+  with no later run of that job, is undone work with nothing coming, and fails J2. The
+  repo notes' cases 3 and 5 were retries that were recorded and never ran. If the
+  simulator cannot see whether the booked attempt ran, that half is "not judged".
 - **J3, a refusal on purpose** (2026-12-23). A week with no saved prices is refused so
   that no score is invented from today's prices. J3 allows that for as long as the prices
   are missing. It does not allow the refusal to outlive its cause: once the fault ends,

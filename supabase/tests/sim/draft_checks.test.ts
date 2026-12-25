@@ -313,6 +313,8 @@ Deno.test("D9: canPrice says what the app's own price code finds, whichever requ
     ['"no trade", the daily close times out: the request for many is left', true, [{ kind: 'timeout', match: daily }, { kind: 'no_trade', match: latest }]],
     ['"no trade", and the daily close and the request for many fail', false, [{ match: daily }, { match: many }, { kind: 'no_trade', match: latest }]],
     ['the stock has no price at all', false, [{ kind: 'unpriced', symbols: ['SAA'] }]],
+    ['the supplier answers and leaves the stock out', false, [{ kind: 'left_out', symbols: ['SAA'] }]],
+    ['the supplier leaves another stock out', true, [{ kind: 'left_out', symbols: ['SBB'] }]],
   ];
   const original = globalThis.fetch, said = console.error;
   console.error = () => {};

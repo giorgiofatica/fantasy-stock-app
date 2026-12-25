@@ -309,6 +309,8 @@ export interface Gateway {
   alpaca?: (url: URL) => Response | Promise<Response>;
   /** Called once per request through the gateway (the simulator advances its clock 1 ms here). */
   onRequest?: () => void;
+  /** Does an injected fault break this database request? It is then answered 503 and never reaches the database. */
+  breaks?: (method: string, url: URL, headers: Headers, body: string) => boolean;
   /** Handler instance tag (see load). */
   tag?: string;
   /** Called for every request and reply (the full log). */
@@ -363,6 +365,7 @@ export function install(rest: Rest, gw: Gateway = {}): () => void {
       if (res.status === 404 && (await res.clone().text()).includes('no such endpoint')) rest.gaps.push(`${method} ${url.pathname}: the price world does not serve it`);
       return done(res);
     }
+    if (url.pathname.startsWith('/rest/v1/') && gw.breaks?.(method, url, headers, raw ?? '')) return done(new Response(JSON.stringify({ code: 'SIM503', message: 'injected fault' }), { status: 503, headers: JSON_H }));
     if (url.pathname.startsWith('/rest/v1/')) return done(rest.handle(method, url, headers, body));
     if (url.pathname === '/auth/v1/user') {
       const who = identify(headers);

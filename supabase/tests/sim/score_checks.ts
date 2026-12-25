@@ -23,7 +23,7 @@ export interface Game {
 }
 export interface TableRow { user: string; wins: number; losses: number; ties: number; gain: number }
 /** One league as it stood just after a scoring run. */
-export interface Shot { at: number; status: string; games: Game[]; table: TableRow[]; order: string[] }
+export interface Shot { at: number; status: string; games: Game[]; table: TableRow[]; order: string[]; /** An injected fault kept this run from working out or saving the standings. */ blocked?: boolean }
 export interface Call { at: number; user: string; ok: boolean }
 export interface SeasonBook {
   league: string; playoffTeams: number; /** Every draft date the league has had, and when it was set. */ draftDates: Array<{ at: number; date: number | null }>; finishedAt: number | null; boss: string;
@@ -272,12 +272,21 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
 
   // ── W7, W8, W9: the table after every scoring run ──
   const users = b.members.map((m) => m.user);
-  const show = (x: TableRow) => `${x.wins} won, ${x.losses} lost, ${x.ties} tied`;
-  for (const s of b.shots) {
+  const show = (x: Pick<TableRow, 'wins' | 'losses' | 'ties'>) => `${x.wins} won, ${x.losses} lost, ${x.ties} tied`;
+  const NOTHING = { wins: 0, losses: 0, ties: 0 };
+  for (const [i, s] of b.shots.entries()) {
     const t = tally(s.games, users);
+    // A run whose standings an injected fault blocked may leave a manager's row as it was, and nothing else: whether
+    // that was reported is J2's, whether it is repaired J3's. The next run that is not blocked must have it right.
+    const before = s.blocked ? b.shots[i - 1]?.table ?? [] : [];
+    const behind: string[] = [];
     for (const u of users) {
-      const want = t.get(u)!, got = s.table.find((x) => x.user === u);
+      const want = t.get(u)!, got = s.table.find((x) => x.user === u), was = before.find((x) => x.user === u);
       r.examined('W7');
+      if (s.blocked && got && show(got) + got.gain !== show(want) + want.gain && show(got) + got.gain === (was ? show(was) + was.gain : show(NOTHING) + 0)) {
+        behind.push(u);
+        continue;
+      }
       if (!got) { fail('W7', "A manager has no row in the league's standings.", show(want), 'no row', { user: u, at: s.at }); continue; }
       if (show(got) !== show(want)) fail('W7', "A manager's wins, losses and ties do not match their scored matchups.", show(want), show(got), { user: u, at: s.at });
       r.examined('W9');
@@ -287,6 +296,18 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
     }
     const steps = new Set<Step>(), want = rank(s.games, b.members, steps);
     if (s.games.some((g) => g.g1 !== null)) for (const x of steps) met.add(x);
+    if (behind.length) {
+      // an order over rows that are behind says nothing; but what is made of the standings cannot be undone
+      const week = Math.max(...s.games.filter((g) => !g.playoff && g.g1 !== null).map((g) => g.week));
+      r.notes.push(`W8 order not judged for week ${week} at ${new Date(s.at).toISOString()}: a fault kept the standings from being saved, and those of ${line(behind)} are as they were before the run.`);
+      const started = (x?: Shot) => !!x && (x.status === 'playoffs' || x.games.some((g) => g.playoff)), done = (x?: Shot) => x?.status === 'completed', last = b.shots[i - 1];
+      const due = s.games.every((g) => g.playoff || g.g1 !== null); // the regular season is over: a step could be taken
+      if (due && !done(last)) r.examined('W8');
+      const told = `the standings of ${line(behind)} are behind`;
+      if (started(s) && !started(last)) fail('W8', 'The playoffs started while the standings were behind the scored games.', 'no playoffs yet', told, { at: s.at, week });
+      if (done(s) && !done(last)) fail('W8', 'The season finished while the standings were behind the scored games.', 'not finished yet', told, { at: s.at, week });
+      continue;
+    }
     r.examined('W8');
     if (!same(s.order, want)) fail('W8', 'The standings are not in the order the ranking rule gives.', line(want), line(s.order), { at: s.at });
   }
@@ -344,11 +365,14 @@ export class ScoreTape {
   shots = new Map<string, Shot[]>();
   runs: Array<{ at: number; faulted: boolean }> = [];
   private results = new Map<string, Record<string, string>>();
+  private blocks = 0;
   constructor(private w: World) {
     w.afterJob.push(async (j) => {
       if (j.kind !== 'handler' || j.fn !== 'process-week-results') return;
       this.runs.push({ at: j.at, faulted: j.faulted === true });
-      await this.look(j.at);
+      const blocks = this.w.dbFaults.reduce((n, f) => n + (f.standings ? f.hits : 0), 0);
+      await this.look(j.at, blocks > this.blocks);
+      this.blocks = blocks;
     });
   }
   private async rowsOf(league: string): Promise<Record<string, string>> {
@@ -359,7 +383,7 @@ export class ScoreTape {
     }
     return out;
   }
-  private async look(at: number) {
+  private async look(at: number, blocked: boolean) {
     const q = async <T>(sql: string, p: unknown[] = []) => (await this.w.sqlOwner.query<T>(sql, p)).rows;
     for (const l of await q<{ id: string; status: string }>(`select id, season_status status from leagues l where exists (select 1 from matchups m where m.league_id = l.id) order by id`)) {
       const games = (await q<Record<string, string | null>>(`select id, week_number::text week, coalesce(is_playoff, false)::text playoff, playoff_round_number::text round, bracket_position::text pos,
@@ -373,7 +397,7 @@ export class ScoreTape {
       const table = (await q<Record<string, string>>(`select user_id::text u, wins::text w, losses::text l, ties::text t, points_for::text g from league_standings where league_id = $1`, [l.id]))
         .map((x): TableRow => ({ user: x.u, wins: Number(x.w), losses: Number(x.l), ties: Number(x.t), gain: shown(Number(x.g)) }));
       const order = (await q<{ u: string }>(`select user_id::text u from league_standings_ranked($1::uuid) order by rank`, [l.id])).map((x) => x.u);
-      this.shots.set(l.id, [...(this.shots.get(l.id) ?? []), { at, status: l.status, games, table, order }]);
+      this.shots.set(l.id, [...(this.shots.get(l.id) ?? []), { at, status: l.status, games, table, order, blocked }]);
       if (l.status === 'completed' && !this.results.has(l.id)) this.results.set(l.id, await this.rowsOf(l.id));
     }
   }

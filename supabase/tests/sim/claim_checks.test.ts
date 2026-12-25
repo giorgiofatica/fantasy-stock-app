@@ -88,6 +88,13 @@ Deno.test('C1 fails on a claim taken while the market is open, and on a refusal 
   assertEquals(broken((c) => { c.calls.push(call); }), ['C1: refused: claim_market_open | refused: symbol_owned']);
   assertEquals(broken((c) => { c.calls.push({ ...call, reason: 'claim_market_open' }); }), []);
 });
+Deno.test('C2 allows a run that could not be saved, but only right after it could be again', () => {
+  const at = (t: number, held: Array<{ from: number; to: number }>) => { const c = good(t), r = new Rubric(); checkClaims(r, c.book, c.calls, c.tape, held); return r.violations.map((v) => v.rule); };
+  const block = [{ from: MON, to: MON + 20 * MIN }];
+  assertEquals(at(MON + 20 * MIN, block), []);
+  assertEquals(at(MON + 30 * MIN, block), ['C2'], 'ten minutes after the block is late');
+  assertEquals(at(MON + 20 * MIN, [{ from: MON - 60 * MIN, to: MON - 30 * MIN }]), ['C2'], 'a block that was over before the open excuses nothing');
+});
 Deno.test('C2 fails on a run twenty minutes late, and allows one that waited for a late price', () => {
   const at = MON + 20 * MIN;
   assertEquals(found(good(at)), [`C2: by ${new Date(MON + 2 * MIN).toISOString()} | ${new Date(at).toISOString()}`]);
