@@ -2,27 +2,51 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "55ea71413b21aa48c7ec150b6a4f26fc21db2c29",
-    "commitShort": "55ea7141",
+    "commit": "b52c7cb56a7b11bb75f3cc64bbd22dbd81db7245",
+    "commitShort": "b52c7cb5",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/draft-price-longer-hours",
+    "branch": "feat/week-end-second-chances",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
+        "path": "supabase/functions/_shared/auto-pick.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/draft-price.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/draft-price.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/draft-write.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/draft-write.ts"
+      },
+      {
+        "code": "M",
         "path": "supabase/functions/snapshot-week-end/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/validate-and-record-pick/index.ts"
       }
     ],
-    "timestamp": "2026-12-25T06:22:07Z",
-    "sourceHash": "sha256:3e9f2abc5aa5c3adc54e2a245f90e16e72c3975f3ad573a46f2d899e59fe20b5",
+    "timestamp": "2026-12-25T17:05:18Z",
+    "sourceHash": "sha256:ef458d393bc9ee0d81d2941e3fe4e2af47364a5777009da50a8929f6a894573e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 83.3,
-    "ageDays": 3.5,
+    "ageHours": 94,
+    "ageDays": 3.9,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -37678,7 +37702,8 @@
       "20261226000000_record_trade_league_lock.sql 91879eb63d68665e",
       "20261227000000_record_swap.sql a02a8c96cb146cca",
       "20261228000000_claims_service_read.sql 2aa14e08fac10abe",
-      "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6"
+      "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6",
+      "20270101000000_week_end_second_chances.sql 71034f1e6a590d79"
     ],
     "config": [
       "claims-run=false",

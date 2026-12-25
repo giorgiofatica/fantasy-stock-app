@@ -23,7 +23,7 @@
  * The run instants come from the cron schedules themselves (pg_cron runs in GMT).
  *
  * process-week-results has no attempt number: scoringPriceRequest always asks for
- * step 5 over the week's sessions, so every one of its three crons does.
+ * step 5 over the week's sessions, so every one of its crons does.
  */
 import { assert, assertEquals, assertNotEquals, assertStringIncludes } from 'jsr:@std/assert';
 import { migrationFiles, scheduledJobs, type ScheduledJob } from './cron_jobs.ts';
@@ -262,7 +262,31 @@ Deno.test('week end heal, Monday and Tuesday 15:30Z: its header makes it the LAS
   }
 });
 
-Deno.test('process-week-results: all three crons (Fri 21:15Z, Fri 22:00Z, Sat 15:00Z) ask for step 5 over the week', async () => {
+Deno.test('week end, the Saturday and Sunday runs (20270101000000): attempt 1 on a past session already reaches step 5, over this week', async () => {
+  const cron = await job('snapshot-week-end-heal-weekend');
+  assertStringIncludes(cron.command, '/functions/v1/snapshot-week-end');
+  assertEquals(retryHeader(cron.command), null);
+  const sessions = weekdays('2026-11-09', '2026-11-24');
+  const window = { open: new Date('2026-11-16T14:30:00Z'), close: new Date('2026-11-20T21:00:00Z'), openSessionDate: '2026-11-16', closeSessionDate: '2026-11-20' };
+  for (const day of ['2026-11-21', '2026-11-22']) {
+    const runs = chain(firesAt(cron.schedule, day), retryHeader(cron.command), WEEK_END_MAX_ATTEMPTS);
+    assertEquals(runs.map((r) => r.at.toISOString().slice(11, 16)), ['14:35', '14:40', '14:45']);
+    for (const r of runs) {
+      const req = weekEndPriceRequest({ symbols: SYMBOLS, window, sessions, attempt: r.attempt, maxAttempts: WEEK_END_MAX_ATTEMPTS, now: r.at });
+      assertEquals(req.live, null);
+      assertEquals(req.prevClose, { fromDate: '2026-11-16', toDate: '2026-11-19' }, `${day} attempt ${r.attempt}`);
+    }
+  }
+});
+
+Deno.test('process-week-results, the Sunday run (20270101000000): step 5 over the week, through today', async () => {
+  const cron = await job('process-weekly-matchups-heal-sun');
+  assertStringIncludes(cron.command, '/functions/v1/process-week-results');
+  const weekStart = '2026-11-16T14:30:00+00:00';
+  assertEquals(scoringPriceRequest(SYMBOLS, weekStart, firesAt(cron.schedule, '2026-11-22')).prevClose, { fromDate: '2026-11-16', toDate: '2026-11-22' });
+});
+
+Deno.test('process-week-results: the Fri 21:15Z, Fri 22:00Z and Sat 15:00Z crons ask for step 5 over the week', async () => {
   const weekStart = '2026-11-16T14:30:00+00:00'; // matchups.week_start as PostgREST returns it
   for (const [name, day, to] of [
     ['process-weekly-matchups', '2026-11-20', '2026-11-20'],
