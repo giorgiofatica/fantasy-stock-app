@@ -3170,6 +3170,35 @@ building anything, and don't reopen a rule without him.
       - The Planner's note, not his words: the same waiting is what his 2026-12-09 rule
         needs at the Sunday evening opening, so the plan is kept for the switch and not
         thrown away.
+    - **A manager's first choice comes first** (2026-12-25, about 3:05 PM Pacific; typed in
+      the Orchestrator's chat; relayed to the Planner and checked against that chat's
+      transcript). The question came from the claims plan: when a manager's first choice
+      has no price yet and their second is ready, should the second fill now or wait?
+      Using his own two claims of 2026-12-18 as the example, his words: "I only see this as
+      an issue if IX is claim 1 and they are dropping a stock A to get it but TCOM is claim
+      2 and also drops stock A. So they are basically saying if I can't get IX bc someone
+      else does then drop TCOM. I don't see another scenario where this would be an issue,
+      is there?"
+      - The Orchestrator reads "then drop TCOM" as "then get TCOM instead": TCOM is the
+        backup.
+      - The Orchestrator's answer to him: one more case is like it. Neither claim drops
+        anything, but there is one open slot, or money for only one of them. It then put
+        this rule to him: "Only one of them can go through (same drop, same open slot, or
+        not enough cash for both): the second waits for the first. Both can go through:
+        each one fills as soon as it has a price", and asked "Is that the rule you want?"
+      - His reply, a minute later: "Since IX is the first choice, we need to make sure we
+        can get the price ASAP and go with that."
+      - **Not a plain yes. The Orchestrator's reading,** which it has told him: the first
+        choice comes first; a later claim that competes with it waits; one that does not
+        compete fills on its own.
+      - **"Get the price ASAP" is an instruction of its own.** It joins "We should make a
+        concerted effort to find that price" (2026-12-18).
+      - Told to him with the rule, and not spoken to in his reply: a later claim that fills
+        on its own still moves its manager to the back of the order, so someone else who
+        claimed the first choice could then be ahead for it.
+      - Not built. The design is in the claims plan
+        (`plans/2026-12-18-claims-wait-at-regular-open-plan.md`, revision 9, local), which
+        still waits for the discussion he asked for.
     - His yes was to the words. Two things the board drew and explained without asking,
       which are the Design Lead's rulings and not his picks:
       - A claim is the palette's rust brown (the Retail category's colour). His

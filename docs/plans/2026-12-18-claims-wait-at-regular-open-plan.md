@@ -1,6 +1,6 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, not built. Docs only. **Revision 8 (2026-12-24, the Planner).** Base:
+Status: PLAN, not built. Docs only. **Revision 9 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
 
@@ -17,10 +17,19 @@ four fixes, all small (section 12, second table). The design is unchanged. **Rev
 is one correction to 7, from the Orchestrator's own check: which stocks a capped pass reads
 first (section 5).
 
+**Revision 9 (2026-12-25)** follows his words of that day on a manager's own claims
+(section 0): the first choice comes first. A later claim of the same manager now waits
+whenever filling it would take something the waiting first choice needs: the same sale, the
+slot, or the money. Revision 8 waited on the same sale only and accepted the other two as
+rare. Sections 2.4, 7, 10 and 11 change; section 2.2 gains a note on how early a price can
+be found. The claims code it reads (`claims-run/`, `record-trade/commit.ts`,
+`_shared/draft-validation.ts`) is unchanged from `d5e525ed` to `efe26524`.
+
 **Held.** He asked for a discussion of "when things should fail and when not" before this
 is built (PRODUCT_RULES, Trading, 2026-12-18, "A discussion he asked for is still owed").
-Nothing here is built before it. Section 10 is the table for that discussion. Section 11
-holds the one question his rulings do not answer.
+Nothing here is built before it. Section 10 is the table for that discussion. The one
+question of revision 8 was put to him on 2026-12-25; section 11 has what he said and what
+is still a reading.
 
 **Line references** hold on `d5e525ed`.
 
@@ -76,7 +85,22 @@ is the commit of `planner/claims-wait-at-regular-open` that recorded it):
   price." Recorded with it: the lookup tries every source the app can read, in order,
   before it calls a stock waiting.
 
-Open: one question for him (section 11), and three items of words and rows for the Design
+- **A manager's first choice comes first** (2026-12-25, typed in the Orchestrator's chat;
+  PRODUCT_RULES, Trading). Asked whether a second claim that is ready should fill now or
+  wait behind a first choice with no price yet: "I only see this as an issue if IX is claim
+  1 and they are dropping a stock A to get it but TCOM is claim 2 and also drops stock A.
+  So they are basically saying if I can't get IX bc someone else does then drop TCOM. I
+  don't see another scenario where this would be an issue, is there?" Told of one more case
+  like it (one open slot, or money for only one) and shown the rule "Only one of them can
+  go through (same drop, same open slot, or not enough cash for both): the second waits for
+  the first. Both can go through: each one fills as soon as it has a price": "Since IX is
+  the first choice, we need to make sure we can get the price ASAP and go with that."
+  - The Orchestrator's reading, not a plain yes: the first choice comes first; a later
+    claim that competes with it waits; one that does not compete fills on its own.
+  - "Get the price ASAP" is an instruction of its own, with "a concerted effort" below.
+    Section 2.2 says how early each source can answer.
+
+Open: nothing new for him (section 11), and three items of words and rows for the Design
 Lead.
 
 ## 1. What the code does today (file:line on `origin/main`)
@@ -189,6 +213,27 @@ every claim the opening can price. A claim it cannot price fills at the price th
 appears, which is what he was shown on 2026-12-09 and 2026-12-18. The Planner reads this
 as settled and asks nothing.
 
+**How early a price can be found** (his "get the price ASAP", 2026-12-25). Every pass asks
+every source that can answer at that moment. Nothing in this plan waits longer than a
+source makes it wait, with one exception that is ours and is kept.
+
+| Source | The earliest it can price a claim | What sets that |
+|---|---|---|
+| The opening print (the 9:30 open pass) | the first pass after the stock's first `iex` bar | the stock must trade on the one exchange the app reads live |
+| 1, an `iex` trade since the open | the pass after that trade | the same |
+| 2, an `iex` quote within 2% | open + 2 min | **ours**: a quote in the first two minutes is often wide, and the opening already has this rule |
+| 3, the all-exchange trade | **open + 16 min, and no sooner** | the supplier. On the free plan it refuses all-exchange data newer than 15 minutes (403, measured 2026-12-18; price spec, section 2). The 16th minute is the first pass that can read a trade made at the open |
+| At night, a live quote | the pass after a quote that passes the live-buy test | the stock must be quoted on `overnight` or `iex`; a quiet stock often is not until morning |
+
+- So a stock that trades at the open on other exchanges and not on `iex`, as IX did on
+  2026-12-18, is priced at about 9:46 at the latest. It was 9:40 that day, from source 2.
+- **Sooner than that needs the live all-exchange feed, which is a paid plan.** No free
+  source has it: `sip` and `boats` live answer 403 on every measuring run.
+- At night the claim follows the rule a live buy has there (his pick A, 2026-12-03): a
+  live quote, never a last trade. Whether the 15-minute-late all-exchange history carries
+  trades at night at all is not measured (price spec, section 9, item 4). Until it is, a
+  quiet stock claimed in the evening usually fills in the morning.
+
 **Where the rule comes from in code.** `claims_run_day` gains three keys: `schedule`,
 `regular_open_at`, `regular_close_at` (the trading day's row in `market_calendar`, as
 instants; null when it has none). `claims-run` decides the rule from that one reply, the
@@ -225,20 +270,56 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 |---|---|---|
 | `price` | One of its two stocks has no price under the rule in force | refused until the claim is resolved (section 4) |
 | `claim_ahead` | A manager ahead in the order claimed the same stock, and that claim waits for a `price` | already refused, by the claim ahead |
-| `own_claim` | It sells the same stock as an earlier claim of the same manager that still waits. His own example of a first choice and a fallback on one drop | NOT refused |
+| `own_claim` | An earlier claim of the same manager still waits, and filling this one now would take something that claim needs: the same sale, the slot, or the money (the test below) | NOT refused |
 
 - **One reason is stored, tested in this order: `own_claim`, then `claim_ahead`, then
   `price`.** A fallback whose own stocks also have no price is `own_claim`, and blocks
   nothing. Stored as `price` it would bring back the freeze the reasons exist to prevent.
   Each pass tests every waiting claim again, so when the claim it waited behind is
   resolved, a claim that still lacks a price becomes `price` at that pass.
-- **A manager's other claims do not wait.** A later claim that sells a different stock, or
-  pays cash, runs at the opening while their first choice waits. Holding them all back
-  would keep a claim on a busy stock until the next morning because the manager's first
-  choice is a quiet one. The cost: a claim that fills sends its manager to the back of the
-  order, so another manager who also wants the waiting first choice is then ahead for it.
-  The rule sits in one function, `plan.ts` `onOwnEarlierClaimWaiting(c, earlier) -> 'run' |
-  'wait'`. **It is the Planner's recommendation and question 1 in section 11.**
+- **The first choice comes first** (2026-12-25, section 0). A later claim of the same
+  manager waits while an earlier one waits, if filling it now would stop the earlier one
+  from filling. A later claim that takes nothing the earlier one needs fills on its own,
+  as soon as it has a price. Holding every later claim back would keep a claim on a busy
+  stock until the next morning because the manager's first choice is a quiet one.
+- **The test, in one function:** `claims-run/own-claims.ts`
+  `onOwnEarlierClaimsWaiting(later, earlierWaiting, ledger, prices, saved) -> 'run' |
+  'wait'`. Pure, no reads. `plan.ts` calls it when the walk reaches a claim whose manager
+  has an earlier claim marked waiting in this pass.
+  1. **The same sale: wait.** No price is needed to know it. His own example.
+  2. **Otherwise ask the buy path.** Would the earlier waiting claims still fill if this
+     one filled first? Each claim is tried with the code that decides every fill
+     (`decideTrade`, on the pass's simulated ledger), so the test cannot disagree with the
+     fill about a slot, a category, the roster's size or the budget.
+     - Replay the manager's earlier waiting claims, in their own order, on the ledger as
+       it stands. Note which of them fill.
+     - Replay them again on the ledger with this claim filled first.
+     - A claim that fills in the first replay and not in the second: this one would take
+       what it needs. **Wait.** None: **run.**
+  3. **The waiting claim has no price, so a stand-in is used.** For a stock this pass
+     priced, that price. For a stock it did not, the saved price the app keeps for every
+     stock (`symbols.last_price`, up to about two trading days old), read with the
+     `is_draftable` facts the run already reads (seam 3, `deps.ts`). The stand-in decides
+     wait or run only. It never fills a claim and is never shown.
+  4. **Too close to tell: wait.** The real price will differ from the saved one, and a
+     slot's price range or the budget can turn on that. So step 2 is run three times: the
+     saved prices 10% lower, 10% higher, and with buys 10% higher and sales 10% lower.
+     Wait if any of the three says wait.
+  5. **No saved price for a stock the test needs: wait.**
+- **What that costs, both ways.** The 10% is the Planner's number, the same margin the
+  draft's first search uses. A stock that opens more than 10% from its saved price can
+  still be misjudged. Judged "both fit" wrongly, the first choice fails at its fill with
+  the buy path's own reason (rubric C6). Judged "compete" wrongly, the later claim waits
+  until the first one is resolved, which for a quiet first choice at night can be the
+  morning. The second is the safer mistake, and the test leans to it.
+- **It reads only the manager's own claims and roster.** Whether another manager claimed
+  the same stock plays no part, so a wait tells the manager nothing about anyone else
+  (claims are blind, 2026-11-23).
+- **Not protected: the manager's place in the order.** A later claim that fills on its own
+  still sends its manager to the back, so another manager who also claimed the waiting
+  first choice is then ahead for it. The Orchestrator told him this with the rule
+  ("getting a stock always moves you to the back") and his reply did not speak to it. It
+  stands as told.
 - **A fallback holds nothing.** While it waits behind its owner's first choice, other
   managers' claims on its stock run, and live buys of it go through. If the first choice
   then fails, the fallback runs against the ledger as it stands and may fail
@@ -254,8 +335,11 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
   until the claim fills. A manager can do this with at most five claims, each a real swap
   they are locked into, and each needs a different quiet stock they hold. Kept: otherwise a
   lower place in the order, or a live buyer with no place at all, takes the stock.
-- If a waiting first choice fills after another claim of the same manager used its slot or
-  budget, it fails with the buy path's own reason (rubric C6). Rare, accepted.
+- A later claim no longer takes the slot or the money a waiting first choice needs: it
+  waits (the test above). Two things still can. A stock that moved more than the test's
+  10%. And the manager's own live buy during the day, which is their own act: it is not
+  refused, and the first choice then fails at its fill with the buy path's own reason
+  (rubric C6).
 
 ### 2.5 The long wait under `extended`
 
@@ -548,7 +632,15 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 2. `one claim fills and one waits in the same league`; only the winner moves back.
 3. `two waiting claims, one gets a price`: that one fills, the other still waits.
 4. `two managers waiting on one stock: the one ahead when the price appears wins, the other loses waiver_order`.
-5. `own claims: a later claim with a different sale runs while the first waits`; `one with the same sale waits as own_claim`;
+5. `own claims: a later claim that takes nothing the first needs runs while the first waits` (a different sale and room for both);
+   `one with the same sale waits as own_claim`;
+   `one open slot, two cash claims: the second waits as own_claim` (the 2026-12-25 case);
+   `money for only one: the second waits`; `two open slots and money for both: the second runs`;
+   `the first could not fill even alone (its stock is owned): the second runs`;
+   `the second's sale frees the slot the first needs: the second runs`;
+   `the saved price sits within 10% of a slot's edge: the second waits`; `no saved price for the waiting stock: the second waits`;
+   `three claims, two slots: the third waits behind two waiting first choices`;
+   `the stand-in price is never written to a fill, an outcome or a step`;
    `a fallback whose sale stock has no price is stored own_claim, not price` (the order of the three reasons);
    `it becomes price at the pass after its first choice fails`;
    `when the first fills, the same-sale claim is void`; `when the first fails, it runs`;
@@ -720,8 +812,8 @@ SELECT kind, league_id, trading_day, worked, detail FROM repair_log
 ## 10. When a claim waits and when it ends (for the discussion he asked for)
 
 His words (2026-12-18): "we can have a discussion about when things should fail and when
-not". What this design does, as one table. Every line but the one marked comes from a
-ruling or from a reading already told to him.
+not". What this design does, as one table. Every line comes from a ruling or from a reading,
+and the readings are named.
 
 | What is true when the pass reaches the claim | The claim | From |
 |---|---|---|
@@ -729,9 +821,11 @@ ruling or from a reading already told to him.
 | Our price read failed | waits; the run is recorded as failed | 2026-12-18; rubric J2 |
 | Our run did not happen that day | moves to the next opening | the plan approved 2026-11-23 |
 | No price all day | is carried to the next opening as an ordinary claim | 2026-12-18 |
-| It sells the same stock as an earlier claim of theirs that still waits | waits | 2026-11-23, his fallback example |
+| It sells the same stock as an earlier claim of theirs that still waits | waits | 2026-11-23, his fallback example; 2026-12-25 |
+| An earlier claim of theirs waits, and only one of the two can go through: one open slot, or money for one | waits | 2026-12-25, the Orchestrator's reading of "IX is the first choice" |
+| An earlier claim of theirs waits, and it is too close to tell whether both fit, or the waiting stock has no saved price | waits | the Planner's reading: when unsure, the first choice comes first |
 | A manager ahead claimed the same stock and that claim waits for a price | waits | the Planner's reading of 2026-11-23 |
-| An earlier claim of theirs waits, and this one sells a different stock | runs now | **the Planner's recommendation; question 1** |
+| An earlier claim of theirs waits, and both can go through | runs now, and its manager goes to the back of the order | 2026-12-25, the Orchestrator's reading; the order as told to him |
 | A manager ahead got the stock | lost | 2026-10-08 |
 | An earlier claim of theirs filled with the same sale | void | 2026-11-23 |
 | The buy itself would be refused at that moment: no free slot at that price, over budget, the sale stock no longer held, the stock already owned, the stock not in the league's list | failed | 2026-11-23; rubric C6 |
@@ -748,15 +842,23 @@ each carry shows in the repair log.
 
 ## 11. Open questions
 
-**For Giorgio: one.**
+**For Giorgio: nothing new.**
 
-1. *When a manager's first-choice claim is still waiting for a price, should their other
-   claims go through at the opening, or wait behind it?*
-   The Planner recommends: they go through, unless they sell the same stock as the waiting
-   one. Otherwise a claim on a busy stock sits until the next morning because the
-   manager's first choice is a quiet one. The cost: a claim that fills sends its manager
-   to the back of the order, so another manager who also wants the waiting first choice is
-   then ahead for it (section 2.4).
+Question 1 of revision 8 (*should a manager's other claims go through while their first
+choice waits for a price?*) was put to him by the Orchestrator on 2026-12-25. His words
+are in section 0. He did not say a plain yes to the rule he was shown, so the rule in
+section 2.4 is the Orchestrator's reading: the first choice comes first, a later claim
+that competes with it waits, one that does not compete fills on its own. The Orchestrator
+has told him it takes his answer that way.
+
+Two things he was told and did not speak to. Both stand as told, and neither is asked
+again here:
+
+- A later claim that fills on its own still sends its manager to the back of the order
+  (section 2.4).
+- How soon a quiet stock gets a price depends on the source (section 2.2). The Orchestrator
+  is asking him about the price source separately. Nobody contacts a supplier (his
+  2026-12-18 words, "I don't want to do this inquiry stuff right now").
 
 **Asked with the day of the switch, not here** (price spec, section 2): whether live
 trading only from 8:00 PM to 4:00 AM Eastern, and only for busy stocks, is enough to make
@@ -771,6 +873,8 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
 - A claim takes a trade only from today's regular session, with no shorter age limit.
 - The all-exchange trade is the last source, for a stock IEX never sees.
 - A fallback holds nothing: no block, and nobody waits behind it.
+- "Could both go through" is judged at the waiting stock's saved price, 10% either way,
+  and when that cannot tell, the later claim waits (section 2.4).
 - The weekly reset landing while a claim waits; cancel while waiting stays locked, as his
   approved row shows.
 - A carry is a fault only when we stopped looking, or our reads were bad, for more than 5
