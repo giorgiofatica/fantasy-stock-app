@@ -23,7 +23,7 @@
  * The run instants come from the cron schedules themselves (pg_cron runs in GMT).
  *
  * process-week-results has no attempt number: scoringPriceRequest always asks for
- * step 5 over the week's sessions, so every one of its three crons does.
+ * step 5 over the week's sessions, so every one of its crons does.
  */
 import { assert, assertEquals, assertNotEquals, assertStringIncludes } from 'jsr:@std/assert';
 import { migrationFiles, scheduledJobs, type ScheduledJob } from './cron_jobs.ts';
@@ -286,7 +286,7 @@ Deno.test('process-week-results, the Sunday run (20270101000000): step 5 over th
   assertEquals(scoringPriceRequest(SYMBOLS, weekStart, firesAt(cron.schedule, '2026-11-22')).prevClose, { fromDate: '2026-11-16', toDate: '2026-11-22' });
 });
 
-Deno.test('process-week-results: all three crons (Fri 21:15Z, Fri 22:00Z, Sat 15:00Z) ask for step 5 over the week', async () => {
+Deno.test('process-week-results: the Fri 21:15Z, Fri 22:00Z and Sat 15:00Z crons ask for step 5 over the week', async () => {
   const weekStart = '2026-11-16T14:30:00+00:00'; // matchups.week_start as PostgREST returns it
   for (const [name, day, to] of [
     ['process-weekly-matchups', '2026-11-20', '2026-11-20'],

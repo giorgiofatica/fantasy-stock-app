@@ -211,14 +211,18 @@ Deno.test({
                      create table if not exists supabase_migrations.schema_migrations (version text primary key)`);
       for (const f of await chainFiles()) await q(`insert into supabase_migrations.schema_migrations values ($1) on conflict do nothing`, [f.slice(0, 14)]);
       const check = await Deno.readTextFile(CHECKS);
-      const run = async () => {
-        const rows = await q(check);
+      await q(`insert into vault.secrets (name, secret) values ('cron_apikey', 'decoy-cron-key-value')`);
+      // The file's one editable line (now, PUSH TIME), so the Sunday reading can be tested at fixed instants.
+      const CLOCK = "VALUES (now(), timestamptz '2026-12-24 00:00+00')";
+      assertEquals(check.split(CLOCK).length, 2, 'one clock line');
+      const run = async (sql = check) => {
+        const rows = await q(sql);
         assertEquals([rows.length, Object.keys(rows[0])], [1, ['check_result']]);
         return rows[0].check_result;
       };
       const good = await run();
-      assertEquals([good.pass, good.recorded, good.jobs.length], [true, 1, 2]);
-      assert(!/net\.http_post|decrypted_secret|https:/.test(JSON.stringify(good)), 'the command is not printed');
+      assertEquals([good.pass, good.recorded, good.vault_cron_apikey_set, good.jobs.length], [true, 1, true, 2]);
+      assert(!/net\.http_post|decrypted_secret|https:|decoy-cron-key-value/.test(JSON.stringify(good)), 'no command, no key value');
       const key = 'sb_secret_' + 'decoy0123456789';
       const decoys: Array<[string, string]> = [
         ['paused', `update cron.job set active = false where jobname = '${END_WKND}'`],
@@ -228,17 +232,68 @@ Deno.test({
         ['wrong function', `update cron.job set command = replace(command, 'v1/process-week-results', 'v1/snapshot-week-end') where jobname = '${SUN}'`],
         ['a key literal', `update cron.job set command = command || ' -- ${key}' where jobname = '${END_WKND}'`],
         ['not recorded', `delete from supabase_migrations.schema_migrations where version = '20270101000000'`],
+        ['wrong host', `update cron.job set command = replace(command, 'haiaaifjcclsvmkfqgmd.supabase.co', 'example.supabase.co') where jobname = '${END_WKND}'`],
+        ['the right strings but no post', `update cron.job set command = replace(command, 'net.http_post(', 'jsonb_build_object(') where jobname = '${SUN}'`],
+        ['wrong header name', `update cron.job set command = replace(command, '''apikey'',', '''x-api-key'',') where jobname = '${END_WKND}'`],
+        ['sibling missing', `delete from cron.job where jobname = 'snapshot-week-end-window'`],
+        ['vault entry missing', `delete from vault.secrets where name = 'cron_apikey'`],
+        ['vault entry empty', `update vault.secrets set secret = '' where name = 'cron_apikey'`],
       ];
       for (const [label, mutate] of decoys) {
         await db.exec('begin');
         try {
+          const state = `select jsonb_build_array(
+              (select jsonb_agg(to_jsonb(j) order by jobid) from cron.job j),
+              (select jsonb_agg(to_jsonb(v)) from vault.secrets v),
+              (select count(*) from supabase_migrations.schema_migrations))::text as s`;
+          const was = (await q(state))[0].s;
           await db.exec(mutate);
+          assert((await q(state))[0].s !== was, `${label}: the decoy changed nothing`);
           const r = await run();
           assertEquals(r.pass, false, label);
           assert(!JSON.stringify(r).includes(key), `${label}: the key was printed`);
+          if (label.startsWith('vault')) assertEquals(r.vault_cron_apikey_set, false, label);
         } finally {
           await db.exec('rollback');
         }
+      }
+      // Whitespace aside: the same command laid out differently still passes.
+      await db.exec('begin');
+      try {
+        await db.exec(`update cron.job set command = regexp_replace(command, '\\s+', '  ', 'g') where jobname = '${SUN}'`);
+        assertEquals((await run()).pass, true, 'whitespace only');
+      } finally {
+        await db.exec('rollback');
+      }
+
+      // The Sunday reading, pushed Thursday 2027-01-07 12:00Z. It never changes "pass".
+      const sundayAt = async (now: string) => {
+        const r = await run(check.replace(CLOCK, `VALUES (timestamptz '${now}', timestamptz '2027-01-07 12:00+00')`));
+        assertEquals(r.pass, true, `${now}: the Sunday reading is not part of pass`);
+        return r.sunday_run;
+      };
+      const both = (sunday: string, end: string, score: string) =>
+        ({ sunday, 'snapshot-week-end': end, 'process-week-results': score });
+      const ran = (fn: string, day: string) =>
+        q(`insert into public.cron_job_status (job_name, run_date, status) values ($1, $2, 'success')`, [fn, day]);
+      await db.exec('begin');
+      try {
+        assertEquals(await sundayAt('2027-01-07 12:05+00'), both('2027-01-03', 'not due yet', 'not due yet'));
+        assertEquals(await sundayAt('2027-01-10 14:59+00'), both('2027-01-03', 'not due yet', 'not due yet'));
+        // Due and no row: Saturday's and Monday's rows do not answer for Sunday.
+        for (const fn of ['snapshot-week-end', 'process-week-results']) {
+          await ran(fn, '2027-01-09');
+          await ran(fn, '2027-01-11');
+        }
+        assertEquals(await sundayAt('2027-01-10 15:00+00'), both('2027-01-10', 'no', 'no'));
+        await ran('snapshot-week-end', '2027-01-10');
+        assertEquals(await sundayAt('2027-01-10 15:00+00'), both('2027-01-10', 'yes', 'no'), 'each function by itself');
+        await ran('process-week-results', '2027-01-10');
+        assertEquals(await sundayAt('2027-01-10 15:00+00'), both('2027-01-10', 'yes', 'yes'));
+        assertEquals(await sundayAt('2027-01-16 23:00+00'), both('2027-01-10', 'yes', 'yes'), 'read the next Saturday');
+        assertEquals(await sundayAt('2027-01-17 15:00+00'), both('2027-01-17', 'no', 'no'), 'the next Sunday asks again');
+      } finally {
+        await db.exec('rollback');
       }
     });
 
