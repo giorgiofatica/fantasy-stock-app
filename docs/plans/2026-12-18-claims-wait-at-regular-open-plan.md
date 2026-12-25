@@ -1,6 +1,6 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, not built. Docs only. **Revision 7 (2026-12-24, the Planner).** Base:
+Status: PLAN, not built. Docs only. **Revision 8 (2026-12-24, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
 
@@ -13,7 +13,9 @@ shown it: "fills the minute a price appears", and, with the 2026-12-18 question,
 that waits fills at the price when it appears" (section 0).
 
 **Revision 7** answers the same reviewer's second reading, of revision 6: two faults and
-four fixes, all small (section 12, second table). The design is unchanged.
+four fixes, all small (section 12, second table). The design is unchanged. **Revision 8**
+is one correction to 7, from the Orchestrator's own check: which stocks a capped pass reads
+first (section 5).
 
 **Held.** He asked for a discussion of "when things should fail and when not" before this
 is built (PRODUCT_RULES, Trading, 2026-12-18, "A discussion he asked for is still owed").
@@ -299,10 +301,12 @@ from 4:00 to 8:00 PM, when the free data has no live price for any stock.
   not null default '0'` (the longest time between two passes, and the longest unbroken run
   of bad passes, so far that day); `wait_detail jsonb not null default '{}'` (the last
   pass: the stocks with no price, the stocks whose read failed, and the stocks not read,
-  kept apart). The per-claim stage is the truth; the counts are a report.
-- **A clean pass, for a league:** every stock its waiting claims need was read and
-  answered. A failed read makes the pass bad. So does a stock a cap left unread (section
-  5): a stock that was not asked is never counted as "no price".
+  each with the time it was last read, kept apart). The per-claim stage is the truth; the
+  counts are a report.
+- **A bad pass, for a league:** a read of a stock its waiting claims need failed, or one
+  of those stocks has gone 5 minutes without being read because of a cap (section 5).
+  Every other pass is clean. A stock that was not asked is never counted as "no price",
+  however short the time.
 
 **One commit function, two passes, no signature change.** `p_plan` gains `pass:
 'open'|'wait'` (absent = `'open'`, so the `claims-run` in prod is unchanged during
@@ -417,12 +421,19 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   again stock by stock, at most 30 single requests a pass (the `enrich-symbols` fix,
   CLAUDE.md success signals #7). This is done in `claims-run`'s own wrapper;
   `_shared/week-price.ts` is not edited.
-- **Both caps sweep, so no stock is starved.** The stocks to ask are sorted, and each pass
-  starts at `(minute number x the cap) mod (how many stocks)`, wrapping round. With N
-  stocks every one is asked at least once every `ceil(N / cap)` passes. The start comes
-  from the pass's minute; nothing is kept between runs. A stock a cap left unread is "not
-  read": it goes into `wait_detail.not_read`, its league's pass is bad (section 3), and
-  the run is not a success (section 6).
+- **Under a cap, the stocks left out go first next time.** A stock a cap left unread goes
+  into its league's `wait_detail.not_read` with the time it was last read. The next pass
+  reads the leagues' states before it reads prices, asks those stocks first, the longest
+  unread first, and then the rest in sorted order. With N stocks and a cap of C every
+  stock is read within `ceil(N / C)` passes, however far apart the passes are. No start is
+  taken from the clock: a start worked out from the minute stops moving when passes come
+  every second or third minute (40 stocks, a cap of 20, a pass every second minute: half
+  are never read).
+- **Unread is undone work only after 5 minutes.** With more stocks than the cap, some are
+  unread in every pass while all of them are read every few minutes. That is the cap
+  working, and it is noted in `wait_detail` only. A stock that has gone 5 minutes without
+  being read makes its league's pass bad (section 3) and the run not a success (section
+  6). Five minutes is the limit a stall already uses.
 - **The window closed under the pass.** A wait commit that answers `window_closed` ends
   that league quietly, as its own result (`closed`): not a failed league and not work. The
   carry has those claims. Today `run.ts:185-186` turns any refusal it does not know into a
@@ -440,7 +451,7 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   at 9:01 PM.
 - **New private files in `claims-run/`:** `price-rule.ts` (which rule a pass uses, from
   `claims_run_day`'s reply), `current-price.ts` (the read for a pass: the night quotes,
-  today's price, the stock-by-stock retry, the sweep), and `sip-last-trade.ts` (source
+  today's price, the stock-by-stock retry, the unread-first order), and `sip-last-trade.ts` (source
   3). `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
   destructured with `error` checked.
 
@@ -453,8 +464,8 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   "committed N".
 - **A failed price read is a failed run** (rubric J2). The claims wait, because nothing
   ends for a fault of ours, but the pass is recorded `failed` with `price reads failed: N
-  stocks`. A stock a cap left unread is undone work too: `price reads skipped: N stocks`,
-  also `failed`. A pass that only waits on a missing price is a success that says how many
+  stocks`. A stock that has gone 5 minutes unread under a cap is undone work too: `price
+  reads behind: N stocks`, also `failed`. Unread for less than that is not. A pass that only waits on a missing price is a success that says how many
   claims wait and why: `committed N; waiting W claims in L leagues (oldest since HH:MM)`.
   It is never "no claims due".
 - **The status row is not the record.** `cron_job_status` is one row per job per day, and
@@ -464,7 +475,7 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
 - **The stale arm of `claims_run_check`.** A league with claims waiting is stale when
   `wait_checked_at` is 5 or more minutes old (cause `no_pass`: nobody is checking,
   including the case where no wait pass ever ran), or when `wait_bad_since` is 5 or more
-  minutes old (cause `reads_bad`: failed or unread). It writes `claims_wait_stale` and
+  minutes old (cause `reads_bad`: failed, or 5 minutes unread). It writes `claims_wait_stale` and
   posts, every 5 minutes, like a late league. `repair_log` keeps one row per kind, league
   and day; a second stall the same day reopens that row (`worked` back to null) and adds
   one to `detail.stalls`, so it is not lost and is counted once.
@@ -557,8 +568,10 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 12. Source 3: `no request before open + 16 min`; `none asks for data under 16 minutes old`;
     `asked only for a leg sources 1 and 2 left without a price`; `a trade from before the open is refused`;
     `the recent-data 403 is not yet, never a failed read`; `any other 403 is a failed read`;
-    `with 45 stocks and a cap of 20, every stock is asked within 3 passes` (planted break: the list always starts at 0);
-    `a stock the cap left unread is not_read, its league's pass is bad, and the run is failed`.
+    `40 stocks, a cap of 20, a pass every second minute: every stock is asked within two passes` (planted break: a start taken from the minute);
+    `45 stocks, a cap of 20: every stock within three passes, whatever the gaps between them`;
+    `a stock the cap left unread is not_read with its last read time, and its claim waits; it is never "no price"`;
+    `unread for under 5 minutes: the pass is clean and the run a success`; `unread for 5 minutes: the pass is bad and the run failed`.
 13. Night: `a claim whose stocks both have a live quote fills at the midpoints`;
     `a stale, wide, thin, one-sided or crossed quote waits`; `a last trade never fills a claim at night`.
     Mutations to kill: dropping the 60 s limit; reading a waiting stock's last trade as its price.
@@ -567,7 +580,7 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 15. `the evening open pass does not hold the league: a busy claim fills in the pass that leaves a quiet one waiting`.
 16. `parity: the many-stock quote read and fetchDataPrice give the same state and price for the same quote bodies`.
 17. `a 4xx on a many-stock read is retried stock by stock; one bad symbol costs only itself`;
-    `at most 30 a pass, sweeping, so the 31st is asked on the next pass`.
+    `at most 30 a pass; the 31st is asked first on the next pass`.
 18. `one read per pass: two leagues claiming one stock fill it at one price`; `a sale and its buy come from the same read`;
     `a retry reuses a quote inside its 60 s and reads again past it`; `a claim committed by an earlier pass is never filled twice`.
 19. `the weekly reset lands while a claim waits: the pass answers order_changed and the new order decides`.
@@ -815,7 +828,7 @@ finding was about.
 | | The finding | Answer |
 |---|---|---|
 | 1 | No order between the wait reasons: a fallback selling a quiet stock was both `price` and `own_claim`, and stored as `price` it froze its stock again | **Fixed.** `own_claim`, then `claim_ahead`, then `price` (section 2.4; tests 5, 21) |
-| 2 | The caps could starve the same stocks all day, and the carry still said `worked` | **Fixed.** Both caps sweep from the pass's minute; an unread stock is "not read", its pass is bad and the run is failed (sections 3, 5, 6; tests 12, 17) |
+| 2 | The caps could starve the same stocks all day, and the carry still said `worked` | **Fixed, and corrected in revision 8.** Revision 7 started each pass from the minute, which the Orchestrator showed can still starve stocks when passes are not a minute apart. Now the stocks left out are read first on the next pass; an unread stock is "not read", and after 5 minutes unread its pass is bad and the run failed (sections 3, 5, 6; tests 12, 17) |
 | 3 | A wait pass could fill a claim on the first wide quote of the morning | **Fixed.** No quote before open + 2 min; a trade counts at once (section 2.2; test 11) |
 | 4 | `worked` misled both ways, and the stall's settling was not stated | **Fixed.** The longest gap and the longest bad stretch decide, at 5 minutes; a stall settles only on a clean pass (sections 3 and 6; tests 31, 32) |
 | 5 | `window_closed` would have been a failed league | **Fixed.** Its own quiet result in `run.ts` (section 5; test 20) |
