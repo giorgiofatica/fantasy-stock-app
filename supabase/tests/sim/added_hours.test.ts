@@ -53,7 +53,8 @@ Deno.test('a quote that fails one test only: the app names the same test, and so
       assertEquals(app.live ? 'live' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
       assertEquals(w.live(s, t), false);
       seen[only.test]++;
-      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / only.price < 0.03, thin: quote.bs >= 50 }[only.test];
+      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / ((quote.ap + quote.bp) / 2) <= 0.02, thin: quote.bs >= 50 }[only.test];
+      assertEquals(only.past <= 2, little, `${only.test}, ${only.past} times the limit`);
       if (little) near[only.test]++;
     }
   }

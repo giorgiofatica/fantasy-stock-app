@@ -207,20 +207,18 @@ export class AddedHours {
     const q = this.judged(sym, ms);
     return q && !q.fails.length ? { price: q.price, live: true, at: q.at } : null;
   }
-  /** The latest overnight quote's middle, and which of the three tests it fails. */
-  private judged(sym: string, ms: number): { price: number; at: number; fails: QuoteTest[] } | null {
+  /** The latest overnight quote's middle, which of the three tests it fails, and by how many times its limit. */
+  private judged(sym: string, ms: number): { price: number; at: number; fails: QuoteTest[]; past: Record<QuoteTest, number> } | null {
     const q = this.quote(sym, ms);
     if (!q) return null;
-    const mid = (q.bp + q.ap) / 2, fails: QuoteTest[] = [];
-    if (ms - q.t > QUOTE_AGE) fails.push('old');
-    if ((q.ap - q.bp) / mid > QUOTE_SPREAD) fails.push('wide');
-    if (q.size < QUOTE_SIZE) fails.push('thin');
-    return { price: Math.round(mid * 100) / 100, at: q.t, fails };
+    const mid = (q.bp + q.ap) / 2;
+    const past = { old: (ms - q.t) / QUOTE_AGE, wide: (q.ap - q.bp) / mid / QUOTE_SPREAD, thin: QUOTE_SIZE / q.size };
+    return { price: Math.round(mid * 100) / 100, at: q.t, fails: (['old', 'wide', 'thin'] as const).filter((k) => past[k] > 1), past };
   }
-  /** Outside the regular session: the only test the stock's quote fails, and the price it would have had without that test. Null: it is live, or fails more than one. */
-  failsOnly(sym: string, ms: number): { test: QuoteTest; price: number } | null {
+  /** Outside the regular session: the only test the stock's quote fails, by how many times the limit, and the price it would have had without that test. Null: it is live, or fails more than one. */
+  failsOnly(sym: string, ms: number): { test: QuoteTest; past: number; price: number } | null {
     const q = this.hasPrice(sym, ms) && !this.regular(ms) ? this.judged(sym, ms) : null;
-    return q?.fails.length === 1 ? { test: q.fails[0], price: q.price } : null;
+    return q?.fails.length === 1 ? { test: q.fails[0], past: q.past[q.fails[0]], price: q.price } : null;
   }
   private lastRegular(sym: string, ms: number): Trade | null {
     let d = this.et(ms).date;

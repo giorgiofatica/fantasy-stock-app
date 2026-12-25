@@ -276,20 +276,24 @@ export async function playTrading(w: World): Promise<TradingFacts> {
           moves.push({ l, m, mine, free: b.free, left: BUDGET - b.of(m.id).spent, sits: l.mode === 'price_tiers' ? await slotOf(l.id, m.id, mine) : null });
         }
       }
-      const only = (s: string, t: number) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test ? x : null; };
-      const at = (t: number) => {
+      const only = (s: string, t: number, past = Infinity) => { const x = w.prices.added.failsOnly(s, t); return x?.test === test && x.past <= past ? x : null; };
+      const at = (t: number, past: number) => {
         for (const x of moves) {
           const mine = w.prices.added.live(x.mine, t);
           if (!mine) continue;
-          const target = x.free.find((s) => { const p = only(s, t)?.price; return p != null && (x.l.mode === 'budget_cap' ? p * 1.02 <= x.left + mine.price : x.sits ? slotTakes(x.sits, p) : true); });
+          const target = x.free.find((s) => { const p = only(s, t, past)?.price; return p != null && (x.l.mode === 'budget_cap' ? p * 1.02 <= x.left + mine.price : x.sits ? slotTakes(x.sits, p) : true); });
           if (target) return { ...x, target };
         }
       };
-      // the first minute of the night that has one; the overnight quotes stop at 4 AM
-      for (let t = Math.floor(clock.now() / 60_000) * 60_000 + 65_000; t < Date.parse('2027-01-07T08:59:00Z'); t += 60_000) {
-        if (!at(t)) continue;
+      // the first minute that has one: for half an hour only a quote within twice the limit will do, so that a limit
+      // loosened a little shows too, then any; the overnight quotes stop at 4 AM
+      const from = Math.floor(clock.now() / 60_000) * 60_000 + 65_000, end = Date.parse('2027-01-07T08:59:00Z'), minutes: Array<[number, number]> = [];
+      for (let t = from; t < Math.min(end, from + 30 * 60_000); t += 60_000) minutes.push([t, 2]);
+      for (let t = from; t < end; t += 60_000) minutes.push([t, Infinity]);
+      for (const [t, past] of minutes) {
+        if (t <= clock.now() || !at(t, past)) continue;
         await w.scheduler.runUntil(t);
-        const x = at(clock.now());
+        const x = at(clock.now(), past);
         if (!x) continue;
         await act('swap with no live price', `${x.m.name} tries to swap ${x.mine} for ${x.target}: ${name} (${x.l.name})`, 'refused', trade(x.m, x.l.id, { action: 'swap', symbol: x.target, sell_symbol: x.mine }));
         const h = owned.find((o) => only(o.s, clock.now()));
