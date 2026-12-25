@@ -1,4 +1,4 @@
--- Two second chances for a week the price supplier missed. Sibling of 20261231000000_price_cron_window_timing.sql.
+-- Weekend second chances for a week the price supplier missed. Sibling of 20261231000000_price_cron_window_timing.sql.
 --
 -- WHY. Off `regular` (`extended`, built, not switched on) a winter week closes Friday 20:00 ET (Sat 01:00Z).
 --   Its closing prices are asked for at Sat 01:25Z, 01:30Z and 01:35Z. If the supplier is down for those
@@ -9,43 +9,43 @@
 --
 -- WHAT IT ADDS (pg_cron runs in GMT). Nothing existing is named, moved or changed.
 --
---   job                                   schedule      posts to              why then
---   snapshot-week-end-heal-sat            35 14 * * 6   snapshot-week-end     after every week has closed and its
---                                                                             20-minute read wait, in both clock
---                                                                             seasons; its two retries (5 min
---                                                                             apart, each after a run of at most
---                                                                             150 s) end by 14:51:30Z, before the
---                                                                             15:00Z scoring run
---   process-weekly-matchups-heal-mon-tue  50 15 * * 1,2 process-week-results  after snapshot-week-end-heal (15:30Z;
---                                                                             it sends attempt 3, so it has no
---                                                                             retry) and after the 15:05Z
---                                                                             week-start firing's retries
---                                                                             (ended by 15:21:30Z)
+--   job                              schedule       posts to              why then
+--   snapshot-week-end-heal-weekend   35 14 * * 0,6  snapshot-week-end     Saturday and Sunday, after every week
+--                                                                         has closed and its 20-minute read wait,
+--                                                                         in both clock seasons; its two retries
+--                                                                         (5 min apart, each after a run of at
+--                                                                         most 150 s) end by 14:51:30Z
+--   process-weekly-matchups-heal-sun 0 15 * * 0     process-week-results  Sunday, after it; beside Saturday's
+--                                                                         existing 15:00Z run
+--                                                                         (process-weekly-matchups-heal-sat)
+--
+--   Every new firing is inside the weekend: before the next week opens (Sunday 21:00 ET under `extended`,
+--   Monday 9:30 ET under `regular`) and before that week's claims. A Sunday run does what Saturday's run
+--   does: nothing in scoring, the waiver reset, the bracket or the season's end depends on the day of the
+--   week. Under `regular` the week-1 latest-price fallback (72 h after week_end) is still open on Sunday
+--   and reads the same last Friday trade Saturday's run reads.
 --
 --   Neither sends X-Retry-Attempt: each firing is attempt 1. A week already closed or scored is left alone
 --   (per-participant gate snapshot-week-end/close.ts classifyCloseCoverage; process-week-results selects
 --   only matchups with team1_gain NULL).
 --
--- WHAT A MONDAY SCORING RUN CAN DO FOR THE FIRST TIME AFTER THE NEXT WEEK HAS OPENED (only for a week that
---   would otherwise wait until Friday; function behaviour, unchanged here):
---     - a playoff bracket seeded then starts at the NEXT trading day's open (its creation is the floor);
---     - a later-round pairing filled then has its starting prices written by Tuesday's week-start firings
---       (one filled on Tuesday at 15:50Z waits for the following Monday's);
---     - the waiver order reset lands after Monday's claims run, so it undoes that run's move-to-the-back;
---     - `regular`, week 1 only: a manager with holdings and NO snapshot row can be scored from the latest
---       price (the fallback allows 72 h after week_end), which on Monday is Monday's price, not Friday's.
+-- KNOWN AND ACCEPTED: an outage lasting the WHOLE weekend (through Sunday 14:51Z) ends as it does today:
+--   Monday 15:30Z closes the week and it is scored Friday 21:15Z. A Monday scoring run was refused: by then
+--   the next week is open, so the waiver order reset would land after Monday's claims and undo their
+--   move-to-the-back; the `regular` week-1 fallback would price at Monday's trade; and a bracket seeded or
+--   pairing filled then would start late or short.
 --
 -- HOW. cron.schedule(job_name text, schedule text, command text), as every cron migration here. Each command
 --   is the post of the matching -window job of 20261220000001: apikey read from vault.decrypted_secrets
 --   ('cron_apikey'), no key literal, timeout_milliseconds := 180000 (cron_timeouts.pglite.test.ts).
 --
 -- ONE STATEMENT: a single DO block, so it applies whole or not at all.
---   PRE-FLIGHT aborts, changing nothing, unless the two jobs the new times are chosen around are live once,
---   active, on their schedules (snapshot-week-end-heal 30 15 * * 1,2; process-weekly-matchups-heal-sat
---   0 15 * * 6), and neither new name is already scheduled. POST-CHECKS: (1) the two new jobs live once
---   each, active, on schedule, timeout, vault apikey; (2) every other cron.job row unchanged (jobid, name,
---   schedule, active, command; unnamed rows included), except the one-shot
---   '<snapshot-week-start|end>-retry-<n>' jobs schedule_snapshot_retry creates and drops on its own.
+--   PRE-FLIGHT aborts, changing nothing, unless the Saturday scoring run the new times are placed beside is
+--   live once, active, on its schedule (process-weekly-matchups-heal-sat 0 15 * * 6), and neither new name
+--   is already scheduled. POST-CHECKS: (1) the two new jobs live once each, active, on schedule, timeout,
+--   vault apikey; (2) every other cron.job row unchanged (jobid, name, schedule, active, command; unnamed
+--   rows included), except the one-shot '<snapshot-week-start|end>-retry-<n>' jobs schedule_snapshot_retry
+--   creates and drops on its own.
 --
 -- HUMAN ACTIONS (Giorgio):
 --   1. `supabase db push` (check `--dry-run` lists this file and nothing unexpected first). No function
@@ -64,25 +64,20 @@ DECLARE
   others_before text;
   others_after text;
 BEGIN
-  -- PRE-FLIGHT 1: the jobs the new times are placed around are as their migrations left them.
-  FOR r IN SELECT * FROM (VALUES
-      ('snapshot-week-end-heal', '30 15 * * 1,2'),
-      ('process-weekly-matchups-heal-sat', '0 15 * * 6')
-  ) AS t(jobname, schedule)
-  LOOP
-    SELECT count(*) INTO n FROM cron.job WHERE jobname = r.jobname;
-    IF n <> 1 THEN
-      RAISE EXCEPTION 'pre-flight: cron job % is live % times, expected once. Aborting before changing anything.', r.jobname, n;
-    END IF;
-    SELECT count(*) INTO n FROM cron.job WHERE jobname = r.jobname AND schedule = r.schedule AND active;
-    IF n <> 1 THEN
-      RAISE EXCEPTION 'pre-flight: cron job % is not active on schedule %. Aborting before changing anything.', r.jobname, r.schedule;
-    END IF;
-  END LOOP;
+  -- PRE-FLIGHT 1: the Saturday scoring run the new times are placed beside is as its migration left it.
+  SELECT count(*) INTO n FROM cron.job WHERE jobname = 'process-weekly-matchups-heal-sat';
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'pre-flight: cron job process-weekly-matchups-heal-sat is live % times, expected once. Aborting before changing anything.', n;
+  END IF;
+  SELECT count(*) INTO n FROM cron.job
+   WHERE jobname = 'process-weekly-matchups-heal-sat' AND schedule = '0 15 * * 6' AND active;
+  IF n <> 1 THEN
+    RAISE EXCEPTION 'pre-flight: cron job process-weekly-matchups-heal-sat is not active on schedule 0 15 * * 6. Aborting before changing anything.';
+  END IF;
 
   -- PRE-FLIGHT 2: the new names are free (scheduling an existing name would silently replace that job).
   SELECT count(*) INTO n FROM cron.job
-   WHERE jobname IN ('snapshot-week-end-heal-sat', 'process-weekly-matchups-heal-mon-tue');
+   WHERE jobname IN ('snapshot-week-end-heal-weekend', 'process-weekly-matchups-heal-sun');
   IF n > 0 THEN
     RAISE EXCEPTION 'pre-flight: a new job name is already scheduled; refusing to replace it. Aborting before changing anything.';
   END IF;
@@ -92,12 +87,12 @@ BEGIN
                                  ORDER BY jobname NULLS LAST, jobid), ''))
     INTO others_before
     FROM cron.job
-   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-end-heal-sat', 'process-weekly-matchups-heal-mon-tue'))
+   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-end-heal-weekend', 'process-weekly-matchups-heal-sun'))
      AND (jobname IS NULL OR jobname !~ '^snapshot-week-(start|end)-retry-[0-9]+$');
 
   PERFORM cron.schedule(
-    'snapshot-week-end-heal-sat',
-    '35 14 * * 6',
+    'snapshot-week-end-heal-weekend',
+    '35 14 * * 0,6',
     $cmd$
   SELECT net.http_post(
     url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-end',
@@ -112,8 +107,8 @@ BEGIN
   );
 
   PERFORM cron.schedule(
-    'process-weekly-matchups-heal-mon-tue',
-    '50 15 * * 1,2',
+    'process-weekly-matchups-heal-sun',
+    '0 15 * * 0',
     $cmd$
   SELECT net.http_post(
     url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/process-week-results',
@@ -129,8 +124,8 @@ BEGIN
 
   -- POST-CHECK 1: both live once, active, on schedule, with the timeout and the vault apikey.
   FOR r IN SELECT * FROM (VALUES
-      ('snapshot-week-end-heal-sat', '35 14 * * 6'),
-      ('process-weekly-matchups-heal-mon-tue', '50 15 * * 1,2')
+      ('snapshot-week-end-heal-weekend', '35 14 * * 0,6'),
+      ('process-weekly-matchups-heal-sun', '0 15 * * 0')
   ) AS t(jobname, schedule)
   LOOP
     SELECT count(*) INTO n FROM cron.job WHERE jobname = r.jobname;
@@ -151,7 +146,7 @@ BEGIN
                                  ORDER BY jobname NULLS LAST, jobid), ''))
     INTO others_after
     FROM cron.job
-   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-end-heal-sat', 'process-weekly-matchups-heal-mon-tue'))
+   WHERE (jobname IS NULL OR jobname NOT IN ('snapshot-week-end-heal-weekend', 'process-weekly-matchups-heal-sun'))
      AND (jobname IS NULL OR jobname !~ '^snapshot-week-(start|end)-retry-[0-9]+$');
   IF others_after IS DISTINCT FROM others_before THEN
     RAISE EXCEPTION 'post-check: a cron job this file does not name changed';

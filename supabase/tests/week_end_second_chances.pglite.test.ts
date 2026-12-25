@@ -1,6 +1,6 @@
 /**
- * 20270101000000_week_end_second_chances.sql: a Saturday week-end run and a Monday/Tuesday scoring run,
- * for a week the price supplier missed. On the WHOLE migration chain (full_chain.ts), so the windows come
+ * 20270101000000_week_end_second_chances.sql: a Saturday and Sunday week-end run and a Sunday scoring
+ * run, for a week the price supplier missed. On the WHOLE migration chain (full_chain.ts), so the windows come
  * from the real trading_window_bounds and the cron rows from the real migrations.
  *
  * What it proves:
@@ -12,8 +12,12 @@
  *   - THE CHECKS FILE answers one JSON cell, "pass" only when both jobs are right, and prints no command.
  *   - TIMING over a fixture calendar (both clock seasons, Monday and Friday holidays, half days), with the
  *     slowest run (150 s) before each retry.
+ *   - SUNDAY MEETS NOTHING NEW: every new firing is between a week's close and the next open; a bracket
+ *     seeded Sunday gets the window a Saturday one gets; the `regular` week-1 fallback asks the same
+ *     prices on Sunday as on Saturday; the scoring and season steps have no day-of-week branch.
  *   - THE OUTAGES, replayed over the live cron rows with the real due / close / scorer decisions: without
- *     the two jobs the week waits until Friday; with them it is scored Saturday, Monday or Tuesday.
+ *     the two jobs the week waits until Friday; with them it is scored Saturday or Sunday. A whole-weekend
+ *     outage still waits until Friday (known and accepted).
  *
  * The outage replay is a model: it runs the handlers' pure decisions, not the handlers. pg_cron, pg_net
  * and vault are stubs (CLAUDE.md "No local Postgres").
@@ -28,7 +32,8 @@ import { etWallClockToUtc, weekCut, type Coverage, type TradingWindow, type Week
 import { parseTradingCalendarRows, type TradingCalendarRow } from '../functions/_shared/trading-calendar.ts';
 import { buildCloseWork, planCloseWindow, WEEK_END_MAX_ATTEMPTS, type ExistingSnapshot } from '../functions/snapshot-week-end/close.ts';
 import { decideWeekClosed } from '../functions/process-week-results/week-closed.ts';
-import { decideUserScorerUnderSchedule, userWeekEndPricesComplete } from '../functions/process-week-results/scoring-eligibility.ts';
+import { decideBatchScoring, decideUserScorerUnderSchedule, userWeekEndPricesComplete } from '../functions/process-week-results/scoring-eligibility.ts';
+import { scoringPriceRequest } from '../functions/_shared/week-price.ts';
 import { retryAttemptFrom } from '../functions/_shared/retry-attempt.ts';
 import { weekWindow as nominalWeekWindow } from '../functions/_shared/schedule.ts';
 
@@ -36,11 +41,11 @@ const FILE = '20270101000000_week_end_second_chances.sql';
 const BASE = 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/';
 const APIKEY = "'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)";
 const CHECKS = new URL('../../docs/security/2027-01-01-week-end-second-chances-checks.sql', import.meta.url);
-const SAT = 'snapshot-week-end-heal-sat';
-const MON = 'process-weekly-matchups-heal-mon-tue';
+const END_WKND = 'snapshot-week-end-heal-weekend';
+const SUN = 'process-weekly-matchups-heal-sun';
 const NEW: Record<string, { schedule: string; fn: string; like: string }> = {
-  [SAT]: { schedule: '35 14 * * 6', fn: 'snapshot-week-end', like: 'snapshot-week-end-window' },
-  [MON]: { schedule: '50 15 * * 1,2', fn: 'process-week-results', like: 'process-weekly-matchups-window' },
+  [END_WKND]: { schedule: '35 14 * * 0,6', fn: 'snapshot-week-end', like: 'snapshot-week-end-window' },
+  [SUN]: { schedule: '0 15 * * 0', fn: 'process-week-results', like: 'process-weekly-matchups-window' },
 };
 
 const count = (s: string, needle: string | RegExp) =>
@@ -124,8 +129,8 @@ function chain(first: Date, attempt: number, runMs: number): Date[] {
 const SLOWEST_RUN_MS = 150_000; // the platform's request limit
 const lastEnd = (c: Date[]) => new Date(c[c.length - 1].getTime() + SLOWEST_RUN_MS);
 
-const END = ['snapshot-week-end', 'snapshot-week-end-window', 'snapshot-week-end-heal', SAT];
-const SCORE = ['process-weekly-matchups', 'process-weekly-matchups-heal-2200z', 'process-weekly-matchups-heal-sat', 'process-weekly-matchups-window', MON];
+const END = ['snapshot-week-end', 'snapshot-week-end-window', 'snapshot-week-end-heal', END_WKND];
+const SCORE = ['process-weekly-matchups', 'process-weekly-matchups-heal-2200z', 'process-weekly-matchups-heal-sat', 'process-weekly-matchups-window', SUN];
 const STATE = `select jobid, jobname, schedule, active, command from cron.job order by jobname`;
 
 Deno.test({
@@ -141,11 +146,11 @@ Deno.test({
 
     await t.step('PRE-FLIGHT and atomicity: each case refuses and changes nothing', async () => {
       const cases: Array<[string, string, string]> = [
-        ['the Saturday name taken', `select cron.schedule('${SAT}', '0 0 * * *', 'select 1')`, 'already scheduled'],
-        ['the Monday name taken', `select cron.schedule('${MON}', '0 0 * * *', 'select 1')`, 'already scheduled'],
-        ['the Monday repair paused', `update cron.job set active = false where jobname = 'snapshot-week-end-heal'`, 'is not active on schedule'],
+        ['the week-end name taken', `select cron.schedule('${END_WKND}', '0 0 * * *', 'select 1')`, 'already scheduled'],
+        ['the Sunday name taken', `select cron.schedule('${SUN}', '0 0 * * *', 'select 1')`, 'already scheduled'],
+        ['the Saturday scoring run paused', `update cron.job set active = false where jobname = 'process-weekly-matchups-heal-sat'`, 'is not active on schedule'],
         ['the Saturday scoring run moved', `update cron.job set schedule = '0 14 * * 6' where jobname = 'process-weekly-matchups-heal-sat'`, 'is not active on schedule'],
-        ['the Monday repair missing', `select cron.unschedule('snapshot-week-end-heal')`, 'is live 0 times'],
+        ['the Saturday scoring run missing', `select cron.unschedule('process-weekly-matchups-heal-sat')`, 'is live 0 times'],
       ];
       for (const [label, mutate, message] of cases) {
         await db.exec('begin');
@@ -163,7 +168,7 @@ Deno.test({
       const failing = (effect: string) => `
         create or replace function cron.schedule(job_name text, schedule text, command text) returns bigint language plpgsql as $$
         declare v bigint; begin
-          if job_name = '${MON}' then ${effect}; end if;
+          if job_name = '${SUN}' then ${effect}; end if;
           insert into cron.job (jobname, schedule, command) values (job_name, schedule, command)
           on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command
           returning jobid into v; return v; end $$;`;
@@ -216,12 +221,12 @@ Deno.test({
       assert(!/net\.http_post|decrypted_secret|https:/.test(JSON.stringify(good)), 'the command is not printed');
       const key = 'sb_secret_' + 'decoy0123456789';
       const decoys: Array<[string, string]> = [
-        ['paused', `update cron.job set active = false where jobname = '${SAT}'`],
-        ['missing', `delete from cron.job where jobname = '${MON}'`],
-        ['moved', `update cron.job set schedule = '55 14 * * 6' where jobname = '${SAT}'`],
-        ['no timeout', `update cron.job set command = replace(command, 'timeout_milliseconds := 180000', '') where jobname = '${MON}'`],
-        ['wrong function', `update cron.job set command = replace(command, 'v1/process-week-results', 'v1/snapshot-week-end') where jobname = '${MON}'`],
-        ['a key literal', `update cron.job set command = command || ' -- ${key}' where jobname = '${SAT}'`],
+        ['paused', `update cron.job set active = false where jobname = '${END_WKND}'`],
+        ['missing', `delete from cron.job where jobname = '${SUN}'`],
+        ['Saturday only', `update cron.job set schedule = '35 14 * * 6' where jobname = '${END_WKND}'`],
+        ['no timeout', `update cron.job set command = replace(command, 'timeout_milliseconds := 180000', '') where jobname = '${SUN}'`],
+        ['wrong function', `update cron.job set command = replace(command, 'v1/process-week-results', 'v1/snapshot-week-end') where jobname = '${SUN}'`],
+        ['a key literal', `update cron.job set command = command || ' -- ${key}' where jobname = '${END_WKND}'`],
         ['not recorded', `delete from supabase_migrations.schema_migrations where version = '20270101000000'`],
       ];
       for (const [label, mutate] of decoys) {
@@ -274,44 +279,110 @@ Deno.test({
     const weeks: string[] = [];
     for (let m = addDays(COVER_FROM, 7); addDays(m, 11) <= COVER_THROUGH; m = addDays(m, 7)) weeks.push(m);
 
-    await t.step('TIMING, every week and both schedules: the slowest retry chains end before the scoring they feed', () => {
+    await t.step('TIMING, every week and both schedules: every new firing is inside the weekend, its retries done before scoring', () => {
       const seasons = new Set<string>();
+      let mondayHolidays = 0, fridayHolidays = 0;
       for (const s of ['regular', 'extended'] as const) {
         for (const mon of weeks) {
           const c = cutOf(s, mon);
+          const next = cutOf(s, addDays(mon, 7));
           seasons.add(etWallClockToUtc(mon, '12:00').getUTCHours() === 17 ? 'EST' : 'EDT');
-          const saturday = addDays(mon, 5);
-          const [sat] = fire([SAT], at(saturday, '00:00'), at(saturday, '23:59'));
-          assert(sat.at >= plus(c.close, 20), `${s} ${mon}: Saturday run before the close can be read`);
-          const satScore = at(saturday, '15:00');
-          assert(lastEnd(chain(sat.at, 1, SLOWEST_RUN_MS)) < satScore, `${s} ${mon}: Saturday retries run into the 15:00Z scoring`);
-          assertEquals(fire(['process-weekly-matchups-heal-sat'], sat.at, plus(sat.at, 60))[0].at, satScore);
-
-          for (const day of [addDays(mon, 7), addDays(mon, 8)]) {
-            const [score] = fire([MON], at(day, '00:00'), at(day, '23:59'));
-            // Every week-end and week-start chain that began earlier that day has ended.
-            for (const f of fire([...END, 'snapshot-week-start', 'snapshot-week-start-window', 'snapshot-week-start-1505z'], at(day, '00:00'), score.at)) {
-              const end = lastEnd(chain(f.at, jobs.get(f.job)!.attempt, SLOWEST_RUN_MS));
-              assert(end < score.at, `${s} ${mon}: ${f.job} at ${iso(f.at)} can still be running at ${iso(score.at)}`);
-            }
-            assert(fire(['snapshot-week-end-heal'], at(day, '00:00'), score.at).length === 1, 'after the repair');
+          if (HOLIDAYS.includes(addDays(mon, 7))) mondayHolidays++;
+          if (HOLIDAYS.includes(addDays(mon, 4))) fridayHolidays++;
+          // Both new jobs' firings from this close to the next: Saturday, Sunday, Sunday.
+          const got = fire([END_WKND, SUN], c.close, plus(c.close, 6 * 1440));
+          assertEquals(got.map((f) => [f.job, iso(f.at)]), [
+            [END_WKND, iso(at(addDays(mon, 5), '14:35'))],
+            [END_WKND, iso(at(addDays(mon, 6), '14:35'))],
+            [SUN, iso(at(addDays(mon, 6), '15:00'))],
+          ], `${s} ${mon}`);
+          for (const f of got) {
+            assert(f.at >= plus(c.close, 20), `${s} ${mon}: before the close can be read`);
+            // The whole chain, slowest runs, is over before the next week opens (and so before its claims).
+            const end = f.job === END_WKND ? lastEnd(chain(f.at, 1, SLOWEST_RUN_MS)) : new Date(f.at.getTime() + SLOWEST_RUN_MS);
+            assert(end < next.open, `${s} ${mon}: ${f.job} at ${iso(f.at)} is not over before the open ${iso(next.open)}`);
+            // The next week's close is not due and the next week is not scoreable.
+            assertEquals(planCloseWindow(f.at, next.open, null, windows[s], coverage).action, 'not_due', `${s} ${mon}`);
+          }
+          for (const [day, scorer] of [[addDays(mon, 5), 'process-weekly-matchups-heal-sat'], [addDays(mon, 6), SUN]]) {
+            const score = at(day, '15:00');
+            assert(lastEnd(chain(at(day, '14:35'), 1, SLOWEST_RUN_MS)) < score, `${s} ${mon}: retries run into the scoring`);
+            assertEquals(fire([scorer], at(day, '14:35'), score), [{ at: score, job: scorer }]);
           }
         }
       }
       assertEquals([...seasons].sort(), ['EDT', 'EST']);
+      assert(mondayHolidays > 0 && fridayHolidays > 0, 'both kinds of holiday are in the fixture');
     });
 
     await t.step('REGULAR: each new firing comes after today\'s job acted on the same cut', () => {
       for (const mon of weeks) {
         const c = cutOf('regular', mon);
         const anchor = nominalWeekWindow(new Date(`${addDays(mon, -1)}T12:00:00Z`), 1).start;
-        for (const f of fire([SAT], c.close, plus(c.close, 3 * 1440))) {
+        for (const f of fire([END_WKND], c.close, plus(c.close, 3 * 1440))) {
           const today = fire(['snapshot-week-end'], c.close, f.at)[0];
           assert(today && planCloseWindow(today.at, anchor, null, windows.regular, coverage).action === 'proceed', `${mon}: ${iso(f.at)}`);
         }
-        for (const f of fire([MON], c.close, plus(c.close, 5 * 1440))) {
+        for (const f of fire([SUN], c.close, plus(c.close, 3 * 1440))) {
           assert(fire(['process-weekly-matchups'], c.close, f.at).length > 0, `${mon}: ${iso(f.at)}`);
         }
+      }
+    });
+
+    await t.step('SUNDAY, the bracket: seeded Sunday 15:00Z it gets the window a Saturday seeding gets, a Monday-run one would not', () => {
+      for (const s of ['regular', 'extended'] as const) {
+        for (const mon of weeks.slice(0, -1)) {
+          const nextMon = addDays(mon, 7);
+          const full = cutOf(s, nextMon);
+          // The floor is the bracket's creation instant; the anchor is the nominal week after the last week_end.
+          const anchor = nominalWeekWindow(cutOf(s, mon).close, 1).start;
+          for (const day of [addDays(mon, 5), addDays(mon, 6)]) {
+            const seeded = weekCut(anchor, at(day, '15:00'), windows[s], coverage);
+            assert(seeded.ok, `${s} ${mon}`);
+            assertEquals([iso(seeded.open), iso(seeded.close)], [iso(full.open), iso(full.close)], `${s} ${mon} seeded ${day}`);
+          }
+          const late = weekCut(anchor, at(nextMon, '15:50'), windows[s], coverage);
+          assert(!late.ok || late.open > full.open || HOLIDAYS.includes(nextMon), `${s} ${mon}: a Monday seeding loses a day`);
+        }
+      }
+    });
+
+    await t.step('SUNDAY, the 72-hour fallback under regular: allowed, and it asks for the same prices as Saturday', () => {
+      for (const mon of weeks) {
+        const c = cutOf('regular', mon);
+        const saturday = at(addDays(mon, 5), '15:00');
+        const sunday = at(addDays(mon, 6), '15:00');
+        const age = (sunday.getTime() - c.close.getTime()) / 3_600_000;
+        assertEquals(decideBatchScoring({ hasSnapshots: false, weekAgeHours: age, weekNumber: 1, fallbackMaxAgeHours: 72 }), { action: 'proceed' }, `${mon}: ${age} h`);
+        const a = scoringPriceRequest(['AAPL'], c.open.toISOString(), saturday);
+        const b = scoringPriceRequest(['AAPL'], c.open.toISOString(), sunday);
+        // Same trade window (from the week's open, no upper bound) and no session bar; the previous-close
+        // range only gains the weekend day, which has no bar.
+        assertEquals([b.bar, b.live], [a.bar, a.live], mon);
+        assertEquals(b.prevClose!.fromDate, a.prevClose!.fromDate, mon);
+        assertEquals([a.prevClose!.toDate, b.prevClose!.toDate], [addDays(mon, 5), addDays(mon, 6)], mon);
+      }
+    });
+
+    await t.step('SUNDAY, the code: no day-of-week read of the run\'s own instant in scoring, closing or the season steps', async () => {
+      const hits: string[] = [];
+      for (const dir of ['process-week-results', 'snapshot-week-end']) {
+        const base = new URL(`../functions/${dir}/`, import.meta.url);
+        for await (const e of Deno.readDir(base)) {
+          if (!e.name.endsWith('.ts') || e.name.endsWith('.test.ts')) continue;
+          const src = await Deno.readTextFile(new URL(e.name, base));
+          for (const line of src.split('\n')) {
+            if (/getUTCDay|getDay\(|isoWeekday|weekday/.test(line) && !/^\s*(\/\/|\*)/.test(line)) hits.push(`${dir}/${e.name}: ${line.trim()}`);
+          }
+        }
+      }
+      // The one hit dates a bracket from the last regular week_end (`base`), not from now.
+      assertEquals(hits, ['process-week-results/season-transition.ts: let daysUntilTuesday = (2 - base.getUTCDay() + 7) % 7;']);
+      const fns = await q(`select proname, prosrc from pg_proc where proname in
+                             ('reset_due_waiver_orders', 'start_league_playoffs', 'complete_league_season')`);
+      assertEquals(fns.length, 3);
+      for (const f of fns) {
+        assert(!/isodow|\bdow\b|current_date|date_trunc|extract\s*\(/i.test(f.prosrc.replace(/--[^\n]*/g, '')), f.proname);
       }
     });
 
@@ -357,28 +428,33 @@ Deno.test({
       throw new Error(`${s} ${mon}: never scored`);
     };
     const scored = (r: { at: Date; job: string }) => [iso(r.at), r.job];
-    const NONE = [SAT, MON];
+    const NONE = [END_WKND, SUN];
+    const friday = (mon: string) => [iso(at(addDays(mon, 11), '21:15')), 'process-weekly-matchups'];
 
     await t.step('OUTAGE, winter Friday under extended (20 minutes): scored Saturday, not the next Friday', () => {
       const mon = '2027-01-25';
       assertEquals(iso(cutOf('extended', mon).close), '2027-01-30T01:00Z');
       const down: Array<[Date, Date]> = [[at('2027-01-30', '01:20'), at('2027-01-30', '01:40')]];
-      assertEquals(scored(replay('extended', mon, down, NONE)), ['2027-02-05T21:15Z', 'process-weekly-matchups']);
+      assertEquals(scored(replay('extended', mon, down, NONE)), friday(mon));
       assertEquals(scored(replay('extended', mon, down)), ['2027-01-30T15:00Z', 'process-weekly-matchups-heal-sat']);
     });
 
-    await t.step('OUTAGE, from the close through all of Saturday, both schedules: scored Monday; Monday down too: Tuesday', () => {
+    await t.step('OUTAGE, from the close through all of Saturday, both schedules: scored Sunday', () => {
       for (const s of ['regular', 'extended'] as const) {
         for (const mon of ['2027-01-25', '2027-06-21', '2027-01-11' /* Monday holiday follows */]) {
-          const c = cutOf(s, mon);
-          const sunday = at(addDays(mon, 6), '00:00');
-          const monday = addDays(mon, 7);
-          const down: Array<[Date, Date]> = [[c.close, sunday]];
-          assertEquals(scored(replay(s, mon, down, NONE)), [iso(at(addDays(mon, 11), '21:15')), 'process-weekly-matchups'], `${s} ${mon}`);
-          assertEquals(scored(replay(s, mon, down)), [iso(at(monday, '15:50')), MON], `${s} ${mon}`);
-          const longer: Array<[Date, Date]> = [[c.close, at(monday, '23:00')]];
-          assertEquals(scored(replay(s, mon, longer)), [iso(at(addDays(mon, 8), '15:50')), MON], `${s} ${mon} Monday down`);
+          const down: Array<[Date, Date]> = [[cutOf(s, mon).close, at(addDays(mon, 6), '00:00')]];
+          assertEquals(scored(replay(s, mon, down, NONE)), friday(mon), `${s} ${mon}`);
+          assertEquals(scored(replay(s, mon, down)), [iso(at(addDays(mon, 6), '15:00')), SUN], `${s} ${mon}`);
         }
+      }
+    });
+
+    await t.step('KNOWN AND ACCEPTED, the whole weekend down: Monday closes it, Friday scores it, as today', () => {
+      for (const s of ['regular', 'extended'] as const) {
+        const mon = '2027-01-25';
+        const down: Array<[Date, Date]> = [[cutOf(s, mon).close, at(addDays(mon, 7), '00:00')]];
+        assertEquals(scored(replay(s, mon, down)), friday(mon), s);
+        assertEquals(scored(replay(s, mon, down, NONE)), friday(mon), s);
       }
     });
 
@@ -393,15 +469,11 @@ Deno.test({
       }
     });
 
-    await t.step('a bracket seeded by the Monday run starts Tuesday; seeded the next Friday night it has no window at all', () => {
+    await t.step('a bracket seeded the next Friday night (today\'s ending) has no window at all', () => {
       for (const s of ['regular', 'extended'] as const) {
-        const nextMonday = '2027-02-01';
         const anchor = nominalWeekWindow(new Date('2027-01-30T01:00:00Z'), 1).start;
-        const seededMonday = weekCut(anchor, at(nextMonday, '15:50'), windows[s], coverage);
-        assert(seededMonday.ok);
-        assertEquals(seededMonday.openSessionDate, '2027-02-02', s);
-        const seededFriday = weekCut(anchor, at('2027-02-05', '21:15'), windows[s], coverage);
-        assertEquals(seededFriday.ok ? 'ok' : seededFriday.reason, 'floor_beyond_week', s);
+        const seeded = weekCut(anchor, at('2027-02-05', '21:15'), windows[s], coverage);
+        assertEquals(seeded.ok ? 'ok' : seeded.reason, 'floor_beyond_week', s);
       }
     });
   },

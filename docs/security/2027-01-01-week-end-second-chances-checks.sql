@@ -1,5 +1,5 @@
 -- ============================================================================
--- WEEK-END SECOND CHANCES: POST-PUSH CHECK
+-- WEEKEND SECOND CHANCES: POST-PUSH CHECK
 -- (supabase/migrations/20270101000000_week_end_second_chances.sql)
 --
 -- Run in the Supabase SQL editor AFTER the real `supabase db push`. ONE read-only
@@ -12,18 +12,18 @@
 --   recorded                1
 --   jobs                    two rows, active true, timeout_180000 true, vault_cron_apikey true,
 --                           key_literal false, retry_header false:
---                             process-weekly-matchups-heal-mon-tue  50 15 * * 1,2  process-week-results
---                             snapshot-week-end-heal-sat            35 14 * * 6    snapshot-week-end
+--                             process-weekly-matchups-heal-sun  0 15 * * 0     process-week-results
+--                             snapshot-week-end-heal-weekend    35 14 * * 0,6  snapshot-week-end
 --   waiting_league_weeks    0 (league-weeks past week_end with no result; above 0 is not a failure of
 --                           this push: the next firing of the new jobs works on them)
 --
--- AFTER THE NEXT SATURDAY 15:00Z / MONDAY 15:50Z, by EFFECT (success-signals, CLAUDE.md):
+-- AFTER THE NEXT SUNDAY 15:00Z, by EFFECT (success-signals, CLAUDE.md):
 --   status_rows lists cron_job_status for both functions over the last 4 days, and
 --   waiting_league_weeks must be 0.
 -- ============================================================================
 WITH expected(jobname, schedule, fn) AS (
-  VALUES ('snapshot-week-end-heal-sat', '35 14 * * 6', 'snapshot-week-end'),
-         ('process-weekly-matchups-heal-mon-tue', '50 15 * * 1,2', 'process-week-results')
+  VALUES ('snapshot-week-end-heal-weekend', '35 14 * * 0,6', 'snapshot-week-end'),
+         ('process-weekly-matchups-heal-sun', '0 15 * * 0', 'process-week-results')
 ),
 jobs AS (
   SELECT j.jobname, j.schedule, j.active,

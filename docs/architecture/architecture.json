@@ -2,26 +2,26 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "d5e525ed6e4d22a14e0400c9aba73a144c0b261a",
-    "commitShort": "d5e525ed",
+    "commit": "4529a19d37cf3e0714f30879f7daef61ce8aef7c",
+    "commitShort": "4529a19d",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/week-end-second-chances",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "??",
+        "code": "M",
         "path": "supabase/migrations/20270101000000_week_end_second_chances.sql"
       }
     ],
-    "timestamp": "2026-12-25T05:40:18Z",
-    "sourceHash": "sha256:2224e47c87149ef8b8224bd22819e36a3b6e45bb1a53c813d5e089b5c09e7c72",
+    "timestamp": "2026-12-25T05:50:01Z",
+    "sourceHash": "sha256:047f664ff86dc972e3caad92bbbeb2242619c110dff2f90ff3f27aeb0ff8c81e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 82.6,
+    "ageHours": 82.8,
     "ageDays": 3.4,
     "staleAfterDays": 14,
     "stale": false,
@@ -37679,7 +37679,7 @@
       "20261227000000_record_swap.sql a02a8c96cb146cca",
       "20261228000000_claims_service_read.sql 2aa14e08fac10abe",
       "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6",
-      "20270101000000_week_end_second_chances.sql e1105b852498f9ca"
+      "20270101000000_week_end_second_chances.sql 71034f1e6a590d79"
     ],
     "config": [
       "claims-run=false",
