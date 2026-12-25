@@ -16,6 +16,7 @@
  * never by waiting, because timers run on the real clock.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+import { AddedHours, hash, type Hours } from './added_hours.ts';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -39,13 +40,6 @@ export function sessionBounds(date: string): { open: number; lastMinute: number;
   const open = etWallClockToUtc(date, '09:30').getTime();
   const close = etWallClockToUtc(date, '16:00').getTime();
   return { open, close, lastMinute: close - MIN };
-}
-
-function hash(...parts: (string | number)[]): number {
-  let h = 2166136261;
-  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
-  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0; h ^= h >>> 16;
-  return h >>> 0;
 }
 
 /**
@@ -78,7 +72,28 @@ export class PriceWorld {
     return this.broken.some((b) => b.at >= from && b.at <= to && (!b.symbols.length || b.symbols.includes(sym.toUpperCase())));
   }
   /** The clock the supplier answers by (the sim clock). */
-  constructor(readonly seed: number, private now: () => number) {}
+  constructor(readonly seed: number, private now: () => number, /** The schedule in force: `extended` is the 23-hour day (added_hours.ts). */ readonly hours: Hours = 'regular') {
+    this.added = new AddedHours(this.seed, (s, m) => this.tape(s, m), (s, t) => this.hasPrice(s, t), (s, date) => {
+      let d = addDays(date, -1);
+      while (!isSession(d)) d = addDays(d, -1);
+      return this.dailyClose(s, d);
+    });
+  }
+  /** The market outside the regular session. Asked only while `extended` is in force. */
+  readonly added: AddedHours;
+  /** May the stock be traded at `ms`: has it a live price? Under today's hours any price is one. */
+  live(sym: string, ms: number): boolean {
+    return this.hours === 'regular' ? this.hasPrice(sym, ms) : this.added.live(sym.toUpperCase(), ms) !== null;
+  }
+  /** What the trading rules ask: a stock without a live price is one that cannot be bought or sold. */
+  readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
+  /** A stock's first and last price of a scored week. */
+  weekStartPrice(sym: string, weekStart: number): number {
+    return this.hours === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);
+  }
+  weekEndPrice(sym: string, weekStart: number, weekEnd: number): number {
+    return this.hours === 'regular' ? this.dailyClose(sym, etDate(weekEnd - MIN)) : this.added.weekEnd(sym.toUpperCase(), weekStart, weekEnd);
+  }
 
   /** Planned prices: a stock has this one price for the whole of [from, to). Everything reads it as it reads the tape. */
   private readonly pins = new Map<string, Array<{ from: number; to: number; price: number }>>();
@@ -122,11 +137,19 @@ export class PriceWorld {
     throw new Error('price world: no session within 10 days');
   }
   /** The price a stock has at `ms`: its latest trade. */
-  priceAt(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
+  priceAt(sym: string, ms: number): number {
+    const added = this.hours === 'extended' ? this.added.now(sym.toUpperCase(), ms) : null;
+    return added ? added.price : this.tape(sym.toUpperCase(), this.lastSessionMinute(ms));
+  }
   tradeTime(ms: number): number { return this.lastSessionMinute(ms); }
   /** The stock's first real price of that day's session, or null if it has none all day (or the day has no session). */
   firstPrice(sym: string, date: string): { at: number; price: number } | null {
     if (!isSession(date)) return null;
+    if (this.hours === 'extended') { // the first live one, from 9 PM the evening before
+      const w = this.added.window(date)!, S = sym.toUpperCase();
+      for (let at = w[0]; at < w[1]; at += MIN) { const p = this.added.live(S, at); if (p) return { at, price: p.price }; }
+      return null;
+    }
     const b = sessionBounds(date), s = sym.toUpperCase();
     for (let at = b.open; at <= b.lastMinute; at += MIN) if (this.hasPrice(s, at) && Math.round(this.tape(s, at) * 100) > 0) return { at, price: this.tape(s, at) };
     return null;
@@ -149,17 +172,20 @@ export class PriceWorld {
     return out;
   }
 
-  /** Is there a session on at `ms`? (the regular hours) */
+  /** May stocks be traded at `ms`? (the hours in force) */
   marketOpen(ms: number): boolean {
+    if (this.hours === 'extended') return this.added.sessionAt(ms) !== null;
     const d = etDate(ms), b = sessionBounds(d);
     return isSession(d) && ms >= b.open && ms < b.close;
   }
   /** The session on at `ms`, or null. */
   sessionAt(ms: number): { date: string; open: number } | null {
+    if (this.hours === 'extended') return this.added.sessionAt(ms);
     return this.marketOpen(ms) ? { date: etDate(ms), open: sessionBounds(etDate(ms)).open } : null;
   }
   /** The first session that opens after `ms`. */
   nextSession(ms: number): { date: string; open: number } {
+    if (this.hours === 'extended') return this.added.nextSession(ms);
     for (let i = 0, d = etDate(ms); i < 10; i++, d = addDays(d, 1)) if (isSession(d) && sessionBounds(d).open > ms) return { date: d, open: sessionBounds(d).open };
     throw new Error('price world: no session within 10 days');
   }
@@ -219,6 +245,11 @@ export class PriceWorld {
     const q = url.searchParams;
     const has = (s: string) => this.hasPrice(s, now) && !this.leftOut(s, now);
     const symbolsOf = () => (q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean).filter(has);
+    const feed = q.get('feed') ?? 'iex';
+    if (this.hours === 'extended' && feed !== 'iex' && fault?.kind !== 'no_trade') {
+      const added = this.added.reply(p, q, now, feed, has, parseTime);
+      if (added) return added;
+    }
     const t0 = this.lastSessionMinute(now);
     const trade = (s: string) => ({ t: new Date(t0).toISOString(), p: this.tape(s, t0), s: 100, x: 'V' });
     const quote = (s: string) => {

@@ -8,7 +8,7 @@
  */
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
-import { etDate, instant } from './price_world.ts';
+import { instant } from './price_world.ts';
 
 export const RULES: Record<string, string> = {
   W1: 'Every matchup is scored exactly once.',
@@ -285,8 +285,8 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
  *   held entering the week (net of everything before the open): gain = qty x (close - open price),
  *     or qty x (sale price - open price) if sold during the week;
  *   bought during the week: gain = qty x (close - the purchase price), or (sale - purchase) if sold.
- * `open` is the first session's opening minute, `close` the last session's closing minute (the
- * regular hours' edges, as scoring reads them under `regular`).
+ * Under today's hours `open` is the first session's opening minute and `close` the last session's closing
+ * minute; on the 23-hour day they are the week's first and last trade (price_world.ts).
  */
 export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: number, weekEnd: number): number {
   return weekLots(w.prices, ev, uid, weekStart, weekEnd).reduce((sum, l) => sum + l.qty * (l.out - l.cost), 0);
@@ -295,7 +295,6 @@ export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: 
 /** Shares one manager held in a week: what they went in at, and what they came out at (a sale, or the close). */
 export interface Lot { symbol: string; qty: number; cost: number; out: number; sold: boolean; /** Which of the week's buys these are; none for shares held at the open. */ buy?: number }
 export function weekLots(prices: World['prices'], ev: Event[], uid: string, weekStart: number, weekEnd: number): Lot[] {
-  const startDate = etDate(weekStart), endDate = etDate(weekEnd - 60_000);
   const lots: Array<{ symbol: string; qty: number; cost: number; sold?: number; buy?: number }> = [];
   let buys = 0;
   const held = new Map<string, number>();
@@ -303,7 +302,7 @@ export function weekLots(prices: World['prices'], ev: Event[], uid: string, week
     if (e.user !== uid || e.t >= weekStart) continue;
     held.set(e.symbol, (held.get(e.symbol) ?? 0) + (e.kind === 'sell' ? -e.qty : e.qty));
   }
-  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: prices.dailyOpen(symbol, startDate) });
+  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: prices.weekStartPrice(symbol, weekStart) });
   for (const e of ev) {
     if (e.user !== uid || e.t < weekStart || e.t > weekEnd) continue;
     if (e.kind === 'sell') {
@@ -325,7 +324,7 @@ export function weekLots(prices: World['prices'], ev: Event[], uid: string, week
       lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price, buy: buys++ });
     }
   }
-  return lots.map((l) => ({ ...l, out: l.sold ?? prices.dailyClose(l.symbol, endDate), sold: l.sold !== undefined }));
+  return lots.map((l) => ({ ...l, out: l.sold ?? prices.weekEndPrice(l.symbol, weekStart, weekEnd), sold: l.sold !== undefined }));
 }
 
 export async function checkWeekGains(w: World, r: Rubric, leagueId: string, weekNumber: number) {

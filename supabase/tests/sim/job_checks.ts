@@ -6,13 +6,14 @@
  * What was left undone is worked out from the DATA after the run (the games, the week's price rows, the claims, the
  * deletion ledger), never from the job's own message or its list of refusals: those are what the rule is about.
  * Work that is only waiting is not undone: a week that has not closed, a stock with no trade yet inside its deadline
- * (first open + 10 minutes, schedules other than `regular`), a claim inside the 10 minutes trading is held for.
+ * (the 23-hour day: until the first regular open + 10 minutes, read 20 minutes later), a claim inside the 10 minutes trading is held for.
  *
  * The status is read from the job's row for the day. A run that writes nothing is held to the row that stands, because
  * a run that leaves work undone always writes one (../../functions/_shared/job-status.ts).
  */
 import { events, keepsStatus, type Rubric } from './rubric_checks.ts';
 import { etDate, instant, isSession, sessionBounds } from './price_world.ts';
+import { type AddedHours, EDGE_READ } from './added_hours.ts';
 import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
 import type { Outcome } from './scenario_faults.ts';
@@ -31,27 +32,34 @@ export interface JobLeague {
   /** Pending claims: the session date each is due on. */ claims: Array<{ user: string; symbol: string; due: string }>;
 }
 
-/** The sessions a game's week holds: its first open and its last close. */
-export function weekSessions(g: { start: number; end: number }): { open: number; close: number } | null {
+/**
+ * The sessions a game's week holds: its first open and its last close, and from when every opening and closing price
+ * should be there. On the 23-hour day (`added`) the week's edges are read 20 minutes after they happen, and a stock
+ * may wait for its first trade until ten minutes past the first regular open.
+ */
+export function weekSessions(g: { start: number; end: number }, added?: AddedHours): { open: number; close: number; startDue: number; endDue: number } | null {
   const days: string[] = [];
+  const bounds = (d: string) => { const w = added?.window(d); return w ? { open: w[0], close: w[1] } : sessionBounds(d); };
   for (let t = g.start; t <= g.end + DAY; t += DAY / 2) {
     const d = etDate(t);
     if (days.at(-1) === d || !isSession(d)) continue;
-    const b = sessionBounds(d);
+    const b = bounds(d);
     if (b.open >= g.start && b.close <= g.end) days.push(d);
   }
-  return days.length ? { open: sessionBounds(days[0]).open, close: sessionBounds(days.at(-1)!).close } : null;
+  if (!days.length) return null;
+  const { open } = bounds(days[0]), { close } = bounds(days.at(-1)!);
+  return { open, close, startDue: added ? added.startDeadline(open) + EDGE_READ : open, endDue: added ? close + EDGE_READ : close };
 }
 
 const ready = (g: JobGame) => g.t1 !== null && (g.t2 !== null || !g.playoff);
 const last4 = (u: string) => u.slice(-4);
 
 /** What a scoring run at `now` had to do and did not: games of closed weeks, and season steps that were due. */
-export function undoneScoring(l: JobLeague, now: number): string[] {
+export function undoneScoring(l: JobLeague, now: number, added?: AddedHours): string[] {
   const out: string[] = [];
   if (!l.games.length) return out;
   for (const g of l.games) {
-    const s = weekSessions(g);
+    const s = weekSessions(g, added);
     if (ready(g) && !g.scored && g.end < now && s && s.close <= now) out.push(`week ${g.week}: ${last4(g.t1!)} against ${g.t2 ? last4(g.t2) : 'nobody'} is not scored`);
   }
   const all = (xs: JobGame[]) => xs.length > 0 && xs.every((g) => g.scored);
@@ -85,20 +93,22 @@ const holding = (l: JobLeague, user: string, before: number) => {
 const open = (l: JobLeague) => l.games.filter((g) => !g.scored).flatMap((g) => [g.t1, g.t2].filter((u): u is string => u !== null).map((user) => ({ g, user })));
 
 /** What a week-start run at `now` had to do and did not: an opening price for every stock held into a week that has begun. */
-export function undoneWeekStart(l: JobLeague, now: number, waits = false): string[] {
+export function undoneWeekStart(l: JobLeague, now: number, added?: AddedHours): string[] {
   return open(l).flatMap(({ g, user }) => {
-    const s = weekSessions(g);
-    if (!s || now < s.open + (waits ? DEADLINE : 0)) return [];
+    const s = weekSessions(g, added);
+    if (!s || now < s.open) return [];
     const have = new Set(l.rows.filter((r) => r.user === user && r.week === g.week && !r.mid && (r.start ?? 0) > 0).map((r) => r.symbol));
-    return holding(l, user, g.start).filter((x) => !have.has(x)).map((x) => `week ${g.week}: ${last4(user)}'s ${x} has no week-start price`);
+    // a stock that has traded since the open is not waiting, once that trade can be read
+    const due = (x: string) => now >= s.startDue || (added?.firstTrade(x, s.open, now - EDGE_READ) ?? null) !== null;
+    return holding(l, user, g.start).filter((x) => !have.has(x) && due(x)).map((x) => `week ${g.week}: ${last4(user)}'s ${x} has no week-start price`);
   });
 }
 
 /** What a week-end run at `now` had to do and did not: a closing price for every stock held at the close of a week. */
-export function undoneWeekEnd(l: JobLeague, now: number): string[] {
+export function undoneWeekEnd(l: JobLeague, now: number, added?: AddedHours): string[] {
   return open(l).flatMap(({ g, user }) => {
-    const s = weekSessions(g);
-    if (!s || now < s.close) return [];
+    const s = weekSessions(g, added);
+    if (!s || now < s.endDue) return [];
     const have = new Set(l.rows.filter((r) => r.user === user && r.week === g.week && (r.close ?? 0) > 0).map((r) => r.symbol));
     return holding(l, user, g.end + 1).filter((x) => !have.has(x)).map((x) => `week ${g.week}: ${last4(user)}'s ${x} has no closing price`);
   });
@@ -111,7 +121,7 @@ export function undoneClaims(l: JobLeague, now: number): string[] {
   return l.claims.filter((c) => c.due <= d).map((c) => `${last4(c.user)}'s claim for ${c.symbol}, due ${c.due}, is still waiting`);
 }
 
-export const JUDGED: Record<string, (l: JobLeague, now: number, waits: boolean) => string[]> = {
+export const JUDGED: Record<string, (l: JobLeague, now: number, added?: AddedHours) => string[]> = {
   'process-week-results': undoneScoring, 'snapshot-week-start': undoneWeekStart, 'snapshot-week-end': undoneWeekEnd, 'claims-run': undoneClaims,
 };
 
@@ -178,6 +188,8 @@ export class JobTape {
   private undone = new Map<string, { fn: string; league?: string; item: string; since: number; fired: number; told: boolean }>();
   private booked = new Map<string, Booked>();
   constructor(private w: World, private r: Rubric) {}
+  /** The market outside the regular session, while its hours are in force. */
+  private get added() { return this.w.prices.hours === 'extended' ? this.w.prices.added : undefined; }
 
   /** After a job's run: whatever it left undone, its row for the day must not say `success`. */
   async after(run: JobRun) {
@@ -190,8 +202,7 @@ export class JobTape {
     const left: Array<{ league?: string; items: string[] }> = [];
     if (fn === DELETIONS) left.push({ items: await undoneDeletions(w, run.at) });
     else {
-      const waits = (await w.sqlOwner.query<{ s: string }>('select schedule s from trading_schedule_in_force')).rows[0]?.s !== 'regular';
-      for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, waits) });
+      for (const l of await readJobLeagues(w)) left.push({ league: l.id, items: JUDGED[fn](l, run.at, this.added) });
     }
     for (const { league, items } of left) {
       r.examined('J2');
@@ -232,7 +243,7 @@ export class JobTape {
     if (!still.size || w.faultOn(at)) return;
     const leagues = AFTER[fn] ? await readJobLeagues(w) : [];
     for (const u of this.undone.values()) {
-      if (u.fn !== fn || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, false).length))) continue;
+      if (u.fn !== fn || (AFTER[fn] ?? []).some((f) => leagues.some((l) => l.id === u.league && JUDGED[f](l, at, this.added).length))) continue;
       if (++u.fired < 2 || u.told) continue;
       u.told = true;
       this.stuck(u, at, `${u.fired} runs of the job since nothing stood in its way`);
@@ -252,7 +263,7 @@ export class JobTape {
     for (const u of this.undone.values()) {
       if (u.told || this.w.faultOn(now)) continue;
       const l = leagues.find((x) => x.id === u.league);
-      if (l && !JUDGED[u.fn](l, now, false).includes(u.item)) { this.r.examined('J3'); continue; }
+      if (l && !JUDGED[u.fn](l, now, this.added).includes(u.item)) { this.r.examined('J3'); continue; }
       this.stuck(u, now, 'and the season is over');
     }
     this.undone.clear();

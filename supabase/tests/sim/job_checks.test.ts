@@ -3,6 +3,7 @@ import { type JobGame, type JobLeague, JobTape, notJudged, undoneClaims, undoneS
 import { keepsStatus, Rubric } from './rubric_checks.ts';
 import type { JobRun } from './scheduler.ts';
 import type { World } from './world.ts';
+import { AddedHours } from './added_hours.ts';
 
 const at = (s: string) => Date.parse(s);
 // week 1 is Monday 4 January 2027 to Sunday, week 2 the next; today's hours, so 14:30Z to 21:00Z
@@ -37,11 +38,21 @@ Deno.test('J2 scoring: every season step that was due and not taken', () => {
   assertEquals(undoneScoring(league({ week: 4, games: [...done, semi, played] }), FRIDAY), ['the final is scored and the season is not completed']);
   assertEquals(undoneScoring(league({ week: 4, status: 'completed', games: [...done, semi, played] }), FRIDAY), []);
 });
-Deno.test('J2 week-start: one manager of two without an opening price, and a wait inside the deadline', () => {
+Deno.test('J2 on the 23-hour day: a stock may wait for its first trade, and only that long; the close is due 20 minutes after it', () => {
+  const g = game(1, { start: at('2027-01-04T02:00:00Z'), end: at('2027-01-09T01:00:00Z') }); // Sunday 9 PM to Friday 8 PM ET
+  const l = league({ games: [g], trades: bought, rows: [row('user-aaaa', 'AAA')] });
+  const world = (first: number | null) => Object.assign(new AddedHours(1, () => 50, () => true, () => 50), { firstTrade: (_s: string, from: number, to: number) => (first !== null && first >= from && first <= to ? { t: first, p: 50 } : null) });
+  const four = at('2027-01-04T09:00:00Z');
+  assertEquals(undoneWeekStart(l, at('2027-01-04T14:35:00Z'), world(null)), []);
+  assertEquals(undoneWeekStart(l, at('2027-01-04T15:05:00Z'), world(null)).length, 1); // 9:40 AM and 20 minutes to read it
+  assertEquals(undoneWeekStart(l, four + 25 * 60_000, world(four)).length, 1); // it traded at 4 AM, and that can be read
+  assertEquals(undoneWeekStart(l, four + 10 * 60_000, world(four)), []);
+  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:05:00Z'), world(null)), []);
+  assertEquals(undoneWeekEnd(l, at('2027-01-09T01:25:00Z'), world(null)).length, 2);
+});
+Deno.test('J2 week-start: one manager of two without an opening price', () => {
   const l = league({ trades: bought, rows: [row('user-aaaa', 'AAA')] });
   assertEquals(undoneWeekStart(l, MONDAY), ["week 1: bbbb's BBB has no week-start price"]);
-  assertEquals(undoneWeekStart(l, MONDAY, true), []); // 5 minutes after the open, on hours that let a stock wait 10
-  assertEquals(undoneWeekStart(l, MONDAY + 10 * 60_000, true).length, 1);
   assertEquals(undoneWeekStart(l, at('2027-01-04T14:00:00Z')), []); // before the open
   assertEquals(undoneWeekStart({ ...l, games: [game(1, { scored: true })] }, MONDAY), []);
 });
@@ -70,7 +81,7 @@ Deno.test('J2: undone work under success fails, and so does a booked retry that 
   const g = { week: '1', playoff: 'false', round: null, t1: 'user-aaaa', t2: 'user-bbbb', g1: null, winner: null, a: '2027-01-04T00:00:00Z', b: '2027-01-08T21:00:00Z' };
   const query = (sql: string) => Promise.resolve({ rows: /cron_job_status/.test(sql) ? [{ status, error_message: 'm' }] : /schedule_in_force/.test(sql) ? [{ s: 'regular' }] : /from leagues/.test(sql) ? [league1] : /from matchups/.test(sql) ? [g] : [] });
   const play = async (...times: string[]) => {
-    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => true } as unknown as World, r);
+    const r = new Rubric(), tape = new JobTape({ sqlOwner: { query }, faultOn: () => true, prices: { hours: 'regular' } } as unknown as World, r);
     for (const t of times.slice(0, -1)) await tape.after({ at: at(t), job: 'score', kind: 'handler', fn: 'process-week-results' });
     await tape.finish(at(times.at(-1)!));
     return [r.violations.map((v) => v.rule).join(), r.notes.length];

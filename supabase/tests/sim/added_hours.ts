@@ -1,0 +1,276 @@
+/**
+ * THE ADDED HOURS (not a test): what the market and the price supplier look like while the `extended` schedule is in
+ * force (docs/plans/2026-12-05-prices-in-the-added-hours-spec.md, sections 2, 4 and 7).
+ *
+ * One history of trades, thinner outside the regular session, and one of overnight quotes. Everything is a pure
+ * function of (seed, stock, time). The supplier's replies are made from it, and so is the simulator's own answer to
+ * "what is this stock's price now, and may it be traded?" and "what are the week's first and last price?". None of it
+ * reads the app's code.
+ *
+ * THE WINDOW. Trading day D runs from 9:00 PM ET the evening before to 8:00 PM ET on D, Monday to Friday. So the week
+ * opens on Sunday at 9 PM, closes on Friday at 8 PM, and pauses from 8 to 9 PM in between.
+ *
+ * WHAT EACH FEED SHOWS, as measured on the free plan (spec section 2), and what is only assumed:
+ *   iex        trades and quotes of the regular session only; frozen from 4:00 PM until 9:30 AM (measured, but for
+ *              8:00 to 9:30 AM, which nobody has measured).
+ *   overnight  quotes from 8:00 PM to 4:00 AM ET. A busy stock's is seconds old and a fraction of a percent wide; a
+ *              rarely traded one's is half an hour old or more and 30% wide. At 4:00 AM one last, wide quote, which
+ *              then stays there all day (measured). Its trades are 15 minutes late. The stocks in between are invented:
+ *              now and then their quote is minutes old, or for a handful of shares.
+ *   sip        history only, every trade of every hour once it is 15 minutes old; a request that reaches into the
+ *              last 15 minutes answers 403 (measured). THAT IT HOLDS THE NIGHT, 9 PM TO 4 AM, IS ASSUMED (spec
+ *              section 9, item 4), as is the size of an overnight quote.
+ * So a stock has a live price from 9 PM to 4 AM if it is busy, from 9:30 AM to 4 PM as today, and never in between.
+ */
+import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+
+const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
+const JSON_H = { 'content-type': 'application/json' };
+
+export function hash(...parts: (string | number)[]): number {
+  let h = 2166136261;
+  for (const ch of parts.join('|')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0; h ^= h >>> 16;
+  return h >>> 0;
+}
+
+export type Hours = 'regular' | 'extended';
+/** How much a stock trades outside the regular session. `day`: its exchange has no overnight session at all. */
+export type Kind = 'busy' | 'middle' | 'rare' | 'day';
+export interface Trade { t: number; p: number }
+/** What a stock's price is at a moment: `live` may be traded on, a price that is not live is its last real trade. */
+export interface PriceNow { price: number; live: boolean; at: number }
+
+const PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' });
+const REG_OPEN = 9 * 60 + 30, REG_CLOSE = 16 * 60, NIGHT_ENDS = 4 * 60, NIGHT_QUOTES = 20 * 60;
+/** The rule of spec section 4, as the simulator's own numbers: a change to the app's must be a change here too. */
+const QUOTE_AGE = 60_000, QUOTE_SPREAD = 0.01, QUOTE_SIZE = 100;
+/** A trade outside the regular session is readable this long after it was made. */
+export const LATE = 15 * MIN;
+/** The week's edges are read this long after their moment (spec section 7). */
+export const EDGE_READ = 20 * MIN;
+
+const shift = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const weekday = (date: string) => { const d = new Date(`${date}T12:00:00Z`).getUTCDay(); return d >= 1 && d <= 5; };
+
+export class AddedHours {
+  private windows = new Map<string, [number, number] | null>();
+  private parts = new Map<number, { date: string; minute: number }>();
+  private lasts = new Map<string, Trade | null>();
+  constructor(
+    private seed: number,
+    /** The price of a stock in a minute, whatever the hour. */ private tape: (sym: string, minuteMs: number) => number,
+    /** Does the stock trade at all then? (an injected spell without a price) */ private hasPrice: (sym: string, ms: number) => boolean,
+    /** The regular session's last price before a day. */ private closeBefore: (sym: string, date: string) => number,
+  ) {}
+
+  kind(sym: string): Kind {
+    const k = hash(this.seed, sym, 'kind') % 20;
+    return k < 9 ? 'busy' : k < 14 ? 'middle' : k < 18 ? 'rare' : 'day';
+  }
+
+  // ── the window ────────────────────────────────────────────────────────────────────────────
+  private et(ms: number) {
+    const key = Math.floor(ms / MIN);
+    let v = this.parts.get(key);
+    if (!v) {
+      const o: Record<string, string> = {};
+      for (const p of PARTS.formatToParts(new Date(ms))) o[p.type] = p.value;
+      v = { date: `${o.year}-${o.month}-${o.day}`, minute: Number(o.hour) * 60 + Number(o.minute) };
+      if (this.parts.size > 200_000) this.parts.clear();
+      this.parts.set(key, v);
+    }
+    return v;
+  }
+  /** Trading day D's window, or null when D is no trading day. */
+  window(day: string): [number, number] | null {
+    let w = this.windows.get(day);
+    if (w === undefined) {
+      w = weekday(day) ? [etWallClockToUtc(shift(day, -1), '21:00').getTime(), etWallClockToUtc(day, '20:00').getTime()] : null;
+      this.windows.set(day, w);
+    }
+    return w;
+  }
+  /** The trading day whose window is open at `ms`, or null. */
+  sessionAt(ms: number): { date: string; open: number; close: number } | null {
+    const d = this.et(ms).date;
+    for (const day of [d, shift(d, 1)]) {
+      const w = this.window(day);
+      if (w && ms >= w[0] && ms < w[1]) return { date: day, open: w[0], close: w[1] };
+    }
+    return null;
+  }
+  /** The first window that opens after `ms`. */
+  nextSession(ms: number): { date: string; open: number } {
+    for (let i = 0, d = this.et(ms).date; i < 10; i++, d = shift(d, 1)) { const w = this.window(d); if (w && w[0] > ms) return { date: d, open: w[0] }; }
+    throw new Error('added hours: no window within 10 days');
+  }
+  /** Inside the regular session, 9:30 AM to 4:00 PM ET. */
+  regular(ms: number): boolean { const e = this.et(ms); return weekday(e.date) && e.minute >= REG_OPEN && e.minute < REG_CLOSE; }
+  /** Is the overnight feed quoting? 8 PM to 4 AM, on the evenings before a trading day. */
+  private night(ms: number): boolean { const e = this.et(ms); return e.minute >= NIGHT_QUOTES ? weekday(shift(e.date, 1)) : e.minute < NIGHT_ENDS && weekday(e.date); }
+
+  // ── trades ────────────────────────────────────────────────────────────────────────────────
+  /** The trades of a minute, in time order: one a minute in the regular session, as today, and a few or none outside it. */
+  trades(sym: string, minuteMs: number): Trade[] {
+    if (!this.hasPrice(sym, minuteMs)) return [];
+    if (this.regular(minuteMs)) return [{ t: minuteMs, p: this.tape(sym, minuteMs) }];
+    if (!this.sessionAt(minuteMs)) return [];
+    const kind = this.kind(sym), night = this.night(minuteMs);
+    if (night && kind === 'day') return [];
+    // spells of three hours without a single trade
+    const quiet = { busy: 5, middle: 25, rare: 60, day: 25 }[kind];
+    if (hash(this.seed, sym, 'quiet', Math.floor(minuteMs / (3 * HOUR))) % 100 < quiet) return [];
+    const per1000 = night ? { busy: 250, middle: 60, rare: 8, day: 0 }[kind] : { busy: 600, middle: 200, rare: 30, day: 200 }[kind];
+    if (hash(this.seed, sym, 'trades', minuteMs / MIN) % 1000 >= per1000) return [];
+    const base = this.tape(sym, minuteMs), n = 1 + (hash(this.seed, sym, 'n', minuteMs / MIN) % 3);
+    const at = Array.from({ length: n }, (_, i) => hash(this.seed, sym, 'at', minuteMs / MIN, i) % MIN).sort((a, b) => a - b);
+    return at.map((o, i) => ({ t: minuteMs + o, p: Math.max(1, Math.round(base * (1 + ((hash(this.seed, sym, 'by', minuteMs / MIN, i) % 21) - 10) / 10_000) * 100) / 100) }));
+  }
+  private bar(sym: string, minuteMs: number) {
+    const ps = this.trades(sym, minuteMs).map((x) => x.p);
+    return ps.length ? { t: new Date(minuteMs).toISOString(), o: ps[0], h: Math.max(...ps), l: Math.min(...ps), c: ps[ps.length - 1], v: 100 * ps.length } : null;
+  }
+  /** The last trade at or before `ms`, up to nine days back. `only`: of the minutes that pass it. */
+  private lastTrade(sym: string, ms: number, only: 'any' | 'night' = 'any'): Trade | null {
+    const key = `${sym}|${ms}|${only}`;
+    let out = this.lasts.get(key);
+    if (out !== undefined) return out;
+    out = null;
+    for (let m = Math.floor(ms / MIN) * MIN, i = 0; i < 9 * 1440; i++, m -= MIN) {
+      if (only === 'night' && !this.night(m)) continue;
+      const t = this.trades(sym, m).filter((x) => x.t <= ms).pop();
+      if (t) { out = t; break; }
+    }
+    if (this.lasts.size > 20_000) this.lasts.clear();
+    this.lasts.set(key, out);
+    return out;
+  }
+  /** The first trade in [from, to], or null. */
+  firstTrade(sym: string, from: number, to: number): Trade | null {
+    for (let m = Math.floor(from / MIN) * MIN; m <= to; m += MIN) { const t = this.trades(sym, m).find((x) => x.t >= from && x.t <= to); if (t) return t; }
+    return null;
+  }
+
+  // ── overnight quotes ──────────────────────────────────────────────────────────────────────
+  /** The overnight feed's latest quote at `ms`, or null when it never had one. The two sides sit a whole number of cents either side of the price. */
+  private quote(sym: string, ms: number): { t: number; bp: number; ap: number; size: number } | null {
+    const kind = this.kind(sym);
+    if (kind === 'day' || !this.hasPrice(sym, ms)) return null;
+    let t: number, wide: number, size: number;
+    if (this.night(ms)) {
+      const tick = Math.floor(ms / 20_000), minute = Math.floor(ms / MIN);
+      const roll = hash(this.seed, sym, 'quote', minute) % 1000;
+      // a middling stock has a fresh, narrow quote about half of the time
+      const fresh = kind === 'busy' || (kind === 'middle' && hash(this.seed, sym, 'awake', Math.floor(ms / HOUR)) % 2 === 0);
+      // and now and then one that fails a single test: a middling stock's minutes old or for a handful of shares, a rare one's 30% wide
+      const handful = kind === 'middle' && roll % 4 === 0, minutesOld = kind === 'middle' && roll % 4 === 1, justWide = kind === 'rare' && roll % 4 === 0;
+      t = fresh && minutesOld ? ms - (90 + (roll % 200)) * 1000 : fresh || justWide ? tick * 20_000 - (roll % 17) * 1000 : ms - (31 + (roll % 200)) * MIN;
+      wide = fresh ? (kind === 'busy' ? 0.0001 + (roll / 1000) * 0.003 : 0.002 + (roll / 1000) * 0.006) : 0.30 + (roll % 70) / 1000;
+      size = fresh && !handful ? 100 * (1 + (roll % 9)) : justWide ? 200 : 10;
+    } else {
+      // stopped at 4:00 AM on one last wide quote
+      let d = this.et(ms).date;
+      while (!weekday(d) || etWallClockToUtc(d, '04:00').getTime() > ms) d = shift(d, -1);
+      t = etWallClockToUtc(d, '04:00').getTime(); wide = 0.11; size = 100;
+    }
+    const mid = this.tape(sym, Math.floor(t / MIN) * MIN), half = Math.max(1, Math.round(mid * wide * 50));
+    return { t, bp: (Math.round(mid * 100) - half) / 100, ap: (Math.round(mid * 100) + half) / 100, size };
+  }
+
+  // ── the simulator's own answers ───────────────────────────────────────────────────────────
+  /**
+   * The stock's price at `ms` by the rule of spec section 4: the regular session's own price inside it; outside it the
+   * middle of a quote that is fresh, narrow and deep enough; else its last real trade that can be read by then, which
+   * is not a live price. Null: it has none.
+   */
+  now(sym: string, ms: number): PriceNow | null {
+    if (!this.hasPrice(sym, ms)) return null;
+    const live = this.live(sym, ms);
+    if (live) return live;
+    const seen = [this.lastTrade(sym, ms - LATE - MIN), this.lastTrade(sym, ms - LATE, 'night'), this.lastRegular(sym, ms)].filter((t): t is Trade => t !== null);
+    if (!seen.length) return null;
+    const last = seen.reduce((a, b) => (b.t > a.t ? b : a));
+    return { price: last.p, live: false, at: last.t };
+  }
+  /** The stock's live price at `ms`, or null: nobody may trade on it then. */
+  live(sym: string, ms: number): PriceNow | null {
+    if (!this.hasPrice(sym, ms)) return null;
+    if (this.regular(ms)) { const m = Math.floor(ms / MIN) * MIN; return { price: this.tape(sym, m), live: true, at: m }; }
+    const q = this.quote(sym, ms);
+    if (q && ms - q.t <= QUOTE_AGE && q.size >= QUOTE_SIZE) {
+      const mid = (q.bp + q.ap) / 2;
+      if ((q.ap - q.bp) / mid <= QUOTE_SPREAD) return { price: Math.round(mid * 100) / 100, live: true, at: q.t };
+    }
+    return null;
+  }
+  private lastRegular(sym: string, ms: number): Trade | null {
+    let d = this.et(ms).date;
+    for (let i = 0; i < 10; i++, d = shift(d, -1)) {
+      if (!weekday(d) || etWallClockToUtc(d, '09:30').getTime() > ms) continue;
+      const m = Math.min(Math.floor(ms / MIN) * MIN, etWallClockToUtc(d, '15:59').getTime());
+      return { t: m, p: this.tape(sym, m) };
+    }
+    return null;
+  }
+  /** The regular open of the week's first trading day, plus ten minutes: how long a stock may wait for its first trade. */
+  startDeadline(weekOpen: number): number {
+    let d = this.et(weekOpen + 3 * HOUR).date;
+    while (!weekday(d)) d = shift(d, 1);
+    return Math.max(weekOpen, etWallClockToUtc(d, '09:30').getTime()) + 10 * MIN;
+  }
+  /** The week's first price: the first trade from the window's opening, waiting no later than the deadline; else the last regular close before it. */
+  weekStart(sym: string, weekOpen: number): number {
+    const t = this.firstTrade(sym, weekOpen, this.startDeadline(weekOpen) + MIN - 1); // the bar of the deadline's own minute counts
+    return t ? t.p : this.closeBefore(sym, this.et(weekOpen + 3 * HOUR).date);
+  }
+  /** The week's last price: its last trade before the window closes. NaN when it had none all week. */
+  weekEnd(sym: string, weekOpen: number, weekClose: number): number {
+    for (let m = Math.floor((weekClose - 1) / MIN) * MIN; m >= weekOpen; m -= MIN) { const t = this.trades(sym, m).pop(); if (t) return t.p; }
+    return NaN;
+  }
+
+  // ── the supplier ──────────────────────────────────────────────────────────────────────────
+  /** The reply of a feed other than `iex` to a latest or minute-history request; null for anything else (the price world answers it). */
+  reply(path: string, q: URLSearchParams, now: number, feed: string, has: (s: string) => boolean, time: (v: string | null, dflt: number, edge: 'start' | 'end') => number): Response | null {
+    const send = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: JSON_H });
+    const m = /^\/stocks\/([^/]+)\/(trades|quotes)\/latest$/.exec(path);
+    if (m) {
+      const s = decodeURIComponent(m[1]).toUpperCase(), none = () => send({ message: `no ${m[2].slice(0, -1)} found for ${s}` }, 404);
+      // the paid feeds: refused on the free plan, on every measuring run
+      if (feed === 'sip' || feed === 'boats') return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
+      if (feed !== 'overnight' || !has(s)) return none();
+      if (m[2] === 'trades') {
+        const t = this.lastTrade(s, now - LATE, 'night');
+        return t ? send({ symbol: s, trade: { t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' } }) : none();
+      }
+      const x = this.quote(s, now);
+      return x ? send({ symbol: s, quote: { t: new Date(x.t).toISOString(), bp: x.bp, ap: x.ap, bs: x.size, as: x.size } }) : none();
+    }
+    const h = /^\/stocks\/(?:([^/]+)\/)?(bars|trades)$/.exec(path);
+    if (!h || (h[2] === 'bars' && (q.get('timeframe') ?? '1Day') !== '1Min')) return null;
+    if (feed === 'delayed_sip') return send({ message: 'invalid feed: delayed_sip' }, 400);
+    const from = time(q.get('start'), now - 5 * DAY, 'start');
+    let to = time(q.get('end'), now, 'end');
+    if (q.get('end') && to > now - LATE) return send({ message: 'subscription does not permit querying recent SIP data' }, 403);
+    to = Math.min(to, now - LATE);
+    const desc = q.get('sort') === 'desc', limit = Number(q.get('limit') ?? 10_000);
+    const rows = (s: string) => {
+      const out: unknown[] = [];
+      if (!has(s)) return out;
+      const add = (at: number) => {
+        if (h[2] === 'bars') { const b = at >= from && at <= to ? this.bar(s, at) : null; if (b) out.push(b); return; }
+        const ts = this.trades(s, at).filter((t) => t.t >= from && t.t <= to).map((t) => ({ t: new Date(t.t).toISOString(), p: t.p, s: 100, x: 'V' }));
+        out.push(...(desc ? ts.reverse() : ts));
+      };
+      const first = Math.floor(from / MIN) * MIN, last = Math.floor(to / MIN) * MIN;
+      if (desc) for (let at = last; at >= first && out.length < limit; at -= MIN) add(at);
+      else for (let at = first; at <= last && out.length < limit; at += MIN) add(at);
+      return out.slice(0, limit);
+    };
+    if (h[1]) { const s = decodeURIComponent(h[1]).toUpperCase(); return send({ symbol: s, [h[2]]: rows(s), next_page_token: null }); }
+    // many stocks: sorted by name, and a stock with nothing in the range is left out
+    const all = [...new Set((q.get('symbols') ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))].sort().map((s) => [s, rows(s)] as const);
+    return send({ [h[2]]: Object.fromEntries(all.filter(([, r]) => r.length)), next_page_token: null });
+  }
+}

@@ -16,8 +16,8 @@ const start = (wk: number) => MON + (wk - 1) * WEEK, end = (wk: number) => start
 // a, b, c and d each hold ten shares of their own stock, bought at $10 and worth $10 at every open; the close is set by week
 const CLOSE: Record<string, number[]> = { A: [11, 12, 10, 10], B: [10, 10, 12, 13], C: [12, 11, 9, 10], D: [9, 10, 9, 10] };
 const prices = {
-  dailyOpen: () => 10,
-  dailyClose: (s: string, date: string) => CLOSE[s]?.[Math.floor((Date.parse(`${date}T20:00:00Z`) - MON) / WEEK)] ?? 10,
+  weekStartPrice: () => 10,
+  weekEndPrice: (s: string, _from: number, to: number) => CLOSE[s]?.[Math.floor((to - 60_000 - MON) / WEEK)] ?? 10,
 } as unknown as World['prices'];
 const seat = (u: string, i: number) => ({ user: u, joined: i, left: false });
 const pick = (user: string): Event => ({ t: DRAFT, user, symbol: user.toUpperCase(), kind: 'pick', qty: 10, price: 10, tie: 1 });
@@ -97,7 +97,7 @@ Deno.test('W6: a manager who sold everything has $0.00: it beats a loss and lose
     b.events.push({ t: start(4) - DAY, user: u, symbol: u.toUpperCase(), kind: 'sell', qty: 10, price: 10, tie: 0 });
     edit(b, '4a', more);
     // a's stock closes the final's week a dollar down
-    checkScores(r, b, { ...prices, dailyClose: (s: string, d: string) => (s === 'A' && d === '2027-01-29' ? 9 : prices.dailyClose(s, d)) } as World['prices']);
+    checkScores(r, b, { ...prices, weekEndPrice: (s: string, from: number, to: number) => (s === 'A' && to === end(4) ? 9 : prices.weekEndPrice(s, from, to)) } as World['prices']);
     return r.violations.map((v) => `${v.rule}: ${v.expected} | ${v.found}`);
   };
   assertEquals(cash('a'), []); // $0.00 against b's +$30.00

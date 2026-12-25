@@ -19,6 +19,7 @@ import { playDrafts } from './scenario_draft.ts';
 import { FAULT_JOBS, outcome, playFaults } from './scenario_faults.ts';
 import { playAccess } from './scenario_access.ts';
 import { Doors } from './access_checks.ts';
+import type { Hours } from './added_hours.ts';
 import { checkDraft, type DraftBook, readDraft } from './draft_checks.ts';
 import { checkScores, type Met, ScoreTape } from './score_checks.ts';
 import { checkTrading, readLedger, tradeCalls } from './trading_checks.ts';
@@ -41,21 +42,22 @@ async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Playe
   if (scenario === 'faults') return await playFaults(w, true);
   if (scenario === 'access') return await playAccess(w, new Doors(w, rubric));
   const f = await playOneLeague(w);
-  return { leagueId: f.leagueId, weeks: [f.week], steps: f.steps, surprises: [], actions: new Map() };
+  return { leagueId: f.leagueId, weeks: [f.week], steps: f.steps, surprises: f.surprises ?? [], actions: new Map(), missing: f.missing };
 }
 
 /** Play one season. With `keep`, the world stays open (the caller closes it) so checks can be re-run on tampered data. */
-export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => void | Promise<void>, scenario: Scenario = 'week'): Promise<SeasonResult> {
+export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => void | Promise<void>, scenario: Scenario = 'week', hours: Hours = 'regular'): Promise<SeasonResult> {
   if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
   // J4: the same season with nothing broken, played to its end first (two worlds cannot share the clock)
   let clean: Awaited<ReturnType<typeof outcome>>[] | undefined; // league by league, in the order they were made
   if (scenario === 'faults') {
-    const twin = await World.create({ seed, outDir: '', include: FAULT_JOBS });
+    const twin = await World.create({ seed, outDir: '', hours, include: FAULT_JOBS });
     try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
-  const w = await World.create({ seed, outDir, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
-  const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>();
+  const w = await World.create({ seed, outDir, hours, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
+  const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
+  const judgeTrades = async (league: string) => { const l = await readLedger(w, league); traded.add(league); checkTrading(rubric, l, tradeCalls(w, league), w.prices.forTrades); return l; };
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
   // every league there is, one that never started included
   const judgeDrafts = async () => {
@@ -102,8 +104,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
       for (const wk of weeks) await checkHoldings(w, rubric, L, wk, uids, gone);
       await judge(L);
       await checkOneOwner(w, rubric, L);
-      const ledger = await readLedger(w, L);
-      checkTrading(rubric, ledger, tradeCalls(w, L), w.prices);
+      const ledger = await judgeTrades(L);
       const claims = await readClaims(w, ledger, gone, clock.now());
       checkClaims(rubric, claims, claimCalls(w, L), w.prices, w.dbFaults.filter((f) => f.hits && f.match.test('/rest/v1/rpc/commit_claims_run ')));
       books.push(claims);
@@ -131,6 +132,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     if (!rubric.counts.has('D1')) await judgeDrafts().catch((x) => rubric.notes.push(`The draft rules were not judged after the season stopped: ${(x as Error).message}`));
     for (const { id } of (await w.sqlOwner.query<{ id: string }>('select id from leagues order by created_at')).rows) {
       if (!judged.has(id)) await judge(id).catch((x) => rubric.notes.push(`The scoring rules were not judged after the season stopped: ${(x as Error).message}`));
+      if (!traded.has(id)) await judgeTrades(id).catch((x) => rubric.notes.push(`The trading rules were not judged after the season stopped: ${(x as Error).message}`));
     }
   }
   // also after a season that stopped early
@@ -141,7 +143,8 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);
   const res: SeasonResult = {
-    seed, scenario: PLAYS[scenario], hours: "today's", flags: scenario === 'week' ? '' : ` --scenario ${scenario}`,
+    seed, scenario: PLAYS[scenario], hours: hours === 'extended' ? '23-hour' : "today's",
+    flags: `${scenario === 'week' ? '' : ` --scenario ${scenario}`}${hours === 'extended' ? ' --hours extended' : ''}`,
     violations: rubric.violations, counts: Object.fromEntries(rubric.counts), steps: facts?.steps ?? [], text: w.log.lines, jsonl: w.log.jsonl,
     load, notFired: [...w.scheduler.notFired], skipped: Object.fromEntries(w.scheduler.skipped), seconds: (performance.now() - t0) / 1000, notes: rubric.notes, notJudged: notJudged(w.scheduler.runs), judged: [...jobs.judged].sort(), leftUndone: jobs.seen.length, w4Gaps: rubric.w4Gaps, w4CentGaps: rubric.w4CentGaps,
     fired: countBy(w.scheduler.runs.map((r) => r.job)), actions: Object.fromEntries(facts?.actions ?? []),

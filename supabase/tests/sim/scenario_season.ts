@@ -130,6 +130,19 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     await w.scheduler.runUntil(monday + 15 * H + 30 * 60_000); // past the open: week-start snapshot, claims
     await claimsOutcome(`week ${week} Monday`);
 
+    if (w.prices.hours === 'extended') {
+      // the 23-hour day, Tuesday 2:00 AM ET: a swap in the night, of two stocks with a live price
+      await w.scheduler.runUntil(monday + D + 7 * H);
+      const live = (s: string) => w.prices.live(s, clock.now()), taken = await owned();
+      const target = SYMBOLS.filter((s) => !taken.has(s)).find(live);
+      let done = false;
+      for (const m of [pick(3), pick(4), pick(5)]) {
+        const mine = done ? undefined : (await held(m.id)).find(live);
+        if (!mine || !target) continue;
+        done = await act('swap in the night', `${m.name} swaps ${mine} for ${target} in the night`, 'ok', invoke(m.id, 'record-trade', { action: 'swap', league_id: league.id, symbol: target, sell_symbol: mine }));
+      }
+    }
+
     // Wednesday 11:00 ET: a swap, a sell; things a manager may not do
     await w.scheduler.runUntil(monday + 2 * D + 16 * H);
     const a = pick(0), b = pick(1), c = pick(2);

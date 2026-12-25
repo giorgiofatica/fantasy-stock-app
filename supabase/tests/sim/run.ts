@@ -4,11 +4,14 @@
  *   deno run --frozen --allow-all supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --kind nightly
  *       (--scenario week is the default, trading, claims, scoring, draft and access the others; several seeds run in parallel processes, --jobs N)
  *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
+ *       --hours extended  plays them on the 23-hour day (default: today's hours, `regular`);
+ *                          week, season, trading and claims only
  * Writes the report folder under local/test-reports/ (or --out DIR). Exit code 1 if any rule broke.
  */
 import './boot.ts';
 import { runSeason, type Scenario } from './run_season.ts';
 import { type SeasonResult, writeRun } from './report.ts';
+import type { Hours } from './added_hours.ts';
 
 const arg = (k: string) => { const i = Deno.args.indexOf(`--${k}`); return i >= 0 ? Deno.args[i + 1] : undefined; };
 const seeds = (arg('seeds') ?? arg('seed') ?? '1').split(',').map(Number);
@@ -20,22 +23,27 @@ const realNow = () => performance.timeOrigin + performance.now();
 const started = realNow();
 const seasons: SeasonResult[] = [];
 const scenario = (arg('scenario') ?? 'week') as Scenario;
+const hours = (arg('hours') ?? 'regular') as Hours;
+if (!['regular', 'extended'].includes(hours)) throw new Error(`run.ts: no hours are called ${hours}`);
 // what to play, in order: the main scenario's seeds, then --with's
 const plays: Array<{ seed: number; scenario: Scenario }> = seeds.map((seed) => ({ seed, scenario }));
 for (const part of withArg?.split('+') ?? []) {
   const [other, list] = part.split(':');
   for (const seed of list.split(',').map(Number)) plays.push({ seed, scenario: other as Scenario });
 }
+// the other plays still act at today's hours, so on the 23-hour day their failures would be their own
+const off = plays.find((p) => hours === 'extended' && !['week', 'season', 'trading', 'claims'].includes(p.scenario));
+if (off) throw new Error(`run.ts: ${off.scenario} is not adapted to the 23-hour day yet (week, season, trading and claims are)`);
 // a report names its files and its replays by seed, so two plays of one seed would overwrite each other
 if (new Set(plays.map((p) => p.seed)).size !== plays.length) throw new Error('run.ts: each seed may be played once per run');
 const jobs = Math.max(1, Number(arg('jobs') ?? navigator.hardwareConcurrency));
 const result = arg('result');
 if (result) { // a child process: one season, handed back as JSON
-  await Deno.writeTextFile(result, JSON.stringify(await runSeason(seeds[0], '', undefined, scenario)));
+  await Deno.writeTextFile(result, JSON.stringify(await runSeason(seeds[0], '', undefined, scenario, hours)));
   Deno.exit(0);
 }
 if (plays.length === 1 || jobs === 1) {
-  for (const p of plays) seasons.push(await runSeason(p.seed, '', undefined, p.scenario));
+  for (const p of plays) seasons.push(await runSeason(p.seed, '', undefined, p.scenario, hours));
 } else {
   // one process per seed, `jobs` at a time: each has its own clock, database and random stream
   const parts = `${root}/.parts-${Deno.pid}`;
@@ -48,7 +56,7 @@ if (plays.length === 1 || jobs === 1) {
       const file = `${parts}/${seed}.json`;
       const out = await new Deno.Command('deno', {
         args: ['run', '--frozen', '--allow-read', '--allow-env', `--allow-write=${root}`, new URL(import.meta.url).pathname,
-          '--seed', String(seed), '--scenario', p.scenario, '--out', root, '--result', file],
+          '--seed', String(seed), '--scenario', p.scenario, '--hours', hours, '--out', root, '--result', file],
         stdout: 'piped', stderr: 'inherit',
       }).output();
       if (!out.success) throw new Error(`seed ${seed}: its process ended with code ${out.code}`);
