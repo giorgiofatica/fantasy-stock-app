@@ -17,7 +17,9 @@ Deno.test({
   sanitizeResources: false,
   sanitizeOps: false,
   async fn() {
-    const h = await crestsDb();
+    // The file's F line describes the database right after 20261221000000 (20 awardable crests). 20270102000000
+    // adds Navy, on purpose, so the chain stops before it.
+    const h = await crestsDb({ untilBefore: '20270102000000' });
     const { db, q, one } = h;
     await q(`select vault.create_secret('test-salt-0123456789abcdef-not-a-real-one', 'invite_preview_ip_salt')`);
     await db.exec(`create schema if not exists supabase_migrations;

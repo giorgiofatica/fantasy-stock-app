@@ -417,7 +417,8 @@ Deno.test({
       await h.game(L, { week: 1, t1: { u: Q, g: 900 }, t2: { u: P, g: 1 } });
       await h.game(L, { week: 1, t1: { u: R, g: 3 }, t2: { u: S, g: 2 } });
       await award(L);
-      assertEquals((await crestsOf(Q)).filter((c: string) => c !== 'standard'), [], 'the ledger row alone stops every award');
+      // Both standard crests came at signup (20270102000000 added Navy), before the ledger row.
+      assertEquals((await crestsOf(Q)).filter((c: string) => c !== 'standard' && c !== 'standard_navy'), [], 'the ledger row alone stops every award');
       assert((await crestsOf(R)).includes('first_week_won'));
     });
 
