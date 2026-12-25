@@ -42,7 +42,9 @@ export interface SeasonResult {
   w4CentGaps: number[];
 }
 
-export interface RunInfo { kind: string; code: string; startedAtReal: number; seconds: number; seasons: SeasonResult[]; root: string; replayPrefix: string }
+export interface RunInfo { kind: string; code: string; startedAtReal: number; seconds: number; seasons: SeasonResult[]; root: string; replayPrefix: string;
+  /** A run put together from parts (nightly.ts): each one's name and playing time, and what is wrong with the whole. */
+  parts?: Array<{ name: string; seconds: number; seasons: number }>; problems?: string[] }
 
 const ids = (letter: string, n: number) => Array.from({ length: n }, (_, i) => `${letter}${i + 1}`);
 /** Every rule id of docs/testing/RUBRIC.md (rubric_ids.test.ts holds this list to the file). */
@@ -64,10 +66,15 @@ export function failurePage(run: RunInfo, s: SeasonResult, v: Violation): string
   ].join('\n');
 }
 
+const took = (s: number) => (s < 90 ? `${Math.max(1, Math.round(s))} second${Math.round(s) === 1 ? '' : 's'}` : `${Math.floor(Math.round(s) / 60)} min ${Math.round(s) % 60} s`);
+
 export function reportMd(run: RunInfo): string {
   const failed = run.seasons.filter((s) => s.violations.length);
   const all = run.seasons;
-  const head = failed.length
+  const problems = run.problems ?? [];
+  const head = problems.length
+    ? `FAILED: this run is not complete.${failed.length ? ` ${failed.length} of the ${all.length} seasons it has broke a rule.` : ''}`
+    : failed.length
     ? `FAILED: ${failed.length} of ${all.length} season${all.length === 1 ? '' : 's'} broke a rule.`
     : `PASSED: ${all.length} of ${all.length} season${all.length === 1 ? '' : 's'}, no rule broken.`;
   const hours = [...new Set(all.map((s) => s.hours))].join(' and ');
@@ -79,6 +86,8 @@ export function reportMd(run: RunInfo): string {
     known.length ? `${head} ${fresh ? `NEW: ${fresh} failure${fresh === 1 ? '' : 's'} not on the known list.` : 'Nothing new: every failure is on the known list.'}` : head,
     `Code: ${run.code}. Hours: ${hours}. Took ${Math.max(1, Math.round(run.seconds))} second${Math.round(run.seconds) === 1 ? '' : 's'}.`, '',
   ];
+  if (problems.length) out.push('## Why this run is not complete', '', ...problems.map((p) => `- ${p}`), '');
+  if (run.parts?.length) out.push('## Played side by side', '', row('Part', 'Seasons', 'Playing time'), row('---', '---', '---'), ...run.parts.map((p) => row(p.name, p.seasons, took(p.seconds))), '');
   if (known.length) {
     out.push('## Known, not fixed yet', '', row('Failure', 'Rule', 'Times', 'Seasons'), row('---', '---', '---', '---'));
     for (const k of KNOWN) for (const rule of [...new Set(known.filter((x) => x.v.known === k.id).map((x) => x.v.rule))].sort()) {
@@ -184,7 +193,7 @@ export function indexLine(run: RunInfo, folder: string, githubRun?: string): str
   const rules = RUBRIC_IDS.filter((id) => run.seasons.some((s) => (s.counts[id] ?? 0) > 0)).length;
   const where = githubRun !== undefined ? `on GitHub, ${run.code}, run ${githubRun}`
     : `on this Mac${name === 'Simulator: one week' ? '' : ', on request'} (${run.code})`;
-  return `- ${day} ${time} PT · ${name} · ${failed ? `FAILED (${failed} of ${n} seasons broke a rule)` : 'passed'} · ${n} season${n === 1 ? '' : 's'}, ${rules} of ${RUBRIC_IDS.length} rules · ${where} · ${folder}/report.md`;
+  return `- ${day} ${time} PT · ${name} · ${run.problems?.length ? 'FAILED (not complete)' : failed ? `FAILED (${failed} of ${n} seasons broke a rule)` : 'passed'} · ${n} season${n === 1 ? '' : 's'}, ${rules} of ${RUBRIC_IDS.length} rules · ${where} · ${folder}/report.md`;
 }
 
 export async function writeRun(run: RunInfo): Promise<string> {
@@ -210,7 +219,7 @@ export async function writeRun(run: RunInfo): Promise<string> {
     }
   }
   await Deno.writeTextFile(`${dir}/summary.json`, JSON.stringify({
-    kind: run.kind, code: run.code, seconds: run.seconds,
+    kind: run.kind, code: run.code, seconds: run.seconds, parts: run.parts, problems: run.problems,
     failed: run.seasons.filter((s) => s.violations.length).length, seasons: run.seasons.map((s) => ({
       seed: s.seed, scenario: s.scenario, hours: s.hours, counts: s.counts, violations: s.violations, load: s.load, notes: s.notes, seconds: s.seconds,
     })),

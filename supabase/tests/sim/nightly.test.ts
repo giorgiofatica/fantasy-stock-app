@@ -1,0 +1,76 @@
+/** The nightly run's two parts: put together again, nothing that is missing may read as "nothing wrong". */
+import { assertEquals } from 'jsr:@std/assert';
+import { type Part, PART_NAMES, type PartName, PARTS, putTogether, rulesIn } from './nightly.ts';
+import { reportMd, RUBRIC_IDS, type SeasonResult } from './report.ts';
+
+const COMMIT = 'a'.repeat(40);
+/** Every season checks every rule but W3, which only the whole seasons check, and P1, which only season 17 checks. */
+const season = (seed: number, scenario: string): SeasonResult => ({
+  seed, scenario, flags: ` --scenario ${scenario}`, hours: "today's", violations: [], steps: [], text: [], jsonl: [], notFired: [], skipped: {}, seconds: 1, notes: [], w4Gaps: [], w4CentGaps: [],
+  counts: Object.fromEntries(RUBRIC_IDS.map((id) => [id, (id === 'W3' && scenario !== 'season') || (id === 'P1' && seed !== 17) ? 0 : 1])),
+  load: { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 },
+});
+const parts = () => Object.fromEntries(PART_NAMES.map((name) => [name, { part: name, commit: COMMIT, startedAtReal: 0, seconds: 60, seasons: PARTS[name].map((p) => season(p.seed, p.scenario)) }])) as Record<PartName, Part>;
+function problems(change: (p: Record<PartName, Part>) => void = () => {}, files: Partial<Record<PartName, string | null>> = {}, rules: string[] = [...RUBRIC_IDS]) {
+  const p = parts();
+  change(p);
+  return putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest), ...files }, COMMIT, rules).problems;
+}
+const lost = (n: number, which: string) => `${n} of the 18 planned seasons were not played: ${which}.`;
+
+Deno.test('nightly: eighteen seasons are planned, no seed twice', () => {
+  const seeds = PART_NAMES.flatMap((n) => PARTS[n]).map((p) => p.seed);
+  assertEquals([seeds.length, new Set(seeds).size], [18, 18]);
+});
+Deno.test('nightly: two whole parts have no problem, and every season is in the run once', () => {
+  assertEquals(problems(), []);
+  const p = parts();
+  assertEquals(putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest) }, COMMIT, [...RUBRIC_IDS]).seasons.length, 18);
+});
+Deno.test('nightly: a rule checked in neither part is named; checked in one of them is enough', () => {
+  assertEquals(problems((p) => { for (const s of p.seasons.seasons) s.counts.W3 = 0; }), [`1 of the ${RUBRIC_IDS.length} rules were checked in neither part: W3.`]);
+  assertEquals(problems((p) => { for (const s of p.rest.seasons) delete s.counts.P1; }), [`1 of the ${RUBRIC_IDS.length} rules were checked in neither part: P1.`]);
+  // a rule the seasons have never heard of is still a rule
+  assertEquals(problems(undefined, {}, [...RUBRIC_IDS, 'D99']), [`1 of the ${RUBRIC_IDS.length + 1} rules were checked in neither part: D99.`]);
+  assertEquals(problems(undefined, {}, []), ['No rules could be read from RUBRIC.md.']);
+});
+Deno.test('nightly: a part that is missing, empty, cut short, without seasons or from other code is a problem', () => {
+  const first = (files: Partial<Record<PartName, string | null>>) => problems(undefined, files)[0];
+  assertEquals(first({ rest: null }), 'The results of everything else are missing: that job handed over none.');
+  assertEquals(first({ rest: '' }), 'The results of everything else cannot be read: the file is empty.');
+  assertEquals(first({ seasons: JSON.stringify(parts().seasons).slice(0, -9) }), 'The results of the whole seasons cannot be read: the file is cut short.');
+  assertEquals(['null', '{}', JSON.stringify({ ...parts().seasons, seasons: [] }), JSON.stringify(parts().rest)].map((seasons) => first({ seasons })), Array(4).fill('The results of the whole seasons hold no seasons.'));
+  assertEquals(problems((p) => { p.seasons.commit = 'b'.repeat(40); }), [`The results of the whole seasons are from other code: ${'b'.repeat(40)}, not ${COMMIT}.`,
+    lost(4, [1, 2, 3, 4].map((n) => `season ${n} (--scenario season)`).join(', ')), `1 of the ${RUBRIC_IDS.length} rules were checked in neither part: W3.`]);
+  const p = parts();
+  for (const n of PART_NAMES) p[n].commit = '';
+  assertEquals(putTogether({ seasons: JSON.stringify(p.seasons), rest: JSON.stringify(p.rest) }, '', [...RUBRIC_IDS]).parts, []); // no commit is not the same commit
+});
+Deno.test('nightly: every planned season is played, once, and as planned', () => {
+  assertEquals(problems((p) => { p.rest.seasons.splice(5, 1); }), [lost(1, 'season 10 (--scenario claims)')]);
+  assertEquals(problems((p) => { p.rest.seasons.push(season(2, 'season')); }), ['season 2 (--scenario season) was played 2 times.']);
+  assertEquals(problems((p) => { p.rest.seasons[0].flags += ' --hours extended'; }), [lost(1, 'season 5 (--scenario trading)'), 'season 5 (--scenario trading --hours extended) was played and is not planned.']);
+});
+Deno.test('nightly: a report with a problem never says passed', () => {
+  const page = (problems: string[], broke = false) => {
+    const seasons = [season(1, 'season')];
+    if (broke) seasons[0].violations.push({ rule: 'W1', what: 'x', expected: 'y', found: 'z' });
+    return reportMd({ kind: 'nightly', code: 'main @ abc', startedAtReal: 0, seconds: 1360, seasons, root: '', replayPrefix: '', problems, parts: [{ name: 'the whole seasons', seconds: 1360, seasons: 1 }] }).split('\n');
+  };
+  assertEquals(page([])[1], 'PASSED: 1 of 1 season, no rule broken.');
+  assertEquals(page(['x is missing.'])[1], 'FAILED: this run is not complete.');
+  assertEquals(page(['x is missing.'], true)[1], 'FAILED: this run is not complete. 1 of the 1 seasons it has broke a rule.');
+  assertEquals(page(['x is missing.']).includes('- x is missing.'), true);
+  assertEquals(page([]).includes('| the whole seasons | 1 | 22 min 40 s |'), true);
+  const none = reportMd({ kind: 'nightly', code: 'main @ abc', startedAtReal: 0, seconds: 0, seasons: [], root: '', replayPrefix: '', problems: ['both are missing.'], parts: [] });
+  assertEquals(none.includes('PASSED'), false);
+});
+Deno.test('nightly: the workflow plays each part in a job of its own, and always writes the report', async () => {
+  const at = (f: string) => Deno.readTextFile(new URL(`../../../${f}`, import.meta.url));
+  const yml = await at('.github/workflows/simulator-nightly.yml');
+  assertEquals([...yml.matchAll(/run\.ts --part (\S+)/g)].map((m) => m[1]).sort(), [...PART_NAMES].sort());
+  for (const n of PART_NAMES) assertEquals([yml.includes(`path: local/test-reports/part-${n}.json`), yml.includes(`name: part-${n}\n`)], [true, true]);
+  assertEquals(/\n {2}report:\n(?: {4}.*\n)*? {4}needs: \[seasons, rest\]\n {4}if: always\(\)\n/.test(yml), true);
+  assertEquals([...yml.matchAll(/^permissions:\n((?: {2}.*\n)+)/gm)].map((m) => m[1]), ['  contents: read\n']);
+  assertEquals(rulesIn(await at('docs/testing/RUBRIC.md')).sort(), [...RUBRIC_IDS].sort());
+});
