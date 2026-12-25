@@ -63,7 +63,7 @@ League lifecycle, "League size").
 |---|---|---|
 | W1 | Every matchup is scored exactly once. | Repo notes, the all-or-nothing family |
 | W2 | Every manager is scored on their whole portfolio, never on part of it. | Repo notes, the all-or-nothing family, cases 1 to 4 |
-| W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
+| W3 | A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late. | Price spec, section 7 |
 | W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
 | W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
 | W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. A manager who never had a stock in the league loses to one who has. A manager holding only cash is scored at $0.00 like any other. | Rules, Scoring, "Dollars decide.", "Level means level as shown", "A manager holding only cash is scored at $0.00, and can win"; "A finished week that dollars did not decide says who won and why" |
@@ -104,6 +104,20 @@ League lifecycle, "League size").
 
 ## Notes on single rules
 
+- **W3, a scoring run that comes before the closing prices** (2026-12-24). Raised by the
+  Test Lead. The first text said "at the first scoring run after it ends". On the longer
+  hours a week that ends on a half day (5:00 PM Eastern; the next is Friday 2027-11-26)
+  meets a scoring run at 5:00 PM, before any closing price is saved. The app skips the
+  week there, saves the closing prices at 7:25 PM and scores at 7:45 PM. That is right,
+  and the rule now says so. "Can read them": under the regular hours, any week-end run
+  after the close; under any other schedule, a week-end run 20 minutes or more after the
+  close, because the closing trades are read from history that late (price spec, section
+  7). A scoring run that comes earlier must skip the week and write no score; it does not
+  break W3. W3 fails when a week-end run that could read the prices does not save them,
+  when a scoring run after they are saved leaves the week unscored, or when the week is
+  scored a week late. No ruling says how soon after the close a week must be scored, and
+  no screen promises a time. On the regular hours a half-day Friday already closes at 1:00
+  PM Eastern and is scored at 4:15 PM. The Planner's reading; his to overrule.
 - **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
   eight seasons, the largest gap between the stored figure and the unrounded separate
   calculation was $0.0046, and zero once that calculation was rounded to cents. So the
