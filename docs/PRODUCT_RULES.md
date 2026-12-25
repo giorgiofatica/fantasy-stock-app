@@ -884,6 +884,16 @@ building anything, and don't reopen a rule without him.
         leverage Google to figure this out without I don't want to do this inquiry stuff
         right now."
         - So the enquiry stays unsent, as on 2026-11-19, and nobody contacts a supplier.
+        - **Asked again, and no** (2026-12-25, about 3:08 PM Pacific; typed in the
+          Orchestrator's chat; relayed to the Planner and checked against that chat's
+          transcript). After his "get the price ASAP" on claims (Trading, "A manager's
+          first choice comes first"), the Orchestrator set the free source beside a paid
+          one and asked "Do you want me to draft that supplier email for you to read and
+          send?" His word: "No".
+          - So nobody contacts a supplier, the free source stays, and claims are built on
+            it. Suppliers are not put to him again unless he raises them.
+          - Not answered by it: whether the free source is enough to make the switch to
+            the longer hours. That is still his.
         - Answered to him the same day: Yahoo and Google offer an app no way to take their
           prices, and their terms do not allow it; what they show is licensed from the
           same kind of supplier. What the app can use with no enquiry is the all-exchange

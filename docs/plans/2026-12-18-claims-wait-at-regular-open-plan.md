@@ -228,7 +228,9 @@ source makes it wait, with one exception that is ours and is kept.
 - So a stock that trades at the open on other exchanges and not on `iex`, as IX did on
   2026-12-18, is priced at about 9:46 at the latest. It was 9:40 that day, from source 2.
 - **Sooner than that needs the live all-exchange feed, which is a paid plan.** No free
-  source has it: `sip` and `boats` live answer 403 on every measuring run.
+  source has it: `sip` and `boats` live answer 403 on every measuring run. Asked on
+  2026-12-25 whether to write to a supplier, he said "No" (section 11), so the table above
+  is what this plan is built on.
 - At night the claim follows the rule a live buy has there (his pick A, 2026-12-03): a
   live quote, never a last trade. Whether the 15-minute-late all-exchange history carries
   trades at night at all is not measured (price spec, section 9, item 4). Until it is, a
@@ -857,8 +859,10 @@ again here:
 - A later claim that fills on its own still sends its manager to the back of the order
   (section 2.4).
 - How soon a quiet stock gets a price depends on the source (section 2.2). The Orchestrator
-  is asking him about the price source separately. Nobody contacts a supplier (his
-  2026-12-18 words, "I don't want to do this inquiry stuff right now").
+  set the free source beside a paid one and asked whether to draft a supplier email for
+  him to send. His word, the same afternoon: "No". So this plan is built on the free
+  source, nobody contacts a supplier, and it is not put to him again unless he raises it.
+  Whether the free source is enough to make the switch is still his.
 
 **Asked with the day of the switch, not here** (price spec, section 2): whether live
 trading only from 8:00 PM to 4:00 AM Eastern, and only for busy stocks, is enough to make
