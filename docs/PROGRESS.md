@@ -23,6 +23,13 @@ verified by query, build number with its commit).
 
 Entries begin with the Recorder's first pass.
 
+## 2026-12-25
+
+- #793 (draft picks priced by the same rule as trades in the added hours; nothing changes on today's hours) merged 08:00:54Z (12:00 AM PT), `3dc3b59c`. It needs `validate-and-record-pick`, `draft-control` and `draft-autopick-sweep` deployed; I have no deploy note, so it is merged, not confirmed live. CI on `main` succeeded at each merge.
+- The first nightly with the access and faults seasons PASSED (the Test Lead's account; I read the run, the SCHEDULED one, on `3dc3b59c`, created 17:10:18Z, 9:10 AM PT): 18 of 18 seasons, no rule broken, all 50 rules checked at least once, on today's hours. The main job took 40 min 4 s of its 45-minute limit; the Test Lead proposed splitting it in two, not built or decided (STATUS item 83). The scheduled start was again about seven hours after the cron time (item 82).
+- #794 opened 17:37:41Z (9:37 AM PT), not merged: two weekend cron jobs so a week the price supplier missed on Friday is scored by Saturday or Sunday, one migration, no function deploy (STATUS, the latest paragraph).
+- Waiting: Friday 12-25's scoring run (21:15Z, 1:15 PM PT; STATUS items 78 and 80); deploy notes for #792 and #793; a decision on #794; a TestFlight build with #774, #776 and the hours work before the 23-hour switch.
+
 ## 2026-12-24
 
 - Overnight and morning (PT), read on GitHub: #786 (a manager's own pick is priced wherever the auto-pick can price it) merged 08:05:34Z (12:05 AM PT), `38a158b4`. Giorgio deployed `validate-and-record-pick` (version 26) from it at 12:06 AM PT: 18 files, 0 different from `main`, a request with no key answers 401, no migration (the Orchestrator's verified note; tested with made-up outages only, not in a real one). The scheduled simulator nightly on `38a158b4` started at 9:08 AM PT (about seven hours after its slot) and passed: main job 30 min 53 s, same-seed job 3 min 1 s; the Test Lead reports 16 of 16 seasons, no rule broken.
@@ -32,7 +39,8 @@ Entries begin with the Recorder's first pass.
 - Simulator, test code only. #790 (who can do what, P1 to P4) merged 22:13:54Z (2:13 PM PT), `99d3fa0f`: one access season (seed 17) joins the nightly; no real access hole was found (the Test Lead's account); `check_usernames` and `get_real_user_ids` are not played. #791 (J2 to J4, a season where something breaks every week) merged 12-25 02:20:25Z (6:20 PM PT), `d5e525ed`; with it, all 50 rubric rules are checked at least once (the PR and the Orchestrator). No nightly has played the access or faults seasons yet (the nightly's list from `main`: seasons 1 to 4, trading 5 to 8, claims 9 to 12, scoring 13 and 14, drafts 15 and 16, access 17, faults 18). Also not played: a run that never started and extended hours (the Test Lead's account).
 - Not decided by Giorgio, as far as I know: the Planner's readings in `docs/PRODUCT_RULES.md` (a manager holding only cash scores $0.00 and can win; a week's percent is the dollar gain over the money put in; a manager who never had a stock has no percent, now on `main`; the pick-pricing and draft-order readings).
 - The Orchestrator's account: GitHub emailed that 100% of a budget is used, probably the Copilot review budget for December (not confirmed; STATUS item 81). The Mac restarted at about 3:08 PM PT (now macOS 27.3); no commits were lost.
-- Waiting: Friday 12-25's scoring run (21:15Z, 1:15 PM PT), which the Orchestrator will read against the data (STATUS items 78 and 80); a TestFlight build with #774, #776 and the hours work before the 23-hour switch (`extended.price_ready` is false); the first nightly with the access and faults seasons.
+- Evening (PT), read on GitHub: #792 (a failed save can no longer leave a mid-week buy out of the score; the week-end job now writes the mid-week buys first, in one all-or-nothing write) merged 12-25 06:21:39Z (10:21 PM PT on 12-24), `1a4fdaab`. It needs `snapshot-week-end` deployed; I have no deploy note.
+- Waiting: Friday 12-25's scoring run (21:15Z, 1:15 PM PT), which the Orchestrator will read against the data (STATUS items 78 and 80); a TestFlight build with #774, #776 and the hours work before the 23-hour switch (`extended.price_ready` is false).
 
 ## 2026-12-23
 
