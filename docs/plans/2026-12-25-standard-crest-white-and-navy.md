@@ -15,7 +15,7 @@ keep the green?", he typed: "I think both should be offered. White or navy" (202
 |---|---|
 | Ruled | White and Navy are both offered. |
 | Read from it | The player picks one. Neither is earned. The green crest goes. |
-| The Orchestrator's default, told to him and not objected to | Everyone starts on White. People wearing the green crest now are on White. Navy sits beside White under Standard. |
+| The Orchestrator's default, told to him; he has not answered it | Everyone starts on White. People wearing the green crest now are on White. Navy sits beside White under Standard. |
 | The Planner's readings | Both are named Rookie, with the same line. The collection still counts 20 (21 with Recruiter). Changing between the two plays no reveal. |
 
 The two crests, as drawn on the board (`docs/design/screens/crest-bars-1225.jsx` on
