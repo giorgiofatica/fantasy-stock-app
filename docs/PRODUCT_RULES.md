@@ -4693,7 +4693,7 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         because in Dark the Navy shield nearly disappears into the page, leaving its edge and
         its bars.
       - **Not ruled. The Orchestrator's default,** told to him in the same chat right after
-        his answer ("Tell me if you'd rather start people on Navy.") and not objected to:
+        his answer ("Tell me if you'd rather start people on Navy."); he has not answered it:
         everyone starts on White, people wearing the green crest now are on White, and Navy
         sits beside White under Standard on the Crests screen.
       - **The Planner's readings, his to overrule:** the two are one crest in two colourings.
