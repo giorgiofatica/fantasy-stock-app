@@ -52,6 +52,7 @@ export const RULES: Record<string, string> = {
   D7: "An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap.",
   D8: "When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits.",
   D9: "A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick.",
+  D10: "Every draft pick, a manager's own or an auto-pick, is made at the stock's price at that moment under the hours in force, never at an older price standing in for it.",
   P1: "A manager cannot change another manager's picks, trades, claims or settings.",
   P2: "Someone who is not in a league cannot read that league's data.",
   P3: 'Someone signed out can read nothing but what the invite preview shows.',

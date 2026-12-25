@@ -235,12 +235,17 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   const notWish = (m: Who, free: string[]) => liking(m, free.filter((s) => !wishes.includes(s)));
   let partial: Fault | undefined, blip: Fault | undefined, own: Fault | undefined;
   const long = w.prices.hours === 'extended', ONE = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/; // the requests for one stock
+  /** An outage never begins at the instant a pick was made: nobody could tell afterwards which came first. */
+  const clear = async () => { if ((await readDraft(w, unsaved.id)).picks.at(-1)?.at === clock.now()) await until(clock.now() + 1_000); };
   await play(unsaved, [four[2]], notWish, async (n, m, end) => {
     if (m !== four[2]) {
       // no price for anything, for a few seconds, just as a manager who is there picks: they try again
-      if (!blip) w.prices.faults.push(blip = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000 });
+      if (!blip) { await clear(); w.prices.faults.push(blip = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000 }); }
       // no other request gives this pick its price outside the regular session
-      if (long && partial && !own && clock.now() >= partial.to) w.prices.faults.push(own = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000, match: ONE });
+      if (long && partial && !own && clock.now() >= partial.to) {
+        await clear();
+        w.prices.faults.push(own = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000, match: ONE });
+      }
       return false;
     }
     if (met.has('a missed turn with no prices')) {

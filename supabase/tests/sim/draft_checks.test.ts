@@ -108,8 +108,6 @@ Deno.test('D4: an auto-pick no manager could have made fails', () => {
   assertEquals(auto({}), []);
   assertEquals(auto(stock('S3')), ['D4: the auto-pick of S3 (pick 8) is a stock another manager has.']);
   assertEquals(auto(stock('S11')), ['D4: the auto-pick of S11 (pick 8) is a stock this league may not draft.']);
-  assertEquals(auto(stock('S12')), ['D4: the auto-pick of S12 (pick 8) is a stock with no price.']);
-  assertEquals(auto({ price: 80.01, qty: 1000 / 80.01 }), ["D4: the auto-pick of S8 (pick 8) is not at the stock's price at that moment."]);
   assertEquals(auto({ qty: 1 }), ['D4: the auto-pick of S8 (pick 8) is not the number of shares the league gives a pick.']);
 });
 Deno.test('D4: an auto-pick fits its slot: the prices, the category, and the room in it', () => {
@@ -269,6 +267,21 @@ Deno.test('D6: a manager the app left out of the order is seen, and one who left
   assertEquals(seatsAt(AT, SEATS, [...at(three), ...at(['u9'], AT + H)]), SEATS); // took over a team later: no seat in the draft
   assertEquals(seatsAt(null, [], at(three)), three);
   assertEquals(found(draft([], { orders: [{ at: AT - H, order: three }] })), ["D6: the draft's order is not each manager once.", 'D2: a manager has no place in the draft order, so no turn to fill a roster.']);
+});
+
+// ── D10 ─────────────────────────────────────────────────────────────────────────────────
+Deno.test("D10: a pick at any price but the stock's own just then fails, whoever made it", () => {
+  const wrong = { price: 80.01, qty: 1000 / 80.01 };
+  assertEquals(auto(wrong), ["D10: the auto-pick of S8 (pick 8) is not at the stock's price at that moment."]);
+  assertEquals(found(pick(8, wrong)), ["D10: a manager's own pick of S8 (pick 8) is not at the stock's price at that moment."]);
+  assertEquals(found(pick(8, { price: 80.004, qty: 1000 / 80.004 })), []); // the same to the cent
+  assertEquals(auto(stock('S12')), ["D10: the auto-pick of S12 (pick 8) was made while nothing could give the stock's price."]);
+  assertEquals(found(pick(8, stock('S12'))), ["D10: a manager's own pick of S12 (pick 8) was made while nothing could give the stock's price."]);
+});
+Deno.test('D10: a pick made while the hours could not be read is not judged, and the report says so', () => {
+  const r = new Rubric(), b = pick(8, { price: 80.01, qty: 1000 / 80.01 }), at = b.picks[7].at;
+  checkDraft(r, b, tape, { now: NOW, hoursUnread: (t) => t === at });
+  assertEquals([r.violations.length, r.counts.get('D10'), r.notes], [0, 7, ['D10 not judged for pick 8 of league: the app could not read which hours are in force.']]);
 });
 
 // ── D9 ─────────────────────────────────────────────────────────────────────────────────────────

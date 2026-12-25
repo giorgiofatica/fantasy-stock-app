@@ -61,13 +61,14 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
   const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
+  const hoursUnread = (t: number) => w.prices.hours === 'extended' && w.dbFaults.some((f) => t >= f.from && t < f.to && f.match.test('/rest/v1/rpc/trading_window_status'));
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const judgeTrades = async (league: string) => { const l = await readLedger(w, league); traded.add(league); checkTrading(rubric, l, tradeCalls(w, league), w.prices.forTrades); return l; };
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
   // every league there is, one that never started included
   const judgeDrafts = async () => {
     for (const { id } of (await w.sqlOwner.query<{ id: string }>('select id from leagues order by created_at, id')).rows) {
-      checkDraft(rubric, await readDraft(w, id), w.prices, { now: clock.now(), blocked: w.cannotStart.get(id) });
+      checkDraft(rubric, await readDraft(w, id), w.prices, { now: clock.now(), blocked: w.cannotStart.get(id), hoursUnread });
     }
   };
   const load: SeasonResult['load'] = { supplierPerRun: 0, supplierJob: '', dbPerRun: 0, dbJob: '', jobRuns: 0 };
@@ -116,7 +117,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
     }
     if (books.some((b) => b.events.some((e) => !('line' in e)))) checkBlind(rubric, books, facts.looks ?? [], w.replies);
     await judgeDrafts();
-    for (const d of facts.drafts ?? []) checkDraft(rubric, d.book, w.prices, { now: d.now, blocked: w.cannotStart.get(d.book.leagueId) });
+    for (const d of facts.drafts ?? []) checkDraft(rubric, d.book, w.prices, { now: d.now, blocked: w.cannotStart.get(d.book.leagueId), hoursUnread });
     if (clean) {
       const f = facts as Awaited<ReturnType<typeof playFaults>>;
       for (const [i, l] of f.leagueIds.entries()) checkSameSeason(rubric, l, await outcome(w, l), clean[i]);
