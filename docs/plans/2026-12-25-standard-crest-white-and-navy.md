@@ -138,7 +138,10 @@ The rule (Rules, Onboarding, "A crest is a shield (A)"): two shields differ by m
 colour, through the split of the field, the symbol, or light against dark.
 
 White and Navy have the same symbol and no split, so they differ by **light against dark**
-alone. Measured from the board's colours, as lightness contrast (1 to 1 is identical):
+alone. The shared symbol is an exception to "Every crest has its own icon" (Rules,
+Onboarding, 2026-11-25), recorded with the ruling: every other crest is told apart by its
+icon, and this pair by its shield. Measured from the board's colours, as lightness contrast
+(1 to 1 is identical):
 
 | Pair | Contrast |
 |---|---|

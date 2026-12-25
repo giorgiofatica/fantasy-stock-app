@@ -4595,6 +4595,9 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
     different leagues; and, added by him, having drafted or picked up every one of the
     "Mag 7" stocks.
   - **Every crest has its own icon**, and no two share one.
+    - **One exception since 2026-12-25:** the standard crest's two colourings, White and
+      Navy, carry the same three bars ("The standard crest comes in White and in Navy",
+      below). Every other crest still has an icon of its own.
     - Two icons are his own (2026-11-25, the same chat, on the Planner's list of icon
       ideas): "beat manager in first place should be a dog bc underdog" and "back2back
       champ should be a repeat or replay symbol". So: a dog for beating the manager in
@@ -4699,6 +4702,13 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
       - **The Planner's readings, his to overrule:** the two are one crest in two colourings.
         So both are named Rookie with the same line, the collection still counts 20 (21 with
         Recruiter), and changing between them plays no reveal.
+      - **Both carry the same three bars.** That is an exception to his 2026-11-25 rule,
+        "each crrest should have a unique icon" ("Every crest has its own icon", above), and
+        it follows from his answer: two crests are offered and the bars are the logo's. It
+        was not put to him as an exception when he answered. The Planner's reading keeps the
+        rule whole for every other crest: White and Navy are the one standard crest ("one
+        crest that everybody has", the same day) drawn two ways, so they are told apart by
+        the shield, not by the icon.
       - With the whole screen grey the two differ by light against dark: one shield is white
         and the other near black (19.6 to 1). Each blends into one theme's page, White in
         Light as today and Navy in Dark, and is held there by its edge and its bars.
