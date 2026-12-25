@@ -4463,6 +4463,15 @@
             "username": "postgres"
         },
         {
+            "jobid": 83,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/process-week-results',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "process-weekly-matchups-heal-sun",
+            "database": "postgres",
+            "schedule": "0 15 * * 0",
+            "username": "postgres"
+        },
+        {
             "jobid": 63,
             "active": true,
             "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/process-week-results',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
@@ -4532,6 +4541,15 @@
             "jobname": "snapshot-week-end-heal",
             "database": "postgres",
             "schedule": "30 15 * * 1,2",
+            "username": "postgres"
+        },
+        {
+            "jobid": 82,
+            "active": true,
+            "command": "\n  SELECT net.http_post(\n    url := 'https://haiaaifjcclsvmkfqgmd.supabase.co/functions/v1/snapshot-week-end',\n    headers := jsonb_build_object(\n      'Content-Type', 'application/json',\n      'apikey', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_apikey' LIMIT 1)\n    ),\n    body := '{}'::jsonb,\n    timeout_milliseconds := 180000\n  );\n  ",
+            "jobname": "snapshot-week-end-heal-weekend",
+            "database": "postgres",
+            "schedule": "35 14 * * 0,6",
             "username": "postgres"
         },
         {
@@ -7599,7 +7617,7 @@
             "securityDefiner": false
         }
     ],
-    "capturedAt": "2026-12-21T19:04:33Z",
+    "capturedAt": "2026-12-25T20:05:44Z",
     "publications": [
         {
             "table": "drafts",
