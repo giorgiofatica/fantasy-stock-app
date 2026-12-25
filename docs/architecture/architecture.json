@@ -2,60 +2,36 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "b52c7cb56a7b11bb75f3cc64bbd22dbd81db7245",
-    "commitShort": "b52c7cb5",
+    "commit": "ba57bca42386870574bb6218ce2f54c8097b81f4",
+    "commitShort": "ba57bca4",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/week-end-second-chances",
+    "branch": "docs/week-end-jobs-live-1225",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/functions/_shared/auto-pick.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/draft-price.test.ts"
-      },
-      {
-        "code": "A",
-        "path": "supabase/functions/_shared/draft-price.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.test.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/_shared/draft-write.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/snapshot-week-end/index.ts"
-      },
-      {
-        "code": "M",
-        "path": "supabase/functions/validate-and-record-pick/index.ts"
+        "path": "docs/architecture/db-snapshot.json"
       }
     ],
-    "timestamp": "2026-12-25T17:05:18Z",
-    "sourceHash": "sha256:ef458d393bc9ee0d81d2941e3fe4e2af47364a5777009da50a8929f6a894573e",
+    "timestamp": "2026-12-25T20:06:47Z",
+    "sourceHash": "sha256:2217d93fa20e22c96143414ffcac1c05cbcfcbab5558fc7776ec6bc10b0ce621",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
-    "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 94,
-    "ageDays": 3.9,
+    "capturedAt": "2026-12-25T20:05:44Z",
+    "ageHours": 0,
+    "ageDays": 0,
     "staleAfterDays": 14,
     "stale": false,
-    "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
+    "hash": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
     "database": "postgres",
     "postgresVersion": "17.4",
     "counts": {
       "functions": 206,
       "tables": 57,
-      "cronJobs": 23
+      "cronJobs": 25
     }
   },
   "indexCoverage": {
@@ -496,6 +472,34 @@
     {
       "layer": "trigger",
       "facts": {
+        "schedule": "0 15 * * 0",
+        "active": true,
+        "username": "postgres",
+        "target": "process-week-results",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "0 15 * * 0",
+        "definedIn": [
+          "supabase/migrations/20270101000000_week_end_second_chances.sql:109"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.process-weekly-matchups-heal-sun",
+      "label": "process-weekly-matchups-heal-sun",
+      "sublabel": "0 15 * * 0",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20270101000000_week_end_second_chances.sql",
+        "line": 109
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
         "schedule": "45 0,1 * * 6",
         "active": true,
         "username": "postgres",
@@ -722,6 +726,34 @@
       "source": {
         "path": "supabase/migrations/20261108000000_cron_explicit_timeouts.sql",
         "line": 247
+      }
+    },
+    {
+      "layer": "trigger",
+      "facts": {
+        "schedule": "35 14 * * 0,6",
+        "active": true,
+        "username": "postgres",
+        "target": "snapshot-week-end",
+        "sendsApikey": true
+      },
+      "db": null,
+      "declared": {
+        "schedule": "35 14 * * 0,6",
+        "definedIn": [
+          "supabase/migrations/20270101000000_week_end_second_chances.sql:93"
+        ]
+      },
+      "drift": [],
+      "annotation": null,
+      "verified": true,
+      "id": "cron.snapshot-week-end-heal-weekend",
+      "label": "snapshot-week-end-heal-weekend",
+      "sublabel": "35 14 * * 0,6",
+      "kind": "cron-job",
+      "source": {
+        "path": "supabase/migrations/20270101000000_week_end_second_chances.sql",
+        "line": 93
       }
     },
     {
@@ -19271,6 +19303,18 @@
     {
       "annotation": null,
       "verified": true,
+      "id": "e.cron.process-weekly-matchups-heal-sun->fn.process-week-results",
+      "from": "cron.process-weekly-matchups-heal-sun",
+      "to": "fn.process-week-results",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20270101000000_week_end_second_chances.sql:109"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
       "id": "e.cron.process-weekly-matchups-window->fn.process-week-results",
       "from": "cron.process-weekly-matchups-window",
       "to": "fn.process-week-results",
@@ -19338,6 +19382,18 @@
       "payload": "net.http_post · apikey from vault cron_apikey",
       "callSites": [
         "supabase/migrations/20261108000000_cron_explicit_timeouts.sql:247"
+      ]
+    },
+    {
+      "annotation": null,
+      "verified": true,
+      "id": "e.cron.snapshot-week-end-heal-weekend->fn.snapshot-week-end",
+      "from": "cron.snapshot-week-end-heal-weekend",
+      "to": "fn.snapshot-week-end",
+      "protocol": "pg-net-http",
+      "payload": "net.http_post · apikey from vault cron_apikey",
+      "callSites": [
+        "supabase/migrations/20270101000000_week_end_second_chances.sql:93"
       ]
     },
     {
@@ -36949,8 +37005,8 @@
   ],
   "orphanAnnotations": [],
   "stats": {
-    "nodes": 468,
-    "edges": 1088,
+    "nodes": 470,
+    "edges": 1090,
     "flows": 7,
     "drift": 51,
     "driftHigh": 0,
@@ -37731,7 +37787,7 @@
       "ticker-quotes=false",
       "validate-and-record-pick=false"
     ],
-    "dbSnapshot": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
+    "dbSnapshot": "sha256:b9b9286fc7a7aebe9e3a694c00efb752b2d252c74b34de3b504bb4a3680cc811",
     "indexClaims": [
       "apps/mobile/lib/pushTokenStore.ts:63 on_conflict push_tokens (user_id)",
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",

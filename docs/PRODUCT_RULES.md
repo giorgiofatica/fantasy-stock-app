@@ -388,6 +388,37 @@ building anything, and don't reopen a rule without him.
 - **No added caveats:** implement Giorgio's rules as stated. Don't add exceptions he didn't ask for.
 - **Product name:** "Stockpile" must go (a live trademark), with Stockade the front-runner,
   but naming is DEFERRED to pre-launch. Keep the bundle id, slug and scheme.
+- **The logo: today's three bars, in the app's colours (A)** (2026-12-25, about 9:30 AM PT;
+  typed in the Orchestrator's chat on the Design Lead's board `#call-bar-looks`, five looks A to
+  E, on `design/lean-last-1212`, added at `14317a85`; relayed to the Planner and checked against
+  that chat's transcript): "i like A, the current design with the new colors"
+  - What led to the board (2026-12-24, the same chat, as that chat's record quotes him): "maybe
+    we play around with the colors of the bars or some different looks with that same bar
+    format. some different mocks. especially since the green isnt really a staple within the
+    app. unify it with what someone would see when using the app."
+  - **A, as drawn:** the bars keep today's shape and sizes, and only the colours change. The app
+    icon goes from green-to-teal bars on white to two grey-blue bars (`#98A8C5`) and a cyan
+    tallest bar (`#35EEFF`) on navy (`#060A1F`). On a light ground the mark is two grey bars and
+    a teal tallest bar (`#00708E`). That is the small mark the app already draws
+    (`components/sp/BrandMark.tsx`), so inside the app A changes nothing.
+  - Not picked: the four other shapes, B to E.
+  - **A stays exactly as picked, with no change to the shape** (the same day, about 12:10 PM
+    PT; typed in the Orchestrator's chat on the Design Lead's board `#call-bar-change`, on
+    `design/lean-last-1212`, added at `bd33ecb3`; relayed to the Planner and checked against
+    that chat's transcript). Asked "Which one do you want: A1, A3, or keep A as it is?", he
+    typed: "i like A, keep t". The message is cut off; the Orchestrator reads it as "keep it".
+    - Shown and not taken: three versions of A with one small change each and the same
+      colours. A1, the tallest bar wider; A2, the bars close together; A3, the bright bar
+      running under the other two.
+  - **It is a look, not a go to build.** Nothing has changed in the app, the icon file
+    (`apps/mobile/assets/images/icon.png`) or the site.
+  - **The standard crest, settled the same day:** it comes in White and in Navy, and the
+    player picks (Onboarding, "The standard crest comes in White and in Navy"). By his
+    2026-12-03 ruling it took the logo's colours, which were then the app icon's green to teal
+    on a white shield.
+  - **Still open:** the name (Stockade is not decided, above), the lettering of the name (1, 2
+    or 3 on `#call-stockade-brand`), and the usual trademark search and lawyer's check before
+    launch.
 
 - **Times show in the player's own time zone** (2026-11-10; plan
   `docs/plans/2026-11-10-local-time-zone.md`): "we need this app to simply show the like time
@@ -4641,6 +4672,40 @@ Research: [`design/reviews/onboarding-best-practices-2026-10-14.md`](design/revi
         bar is a little faint (2.6 to 1), and the Planner would let the Design Lead
         darken it a touch. He was shown A as drawn, so a darker green is shown to him
         before it stands.
+      - **2026-12-25: the logo's colours are changing, so this is open again.** He picked
+        the logo in the app's colours ("i like A, the current design with the new colors",
+        under Direction), which drops the green. He had not yet seen the standard crest in
+        those colours. Settled the same day, next.
+    - **The standard crest comes in White and in Navy, and the player picks** (2026-12-25,
+      about 1:30 PM PT; typed in the Orchestrator's chat on the Design Lead's board
+      `#call-crest-bars`, on `design/stockade-brand-1224`, added at `f753e37a`; relayed to the
+      Planner and checked against that chat's transcript). Asked "Which one do you want:
+      White, Navy, or keep the green?", he typed: "I think both should be offered. White or
+      navy"
+      - **White, as drawn:** today's white shield, with two grey bars (`#505B72`) and a teal
+        tallest bar (`#00708E`). **Navy, as drawn:** a navy shield (`#060A1F`) with two
+        grey-blue bars (`#98A8C5`), a cyan tallest bar (`#35EEFF`) and a grey-blue edge
+        (`#58698C`). The bars keep their shape and their place in the shield.
+      - The Orchestrator's reading, and the Planner's: a player chooses between the two,
+        neither is earned, and the green crest goes, since he named only these two. This
+        replaces "The logo's colours are the app icon's (A)" above.
+      - Told to him with the options: the Design Lead and the Orchestrator recommended White,
+        because in Dark the Navy shield nearly disappears into the page, leaving its edge and
+        its bars.
+      - **Not ruled. The Orchestrator's default,** told to him in the same chat right after
+        his answer ("Tell me if you'd rather start people on Navy."); he has not answered it:
+        everyone starts on White, people wearing the green crest now are on White, and Navy
+        sits beside White under Standard on the Crests screen.
+      - **The Planner's readings, his to overrule:** the two are one crest in two colourings.
+        So both are named Rookie with the same line, the collection still counts 20 (21 with
+        Recruiter), and changing between them plays no reveal.
+      - With the whole screen grey the two differ by light against dark: one shield is white
+        and the other near black (19.6 to 1). Each blends into one theme's page, White in
+        Light as today and Navy in Dark, and is held there by its edge and its bars.
+      - **A look and a rule, not a go to build.** He sees the Crests screen drawn with both
+        before anything is built. Plan, with how the crest is stored and what an older app
+        shows:
+        [`plans/2026-12-25-standard-crest-white-and-navy.md`](plans/2026-12-25-standard-crest-white-and-navy.md).
     - ~~Still his to decide: whether "a friend joined" stays as it is.~~ **Settled
       2026-12-03**, by three rulings below: it stays, earned through a personal invite
       ("A"); it is named Recruiter ("yes to all"); and its two lines are approved
