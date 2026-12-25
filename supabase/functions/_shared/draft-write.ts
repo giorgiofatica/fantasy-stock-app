@@ -40,7 +40,9 @@
  * recorded pick that leaves the draft open, it pushes the NEXT picker
  * (notifyNextPicker). A push failure is logged and never fails the pick.
  */
-import { fetchFillPrice, fetchSnapshotPrices, vendorFailed } from './alpaca-price.ts';
+import { fetchSnapshotPrices, vendorFailed } from './alpaca-price.ts';
+import { type DraftPrice, fetchDraftPrice, readDraftPriceContext } from './draft-price.ts';
+import type { PriceContext } from './price-state.ts';
 import { fetchPricesBisecting } from './price-bisect.ts';
 import { fetchEligibleCategoryIdsBatch } from './category-eligibility.ts';
 import { buildFinalizeArgs, planSeason, readFinalizeResult } from './schedule.ts';
@@ -822,6 +824,8 @@ function toCandidate(s: any): BotSymbolCandidate {
 /** The real I/O behind chooseAutoPick. Every port THROWS on a read failure:
  * a failed read must never look like "nothing legal" (which would skip). */
 export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: AutoPickDeps): AutoPickPorts {
+  // The trading schedule, read once per attempt (the ports are one attempt's), at its first price.
+  let priceContext: Promise<PriceContext> | null = null;
   return {
     async loadSlots() {
       const { slots, error } = await loadSlots(admin, leagueId);
@@ -945,9 +949,10 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
     async livePrice(symbol) {
       // A network error or timeout is the vendor being unavailable: an outage
       // (retry_later, cooled, escalated), never an 'unhandled' 500.
-      let fill: Awaited<ReturnType<typeof fetchFillPrice>>;
+      let fill: DraftPrice;
       try {
-        fill = await fetchFillPrice(symbol, deps.alpacaKey, deps.alpacaSecret);
+        priceContext ??= readDraftPriceContext(admin);
+        fill = await fetchDraftPrice(symbol, await priceContext, deps.alpacaKey, deps.alpacaSecret);
       } catch (e) {
         console.error('auto-pick: no_price (request failed)', leagueId, symbol, String(e));
         return { price: null, source: null, down: true };
@@ -956,7 +961,12 @@ export function supabaseAutoPickPorts(admin: Admin, leagueId: string, deps: Auto
         // Vendor detail is logged, never returned (it would leak app-key state).
         console.error('auto-pick: no_price', leagueId, symbol, JSON.stringify(fill.error));
       }
-      return { price: fill.price, source: fill.source || null, down: fill.price == null && vendorFailed(fill.error) };
+      return {
+        price: fill.price,
+        source: fill.source || null,
+        down: fill.price == null && vendorFailed(fill.error),
+        ...(fill.dataRule ? { noSnapshot: true } : {}),
+      };
     },
   };
 }
