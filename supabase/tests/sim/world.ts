@@ -11,6 +11,7 @@ import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { loadChain } from '../full_chain.ts';
 import { CRON_KEY, FAKE_ENV, identify, install, PUBLISHABLE, Rest, userToken } from './harness.ts';
 import { etDate, isSession, marketCap, PriceWorld } from './price_world.ts';
+import { halfDays, holidays } from './market_days.ts';
 import { Scheduler, SWEEP } from './scheduler.ts';
 import { SimLog } from './simlog.ts';
 import type { Hours } from './added_hours.ts';
@@ -226,7 +227,7 @@ export class World {
   }
 
   /**
-   * Seed the market: weekdays as sessions (no holidays), coverage, symbols, and the schedule in force. `extended` is
+   * Seed the market: weekdays as sessions (holidays and half days only with the real calendar), coverage, symbols, and the schedule in force. `extended` is
    * switched on as Giorgio would do it, in this throwaway database only: `price_ready` first, because the row in force
    * may only name a schedule that is ready, then the switch itself.
    */
@@ -237,6 +238,10 @@ export class World {
     await q(`insert into market_calendar (session_date, open_et, close_et)
              select g::date, '09:30', '16:00' from generate_series($1::date, $2::date, interval '1 day') g
               where extract(isodow from g) between 1 and 5`, [fromDate, throughDate]);
+    if (holidays().length) {
+      await q(`delete from market_calendar where session_date = any($1::date[])`, [holidays()]);
+      await q(`update market_calendar set close_et = '13:00' where session_date = any($1::date[])`, [halfDays()]);
+    }
     const hours = this.prices.hours;
     if (hours === 'extended') await q(`update trading_schedules set price_ready = true where name = 'extended'`);
     await q(`update trading_schedule_in_force set schedule = $1`, [hours]);

@@ -4,8 +4,8 @@
  * make from that single history. No network, no real supplier, no real key.
  *
  * The tape: stock S at session minute m has price tape(S, m), a pure function of (seed, S, m).
- * Sessions are Monday..Friday, regular hours 09:30 to 16:00 ET (the last minute is 15:59); no
- * holidays (the simulated market_calendar matches: calendar.ts). Outside a session the "latest"
+ * Sessions are Monday..Friday, regular hours 09:30 to 16:00 ET (the last minute is 15:59); holidays and
+ * half days only while a play puts the real calendar in force (market_days.ts; the simulated market_calendar matches). Outside a session the "latest"
  * trade is the last minute of the previous session, so a stock always has a price.
  *
  * The tape is read by: the fake supplier (alpaca()), the simulator's own separate score calculation
@@ -17,6 +17,7 @@
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
 import { AddedHours, hash, type Hours } from './added_hours.ts';
+import { closeEt, isSession } from './market_days.ts';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
@@ -31,14 +32,13 @@ export const instant = (v: unknown): number => (v instanceof Date ? v.getTime() 
 
 /** The ET calendar date (YYYY-MM-DD) of an instant. */
 export const etDate = (ms: number): string => ET.format(new Date(ms));
-const isoWeekday = (date: string) => ((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 Mon .. 7 Sun
-export const isSession = (date: string) => isoWeekday(date) <= 5;
+export { isSession };
 const addDays = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 
-/** A session's first and last trading minute (UTC ms): 09:30 ET and 15:59 ET. */
+/** A session's first and last trading minute (UTC ms): 09:30 ET and 15:59 ET (12:59 on a half day). */
 export function sessionBounds(date: string): { open: number; lastMinute: number; close: number } {
   const open = etWallClockToUtc(date, '09:30').getTime();
-  const close = etWallClockToUtc(date, '16:00').getTime();
+  const close = etWallClockToUtc(date, closeEt(date)).getTime();
   return { open, close, lastMinute: close - MIN };
 }
 
@@ -87,6 +87,8 @@ export class PriceWorld {
   }
   /** What the trading rules ask: a stock without a live price is one that cannot be bought or sold. */
   readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
+  /** The regular session's last price, whatever the hours in force. */
+  regularPrice(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
   /** A stock's first and last price of a scored week. */
   weekStartPrice(sym: string, weekStart: number): number {
     return this.hours === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);

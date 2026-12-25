@@ -7,6 +7,7 @@
  *
  * Nothing real goes in a report: names, leagues and prices are all invented, the keys the fake ones.
  */
+import { KNOWN } from './known_failures.ts';
 import { pt } from './simlog.ts';
 import { RULES, type Violation } from './rubric_checks.ts';
 
@@ -70,17 +71,28 @@ export function reportMd(run: RunInfo): string {
     ? `FAILED: ${failed.length} of ${all.length} season${all.length === 1 ? '' : 's'} broke a rule.`
     : `PASSED: ${all.length} of ${all.length} season${all.length === 1 ? '' : 's'}, no rule broken.`;
   const hours = [...new Set(all.map((s) => s.hours))].join(' and ');
+  // the 23-hour day has failures that are known and not fixed yet: they stay failures, and what is new is said first
+  const known = failed.flatMap((s) => s.violations.filter((v) => v.known).map((v) => ({ s, v })));
+  const fresh = failed.reduce((n, s) => n + s.violations.filter((v) => !v.known).length, 0);
   const out: string[] = [
     `# Simulator run: ${run.kind}, ${pt(run.startedAtReal)}`,
-    head,
+    known.length ? `${head} ${fresh ? `NEW: ${fresh} failure${fresh === 1 ? '' : 's'} not on the known list.` : 'Nothing new: every failure is on the known list.'}` : head,
     `Code: ${run.code}. Hours: ${hours}. Took ${Math.max(1, Math.round(run.seconds))} second${Math.round(run.seconds) === 1 ? '' : 's'}.`, '',
   ];
+  if (known.length) {
+    out.push('## Known, not fixed yet', '', row('Failure', 'Rule', 'Times', 'Seasons'), row('---', '---', '---', '---'));
+    for (const k of KNOWN) for (const rule of [...new Set(known.filter((x) => x.v.known === k.id).map((x) => x.v.rule))].sort()) {
+      const mine = known.filter((x) => x.v.known === k.id && x.v.rule === rule);
+      out.push(row(k.name, rule, mine.length, [...new Set(mine.map((x) => pad(x.s.seed)))].join(', ')));
+    }
+    out.push('');
+  }
   if (failed.length) {
     out.push('## What failed', '');
     let i = 1;
     for (const s of failed) {
-      for (const v of s.violations) {
-        out.push(`${i++}. ${v.what} (rule ${v.rule})`,
+      for (const v of [...s.violations].sort((a, b) => Number(!!a.known) - Number(!!b.known))) {
+        out.push(`${i++}. ${known.length ? (v.known ? 'Known. ' : 'NEW. ') : ''}${v.what} (rule ${v.rule})`,
           `   Season ${pad(s.seed)} (${s.scenario}), ${s.hours} hours.${v.week ? ` Week ${v.week}.` : ''}`,
           `   Expected: ${v.expected}. Found: ${v.found}.`,
           `   Replay: ${run.replayPrefix} --seed ${s.seed}${s.flags ?? ''}`,

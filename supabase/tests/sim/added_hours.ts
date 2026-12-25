@@ -8,7 +8,8 @@
  * reads the app's code.
  *
  * THE WINDOW. Trading day D runs from 9:00 PM ET the evening before to 8:00 PM ET on D, Monday to Friday. So the week
- * opens on Sunday at 9 PM, closes on Friday at 8 PM, and pauses from 8 to 9 PM in between.
+ * opens on Sunday at 9 PM, closes on Friday at 8 PM, and pauses from 8 to 9 PM in between. A half day's window ends at
+ * 5:00 PM; a holiday has none, so the evening before it is closed too.
  *
  * WHAT EACH FEED SHOWS, as measured on the free plan (spec section 2), and what is only assumed:
  *   iex        trades and quotes of the regular session only; frozen from 4:00 PM until 9:30 AM (measured, but for
@@ -23,6 +24,7 @@
  * So a stock has a live price from 9 PM to 4 AM if it is busy, from 9:30 AM to 4 PM as today, and never in between.
  */
 import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+import { closeEt, isSession } from './market_days.ts';
 
 const MIN = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
 const JSON_H = { 'content-type': 'application/json' };
@@ -42,7 +44,7 @@ export interface Trade { t: number; p: number }
 export interface PriceNow { price: number; live: boolean; at: number }
 
 const PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' });
-const REG_OPEN = 9 * 60 + 30, REG_CLOSE = 16 * 60, NIGHT_ENDS = 4 * 60, NIGHT_QUOTES = 20 * 60;
+const REG_OPEN = 9 * 60 + 30, NIGHT_ENDS = 4 * 60, NIGHT_QUOTES = 20 * 60;
 /** The rule of spec section 4, as the simulator's own numbers: a change to the app's must be a change here too. */
 const QUOTE_AGE = 60_000, QUOTE_SPREAD = 0.01, QUOTE_SIZE = 100;
 /** A trade outside the regular session is readable this long after it was made. */
@@ -51,7 +53,6 @@ export const LATE = 15 * MIN;
 export const EDGE_READ = 20 * MIN;
 
 const shift = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * DAY).toISOString().slice(0, 10);
-const weekday = (date: string) => { const d = new Date(`${date}T12:00:00Z`).getUTCDay(); return d >= 1 && d <= 5; };
 
 export class AddedHours {
   private windows = new Map<string, [number, number] | null>();
@@ -86,7 +87,7 @@ export class AddedHours {
   window(day: string): [number, number] | null {
     let w = this.windows.get(day);
     if (w === undefined) {
-      w = weekday(day) ? [etWallClockToUtc(shift(day, -1), '21:00').getTime(), etWallClockToUtc(day, '20:00').getTime()] : null;
+      w = isSession(day) ? [etWallClockToUtc(shift(day, -1), '21:00').getTime(), etWallClockToUtc(day, closeEt(day) === '13:00' ? '17:00' : '20:00').getTime()] : null;
       this.windows.set(day, w);
     }
     return w;
@@ -106,9 +107,9 @@ export class AddedHours {
     throw new Error('added hours: no window within 10 days');
   }
   /** Inside the regular session, 9:30 AM to 4:00 PM ET. */
-  regular(ms: number): boolean { const e = this.et(ms); return weekday(e.date) && e.minute >= REG_OPEN && e.minute < REG_CLOSE; }
+  regular(ms: number): boolean { const e = this.et(ms); return isSession(e.date) && e.minute >= REG_OPEN && e.minute < Number(closeEt(e.date).slice(0, 2)) * 60; }
   /** Is the overnight feed quoting? 8 PM to 4 AM, on the evenings before a trading day. */
-  private night(ms: number): boolean { const e = this.et(ms); return e.minute >= NIGHT_QUOTES ? weekday(shift(e.date, 1)) : e.minute < NIGHT_ENDS && weekday(e.date); }
+  private night(ms: number): boolean { const e = this.et(ms); return e.minute >= NIGHT_QUOTES ? isSession(shift(e.date, 1)) : e.minute < NIGHT_ENDS && isSession(e.date); }
 
   // ── trades ────────────────────────────────────────────────────────────────────────────────
   /** The trades of a minute, in time order: one a minute in the regular session, as today, and a few or none outside it. */
@@ -171,7 +172,7 @@ export class AddedHours {
     } else {
       // stopped at 4:00 AM on one last wide quote
       let d = this.et(ms).date;
-      while (!weekday(d) || etWallClockToUtc(d, '04:00').getTime() > ms) d = shift(d, -1);
+      while (!isSession(d) || etWallClockToUtc(d, '04:00').getTime() > ms) d = shift(d, -1);
       t = etWallClockToUtc(d, '04:00').getTime(); wide = 0.11; size = 100;
     }
     const mid = this.tape(sym, Math.floor(t / MIN) * MIN), half = Math.max(1, Math.round(mid * wide * 50));
@@ -207,8 +208,8 @@ export class AddedHours {
   private lastRegular(sym: string, ms: number): Trade | null {
     let d = this.et(ms).date;
     for (let i = 0; i < 10; i++, d = shift(d, -1)) {
-      if (!weekday(d) || etWallClockToUtc(d, '09:30').getTime() > ms) continue;
-      const m = Math.min(Math.floor(ms / MIN) * MIN, etWallClockToUtc(d, '15:59').getTime());
+      if (!isSession(d) || etWallClockToUtc(d, '09:30').getTime() > ms) continue;
+      const m = Math.min(Math.floor(ms / MIN) * MIN, etWallClockToUtc(d, closeEt(d)).getTime() - MIN);
       return { t: m, p: this.tape(sym, m) };
     }
     return null;
@@ -216,7 +217,7 @@ export class AddedHours {
   /** The regular open of the week's first trading day, plus ten minutes: how long a stock may wait for its first trade. */
   startDeadline(weekOpen: number): number {
     let d = this.et(weekOpen + 3 * HOUR).date;
-    while (!weekday(d)) d = shift(d, 1);
+    while (!isSession(d)) d = shift(d, 1);
     return Math.max(weekOpen, etWallClockToUtc(d, '09:30').getTime()) + 10 * MIN;
   }
   /** The week's first price: the first trade from the window's opening, waiting no later than the deadline; else the last regular close before it. */

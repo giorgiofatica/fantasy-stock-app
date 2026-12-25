@@ -11,7 +11,7 @@ import './boot.ts';
 import { clock } from './boot.ts';
 import { World } from './world.ts';
 import { playOneLeague, WEEK_JOBS } from './scenario_one_league.ts';
-import { playSeason, SEASON_JOBS } from './scenario_season.ts';
+import { FROM, playSeason, SEASON_JOBS } from './scenario_season.ts';
 import { playTrading } from './scenario_trading.ts';
 import { playClaims } from './scenario_claims.ts';
 import { playScoring } from './scenario_scoring.ts';
@@ -27,14 +27,18 @@ import { type Blind, checkBlind, checkClaims, claimCalls, type ClaimBook, readCl
 import { checkSameSeason, JobTape, notJudged } from './job_checks.ts';
 import { checkGateway, checkHoldings, checkJobEnded, checkNoServerError, checkOneOwner, checkScoredOnce, checkSeasonEnded, checkSqlJobs, checkWeekGains, Rubric } from './rubric_checks.ts';
 import type { SeasonResult } from './report.ts';
+import { markKnown } from './known_failures.ts';
+import { useRealCalendar } from './market_days.ts';
 
-export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring' | 'draft' | 'access' | 'faults';
-const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week' };
+export type Scenario = 'week' | 'season' | 'trading' | 'claims' | 'scoring' | 'draft' | 'access' | 'faults' | 'winter' | 'spring' | 'autumn';
+const PLAYS: Record<Scenario, string> = { week: 'one league, one scored week', season: 'a whole season to a champion', trading: 'one week of trading in three kinds of league', claims: 'one week of claims in three kinds of league', scoring: 'two whole seasons with level weeks and byes', draft: 'six drafts, from a saved order to one that cannot start', access: 'who can do what in one league', faults: 'a whole season with something broken every week', winter: 'a whole season with two Monday holidays', spring: 'a whole season from a Monday holiday to Good Friday, over the March clock change', autumn: 'a whole season over the November clock change and Thanksgiving, with a half day' };
+/** A whole season played by playSeason(): on ordinary weeks, or from a real date on the real calendar. */
+const wholeSeason = (s: Scenario): s is 'season' | keyof typeof FROM => s === 'season' || s in FROM;
 export interface Played { leagueId: string; /** every league played, when there is more than one */ leagueIds?: string[]; weeks: number[]; steps: string[]; surprises: Array<{ what: string; expected: string; found: string; at: number; week?: number }>; actions: Map<string, { ok: number; refused: number }>; /** what a manager could read before and after someone else's claim (C3) */ looks?: Blind[]; /** situations the scenario was meant to bring about and did not */ missing?: string[]; /** planned moves nobody could make in one league (the report names them) */ notPlayed?: string[]; /** the weeks each league played, when they differ */ weeksOf?: Record<string, number[]>; /** scoring situations this scenario must bring about */ mustMeet?: Met[]; /** drafts as they stood at a moment that later passes (a postponement that is put right) */ drafts?: Array<{ book: DraftBook; now: number }> }
 export interface Kept { w: World; facts: { leagueId: string; week: number; weeks: number[]; steps: string[] } }
 
 async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Played> {
-  if (scenario === 'season') return await playSeason(w);
+  if (wholeSeason(scenario)) return await playSeason(w, scenario === 'season' ? undefined : FROM[scenario]);
   if (scenario === 'trading') return await playTrading(w);
   if (scenario === 'claims') return await playClaims(w);
   if (scenario === 'scoring') return await playScoring(w);
@@ -49,13 +53,14 @@ async function play(w: World, scenario: Scenario, rubric: Rubric): Promise<Playe
 export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => void | Promise<void>, scenario: Scenario = 'week', hours: Hours = 'regular'): Promise<SeasonResult> {
   if (!(scenario in PLAYS)) throw new Error(`no scenario is called ${scenario}`);
   const t0 = performance.now();
+  useRealCalendar(scenario in FROM);
   // J4: the same season with nothing broken, played to its end first (two worlds cannot share the clock)
   let clean: Awaited<ReturnType<typeof outcome>>[] | undefined; // league by league, in the order they were made
   if (scenario === 'faults') {
     const twin = await World.create({ seed, outDir: '', hours, include: FAULT_JOBS });
     try { clean = []; for (const l of (await playFaults(twin, false)).leagueIds) clean.push(await outcome(twin, l)); } finally { await twin.close(); }
   }
-  const w = await World.create({ seed, outDir, hours, include: scenario === 'season' || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
+  const w = await World.create({ seed, outDir, hours, include: wholeSeason(scenario) || scenario === 'claims' || scenario === 'access' ? SEASON_JOBS : scenario === 'faults' ? FAULT_JOBS : WEEK_JOBS });
   const rubric = new Rubric(), jobs = new JobTape(w, rubric), tape = new ScoreTape(w), met = new Set<Met>(), judged = new Set<string>(), traded = new Set<string>();
   const judgeTrades = async (league: string) => { const l = await readLedger(w, league); traded.add(league); checkTrading(rubric, l, tradeCalls(w, league), w.prices.forTrades); return l; };
   const judge = async (league: string) => { const b = await tape.book(league); judged.add(league); checkScores(rubric, b, w.prices, met); };
@@ -119,7 +124,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
       f.steps.push(...f.breaks.map((b) => `broke ${b.what}: ${b.hits()} requests failed`));
       f.missing.push(...idle.map((b) => `a break that left work undone (${b.what}: ${b.hits()} requests failed)`));
     }
-    if (scenario === 'season') await checkSeasonEnded(w, rubric, facts.leagueId);
+    if (wholeSeason(scenario)) await checkSeasonEnded(w, rubric, facts.leagueId);
     if (scenario === 'scoring' || scenario === 'faults') for (const L of facts.leagueIds!) await checkSeasonEnded(w, rubric, L);
     const never = (facts.mustMeet ?? []).filter((m) => !met.has(m));
     if (never.length) facts.missing = [...(facts.missing ?? []), ...never.map((m) => `the situation "${m}"`)];
@@ -140,6 +145,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   await jobs.finish(clock.now());
   checkGateway(rubric, w.rest);
   load.jobRuns = w.scheduler.runs.length;
+  if (hours === 'extended') markKnown(rubric.violations, { sessionAt: (t) => w.prices.sessionAt(t), regularPrice: (s, t) => w.prices.regularPrice(s, t) });
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);
   const res: SeasonResult = {

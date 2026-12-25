@@ -10,6 +10,9 @@
  * A bot action that does not end the way this scenario expects is recorded in `surprises` (the run
  * reports each as a failure under "ACT", which is a scenario expectation, not a RUBRIC.md rule).
  */
+import { etWallClockToUtc } from '../../functions/_shared/week-window.ts';
+import { etDate } from './price_world.ts';
+import { halfDays, holidays, isSession } from './market_days.ts';
 import { clock } from './boot.ts';
 import { SYMBOLS, type World } from './world.ts';
 import { brief, playDraft, WEEK_JOBS } from './scenario_one_league.ts';
@@ -20,8 +23,13 @@ export const SEASON_AFK = SEASON_MANAGERS[5];
 /** Someone with an account who is in no league. */
 export const OUTSIDER = { id: '00000000-0000-4000-8000-000000000099', name: 'outsider' };
 
-const DRAFT_AT = '2027-01-03T15:00:00Z'; // Sunday 10:00 ET
-const WEEK1_MONDAY = Date.parse('2027-01-04T00:00:00Z');
+const WEEK1 = '2027-01-04';
+/**
+ * Seasons on the real calendar (market_days.ts), by their first Monday; the draft is the Sunday before. Between them:
+ * a week that opens on a Tuesday (the first of a season, and later ones with claims waiting), one that ends on a
+ * Thursday, a day off inside a week, a half day that ends a week, and both clock changes, on the evening a week opens.
+ */
+export const FROM = { winter: '2027-01-11', spring: '2027-02-15', autumn: '2027-11-01' };
 const H = 3_600_000, D = 24 * H;
 export const REGULAR_WEEKS = 5;
 
@@ -63,7 +71,8 @@ export const makeAct = (facts: Pick<SeasonFacts, 'actions' | 'surprises'>, say: 
     return ok;
   };
 
-export async function playSeason(w: World): Promise<SeasonFacts> {
+export async function playSeason(w: World, from = WEEK1): Promise<SeasonFacts> {
+  const WEEK1_MONDAY = Date.parse(`${from}T00:00:00Z`), DRAFT_AT = new Date(WEEK1_MONDAY - 9 * H).toISOString(); // Sunday 10:00 ET (11:00 in summer time)
   const facts: SeasonFacts = { leagueId: '', weeks: [], steps: [], surprises: [], actions: new Map(), deleted: [], renewedLeagueId: null };
   const say = (t: string) => { w.log.say(t); facts.steps.push(t); };
   let week = 0;
@@ -74,8 +83,8 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
   const rpc = (uid: string, name: string, args: Record<string, unknown>) => () => w.as(uid).rpc(name, args) as unknown as PromiseLike<Reply>;
 
   // ── sign up, create, join ──────────────────────────────────────────────────────────────────
-  clock.set('2027-01-03T13:30:00Z'); // Sunday 8:30 AM ET, half an hour before the draft room opens
-  await w.seedMarket('2026-12-01', '2027-06-30');
+  clock.set(new Date(WEEK1_MONDAY - 10.5 * H).toISOString()); // half an hour before the draft room opens
+  await w.seedMarket('2026-12-01', from === WEEK1 ? '2027-06-30' : '2028-03-31');
   for (const m of [...SEASON_MANAGERS, OUTSIDER]) await w.signUp(m.id, m.name);
   const boss = SEASON_MANAGERS[0];
   const created = await w.as(boss.id).from('leagues').insert({
@@ -127,12 +136,13 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     facts.weeks.push(week);
     const monday = WEEK1_MONDAY + (week - 1) * 7 * D;
     say(`── week ${week} ──`);
-    await w.scheduler.runUntil(monday + 15 * H + 30 * 60_000); // past the open: week-start snapshot, claims
+    const edges = oddDays(monday);
+    await go(monday + 15 * H + 30 * 60_000, edges); // past the open: week-start snapshot, claims
     await claimsOutcome(`week ${week} Monday`);
 
     if (w.prices.hours === 'extended') {
       // the 23-hour day, Tuesday 2:00 AM ET: a swap in the night, of two stocks with a live price
-      await w.scheduler.runUntil(monday + D + 7 * H);
+      await go(monday + D + 7 * H, edges);
       const live = (s: string) => w.prices.live(s, clock.now()), taken = await owned();
       const target = SYMBOLS.filter((s) => !taken.has(s)).find(live);
       let done = false;
@@ -144,7 +154,7 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     }
 
     // Wednesday 11:00 ET: a swap, a sell; things a manager may not do
-    await w.scheduler.runUntil(monday + 2 * D + 16 * H);
+    await go(monday + 2 * D + 16 * H, edges);
     const a = pick(0), b = pick(1), c = pick(2);
     {
       const mine = await held(a.id), target = await free(1);
@@ -161,8 +171,8 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
       if (mine.length) await act('claim while open', `${c.name} tries to claim ${target} while the market is open`, 'refused', rpc(c.id, 'place_claim', { p_league_id: league.id, p_symbol: target, p_sell_symbol: mine[0] }));
     }
 
-    // Thursday 12:00 ET: whoever has a free slot buys into it
-    await w.scheduler.runUntil(monday + 3 * D + 17 * H);
+    // Thursday 12:00 ET (Friday morning if Thursday is a holiday): whoever has a free slot buys into it
+    await go(isSession(etDate(monday + 3 * D + 17 * H)) ? monday + 3 * D + 17 * H : monday + 4 * D + 15.5 * H, edges);
     for (const m of alive()) {
       if (m.id === SEASON_AFK.id) continue;
       if ((await held(m.id)).length < 3) await act('buy', `${m.name} buys into a free slot`, 'ok', invoke(m.id, 'record-trade', { action: 'buy', league_id: league.id, symbol: await free(3 + Number(m.id.slice(-1))) }));
@@ -174,7 +184,7 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     }
 
     // Saturday 1:00 PM ET: the week is over and scored
-    await w.scheduler.runUntil(monday + 5 * D + 17 * H);
+    await go(monday + 5 * D + 17 * H, edges);
     say(`week ${week} closed`);
 
     if (week === 3) {
@@ -227,6 +237,39 @@ export async function playSeason(w: World): Promise<SeasonFacts> {
     }
   }
   return facts;
+
+  /** What managers try on the days of a week that are not ordinary ones. On the ordinary calendar there are none. */
+  function oddDays(monday: number): Array<{ at: number; run: () => Promise<unknown> }> {
+    const out: Array<{ at: number; run: () => Promise<unknown> }> = [], et = (d: string, t: string) => etWallClockToUtc(d, t).getTime();
+    const sell = (kind: string, when: string, want: 'ok' | 'refused') => async () => {
+      const m = pick(2), mine = await held(m.id);
+      if (mine.length) await act(kind, `${m.name} ${want === 'ok' ? 'sells' : 'tries to sell'} ${mine[0]} ${when}`, want, invoke(m.id, 'record-trade', { action: 'sell', league_id: league.id, symbol: mine[0] }));
+    };
+    for (let i = 0; i < 5; i++) {
+      const d = etDate(monday + i * D + 12 * H), eve = etDate(monday + (i - 1) * D + 12 * H);
+      if (holidays().includes(d)) {
+        out.push({ at: et(eve, '21:30'), run: sell('trade on a holiday', `the evening before the holiday (${d})`, 'refused') });
+        out.push({ at: et(d, '12:00'), run: sell('trade on a holiday', `on the holiday (${d})`, 'refused') });
+        out.push({ at: et(d, '12:01'), run: async () => {
+          const m = pick(1), mine = await held(m.id), target = await free(21);
+          const waiting = Number((await w.db.query<{ n: number }>(`select count(*)::int as n from claims where league_id = $1 and user_id = $2 and status = 'pending'`, [league.id, m.id])).rows[0].n);
+          // someone with five claims waiting may not place a sixth (C7 counts those)
+          if (mine.length && waiting < 5) await act('claim on a holiday', `${m.name} claims ${target}, dropping ${mine[0]}, on the holiday (${d})`, 'ok', rpc(m.id, 'place_claim', { p_league_id: league.id, p_symbol: target, p_sell_symbol: mine[0] }));
+        } });
+      }
+      if (halfDays().includes(d)) {
+        out.push({ at: et(d, '12:59') + 30_000, run: sell('sale before an early close', 'half a minute before the early close', 'ok') });
+        out.push({ at: et(d, '13:00') + 30_000, run: sell('trade after an early close', 'half a minute after the early close', 'refused') });
+        out.push({ at: et(d, '17:00') + 30_000, run: sell('trade after an early close', 'at 5:00:30 PM on the half day', 'refused') });
+      }
+    }
+    return out.sort((a, b) => a.at - b.at);
+  }
+  /** Run the clock to `t`, stopping for what is tried on the way. */
+  async function go(t: number, edges: Array<{ at: number; run: () => Promise<unknown> }>) {
+    while (edges.length && edges[0].at < t) { const e = edges.shift()!; if (e.at > clock.now()) { await w.scheduler.runUntil(e.at); await e.run(); } }
+    await w.scheduler.runUntil(t);
+  }
 
   /** After an open: every claim has ended (or is still waiting for a price); say how. */
   async function claimsOutcome(when: string) {
