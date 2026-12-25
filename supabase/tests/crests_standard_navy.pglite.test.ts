@@ -177,7 +177,9 @@ Deno.test({
       const run = async () => (await q(sql))[0].check_result;
       const good = await run();
       assertEquals(good.pass, true, JSON.stringify(good));
-      assertEquals([good.recorded, good.white_without_navy, good.navy_unrevealed, good.worn_navy], [1, 0, 0, 0]);
+      assertEquals([good.recorded, good.white_without_navy, good.profiles_without_navy, good.navy_unrevealed, good.worn_navy],
+        [1, 0, 0, 0, 0]);
+      assertEquals(good.functions.map((r: Row) => r.new_body), [true, true]);
       assertEquals(good.crest_rows.map((r: Row) => r.id), ['standard', 'standard_navy']);
       assertEquals(good.functions.map((r: Row) => r.proacl), ['{postgres=X/postgres}', '{postgres=X/postgres}']);
 
@@ -199,6 +201,31 @@ Deno.test({
       await broken(`update crest_holdings set revealed_at = null where user_id = '${A}' and crest_id = 'standard_navy'`,
         'navy_unrevealed', 1);
       await broken(`update user_profiles set worn_crest_id = 'standard_navy' where id = '${C}'`, 'worn_navy', 1);
+      // A live profile holding neither crest: the White-without-Navy count does not see it, this one does.
+      await broken(`update user_profiles set worn_crest_id = null where id = '${C}';
+                    delete from crest_holdings where user_id = '${C}' and crest_id like 'standard%'`, 'profiles_without_navy', 1);
+      // Either function put back to its old body (grants and definer unchanged); then an old body that only
+      // NAMES the new code in a comment.
+      for (const [fn, source, code] of [
+        ['crests_on_profile_insert', TRIGGER_SOURCE, `(new.id, 'standard_navy', 'signup', now(), now())`],
+        ['crest_award_sweep', SWEEP_SOURCE, `('standard_navy', now())) as s(id, shown_at)`],
+      ]) {
+        const old = await fnBody(source, `create or replace function public.${fn}(`);
+        assert(!old.includes(code), fn);
+        const commented = old.slice(0, -'$$;'.length) + `-- ${code}\n$$;`;
+        for (const body of [old, commented]) {
+          await db.exec('begin');
+          try {
+            await db.exec(body);
+            const r = await run();
+            assertEquals(r.pass, false, fn);
+            assertEquals(r.functions.map((x: Row) => [x.name, x.new_body, x.proacl]),
+              ['crest_award_sweep', 'crests_on_profile_insert'].map((n) => [n, n !== fn, '{postgres=X/postgres}']), fn);
+          } finally {
+            await db.exec('rollback');
+          }
+        }
+      }
       for (const f of ['crests_on_profile_insert()', 'crest_award_sweep(integer,interval)']) {
         await broken(`grant execute on function public.${f} to anon`, '', null);
       }

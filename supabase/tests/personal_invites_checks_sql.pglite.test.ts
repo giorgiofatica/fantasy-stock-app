@@ -2,12 +2,13 @@
  * docs/security/personal-invites-effect-test.sql, run whole on the migration chain:
  *   - every PRE-PUSH / POST-PUSH statement runs and returns what its EXPECT line says;
  *   - the effect block ends in 'PERSONAL INVITES EFFECT TEST: PASS (9/9 lines PASS)' and leaves nothing behind;
- *   - the effect block FAILS when a grant is wrong (so a PASS is not vacuous).
+ *   - the effect block FAILS when a grant is wrong (so a PASS is not vacuous);
+ *   - on the newest chain, B, C, D, E, G and the effect block still hold, and only F's awardable count has moved.
  *
  *   deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/tests/personal_invites_checks_sql.pglite.test.ts
  */
 import { assert, assertEquals, assertMatch } from 'jsr:@std/assert';
-import { migrationFiles } from './full_chain.ts';
+import { applyFrom, migrationFiles } from './full_chain.ts';
 import { crestsDb, type Row } from './crests_harness.ts';
 
 const FILE = new URL('../../docs/security/personal-invites-effect-test.sql', import.meta.url);
@@ -18,7 +19,7 @@ Deno.test({
   sanitizeOps: false,
   async fn() {
     // The file's F line describes the database right after 20261221000000 (20 awardable crests). 20270102000000
-    // adds Navy, on purpose, so the chain stops before it.
+    // adds Navy, on purpose, so the chain stops before it; the rest of the chain is applied at the end.
     const h = await crestsDb({ untilBefore: '20270102000000' });
     const { db, q, one } = h;
     await q(`select vault.create_secret('test-salt-0123456789abcdef-not-a-real-one', 'invite_preview_ip_salt')`);
@@ -88,5 +89,25 @@ Deno.test({
     assertEquals(bAgain.map((r: Row) => [r.sig, r.got]),
       [['member_invite_resolve(text)', '{postgres=X/postgres,service_role=X/postgres,authenticated=X/postgres}']], 'B catches it');
     await q(`revoke execute on function public.member_invite_resolve(text) from authenticated`);
+
+    // The newest chain: everything that does not depend on the 20 is run again.
+    assert((await applyFrom(db, '20270102000000')).includes('20270102000000_standard_crest_navy.sql'));
+    // deno-lint-ignore no-explicit-any
+    const later = (await db.exec(checks)) as any[];
+    const [, , bNew, cNew, dNew, eNew, fNew, gNew] = later.map((r) => r.rows as Row[]).filter((_, i) => later[i].fields.length > 0);
+    assertEquals(bNew, [], 'B on the newest chain');
+    assertEquals(cNew, [], 'C on the newest chain');
+    assertEquals(dNew, d, 'D on the newest chain');
+    assertEquals(eNew, e, 'E on the newest chain: the sweep keeps its Recruiter step');
+    assertEquals(Number(fNew[0].awardable_count), 21, 'F: the 20, and Navy');
+    assertEquals(gNew, [{ recruiter: { given: 0 } }], 'G on the newest chain');
+    message = '';
+    try {
+      await db.exec(effect);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    assertMatch(message, /^PERSONAL INVITES EFFECT TEST: PASS \(9\/9 lines PASS\) \(all rolled back\)/, message);
+    assertEquals(await users(), before, 'nothing left behind');
   },
 });
