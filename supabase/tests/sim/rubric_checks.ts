@@ -8,7 +8,7 @@
  */
 import type { World } from './world.ts';
 import type { JobRun } from './scheduler.ts';
-import { etDate, instant } from './price_world.ts';
+import { instant } from './price_world.ts';
 
 export const RULES: Record<string, string> = {
   W1: 'Every matchup is scored exactly once.',
@@ -32,7 +32,7 @@ export const RULES: Record<string, string> = {
   C7: 'A manager has at most five claims waiting.',
   C8: "A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them.",
   W2: 'Every manager is scored on their whole portfolio, never on part of it.',
-  W3: 'A week is scored at the first scoring run after it ends, never a week late.',
+  W3: "A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late.",
   W5: "A stock bought mid-week counts once in that week's score.",
   W6: "The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. A manager who never had a stock in the league loses to one who has. A manager holding only cash is scored at $0.00 like any other.",
   W7: "Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result.",
@@ -52,6 +52,7 @@ export const RULES: Record<string, string> = {
   D7: "An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap.",
   D8: "When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits.",
   D9: "A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick.",
+  D10: "Every draft pick, a manager's own or an auto-pick, is made at the stock's price at that moment under the hours in force, never at an older price standing in for it.",
   P1: "A manager cannot change another manager's picks, trades, claims or settings.",
   P2: "Someone who is not in a league cannot read that league's data.",
   P3: 'Someone signed out can read nothing but what the invite preview shows.',
@@ -78,6 +79,8 @@ export interface Violation {
   user?: string;
   /** Sim time of the thing (ms), for the failure page. */
   at?: number;
+  /** The known failure of the 23-hour day it is an instance of (known_failures.ts). */
+  known?: string;
   /** The steps just before it (filled by the runner). */
   before?: string[];
 }
@@ -285,8 +288,8 @@ export async function checkHoldings(w: World, r: Rubric, leagueId: string, weekN
  *   held entering the week (net of everything before the open): gain = qty x (close - open price),
  *     or qty x (sale price - open price) if sold during the week;
  *   bought during the week: gain = qty x (close - the purchase price), or (sale - purchase) if sold.
- * `open` is the first session's opening minute, `close` the last session's closing minute (the
- * regular hours' edges, as scoring reads them under `regular`).
+ * Under today's hours `open` is the first session's opening minute and `close` the last session's closing
+ * minute; on the 23-hour day they are the week's first and last trade (price_world.ts).
  */
 export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: number, weekEnd: number): number {
   return weekLots(w.prices, ev, uid, weekStart, weekEnd).reduce((sum, l) => sum + l.qty * (l.out - l.cost), 0);
@@ -295,7 +298,6 @@ export function expectedWeekGain(w: World, ev: Event[], uid: string, weekStart: 
 /** Shares one manager held in a week: what they went in at, and what they came out at (a sale, or the close). */
 export interface Lot { symbol: string; qty: number; cost: number; out: number; sold: boolean; /** Which of the week's buys these are; none for shares held at the open. */ buy?: number }
 export function weekLots(prices: World['prices'], ev: Event[], uid: string, weekStart: number, weekEnd: number): Lot[] {
-  const startDate = etDate(weekStart), endDate = etDate(weekEnd - 60_000);
   const lots: Array<{ symbol: string; qty: number; cost: number; sold?: number; buy?: number }> = [];
   let buys = 0;
   const held = new Map<string, number>();
@@ -303,7 +305,7 @@ export function weekLots(prices: World['prices'], ev: Event[], uid: string, week
     if (e.user !== uid || e.t >= weekStart) continue;
     held.set(e.symbol, (held.get(e.symbol) ?? 0) + (e.kind === 'sell' ? -e.qty : e.qty));
   }
-  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: prices.dailyOpen(symbol, startDate) });
+  for (const [symbol, qty] of held) if (qty > 1e-6) lots.push({ symbol, qty, cost: prices.weekStartPrice(symbol, weekStart) });
   for (const e of ev) {
     if (e.user !== uid || e.t < weekStart || e.t > weekEnd) continue;
     if (e.kind === 'sell') {
@@ -325,7 +327,7 @@ export function weekLots(prices: World['prices'], ev: Event[], uid: string, week
       lots.push({ symbol: e.symbol, qty: e.qty, cost: e.price, buy: buys++ });
     }
   }
-  return lots.map((l) => ({ ...l, out: l.sold ?? prices.dailyClose(l.symbol, endDate), sold: l.sold !== undefined }));
+  return lots.map((l) => ({ ...l, out: l.sold ?? prices.weekEndPrice(l.symbol, weekStart, weekEnd), sold: l.sold !== undefined }));
 }
 
 export async function checkWeekGains(w: World, r: Rubric, leagueId: string, weekNumber: number) {

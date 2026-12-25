@@ -30,6 +30,7 @@ League lifecycle, "League size").
 | D7 | An auto-pick takes the first stock in the manager's queue that is legal. With none, it takes the legal stock with the largest market cap. | Rules, Draft, "Auto-pick picks a good stock" |
 | D8 | When a turn's clock runs out, the auto-pick is made within 4 seconds. A turn that waited on a price outage is filled within 20 seconds of prices coming back. A turn with no stock that fits waits. | Rules, Draft, "The auto-pick is instant" |
 | D9 | A manager's own pick is never refused for having no price at a moment when the app can price that stock for an auto-pick. | Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
+| D10 | Every draft pick, a manager's own or an auto-pick, is made at the stock's price at that moment under the hours in force, never at an older price standing in for it. | Price spec, section 5, last bullet; Rules, Draft, "A manager's own pick is priced wherever the auto-pick can price it" |
 
 ## Owning and trading
 
@@ -63,7 +64,7 @@ League lifecycle, "League size").
 |---|---|---|
 | W1 | Every matchup is scored exactly once. | Repo notes, the all-or-nothing family |
 | W2 | Every manager is scored on their whole portfolio, never on part of it. | Repo notes, the all-or-nothing family, cases 1 to 4 |
-| W3 | A week is scored at the first scoring run after it ends, never a week late. | Price spec, section 7 |
+| W3 | A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late. | Price spec, section 7 |
 | W4 | Each manager's weekly dollar gain, as stored in cents, is the simulator's own separate calculation rounded to the cent: the two differ by no more than half a cent. | Rules, Scoring, "Dollars decide." |
 | W5 | A stock bought mid-week counts once in that week's score. | Repo notes, "Overloaded NULLs are type tags" |
 | W6 | The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. A manager who never had a stock in the league loses to one who has. A manager holding only cash is scored at $0.00 like any other. | Rules, Scoring, "Dollars decide.", "Level means level as shown", "A manager holding only cash is scored at $0.00, and can win"; "A finished week that dollars did not decide says who won and why" |
@@ -104,6 +105,20 @@ League lifecycle, "League size").
 
 ## Notes on single rules
 
+- **W3, a scoring run that comes before the closing prices** (2026-12-24). Raised by the
+  Test Lead. The first text said "at the first scoring run after it ends". On the longer
+  hours a week that ends on a half day (5:00 PM Eastern; the next is Friday 2027-11-26)
+  meets a scoring run at 5:00 PM, before any closing price is saved. The app skips the
+  week there, saves the closing prices at 7:25 PM and scores at 7:45 PM. That is right,
+  and the rule now says so. "Can read them": under the regular hours, any week-end run
+  after the close; under any other schedule, a week-end run 20 minutes or more after the
+  close, because the closing trades are read from history that late (price spec, section
+  7). A scoring run that comes earlier must skip the week and write no score; it does not
+  break W3. W3 fails when a week-end run that could read the prices does not save them,
+  when a scoring run after they are saved leaves the week unscored, or when the week is
+  scored a week late. No ruling says how soon after the close a week must be scored, and
+  no screen promises a time. On the regular hours a half-day Friday already closes at 1:00
+  PM Eastern and is scored at 4:15 PM. The Planner's reading; his to overrule.
 - **W4, why half a cent** (2026-12-21). The app stores a week's gain in cents. Measured on
   eight seasons, the largest gap between the stored figure and the unrounded separate
   calculation was $0.0046, and zero once that calculation was rounded to cents. So the
@@ -190,6 +205,24 @@ League lifecycle, "League size").
   refused. D9 holds the two together. It does not cover a pick refused as late: in that
   case the slow price can arrive after the clock, and the refusal is D3's. A stock the
   supplier gives no price for at all is refused for both kinds of pick, and is no failure.
+- **D10, the price a pick is made at** (2026-12-25). Raised by the Test Lead. D4 asks
+  that an auto-pick is legal at its price and D9 that an own pick is not refused, and
+  neither says which price. Seen in a throwaway copy with the fix of #793 taken out of
+  the own-pick path: on a Sunday morning under the longer hours, with every request for
+  the stock refused, a manager's own pick was made at the regular session's price, and no
+  draft rule failed. D10 is that rule, for both kinds of pick, judged alike.
+  - The price at that moment. In the regular hours, or while the regular hours are the
+    schedule in force: the price the draft has always used. Outside them with the longer
+    hours in force: the price a trade would be judged on (section 4 of the price spec),
+    and a stock with no live price at its last trade, because a draft does not wait for a
+    live price. There the regular session's price and the saved catalog price never stand
+    in. Prices are compared to the cent.
+  - When the supplier gives no price, no pick is made at an older one. A manager's own
+    pick is refused, which is no D9 failure, and an auto-pick waits, which is D8's.
+  - Not judged: a pick made while the app could not read which hours are in force. It
+    then prices from the regular feed so that the draft does not stop (D2), and a report
+    says the pick was not judged.
+  - The Planner's reading, as the bullet it comes from is. D4 keeps "legal at its price".
 - **J2, a scoring run that refused everything** (2026-12-23). Raised by the Test Lead. By
   its reading, `process-week-results` ends as `success` when a closed week had matchups
   to score and every one was refused by the eligibility guards. J2 fails that: the job

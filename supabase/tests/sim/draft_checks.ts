@@ -56,6 +56,8 @@ export interface DraftOpts {
   now: number;
   /** Why this league must be postponed, when the scenario made it so on purpose. */
   blocked?: string;
+  /** Could the app not read which hours are in force at `ms`? It then prices a pick from the regular feed, so that the draft does not stop. */
+  hoursUnread?(ms: number): boolean;
 }
 
 export const GRACE_MS = 2_000;
@@ -243,15 +245,20 @@ export function checkDraft(r: Rubric, b: DraftBook, tape: DraftTape, o: DraftOpt
     if (isSkip(p)) { fail('D2', `pick ${p.n} is empty.`, 'a stock', 'SKIP', p.at, p.user); mine.set(p.user, [...own, p]); continue; }
 
     const cost = p.qty * p.price, spent = own.reduce((n, x) => n + x.qty * x.price, 0);
+    // ── D10: the price of every pick ──────────────────────────────────────────────────────────
+    const clean = r.violations.length, whose = isAuto(p) ? 'the auto-pick' : "a manager's own pick";
+    if (o.hoursUnread?.(p.at)) r.notes.push(`D10 not judged for pick ${p.n} of ${b.name}: the app could not read which hours are in force.`);
+    else {
+      r.examined('D10');
+      if (!tape.canPrice(p.symbol, p.at)) fail('D10', `${whose} of ${p.symbol} (pick ${p.n}) was made while nothing could give the stock's price.`, 'no pick at an older price', usd(p.price), p.at, p.user);
+      else if (cents(tape.priceAt(p.symbol, p.at)) !== cents(p.price)) fail('D10', `${whose} of ${p.symbol} (pick ${p.n}) is not at the stock's price at that moment.`, usd(tape.priceAt(p.symbol, p.at)), usd(p.price), p.at, p.user);
+    }
     // ── D4: an auto-pick obeys what a manual pick must ────────────────────────────────────────
     if (isAuto(p)) {
       r.examined('D4');
-      const clean = r.violations.length;
       const bad = (what: string, expected: string, found: string) => fail('D4', `the auto-pick of ${p.symbol} (pick ${p.n}) ${what}.`, expected, found, p.at, p.user);
       if (taken.has(p.symbol)) bad('is a stock another manager has', 'a stock nobody has', p.symbol);
       if (!allowed(p.symbol)) bad('is a stock this league may not draft', 'a stock on the list', p.symbol);
-      if (!tape.hasPrice(p.symbol, p.at)) bad('is a stock with no price', 'a stock with a price', 'none');
-      else if (cents(tape.priceAt(p.symbol, p.at)) !== cents(p.price)) bad("is not at the stock's price at that moment", usd(tape.priceAt(p.symbol, p.at)), usd(p.price));
       const shares = b.stake === 'fixed_notional' ? (b.notional ?? 0) / p.price : 1;
       if (Math.abs(p.qty - shares) > SHARE) bad('is not the number of shares the league gives a pick', shares.toFixed(6), String(p.qty));
       if (b.slots.length) {
