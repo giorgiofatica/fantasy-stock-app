@@ -1,6 +1,6 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, not built. Docs only. **Revision 6 (2026-12-24, the Planner).** Base:
+Status: PLAN, not built. Docs only. **Revision 7 (2026-12-24, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
 
@@ -11,6 +11,9 @@ rebuilt from one-minute bars. Revision 6 drops that, on the Orchestrator's propo
 claim that waited fills at the price of the minute it fills. That is his rule as he was
 shown it: "fills the minute a price appears", and, with the 2026-12-18 question, "a claim
 that waits fills at the price when it appears" (section 0).
+
+**Revision 7** answers the same reviewer's second reading, of revision 6: two faults and
+four fixes, all small (section 12, second table). The design is unchanged.
 
 **Held.** He asked for a discussion of "when things should fail and when not" before this
 is built (PRODUCT_RULES, Trading, 2026-12-18, "A discussion he asked for is still owed").
@@ -141,8 +144,8 @@ Two rules.
   last trade, never a close. This is the rule a live buy has there.
 - **Inside the regular session: today's price.** Three sources, in order:
   1. the stock's latest `iex` trade, if it is stamped at or after the session's open;
-  2. else its two-sided `iex` quote stamped since the open, sides no more than 2% apart,
-     at the midpoint;
+  2. else, from open + 2 min on, its two-sided `iex` quote stamped since the open, sides
+     no more than 2% apart, at the midpoint;
   3. else its newest trade on any exchange that is at least 16 minutes old and stamped
      at or after the open (`sip` history).
 
@@ -152,6 +155,12 @@ Two rules.
   its start moved to the session's open. It is not asked before open + 16 min, when
   nothing it could return exists. The supplier's "recent data" 403 is "not yet", never a
   failed read (`_shared/week-edge-price.ts` `isRecentDataRefusal`, imported).
+
+  A quote is not used before open + 2 min (`open-price.ts:45` `FALLBACK_AFTER_MS`, the
+  rule the opening already has). A claim waiting since the evening must not fill on the
+  first wide quote of the morning. A trade counts at once. The reader says which of the
+  two it returned (`source`), so a midpoint that comes back before then is dropped and the
+  claim waits a minute.
 
 **The one condition, and how recent.** In regular hours a live buy takes the latest `iex`
 trade of any age; the age limit there is held for his ruling (`price-state.ts:12-15`). A
@@ -166,8 +175,9 @@ and never on IEX. Without it that claim is carried although the stock traded, ag
 cannot have a stock go priceless for a whole day" and the reading he confirmed (section
 0). It reads the newest trade only. No bar, no first print, no earlier moment. It needs no
 supplier contact: the price work on main already reads this data for a waiting stock's
-last trade and for the official closes. It is one small file and may land as its own pull
-request after pull request 3 (section 8). It must be live before `price_ready`.
+last trade and for the official closes. It is one small file and ships in pull request 3,
+not after it: without it a stock that never trades on IEX would wait all day, be carried
+every day, and block live buys of itself, which is worse than today's ending at 9:33.
 
 **What the simpler rule costs, stated.** On 2026-12-18 IX had no `iex` bar, a first good
 `iex` quote at 9:39:36 and a first `iex` trade at 9:43:31. Under this rule its claim fills
@@ -215,6 +225,11 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 | `claim_ahead` | A manager ahead in the order claimed the same stock, and that claim waits for a `price` | already refused, by the claim ahead |
 | `own_claim` | It sells the same stock as an earlier claim of the same manager that still waits. His own example of a first choice and a fallback on one drop | NOT refused |
 
+- **One reason is stored, tested in this order: `own_claim`, then `claim_ahead`, then
+  `price`.** A fallback whose own stocks also have no price is `own_claim`, and blocks
+  nothing. Stored as `price` it would bring back the freeze the reasons exist to prevent.
+  Each pass tests every waiting claim again, so when the claim it waited behind is
+  resolved, a claim that still lacks a price becomes `price` at that pass.
 - **A manager's other claims do not wait.** A later claim that sells a different stock, or
   pays cash, runs at the opening while their first choice waits. Holding them all back
   would keep a claim on a busy stock until the next morning because the manager's first
@@ -278,12 +293,16 @@ from 4:00 to 8:00 PM, when the free data has no live price for any stock.
   'pending'`, set `stage = 'queued'`, `waiting_since = null`, `wait_reason = null`. Every
   writer that ends a claim then satisfies the CHECKs without knowing about stages.
 - `claims_runs`: `claims_waiting integer not null default 0`; `wait_checked_at
-  timestamptz`; `wait_passes integer not null default 0`; `wait_failed_passes integer not
-  null default 0` (passes in which a price read failed); `wait_failed_since timestamptz`
-  (the start of the present unbroken run of such passes; null after a clean pass);
-  `wait_detail jsonb not null default '{}'` (the last pass: the stocks with no price, and
-  the stocks whose read failed, kept apart). The per-claim stage is the truth; the counts
-  are a report.
+  timestamptz` (the last pass); `wait_passes` and `wait_bad_passes`, `integer not null
+  default 0`; `wait_bad_since timestamptz` (the start of the present unbroken run of bad
+  passes; null after a clean one); `wait_longest_gap` and `wait_longest_bad`, `interval
+  not null default '0'` (the longest time between two passes, and the longest unbroken run
+  of bad passes, so far that day); `wait_detail jsonb not null default '{}'` (the last
+  pass: the stocks with no price, the stocks whose read failed, and the stocks not read,
+  kept apart). The per-claim stage is the truth; the counts are a report.
+- **A clean pass, for a league:** every stock its waiting claims need was read and
+  answered. A failed read makes the pass bad. So does a stock a cap left unread (section
+  5): a stock that was not asked is never counted as "no price".
 
 **One commit function, two passes, no signature change.** `p_plan` gains `pass:
 'open'|'wait'` (absent = `'open'`, so the `claims-run` in prod is unchanged during
@@ -304,8 +323,9 @@ rollout) and the outcome status `'wait'` with its `why`.
   the close and before the carry. Same locks in the same order (`:106-127`), same
   claim-order and waiver-order checks. It resolves what it can, rewrites each still
   waiting claim's reason, adds its counts to the row, and sets `claims_waiting`,
-  `wait_checked_at`, `wait_passes + 1`, the two failed-read fields and `wait_detail`. A
-  plan in which every outcome is `'wait'` is legal: it is the heartbeat.
+  `wait_passes + 1`, `wait_longest_gap` (the greater of itself and `now() -
+  wait_checked_at`), `wait_checked_at`, the bad-pass fields and `wait_detail`. A plan in
+  which every outcome is `'wait'` is legal: it is the heartbeat.
 - `served` continues (`row.claims_won + n` in a wait pass), so the Claims report lists a
   late fill after the open's.
 - Every won outcome records `fill: 'open'|'late'` from the PASS (the commit's knowledge,
@@ -322,7 +342,7 @@ rollout) and the outcome status `'wait'` with its `why`.
 | Minute cron `claims_run` | Re-scheduled (migration B) to post when `due` OR `waiting` is non-empty |
 | `claims_run_state` | Adds `stage`, `waiting_since`, `wait_reason` per claim |
 | `claims_hold_active` | Unchanged. The open pass's row lifts the league hold, so the league's other trading opens on time. The per-stock block (section 4) takes over |
-| `claims_move_unrun` | At the close it carries waiting claims as it carries any unrun claim (`20261224000000:149`) and in the SAME statement returns them to `stage = 'queued'` with no reason. It writes a new `repair_log` kind, `claims_carried_no_price`, with the claims, the stocks and the row's counters in `detail`. `worked` is true only when `wait_checked_at` is within 5 minutes of the window's close AND `wait_failed_passes = 0`: we looked all day, every read answered, and there was no price. Otherwise false: we were not looking, or some of our reads failed |
+| `claims_move_unrun` | At the close it carries waiting claims as it carries any unrun claim (`20261224000000:149`) and in the SAME statement returns them to `stage = 'queued'` with no reason. It writes a new `repair_log` kind, `claims_carried_no_price`, with the claims, the stocks and the row's counters in `detail`. `worked` is false only when we stopped looking, or our reads were bad, for more than 5 minutes at a stretch: `wait_longest_gap` or `wait_longest_bad` above 5 minutes, each counted up to the window's close (the time from the last pass to the close is a gap; a run of bad passes still open at the close is counted to the close). So a job dead from 10:00 to 3:50 reads false although its last pass was fresh, and one failed read among hundreds of passes reads true |
 | `claims_run_check` | The late arm is unchanged (the row exists, so the league is not late). New stale arm, section 6 |
 | `cancel_claim`, `set_claim_order` | Locked on the day (the opening has passed). After a carry the run date moves, so both work again until the next opening |
 | The app's Claims list | The row stays (pending). The app selects `stage`; the row's words are the Design Lead's (section 11) |
@@ -368,10 +388,12 @@ minute." A `claims_processing` refusal on one stock for hours would say which st
   that it is dropped for `no_live_price`. A swap needs the server's `symbol` to name the
   leg.
 
-**Why the edge check is enough, and its one limit.** The waiting mark is written in the
+**Why the edge check is enough, and its two limits.** The waiting mark is written in the
 same transaction as the `claims_runs` row that lifts the league hold, so there is no
-instant when neither applies. Like the hold, the block is fail-open on a read error
-(`claims-hold.ts:10-16`). A trade that slips through makes the claim fail at its fill with
+instant when neither applies. Limit one: like the hold, the block is fail-open on a read
+error (`claims-hold.ts:10-16`). Limit two: the check is read before the trade's write, not
+under its lock, so a live buy that passed the check seconds before a commit marked a
+claim waiting can still go through. Rare, accepted. In both cases the trade that slips through makes the claim fail at its fill with
 the ordinary reason, never two owners: both writes go through `record_trade_atomic`'s
 compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
 `20261227000000:104-105`) are unchanged.
@@ -390,12 +412,21 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
     stocks the first left without a live quote), judged by `judgeQuote`, imported, so the
     numbers cannot drift from a live buy's;
   - regular session: one `fetchWeekPrices` call (sources 1 and 2), then source 3 stock by
-    stock for the legs still without a price, at most 20 requests a pass. The stocks over
-    that number are read on the next pass, and the count goes into `wait_detail`.
+    stock for the legs still without a price, at most 20 requests a pass.
 - **One bad symbol must cost only itself.** A many-stock request that answers 4xx is asked
   again stock by stock, at most 30 single requests a pass (the `enrich-symbols` fix,
   CLAUDE.md success signals #7). This is done in `claims-run`'s own wrapper;
   `_shared/week-price.ts` is not edited.
+- **Both caps sweep, so no stock is starved.** The stocks to ask are sorted, and each pass
+  starts at `(minute number x the cap) mod (how many stocks)`, wrapping round. With N
+  stocks every one is asked at least once every `ceil(N / cap)` passes. The start comes
+  from the pass's minute; nothing is kept between runs. A stock a cap left unread is "not
+  read": it goes into `wait_detail.not_read`, its league's pass is bad (section 3), and
+  the run is not a success (section 6).
+- **The window closed under the pass.** A wait commit that answers `window_closed` ends
+  that league quietly, as its own result (`closed`): not a failed league and not work. The
+  carry has those claims. Today `run.ts:185-186` turns any refusal it does not know into a
+  failed league, so the case is added there.
 - **A failed read is never "no price".** The claim waits; the stock goes into
   `wait_detail.fetch_failed`; the pass is a failed run (section 6).
 - **The missing-price seam** (`plan.ts` seam 1): `onMissingPrice({ pass, rule, nowMs,
@@ -409,8 +440,8 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   at 9:01 PM.
 - **New private files in `claims-run/`:** `price-rule.ts` (which rule a pass uses, from
   `claims_run_day`'s reply), `current-price.ts` (the read for a pass: the night quotes,
-  today's price, the stock-by-stock retry), and `sip-last-trade.ts` (source 3; pull
-  request 3b). `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
+  today's price, the stock-by-stock retry, the sweep), and `sip-last-trade.ts` (source
+  3). `open-price.ts` is not edited. Every RPC result in `deps.ts` stays
   destructured with `error` checked.
 
 ## 6. What is recorded, and the push
@@ -422,7 +453,8 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   "committed N".
 - **A failed price read is a failed run** (rubric J2). The claims wait, because nothing
   ends for a fault of ours, but the pass is recorded `failed` with `price reads failed: N
-  stocks`. A pass that only waits on a missing price is a success that says how many
+  stocks`. A stock a cap left unread is undone work too: `price reads skipped: N stocks`,
+  also `failed`. A pass that only waits on a missing price is a success that says how many
   claims wait and why: `committed N; waiting W claims in L leagues (oldest since HH:MM)`.
   It is never "no claims due".
 - **The status row is not the record.** `cron_job_status` is one row per job per day, and
@@ -431,11 +463,14 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   section 3, which add up over the day) and `repair_log`.
 - **The stale arm of `claims_run_check`.** A league with claims waiting is stale when
   `wait_checked_at` is 5 or more minutes old (cause `no_pass`: nobody is checking,
-  including the case where no wait pass ever ran), or when `wait_failed_since` is 5 or
-  more minutes old (cause `reads_failing`). It writes `claims_wait_stale` and posts, every
-  5 minutes, like a late league. `repair_log` keeps one row per kind, league and day; a
-  second stall the same day reopens that row (`worked` back to null) and adds to
-  `detail.stalls`, so it is not lost.
+  including the case where no wait pass ever ran), or when `wait_bad_since` is 5 or more
+  minutes old (cause `reads_bad`: failed or unread). It writes `claims_wait_stale` and
+  posts, every 5 minutes, like a late league. `repair_log` keeps one row per kind, league
+  and day; a second stall the same day reopens that row (`worked` back to null) and adds
+  one to `detail.stalls`, so it is not lost and is counted once.
+- **When a stall settles** (`worked = true`): only when a pass has run since the stall
+  began AND `wait_bad_since` is null, which means that pass was clean. A pass that runs
+  but is still bad does not settle it.
 - **`fill` is the pass's**: `'open'` from the open pass, `'late'` from a wait pass. `late`
   (`run.ts:162`) is computed for the open pass only.
 
@@ -503,6 +538,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
 3. `two waiting claims, one gets a price`: that one fills, the other still waits.
 4. `two managers waiting on one stock: the one ahead when the price appears wins, the other loses waiver_order`.
 5. `own claims: a later claim with a different sale runs while the first waits`; `one with the same sale waits as own_claim`;
+   `a fallback whose sale stock has no price is stored own_claim, not price` (the order of the three reasons);
+   `it becomes price at the pass after its first choice fails`;
    `when the first fills, the same-sale claim is void`; `when the first fails, it runs`;
    `a manager behind does not wait behind a fallback`.
 6. `a cash claim behind a claim waiting on its sale price waits as claim_ahead; it runs once the claim ahead fails`.
@@ -515,10 +552,13 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `sale traded once at 9:30, buy first at 10:15: the claim fills at the 10:15 pass`;
     `a fallback released at 2:00 PM fills at the 2:00 PM prices, not the opening's`;
     `IX: no iex bar, a good quote at 9:39 -> fills at the 9:40 pass`;
-    `an open pass that first reaches a league at 9:50 still takes the opening print for a stock that has one`.
+    `an open pass that first reaches a league at 9:50 still takes the opening print for a stock that has one`;
+    `a wait pass before open + 2 min takes a trade but not a quote: a claim waiting since the evening does not fill on the first wide quote`.
 12. Source 3: `no request before open + 16 min`; `none asks for data under 16 minutes old`;
     `asked only for a leg sources 1 and 2 left without a price`; `a trade from before the open is refused`;
-    `the recent-data 403 is not yet, never a failed read`; `any other 403 is a failed read`; `at most 20 a pass, the rest next pass`.
+    `the recent-data 403 is not yet, never a failed read`; `any other 403 is a failed read`;
+    `with 45 stocks and a cap of 20, every stock is asked within 3 passes` (planted break: the list always starts at 0);
+    `a stock the cap left unread is not_read, its league's pass is bad, and the run is failed`.
 13. Night: `a claim whose stocks both have a live quote fills at the midpoints`;
     `a stale, wide, thin, one-sided or crossed quote waits`; `a last trade never fills a claim at night`.
     Mutations to kill: dropping the 60 s limit; reading a waiting stock's last trade as its price.
@@ -526,16 +566,19 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `a claims_run_day reply without the regular session's instants fails the run and guesses no rule`.
 15. `the evening open pass does not hold the league: a busy claim fills in the pass that leaves a quiet one waiting`.
 16. `parity: the many-stock quote read and fetchDataPrice give the same state and price for the same quote bodies`.
-17. `a 4xx on a many-stock read is retried stock by stock; one bad symbol costs only itself; at most 30 a pass`.
+17. `a 4xx on a many-stock read is retried stock by stock; one bad symbol costs only itself`;
+    `at most 30 a pass, sweeping, so the 31st is asked on the next pass`.
 18. `one read per pass: two leagues claiming one stock fill it at one price`; `a sale and its buy come from the same read`;
     `a retry reuses a quote inside its 60 s and reads again past it`; `a claim committed by an earlier pass is never filled twice`.
 19. `the weekly reset lands while a claim waits: the pass answers order_changed and the new order decides`.
 20. Status: `a pass whose price read failed ends failed and its claims still wait`;
     `a pass that only waits ends success with work=0 and says how many wait and why`;
     `a pass that resolves nothing does not replace a same-day failed, nor an earlier "committed N"`;
-    `only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`; `an RPC error in a wait pass is a failed league`.
+    `only waiting leagues is never "no claims due"`; `a wait-pass fill is not late`; `an RPC error in a wait pass is a failed league`;
+    `a commit answering window_closed ends the league as closed, not failed`.
 21. The block: `a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol, never claims_processing`;
-    `a stock claimed only by a fallback is not blocked`; `four fallbacks behind one quiet first choice block nothing`;
+    `a stock claimed only by a fallback is not blocked, and the fallback sells a QUIET stock with no price`;
+    `four such fallbacks behind one quiet first choice block nothing`;
     `another league is not blocked`; `the claimant's live sale of the claim's sale stock is refused claims_processing`;
     `a swap is checked on both legs and names the leg`; `a read error lets the trade through and logs`.
     App: `recordTradeOutcome keeps symbol for no_live_price`.
@@ -554,12 +597,14 @@ PGlite on the full chain (new `supabase/tests/claims_wait.pglite.test.ts`):
     `it does not make every pass answer claims_changed`.
 30. `a wait commit after the window closed answers window_closed and writes nothing`.
 31. The carry: `a waiting claim is carried as an ordinary claim` (run date moved, queued, no reason, `claims_moved` plus
-    `claims_carried_no_price`); `worked is true only with a fresh heartbeat and no failed pass all day, and the counters are in detail`;
+    `claims_carried_no_price`); `worked: a job silent from 10:00 to 3:50 with one fresh pass at the end is false`; `one failed read among hundreds of passes is true`;
+    `six minutes of bad passes is false`; `the time from the last pass to the close counts as a gap`; `the counters are in detail`;
     `under extended a claim waiting at the 8:00 PM close is carried to the window that opens at 9:00 PM`;
     `it can be cancelled and reordered until then and locks again at that opening`.
 32. The check: `a league with only waiting claims and a fresh heartbeat is not late and not stale`;
-    `claims waiting and no wait pass ever ran -> stale after 5 minutes`; `reads failing for 5 minutes -> stale, cause reads_failing`;
-    `a second stall the same day reopens the row and is counted`.
+    `claims waiting and no wait pass ever ran -> stale after 5 minutes`; `bad passes for 5 minutes -> stale, cause reads_bad`;
+    `a pass that runs but is still bad does not settle the stall; a clean pass does`;
+    `a second stall the same day reopens the row and is counted once`.
 33. `claims_trade_hold` matrix: league hold, a buy waiting for a price, a fallback, a waiting sale, another league,
     `a claim left waiting on an old date blocks nothing`.
 34. Grants by proacl for every new or re-created function; `claims_hold_active` still granted to `service_role`.
@@ -591,13 +636,12 @@ same new columns, and splitting them leaves a stage nothing clears.
 | 1 | Migrations A and B, the checks, the PGlite tests | one `db push` while the market is closed; the checks SQL | nothing |
 | 2 | `record-trade`: the block for a claim waiting for a price | one deploy, byte-verified | nothing until a claim waits |
 | 2b | `draft-order-notify`: a late fill's push without "at the open" | one deploy | nothing until a claim fills late |
-| 3 | `claims-run`: waiting, today's price (sources 1 and 2), the night quotes, one read per pass, the records. With it, on the Test Lead's branch: the rubric text and the simulator's checks | one deploy, byte-verified | under `regular`, a claim like IX fills at about 9:40 where it ended before. The night rule cannot be reached under `regular` |
-| 3b | `claims-run`: source 3 (`sip-last-trade.ts`) | one deploy | a claim on a stock that never trades on IEX fills about 16 minutes after its first trade of the day |
+| 3 | `claims-run`: waiting, today's price (all three sources), the night quotes, one read per pass, the records. With it, on the Test Lead's branch: the rubric text and the simulator's checks | one deploy, byte-verified | under `regular`, a claim like IX fills at about 9:40 where it ended before, and a claim on a stock that never trades on IEX fills about 16 minutes after its first trade of the day. The night rule cannot be reached under `regular` |
 | 4 | the app: `symbol` kept for `no_live_price`; the waiting row | a build | after the Design Lead's row |
 
 **Order.** 1 before everything: the functions call its RPCs and read its reply keys. 2 and
-2b before 3: the block and the true push must be live before any claim can wait. 3b may
-ride with 3. Before `price_ready` is set: 1, 2, 2b, 3 and 3b live; a simulated season
+2b before 3: the block and the true push must be live before any claim can wait. Before
+`price_ready` is set: 1, 2, 2b and 3 live; a simulated season
 under `extended` with claims at the evening opening; the two measuring lines of section
 11.
 
@@ -631,7 +675,8 @@ never near an opening, the claims run, or the Friday close and Saturday heal):
 SELECT count(*) FROM claims WHERE reason = 'no_price' AND resolved_at > '<release ts>';   -- 0
 -- Waiting claims, why, and the heartbeat:
 SELECT c.league_id, c.symbol, c.stage, c.wait_reason, c.waiting_since,
-       r.claims_waiting, r.wait_checked_at, r.wait_passes, r.wait_failed_passes, r.wait_detail
+       r.claims_waiting, r.wait_checked_at, r.wait_passes, r.wait_bad_passes,
+       r.wait_longest_gap, r.wait_longest_bad, r.wait_detail
   FROM claims c JOIN claims_runs r ON r.league_id = c.league_id AND r.run_date = c.run_date
  WHERE c.status = 'pending' AND c.stage = 'waiting';          -- wait_checked_at within 2 min
 -- Late fills, their trades, and where each price came from:
@@ -715,7 +760,8 @@ were told to him on 2026-12-07 and 2026-12-18. It was never put to him as a ques
 - A fallback holds nothing: no block, and nobody waits behind it.
 - The weekly reset landing while a claim waits; cancel while waiting stays locked, as his
   approved row shows.
-- A carry is not a fault only when we looked all day and every read answered.
+- A carry is a fault only when we stopped looking, or our reads were bad, for more than 5
+  minutes at a stretch.
 - `missed_run` is not a question (section 9).
 
 **For the Design Lead** (words and rows):
@@ -752,7 +798,7 @@ finding was about.
 | B2 | The live-buy block covered every waiting claim, so one quiet first choice with four busy fallbacks froze four busy stocks | **Fixed.** The reason a claim waits is stored; only `price` blocks (sections 2.4 and 4; tests 21, 33). What is left, a real swap that sells a quiet stock, is stated in 2.4 |
 | B3 | Sale traded once at 9:30, buy first at 10:15: carried although both traded | **Gone.** Each leg takes its latest trade since the open. This is why no shorter age limit is set (test 11) |
 | B4 | The change of source at open + 3 min: a late open pass made every claim wait to 9:46; an inverted range; the fallback could fire before `sip` was readable | **Gone.** No change of source. A late open pass still reads the opening print. The all-exchange read is not asked before open + 16 min (tests 11, 12) |
-| B5 | The row held only the last pass; `wait_checked_at` NULL if no wait pass ran; a second stall not logged | **Fixed.** Counters that add up over the day; the open commit sets `wait_checked_at`; a second stall reopens the row (sections 3 and 6; tests 23, 31, 32). "Failed for the whole hold" is gone with the rule that needed it |
+| B5 | The row held only the last pass; `wait_checked_at` NULL if no wait pass ran; a second stall not logged | **Fixed.** The longest gap and the longest bad stretch of the day are kept; the open commit sets `wait_checked_at`; a second stall reopens the row (sections 3 and 6; tests 23, 31, 32). "Failed for the whole hold" is gone with the rule that needed it |
 | B6 | A heartbeat counted as work overwrote a real `failed` within a minute | **Fixed.** Work is claims resolved; a heartbeat is `work=0` and is written only over a trivial row (test 20). A later pass that fills a claim still replaces `failed`, by the shared rule; the lasting record is `claims_runs` and `repair_log` |
 | S1 | A wait commit could write after the close | **Fixed.** The window is read under the commit's locks; `window_closed`, nothing written (test 30) |
 | S2 | One stray queued claim made every wait pass answer `claims_changed` | **Fixed, the other way round.** Neither set is filtered by stage: both are every pending claim due, so the stray is processed, not stranded (test 29) |
@@ -762,3 +808,15 @@ finding was about.
 | Note | Bound the block to the current trading day | **Fixed** (section 4, point 3; test 33) |
 | Note | Drop "at the open" from a late fill's push in the same release | **Fixed**, and earlier: it deploys before `claims-run` (pull request 2b) |
 | Note | Say what a rollback leaves behind | **Done** (section 8) |
+| Note | A live buy that passed the block check seconds before a commit of only waiting outcomes can still go through | **Written, accepted as rare** (section 4, limit two). The claim then ends `symbol_owned` |
+
+**The second reading, of revision 6** (same reviewer; all six taken, none refused):
+
+| | The finding | Answer |
+|---|---|---|
+| 1 | No order between the wait reasons: a fallback selling a quiet stock was both `price` and `own_claim`, and stored as `price` it froze its stock again | **Fixed.** `own_claim`, then `claim_ahead`, then `price` (section 2.4; tests 5, 21) |
+| 2 | The caps could starve the same stocks all day, and the carry still said `worked` | **Fixed.** Both caps sweep from the pass's minute; an unread stock is "not read", its pass is bad and the run is failed (sections 3, 5, 6; tests 12, 17) |
+| 3 | A wait pass could fill a claim on the first wide quote of the morning | **Fixed.** No quote before open + 2 min; a trade counts at once (section 2.2; test 11) |
+| 4 | `worked` misled both ways, and the stall's settling was not stated | **Fixed.** The longest gap and the longest bad stretch decide, at 5 minutes; a stall settles only on a clean pass (sections 3 and 6; tests 31, 32) |
+| 5 | `window_closed` would have been a failed league | **Fixed.** Its own quiet result in `run.ts` (section 5; test 20) |
+| 6 | The all-exchange read should ship with pull request 3 | **Taken.** Pull request 3b is gone (sections 2.2 and 8) |
