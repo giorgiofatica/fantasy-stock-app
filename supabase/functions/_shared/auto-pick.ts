@@ -633,7 +633,9 @@ export interface AutoPickPorts {
   eligibility(symbols: string[]): Promise<Map<string, Set<string>>>;
   /** Live fill price; price null = could not be priced. */
   /** `down`: no price because the vendor failed the request (vendorFailed), not because it has none. */
-  livePrice(symbol: string): Promise<{ price: number | null; source: string | null; down?: boolean }>;
+  /** `noSnapshot`: priced under the added hours' rule (draft-price.ts); the screen's regular-feed
+   * price must not stand in for it. */
+  livePrice(symbol: string): Promise<{ price: number | null; source: string | null; down?: boolean; noSnapshot?: boolean }>;
   /** The batched live-price SCREEN: latest trade / minute-bar prices for up to
    * SCREEN_CHUNK symbols, using at most `maxRequests` vendor requests. NEVER
    * throws: a symbol it could not price is simply absent (the caller falls back
@@ -841,7 +843,7 @@ export async function chooseAutoPick(
   const vendorDown = () => unanswered >= 2;
   const askLive = async (symbol: string) => {
     const fill = await ports.livePrice(symbol);
-    if (fill.price != null || !fill.down) return fill;
+    if (fill.price != null || !fill.down || fill.noSnapshot) return fill;
     if (!screened.has(symbol)) await screen([symbol]);
     const price = screened.get(symbol);
     return price != null ? { price, source: 'snapshot' } : fill;
@@ -856,7 +858,8 @@ export async function chooseAutoPick(
     const live = await askLive(symbol);
     if (live.price == null) {
       outages++;
-      if (live.down && (screenDown || Date.now() > deadline)) { // the screen did not answer, or there was no time to ask it
+      // the screen did not answer, there was no time to ask it, or it may not stand in
+      if (live.down && (live.noSnapshot || screenDown || Date.now() > deadline)) {
         unanswered++;
         return null;
       }
@@ -866,7 +869,8 @@ export async function chooseAutoPick(
     await ports.clearPriceFailure(symbol);
     // Write back only a trade or a bar price (the fresh sources). A bid/ask quote
     // is a looser signal and must not move the cache every league prices from.
-    if (live.source === 'trade.p' || live.source === 'bar.c') {
+    // `<feed>.trade.p` is the added hours' last real trade (draft-price.ts).
+    if (live.source === 'bar.c' || live.source?.split('.').slice(-2).join('.') === 'trade.p') {
       await ports.recordLivePrices(new Map([[symbol, live.price]]));
     }
     await eligibilityFor([symbol]);

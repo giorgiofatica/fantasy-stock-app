@@ -76,10 +76,10 @@
 // Writes use the service-role client, so membership is checked in-code.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { fetchFillPrice } from '../_shared/alpaca-price.ts';
+import { fetchDraftPrice, readDraftPriceContext } from '../_shared/draft-price.ts';
 import { secondPrice } from './second-price.ts';
 import { fetchEligibleCategoryIds } from '../_shared/category-eligibility.ts';
-import { decideAutoPickGate, decideManualPickClock } from '../_shared/auto-pick.ts';
+import { decideAutoPickGate, decideManualPickClock, MANUAL_PICK_GRACE_MS } from '../_shared/auto-pick.ts';
 import {
   autoPickTurnLeased,
   fetchDraftClock,
@@ -354,10 +354,15 @@ Deno.serve(async (req: Request) => {
     if (late) return late;
 
     if (!ALPACA_KEY || !ALPACA_SECRET) return json({ ok: false, reason: 'server_config_error' }, 500);
-    const fill = await fetchFillPrice(symbol, ALPACA_KEY, ALPACA_SECRET);
+    const priceContext = await readDraftPriceContext(admin);
+    const pricingSince = Date.now();
+    const fill = await fetchDraftPrice(symbol, priceContext, ALPACA_KEY, ALPACA_SECRET);
     // The vendor failed the one-stock requests: ask once the way the auto-pick does (second-price.ts).
-    const second = await secondPrice(symbol, fill, ALPACA_KEY, ALPACA_SECRET);
-    if (second != null) {
+    // Not under the added hours' rule: the snapshot is the regular feed, an older price there.
+    const second = fill.dataRule ? null : await secondPrice(symbol, fill, ALPACA_KEY, ALPACA_SECRET);
+    // The added hours' rule asks up to four requests in turn, each able to wait out its timeout.
+    const slow = fill.dataRule && Date.now() - pricingSince > MANUAL_PICK_GRACE_MS;
+    if (second != null || slow) {
       // Those requests can take 25 seconds to fail, long enough for the turn to run out: read the clock again.
       const lateNow = await refusedByClock();
       if (lateNow) return lateNow;

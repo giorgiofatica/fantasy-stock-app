@@ -689,6 +689,27 @@ Deno.serve(async (req) => {
       // 8. Apply the writes. Both paths are idempotent on the
       //    (league_id, user_id, week_number, symbol) unique constraint, so an
       //    overlapping retry re-converges instead of duplicating or failing.
+      //    ORDER MATTERS: the mid-week buys' rows go in FIRST, in one all-or-nothing
+      //    statement, and nothing is closed until every buy has its row. process-week-results
+      //    judges each manager by the rows that exist, so a manager whose buy has no row
+      //    must not have all their other rows closed: they would look finished and be
+      //    scored without the buy. Closing first left exactly that if this run stopped here.
+      const newSnapshots = work.inserts;
+      if (newSnapshots.length > 0) {
+        const { error: upsertErr } = await supabase
+          .from('week_snapshots')
+          .upsert(newSnapshots, { onConflict: 'league_id,user_id,week_number,symbol' });
+
+        if (upsertErr) {
+          console.error(`Failed to write mid-week snapshots for league ${leagueId}; closing nothing this run:`, upsertErr);
+          anyIncomplete = true;
+          results.push({ leagueId, week: currentWeek, updated: 0, newSnapshots: 0, incomplete: true, midWeekWriteFailed: true });
+          continue;
+        }
+        console.log(`Created ${newSnapshots.length} new snapshots for mid-week purchases in league ${leagueId}`);
+        totalNewSnapshots += newSnapshots.length;
+      }
+
       let updatesForLeague = 0;
       for (const u of work.updates) {
         const { error: updateErr } = await supabase
@@ -701,21 +722,6 @@ Deno.serve(async (req) => {
           anyIncomplete = true;
         } else {
           updatesForLeague++;
-        }
-      }
-
-      const newSnapshots = work.inserts;
-      if (newSnapshots.length > 0) {
-        const { error: upsertErr } = await supabase
-          .from('week_snapshots')
-          .upsert(newSnapshots, { onConflict: 'league_id,user_id,week_number,symbol' });
-
-        if (upsertErr) {
-          console.error(`Failed to write mid-week snapshots for league ${leagueId}:`, upsertErr);
-          anyIncomplete = true;
-        } else {
-          console.log(`Created ${newSnapshots.length} new snapshots for mid-week purchases in league ${leagueId}`);
-          totalNewSnapshots += newSnapshots.length;
         }
       }
 

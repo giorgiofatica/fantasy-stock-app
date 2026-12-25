@@ -419,7 +419,11 @@ async function withFetch<T>(handler: (url: string) => Response, fn: (urls: strin
   }
 }
 const snapshotsOf = (url: string) => decodeURIComponent(new URL(url).searchParams.get('symbols') ?? '').split(',');
-const screenPorts = () => supabaseAutoPickPorts({}, 'L', { alpacaKey: 'k', alpacaSecret: 's' });
+/** The schedule production has: `regular` in force. */
+const regularSchedule = {
+  rpc: () => Promise.resolve({ data: [{ status: 'closed', schedule: 'regular' }], error: null }),
+};
+const screenPorts = () => supabaseAutoPickPorts(regularSchedule, 'L', { alpacaKey: 'k', alpacaSecret: 's' });
 
 Deno.test('screen port: one 200 request prices the chunk from latestTrade, then minuteBar; a quote-only symbol is left out', async () => {
   await withFetch((url) =>

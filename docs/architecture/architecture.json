@@ -2,27 +2,51 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "4529a19d37cf3e0714f30879f7daef61ce8aef7c",
-    "commitShort": "4529a19d",
+    "commit": "b52c7cb56a7b11bb75f3cc64bbd22dbd81db7245",
+    "commitShort": "b52c7cb5",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/week-end-second-chances",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/migrations/20270101000000_week_end_second_chances.sql"
+        "path": "supabase/functions/_shared/auto-pick.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/draft-price.test.ts"
+      },
+      {
+        "code": "A",
+        "path": "supabase/functions/_shared/draft-price.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/draft-write.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/_shared/draft-write.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/snapshot-week-end/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/validate-and-record-pick/index.ts"
       }
     ],
-    "timestamp": "2026-12-25T05:50:01Z",
-    "sourceHash": "sha256:047f664ff86dc972e3caad92bbbeb2242619c110dff2f90ff3f27aeb0ff8c81e",
+    "timestamp": "2026-12-25T17:05:18Z",
+    "sourceHash": "sha256:ef458d393bc9ee0d81d2941e3fe4e2af47364a5777009da50a8929f6a894573e",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 82.8,
-    "ageDays": 3.4,
+    "ageHours": 94,
+    "ageDays": 3.9,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -1575,7 +1599,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 784
+        "lines": 790
       },
       "db": null,
       "declared": null,
@@ -1745,7 +1769,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 437
+        "lines": 442
       },
       "db": null,
       "declared": null,
@@ -21534,7 +21558,7 @@
       "payload": ".from('week_snapshots').update()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:695"
+        "supabase/functions/snapshot-week-end/index.ts:716"
       ]
     },
     {
@@ -21547,7 +21571,7 @@
       "payload": ".from('week_snapshots').upsert()",
       "columns": [],
       "callSites": [
-        "supabase/functions/snapshot-week-end/index.ts:710"
+        "supabase/functions/snapshot-week-end/index.ts:700"
       ]
     },
     {
@@ -21894,7 +21918,7 @@
         "is_draftable, last_price"
       ],
       "callSites": [
-        "supabase/functions/validate-and-record-pick/index.ts:379"
+        "supabase/functions/validate-and-record-pick/index.ts:384"
       ]
     },
     {
@@ -34861,7 +34885,7 @@
           "edge": "e.fn.snapshot-week-end->tbl.week_snapshots#update",
           "detail": "Writes week_end_price onto existing Monday rows.",
           "files": [
-            "supabase/functions/snapshot-week-end/index.ts:696"
+            "supabase/functions/snapshot-week-end/index.ts:717"
           ]
         },
         {
@@ -34871,7 +34895,7 @@
           "files": [
             "supabase/functions/snapshot-week-end/close.ts:107",
             "supabase/functions/snapshot-week-end/close.ts:165",
-            "supabase/functions/snapshot-week-end/index.ts:711"
+            "supabase/functions/snapshot-week-end/index.ts:701"
           ]
         },
         {
@@ -37090,13 +37114,13 @@
       "supabase/functions/_shared/draft-start.ts:248 -> postpone_league_draft",
       "supabase/functions/_shared/draft-start.ts:334 -> start_league_draft",
       "supabase/functions/_shared/draft-start.ts:427 -> record_draft_watch",
-      "supabase/functions/_shared/draft-write.ts:195 -> get_draft_clock",
-      "supabase/functions/_shared/draft-write.ts:262 -> finalize_league_draft",
-      "supabase/functions/_shared/draft-write.ts:289 -> draft_feasibility_pool",
-      "supabase/functions/_shared/draft-write.ts:459 -> claim_outage_escalation",
-      "supabase/functions/_shared/draft-write.ts:578 -> note_draft_bounded",
-      "supabase/functions/_shared/draft-write.ts:852 -> auto_pick_search_candidates",
-      "supabase/functions/_shared/draft-write.ts:895 -> record_live_prices",
+      "supabase/functions/_shared/draft-write.ts:197 -> get_draft_clock",
+      "supabase/functions/_shared/draft-write.ts:264 -> finalize_league_draft",
+      "supabase/functions/_shared/draft-write.ts:291 -> draft_feasibility_pool",
+      "supabase/functions/_shared/draft-write.ts:461 -> claim_outage_escalation",
+      "supabase/functions/_shared/draft-write.ts:580 -> note_draft_bounded",
+      "supabase/functions/_shared/draft-write.ts:857 -> auto_pick_search_candidates",
+      "supabase/functions/_shared/draft-write.ts:900 -> record_live_prices",
       "supabase/functions/_shared/market-guard.ts:48 -> check_and_bump_rate_limit",
       "supabase/functions/_shared/market-hours.ts:105 -> trading_window_status",
       "supabase/functions/_shared/trading-calendar.ts:101 -> trading_calendar_windows",
@@ -37300,30 +37324,30 @@
       "supabase/functions/_shared/draft-start.ts:204 -> league_roster_reconfirm.select",
       "supabase/functions/_shared/draft-start.ts:207 -> draft_postponements.select",
       "supabase/functions/_shared/draft-start.ts:211 -> league_renewal_responses.select",
-      "supabase/functions/_shared/draft-write.ts:124 -> leagues.select",
-      "supabase/functions/_shared/draft-write.ts:129 -> league_members.select",
-      "supabase/functions/_shared/draft-write.ts:135 -> league_draft_order.select",
-      "supabase/functions/_shared/draft-write.ts:150 -> drafts.select",
-      "supabase/functions/_shared/draft-write.ts:159 -> trades.select",
-      "supabase/functions/_shared/draft-write.ts:212 -> league_draft_slots.select",
-      "supabase/functions/_shared/draft-write.ts:349 -> draft_stalls.insert",
-      "supabase/functions/_shared/draft-write.ts:363 -> draft_stalls.update",
-      "supabase/functions/_shared/draft-write.ts:412 -> draft_turn_outages.insert",
-      "supabase/functions/_shared/draft-write.ts:426 -> draft_turn_outages.update",
-      "supabase/functions/_shared/draft-write.ts:445 -> draft_stalls.insert",
-      "supabase/functions/_shared/draft-write.ts:480 -> draft_turn_outages.update",
-      "supabase/functions/_shared/draft-write.ts:493 -> draft_turn_outages.update",
-      "supabase/functions/_shared/draft-write.ts:516 -> draft_turn_outages.select",
-      "supabase/functions/_shared/draft-write.ts:543 -> draft_stalls.select",
-      "supabase/functions/_shared/draft-write.ts:610 -> drafts.insert",
-      "supabase/functions/_shared/draft-write.ts:633 -> draft_stalls.delete",
-      "supabase/functions/_shared/draft-write.ts:636 -> draft_turn_outages.delete",
-      "supabase/functions/_shared/draft-write.ts:833 -> draft_queue.select",
-      "supabase/functions/_shared/draft-write.ts:843 -> symbols.select",
-      "supabase/functions/_shared/draft-write.ts:872 -> auto_pick_price_failures.select",
-      "supabase/functions/_shared/draft-write.ts:881 -> auto_pick_price_failures.upsert",
-      "supabase/functions/_shared/draft-write.ts:886 -> auto_pick_price_failures.delete",
-      "supabase/functions/_shared/draft-write.ts:909 -> symbols.select",
+      "supabase/functions/_shared/draft-write.ts:126 -> leagues.select",
+      "supabase/functions/_shared/draft-write.ts:131 -> league_members.select",
+      "supabase/functions/_shared/draft-write.ts:137 -> league_draft_order.select",
+      "supabase/functions/_shared/draft-write.ts:152 -> drafts.select",
+      "supabase/functions/_shared/draft-write.ts:161 -> trades.select",
+      "supabase/functions/_shared/draft-write.ts:214 -> league_draft_slots.select",
+      "supabase/functions/_shared/draft-write.ts:351 -> draft_stalls.insert",
+      "supabase/functions/_shared/draft-write.ts:365 -> draft_stalls.update",
+      "supabase/functions/_shared/draft-write.ts:414 -> draft_turn_outages.insert",
+      "supabase/functions/_shared/draft-write.ts:428 -> draft_turn_outages.update",
+      "supabase/functions/_shared/draft-write.ts:447 -> draft_stalls.insert",
+      "supabase/functions/_shared/draft-write.ts:482 -> draft_turn_outages.update",
+      "supabase/functions/_shared/draft-write.ts:495 -> draft_turn_outages.update",
+      "supabase/functions/_shared/draft-write.ts:518 -> draft_turn_outages.select",
+      "supabase/functions/_shared/draft-write.ts:545 -> draft_stalls.select",
+      "supabase/functions/_shared/draft-write.ts:612 -> drafts.insert",
+      "supabase/functions/_shared/draft-write.ts:635 -> draft_stalls.delete",
+      "supabase/functions/_shared/draft-write.ts:638 -> draft_turn_outages.delete",
+      "supabase/functions/_shared/draft-write.ts:838 -> draft_queue.select",
+      "supabase/functions/_shared/draft-write.ts:848 -> symbols.select",
+      "supabase/functions/_shared/draft-write.ts:877 -> auto_pick_price_failures.select",
+      "supabase/functions/_shared/draft-write.ts:886 -> auto_pick_price_failures.upsert",
+      "supabase/functions/_shared/draft-write.ts:891 -> auto_pick_price_failures.delete",
+      "supabase/functions/_shared/draft-write.ts:914 -> symbols.select",
       "supabase/functions/_shared/job-status-io.ts:149 -> cron_job_status.select",
       "supabase/functions/_shared/job-status-io.ts:198 -> cron_job_status.update",
       "supabase/functions/_shared/job-status-io.ts:99 -> cron_job_status.upsert",
@@ -37414,8 +37438,8 @@
       "supabase/functions/snapshot-week-end/index.ts:460 -> week_snapshots.select",
       "supabase/functions/snapshot-week-end/index.ts:465 -> drafts.select",
       "supabase/functions/snapshot-week-end/index.ts:589 -> matchups.update",
-      "supabase/functions/snapshot-week-end/index.ts:695 -> week_snapshots.update",
-      "supabase/functions/snapshot-week-end/index.ts:710 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-end/index.ts:700 -> week_snapshots.upsert",
+      "supabase/functions/snapshot-week-end/index.ts:716 -> week_snapshots.update",
       "supabase/functions/snapshot-week-start/index.ts:1012 -> week_snapshots.upsert",
       "supabase/functions/snapshot-week-start/index.ts:212 -> trades.select",
       "supabase/functions/snapshot-week-start/index.ts:239 -> matchups.select",
@@ -37434,7 +37458,7 @@
       "supabase/functions/symbols-search/index.ts:191 -> symbols.select",
       "supabase/functions/symbols-search/index.ts:202 -> symbols.select",
       "supabase/functions/validate-and-record-pick/index.ts:217 -> league_members.select",
-      "supabase/functions/validate-and-record-pick/index.ts:379 -> symbols.select",
+      "supabase/functions/validate-and-record-pick/index.ts:384 -> symbols.select",
       "supabase/functions/validate-and-record-pick/index.ts:6 -> drafts.insert"
     ],
     "wrappers": [
@@ -37713,11 +37737,11 @@
       "apps/mobile/lib/pushTokenStore.ts:66 on_conflict push_tokens (user_id)",
       "apps/web/src/pages/Login.jsx:120 on_conflict user_profiles (id)",
       "apps/web/src/pages/Profile.jsx:84 on_conflict user_profiles (id)",
-      "supabase/functions/_shared/draft-write.ts:881 on_conflict auto_pick_price_failures (league_id,symbol)",
+      "supabase/functions/_shared/draft-write.ts:886 on_conflict auto_pick_price_failures (league_id,symbol)",
       "supabase/functions/_shared/job-status-io.ts:99 on_conflict cron_job_status (job_name,run_date)",
       "supabase/functions/process-week-results/standings-sync.ts:102 on_conflict league_standings (league_id,user_id)",
       "supabase/functions/refresh-symbols/index.ts:170 on_conflict symbols (symbol)",
-      "supabase/functions/snapshot-week-end/index.ts:710 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
+      "supabase/functions/snapshot-week-end/index.ts:700 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/functions/snapshot-week-start/index.ts:1012 on_conflict week_snapshots (league_id,user_id,week_number,symbol)",
       "supabase/migrations/20250819185319_leagues_rules.sql:11 drop leagues_budget_mode_check",
       "supabase/migrations/20250819185319_leagues_rules.sql:2 drop leagues_num_participants_check",
