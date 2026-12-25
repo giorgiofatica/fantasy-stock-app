@@ -50,12 +50,14 @@ class Fake {
   /** every price request, by path */
   asked: string[] = [];
   /** the reply to a one-stock price request, and to the many-stock snapshot */
-  oneStock: () => Response = () => new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
+  oneStock: (url: URL) => Response = () => new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
   snapshot: () => Response = () => new Response('{"message":"stub"}', { status: 500, headers: JSON_HEADERS });
   /** let the pick be written */
   recordPicks = false;
   written: Record<string, unknown>[] = [];
   alpacaCalls = 0;
+  /** trading_window_status's schedule, as production has it; null = the row cannot be read */
+  schedule: string | null = 'regular';
   rpcs: string[] = [];
   /** every write (POST/PATCH/DELETE) to a table, as "METHOD table" */
   writes: string[] = [];
@@ -87,7 +89,7 @@ function install(fake: Fake): () => void {
     if (url.hostname.endsWith('alpaca.markets')) {
       fake.alpacaCalls++;
       fake.asked.push(url.pathname);
-      return url.pathname.endsWith('/snapshots') ? fake.snapshot() : fake.oneStock();
+      return url.pathname.endsWith('/snapshots') ? fake.snapshot() : fake.oneStock(url);
     }
     if (url.pathname === '/auth/v1/user') {
       return ok({ id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'u1@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' });
@@ -96,6 +98,7 @@ function install(fake: Fake): () => void {
       const name = url.pathname.split('/').pop()!;
       fake.rpcs.push(name);
       if (name === 'check_and_bump_rate_limit') return ok(true);
+      if (name === 'trading_window_status') return ok(fake.schedule ? [{ status: 'closed', schedule: fake.schedule }] : null);
       if (name === 'get_draft_clock') {
         const now = fake.clock;
         if (fake.nextClocks.length) fake.clock = fake.nextClocks.shift()!;
@@ -320,6 +323,81 @@ Deno.test('a price from the snapshot obeys the same league rules (a stock the le
   const r = await call(fake, { symbol: 'MSFT' }); // no symbols row: not draftable
   assertEquals([r.json.ok, fake.writes.length], [false, 0]);
   assert(r.json.reason !== 'no_price', JSON.stringify(r.json));
+});
+// ---- The added hours (draft-price.ts). The window row is closed, so another schedule is the data rule. ----
+
+/** An overnight last trade, later than the regular feed's; no live quote. */
+const overnightTrade = (url: URL) =>
+  ok(url.pathname.endsWith('/trades/latest') && url.searchParams.get('feed') === 'overnight'
+    ? { trade: { p: 201.5, t: new Date(Date.now() - 3_600_000).toISOString() } }
+    : url.pathname.endsWith('/trades/latest')
+    ? { trade: { p: 190, t: new Date(Date.now() - 7_200_000).toISOString() } }
+    : {});
+
+function extendedPick(serverNow: string): Fake {
+  const fake = new Fake();
+  fake.schedule = 'extended';
+  fake.recordPicks = true;
+  fake.clock = clockAt(serverNow);
+  fake.oneStock = overnightTrade;
+  return fake;
+}
+
+Deno.test("added hours: a manager's own pick of a waiting stock is taken at its last real trade", async () => {
+  const fake = extendedPick('2026-10-13T12:00:30.000Z');
+  const r = await pick(fake);
+  assertEquals([r.json.ok, r.json.price_source, fake.written[0]?.entry_price], [true, 'overnight.trade.p', 201.5]);
+});
+
+Deno.test('added hours: a vendor failure is never filled from the regular-feed snapshot', async () => {
+  const fake = extendedPick('2026-10-13T12:00:30.000Z');
+  fake.oneStock = () => new Response('{}', { status: 500, headers: JSON_HEADERS });
+  fake.snapshot = () => ok({ AAPL: { latestTrade: { p: 190 } } });
+  const r = await pick(fake);
+  assertEquals(r.json, { ok: false, reason: 'no_price', symbol: 'AAPL' });
+  assert(!fake.asked.some((a) => a.endsWith('/snapshots')), fake.asked.join());
+  assertEquals(fake.writes, []);
+});
+
+Deno.test('regular: the second price still comes from the snapshot after a vendor failure', async () => {
+  const fake = new Fake();
+  fake.recordPicks = true;
+  fake.clock = clockAt('2026-10-13T12:00:30.000Z');
+  fake.snapshot = () => ok({ AAPL: { latestTrade: { p: 190 } } });
+  const r = await pick(fake);
+  assertEquals([r.json.ok, r.json.price_source, fake.written[0]?.entry_price], [true, 'snapshot', 190]);
+});
+
+/** Runs a pick in which each price request takes `ms` on this function's clock. */
+async function withSlowVendor(ms: number, fake: Fake): Promise<Record<string, unknown>> {
+  const realNow = Date.now;
+  let offset = 0;
+  Date.now = () => realNow() + offset;
+  const answer = fake.oneStock;
+  fake.oneStock = (url) => {
+    offset += ms;
+    return answer(url);
+  };
+  try {
+    return (await pick(fake)).json;
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+Deno.test('added hours: a price that took longer than the grace is followed by a second clock read', async () => {
+  const fake = extendedPick('2026-10-13T12:00:59.000Z');
+  fake.nextClocks = [clockAt('2026-10-13T12:01:05.000Z')];
+  const json = await withSlowVendor(1_000, fake);
+  assertEquals(json.reason, 'pick_clock_expired');
+  assertEquals(fake.writes, []);
+});
+
+Deno.test('added hours: a quick price reads the clock once', async () => {
+  const fake = extendedPick('2026-10-13T12:00:59.000Z');
+  fake.nextClocks = [clockAt('2026-10-13T12:01:05.000Z')];
+  assertEquals((await pick(fake)).json.ok, true);
+  assertEquals(fake.rpcs.filter((n) => n === 'get_draft_clock').length, 1);
 });
 
 Deno.test('restore env', () => {
