@@ -18,7 +18,8 @@ Deno.test('known failures: each is matched on its rule, its moment and its figur
   assertEquals(marks(v('O4', 'refused: claims_processing', OPEN + 5 * MIN), v('O4', 'refused: claims_processing', OPEN + 11 * MIN), v('O4', 'it went through', OPEN + 5 * MIN)), ['hold-reason', undefined, undefined]);
   const pick = "L: the auto-pick of SAA (pick 3) is not at the stock's price at that moment.";
   assertEquals(marks(v('D4', '$151.20', OPEN, pick), v('D4', '$151.21', OPEN, pick), v('D4', '$151.20', OPEN, 'L: SAA was picked twice')), ['draft-price', undefined, undefined]);
-  assertEquals(marks(v('W3', 'scored at 2027-11-27T00:45:00.000Z', undefined, 'x', 'scored at 2027-11-26T22:00:00.000Z'), v('W3', 'scored at 2027-11-27T01:45:00.000Z', undefined, 'x', 'scored at 2027-11-26T22:00:00.000Z')), ['half-day-w3', undefined]);
+  const outage = "Week 2's matchup was scored a week late.", close = 'scored in the days after 2027-01-16T01:00:00.000Z';
+  assertEquals(marks(v('W3', 'scored at 2027-01-22T21:15:00.000Z', undefined, outage, close), v('W3', 'never scored', undefined, outage, close), v('W3', 'scored at 2027-01-22T21:15:00.000Z', undefined, outage, 'scored in the days after 2027-01-09T01:00:00.000Z')), ['friday-outage', undefined, undefined]);
 });
 
 Deno.test('known failures: a situation the claims play never met is known only when claims failed for want of a price', () => {

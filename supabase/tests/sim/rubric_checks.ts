@@ -32,7 +32,7 @@ export const RULES: Record<string, string> = {
   C7: 'A manager has at most five claims waiting.',
   C8: "A claim's buy, and the sale that pays for it, each fill at that stock's first price of the session the claims run opens, whichever minute the run writes them.",
   W2: 'Every manager is scored on their whole portfolio, never on part of it.',
-  W3: 'A week is scored at the first scoring run after it ends, never a week late.',
+  W3: "A week's closing prices are saved by the first week-end run that can read them, and the week is scored at the first scoring run after that. Never a week late.",
   W5: "A stock bought mid-week counts once in that week's score.",
   W6: "The matchup's winner is the manager with the larger dollar gain, compared in cents as a manager sees them. Level on dollars, the higher percent gain wins, compared at the two decimals the app prints. Level on both, a regular-season week is a tie and a playoff week goes to the higher seed. A manager who never had a stock in the league loses to one who has. A manager holding only cash is scored at $0.00 like any other.",
   W7: "Standings add up: each manager's wins, losses and ties equal their scored matchups, and a bye is no result.",

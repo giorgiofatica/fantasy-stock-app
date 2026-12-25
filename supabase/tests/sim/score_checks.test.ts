@@ -47,7 +47,8 @@ function season(): SeasonBook {
       { at: run(1), status: 'active', games: at(1), table: one, order: ['c', 'a', 'b', 'd'] }, { at: run(2), status: 'playoffs', games: at(2), table: two(), order: ORDER },
       { at: run(3), status: 'playoffs', games: at(3), table: two(), order: ORDER }, { at: run(4), status: 'completed', games: at(4), table: two(), order: ORDER },
     ],
-    scoredAt: new Map(all.map((g) => [g.id, run(g.week)])), runs: [1, 2, 3, 4].flatMap((wk) => [{ at: run(wk), faulted: false }, { at: run(wk) + 45 * 60_000, faulted: false }]),
+    scoredAt: new Map(all.map((g) => [g.id, run(g.week)])), runs: [1, 2, 3, 4].flatMap((wk) => [{ at: run(wk), n: 3 * wk + 1, faulted: false }, { at: run(wk) + 45 * 60_000, n: 3 * wk + 2, faulted: false }]),
+    closes: [1, 2, 3, 4].map((wk) => ({ at: run(wk) - 10 * 60_000, n: 3 * wk, faulted: false, unsaved: [] })), wait: 0,
     events: ['a', 'b', 'c', 'd'].map(pick), leaves: [{ at: DRAFT - 1_800_000, user: 'b', ok: false }, { at: start(2), user: 'a', ok: false }], handovers: [],
     renewals: [{ at: run(4) + DAY, user: 'b', ok: false }, { at: run(4) + DAY, user: 'a', ok: true }],
     results: { then: { matchups: 'x', trades: 'y' }, now: { matchups: 'x', trades: 'y' } },
@@ -143,6 +144,34 @@ Deno.test('W3 fails on a week scored at a later run, and is not judged after a f
   assertEquals(rules((b) => b.scoredAt.set('1a', run(1) + 45 * 60_000)), ['W3']);
   assertEquals(rules((b) => b.scoredAt.delete('4a')), ['W3']);
   assertEquals(rules((b) => { b.scoredAt.set('1a', run(1) + 45 * 60_000); b.runs[0].faulted = true; }), []);
+});
+Deno.test('W3: a scoring run before the closing prices are saved must skip the week, and that is no failure', () => {
+  // the prices are saved only between the two scoring runs of week 1
+  const later = (b: SeasonBook) => Object.assign(b.closes[0], { at: run(1) + 25 * 60_000, n: 4.5 });
+  const both = (b: SeasonBook, t: number) => { for (const id of ['1a', '1c']) b.scoredAt.set(id, t); };
+  assertEquals(rules((b) => { later(b); both(b, run(1) + 45 * 60_000); }), []);
+  assertEquals(broken((b) => { later(b); both(b, run(1) + 45 * 60_000); b.scoredAt.set('1a', run(1)); }).length, 1); // scored without them
+});
+Deno.test('W3: the first week-end run that could read the prices must save them', () => {
+  const late = (b: SeasonBook, faulted: boolean) => {
+    b.closes.splice(0, 1, { at: run(1) - 10 * 60_000, n: 3, faulted, unsaved: [{ week: 1, user: 'a', symbol: 'A' }, { week: 1, user: 'c', symbol: 'C' }] }, { at: run(1) + 25 * 60_000, n: 4.5, faulted: false, unsaved: [] });
+    for (const id of ['1a', '1c']) b.scoredAt.set(id, run(1) + 45 * 60_000);
+  };
+  assertEquals(rules((b) => late(b, false)), ['W3']);
+  assertEquals(rules((b) => late(b, true)), []); // a run with no prices to read could not
+  // the prices can be read ten minutes after the close, and that run came after five
+  assertEquals(rules((b) => { late(b, false); b.wait = 10 * 60_000; for (const c of b.closes.slice(2)) c.at += 7 * 60_000; }), []);
+  // one manager's price is missing: their game waits, and the week's other game does not
+  assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); b.scoredAt.set('1c', run(1)); }), []);
+  assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); }), ['W3']);
+});
+Deno.test('W3: a week scored a week late fails, even when its prices were saved late and it was the first run after that', () => {
+  const lines = broken((b) => {
+    b.closes.splice(0, 1, { at: run(1) - 10 * 60_000, n: 3, faulted: true, unsaved: [{ week: 1, user: 'a', symbol: 'A' }, { week: 1, user: 'c', symbol: 'C' }] }, { at: end(1) + 3 * DAY, n: 5.5, faulted: false, unsaved: [] });
+    for (const id of ['1a', '1c']) b.scoredAt.set(id, run(2));
+  });
+  assertEquals(lines.length, 2);
+  assertEquals(lines.every((x) => x.startsWith('W3: scored in the days after')), true);
 });
 Deno.test('W7 and W9: a table wrong after one week and right again later is still a finding', () => {
   assertEquals(broken((b) => { b.shots[0].table[0].wins = 2; }), ['W7: 1 won, 0 lost, 0 tied | 2 won, 0 lost, 0 tied']);

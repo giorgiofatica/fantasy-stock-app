@@ -105,12 +105,14 @@ export function undoneWeekStart(l: JobLeague, now: number, added?: AddedHours): 
 }
 
 /** What a week-end run at `now` had to do and did not: a closing price for every stock held at the close of a week. */
-export function undoneWeekEnd(l: JobLeague, now: number, added?: AddedHours): string[] {
+export const undoneWeekEnd = (l: JobLeague, now: number, added?: AddedHours): string[] => unsavedCloses(l, now, added).map((x) => `week ${x.week}: ${last4(x.user)}'s ${x.symbol} has no closing price`);
+export interface Unsaved { week: number; user: string; symbol: string }
+export function unsavedCloses(l: JobLeague, now: number, added?: AddedHours): Unsaved[] {
   return open(l).flatMap(({ g, user }) => {
     const s = weekSessions(g, added);
     if (!s || now < s.endDue) return [];
     const have = new Set(l.rows.filter((r) => r.user === user && r.week === g.week && (r.close ?? 0) > 0).map((r) => r.symbol));
-    return holding(l, user, g.end + 1).filter((x) => !have.has(x)).map((x) => `week ${g.week}: ${last4(user)}'s ${x} has no closing price`);
+    return holding(l, user, g.end + 1).filter((x) => !have.has(x)).map((symbol) => ({ week: g.week, user, symbol }));
   });
 }
 
