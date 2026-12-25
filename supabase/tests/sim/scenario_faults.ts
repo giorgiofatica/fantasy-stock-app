@@ -169,10 +169,14 @@ export async function playFaults(w: World, broken: boolean): Promise<FaultFacts>
       }
     }
     if (week === 5) { // Friday 4:05 PM ET is the first run after the close; the other semifinal is scored on time
-      const [row] = await rows<{ id: string }>(`select id::text id from week_snapshots where league_id = $1 and week_number = 5 and user_id::text = $2 order by symbol limit 1`, [league.id, who.id]);
-      database("saving one stock's closing price", 'snapshot-week-end', friday, friday + H / 2, ['PATCH', new RegExp(`/week_snapshots\\?.*id=eq\\.${row.id}`)]);
-      await partly('closing prices on Friday', friday + 6 * 60_000,
-        `select count(week_end_price)::int done, (count(*) - count(week_end_price))::int not from week_snapshots where league_id = $1 and week_number = 5`, [league.id]);
+      const row = (await rows<{ id: string }>(`select id::text id from week_snapshots where league_id = $1 and week_number = 5 and user_id::text = $2 order by symbol limit 1`, [league.id, who.id]))[0] as { id: string } | undefined;
+      // no row: the season never came to its playoffs. The rules say why, and the break is reported as not played
+      if (!row) facts.missing.push("a job that did part of its work (closing prices on Friday: nobody has a week 5 to close)");
+      else {
+        database("saving one stock's closing price", 'snapshot-week-end', friday, friday + H / 2, ['PATCH', new RegExp(`/week_snapshots\\?.*id=eq\\.${row.id}`)]);
+        await partly('closing prices on Friday', friday + 6 * 60_000,
+          `select count(week_end_price)::int done, (count(*) - count(week_end_price))::int not from week_snapshots where league_id = $1 and week_number = 5`, [league.id]);
+      }
     }
     await w.scheduler.runUntil(saturday + 17 * H); // Saturday noon ET: every firing of the week has been
     say(`week ${week} closed`);
