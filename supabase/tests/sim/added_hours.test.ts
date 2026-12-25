@@ -5,7 +5,7 @@
  */
 import { assert, assertEquals } from 'jsr:@std/assert';
 import { PriceWorld } from './price_world.ts';
-import { alpacaGetter, fetchPriceState } from '../../functions/_shared/price-state.ts';
+import { alpacaGetter, fetchPriceState, judgeQuote } from '../../functions/_shared/price-state.ts';
 import { fetchWeekEdgePrices, weekEndEdgeRequest, weekStartEdgeRequest } from '../../functions/_shared/week-edge-price.ts';
 
 const at = Date.parse, H = 3_600_000, MIN = 60_000;
@@ -39,6 +39,25 @@ Deno.test('the app and the simulator read the same price, and the same "may it b
     }
   }
   assert(seen.live > 100 && seen.waiting > 100, JSON.stringify(seen));
+});
+
+Deno.test('a quote that fails one test only: the app names the same test, and some fail it by little', async () => {
+  const { w, go } = world(1), seen = { old: 0, wide: 0, thin: 0 }, near = { old: 0, wide: 0, thin: 0 };
+  for (let t = at('2027-01-05T02:00:05Z'); t < at('2027-01-05T09:00:00Z'); t += 7 * MIN) {
+    go(t);
+    for (const s of NAMES) {
+      const only = w.added.failsOnly(s, t);
+      if (!only) continue;
+      const { quote } = await w.alpaca(new URL(`https://data.alpaca.markets/v2/stocks/${s}/quotes/latest?feed=overnight`)).json();
+      const app = judgeQuote(quote, t);
+      assertEquals(app.live ? 'live' : app.why, only.test, `${s} at ${new Date(t).toISOString()}`);
+      assertEquals(w.live(s, t), false);
+      seen[only.test]++;
+      const little = { old: t - at(quote.t) <= 120_000, wide: (quote.ap - quote.bp) / only.price < 0.03, thin: quote.bs >= 50 }[only.test];
+      if (little) near[only.test]++;
+    }
+  }
+  assert(Math.min(...Object.values(seen)) > 20 && Math.min(...Object.values(near)) > 0, JSON.stringify({ seen, near }));
 });
 
 Deno.test('the app and the simulator read the same first and last price of the week', async () => {

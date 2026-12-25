@@ -17,7 +17,8 @@
  *   overnight  quotes from 8:00 PM to 4:00 AM ET. A busy stock's is seconds old and a fraction of a percent wide; a
  *              rarely traded one's is half an hour old or more and 30% wide. At 4:00 AM one last, wide quote, which
  *              then stays there all day (measured). Its trades are 15 minutes late. The stocks in between are invented:
- *              now and then their quote is minutes old, or for a handful of shares.
+ *              now and then their quote fails one test and passes the others, and not by much: 90 seconds to 5 minutes
+ *              old, 1.5% to 3% wide, or for 10 to 90 shares.
  *   sip        history only, every trade of every hour once it is 15 minutes old; a request that reaches into the
  *              last 15 minutes answers 403 (measured). THAT IT HOLDS THE NIGHT, 9 PM TO 4 AM, IS ASSUMED (spec
  *              section 9, item 4), as is the size of an overnight quote.
@@ -42,6 +43,8 @@ export type Kind = 'busy' | 'middle' | 'rare' | 'day';
 export interface Trade { t: number; p: number }
 /** What a stock's price is at a moment: `live` may be traded on, a price that is not live is its last real trade. */
 export interface PriceNow { price: number; live: boolean; at: number }
+/** The tests a quote must pass to be a live price: its age, how far apart its two sides are, the shares on each side. */
+export type QuoteTest = 'old' | 'wide' | 'thin';
 
 const PARTS = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit' });
 const REG_OPEN = 9 * 60 + 30, NIGHT_ENDS = 4 * 60, NIGHT_QUOTES = 20 * 60;
@@ -167,11 +170,11 @@ export class AddedHours {
       const roll = hash(this.seed, sym, 'quote', minute) % 1000;
       // a middling stock has a fresh, narrow quote about half of the time
       const fresh = kind === 'busy' || (kind === 'middle' && hash(this.seed, sym, 'awake', Math.floor(ms / HOUR)) % 2 === 0);
-      // and now and then one that fails a single test: a middling stock's minutes old or for a handful of shares, a rare one's 30% wide
-      const handful = kind === 'middle' && roll % 4 === 0, minutesOld = kind === 'middle' && roll % 4 === 1, justWide = kind === 'rare' && roll % 4 === 0;
+      // and now and then one that fails a single test: a middling stock's minutes old, a little wide or for a handful of shares, a rare one's 30% wide
+      const handful = kind === 'middle' && roll % 4 === 0, minutesOld = kind === 'middle' && roll % 4 === 1, bitWide = kind === 'middle' && roll % 8 === 2, justWide = kind === 'rare' && roll % 4 === 0;
       t = fresh && minutesOld ? ms - (90 + (roll % 200)) * 1000 : fresh || justWide ? tick * 20_000 - (roll % 17) * 1000 : ms - (31 + (roll % 200)) * MIN;
-      wide = fresh ? (kind === 'busy' ? 0.0001 + (roll / 1000) * 0.003 : 0.002 + (roll / 1000) * 0.006) : 0.30 + (roll % 70) / 1000;
-      size = fresh && !handful ? 100 * (1 + (roll % 9)) : justWide ? 200 : 10;
+      wide = fresh && bitWide ? 0.015 + (roll / 1000) * 0.015 : fresh ? (kind === 'busy' ? 0.0001 + (roll / 1000) * 0.003 : 0.002 + (roll / 1000) * 0.006) : 0.30 + (roll % 70) / 1000;
+      size = fresh ? (handful ? 10 : 100) * (1 + (roll % 9)) : justWide ? 200 : 10;
     } else {
       // stopped at 4:00 AM on one last wide quote
       let d = this.et(ms).date;
@@ -201,12 +204,23 @@ export class AddedHours {
   live(sym: string, ms: number): PriceNow | null {
     if (!this.hasPrice(sym, ms)) return null;
     if (this.regular(ms)) { const m = Math.floor(ms / MIN) * MIN; return { price: this.tape(sym, m), live: true, at: m }; }
+    const q = this.judged(sym, ms);
+    return q && !q.fails.length ? { price: q.price, live: true, at: q.at } : null;
+  }
+  /** The latest overnight quote's middle, and which of the three tests it fails. */
+  private judged(sym: string, ms: number): { price: number; at: number; fails: QuoteTest[] } | null {
     const q = this.quote(sym, ms);
-    if (q && ms - q.t <= QUOTE_AGE && q.size >= QUOTE_SIZE) {
-      const mid = (q.bp + q.ap) / 2;
-      if ((q.ap - q.bp) / mid <= QUOTE_SPREAD) return { price: Math.round(mid * 100) / 100, live: true, at: q.t };
-    }
-    return null;
+    if (!q) return null;
+    const mid = (q.bp + q.ap) / 2, fails: QuoteTest[] = [];
+    if (ms - q.t > QUOTE_AGE) fails.push('old');
+    if ((q.ap - q.bp) / mid > QUOTE_SPREAD) fails.push('wide');
+    if (q.size < QUOTE_SIZE) fails.push('thin');
+    return { price: Math.round(mid * 100) / 100, at: q.t, fails };
+  }
+  /** Outside the regular session: the only test the stock's quote fails, and the price it would have had without that test. Null: it is live, or fails more than one. */
+  failsOnly(sym: string, ms: number): { test: QuoteTest; price: number } | null {
+    const q = this.hasPrice(sym, ms) && !this.regular(ms) ? this.judged(sym, ms) : null;
+    return q?.fails.length === 1 ? { test: q.fails[0], price: q.price } : null;
   }
   private lastRegular(sym: string, ms: number): Trade | null {
     let d = this.et(ms).date;
