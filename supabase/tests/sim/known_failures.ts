@@ -6,7 +6,7 @@
  */
 import type { Violation } from './rubric_checks.ts';
 
-export interface KnownTape { sessionAt(ms: number): { open: number } | null; regularPrice(sym: string, ms: number): number }
+export interface KnownTape { sessionAt(ms: number): { open: number } | null }
 interface Known { id: string; name: string; is(v: Violation, t: KnownTape, all: Violation[]): boolean }
 
 const MIN = 60_000;
@@ -22,10 +22,6 @@ export const KNOWN: Known[] = [
       || (v.rule === 'RUN' && all.some(noPrice) && /never had (a claim that ended (won|lost|void)|a second claim on one free place that found the roster full \(\w+: no_price\)),/.test(v.what)) },
   { id: 'hold-reason', name: 'While claims are being settled after 9 PM, a trade in a stock with no live price is refused as claims_processing (goes with the claims work)',
     is: (v, t) => v.rule === 'O4' && v.found === 'refused: claims_processing' && since(v, t) <= 10 },
-  { id: 'draft-price', name: "A draft outside the regular hours uses the 4 PM price, not the stock's last trade (price spec, section 5, being fixed)",
-    is: (v, t) => { const s = /the auto-pick of (\S+) \(pick \d+\) is not at the stock's price/.exec(v.what); return v.rule === 'D4' && !!s && v.at !== undefined && v.found === `$${t.regularPrice(s[1], v.at).toFixed(2)}`; } },
-  { id: 'friday-outage', name: 'A price outage from 8:25 to 8:35 PM on a winter Friday leaves the week unscored until the next Friday: the closing prices are not asked for again before Monday',
-    is: (v) => v.rule === 'W3' && /scored a week late/.test(v.what) && v.expected === 'scored in the days after 2027-01-16T01:00:00.000Z' && v.found === 'scored at 2027-01-22T21:15:00.000Z' },
 ];
 
 /** Mark the failures of a 23-hour season that are known. */

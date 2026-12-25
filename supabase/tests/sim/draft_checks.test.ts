@@ -7,6 +7,7 @@ import { Rubric } from './rubric_checks.ts';
 import { checkDraft, choiceAt, type DraftBook, type DraftOpts, type DraftPick, type DraftTape, pickerAt, seatsAt } from './draft_checks.ts';
 import { type Fault, instant, PriceWorld } from './price_world.ts';
 import { fetchFillPrice } from '../../functions/_shared/alpaca-price.ts';
+import { alpacaGetter, fetchDataPrice } from '../../functions/_shared/price-state.ts';
 import { secondPrice } from '../../functions/validate-and-record-pick/second-price.ts';
 
 const H = 3_600_000, S = 1_000;
@@ -326,6 +327,42 @@ Deno.test("D9: canPrice says what the app's own price code finds, whichever requ
       const fill = await fetchFillPrice('SAA', 'k', 's', new Date(AT));
       const app = fill.price ?? await secondPrice('SAA', fill, 'k', 's');
       assertEquals([name, app != null, p.canPrice('SAA', AT)], [name, expected, expected]);
+    }
+  } finally {
+    globalThis.fetch = original;
+    console.error = said;
+  }
+});
+Deno.test("D9: on the 23-hour day canPrice says what the app's own price code finds outside the regular session", async () => {
+  const one = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/, trade = /\/trades\/latest$/, history = /\/trades$/, quote = /\/quotes\/latest$/, daily = /\/bars$/, many = /\/stocks\/snapshots/;
+  const night = Date.parse('2027-01-04T03:00:00Z'); // Sunday 10 PM ET, with the night market open
+  const stocks = Array.from({ length: 26 }, (_, i) => `SA${String.fromCharCode(65 + i)}`);
+  const lively = new PriceWorld(1, () => night, 'extended'), live = stocks.find((s) => lively.live(s, night))!, still = stocks.find((s) => !lively.live(s, night))!;
+  const cases: Array<[string, string, number, boolean, Array<Partial<Fault>>]> = [
+    ['nothing fails', still, AT, true, []],
+    ['everything fails', still, AT, false, [{}]],
+    ['one stock at a time fails: the request for many does not stand in', still, AT, false, [{ match: one }]],
+    ['only the request for many fails', still, AT, true, [{ match: many }]],
+    ['the latest trades fail: the history has one', still, AT, true, [{ match: trade }]],
+    ['the history fails: the latest trade is there', still, AT, true, [{ match: history }]],
+    ['every trade request fails: a close is left', still, AT, true, [{ match: trade }, { match: history }]],
+    ['every trade request and the close fail', still, AT, false, [{ match: trade }, { match: history }, { match: daily }]],
+    ['the same at night, for a stock with no live quote', still, night, false, [{ match: trade }, { match: history }, { match: daily }]],
+    ['the same at night, for a stock with a live quote', live, night, true, [{ match: trade }, { match: history }, { match: daily }]],
+    ['every quote and trade request fails: the close is not asked for', live, night, false, [{ match: trade }, { match: history }, { match: quote }]],
+    ['"no trade", and the history fails: a close is left', still, AT, true, [{ kind: 'no_trade', match: trade }, { match: history }, { match: quote }]],
+    ['the stock has no price at all', still, AT, false, [{ kind: 'unpriced', symbols: [still] }]],
+    ['the supplier answers and leaves the stock out', still, AT, false, [{ kind: 'left_out', symbols: [still] }]],
+  ];
+  const original = globalThis.fetch, said = console.error;
+  console.error = () => {};
+  try {
+    for (const [name, symbol, at, expected, faults] of cases) {
+      const p = new PriceWorld(1, () => at, 'extended');
+      p.faults.push(...faults.map((f) => ({ kind: 'refuse' as const, from: at, to: at + 10 * S, ...f })));
+      globalThis.fetch = ((u: string | URL) => Promise.resolve().then(() => p.alpaca(new URL(String(u))))) as typeof fetch;
+      const read = await fetchDataPrice(symbol, new Date(at), alpacaGetter('k', 's'), () => 0);
+      assertEquals([name, read.ok, p.canPrice(symbol, at)], [name, expected, expected]);
     }
   } finally {
     globalThis.fetch = original;

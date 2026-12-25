@@ -145,7 +145,7 @@ export async function runSeason(seed: number, outDir = '', keep?: (k: Kept) => v
   await jobs.finish(clock.now());
   checkGateway(rubric, w.rest);
   load.jobRuns = w.scheduler.runs.length;
-  if (hours === 'extended') markKnown(rubric.violations, { sessionAt: (t) => w.prices.sessionAt(t), regularPrice: (s, t) => w.prices.regularPrice(s, t) });
+  if (hours === 'extended') markKnown(rubric.violations, { sessionAt: (t) => w.prices.sessionAt(t) });
   // each violation carries the steps just before it
   for (const v of rubric.violations) v.before = (facts?.steps ?? w.log.lines).slice(-12);
   const res: SeasonResult = {

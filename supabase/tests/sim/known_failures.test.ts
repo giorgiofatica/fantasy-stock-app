@@ -6,7 +6,7 @@ import { closeEt, isSession, useRealCalendar } from './market_days.ts';
 import { sessionBounds } from './price_world.ts';
 
 const OPEN = Date.parse('2027-01-06T02:00:00Z'), MIN = 60_000;
-const tape = { sessionAt: (t: number) => (t >= OPEN && t < OPEN + 23 * 60 * MIN ? { open: OPEN } : null), regularPrice: () => 151.2 };
+const tape = { sessionAt: (t: number) => (t >= OPEN && t < OPEN + 23 * 60 * MIN ? { open: OPEN } : null) };
 const v = (rule: string, found: string, at?: number, what = 'x', expected = 'y'): Violation => ({ rule, what, expected, found, at });
 const marks = (...vs: Violation[]) => { markKnown(vs, tape); return vs.map((x) => x.known); };
 
@@ -16,10 +16,8 @@ Deno.test('known failures: each is matched on its rule, its moment and its figur
     ['claims-9pm', undefined, undefined, undefined]);
   assertEquals(marks(v('C2', '3 minutes', OPEN + 3 * MIN, late), v('C2', '9 minutes', OPEN + 9 * MIN, late)), ['claims-9pm', undefined]);
   assertEquals(marks(v('O4', 'refused: claims_processing', OPEN + 5 * MIN), v('O4', 'refused: claims_processing', OPEN + 11 * MIN), v('O4', 'it went through', OPEN + 5 * MIN)), ['hold-reason', undefined, undefined]);
-  const pick = "L: the auto-pick of SAA (pick 3) is not at the stock's price at that moment.";
-  assertEquals(marks(v('D4', '$151.20', OPEN, pick), v('D4', '$151.21', OPEN, pick), v('D4', '$151.20', OPEN, 'L: SAA was picked twice')), ['draft-price', undefined, undefined]);
-  const outage = "Week 2's matchup was scored a week late.", close = 'scored in the days after 2027-01-16T01:00:00.000Z';
-  assertEquals(marks(v('W3', 'scored at 2027-01-22T21:15:00.000Z', undefined, outage, close), v('W3', 'never scored', undefined, outage, close), v('W3', 'scored at 2027-01-22T21:15:00.000Z', undefined, outage, 'scored in the days after 2027-01-09T01:00:00.000Z')), ['friday-outage', undefined, undefined]);
+  // fixed since: they would be news again
+  assertEquals(marks(v('D4', '$151.20', OPEN, "L: the auto-pick of SAA (pick 3) is not at the stock's price at that moment."), v('W3', 'scored at 2027-01-22T21:15:00.000Z', undefined, "Week 2's matchup was scored a week late.", 'scored in the days after 2027-01-16T01:00:00.000Z')), [undefined, undefined]);
 });
 
 Deno.test('known failures: a situation the claims play never met is known only when claims failed for want of a price', () => {

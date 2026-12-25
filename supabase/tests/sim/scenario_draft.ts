@@ -7,7 +7,9 @@
  *   3. price ranges and a category, with two managers who never show up: one left a queue that runs out, one none;
  *   4. Manual order never saved, and no prices at all while a missed turn waits: that manager left a queue of two
  *      stocks, so once prices are back the first is due. On their next missed turn only the requests for one stock
- *      at a time fail, and the manager after them can't pick until those are back; their last turn takes the largest;
+ *      at a time fail, and the manager after them can't pick until those are back; their last turn takes the largest.
+ *      On the 23-hour day the missed turn waits for them, so they fail once more while a manager is there to pick:
+ *      refused for having no price, then taken once they are back;
  *   5. three managers, an hour before: postponed, then a fourth joins, a new time is set and it starts;
  *   6. a price range no stock is in: postponed, and it stays unstarted.
  * One after the other on a Sunday, each started by the sweep at its own time.
@@ -231,17 +233,20 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
   await until(unsaved.at + 10_000);
   // nobody else reaches for the queued stocks
   const notWish = (m: Who, free: string[]) => liking(m, free.filter((s) => !wishes.includes(s)));
-  let partial: Fault | undefined, blip: Fault | undefined;
+  let partial: Fault | undefined, blip: Fault | undefined, own: Fault | undefined;
+  const long = w.prices.hours === 'extended', ONE = /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/; // the requests for one stock
   await play(unsaved, [four[2]], notWish, async (n, m, end) => {
     if (m !== four[2]) {
       // no price for anything, for a few seconds, just as a manager who is there picks: they try again
       if (!blip) w.prices.faults.push(blip = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000 });
+      // no other request gives this pick its price outside the regular session
+      if (long && partial && !own && clock.now() >= partial.to) w.prices.faults.push(own = { kind: 'refuse', from: clock.now(), to: clock.now() + 8_000, match: ONE });
       return false;
     }
     if (met.has('a missed turn with no prices')) {
       // the second time: a price for one stock can't be had for 20 seconds, prices for many at once still can
       // (when somebody else is next, so that a manager who is there meets it too)
-      if (!partial && end > clock.now() && pickerAt(orderOf(await readDraft(w, unsaved.id)), n + 1) !== m.id) w.prices.faults.push(partial = { kind: 'refuse', from: end - 1_000, to: end + 20_000, match: /\/stocks\/(?!snapshots)[^/]+\/(trades|quotes|bars)/ });
+      if (!partial && end > clock.now() && pickerAt(orderOf(await readDraft(w, unsaved.id)), n + 1) !== m.id) w.prices.faults.push(partial = { kind: 'refuse', from: end - 1_000, to: end + 20_000, match: ONE });
       return false;
     }
     // the supplier is down from just before the clock runs out until a minute after
@@ -258,7 +263,10 @@ export async function playDrafts(w: World): Promise<DraftFacts> {
     await meetChoices(unsaved);
     const b = await readDraft(w, unsaved.id), p = b.picks.find((x) => x.source.startsWith('auto_'));
     if (p && w.prices.downUntil(deadlineOf(b, p.n), p.at) != null && choiceAt(b, w.prices, b.seats, p.n, p.at).take[0] === wish) met.add('a queued stock whose price was out when the turn was missed');
-    if (partial && b.calls.some((c) => c.at >= partial!.from && c.at < partial!.to && (c.ok || c.reason === 'no_price'))) met.add("a manager's own pick while only the prices of one stock at a time fail");
+    const during = (f: Fault) => b.calls.filter((c) => c.at >= f.from && c.at < f.to && (c.ok || c.reason === 'no_price'));
+    const refusedThenTaken = (f: Fault) => { const cs = during(f); return cs.length > 0 && cs.every((c) => !c.ok && b.calls.some((x) => x.ok && x.user === c.user && x.at >= f.to && x.at < f.to + PICK_SECONDS * 1000)); };
+    for (const c of long && own ? during(own).filter((x) => x.ok) : []) facts.surprises.push({ what: `a manager's own pick of ${c.symbol} was taken outside the regular session while no request for that stock answered`, expected: 'refused: no_price', found: 'the pick was made', at: c.at });
+    if (long ? own && refusedThenTaken(own) : partial && during(partial).length) met.add("a manager's own pick while only the prices of one stock at a time fail");
     if (partial && b.picks.some((x) => x.user === four[2].id && x.source.startsWith('auto_') && deadlineOf(b, x.n) === partial!.from + 1_000)) met.add('a missed turn while only the prices of one stock at a time fail');
   }
 

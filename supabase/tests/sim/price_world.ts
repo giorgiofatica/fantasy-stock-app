@@ -87,8 +87,6 @@ export class PriceWorld {
   }
   /** What the trading rules ask: a stock without a live price is one that cannot be bought or sold. */
   readonly forTrades = { priceAt: (s: string, ms: number) => this.priceAt(s, ms), hasPrice: (s: string, ms: number) => this.live(s, ms), marketOpen: (ms: number) => this.marketOpen(ms) };
-  /** The regular session's last price, whatever the hours in force. */
-  regularPrice(sym: string, ms: number): number { return this.tape(sym.toUpperCase(), this.lastSessionMinute(ms)); }
   /** A stock's first and last price of a scored week. */
   weekStartPrice(sym: string, weekStart: number): number {
     return this.hours === 'regular' ? this.dailyOpen(sym, etDate(weekStart)) : this.added.weekStart(sym.toUpperCase(), weekStart);
@@ -219,6 +217,8 @@ export class PriceWorld {
    * Could the app get this stock's price at `ms`, from one of the requests it prices a pick with? It asks for the one
    * stock four ways (trade, bar, quote, daily close) and any one of them is enough. Only when the supplier FAILED one
    * of those, rather than answer that there is no trade, does it ask the request for many stocks as well.
+   * On the 23-hour day, outside the regular session, it asks for a live quote, the last trade (the latest one and the
+   * history) and then a close, and the request for many stocks never stands in: that price is the regular session's.
    * draft_checks.test.ts holds this to the app's own price code.
    */
   canPrice(sym: string, ms: number): boolean {
@@ -227,6 +227,13 @@ export class PriceWorld {
     // "no trade" is an answer of the `latest` requests only (see `alpaca`): the others still have the price
     const latest = ['trades', 'bars', 'quotes'].map((k) => fault(`${sym}/${k}/latest`));
     const daily = fault(`${sym}/bars`);
+    const day = etDate(ms), hours = isSession(day) ? sessionBounds(day) : null;
+    if (this.hours === 'extended' && !(hours && ms >= hours.open && ms < hours.close)) {
+      const [trade, , quote] = latest;
+      if (!trade || !failed(fault(`${sym}/trades`))) return true; // a last trade
+      if (!quote && this.added.live(sym.toUpperCase(), ms)) return true;
+      return (!failed(trade) || !failed(quote)) && !failed(daily); // the close is asked for only when something answered
+    }
     if (latest.some((f) => !f) || !failed(daily)) return true;
     return !failed(fault(`snapshots?symbols=${sym}`));
   }

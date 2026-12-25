@@ -19,8 +19,9 @@
  *   week 6  the season cannot be completed on Friday, and early on Saturday the scorer cannot read the final either
  *
  * On the 23-hour day (winter: the week closes Friday 8:00 PM ET) the closing prices are read at 8:25, 8:30 and 8:35 PM and then
- * not before Monday, and the week is scored at 8:45 PM and on Saturday at 10 AM. So a week has one break of the scoring, at
- * 8:45 PM, and some of the breaks above are left out. Week 2's price outage is 20 minutes, from 8:20 PM.
+ * on Saturday and Sunday at 9:35 AM, and the week is scored at 8:45 PM and on both days at 10 AM. Each evening break of the
+ * scoring is at 8:45 PM, and some of the breaks above are left out. Week 2's price outage is 20 minutes, from 8:20 PM: the
+ * week is then scored on Saturday.
  *
  * Every break ends while the job still has firings left that week. The same season is played first with nothing broken
  * (J4). A break that hit nothing, or left no work undone, is reported: the rules would not have been played. So is a
