@@ -24,8 +24,10 @@ env:
   DENO_VERSION: "2.9.4"
 
 jobs:
-  simulator:
-    name: League simulator (nightly)
+  # The planned seasons in two parts, side by side, each with its own time limit. What each part plays is
+  # written in supabase/tests/sim/nightly.ts, and nowhere else.
+  seasons:
+    name: Play the whole seasons
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -36,13 +38,67 @@ jobs:
         with:
           deno-version: ${{ env.DENO_VERSION }}
           cache: true
-      # Four whole seasons (six managers, five weeks and playoffs, every bot action), four trading weeks and
-      # four claims weeks (an equal-stakes, a budget and a price-tier league each), two plays of the scoring
-      # scenario (two seasons with byes and level weeks each), two of the draft scenario (six drafts
-      # each), one of the access scenario (who can do what, in one league) and one season where something
-      # breaks every week, side by side.
-      - name: Play the seasons and write the report
-        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --seeds 1,2,3,4 --scenario season --with trading:5,6,7,8+claims:9,10,11,12+scoring:13,14+draft:15,16+access:17+faults:18 --kind nightly
+      - name: Play the seasons
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --part seasons
+      - name: Hand the results over
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-seasons
+          path: local/test-reports/part-seasons.json
+          retention-days: 3
+          overwrite: true # a second try of a failed job hands over again
+          if-no-files-found: error
+
+  rest:
+    name: Play everything else
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+      - name: Play the seasons
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git,deno supabase/tests/sim/run.ts --part rest
+      - name: Hand the results over
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-rest
+          path: local/test-reports/part-rest.json
+          retention-days: 3
+          overwrite: true # a second try of a failed job hands over again
+          if-no-files-found: error
+
+  # The one report. It runs even when a part failed, and fails itself when a part is missing, empty or from
+  # another commit, when a planned season was not played once, or when a rule of RUBRIC.md was checked in
+  # neither part.
+  report:
+    name: League simulator (nightly)
+    needs: [seasons, rest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+          cache: true
+      - name: Collect the parts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          path: local/nightly-parts
+      - name: Write the one report
+        if: always()
+        run: deno run --frozen --allow-read --allow-env --allow-write=local/test-reports --allow-run=git supabase/tests/sim/nightly_report.ts --parts local/nightly-parts
       - name: Report on this run's page
         if: always()
         run: |
@@ -54,6 +110,7 @@ jobs:
           name: simulator-report
           path: local/test-reports/
           retention-days: 14
+          overwrite: true
           if-no-files-found: error
 
   # The same seed must give the same season twice (plan, section 10). Its own job, so that the plays above

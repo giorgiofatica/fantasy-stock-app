@@ -1,0 +1,66 @@
+/**
+ * The nightly run (not a test): what it plays, in two parts that GitHub plays side by side, and how the two are put
+ * together again (.github/workflows/simulator-nightly.yml, docs/plans/2026-12-21-league-simulator-and-rubric.md, section 6).
+ *
+ * Each part hands over a file, not a verdict. `putTogether` trusts none of them: a part that is missing, empty or from
+ * another commit, a planned season nobody played, and a rule nobody checked are each a problem, and a problem fails the run.
+ */
+import type { SeasonResult } from './report.ts';
+import type { Scenario } from './run_season.ts';
+
+export interface Play { seed: number; scenario: Scenario }
+const of = (scenario: Scenario, ...seeds: number[]): Play[] => seeds.map((seed) => ({ seed, scenario }));
+
+/**
+ * `seasons`: four whole seasons (six managers, five weeks and playoffs, every bot action).
+ * `rest`: four weeks of trading and four of claims (an equal-stakes, a budget and a price-tier league each), two plays of the
+ * scoring scenario (two seasons with byes and level weeks each), two of the draft scenario (six drafts each), who can do what
+ * in one league, and one season where something breaks every week.
+ */
+export const PARTS = {
+  seasons: of('season', 1, 2, 3, 4),
+  rest: [...of('trading', 5, 6, 7, 8), ...of('claims', 9, 10, 11, 12), ...of('scoring', 13, 14), ...of('draft', 15, 16), ...of('access', 17), ...of('faults', 18)],
+};
+export type PartName = keyof typeof PARTS;
+export const PART_NAMES = Object.keys(PARTS) as PartName[];
+export const TITLES: Record<PartName, string> = { seasons: 'the whole seasons', rest: 'everything else' };
+export const partFile = (name: PartName) => `part-${name}.json`;
+
+/** What a playing job hands over. `commit`: the full hash of the code it played. */
+export interface Part { part: PartName; commit: string; startedAtReal: number; seconds: number; seasons: SeasonResult[] }
+
+export interface Together { parts: Part[]; seasons: SeasonResult[]; problems: string[] }
+
+const flagsOf = (p: Play) => (p.scenario === 'week' ? '' : ` --scenario ${p.scenario}`);
+const named = (seed: number, flags: string) => `season ${seed} (${flags.trim() || '--scenario week'})`;
+
+/** The files as they arrived (null: there was none), the commit the report is for, and every rule id of RUBRIC.md. */
+export function putTogether(files: Record<PartName, string | null>, commit: string, rules: string[]): Together {
+  const problems: string[] = [], parts: Part[] = [];
+  for (const name of PART_NAMES) {
+    const text = files[name], what = `The results of ${TITLES[name]}`;
+    if (text === null) { problems.push(`${what} are missing: that job handed over none.`); continue; }
+    let part: Part;
+    try { part = JSON.parse(text); } catch { problems.push(`${what} cannot be read: the file is ${text.trim() ? 'cut short' : 'empty'}.`); continue; }
+    if (part?.part !== name || !Array.isArray(part.seasons) || !part.seasons.length) { problems.push(`${what} hold no seasons.`); continue; }
+    if (!commit || part.commit !== commit) { problems.push(`${what} are from other code: ${part.commit || 'no commit'}, not ${commit || 'known'}.`); continue; }
+    parts.push(part);
+  }
+  const seasons = parts.flatMap((p) => p.seasons);
+  const played = new Map<string, number>();
+  for (const s of seasons) { const k = named(s.seed, s.flags ?? ''); played.set(k, (played.get(k) ?? 0) + 1); }
+  const planned = PART_NAMES.flatMap((n) => PARTS[n]).map((p) => named(p.seed, flagsOf(p)));
+  const absent = planned.filter((k) => !played.has(k));
+  if (absent.length) problems.push(`${absent.length} of the ${planned.length} planned seasons were not played: ${absent.join(', ')}.`);
+  for (const [k, n] of played) {
+    if (n > 1) problems.push(`${k} was played ${n} times.`);
+    if (!planned.includes(k)) problems.push(`${k} was played and is not planned.`);
+  }
+  if (!rules.length) problems.push('No rules could be read from RUBRIC.md.');
+  const unchecked = rules.filter((id) => !seasons.some((s) => (s.counts?.[id] ?? 0) > 0));
+  if (unchecked.length) problems.push(`${unchecked.length} of the ${rules.length} rules were checked in neither part: ${unchecked.join(', ')}.`);
+  return { parts, seasons, problems };
+}
+
+/** Every rule id in the rubric itself, not in anything the simulator says about it. */
+export const rulesIn = (rubric: string): string[] => [...rubric.matchAll(/^\|\s*([A-Z]\d+)\s*\|/gm)].map((m) => m[1]);

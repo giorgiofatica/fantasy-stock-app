@@ -5,12 +5,14 @@
  *       (--scenario week is the default, trading, claims, scoring, draft, access and faults the others; winter, spring
  *        and autumn are whole seasons on the real calendar, over holidays and clock changes; several seeds run in parallel processes, --jobs N)
  *       --with trading:5,6+claims:7,8  adds seeds of other scenarios to the same run (a seed is used once per run)
+ *       --part seasons (or rest)  plays one part of the nightly run and hands it over as a file (nightly.ts)
  *       --hours extended  plays them on the 23-hour day (default: today's hours, `regular`)
  * Writes the report folder under local/test-reports/ (or --out DIR). Exit code 1 if any rule broke.
  */
 import './boot.ts';
 import { runSeason, type Scenario } from './run_season.ts';
 import { type SeasonResult, writeRun } from './report.ts';
+import { type Part, partFile, type PartName, PARTS } from './nightly.ts';
 import type { Hours } from './added_hours.ts';
 
 const arg = (k: string) => { const i = Deno.args.indexOf(`--${k}`); return i >= 0 ? Deno.args[i + 1] : undefined; };
@@ -26,7 +28,9 @@ const scenario = (arg('scenario') ?? 'week') as Scenario;
 const hours = (arg('hours') ?? 'regular') as Hours;
 if (!['regular', 'extended'].includes(hours)) throw new Error(`run.ts: no hours are called ${hours}`);
 // what to play, in order: the main scenario's seeds, then --with's
-const plays: Array<{ seed: number; scenario: Scenario }> = seeds.map((seed) => ({ seed, scenario }));
+const part = arg('part') as PartName | undefined;
+if (Deno.args.includes('--part') && !(part && Object.hasOwn(PARTS, part))) throw new Error(`run.ts: the nightly run has no part called ${part}`);
+const plays: Array<{ seed: number; scenario: Scenario }> = part ? [...PARTS[part]] : seeds.map((seed) => ({ seed, scenario }));
 for (const part of withArg?.split('+') ?? []) {
   const [other, list] = part.split(':');
   for (const seed of list.split(',').map(Number)) plays.push({ seed, scenario: other as Scenario });
@@ -62,6 +66,16 @@ if (plays.length === 1 || jobs === 1) {
   }));
   for (const p of plays) seasons.push(done.get(p.seed)!);
   await Deno.remove(parts, { recursive: true });
+}
+if (part) { // no report of its own: the last job writes the one report
+  const { stdout } = await new Deno.Command('git', { args: ['rev-parse', 'HEAD'] }).output();
+  const done: Part = { part, commit: new TextDecoder().decode(stdout).trim(), startedAtReal: started, seconds: (realNow() - started) / 1000, seasons };
+  await Deno.mkdir(root, { recursive: true });
+  await Deno.writeTextFile(`${root}/${partFile(part)}`, JSON.stringify(done));
+  for (const s of seasons) for (const v of s.violations) console.log(`season ${s.seed}: ${v.rule} ${v.what} Expected: ${v.expected}. Found: ${v.found}.`);
+  const failed = seasons.filter((s) => s.violations.length).length;
+  console.log(`${seasons.length} seasons played in ${Math.round(done.seconds)} seconds, ${failed} broke a rule. The whole report is the last job's.`);
+  Deno.exit(failed ? 1 : 0);
 }
 let code = 'unknown';
 try {
