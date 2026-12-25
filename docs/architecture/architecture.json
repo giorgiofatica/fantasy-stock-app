@@ -2,27 +2,27 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "9848cf458dc26ab12ba5b820f28d09765283a256",
-    "commitShort": "9848cf45",
+    "commit": "d5e525ed6e4d22a14e0400c9aba73a144c0b261a",
+    "commitShort": "d5e525ed",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "fix/standings-from-games",
+    "branch": "feat/week-end-second-chances",
     "dirty": true,
     "dirtyPaths": [
       {
-        "code": "M",
-        "path": "supabase/functions/process-week-results/index.ts"
+        "code": "??",
+        "path": "supabase/migrations/20270101000000_week_end_second_chances.sql"
       }
     ],
-    "timestamp": "2026-12-24T19:58:06Z",
-    "sourceHash": "sha256:c5c585a8cbea57db921c5cb99c449821cacb18464eda385144607bc0b6dc0db9",
+    "timestamp": "2026-12-25T05:40:18Z",
+    "sourceHash": "sha256:2224e47c87149ef8b8224bd22819e36a3b6e45bb1a53c813d5e089b5c09e7c72",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-21T19:04:33Z",
-    "ageHours": 72.9,
-    "ageDays": 3,
+    "ageHours": 82.6,
+    "ageDays": 3.4,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:13f048025d5ad54b31ce8a496f1dde32cfcf3446ae81e60c57ed5dbe7ed85f8f",
@@ -37678,7 +37678,8 @@
       "20261226000000_record_trade_league_lock.sql 91879eb63d68665e",
       "20261227000000_record_swap.sql a02a8c96cb146cca",
       "20261228000000_claims_service_read.sql 2aa14e08fac10abe",
-      "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6"
+      "20261231000000_price_cron_window_timing.sql 3e9d1cf75b8b98d6",
+      "20270101000000_week_end_second_chances.sql e1105b852498f9ca"
     ],
     "config": [
       "claims-run=false",
