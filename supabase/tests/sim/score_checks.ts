@@ -210,6 +210,13 @@ export function checkScores(r: Rubric, b: SeasonBook, prices: World['prices'], m
       fail('W3', `Week ${g.week}'s matchup was scored before its closing prices were saved.`, saved ? `no score before ${iso(saved.at)}` : 'no score', found, { week: g.week, at });
       continue;
     }
+    // two scoring runs have come since the prices could be read, and no week-end run: nobody is saving them
+    const waited = b.runs.filter((x) => x.at >= g.end + b.wait);
+    if (!can.length && waited.length >= 2) {
+      r.examined('W3');
+      fail('W3', `Week ${g.week}'s closing prices were not saved: no week-end run came that could read them.`, `a week-end run after ${iso(g.end + b.wait)}`, `none by ${iso(waited.at(-1)!.at)}`, { week: g.week, at: waited[1].at });
+      continue;
+    }
     if (!first) { if (can.length) r.notes.push(`W3 not judged for week ${g.week}: a fault broke every week-end run after it.`); continue; }
     r.examined('W3');
     if (lacks(first)) {

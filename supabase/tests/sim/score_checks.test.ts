@@ -165,6 +165,10 @@ Deno.test('W3: the first week-end run that could read the prices must save them'
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); b.scoredAt.set('1c', run(1)); }), []);
   assertEquals(rules((b) => { late(b, true); b.closes[0].unsaved.pop(); }), ['W3']);
 });
+Deno.test('W3: a week-end run that comes only before the prices can be read is no run at all', () => {
+  // five minutes after the close, when they can be read after ten; nothing is saved and nothing is scored
+  assertEquals(rules((b) => { b.wait = 10 * 60_000; b.closes = b.closes.map((c) => ({ ...c, at: c.at + (c.n === 12 ? 0 : 7 * 60_000) })); for (const id of ['4a']) b.scoredAt.delete(id); }), ['W3']);
+});
 Deno.test('W3: a week scored a week late fails, even when its prices were saved late and it was the first run after that', () => {
   const lines = broken((b) => {
     b.closes.splice(0, 1, { at: run(1) - 10 * 60_000, n: 3, faulted: true, unsaved: [{ week: 1, user: 'a', symbol: 'A' }, { week: 1, user: 'c', symbol: 'C' }] }, { at: end(1) + 3 * DAY, n: 5.5, faulted: false, unsaved: [] });
