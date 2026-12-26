@@ -2,20 +2,15 @@
 // real claims_run_day, claims_run_state and commit_claims_run of 20270103000000_claims_wait_at_open.sql, on
 // the whole migration chain. Only the price supplier is a stand-in. The other suites here use a world that
 // answers as that migration should; this one shows that it does.
-//
-// Skipped while that migration (and its fixture, supabase/tests/claims_wait_harness.ts) is not in the tree.
 //   deno test --frozen --allow-read --allow-env --allow-sys --allow-run supabase/functions/claims-run/contract.pglite.test.ts
 import { assertEquals } from 'jsr:@std/assert';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { FAKE_ENV, Rest } from '../../tests/sim/harness.ts';
+import { A, B, C, claimsWaitDb, LG } from '../../tests/claims_wait_harness.ts';
 import { installVirtualClock } from '../../tests/virtual_clock.ts';
 import { makeRunDeps } from './deps.ts';
 import { deepQuote, FakeSupplier } from './fake_supplier.ts';
 import { runClaimsJob } from './run.ts';
-
-const HARNESS = new URL('../../tests/claims_wait_harness.ts', import.meta.url);
-const MIGRATION = new URL('../../migrations/20270103000000_claims_wait_at_open.sql', import.meta.url);
-const here = (u: URL) => { try { return Deno.statSync(u).isFile; } catch { return false; } };
 
 const WED = '2027-02-03';
 /** An instant of Wednesday 2027-02-03 by its Eastern wall clock (UTC-5). */
@@ -23,11 +18,9 @@ const et = (hms: string, day = WED) => new Date(Date.parse(`${day}T${hms.length 
 
 Deno.test({
   name: "the run's own plans, through the real commit",
-  ignore: !(here(HARNESS) && here(MIGRATION)),
   sanitizeResources: false,
   sanitizeOps: false,
   async fn(t) {
-    const { A, B, C, LG, claimsWaitDb } = await import(HARNESS.href);
     const clock = installVirtualClock(et('08:00'));
     try {
       const h = await claimsWaitDb(3);
@@ -93,7 +86,7 @@ Deno.test({
         sup.trades = { XB: { p: 32.5, t: et('09:59:30') }, XC: { p: 61, t: et('09:50') }, AAA: { p: 111, t: et('09:55') } };
         at('10:00');
         // Whoever is ahead for XB gets it.
-        const first = (await h.state(L, WED)).order.find((o: { user_id: string }) => o.user_id === A || o.user_id === B).user_id;
+        const first = (await h.state(L, WED)).order.find((o: { user_id: string }) => o.user_id === A || o.user_id === B)!.user_id;
         const r = await run();
         assertEquals([r.results, r.row[0], r.row[2]], [['committed'], 'success', 3]);
         assertEquals(await claims(L), first === A
