@@ -1,6 +1,8 @@
 # Claims wait for a price, at both openings: implementation plan
 
-Status: PLAN, **approved to build 2026-12-25**, not built. Docs only. **Revision 10
+Status: PLAN, **approved to build 2026-12-25**, in build (the Orchestrator's account, that
+evening: the database part is pull request 800; `claims-run` is built on
+`feat/claims-run-waits` @ `1e50823c` and in review; nothing is deployed). Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
 under `extended`.
@@ -330,7 +332,12 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
        judged again at every pass. When no earlier claim of its manager waits any more it
        is an ordinary claim, and ends as the buy path says.
   2. **It would fill: compare the manager's position before it and after it.** Run if
-     all five hold. If not, step 3.
+     all five hold. If not, step 3. **In a league with slots, a manager who holds any
+     stock whose slot is derived, not recorded (`unattributedHeldSymbols`), waits here
+     too,** as at step 3. Found by the property test in the build: such a stock's slot can
+     move after a LATER sale, the first choice's own, and cost the first choice its fill
+     (21 times in 60,000 generated leagues). Comparing the position at the moment of the
+     later claim does not see that.
      1. It does not sell a stock an earlier waiting claim sells. His own example.
      2. The manager holds no more stocks than before (`userNetHoldings`).
      3. Every slot holds as many of the manager's stocks as before, and every other stock
@@ -367,7 +374,9 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
         later claim, the next k + 1 sources of money in line (unspent sale proceeds,
         oldest first, then one stake for each never-filled slot; `fixedNotionalFunding`)
         exist and are all the same amount. Then every one of them is given what it would
-        have been given, in whatever order they fill. With k = 0 nothing is needed.
+        have been given, in whatever order they fill. With k = 0 nothing is needed. As
+        built, this line is applied to any later claim that reaches step 3, a swap
+        included, although a swap takes none of that money: it leans to waiting.
 
      Otherwise **wait.**
   4. **What that comes to.**
@@ -413,8 +422,12 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
 - **Endings come before reasons.** For each claim the walk reaches, in this order:
   1. the league's refusal; a forced ending;
   2. void: an earlier claim of theirs filled with the same sale;
-  3. lost: the stock was won, in this pass or earlier that day. A fallback whose stock
-     went to someone else ends `lost` now. It does not wait;
+  3. lost: the stock was won by another claim in THIS pass. It is marked at once: a
+     fallback whose stock went to someone else in the pass ends `lost` now and does not
+     wait. A claim on a stock that was won in an EARLIER pass that day, or bought live,
+     ends `symbol_owned` under 4 (as built). Every pending claim due is walked in every
+     pass, so a claim on a stock won in a pass is reached and marked lost in that pass;
+     the earlier-pass case is what is left over;
   4. **the endings no price can change.** The claim is tried with `simulateClaim`, with
      $1.00 standing in for any leg that has no price, and the answer is taken ONLY when
      it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
@@ -556,7 +569,9 @@ rollout) and the outcome status `'wait'` with its `why`.
   today, with `claims_waiting`, and with `wait_checked_at = now()` when any claim waits,
   so the stale arm works even if no wait pass ever runs.
 - `wait`: refused `bad_plan` unless the row exists. Refused `window_closed`, with nothing
-  written, unless `trading_window_status(now())` is open for `p_run_date`. That is read
+  written, unless `trading_window_status(clock_timestamp())` is open for `p_run_date`
+  (as built: `clock_timestamp()`, the real moment, where `now()` is the moment the
+  transaction began, which can be before the wait for the locks). That is read
   under the commit's locks: without it a pass that began at 7:59:58 PM could fill after
   the close and before the carry. Same locks in the same order (`:106-127`), same
   claim-order and waiver-order checks. It resolves what it can, rewrites each still
@@ -571,7 +586,8 @@ rollout) and the outcome status `'wait'` with its `why`.
   that commits 10 minutes or more after the window's opening (section 6), `waited_since`, and the price's own facts: `price_source`
   (`bar_open`, `last_trade`, `midpoint`, `quote_mid`, `sip_trade`) and `priced_at` (the
   bar's, trade's or quote's own time), so any fill can be checked against the supplier's
-  history afterwards.
+  history afterwards. A claim with a sale records the same two facts for the sale's price
+  (as built).
 
 **Every reader, for a league with claims still waiting:**
 
@@ -604,6 +620,8 @@ rollout) and the outcome status `'wait'` with its `why`.
 
 **Mechanism.** One new definer RPC `claims_trade_hold(p_league_id uuid, p_user_id text,
 p_buy_symbol text, p_sell_symbol text) returns jsonb` (`{hold, waiting:'buy'|'sale'|null}`).
+**When both are true it answers `'sale'`** (as built): otherwise a manager with a locked
+sale could offer it in swap after swap and learn from the answers which stocks are claimed.
 It also evaluates today's league hold, so `record-trade` makes ONE call
 (`record-trade/claims-hold.ts`; the call site `index.ts:490` passes `symbol` and, for a
 swap, `sell_symbol`). `claims_hold_active` stays, with its grant, for the `record-trade`
@@ -684,7 +702,9 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
 - **One bad symbol must cost only itself.** A many-stock request that answers 4xx is asked
   again stock by stock, at most 30 single requests a pass (the `enrich-symbols` fix,
   CLAUDE.md success signals #7). This is done in `claims-run`'s own wrapper;
-  `_shared/week-price.ts` is not edited.
+  `_shared/week-price.ts` is not edited. **Not for a 401, a 403 or a 429** (as built): the
+  key or the rate limit is the cause, not a symbol, and thirty more requests would not
+  help. The claims wait, and it is a failed read like any other (below).
 - **Under a cap, the stocks left out go first next time.** A stock a cap left unread goes
   into its league's `wait_detail.not_read` with the time it was last read. The next pass
   reads the leagues' states before it reads prices, asks those stocks first, the longest
@@ -748,7 +768,8 @@ compare-and-swap. `record_swap` and the league lock (`20261226000000:177-185`,
   one to `detail.stalls`, so it is not lost and is counted once.
 - **When a stall settles** (`worked = true`): only when a pass has run since the stall
   began AND `wait_bad_since` is null, which means that pass was clean. A pass that runs
-  but is still bad does not settle it.
+  but is still bad does not settle it. An open `claims_wait_stale` row whose day's window
+  is over is settled `worked = false` (as built): no later pass can come for it.
 - **`fill` is the pass's**: `'open'` from the open pass, `'late'` from a wait pass. `late`
   (`run.ts:162`) is computed for the open pass only.
   - **One exception, under `extended`** (the Design Lead's finding, 2026-12-25, taken by
@@ -1279,3 +1300,15 @@ swap out of an any-price, any-category slot is exempt now, capacity is counted, 
 manager with any derived slot waits at step 3 (test 5 has its example by name). Found sound and unchanged: `decideTrade` is pure and can
 be replayed; no loops; the order of the reasons against the live-buy block; the database
 part.
+
+**Found in the build, 2026-12-25 evening** (the Orchestrator's account of
+`feat/claims-run-waits` @ `1e50823c`; the Planner has not read that branch). The property
+test of section 2.4 ran 100,000 generated leagues with no fill lost. On the way it found
+one hole, fixed toward waiting: a derived slot can move after a later sale, so a manager
+who holds any stock with a derived slot now waits at step 2 as well as step 3. The plan
+was also made to match the build where it differed or said nothing: `lost` is for a stock
+won in the same pass and `symbol_owned` for one won earlier; the Equal stakes line of step
+3 applies to a later swap too; a 401, 403 or 429 is not retried stock by stock;
+`clock_timestamp()` in the commit's window check; `claims_trade_hold` answers `'sale'`
+before `'buy'`; an open stale row is settled false once its window is over; a won claim
+records its sale's price source and time. Each is marked "as built" where it sits.
