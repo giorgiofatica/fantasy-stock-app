@@ -379,7 +379,7 @@ Deno.test({ name: 'claims block: each trade sends its own legs and user, and a r
   ];
   for (const [body, buy, sell] of cases) {
     const r = await call(world({ waiting: 'sale' }), body);
-    assertEquals([r.status, r.body], [200, { ok: false, reason: 'claims_processing' }]);
+    assertEquals([r.status, r.body], [200, { ok: false, reason: 'claim_locked' }]);
     assertEquals(r.seen.find((x) => x.path === 'rpc/claims_trade_hold')!.args, { p_league_id: L, p_user_id: U, p_buy_symbol: buy, p_sell_symbol: sell });
     assertEquals([writes(r), paths(r).filter((p) => p.startsWith('alpaca/'))], [[], []]);
   }

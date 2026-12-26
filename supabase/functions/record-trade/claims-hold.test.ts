@@ -3,7 +3,7 @@
 // real Postgres in supabase/tests/; here, how record-trade asks it and words its answer.
 //   deno test supabase/functions/record-trade/claims-hold.test.ts
 import { assert, assertEquals } from 'jsr:@std/assert';
-import { CLAIMS_PROCESSING, claimsHoldRefusal, type HeldTrade } from './claims-hold.ts';
+import { CLAIM_LOCKED, CLAIMS_PROCESSING, claimsHoldRefusal, type HeldTrade } from './claims-hold.ts';
 import { tradePriceStep } from './live-price.ts';
 
 const admin = (reply: () => Promise<{ data: unknown; error: unknown }>) => {
@@ -53,13 +53,14 @@ Deno.test('a live buy of a stock whose claim waits for a price is refused no_liv
   assertEquals(refused, real.reply.body as unknown);
 });
 
-Deno.test('the claimant\'s live sale of the claim\'s sale stock is refused claims_processing', async () => {
-  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SELL), CLAIMS_PROCESSING);
+Deno.test('the claimant\'s live sale of the claim\'s sale stock is refused claim_locked', async () => {
+  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SELL), CLAIM_LOCKED);
+  assertEquals(CLAIM_LOCKED, { ok: false, reason: 'claim_locked' });
 });
 
-Deno.test('a swap is checked on both legs and names the leg: the buy leg by its symbol, the sale leg as claims_processing', async () => {
+Deno.test('a swap is checked on both legs and names the leg: the buy leg by its symbol, the sale leg as claim_locked', async () => {
   assertEquals(await claimsHoldRefusal(admin(reply(false, 'buy')), SWAP), { ok: false, reason: 'no_live_price', symbol: 'AMD', last_trade_at: null });
-  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SWAP), CLAIMS_PROCESSING);
+  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SWAP), CLAIM_LOCKED);
 });
 
 Deno.test('a read error lets the trade through and logs: a resolved error, a wrong shape or a throw never holds trading', async () => {
@@ -70,8 +71,9 @@ Deno.test('a read error lets the trade through and logs: a resolved error, a wro
     ['the old boolean', BUY, () => Promise.resolve({ data: true, error: null })],
     ['null', BUY, () => Promise.resolve({ data: null, error: null })],
     ['hold not a boolean', BUY, () => Promise.resolve({ data: { hold: 'yes', waiting: null }, error: null })],
-    ['waiting unknown', BUY, () => Promise.resolve({ data: { hold: false, waiting: 'both' }, error: null })],
-    ['waiting missing', BUY, () => Promise.resolve({ data: { hold: true }, error: null })],
+    ['hold missing', BUY, () => Promise.resolve({ data: { waiting: 'sale' }, error: null })],
+    ['not held, waiting unknown', BUY, () => Promise.resolve({ data: { hold: false, waiting: 'both' }, error: null })],
+    ['not held, waiting missing', BUY, () => Promise.resolve({ data: { hold: false }, error: null })],
     ['buy waiting on a sale', SELL, reply(false, 'buy')],
     ['throw', BUY, () => Promise.reject(new Error('network'))],
   ];
@@ -80,5 +82,35 @@ Deno.test('a read error lets the trade through and logs: a resolved error, a wro
     assertEquals(await claimsHoldRefusal(admin(r), trade, (...a) => logged.push(a)), null, why);
     assertEquals(logged.length, 1, why);
     assert(!/AMD|KO|L1|U1/.test(JSON.stringify(logged)), `${why}: the log names no stock, manager or league`);
+  }
+});
+
+// The waiting values a reply can carry: the three of the contract, then malformed ones ('missing' = no key).
+const WAITING: unknown[] = [null, 'buy', 'sale', 'missing', 'both', true, ['sale']];
+const data = (hold: boolean, waiting: unknown) => () =>
+  Promise.resolve({ data: waiting === 'missing' ? { hold } : { hold, waiting }, error: null });
+
+Deno.test('a true league hold answers claims_processing for every waiting value, malformed included, on every trade', async () => {
+  for (const trade of [BUY, SELL, SWAP]) {
+    for (const waiting of WAITING) {
+      const logged: unknown[] = [];
+      const why = `${trade.action} ${JSON.stringify(waiting)}`;
+      assertEquals(await claimsHoldRefusal(admin(data(true, waiting)), trade, (...a) => logged.push(a)), CLAIMS_PROCESSING, why);
+      assertEquals(logged.length, 0, why);
+    }
+  }
+});
+
+Deno.test('not held: each waiting value gets its own answer, and a malformed one lets the trade through and logs', async () => {
+  const noPrice = { ok: false, reason: 'no_live_price', symbol: 'AMD', last_trade_at: null } as const;
+  for (const trade of [BUY, SELL, SWAP]) {
+    for (const waiting of WAITING) {
+      const logged: unknown[] = [];
+      const why = `${trade.action} ${JSON.stringify(waiting)}`;
+      const buyOfNothing = waiting === 'buy' && trade === SELL;
+      const expected = waiting === 'sale' ? CLAIM_LOCKED : waiting === 'buy' && !buyOfNothing ? noPrice : null;
+      assertEquals(await claimsHoldRefusal(admin(data(false, waiting)), trade, (...a) => logged.push(a)), expected, why);
+      assertEquals(logged.length, expected === null && waiting !== null ? 1 : 0, why);
+    }
   }
 });

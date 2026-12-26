@@ -10,12 +10,13 @@
 // SINCE "claims wait for a price" (docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md,
 // section 4) one RPC, public.claims_trade_hold, answers both that league hold and the per-stock
 // block behind it, as {hold, waiting: 'buy' | 'sale' | null}:
-//   - hold: the league hold above -> claims_processing;
+//   - hold: the league hold above -> claims_processing. It answers first: hold true holds
+//     whatever `waiting` says, malformed included;
 //   - waiting 'buy': the stock to buy is claimed and that claim waits for a price -> the reply a
 //     stock with no live price gets (live-price.ts), so it says nothing about any claim.
 //     last_trade_at is null: no price is read here;
 //   - waiting 'sale': the stock to sell is the sale of the caller's own waiting claim ->
-//     claims_processing.
+//     claim_locked, the reason cancel_claim gives for that claim.
 // A swap is asked about both legs in the one call.
 //
 // FAIL-OPEN, BY TIME AND ON ERROR. The league hold lifts by itself at open + 10 minutes (in SQL), so
@@ -29,8 +30,11 @@
 
 export const CLAIMS_PROCESSING = { ok: false, reason: 'claims_processing' } as const;
 
+export const CLAIM_LOCKED = { ok: false, reason: 'claim_locked' } as const;
+
 export type HoldRefusal =
   | typeof CLAIMS_PROCESSING
+  | typeof CLAIM_LOCKED
   | { ok: false; reason: 'no_live_price'; symbol: string; last_trade_at: null };
 
 export interface HeldTrade {
@@ -60,15 +64,17 @@ export async function claimsHoldRefusal(
     });
     const hold = data?.hold;
     const waiting = data?.waiting;
-    // A 'buy' answer to a trade that buys nothing is as wrong a shape as any other.
-    const wellFormed = typeof hold === 'boolean' &&
-      (waiting === null || waiting === 'sale' || (waiting === 'buy' && buy !== null));
-    if (error || !wellFormed) {
+    const failed = () => {
       logError('record-trade: claims hold read failed; not holding', (error as { code?: string } | null)?.code ?? typeof data);
       return null;
-    }
-    if (hold || waiting === 'sale') return CLAIMS_PROCESSING;
-    if (waiting === 'buy') return { ok: false, reason: 'no_live_price', symbol: buy as string, last_trade_at: null };
+    };
+    if (error || typeof hold !== 'boolean') return failed();
+    // Before `waiting` is looked at: a malformed one never throws away a true league hold.
+    if (hold) return CLAIMS_PROCESSING;
+    if (waiting === 'sale') return CLAIM_LOCKED;
+    if (waiting === 'buy' && buy !== null) return { ok: false, reason: 'no_live_price', symbol: buy, last_trade_at: null };
+    // Anything else but null is a wrong shape, a 'buy' answer to a trade that buys nothing included.
+    if (waiting !== null) return failed();
     return null;
   } catch (_e) {
     logError('record-trade: claims hold read threw; not holding');
