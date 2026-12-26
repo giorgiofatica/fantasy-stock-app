@@ -3302,7 +3302,9 @@ building anything, and don't reopen a rule without him.
           (one open place, and their first choice filled it), or, in an Equal stakes
           league, they have no money in line for it. Each ends as failed at once and
           does not wait for a price, when no earlier claim of that manager is waiting.
-          The Orchestrator's reading and the Planner's, for the same reason.
+          The Orchestrator's reading and the Planner's, for the same reason. One more
+          from the re-check: a claim on a stock with no price yet whose category fits
+          none of the manager's free slots, counting the slot its own sale frees.
       - Told to him once, at about 3:05 PM, and in none of the later wordings: a claim that
         fills on its own still moves its manager to the back of the order. He has not
         spoken to it. It stands as told, not as his ruling.

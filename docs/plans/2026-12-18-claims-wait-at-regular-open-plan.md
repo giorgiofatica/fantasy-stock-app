@@ -212,9 +212,13 @@ Two rules.
      the window is the same, and this source is asked only in passes between the regular
      open and close; outside those, live quotes only. **The minute's close, not
      the last trade** (the independent review of `claims-run`, 2026-12-25; the
-     Orchestrator's account): the last trade can be a cancelled print, or an
-     average-price or derivatively priced one, and it would have been a fill price. A
-     minute's close leaves those out. Same data, same 15 minutes behind.
+     Orchestrator's account): the last trade can be an average-price or
+     derivatively priced print, or one cancelled since, and it would have been a fill
+     price. A trade whose conditions may not set a price never sets a minute bar's
+     close. That is not a promise about cancellations: the supplier's staff say a late
+     cancellation leaves the bars only overnight, so a trade cancelled minutes earlier
+     may still be in the bar a claim reads. A stock that trades only in odd lots has no
+     price from this source, so its claim waits. Same data, same 15 minutes behind.
 
   Sources 1 and 2 are one call of the shared reader `fetchWeekPrices`, with no bar and
   the window [session open, now + 5 s]. It is the read `open-price.ts` makes after open +
@@ -453,14 +457,20 @@ A claim waits for one of three reasons. The commit stores the reason on the clai
      it is `not_owned` (the sale), `not_draftable` or `symbol_owned` (the buy). Any other
      answer at a stand-in price is ignored. Today `plan.ts:293` tests the price first, so
      a claim on a stock that left the league's list with no price would wait for ever;
-  5. **three more refusals no price can change, for a claim with no earlier claim of
+  5. **more refusals no price can change, for a claim with no earlier claim of
      its manager waiting.** Each is taken from the same try as 4, and the claim ends
      failed with it, as it would at the open today:
      - `no_eligible_slot`, when the stock to buy HAS a price in this pass and the sale
        has none (the sale at the $1.00 stand-in, the buy at its real price).
        `validateTradeAdd` judges the slot from the buy's price before it looks at
-       money, and the sale frees the same slot at any price. With the buy unpriced this
-       answer is ignored: the slot cannot be judged;
+       money, and the sale frees the same slot at any price;
+     - `no_eligible_slot` for an UNPRICED buy, in one case: the stock's category fits
+       none of the manager's free slots, counting the slot its own sale frees. A slot's
+       price range can turn on the price; its category cannot. A free slot that takes
+       the stock's category at some other price range, or that has no category, still
+       means wait: there the slot cannot be judged without the price (the re-check of
+       `claims-run`, 2026-12-25; the Orchestrator's reading, taken by the Planner as a
+       case of the same rule);
      - `roster_full`, for a claim with no sale. The count of stocks held is no price's
        business (`validateTradeAdd`, `holdings.size >= numRounds`, before any slot or
        money). The case: one open place, the manager's first choice fills it, and the
@@ -936,6 +946,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
    `a stand-in answer of over_budget or roster_full ends nothing; no_eligible_slot ends nothing when the BUY has no price`;
    `busy X paid by quiet Z, X fits no slot even with Z sold: ends failed no_eligible_slot at once, and X can be bought live`;
    `the same with an earlier claim of that manager waiting: waits`; `the same in a budget league where only the money is short: waits`;
+   `an unpriced buy whose category fits no free slot, counting the slot its sale frees: ends failed no_eligible_slot, and its stock can be bought live`;
+   `the same with a free slot of that category at another price range, or a free slot with no category: waits`; `the same with an earlier claim of that manager waiting: waits`;
    `one open place, the first choice fills it, the second has no sale and no price: ends failed roster_full in that pass, and its stock can be bought live`;
    `Equal stakes, no unspent proceeds and no never-filled slot, a claim with no sale and no price: ends failed no_proceeds`;
    `either of those with an earlier claim of that manager waiting: waits as own_claim`;
@@ -957,7 +969,8 @@ Hermetic Deno (`claims-run/plan.test.ts`, `run.test.ts`, `open-price.test.ts`, n
     `IX: no iex bar, a good quote at 9:39 -> fills at the 9:40 pass`;
     `an open pass that first reaches a league at 9:50 still takes the opening print for a stock that has one`;
     `a wait pass before open + 2 min takes a trade but not a quote: a claim waiting since the evening does not fill on the first wide quote`.
-12. Source 3: `the price is the newest minute's close: a cancelled, average-price or derivatively priced last trade never fills a claim`;
+12. Source 3: `the price is the newest minute's close, not the last trade: an average-price or derivatively priced last trade does not fill a claim` (a trade cancelled minutes earlier may still be in a bar; no test claims otherwise);
+    `a stock with odd-lot trades only has no bar: the claim waits`;
     `no request before open + 17 min`; `none asks for a bar that starts under 17 minutes ago`; `a minute with no bar: the claim waits`;
     `one stock a request, one bar each, at most 20 a pass` (on the many-stock address the limit counts all the stocks' bars together);
     `under extended it is asked only between the regular open and close`;
@@ -1370,6 +1383,8 @@ stakes line asked a later swap for k + 1 equal sources of money; a swap takes no
 the needless wait cost a second choice its fill, so it is k for a swap. The third price
 source is the close of the newest all-exchange minute, not the last trade. And two more
 endings no price can change, `roster_full` and `no_proceeds` for a claim with no sale,
-join `no_eligible_slot` in ending 5. No line Giorgio approved says a claim fills at a
+join `no_eligible_slot` in ending 5. The re-check added a fourth, an unpriced buy whose
+category fits no free slot, and found 0 lost fills in 850,000 whole days with the
+opening unchanged (the Orchestrator's account). No line Giorgio approved says a claim fills at a
 "last trade": his "Last trade 12:58 PM PT" words are the screen's, for a stock with no
 live price, and are read by `price-state.ts`, which this does not change.
