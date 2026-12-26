@@ -2,21 +2,21 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "58da7233b749159d776e6c444fc92dd325c6c545",
-    "commitShort": "58da7233",
+    "commit": "cc622ef70cfb3ed636a28f930705a65bb4aef095",
+    "commitShort": "cc622ef7",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
     "branch": "feat/claims-wait-app",
     "dirty": false,
     "dirtyPaths": [],
-    "timestamp": "2026-12-26T07:10:52Z",
-    "sourceHash": "sha256:2d71949302b14be4abba229fdf20c37072b1e2e3c26557bc97217363c2230a5d",
+    "timestamp": "2026-12-26T07:12:34Z",
+    "sourceHash": "sha256:3d34dcab2e72a670f7da00efa1f87510391175712978224a360c2e53cb2e37fd",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 5.9,
+    "ageHours": 6,
     "ageDays": 0.2,
     "staleAfterDays": 14,
     "stale": false,
@@ -31974,7 +31974,7 @@
         "user_id, position"
       ],
       "callSites": [
-        "apps/mobile/lib/claims/useClaims.ts:89"
+        "apps/mobile/lib/claims/useClaims.ts:93"
       ],
       "via": [
         "readWaiverOrder"
@@ -37594,7 +37594,7 @@
       "apps/mobile/lib/claims/claimsApi.ts:32 -> waiver_order.select",
       "apps/mobile/lib/claims/claimsApi.ts:39 -> league_draft_slots.select",
       "apps/mobile/lib/claims/useClaims.ts:67 -> league_draft_slots.select (via readSlotRules)",
-      "apps/mobile/lib/claims/useClaims.ts:89 -> waiver_order.select (via readWaiverOrder)",
+      "apps/mobile/lib/claims/useClaims.ts:93 -> waiver_order.select (via readWaiverOrder)",
       "apps/mobile/lib/game/seamCalls.ts:152 -> leagues.update",
       "apps/mobile/lib/game/seamCalls.ts:186 -> leagues.insert",
       "apps/mobile/lib/game/seamCalls.ts:192 -> league_members.insert",
