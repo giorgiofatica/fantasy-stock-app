@@ -208,6 +208,55 @@ Deno.test('a re-read of a loaded list never blanks it, a failed one keeps it, an
   await cancelling;
 });
 
+const claimRow = (symbol: string, claim_order: number, run_date = '2026-12-07') => ({ symbol, sell_symbol: null, run_date, claim_order });
+
+Deno.test('a claim the server settled reads the holdings again; a carried claim, your own cancel and a failed read do not', async () => {
+  let rows: unknown[] | null = [claimRow('IX', 1), claimRow('TCOM', 2)];
+  const settled: string[] = [];
+  const store = createClaimsStore({
+    read: () => Promise.resolve(rows ? { data: rows, error: null } : { data: null, error: { message: 'x' } }),
+    place: () => Promise.reject(new Error('unused')),
+    cancel: () => (rows = [claimRow('IX', 1, '2026-12-08')], Promise.resolve({ data: { ok: true }, error: null })),
+    setOrder: () => Promise.reject(new Error('unused')),
+  }, () => 'me', (id) => settled.push(id));
+  await store.load('L');
+  rows = [claimRow('IX', 1, '2026-12-08'), claimRow('TCOM', 2)];
+  await store.load('L', true);
+  await store.cancel('L', 'TCOM');
+  rows = null;
+  await store.load('L', true);
+  assertEquals(settled, []);
+  rows = [];
+  await store.load('L', true);
+  assertEquals(settled, ['L'], 'IX filled');
+  await store.load('L', true);
+  assertEquals(settled, ['L'], 'once');
+});
+
+Deno.test('a claim just placed is not lost when a newer read overtakes its read and fails', async () => {
+  const waiting: ((v: { data: unknown; error: unknown }) => void)[] = [];
+  const store = createClaimsStore({
+    read: () => new Promise((r) => waiting.push(r)),
+    place: () => Promise.resolve({ data: { ok: true }, error: null }),
+    cancel: () => Promise.reject(new Error('unused')),
+    setOrder: () => Promise.reject(new Error('unused')),
+  });
+  const first = store.load('L');
+  waiting.shift()!({ data: [], error: null });
+  await first;
+  const placing = store.place('L', 'IX', null);
+  while (waiting.length < 1) await Promise.resolve();
+  const newer = store.load('L', true);
+  waiting[0]({ data: [claimRow('IX', 1)], error: null });
+  waiting[1]({ data: null, error: { message: 'x' } });
+  await Promise.all([placing, newer]);
+  assertEquals(store.peek('L').stale, true, 'read again shortly');
+  const again = store.load('L');
+  waiting[2]({ data: [claimRow('IX', 1)], error: null });
+  await again;
+  assertEquals([store.peek('L').stale, store.peek('L').claims.length], [false, 1]);
+});
+
 Deno.test('a row says its own time only when the run dates differ', () => {
   const whenOf = (d: string) => `at ${d}`;
   assertEquals(rowRunTime({ perRow: true }, '2026-12-08', whenOf), 'at 2026-12-08');
@@ -225,6 +274,7 @@ Deno.test('wiring: the timers, the server\'s symbol, the per-row time and the mo
   assert(screen.includes('useFocusEffect(useCallback(() => rereadWhileWaiting(waiting, AppState, rereadClaims), [waiting, rereadClaims]));'));
   assert(/const rereadClaims = useCallback\(\(\) => \{\s*reloadClaims\(\);\s*setClaimsReads\(\(n\) => n \+ 1\);/.test(screen), 'the list and the waiver order');
   assert(screen.includes('onForeground(AppState, rereadClaims)'));
+  assert(source('lib/claims/useClaims.ts').includes('createClaimsStore(claimsIo, () => getLiveSession().userId, invalidatePortfolioLedger)'));
   assert(source('lib/claims/useClaims.ts').includes('order === null && was?.leagueId === leagueId ? was'), 'a failed re-read keeps the order');
   const list = source('components/stocks/ClaimsList.tsx');
   assert(list.includes('claimLocked(c, marketCalendar, rows.now, rows.market)'));

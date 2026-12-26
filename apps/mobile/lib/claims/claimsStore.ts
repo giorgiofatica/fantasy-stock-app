@@ -55,8 +55,11 @@ export interface ClaimsStore {
   clearNotice(leagueId: string): void;
 }
 
-/** `identity`: who is signed in right now (null = nobody). The default never changes, for a store that has no sign-in (tests, the capture seam). */
-export function createClaimsStore(io: ClaimsIo, identity: () => string | null = () => null): ClaimsStore {
+/**
+ * `identity`: who is signed in right now (null = nobody). The default never changes, for a store that has no sign-in (tests, the capture seam).
+ * `onSettled`: a read no longer holds a claim this list did (your own cancel is taken off before its read): it filled or ended on the server.
+ */
+export function createClaimsStore(io: ClaimsIo, identity: () => string | null = () => null, onSettled: (leagueId: string) => void = () => {}): ClaimsStore {
   const state = new Map<string, LeagueClaims>();
   const listeners = new Set<() => void>();
   const readSeq = new Map<string, number>();
@@ -108,15 +111,17 @@ export function createClaimsStore(io: ClaimsIo, identity: () => string | null = 
       return false;
     }
     set(leagueId, { ...cur, status: 'ready', claims, stale: false });
+    const now = new Set(claims.map((c) => c.symbol));
+    if (cur.claims.some((c) => !now.has(c.symbol))) onSettled(leagueId);
     return true;
   }
 
-  /** The read after a write that went in: one more try at once, and a list still unread is marked stale so the next load reads it. */
+  /** The read after a write that went in, tried twice. The list is stale until ANY read lands (also when a newer read overtakes this one and fails), so the next load reads it. */
   async function reconcile(leagueId: string): Promise<void> {
+    set(leagueId, { ...get(leagueId), stale: true });
     const e = epoch;
     if (await read(leagueId) || e !== epoch) return;
-    if (await read(leagueId) || e !== epoch) return;
-    set(leagueId, { ...get(leagueId), stale: true });
+    await read(leagueId);
   }
 
   async function send(call: () => Promise<{ data: unknown; error: unknown }>): Promise<{ ok: true } | { ok: false; reason: string }> {

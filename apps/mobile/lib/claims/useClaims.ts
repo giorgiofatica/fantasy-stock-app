@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 
 import { getLiveSession } from '../auth/liveSession';
+import { invalidatePortfolioLedger } from '../money/usePortfolioLedger';
 import { useAuth } from '../useAuth';
 import { parseWaiverOrder, type WaiverRow } from './claims';
 import { claimsIo, readSlotRules, readWaiverOrder } from './claimsApi';
@@ -16,7 +17,8 @@ const STALE_RETRY_MS = 3000;
 
 // The list is the signed-in person's own, so the store follows the LIVE session (lib/auth/liveSession.ts: published the instant a session
 // appears or ends): a different person on the same phone starts from nothing.
-export const claimsStore = createClaimsStore(claimsIo, () => getLiveSession().userId);
+// A claim that filled changed what you hold: the ledger, and the lists that follow it, are read again as after a trade.
+export const claimsStore = createClaimsStore(claimsIo, () => getLiveSession().userId, invalidatePortfolioLedger);
 
 export interface UseClaims {
   state: LeagueClaims;
