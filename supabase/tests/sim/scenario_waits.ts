@@ -619,9 +619,13 @@ export async function playWaits(w: World, outage = false): Promise<ClaimFacts> {
         const d = c.held(u).find(canBeBusy);
         if (!d) continue;
         isBusy(d);
-        for (const [k, s] of c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b))).slice(0, c.used.has(u) ? 4 : 5).entries()) {
+        const list = c.free().filter((x) => (canBeQuiet(x) || quiet.has(x)) && c.fits(u, x, d)).sort((a, b) => Number(quiet.has(a)) - Number(quiet.has(b)));
+        // One of each manager's trades on the other exchanges: the LAST by name, and their first claim. A run reads by
+        // name, so this is the stock it would starve; and only a first claim cannot wait for one of their own.
+        const far = l === E ? undefined : list.filter((x) => !quiet.has(x)).sort().pop();
+        for (const s of [...(far ? [far] : []), ...list.filter((x) => x !== far)].slice(0, c.used.has(u) ? 4 : 5)) {
           c.claimed.add(s);
-          if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: l !== E && k === 0 }); n++; } // most of them trade nowhere: asking for those again and again must not keep the others waiting
+          if (!quiet.has(s)) { hush(s, 60, { quote: 'wide', elsewhere: s === far }); n++; } // most of them trade nowhere: asking for those again and again must not keep the others waiting
           await claim(l, u, s, d);
         }
       }
