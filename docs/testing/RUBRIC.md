@@ -166,8 +166,15 @@ League lifecycle, "League size").
     fills, never at the opening price rebuilt afterwards.
   - **C9.** New. Without it a live buy of a busy stock, made while a claim on it waits
     for its sale's price, breaks no rule: the stock has a live price. The refusal that
-    buyer gets must name no claim and no manager (C3). The third sentence is a reading
-    told to Giorgio on 2026-12-25 and not answered: a backup is not reserved.
+    buyer gets must name no claim and no manager (C3): it is `no_price` on the regular
+    hours and `no_live_price` in the added hours, the answers a stock with no price gets
+    there. The block answers last. A buy that another rule refuses gets that rule's
+    answer, the same one it gets when nobody has claimed the stock; otherwise a refusal
+    would tell a manager the stock is claimed. The third sentence is a reading told to
+    Giorgio on 2026-12-25 and not answered: a backup is not reserved. A claim that no
+    price of its sale could save does not block: its stock has a price and fits none of
+    its manager's slots even with the sale made, so it ends failed at once (C6), unless
+    an earlier claim of that manager waits.
   - **C10.** New. The first sentence is the rule and can be judged from results alone: at
     whatever prices the earlier claims later fill, each one that would have filled
     without the later claim still fills with it, or a claim earlier still in that
