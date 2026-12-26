@@ -1,9 +1,10 @@
-// Hermetic: record-trade's claims hold (claims-hold.ts). The rule itself is SQL
-// (claims_hold_active, 20261211000000) and is tested on real Postgres in
-// supabase/tests/claims.pglite.test.ts; here, how record-trade reads it.
+// Hermetic: record-trade's claims hold (claims-hold.ts). The rule itself (the league hold, which
+// claim blocks which stock, fallbacks, other leagues) is SQL, claims_trade_hold, and is tested on
+// real Postgres in supabase/tests/; here, how record-trade asks it and words its answer.
 //   deno test supabase/functions/record-trade/claims-hold.test.ts
-import { assertEquals } from 'jsr:@std/assert';
-import { CLAIMS_PROCESSING, claimsHoldRefusal } from './claims-hold.ts';
+import { assert, assertEquals } from 'jsr:@std/assert';
+import { CLAIMS_PROCESSING, claimsHoldRefusal, type HeldTrade } from './claims-hold.ts';
+import { tradePriceStep } from './live-price.ts';
 
 const admin = (reply: () => Promise<{ data: unknown; error: unknown }>) => {
   const calls: Array<[string, unknown]> = [];
@@ -16,25 +17,68 @@ const admin = (reply: () => Promise<{ data: unknown; error: unknown }>) => {
   };
 };
 
-Deno.test('held: claims_processing (a 200 game-flow refusal body)', async () => {
-  const a = admin(() => Promise.resolve({ data: true, error: null }));
-  assertEquals(await claimsHoldRefusal(a, 'L1'), CLAIMS_PROCESSING);
+const reply = (hold: boolean, waiting: 'buy' | 'sale' | null) => () => Promise.resolve({ data: { hold, waiting }, error: null });
+
+const BUY: HeldTrade = { leagueId: 'L1', userId: 'U1', action: 'buy', symbol: 'AMD' };
+const SELL: HeldTrade = { leagueId: 'L1', userId: 'U1', action: 'sell', symbol: 'KO' };
+const SWAP: HeldTrade = { leagueId: 'L1', userId: 'U1', action: 'swap', symbol: 'AMD', sellSymbol: 'KO' };
+
+const args = (buy: string | null, sell: string | null): Array<[string, unknown]> => [['claims_trade_hold', {
+  p_league_id: 'L1', p_user_id: 'U1', p_buy_symbol: buy, p_sell_symbol: sell,
+}]];
+
+Deno.test('league held: claims_processing (a 200 game-flow refusal body)', async () => {
+  assertEquals(await claimsHoldRefusal(admin(reply(true, null)), BUY), CLAIMS_PROCESSING);
   assertEquals(CLAIMS_PROCESSING, { ok: false, reason: 'claims_processing' });
-  assertEquals(a.calls, [['claims_hold_active', { p_league_id: 'L1' }]]);
 });
 
-Deno.test('not held: the trade goes on', async () => {
-  assertEquals(await claimsHoldRefusal(admin(() => Promise.resolve({ data: false, error: null })), 'L1'), null);
+Deno.test('not held, nothing waiting: the trade goes on', async () => {
+  for (const trade of [BUY, SELL, SWAP]) assertEquals(await claimsHoldRefusal(admin(reply(false, null)), trade), null);
 });
 
-Deno.test('FAIL-OPEN: a resolved error, an odd reply or a throw never holds trading (and is logged)', async () => {
-  for (const reply of [
-    () => Promise.resolve({ data: null, error: { code: '42883' } }), // function missing (deploy before push)
-    () => Promise.resolve({ data: 'yes', error: null }),
-    () => Promise.reject(new Error('network')),
-  ]) {
+Deno.test('each action is asked about the right leg, in one call: a sale is never checked as a buy', async () => {
+  for (const [trade, expected] of [[BUY, args('AMD', null)], [SELL, args(null, 'KO')], [SWAP, args('AMD', 'KO')]] as const) {
+    const a = admin(reply(false, null));
+    await claimsHoldRefusal(a, trade);
+    assertEquals(a.calls, expected, trade.action);
+  }
+});
+
+Deno.test('a live buy of a stock whose claim waits for a price is refused no_live_price with its symbol, never claims_processing', async () => {
+  const refused = await claimsHoldRefusal(admin(reply(false, 'buy')), BUY);
+  assertEquals(refused, { ok: false, reason: 'no_live_price', symbol: 'AMD', last_trade_at: null });
+  // The same reply, key for key, that a stock with no live price gets (live-price.ts), so it names no claim.
+  const real = tradePriceStep('AMD', { ok: true, value: { state: 'waiting', tradable: false, price: 1, source: 's', asOf: null } } as never);
+  assert(!real.ok);
+  assertEquals(refused, real.reply.body as unknown);
+});
+
+Deno.test('the claimant\'s live sale of the claim\'s sale stock is refused claims_processing', async () => {
+  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SELL), CLAIMS_PROCESSING);
+});
+
+Deno.test('a swap is checked on both legs and names the leg: the buy leg by its symbol, the sale leg as claims_processing', async () => {
+  assertEquals(await claimsHoldRefusal(admin(reply(false, 'buy')), SWAP), { ok: false, reason: 'no_live_price', symbol: 'AMD', last_trade_at: null });
+  assertEquals(await claimsHoldRefusal(admin(reply(false, 'sale')), SWAP), CLAIMS_PROCESSING);
+});
+
+Deno.test('a read error lets the trade through and logs: a resolved error, a wrong shape or a throw never holds trading', async () => {
+  const cases: Array<[string, HeldTrade, () => Promise<{ data: unknown; error: unknown }>]> = [
+    // function missing (deploy before push)
+    ['resolved error', BUY, () => Promise.resolve({ data: null, error: { code: '42883' } })],
+    ['error beside a holding reply', BUY, () => Promise.resolve({ data: { hold: true, waiting: null }, error: { code: 'X' } })],
+    ['the old boolean', BUY, () => Promise.resolve({ data: true, error: null })],
+    ['null', BUY, () => Promise.resolve({ data: null, error: null })],
+    ['hold not a boolean', BUY, () => Promise.resolve({ data: { hold: 'yes', waiting: null }, error: null })],
+    ['waiting unknown', BUY, () => Promise.resolve({ data: { hold: false, waiting: 'both' }, error: null })],
+    ['waiting missing', BUY, () => Promise.resolve({ data: { hold: true }, error: null })],
+    ['buy waiting on a sale', SELL, reply(false, 'buy')],
+    ['throw', BUY, () => Promise.reject(new Error('network'))],
+  ];
+  for (const [why, trade, r] of cases) {
     const logged: unknown[] = [];
-    assertEquals(await claimsHoldRefusal(admin(reply), 'L1', (...a) => logged.push(a)), null);
-    assertEquals(logged.length, 1);
+    assertEquals(await claimsHoldRefusal(admin(r), trade, (...a) => logged.push(a)), null, why);
+    assertEquals(logged.length, 1, why);
+    assert(!/AMD|KO|L1|U1/.test(JSON.stringify(logged)), `${why}: the log names no stock, manager or league`);
   }
 });

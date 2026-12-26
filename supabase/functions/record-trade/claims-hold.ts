@@ -7,30 +7,69 @@
 // not committed the league yet (20261211000000). This closes the race between a live buyer at
 // 9:30:01 and the run. It is per league: a league with no claims is never held.
 //
-// FAIL-OPEN, BY TIME AND ON ERROR. The rule lifts by itself at open + 10 minutes (in SQL), so a dead
-// claims job can never close a league's trading. A failed read of the rule also lets the trade
-// through (logged): refusing would let a database blip, or a deploy that reached record-trade before
-// the migration, stop every trade in every league, which the plan rules out ("a dead claims job must
-// never close a league's trading"). A trade that slips through during the hold is not unsafe: the
-// run's commit compares the ledger it planned on (record_trade_atomic's CAS), re-plans, and fails
-// only the claims that trade made impossible.
+// SINCE "claims wait for a price" (docs/plans/2026-12-18-claims-wait-at-regular-open-plan.md,
+// section 4) one RPC, public.claims_trade_hold, answers both that league hold and the per-stock
+// block behind it, as {hold, waiting: 'buy' | 'sale' | null}:
+//   - hold: the league hold above -> claims_processing;
+//   - waiting 'buy': the stock to buy is claimed and that claim waits for a price -> the reply a
+//     stock with no live price gets (live-price.ts), so it says nothing about any claim.
+//     last_trade_at is null: no price is read here;
+//   - waiting 'sale': the stock to sell is the sale of the caller's own waiting claim ->
+//     claims_processing.
+// A swap is asked about both legs in the one call.
+//
+// FAIL-OPEN, BY TIME AND ON ERROR. The league hold lifts by itself at open + 10 minutes (in SQL), so
+// a dead claims job can never close a league's trading. A failed read of the rule also lets the
+// trade through (logged): refusing would let a database blip, or a deploy that reached record-trade
+// before the migration, stop every trade in every league, which the plan rules out ("a dead claims
+// job must never close a league's trading"). A trade that slips through is not unsafe: the run's
+// commit compares the ledger it planned on (record_trade_atomic's CAS), re-plans, and fails only the
+// claims that trade made impossible.
 // The preview is never held (it writes nothing).
 
 export const CLAIMS_PROCESSING = { ok: false, reason: 'claims_processing' } as const;
 
+export type HoldRefusal =
+  | typeof CLAIMS_PROCESSING
+  | { ok: false; reason: 'no_live_price'; symbol: string; last_trade_at: null };
+
+export interface HeldTrade {
+  leagueId: string;
+  userId: string;
+  action: 'buy' | 'sell' | 'swap';
+  /** The request's `symbol`: the stock to sell for a sell, else the stock to buy. */
+  symbol: string;
+  /** A swap's stock to sell. */
+  sellSymbol?: string;
+}
+
 export async function claimsHoldRefusal(
   // deno-lint-ignore no-explicit-any
   admin: any,
-  leagueId: string,
+  trade: HeldTrade,
   logError: (...args: unknown[]) => void = (...a) => console.error(...a),
-): Promise<typeof CLAIMS_PROCESSING | null> {
+): Promise<HoldRefusal | null> {
+  const buy = trade.action === 'sell' ? null : trade.symbol;
+  const sell = trade.action === 'sell' ? trade.symbol : trade.sellSymbol ?? null;
   try {
-    const { data, error } = await admin.rpc('claims_hold_active', { p_league_id: leagueId });
-    if (error || typeof data !== 'boolean') {
+    const { data, error } = await admin.rpc('claims_trade_hold', {
+      p_league_id: trade.leagueId,
+      p_user_id: trade.userId,
+      p_buy_symbol: buy,
+      p_sell_symbol: sell,
+    });
+    const hold = data?.hold;
+    const waiting = data?.waiting;
+    // A 'buy' answer to a trade that buys nothing is as wrong a shape as any other.
+    const wellFormed = typeof hold === 'boolean' &&
+      (waiting === null || waiting === 'sale' || (waiting === 'buy' && buy !== null));
+    if (error || !wellFormed) {
       logError('record-trade: claims hold read failed; not holding', (error as { code?: string } | null)?.code ?? typeof data);
       return null;
     }
-    return data ? CLAIMS_PROCESSING : null;
+    if (hold || waiting === 'sale') return CLAIMS_PROCESSING;
+    if (waiting === 'buy') return { ok: false, reason: 'no_live_price', symbol: buy as string, last_trade_at: null };
+    return null;
   } catch (_e) {
     logError('record-trade: claims hold read threw; not holding');
     return null;

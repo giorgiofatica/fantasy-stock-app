@@ -90,6 +90,8 @@
 // CLAIMS HOLD (Stocks tab part 3, workstream 6; claims-hold.ts): while a league's
 //   claims are being processed at the open, a buy or a sell answers 200
 //   {ok:false, reason:'claims_processing'}. Lifts by itself 10 minutes after the open.
+//   While a claim waits for a price, a buy of its stock answers 200 no_live_price and a
+//   sale of the caller's claimed-for-sale stock answers claims_processing.
 //
 // CONCURRENCY (2026-10-05): validation runs here in TS, but the INSERT is
 //   record_trade_atomic — a league-wide lock + compare-and-swap of every
@@ -482,12 +484,13 @@ Deno.serve(async (req: Request) => {
     if (memErr) return json({ ok: false, reason: 'unhandled' }, 500);
     if (!member) return json({ ok: false, reason: 'not_a_member' }, 403);
 
-    // ---- The claims hold (claims-hold.ts, 20261211000000) --------------------
-    // A buy, a sell or a swap waits while this league's claims are processed at the open:
-    // 200 claims_processing. Lifts by itself at open + 10 minutes; fail-open on a
-    // read error. The preview is never held.
-    if (isTrade) {
-      const held = await claimsHoldRefusal(admin, leagueId);
+    // ---- The claims hold (claims-hold.ts) ------------------------------------
+    // A buy, a sell or a swap waits while this league's claims are processed at the open
+    // (200 claims_processing; lifts by itself at open + 10 minutes), and is refused while a
+    // claim that waits for a price is ahead of it (claims-hold.ts). Fail-open on a read
+    // error. The preview is never held.
+    if (action === 'buy' || action === 'sell' || action === 'swap') {
+      const held = await claimsHoldRefusal(admin, { leagueId, userId: user.id, action, symbol, sellSymbol: swap?.sellSymbol });
       if (held) return json(held);
     }
 

@@ -46,6 +46,8 @@ interface World {
   categories: Record<string, string>;
   window: 'open' | 'closed' | 'error' | 'unknown';
   hold: boolean;
+  /** claims_trade_hold's `waiting`: a claim that waits for a price is ahead of the buy or the sale. */
+  waiting?: 'buy' | 'sale';
   member: boolean;
   limited: boolean;
   /** PostgREST answers these tables or rpcs with an error. */
@@ -146,7 +148,7 @@ function install(w: World, seen: Seen[]): () => void {
           session_open_at: new RealDate(at - 3_600_000).toISOString(), session_close_at: new RealDate(at + 3_600_000).toISOString(),
         }]);
       }
-      case 'rpc/claims_hold_active': return json(w.hold);
+      case 'rpc/claims_trade_hold': return json({ hold: w.hold, waiting: w.waiting ?? null });
       case 'rpc/record_trade_atomic':
         return json({ ok: true, trade: { id: 'new-trade', symbol: s.args!.p_symbol, action: s.args!.p_action, price: s.args!.p_price } });
       case 'rpc/record_swap': {
@@ -345,7 +347,7 @@ Deno.test({ name: 'swap: the market closes while the prices are read: refused, n
 
 // ---- 5. a buy and a sell are what they were ---------------------------------------------------------
 Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before the swap', ...opts, async fn() {
-  const GATE = ['rpc/check_and_bump_rate_limit', 'rpc/check_and_bump_rate_limit', 'rpc/trading_window_status', 'leagues', 'matchups', 'league_members', 'rpc/claims_hold_active'];
+  const GATE = ['rpc/check_and_bump_rate_limit', 'rpc/check_and_bump_rate_limit', 'rpc/trading_window_status', 'leagues', 'matchups', 'league_members', 'rpc/claims_trade_hold'];
   const buy = await call(world({ drafts: [TSLA] }), BUY);
   assertEquals(buy.text, '{"ok":true,"trade":{"id":"new-trade","symbol":"AAPL","action":"buy","price":150},"price_source":"trade.p"}');
   assertEquals(paths(buy), [...GATE, 'drafts', 'trades', 'league_draft_slots', 'alpaca/AAPL', 'symbols', 'rpc/record_trade_atomic']);
@@ -365,6 +367,27 @@ Deno.test({ name: 'a buy and a sell: reply, reads and write exactly as before th
   });
   const full = await call(world(), BUY);
   assertEquals(full.text, '{"ok":false,"reason":"roster_full"}', 'no room is still no room for a plain buy');
+}});
+
+// The call site: which leg of the request reaches claims_trade_hold as the buy and which as the sale
+// (a sale sent as the buy leg would refuse the wrong trades and let the claimant sell a locked stock).
+Deno.test({ name: 'claims block: each trade sends its own legs and user, and a refusal writes nothing', ...opts, async fn() {
+  const cases: Array<[unknown, string | null, string | null]> = [
+    [BUY, 'AAPL', null],
+    [{ action: 'sell', league_id: L, symbol: 'nvda', sell_symbol: 'AAPL' }, null, 'NVDA'],
+    [SWAP, 'AAPL', 'NVDA'],
+  ];
+  for (const [body, buy, sell] of cases) {
+    const r = await call(world({ waiting: 'sale' }), body);
+    assertEquals([r.status, r.body], [200, { ok: false, reason: 'claims_processing' }]);
+    assertEquals(r.seen.find((x) => x.path === 'rpc/claims_trade_hold')!.args, { p_league_id: L, p_user_id: U, p_buy_symbol: buy, p_sell_symbol: sell });
+    assertEquals([writes(r), paths(r).filter((p) => p.startsWith('alpaca/'))], [[], []]);
+  }
+  for (const body of [BUY, SWAP]) {
+    const r = await call(world({ waiting: 'buy' }), body);
+    assertEquals([r.status, r.body], [200, { ok: false, reason: 'no_live_price', symbol: 'AAPL', last_trade_at: null }]);
+    assertEquals([writes(r), paths(r).filter((p) => p.startsWith('alpaca/'))], [[], []]);
+  }
 }});
 
 // ---- 6. the price state (price spec sections 4 and 5) with another schedule in force -------------
