@@ -3,7 +3,9 @@
 Status: PLAN, **approved to build 2026-12-25. The server part is BUILT AND MERGED, NOT
 LIVE** (pull requests 800, 801 and 802, all merged by Giorgio that evening; main
 `02faa5a0`; nothing is pushed or deployed, and the push and the three deploys are his,
-planned for Tue 2026-12-29, 1 to 5 PM Pacific). The app part is not built. **Section 13
+planned for Tue 2026-12-29, 1 to 5 PM Pacific). The app part is built and waits for
+his merge (pull request 806; in no build yet). The report by fill date is built and
+held on a local branch. **Section 13
 is the as-built note: read it first.** Docs only. **Revision 10
 (2026-12-25, the Planner).** Base:
 `origin/main` @ `d5e525ed`. One design for the regular 9:30 opening and the evening opening
@@ -1288,6 +1290,23 @@ items for the Design Lead. No new words.
     ordered by the real run date and then `served`. That may need no app change.
   - Under `regular` the result must be identical, proved by a test.
   - **Not in this build.** Needed only before the switch; its own small pull request.
+  - **Built since, and held** (2026-12-25, late evening; read by the Planner):
+    `feat/claims-report-day` @ `6e17b91e`, local,
+    `20270104000000_claims_report_fill_day.sql` with its checks file and a PGlite test.
+    It takes the route above: both functions keep their names, arguments and columns,
+    `run_date` in the first is the fill's Eastern date, the second filters on it and
+    orders by the real run date and then `served`. No app change. Reviewed (the
+    Orchestrator's account). **Held off main until after the 12-29 push, so that push
+    stays at two files**: its own header says that a push made while the two claims
+    migrations are still pending would apply all three.
+  - **One card per manager for a day, whatever the run** (a Design Lead reading, not a
+    pick by Giorgio; relayed by the Orchestrator). When one manager has fills on Monday
+    morning and on Monday evening, the report shows one card for that manager for that
+    day, with the first fill's priority and every Bought and Sold line. It follows his
+    2026-11-23 pick, one card per manager "in the order they were served". The app
+    already does this with no change (`lib/activity/activity.ts` `reportCards`, read by
+    the Planner on main: the place is "from the manager's FIRST fill of the day", and a
+    second fill joins the card).
   - Accepted by the Design Lead: under `extended` one Monday can hold Monday morning's
     late fills and Monday evening's run, so two managers can each read "Priority: 1st".
 
@@ -1445,12 +1464,38 @@ sits; this is the list.
   `record-trade/commit.ts`, `gate.ts`, `preview-gate.ts`. A later change to any of them
   puts `claims-run` in that change's deploy set.
 
-**Not built: the app (section 8's pull request 4).** `symbol` kept for `no_live_price`;
-the "Fills" row and the "Claimed" line that stop naming a time that has passed; the
-words for `claim_locked` on a trade. Until a build carries them, a phone answers both new
-refusals with "That trade didn't go through." (section 4), and a waiting claim's "Fills"
-row keeps its opening time after that time has passed. The Orchestrator's account: these
-come with the next TestFlight build.
+**The app (section 8's pull request 4): built since, not merged.** When this section
+was first written it was not built. Since 2026-12-25, late evening: pull request 806,
+`feat/claims-wait-app` @ `b7aa67c8`, open, every check green (read by the Planner on
+GitHub), waiting for Giorgio to merge. It is in no build yet; the Orchestrator's account
+is that it ships with the next TestFlight build. Until a build carries it, a phone
+answers both new refusals with "That trade didn't go through." (section 4), and a waiting
+claim's "Fills" row keeps its opening time after that time has passed.
+
+- **Built as section 11 says** (read by the Planner in the branch's diff against main
+  `9bb689a2`; the tests were not read and nothing was run):
+  - `lib/money/recordTradeOutcome.ts` keeps `symbol` for `no_live_price` as well as
+    `no_price`.
+  - `lib/claims/claims.ts` `fillLabel` now takes the server's clock: the opening time
+    before the claim's window opens; "by Mon 6:30 AM PT" from there to the day's regular
+    open, which only the longer hours can reach; no time from the regular open on.
+    `claimedLine` follows it, so "Claimed" stands alone once the time has passed.
+  - `lib/claims/copy.ts` `claimsLocked` is "Claims are being processed." alone.
+    `lib/money/refusals.ts` shows it for `claim_locked` on a trade with no Try again;
+    `lib/claims/refusals.ts` shows it for a cancel or a reorder the lock refuses.
+  - The app's read of `claims` is unchanged: four columns, never `wait_reason`.
+- **Added beyond this plan, because a claim can now wait all day** (the Orchestrator's
+  addition; the Design Lead passed the pictures; not put to Giorgio, and it changes no
+  words). New `lib/claims/claimWatch.ts`:
+  - While a claim is past its opening and the Stocks tab is in front, the app reads the
+    claims and the waiver order again once a minute, and once on return from the
+    background. No timer runs when no claim is past its opening or the app is not in
+    front.
+  - When a read no longer holds a claim the list did, the claim filled or ended on the
+    server, and what the manager holds is read again as after a trade.
+  - With no read at all, the screen is drawn again at a pending claim's opening and at
+    its day's regular open, because its words and its lock change at those moments.
+  - A re-read of the waiver order that fails keeps the order that is showing.
 
 **Not tested** (the Orchestrator's account, given to Giorgio with pull request 802).
 

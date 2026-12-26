@@ -3400,6 +3400,9 @@ building anything, and don't reopen a rule without him.
         - The app's side is not built: what a waiting claim shows, and the words for a
           trade its lock refuses. Until then every rule above is in the server only, and
           no manager can meet any of it before the deploys.
+          - Since (2026-12-25, late evening): built, as pull request 806, open with its
+            checks green and waiting for his merge. It is in no build yet. See "The
+            app's part, as built", below. Claims are still not live.
         - Not yet tested: a whole simulated season with a claim that waits, and real
           replies from the price supplier.
       - A go to build, not a go to ship. Every merge, `db push` and deploy is his. It is
@@ -3446,6 +3449,29 @@ building anything, and don't reopen a rule without him.
         - Accepted by the Design Lead: on the longer hours one Monday can hold Monday
           morning's late fills and Monday evening's run, so two managers can each read
           "Priority: 1st". Each is true for its own run.
+        - **A Design Lead reading, not his pick** (relayed by the Orchestrator,
+          2026-12-25, late evening): when one manager has fills on Monday morning and on
+          Monday evening, the report shows one card for that manager for that day, with
+          the first fill's priority and every Bought and Sold line. It follows his
+          2026-11-23 pick, one card per manager "in the order they were served". The
+          app's report already builds its cards this way; nothing in the app changes.
+        - The server change is built and held (the Planner read it): a local branch,
+          `feat/claims-report-day`, one migration. It stays off main until after the
+          2026-12-29 push, so that push carries only the two claims migrations.
+      - **The app's part, as built** (2026-12-25, late evening; pull request 806, read
+        by the Planner; open, not merged, in no build). The claim's "Fills" row, the
+        "Claimed" line on Top movers and Watching, and the short line for a sale, a
+        cancel or a reorder the lock refuses are built as this section words them. The
+        app still does not read why a claim waits. No new words.
+        - **Added by the Orchestrator, not put to him:** while a claim is past its
+          opening and the Stocks tab is in front, the app reads the claims and the
+          waiver order again once a minute, and once when the app comes back from the
+          background. When that read shows a claim has filled or ended, what the manager
+          holds is read again as after a trade. The reason given: a claim can now wait
+          all day, and nothing tells the phone when it fills. The Design Lead passed the
+          pictures.
+        - "Claims are being processed." alone is still owed to him in the next copy
+          summary.
       - **Selling the stock that pays for your own waiting claim** (the same evening,
         about 5:37 PM Pacific; the Design Lead's message to the Orchestrator, read by the
         Planner in the Orchestrator's transcript; raised by the Planner). It is refused
