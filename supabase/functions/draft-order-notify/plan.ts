@@ -234,6 +234,9 @@ export interface ClaimRow {
   status: string;
   run_date: string;
   buy_trade_id: string | null;
+  /** What the claims commit recorded. It writes `fill` on every win: 'open' from the opening pass, 'late'
+   * from a later one. */
+  outcome?: { fill?: unknown } | null;
 }
 
 /** The claim's buy (claims.buy_trade_id -> trades), the ONLY source of the fill price. */
@@ -275,12 +278,13 @@ export function easternDate(d: Date): string {
 }
 
 /** The approved words for a claim that filled. `sellSymbol` is the stock the claim sold, or null
- * for a claim paid from cash. Every argument is a server-read value. */
-export function claimWonMessage(symbol: string, price: number, sellSymbol: string | null, leagueId: string) {
-  const atTheOpen = `${formatUsd(price)} at the open`;
+ * for a claim paid from cash. `atOpen`: the commit recorded an opening fill; "at the open" is said only
+ * then, so a fill nothing vouches for never claims it. Every argument is a server-read value. */
+export function claimWonMessage(symbol: string, price: number, sellSymbol: string | null, leagueId: string, atOpen: boolean) {
+  const filled = atOpen ? `${formatUsd(price)} at the open` : formatUsd(price);
   return {
     title: `${symbol} is yours`,
-    body: sellSymbol === null ? atTheOpen : `${atTheOpen} · paid by selling ${sellSymbol}`,
+    body: sellSymbol === null ? filled : `${filled} · paid by selling ${sellSymbol}`,
     // 'league' opens the League tab (apps/mobile lib/shell/notificationRoute.ts), where the
     // claims report lives (board #call-league-activity). Data only, never shown.
     data: { type: 'claim_won', screen: 'league', league_id: leagueId },
@@ -322,7 +326,7 @@ export function decideClaimWon(f: ClaimWonFacts): ClaimWonDecision {
   const paidBySale = c.funded_by === 'sale' && !!c.sell_symbol;
   const paidFromCash = c.funded_by === 'cash' && c.sell_symbol === null;
   if (!paidBySale && !paidFromCash) return { send: false, outcome: 'inconsistent_claim' };
-  return { send: true, message: claimWonMessage(c.symbol, price, c.sell_symbol, c.league_id) };
+  return { send: true, message: claimWonMessage(c.symbol, price, c.sell_symbol, c.league_id, c.outcome?.fill === 'open') };
 }
 
 export type DeliveryOutcome =

@@ -173,7 +173,7 @@ export async function runDraftOrderNotify(deps: RunDeps): Promise<NotifyResult> 
       if (typeof claimId !== 'string' || !UUID_RE.test(claimId)) return 'superseded';
       const { data: claim, error: claimReadErr } = await admin
         .from('claims')
-        .select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id')
+        .select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id, outcome')
         .eq('id', claimId)
         .maybeSingle();
       if (claimReadErr) return 'lookup_failed';

@@ -2,27 +2,39 @@
   "_comment": "GENERATED — do not hand-edit. Run node scripts/gen-architecture.mjs.",
   "schemaVersion": 1,
   "generated": {
-    "commit": "87ffed0199718ed221907e96375966755fa84fd1",
-    "commitShort": "87ffed01",
+    "commit": "8ff470d91bf30a451edc9781fa5a6340852b5fc7",
+    "commitShort": "8ff470d9",
     "commitMeaning": "The source state this map describes. The map is committed on top of it, so this is the PARENT of the commit containing this file.",
-    "branch": "feat/claims-wait-db-fixes",
+    "branch": "feat/claims-hold-reason",
     "dirty": true,
     "dirtyPaths": [
       {
         "code": "M",
-        "path": "supabase/migrations/20270103000000_claims_wait_at_open.sql"
+        "path": "supabase/functions/record-trade/claims-hold.test.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/claims-hold.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/index.ts"
+      },
+      {
+        "code": "M",
+        "path": "supabase/functions/record-trade/swap.ts"
       }
     ],
-    "timestamp": "2026-12-26T01:59:08Z",
-    "sourceHash": "sha256:8c01c5b708cbf00968517bb6b197f0007c981c0ebb23b33ec95a844144eda3ec",
+    "timestamp": "2026-12-26T02:36:19Z",
+    "sourceHash": "sha256:a8816343af7d2e6450d19c77899d31b5e02f6bb86a366da6d1c1eeeee2cdad1a",
     "command": "node scripts/gen-architecture.mjs",
     "generatorVersion": 1
   },
   "dbSnapshot": {
     "present": true,
     "capturedAt": "2026-12-26T01:14:47Z",
-    "ageHours": 0.7,
-    "ageDays": 0,
+    "ageHours": 1.4,
+    "ageDays": 0.1,
     "staleAfterDays": 14,
     "stale": false,
     "hash": "sha256:37480bcbfb6586d6d1a47bc8ebb1d03402e7592ce3f88532289900c90ccedb16",
@@ -1524,7 +1536,7 @@
           "SB_SECRET_KEY_INTERNAL",
           "SUPABASE_URL"
         ],
-        "lines": 764
+        "lines": 780
       },
       "db": null,
       "declared": null,
@@ -1537,7 +1549,7 @@
       "kind": "edge-function",
       "source": {
         "path": "supabase/functions/record-trade/index.ts",
-        "line": 331
+        "line": 337
       }
     },
     {
@@ -19984,9 +19996,9 @@
       "from": "fn.draft-order-notify",
       "to": "tbl.claims",
       "protocol": "postgrest-select",
-      "payload": ".from('claims').select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id')",
+      "payload": ".from('claims').select('id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id, outcome')",
       "columns": [
-        "id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id"
+        "id, league_id, user_id, symbol, sell_symbol, funded_by, status, run_date, buy_trade_id, outcome"
       ],
       "callSites": [
         "supabase/functions/draft-order-notify/run.ts:175"
@@ -21206,21 +21218,21 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('check_and_bump_rate_limit')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:204",
-        "supabase/functions/record-trade/index.ts:207",
+        "supabase/functions/record-trade/index.ts:210",
+        "supabase/functions/record-trade/index.ts:213",
         "supabase/functions/record-trade/preview-gate.ts:72"
       ]
     },
     {
       "annotation": null,
       "verified": true,
-      "id": "e.fn.record-trade->pg.claims_hold_active",
+      "id": "e.fn.record-trade->pg.claims_trade_hold",
       "from": "fn.record-trade",
-      "to": "pg.claims_hold_active",
+      "to": "pg.claims_trade_hold",
       "protocol": "postgrest-rpc",
-      "payload": "rpc('claims_hold_active')",
+      "payload": "rpc('claims_trade_hold')",
       "callSites": [
-        "supabase/functions/record-trade/claims-hold.ts:28"
+        "supabase/functions/record-trade/claims-hold.ts:81"
       ]
     },
     {
@@ -21232,7 +21244,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('get_league_watchlist')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:555"
+        "supabase/functions/record-trade/index.ts:565"
       ]
     },
     {
@@ -21244,7 +21256,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_swap')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:656"
+        "supabase/functions/record-trade/index.ts:670"
       ]
     },
     {
@@ -21256,7 +21268,7 @@
       "protocol": "postgrest-rpc",
       "payload": "rpc('record_trade_atomic')",
       "callSites": [
-        "supabase/functions/record-trade/index.ts:736"
+        "supabase/functions/record-trade/index.ts:751"
       ]
     },
     {
@@ -21271,7 +21283,7 @@
         "id, user_id, symbol, entry_price, quantity, pick_number, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:279"
+        "supabase/functions/record-trade/index.ts:285"
       ]
     },
     {
@@ -21286,7 +21298,7 @@
         "id, slot_index, slot_count, price_min, price_max, category_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:304"
+        "supabase/functions/record-trade/index.ts:310"
       ]
     },
     {
@@ -21301,7 +21313,7 @@
         "user_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:477"
+        "supabase/functions/record-trade/index.ts:483"
       ]
     },
     {
@@ -21314,8 +21326,8 @@
       "payload": ".from('leagues').select()",
       "columns": [],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:268",
-        "supabase/functions/record-trade/index.ts:461"
+        "supabase/functions/record-trade/index.ts:274",
+        "supabase/functions/record-trade/index.ts:467"
       ]
     },
     {
@@ -21330,7 +21342,7 @@
         "week_end, is_playoff"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:232"
+        "supabase/functions/record-trade/index.ts:238"
       ]
     },
     {
@@ -21346,7 +21358,7 @@
         "symbol, is_draftable"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:694",
+        "supabase/functions/record-trade/index.ts:708",
         "supabase/functions/record-trade/preview-gate.ts:102",
         "supabase/functions/record-trade/preview-gate.ts:122"
       ]
@@ -21363,7 +21375,7 @@
         "id, user_id, symbol, action, quantity, price, total_value, created_at, funded_by_trade_id, slot_id"
       ],
       "callSites": [
-        "supabase/functions/record-trade/index.ts:288"
+        "supabase/functions/record-trade/index.ts:294"
       ]
     },
     {
@@ -35250,7 +35262,7 @@
           "edge": "e.fn.record-trade->pg.check_and_bump_rate_limit",
           "detail": "Per-user and per-IP buckets.",
           "files": [
-            "supabase/functions/record-trade/index.ts:204"
+            "supabase/functions/record-trade/index.ts:210"
           ]
         },
         {
@@ -35266,7 +35278,7 @@
           "edge": "e.fn.record-trade->tbl.symbols",
           "detail": "is_draftable gate for buys (bypassed only when the commissioner set allow_undraftable).",
           "files": [
-            "supabase/functions/record-trade/index.ts:694"
+            "supabase/functions/record-trade/index.ts:708"
           ]
         },
         {
@@ -36570,6 +36582,17 @@
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
     {
+      "node": "pg.claims_hold_active",
+      "label": "claims_hold_active(p_league_id uuid)",
+      "kind": "pg-function",
+      "source": "supabase/migrations/20261219000000_claims_on_instants.sql:376",
+      "outbound": [
+        "tbl.claims",
+        "tbl.claims_runs"
+      ],
+      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
+    },
+    {
       "node": "pg.claims_move_unrun",
       "label": "claims_move_unrun(p_now timestamp with time zone)",
       "kind": "pg-function",
@@ -36598,16 +36621,6 @@
         "tbl.claims_runs",
         "tbl.repair_log",
         "tbl.repair_log"
-      ],
-      "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
-    },
-    {
-      "node": "pg.claims_trade_hold",
-      "label": "claims_trade_hold()",
-      "kind": "pg-function",
-      "source": "supabase/migrations/20270103000000_claims_wait_at_open.sql:787",
-      "outbound": [
-        "tbl.claims"
       ],
       "caveat": "No scanned caller. Call sites are found by grep over TS/TSX/JSX and SQL function bodies; a dynamic invoke would be missed."
     },
@@ -37516,12 +37529,12 @@
       "supabase/functions/process-week-results/standings-sync.ts:71 -> league_standings_ranked",
       "supabase/functions/process-week-results/waiver-reset.ts:31 -> reset_due_waiver_orders",
       "supabase/functions/rank-top-movers/deps.ts:65 -> replace_top_movers",
-      "supabase/functions/record-trade/claims-hold.ts:28 -> claims_hold_active",
-      "supabase/functions/record-trade/index.ts:204 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:207 -> check_and_bump_rate_limit",
-      "supabase/functions/record-trade/index.ts:555 -> get_league_watchlist",
-      "supabase/functions/record-trade/index.ts:656 -> record_swap",
-      "supabase/functions/record-trade/index.ts:736 -> record_trade_atomic",
+      "supabase/functions/record-trade/claims-hold.ts:81 -> claims_trade_hold",
+      "supabase/functions/record-trade/index.ts:210 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:213 -> check_and_bump_rate_limit",
+      "supabase/functions/record-trade/index.ts:565 -> get_league_watchlist",
+      "supabase/functions/record-trade/index.ts:670 -> record_swap",
+      "supabase/functions/record-trade/index.ts:751 -> record_trade_atomic",
       "supabase/functions/record-trade/preview-gate.ts:72 -> check_and_bump_rate_limit",
       "supabase/functions/refresh-market-calendar/index.ts:189 -> apply_market_calendar",
       "supabase/functions/snapshot-week-end/index.ts:114 -> schedule_snapshot_retry",
@@ -37773,14 +37786,14 @@
       "supabase/functions/process-week-results/week-advance.ts:179 -> leagues.update",
       "supabase/functions/process-week-results/week-advance.ts:426 -> leagues.select",
       "supabase/functions/rank-top-movers/deps.ts:41 -> symbols.select",
-      "supabase/functions/record-trade/index.ts:232 -> matchups.select",
-      "supabase/functions/record-trade/index.ts:268 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:279 -> drafts.select",
-      "supabase/functions/record-trade/index.ts:288 -> trades.select",
-      "supabase/functions/record-trade/index.ts:304 -> league_draft_slots.select",
-      "supabase/functions/record-trade/index.ts:461 -> leagues.select",
-      "supabase/functions/record-trade/index.ts:477 -> league_members.select",
-      "supabase/functions/record-trade/index.ts:694 -> symbols.select",
+      "supabase/functions/record-trade/index.ts:238 -> matchups.select",
+      "supabase/functions/record-trade/index.ts:274 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:285 -> drafts.select",
+      "supabase/functions/record-trade/index.ts:294 -> trades.select",
+      "supabase/functions/record-trade/index.ts:310 -> league_draft_slots.select",
+      "supabase/functions/record-trade/index.ts:467 -> leagues.select",
+      "supabase/functions/record-trade/index.ts:483 -> league_members.select",
+      "supabase/functions/record-trade/index.ts:708 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:102 -> symbols.select",
       "supabase/functions/record-trade/preview-gate.ts:122 -> symbols.select",
       "supabase/functions/refresh-market-calendar/index.ts:175 -> market_calendar.select",
