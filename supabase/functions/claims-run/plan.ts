@@ -39,8 +39,9 @@
 //     (one of its two stocks has none). Only 'price' keeps live buyers and managers behind off a stock.
 //   * ENDINGS COME BEFORE REASONS: refused by the league, void, lost, and the three endings no price can
 //     change (ENDS_AT_ANY_PRICE), even with no price and even behind a waiting claim. And, with no
-//     earlier claim of the manager waiting, three more: a priced stock no slot takes, though its sale has
-//     no price; and for a claim with no sale, a full roster or no money in line (NO_SALE_ENDS).
+//     earlier claim of the manager waiting, three more: a stock no free slot takes, at its price or, with
+//     none yet, because every free slot is of another category; and for a claim with no sale, a full
+//     roster or no money in line (NO_SALE_ENDS).
 //   * The league gate (draft done, season not over by flag or by date: record-trade/gate.ts) fails
 //     every due claim with that reason.
 // Placeholder ids ('ref:<n>') stand for the rows the plan will insert; commit_claims_run maps them
@@ -52,6 +53,7 @@ import {
   expectationFor,
   type LeagueRow,
   type LedgerState,
+  type SlotBody,
   type SlotRow,
   slotBody,
   slotsFromRows,
@@ -406,10 +408,15 @@ export function planLeague(input: PlanInput): PlanResult {
     const earlier = waiting.filter((w) => w.claim.user_id === c.user_id).map((w) => w.claim);
     // No price could change these, so the claim ends now: waiting, it would keep the whole league off the
     // stock at no cost to its manager. With an earlier claim waiting, that claim's sale may still make room.
-    // The slot is judged from the BUY's price, before the money, and with the sale's slot free: only a priced
-    // buy's no_eligible_slot counts.
-    const endsAlone = (reason: string) => (reason === 'no_eligible_slot' ? priced(c.symbol) : c.sell_symbol === null && NO_SALE_ENDS.includes(reason));
-    if (!sim.ok && (ENDS_AT_ANY_PRICE[sim.leg].includes(sim.reason) || (earlier.length === 0 && endsAlone(sim.reason)))) {
+    // The slot is judged from the BUY's price, before the money, and with the sale's slot free. With no price
+    // for the buy, only its category can rule out every free slot (open_slots: all of them).
+    const wrongCategory = (open: unknown) => {
+      const mine = input.eligibility.get(c.symbol);
+      return Array.isArray(open) && open.every((s: SlotBody) => s.category_id !== null && mine !== undefined && !mine.has(s.category_id));
+    };
+    const endsAlone = (reason: string, detail: Record<string, unknown>) =>
+      reason === 'no_eligible_slot' ? priced(c.symbol) || wrongCategory(detail.open_slots) : c.sell_symbol === null && NO_SALE_ENDS.includes(reason);
+    if (!sim.ok && (ENDS_AT_ANY_PRICE[sim.leg].includes(sim.reason) || (earlier.length === 0 && endsAlone(sim.reason, sim.detail)))) {
       const { price: _standIn, ...unpricedDetail } = sim.detail;
       fail(c, sim.reason, priced(c.symbol) ? sim.detail : unpricedDetail);
       refN = sim.refN;

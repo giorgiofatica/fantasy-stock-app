@@ -454,15 +454,15 @@ Deno.test('the saved price: symbols.last_price, and a failed read is no saved pr
 });
 
 /** Tables, answering the reads deps.ts's ledger makes. */
-function tables(rows: Record<string, Array<Record<string, unknown>>>) {
+function tables(rows: Record<string, Array<Record<string, unknown>>>, fails: (table: string, columns: string) => boolean = () => false) {
   const from = (t: string) => {
-    let got = rows[t] ?? [];
+    let got = rows[t] ?? [], error: unknown = null;
     const q = {
-      select: () => q, order: () => q, range: () => q,
+      select: (columns: string) => { if (fails(t, columns)) error = { code: '57014' }; return q; }, order: () => q, range: () => q,
       eq: (k: string, v: unknown) => { got = got.filter((r) => r[k] === undefined || r[k] === v); return q; },
       in: (k: string, v: unknown[]) => { got = got.filter((r) => v.includes(r[k])); return q; },
       maybeSingle: () => Promise.resolve({ data: got[0] ?? null, error: null }),
-      then: (ok: (r: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve({ data: got, error: null, count: got.length }).then(ok, no),
+      then: (ok: (r: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(error ? { data: null, error } : { data: got, error, count: got.length }).then(ok, no),
     };
     return q;
   };
@@ -481,17 +481,23 @@ Deno.test("the ledger's saved prices: read in a budget league, of the stocks cla
 });
 
 Deno.test("the ledger names the categories of a claimant's held stocks that have no recorded slot, so the plan places them", async () => {
-  const admin = tables({
+  const rows = {
     leagues: [{ ...RICH, id: 'L' }],
     drafts: [{ id: 'd0', user_id: 'A', symbol: 'OLD', entry_price: 10, quantity: 1, pick_number: 1, slot_id: null }, { id: 'd1', user_id: 'A', symbol: 'NEW', entry_price: 10, quantity: 1, pick_number: 2, slot_id: 'any' }],
     league_draft_slots: [{ id: 'any', slot_index: 0, slot_count: 1, price_min: null, price_max: null, category_id: null }, { id: 'tech', slot_index: 1, slot_count: 1, price_min: null, price_max: null, category_id: 'tech' }],
     symbols: ['OLD', 'NEW', 'X'].map((symbol) => ({ symbol, is_draftable: true, last_price: 10, gics_industry: 'Chips' })),
     category_rules: [{ gics_industry: 'Chips', category_id: 'tech' }],
-  });
-  const r = await makeRunDeps(admin, 'k', 's').ledger('L', new World().league('L').claim('L', 'A', 'X').leagues.L.claims);
+  };
+  const claims = new World().league('L').claim('L', 'A', 'X').leagues.L.claims;
+  const r = await makeRunDeps(tables(rows), 'k', 's').ledger('L', claims);
   assert(r.ok, JSON.stringify(r));
   const shown = (m?: Map<string, Set<string>>) => m && [...m].map(([s, c]) => [s, [...c]]);
   assertEquals([shown(r.value.heldEligibility), shown(r.value.eligibility)], [[['OLD', ['tech']]], [['X', ['tech']]]]);
+  // A failed read of any of them fails the ledger: never an empty set, which would end a claim (plan.ts).
+  for (const [table, column] of [['symbol_category_overrides', ''], ['symbols', 'gics_industry'], ['category_rules', '']]) {
+    const failed = await makeRunDeps(tables(rows, (t, columns) => t === table && columns.includes(column)), 'k', 's').ledger('L', claims);
+    assertEquals(failed, { ok: false, error: 'eligibility: eligibility_fetch_failed' }, table);
+  }
 });
 
 Deno.test('wait_detail of any shape is read without a throw', async () => {

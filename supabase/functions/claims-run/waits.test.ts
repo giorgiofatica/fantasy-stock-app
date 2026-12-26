@@ -7,8 +7,8 @@ import type { DraftRow, LeagueRow, SlotRow } from '../record-trade/commit.ts';
 import type { TradeRow } from '../_shared/draft-validation.ts';
 import type { PriceFact } from './current-price.ts';
 import { leavesTheSame } from './own-claims.ts';
-import { type ClaimRow, type CommitPlan, type OrderRow, type PlanInput, planLeague, PRICE_WAIT_MS } from './plan.ts';
-import { randomLeague } from './random_leagues.ts';
+import { type ClaimRow, type CommitPlan, type OrderRow, type PlanInput, planLeague, PRICE_WAIT_MS, simulateClaim } from './plan.ts';
+import { randomLeague, rng, roomyLeague } from './random_leagues.ts';
 
 const OPEN = Date.parse('2026-12-14T14:30:00Z');
 const DAY = '2026-12-14';
@@ -490,6 +490,90 @@ Deno.test('Equal stakes with price ranges, no money in line, no sale, the stock 
   assertEquals(l().pass({}), { 'A:IX': 'wait price' });
   assertEquals([l().pass({ IX: 150 }), l().pass({ IX: 20 })], [{ 'A:IX': 'failed no_proceeds' }, { 'A:IX': 'failed no_eligible_slot' }]);
   assertEquals(new League(equalStakes(2), [slot(0, null, null, 2)]).claim('A', 'IX').pass({}), { 'A:IX': 'failed no_proceeds' }, 'with an any-price slot the money is reached');
+});
+
+/** Equal stakes with these slots. X is a tech stock, and has no price. */
+const techBuy = (slots: SlotRow[]) => {
+  const l = new League(equalStakes(3), slots);
+  l.eligibility = new Map([['X', new Set(['tech'])], ['K', new Set(['health'])], ['AMD', new Set(['tech'])]]);
+  return l;
+};
+
+Deno.test('an unpriced buy whose category no free slot takes: ends failed no_eligible_slot, with no sale and with one, and names no price', () => {
+  const none = techBuy([slot(0, null, 'health'), slot(1, [5, 100], 'energy')]).skipped('A').skipped('A').claim('A', 'X').claim('B', 'X').placed();
+  none.skipped('B').skipped('B');
+  assertEquals(none.pass({}), { 'A:X': 'failed no_eligible_slot', 'B:X': 'failed no_eligible_slot' }, 'nothing waits for X, so nothing blocks it');
+  const { open_slots, ...rest } = none.outcome('X').detail as { open_slots: Array<{ slot_id: string }> };
+  assertEquals([open_slots.map((s) => s.slot_id), rest], [['s0', 's1'], {}], 'the stand-in price is not in it');
+  // With a sale: the slot K leaves is free in the try, and is of another category too.
+  const sale = () => techBuy([slot(0, null, 'health'), slot(1, null, 'energy')]).holds('A', 'K', 50, 's0').skipped('A').claim('A', 'X', 'K').placed();
+  for (const prices of [{}, { K: 60 }] as Array<Record<string, number>>) {
+    const l = sale();
+    assertEquals([l.pass(prices), 'price' in l.outcome('X').detail], [{ 'A:X': 'failed no_eligible_slot' }, false]);
+  }
+});
+
+Deno.test('an unpriced buy waits while one free slot could take it: its category at another price, or any category', () => {
+  for (const could of [slot(1, [100, 200], 'tech'), slot(1, [100, 200]), slot(1, null, 'tech')]) {
+    const l = techBuy([slot(0, null, 'health'), could]).skipped('A').skipped('A').claim('A', 'X');
+    assertEquals(l.pass({}), { 'A:X': 'wait price' }, JSON.stringify(could));
+  }
+  const freed = techBuy([slot(0, [100, 200], 'tech'), slot(1, null, 'health')]).holds('A', 'K', 150, 's0').skipped('A').claim('A', 'X', 'K');
+  assertEquals(freed.pass({}), { 'A:X': 'wait price' }, 'the slot its own sale frees');
+});
+
+Deno.test('an unpriced buy of the wrong category behind an earlier waiting claim of that manager: waits as own_claim', () => {
+  const l = techBuy([slot(0, null, 'health'), slot(1, [100, 200], 'tech')]).skipped('A').holds('A', 'K', 150, 's1').claim('A', 'AMD', 'K').claim('A', 'X');
+  assertEquals(l.pass({}), { 'A:AMD': 'wait price', 'A:X': 'wait own_claim' });
+});
+
+Deno.test('a stock whose categories were not read (not an empty set: no entry) is not judged by them: it waits', () => {
+  const l = techBuy([slot(0, [100, 200], 'health')]).skipped('A').claim('A', 'NEW');
+  assertEquals(l.pass({}), { 'A:NEW': 'wait price' });
+  l.eligibility.set('NEW', new Set());
+  assertEquals(l.pass({}), { 'A:NEW': 'failed no_eligible_slot' }, 'read, and it has none');
+});
+
+Deno.test('PROPERTY: an unpriced buy ends as no_eligible_slot exactly when no price, of it or of its sale, could give it a slot', () => {
+  let ended = 0, withSale = 0, left = 0;
+  for (let i = 0; i < 30_000; i++) {
+    const seed = 71_000_000 + i, r = rng(seed ^ 0x1f123bb5);
+    const { input } = i % 2 ? roomyLeague(seed) : randomLeague(seed);
+    if (!input.slots.length || !input.claims.length) continue;
+    const prices = new Map([...input.prices].filter(() => r() < 0.5));
+    const res = planLeague({ ...input, pass: 'wait', rule: 'today', prices });
+    assert(res.kind === 'plan');
+    const grid = [...new Set([0.01, 1, 20, 75, 150, 400, 9_999, 50_000, ...input.slots.flatMap((s) => [s.price_min, s.price_max]).filter((p) => Number(p) > 0).map(Number)])];
+    const won = new Set(res.plan.outcomes.filter((o) => o.status === 'won').map((o) => o.claim_id));
+    for (const o of res.plan.outcomes) {
+      const c = input.claims.find((x) => x.id === o.claim_id)!;
+      const ends = o.status === 'failed' && o.reason === 'no_eligible_slot';
+      if (prices.has(c.symbol) || !(ends || o.why === 'price')) continue;
+      // The manager's position as the walk reached this claim: their claims are taken in their own order.
+      let trades = input.trades, n = 1000;
+      const ctx = { ...input, createdAt: new Date(input.nowMs).toISOString() };
+      for (const e of input.claims.filter((x) => x.user_id === c.user_id && won.has(x.id) && x.claim_order < c.claim_order).sort((a, b) => a.claim_order - b.claim_order)) {
+        const s = simulateClaim(ctx, e, trades, prices, n);
+        assert(s.ok);
+        trades = s.trades;
+        n += 2;
+      }
+      const answers = grid.flatMap((p) => (c.sell_symbol ? [0.01, 100, 5_000] : [1]).map((q) => {
+        const s = simulateClaim(ctx, c, trades, new Map([[c.symbol, p], ...(c.sell_symbol ? [[c.sell_symbol, q] as const] : [])]), n);
+        return s.ok ? 'fills' : s.reason;
+      }));
+      const never = answers.every((a) => a === 'no_eligible_slot');
+      assertEquals(ends, never, `seed ${seed}: ${JSON.stringify({ c, answers: [...new Set(answers)], slots: input.slots, mine: [...input.eligibility.get(c.symbol)!] })}`);
+      if (!ends) left++;
+      else {
+        assert(!('price' in o.detail), 'no stand-in price');
+        ended++;
+        if (c.sell_symbol) withSale++;
+      }
+    }
+  }
+  console.log(`unpriced buys in leagues with slots: ${ended} ended (${withSale} with a sale), ${left} wait for the price`);
+  assert(withSale > 100 && ended - withSale > 100 && left > 1000);
 });
 
 Deno.test('busy X paid by quiet Z, X fits no slot even with Z sold: ends failed no_eligible_slot at once, and X can be bought live', () => {
